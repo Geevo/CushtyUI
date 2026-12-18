@@ -37,8 +37,8 @@ public class TextInkTests
     // The line's coverage as FreeType rasterises it, in fully covered pixels.
     private static float Coverage(FontLibrary fonts)
     {
-        using HarfBuzzShaper shaper = fonts.CreateShaper();
-        using FreeTypeRasterizer rasterizer = fonts.CreateRasterizer();
+        using FontShaper shaper = fonts.CreateShaper();
+        using FontRasterizer rasterizer = fonts.CreateRasterizer();
         var glyphs = new ShapedGlyph[64];
         int count = shaper.Shape(Line, FontId.Regular, Size, ref glyphs);
         float total = 0;

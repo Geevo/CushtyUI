@@ -14,8 +14,8 @@ public class ShapeCacheTests
     public async Task TheSameTextShapedAgainComesFromTheCacheAsItWasShaped()
     {
         using FontLibrary fonts = Headless.BundledFonts();
-        using HarfBuzzShaper shaper = fonts.CreateShaper();
-        using HarfBuzzShaper fresh = fonts.CreateShaper();
+        using FontShaper shaper = fonts.CreateShaper();
+        using FontShaper fresh = fonts.CreateShaper();
         var glyphs = new ShapedGlyph[4];
         var expected = new ShapedGlyph[4];
         shaper.Shape("Office 365", FontId.Regular, 16, ref glyphs);
@@ -31,7 +31,7 @@ public class ShapeCacheTests
     public async Task AnotherSizeFontOrDirectionIsShapedForItself()
     {
         using FontLibrary fonts = Headless.BundledFonts();
-        using HarfBuzzShaper shaper = fonts.CreateShaper();
+        using FontShaper shaper = fonts.CreateShaper();
         var glyphs = new ShapedGlyph[4];
         shaper.Shape("Wo", FontId.Regular, 16, ref glyphs);
         float small = glyphs[0].Advance;
@@ -52,7 +52,7 @@ public class ShapeCacheTests
     public async Task RightToLeftTextFromTheCacheStillSaysItRunsRightToLeft()
     {
         using FontLibrary fonts = Headless.BundledFonts();
-        using HarfBuzzShaper shaper = fonts.CreateShaper();
+        using FontShaper shaper = fonts.CreateShaper();
         var glyphs = new ShapedGlyph[8];
         shaper.Shape("\u05E9\u05DC\u05D5\u05DD", FontId.Regular, 16, ref glyphs);
         shaper.Shape("abc", FontId.Regular, 16, ref glyphs);
@@ -69,8 +69,8 @@ public class ShapeCacheTests
     public async Task PastItsLimitsItStartsOverWithoutAllocating()
     {
         using FontLibrary fonts = Headless.BundledFonts();
-        using HarfBuzzShaper shaper = fonts.CreateShaper();
-        using HarfBuzzShaper fresh = fonts.CreateShaper();
+        using FontShaper shaper = fonts.CreateShaper();
+        using FontShaper fresh = fonts.CreateShaper();
         var glyphs = new ShapedGlyph[16];
         var expected = new ShapedGlyph[16];
         Span<char> text = stackalloc char[16];
@@ -103,7 +103,7 @@ public class ShapeCacheTests
     {
         using var fonts = new FontLibrary();
         fonts.Add(Path.Combine(FontDir, "NotoSans-Regular.ttf"));
-        using HarfBuzzShaper shaper = fonts.CreateShaper();
+        using FontShaper shaper = fonts.CreateShaper();
         var glyphs = new ShapedGlyph[8];
         var bold = new FontId(1);
         int count = shaper.Shape("Wom", bold, 16, ref glyphs);

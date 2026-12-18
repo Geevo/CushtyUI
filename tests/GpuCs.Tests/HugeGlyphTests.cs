@@ -38,8 +38,8 @@ public class HugeGlyphTests
     // The letter's bitmap at full size, as FreeType draws it on its own, and the font's ascent.
     private static (int Left, int Width, int Height, int Top, float Ascent) Outline(FontLibrary fonts)
     {
-        using HarfBuzzShaper shaper = fonts.CreateShaper();
-        using FreeTypeRasterizer rasterizer = fonts.CreateRasterizer();
+        using FontShaper shaper = fonts.CreateShaper();
+        using FontRasterizer rasterizer = fonts.CreateRasterizer();
         var glyphs = new ShapedGlyph[4];
         shaper.Shape("I", FontId.Regular, Size, ref glyphs);
         rasterizer.TryRasterize(FontId.Regular, GlyphIds.Glyph(glyphs[0].Glyph), Size, 0, out GlyphImage image);

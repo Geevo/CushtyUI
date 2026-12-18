@@ -44,7 +44,7 @@ public sealed partial class TextPage : GalleryView
         Header(
             "COMPONENTS",
             "Text",
-            "Labels and paragraphs, shaped with HarfBuzz and drawn from a glyph atlas on the GPU. " +
+            "Labels and paragraphs, shaped and drawn in C# into a glyph atlas on the GPU. " +
             "Select any of it, follow its links, and drag to see it reflow.");
 
         using (Card(2, "Type scale", "The gallery's seven sizes, from the hero's display type down to captions."))

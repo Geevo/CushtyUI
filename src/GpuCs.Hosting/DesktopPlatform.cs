@@ -1,0 +1,320 @@
+using System.Diagnostics.CodeAnalysis;
+using GpuCs.Platform;
+using GpuCs.Platform.AtSpi;
+using GpuCs.Platform.Portal;
+using GpuCs.Platform.Sdl3;
+using GpuCs.Platform.Wayland;
+using GpuCs.Platform.Win32;
+using GpuCs.Platform.X11;
+
+namespace GpuCs.Hosting;
+
+/// <summary>
+/// Which window system the desktop's windows are made with: SDL, or gpu-cs's own on user32 (<see cref="Win32Window"/>),
+/// Wayland (<see cref="WaylandWindow"/>) or X11 (<see cref="X11Window"/>). On Linux the windows are gpu-cs's own unless
+/// asked otherwise: Wayland in a Wayland session, else X11, and SDL's only where neither server answers (if SDL is in
+/// the app). <c>GPUCS_PLATFORM=win32</c>, <c>wayland</c>, <c>x11</c>, <c>linux</c> (the default) or <c>sdl</c> picks at
+/// startup; an app published with <c>-p:GpuCsPlatform=</c> one of them has it fixed and the others left out of the
+/// executable.
+/// </summary>
+internal static class DesktopPlatform
+{
+    private const string Switch = "GpuCs.Platform.Win32";
+    private const string WaylandSwitch = "GpuCs.Platform.Wayland";
+    private const string X11Switch = "GpuCs.Platform.X11";
+    private const string OwnOnlySwitch = "GpuCs.Platform.OwnWindowsOnly";
+
+    /// <summary>Whether the windows are gpu-cs's own on user32.</summary>
+    [System.Runtime.Versioning.SupportedOSPlatformGuard("windows")]
+    public static bool UsesWin32 => OperatingSystem.IsWindows() && Win32Chosen;
+
+    [FeatureSwitchDefinition(Switch)]
+    private static bool Win32Chosen => AppContext.TryGetSwitch(Switch, out bool on) ? on : Win32Asked;
+
+    // Read once: the loop asks each time it waits.
+    private static readonly string? Asked = Environment.GetEnvironmentVariable("GPUCS_PLATFORM");
+    private static readonly bool Win32Asked = Asked is "win32" or "windows";
+
+    private static readonly (bool Wayland, bool X11) LinuxAsked = OwnOnLinux(Asked);
+
+    /// <summary>
+    /// Which of gpu-cs's own Linux windows GPUCS_PLATFORM lets the app open: nothing asked for (or linux) is both,
+    /// Wayland in a Wayland session and X11 elsewhere; sdl, or another system's, neither.
+    /// </summary>
+    internal static (bool Wayland, bool X11) OwnOnLinux(string? asked) => asked switch
+    {
+        null or "" or "linux" => (true, true),
+        "wayland" => (true, false),
+        "x11" => (false, true),
+        _ => (false, false),
+    };
+
+    /// <summary>Whether the windows are gpu-cs's own on Wayland (asked for, and a compositor answered).</summary>
+    [System.Runtime.Versioning.SupportedOSPlatformGuard("linux")]
+    public static bool UsesWayland => OperatingSystem.IsLinux() && WaylandChosen && Linux == LinuxWindows.Wayland;
+
+    /// <summary>Whether the windows are gpu-cs's own on X11 (asked for, and an X server answered).</summary>
+    [System.Runtime.Versioning.SupportedOSPlatformGuard("linux")]
+    public static bool UsesX11 => OperatingSystem.IsLinux() && X11Chosen && Linux == LinuxWindows.X11;
+
+    /// <summary>SDL is in the app: it can open SDL's window (not when published with only gpu-cs's own).</summary>
+    public static bool SdlLinked => !OwnOnly && !(OperatingSystem.IsWindows() && Win32Chosen);
+
+    // Published with GpuCsPlatform=wayland, x11 or linux: no SDL to fall back to.
+    [FeatureSwitchDefinition(OwnOnlySwitch)]
+    private static bool OwnOnly => AppContext.TryGetSwitch(OwnOnlySwitch, out bool on) && on;
+
+    [FeatureSwitchDefinition(WaylandSwitch)]
+    private static bool WaylandChosen =>
+        AppContext.TryGetSwitch(WaylandSwitch, out bool on) ? on : LinuxAsked.Wayland;
+
+    [FeatureSwitchDefinition(X11Switch)]
+    private static bool X11Chosen =>
+        AppContext.TryGetSwitch(X11Switch, out bool on) ? on : LinuxAsked.X11;
+
+    internal enum LinuxWindows : byte { Sdl, Wayland, X11 }
+
+    private static LinuxWindows? s_linux;
+
+    private static LinuxWindows Linux => s_linux ??= PickLinux(
+        WaylandChosen, X11Chosen, OwnOnly, Environment.GetEnvironmentVariable("WAYLAND_DISPLAY") is { Length: > 0 },
+        () => WaylandWindow.Available, () => X11Window.Available);
+
+    /// <summary>
+    /// Both asked for (linux, the default): Wayland in a Wayland session where it answers, else X11 where it answers.
+    /// One alone: it, where its server answers or there's no SDL to fall back to. SDL otherwise.
+    /// </summary>
+    internal static LinuxWindows PickLinux(
+        bool wayland, bool x11, bool ownOnly, bool waylandSession, Func<bool> waylandAnswers, Func<bool> x11Answers)
+    {
+        bool both = wayland && x11;
+        if (wayland && (!both || waylandSession) && ((ownOnly && !both) || waylandAnswers()))
+        {
+            return LinuxWindows.Wayland;
+        }
+
+        if (x11 && (ownOnly || x11Answers()))
+        {
+            return LinuxWindows.X11;
+        }
+
+        return LinuxWindows.Sdl;
+    }
+
+    /// <summary>Opens a window, hidden (<see cref="IPlatformWindow.Show"/>).</summary>
+    /// <exception cref="DisplayUnavailableException">On Linux, no display server answers.</exception>
+    public static IPlatformWindow Open(
+        string title, WindowBounds placement, bool resizable, WindowFrame frame, bool maximized)
+    {
+        try
+        {
+            return OpenOn(title, placement, resizable, frame, maximized);
+        }
+        catch (Exception error) when (OperatingSystem.IsLinux() && NoDisplay())
+        {
+            throw new DisplayUnavailableException(NoDisplayMessage, error);
+        }
+    }
+
+    internal const string NoDisplayMessage = "gpu-cs found no display to open its window on: WAYLAND_DISPLAY and "
+        + "DISPLAY are unset, or no server answers them. Run the app inside a desktop session, or with --headless "
+        + "for a script.";
+
+    // Neither server answers: ours are asked where they're in the app, the variables read where they aren't.
+    [System.Runtime.Versioning.SupportedOSPlatform("linux")]
+    private static bool NoDisplay()
+    {
+        bool wayland = WaylandChosen ? WaylandWindow.Available : IsSet("WAYLAND_DISPLAY");
+        bool x11 = X11Chosen ? X11Window.Available : IsSet("DISPLAY");
+        return !wayland && !x11;
+    }
+
+    private static bool IsSet(string variable) => Environment.GetEnvironmentVariable(variable) is { Length: > 0 };
+
+    private static IPlatformWindow OpenOn(
+        string title, WindowBounds placement, bool resizable, WindowFrame frame, bool maximized)
+    {
+        if (UsesWin32)
+        {
+            return new Win32Window(title, placement, resizable, frame, maximized);
+        }
+
+        if (UsesWayland)
+        {
+            var wayland = new WaylandWindow(title, placement, resizable, frame, maximized);
+            // The desktop's file dialog, from its portal, over this window where the compositor lets it be named.
+            wayland.FileDialogs = new PortalFileDialogs(wayland.PortalParent);
+            return wayland;
+        }
+
+        if (UsesX11)
+        {
+            var x11 = new X11Window(title, placement, resizable, frame, maximized);
+            x11.FileDialogs = new PortalFileDialogs(x11.PortalParent);
+            return x11;
+        }
+
+        return new Sdl3Window(title, placement, resizable, frame, maximized);
+    }
+
+    /// <summary>
+    /// Blocks until at least one event of any window arrives, or the timeout elapses (negative: no timeout).
+    /// </summary>
+    public static bool WaitAny(out PlatformEvent platformEvent, int timeoutMs)
+    {
+        if (UsesWin32)
+        {
+            return Win32Window.WaitAny(out platformEvent, timeoutMs);
+        }
+
+        if (UsesX11)
+        {
+            return X11Window.WaitAny(out platformEvent, timeoutMs);
+        }
+
+        return UsesWayland
+            ? WaylandWindow.WaitAny(out platformEvent, timeoutMs)
+            : Sdl3Window.WaitAny(out platformEvent, timeoutMs);
+    }
+
+    /// <summary>The next pending event of any window, if there is one.</summary>
+    public static bool PollAny(out PlatformEvent platformEvent)
+    {
+        if (UsesWin32)
+        {
+            return Win32Window.PollAny(out platformEvent);
+        }
+
+        if (UsesX11)
+        {
+            return X11Window.PollAny(out platformEvent);
+        }
+
+        return UsesWayland ? WaylandWindow.PollAny(out platformEvent) : Sdl3Window.PollAny(out platformEvent);
+    }
+
+    /// <summary>
+    /// Windows, from inside <see cref="WindowHooks.ModalSizing"/>: moves the window to the size it was called with now.
+    /// </summary>
+    public static void MoveToSizing(uint id)
+    {
+        if (UsesWin32)
+        {
+            Win32Window.MoveToSizing(id);
+        }
+        else if (!UsesWayland && !UsesX11)
+        {
+            Sdl3Window.MoveToSizing(id);
+        }
+    }
+
+    /// <summary>
+    /// The app's identifier for the desktop (Wayland's app_id, X11's WM_CLASS), set before the first window.
+    /// </summary>
+    public static void SetAppId(string appId)
+    {
+        if (UsesWin32)
+        {
+            Win32Window.AppId = appId;
+        }
+        else if (UsesWayland)
+        {
+            WaylandWindow.AppId = appId;
+        }
+        else if (UsesX11)
+        {
+            X11Window.AppId = appId;
+        }
+        else
+        {
+            Sdl3Window.AppId = appId;
+        }
+    }
+
+    /// <summary>The OS's light or dark preference.</summary>
+    public static UI.SystemTheme SystemTheme
+    {
+        get
+        {
+            if (UsesWin32)
+            {
+                return Win32Window.SystemTheme;
+            }
+
+            return UsesWayland || UsesX11 ? PortalTheme() : Sdl3Window.SystemTheme;
+        }
+    }
+
+    // The portal's color-scheme: 1 prefers dark, 2 prefers light, 0 no preference.
+    private static UI.SystemTheme PortalTheme() =>
+        PortalSettings.Read("org.freedesktop.appearance", "color-scheme") switch
+        {
+            1u => UI.SystemTheme.Dark,
+            2u => UI.SystemTheme.Light,
+            _ => UI.SystemTheme.Unknown,
+        };
+
+    /// <summary>Opens a web or mail link with the desktop's app for it.</summary>
+    public static Func<string, bool> UrlOpener
+    {
+        get
+        {
+            if (UsesWin32)
+            {
+                return Win32Urls.Open;
+            }
+
+            return UsesWayland || UsesX11 ? OpenWithDesktop : SdlUrls.Open;
+        }
+    }
+
+    // xdg-open, as SDL_OpenURL does on Linux.
+    private static bool OpenWithDesktop(string url)
+    {
+        if (!Links.CanOpen(url))
+        {
+            return false;
+        }
+
+        try
+        {
+            var start = new System.Diagnostics.ProcessStartInfo("xdg-open") { UseShellExecute = false };
+            start.ArgumentList.Add(url);
+            using var process = System.Diagnostics.Process.Start(start);
+            return process != null;
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>What makes the windows, for the start line: "SDL 3.4.0 (windows, Win32)" or "Win32 (Win32)".</summary>
+    public static string Describe(IPlatformWindow window, NativeSurfaceKind surface)
+    {
+        if (UsesWin32)
+        {
+            return $"gpu-cs Win32 ({surface})";
+        }
+
+        if (UsesWayland)
+        {
+            return $"gpu-cs Wayland ({surface})";
+        }
+
+        if (UsesX11)
+        {
+            return $"gpu-cs X11 ({surface})";
+        }
+
+        // SDL packs its version as major * 1000000 + minor * 1000 + micro.
+        int version = Sdl3Window.SdlVersion;
+        return $"SDL {version / 1000000}.{version / 1000 % 1000}.{version % 1000} ({window.VideoDriver}, {surface})";
+    }
+}
+
+/// <summary>
+/// No display server answers, so the app has nowhere to open its window: the message says how to run it.
+/// </summary>
+public sealed class DisplayUnavailableException(string message, Exception inner)
+    : InvalidOperationException(message, inner);

@@ -57,6 +57,9 @@ public static class DesktopHost
         return exit;
     }
 
+    // The exit code of an app with no display to open its window on, or no renderer to draw it: 1, as any failure.
+    private const int CannotStartExit = 1;
+
     private static int RunApp(AppBase app, DesktopOptions? options)
     {
         options ??= new DesktopOptions();
@@ -70,21 +73,21 @@ public static class DesktopHost
         long launchStart = Stopwatch.GetTimestamp();
         if (options.AppId != null)
         {
-            Sdl3Window.AppId = options.AppId; // read as each window opens
+            DesktopPlatform.SetAppId(options.AppId); // read as each window opens
         }
 
         var clock = new SystemAnimationClock();
         // Reduced motion and the text size come off this thread, the portal's first answer while the fonts load.
-        Sdl3Window? wakeOnPreferences = null;
+        IPlatformWindow? wakeOnPreferences = null;
         using var preferences = SystemPreferences.Start(() => Volatile.Read(ref wakeOnPreferences)?.WakePlain());
         double processAge = (DateTime.Now - Process.GetCurrentProcess().StartTime).TotalSeconds;
         LaunchTimeline.Mark("preferences");
 
         using FontLibrary? fonts = LoadFonts(options);
         LaunchTimeline.Mark("fonts");
-        using HarfBuzzShaper? shaper = fonts?.CreateShaper(); // one shaper on the app thread serves every window
+        using FontShaper? shaper = fonts?.CreateShaper(); // one shaper on the app thread serves every window
         LaunchTimeline.Mark("shaper");
-        ImageSource.InstallDefaultDecoder(SdlImage.TryCreate());
+        ImageSource.InstallDefaultDecoder();
         LaunchTimeline.Mark("images");
         preferences.WaitForFirstRead();
         LaunchTimeline.Mark("portal");
@@ -92,9 +95,19 @@ public static class DesktopHost
 
         using var windows = new DesktopWindows(options, clock, fonts, shaper) { Preferences = preferences };
         var mainHandle = new AppWindow(app, MainWindowOf(options), null, windows) { IsOpen = true };
-        DesktopWindow main = windows.Create(mainHandle, show: false);
+        DesktopWindow main;
+        try
+        {
+            main = windows.Create(mainHandle, show: false);
+        }
+        catch (Exception error) when (error is RendererUnavailableException or DisplayUnavailableException)
+        {
+            Console.Error.WriteLine("[gpu-cs] " + error.Message);
+            return CannotStartExit;
+        }
+
         LaunchTimeline.Mark("window");
-        Sdl3Window window = main.Window;
+        IPlatformWindow window = main.Window;
         Volatile.Write(ref wakeOnPreferences, window);
         ImageSource.Loaded = window.WakePlain; // a finished decode wakes the loop to lay it out
 
@@ -119,9 +132,11 @@ public static class DesktopHost
 
         windows.CloseAll(except: main);
         RenderLoop render = main.Render;
+        // Read while the window still draws: stopping lets the GPU driver go, and with it what it held.
+        long workingSet = Environment.WorkingSet;
         bool joined = render.Stop(TimeSpan.FromSeconds(2));
         LastSessionStats = render.Stats;
-        PrintSummary(render, processAge, joined, launchStart);
+        PrintSummary(render, processAge, joined, launchStart, workingSet);
         PrintSessionEnd(loop, fonts, windows.RenderError == render.Error ? null : windows.RenderError);
         app.OnClosed(main.Ui);
         return windows.RenderError == null && !loop.ScriptFailed ? 0 : 1;
@@ -188,16 +203,10 @@ public static class DesktopHost
 
     private static void PrintStart(DesktopWindow main, bool displayPending)
     {
-        Sdl3Window window = main.Window;
-        // SDL packs its version as major * 1000000 + minor * 1000 + micro.
-        int sdlVersion = Sdl3Window.SdlVersion;
-        int major = sdlVersion / 1000000;
-        int minor = sdlVersion / 1000 % 1000;
-        int micro = sdlVersion % 1000;
+        IPlatformWindow window = main.Window;
         (int pixelWidth, int pixelHeight) = window.PixelSize;
         Console.WriteLine(
-            $"[gpu-cs] SDL {major}.{minor}.{micro} ({window.VideoDriver}, {main.Surface.Kind}) | "
-                + $"{main.Render.RendererDescription}");
+            $"[gpu-cs] {DesktopPlatform.Describe(window, main.Surface.Kind)} | {main.Render.RendererDescription}");
         Console.WriteLine($"[gpu-cs] images: {ImageSource.Decoder.Name}");
         string drawable = $"scale {window.Scale:F2}, drawable {pixelWidth}x{pixelHeight} px";
         Console.WriteLine(displayPending
@@ -228,7 +237,8 @@ public static class DesktopHost
     /// <summary>The frame statistics of the last window session to end, its summary's numbers, for tests.</summary>
     internal static FrameStats? LastSessionStats { get; private set; }
 
-    private static void PrintSummary(RenderLoop render, double processAgeAtMain, bool joined, long launchStart)
+    private static void PrintSummary(
+        RenderLoop render, double processAgeAtMain, bool joined, long launchStart, long workingSet)
     {
         FrameStats stats = render.Stats;
         Console.WriteLine("[gpu-cs] ---- session summary ----");
@@ -317,7 +327,7 @@ public static class DesktopHost
         Console.WriteLine(
             $"  GC collections        : gen0 {GC.CollectionCount(0)}, gen1 {GC.CollectionCount(1)}, "
                 + $"gen2 {GC.CollectionCount(2)}");
-        Console.WriteLine($"  working set           : {Environment.WorkingSet / (1024.0 * 1024.0):F1} MiB");
+        Console.WriteLine($"  working set           : {workingSet / (1024.0 * 1024.0):F1} MiB");
         if (!joined)
         {
             Console.WriteLine("  warning: render thread did not stop within 2 s");

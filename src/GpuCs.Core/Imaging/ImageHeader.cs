@@ -8,7 +8,7 @@ namespace GpuCs.Imaging;
 /// An image's size read from its header, before anything decodes it, so a file that states a size past
 /// <see cref="MaxPixels"/> is refused before a decoder asks for the memory: a 20,000 px PNG square compresses to
 /// a few kB and would decode to 1.6 GB, and <c>&lt;svg width="100000" height="100000"&gt;</c> asks nanosvg for
-/// a 40 GB raster. Reads PNG, JPEG, GIF, WebP, BMP, QOI and SVG, the formats gpu-cs's SDL3_image loads.
+/// a 40 GB raster. Reads PNG, JPEG, GIF, WebP, BMP, QOI and SVG, the formats gpu-cs decodes but TGA.
 /// </summary>
 public static class ImageHeader
 {

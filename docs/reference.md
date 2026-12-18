@@ -1,7 +1,7 @@
 # gpu-cs reference
 
 A minimal, NativeAOT-first, GPU-accelerated UI framework for C# and .NET (10 and 11).
-SDL3 handles windows and input. gpu-cs draws with D3D11 itself on Windows, and through SDL3's GPU API (`SDL_GPU`: Vulkan on Linux & Android, Metal on macOS & iOS) elsewhere, with precompiled offline shaders and no bundled graphics runtime.
+On Linux the windows and input are gpu-cs's own: Wayland in a Wayland session, else X11, and SDL3's only where neither answers. Elsewhere SDL3 handles them (or gpu-cs's own on user32 with `GPUCS_PLATFORM=win32`). `GPUCS_PLATFORM=wayland`, `x11` or `sdl` picks one on Linux. gpu-cs draws with D3D11 itself on Windows and Vulkan itself on Linux, and through SDL3's GPU API (`SDL_GPU`: Metal on macOS & iOS) elsewhere, with precompiled offline shaders and no bundled graphics runtime.
 Animation runs on a render thread that owns analytic springs, so the app never re-runs to advance motion.
 
 ![The Gallery's home page](../tests/GpuCs.Tests/Goldens/page-home-dark@1x.png)
@@ -1086,10 +1086,10 @@ the border a few pixels outside its left, right and bottom edges and from the to
 |---|---|
 | .NET SDK | 10 or 11 |
 | SDL3 | 3.2+ shared library on the loader path (tested 3.4.20, Fedora `SDL3` package). No headers needed. |
-| SDL3_image | Optional (`libSDL3_image.so.0`, tested 3.4.8, Fedora `SDL3_image`) for PNG, JPEG, WebP, GIF, SVG, AVIF, ... Without it images must be 8-bit RGB/RGBA PNGs |
-| GPU | D3D11 (Windows; where it can't start, `SDL_GPU`'s D3D12), Vulkan (Linux), Metal (macOS). Tried on NVIDIA under Windows and on NVIDIA and Intel under Linux, not yet on AMD. `GPUCS_RENDERER=sdl` draws with `SDL_GPU` on Windows too, should D3D11 draw something wrong |
-| FreeType, HarfBuzz | System shared libraries (`libfreetype.so.6`, `libharfbuzz.so.0`; Fedora `freetype`, `harfbuzz`) |
-| SheenBidi, libunibreak | Bidirectional text and UAX #14 line breaking, built in with the native build. Where a clone has no `native/out`, the system's libunibreak (`libunibreak.so.6`/`.5`) is used |
+| Images | None: PNG, JPEG, WebP, GIF, BMP, QOI, TGA and SVG are decoded in C# (`BuiltInDecoder`) |
+| GPU | D3D11 (Windows; where it can't start, `SDL_GPU`'s D3D12), Vulkan (Linux, gpu-cs's own; where it can't start, `SDL_GPU`'s), Metal (macOS). Tried on NVIDIA under Windows and on NVIDIA and Intel under Linux, not yet on AMD. `GPUCS_RENDERER=sdl` draws with `SDL_GPU` on Windows too, should D3D11 draw something wrong |
+| Fonts and shaping | None: reading, hinting, rasterizing, colour glyphs and shaping are in C# (`GpuCs.Text.Fonts`) |
+| Bidi, line and word breaking | None: UAX #9, #14 and #29 are in C# (`GpuCs.Text.Unicode`, Unicode 17.0.0) |
 | ICU, fontconfig | Optional system libraries for Thai, Lao, Khmer and Myanmar word breaking and for font fallback (`libicuuc.so.NN`, `libfontconfig.so.1`). Without them those scripts break at spaces and fallback fonts come from a fixed list. `GPUCS_FONT_FALLBACK=0` turns fallback discovery off; `GPUCS_ICU=0` turns ICU off; `GPUCS_COLOR_EMOJI=0` turns colour emoji off |
 | A font | Noto Sans or DejaVu Sans in the usual system paths, Segoe UI on Windows, Arial on macOS. Override with `GPUCS_FONT` / `GPUCS_FONT_BOLD` / `GPUCS_FONT_ITALIC` / `GPUCS_FONT_BOLD_ITALIC`; a monospace face (Noto Sans Mono, Liberation Mono, DejaVu Sans Mono, Consolas, Menlo) with `GPUCS_FONT_MONO` |
 
@@ -1330,7 +1330,7 @@ compiler and the editor report these at the line:
 | GPUCS013 | warning | a page's `[Command]` method taking a `UiContext`, `void Copy(UiContext ui)`: the page's bare calls reach the window the command runs for (`Now`, `Focus("id")`, `SetClipboard(text)`, `OpenWindow(...)`, `Context` for the rest), so drop the parameter |
 | GPUCS014 | warning | a page's constructor starting async work, `LoadSessions()` an `async void` or `_ = LoadAsync()`: nothing awaits it there and its awaits carry on on the thread pool, writing state the render reads; start it in `Started(ui)`, which runs as a command does |
 | GPUCS015 | warning | waiting on a task on the app thread, `task.Result`, `task.Wait()`, `task.GetAwaiter().GetResult()` or `Task.WaitAll`, in a page or a class it calls: an await in the task carries on on the app thread, which the wait holds, so the window hangs; `await` it in an async command or `Run(...)` it. `Main`, a lambda, `Task.Run(...)`'s task and one awaited or checked `IsCompleted` first are left alone |
-| GPUCS100 | warning (build) | an app built without gpu-cs's own native build (`native/out`), so on the system's SDL, FreeType and HarfBuzz with no right-to-left text unless SheenBidi is installed; `-p:GpuCsSystemLibraries=true` if that's meant |
+| GPUCS100 | warning (build) | an app built without gpu-cs's own native build (`native/out`), so on the system's SDL; `-p:GpuCsSystemLibraries=true` if that's meant |
 
 `<GpuCsAnalyzers>false</GpuCsAnalyzers>` in the project turns GPUCS001 to 005, 007 and 009 to 015 off (the commands are still made), and `<NoWarn>GPUCS002</NoWarn>` or a
 line in `.editorconfig` (`dotnet_diagnostic.GPUCS004.severity = none`) turns one off. They run in the
@@ -1363,8 +1363,8 @@ Slider(volume).LabelledBy("label");
 The dump marks a control with no name as `unnamed`, and the script command `names` fails if there are
 any.
 
-The bridge uses `libdbus-1` (on every desktop Linux). It does its slow work on a background thread and
-costs nothing per frame unless a screen reader is listening.
+The bridge speaks D-Bus itself, in C# (`GpuCs.DesktopBus`), so it needs no D-Bus library. It does its slow work
+on a background thread and costs nothing per frame unless a screen reader is listening.
 
 | Variable | Effect |
 |---|---|
@@ -1411,7 +1411,7 @@ src/GpuCs.Platform         what's asked of the system and the GPU, knowing Core 
   Graphics/D3D11           Direct3D 11 renderer, the default on Windows
   Graphics/Vulkan          Vulkan renderer
   Graphics/SdlGpu          SDL_GPU renderer: one instanced SDF quad pipeline (HLSL, compiled ahead of time)
-  Text/FreeType            hand-written HarfBuzz + FreeType LibraryImport bindings, system font lookup
+  Text/FreeType            the app's fonts, mapped from their files; shaper, rasterizer and system font lookup
 src/GpuCs.Web              shared WebGPU + Canvas2D browser host (WebAppHost, gpucs-web.mjs), and the
                            accessibility tree as hidden DOM elements over the canvas (WebSemantics)
 src/GpuCs.Web.BrowserWasm  .NET browser-wasm provider

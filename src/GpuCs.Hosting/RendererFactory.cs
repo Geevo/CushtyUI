@@ -8,12 +8,34 @@ namespace GpuCs.Hosting;
 
 /// <summary>
 /// Makes the renderer an app draws with. One named, in the options or by <c>GPUCS_RENDERER</c>, is the one it gets or
-/// an error; the default, D3D11 on Windows, gives way to SDL_GPU where it can't start.
+/// an error; the default, D3D11 on Windows and Vulkan on Linux, gives way to the fallback where it can't start:
+/// SDL_GPU in SDL's windows, Vulkan in gpu-cs's own (SDL_GPU draws only into SDL's).
 /// </summary>
 internal static class RendererFactory
 {
-    // Set once D3D11 failed as the default, so the app's next window doesn't try it again.
+    // Set once the default failed, so the app's next window doesn't try it again.
     private static volatile bool s_defaultFailed;
+
+    // SDL_GPU draws into SDL's windows only: with gpu-cs's own windows Vulkan stands in for it, and SDL_GPU is left
+    // out of an executable published with them.
+    private static RendererBackend Fallback => OwnWindows ? RendererBackend.Vulkan : RendererBackend.SdlGpu;
+
+    private static bool OwnWindows =>
+        DesktopPlatform.UsesWin32 || DesktopPlatform.UsesWayland || DesktopPlatform.UsesX11;
+
+    // The renderer an app gets when it names none: its OS's own API, where it has one gpu-cs draws with.
+    private static RendererBackend Default
+    {
+        get
+        {
+            if (OperatingSystem.IsWindows())
+            {
+                return RendererBackend.D3D11;
+            }
+
+            return OperatingSystem.IsLinux() ? RendererBackend.Vulkan : RendererBackend.SdlGpu;
+        }
+    }
 
     private static RendererBackend Choose(RendererBackend requested, out bool isDefault)
     {
@@ -29,10 +51,10 @@ internal static class RendererFactory
                     requested = RendererBackend.Vulkan;
                     break;
                 case "sdl" or "sdlgpu":
-                    return RendererBackend.SdlGpu;
+                    return Fallback;
                 default:
-                    isDefault = OperatingSystem.IsWindows() && !s_defaultFailed;
-                    return isDefault ? RendererBackend.D3D11 : RendererBackend.SdlGpu;
+                    isDefault = Default != Fallback && !s_defaultFailed;
+                    return isDefault ? Default : Fallback;
             }
         }
 
@@ -42,7 +64,12 @@ internal static class RendererFactory
             RendererBackend.Vulkan => OperatingSystem.IsWindows() || OperatingSystem.IsLinux(),
             _ => true,
         };
-        return isHere ? requested : RendererBackend.SdlGpu;
+        if (requested == RendererBackend.SdlGpu)
+        {
+            return Fallback;
+        }
+
+        return isHere ? requested : Fallback;
     }
 
     public static void StartDevice(RendererBackend requested)
@@ -55,7 +82,7 @@ internal static class RendererFactory
             case RendererBackend.Vulkan:
                 VulkanRenderer.StartDevice();
                 break;
-            default:
+            case RendererBackend.SdlGpu when !OwnWindows:
                 SdlGpuRenderer.StartDevice();
                 break;
         }
@@ -67,18 +94,58 @@ internal static class RendererFactory
         RendererBackend backend = Choose(requested, out bool isDefault);
         try
         {
-            return backend switch
+            try
             {
-                RendererBackend.D3D11 => new D3D11Renderer(surface, pixelWidth, pixelHeight, pacing),
-                RendererBackend.Vulkan => new VulkanRenderer(surface, pixelWidth, pixelHeight, pacing),
-                _ => new SdlGpuRenderer(surface, pixelWidth, pixelHeight, pacing),
-            };
+                return MakeWindowed(backend, surface, pixelWidth, pixelHeight, pacing);
+            }
+            catch (Exception error) when (isDefault)
+            {
+                GiveUpOnDefault(error);
+                return MakeWindowed(Fallback, surface, pixelWidth, pixelHeight, pacing);
+            }
         }
-        catch (Exception error) when (isDefault)
+        catch (Exception error) when (OwnWindows && error is not RendererUnavailableException)
         {
-            GiveUpOnDefault(error);
-            return new SdlGpuRenderer(surface, pixelWidth, pixelHeight, pacing);
+            // Nothing else draws into gpu-cs's own windows: say what to install rather than crash.
+            string reason = error.Message.Split('\n')[0];
+            throw new RendererUnavailableException(
+                CannotDraw(reason, OperatingSystem.IsLinux(), DesktopPlatform.SdlLinked), error);
         }
+    }
+
+    /// <summary>
+    /// What an app says when no renderer can draw into its window: why, and what to install. On Linux, the way to
+    /// SDL's window and SDL_GPU when the app has SDL in it (<paramref name="sdlLinked"/>).
+    /// </summary>
+    internal static string CannotDraw(string reason, bool linux, bool sdlLinked)
+    {
+        if (!linux)
+        {
+            return $"gpu-cs couldn't start Direct3D 11 or Vulkan to draw its window ({reason}). Install or update "
+                + "the graphics driver for this PC's GPU.";
+        }
+
+        string message = $"gpu-cs couldn't start Vulkan to draw its window ({reason}). Install a Vulkan driver: "
+            + "mesa-vulkan-drivers on Debian, Ubuntu and Fedora (vulkan-intel or vulkan-radeon on Arch), or your "
+            + "GPU vendor's. With no GPU, Mesa's lavapipe draws on the CPU (in mesa-vulkan-drivers; vulkan-swrast "
+            + "on Arch).";
+        return sdlLinked ? message + " Or run with GPUCS_PLATFORM=sdl to draw with SDL_GPU in SDL's window." : message;
+    }
+
+    private static IRenderer MakeWindowed(
+        RendererBackend backend, NativeSurface surface, int pixelWidth, int pixelHeight, PresentPacing pacing)
+    {
+        if (backend == RendererBackend.D3D11)
+        {
+            return new D3D11Renderer(surface, pixelWidth, pixelHeight, pacing);
+        }
+
+        if (backend == RendererBackend.Vulkan || OwnWindows)
+        {
+            return new VulkanRenderer(surface, pixelWidth, pixelHeight, pacing);
+        }
+
+        return new SdlGpuRenderer(surface, pixelWidth, pixelHeight, pacing);
     }
 
     public static IRenderer CreateOffscreen(RendererBackend requested, int pixelWidth, int pixelHeight)
@@ -86,24 +153,42 @@ internal static class RendererFactory
         RendererBackend backend = Choose(requested, out bool isDefault);
         try
         {
-            return backend switch
-            {
-                RendererBackend.D3D11 => D3D11Renderer.CreateOffscreen(pixelWidth, pixelHeight),
-                RendererBackend.Vulkan => VulkanRenderer.CreateOffscreen(pixelWidth, pixelHeight),
-                _ => SdlGpuRenderer.CreateOffscreen(pixelWidth, pixelHeight),
-            };
+            return MakeOffscreen(backend, pixelWidth, pixelHeight);
         }
         catch (Exception error) when (isDefault)
         {
             GiveUpOnDefault(error);
-            return SdlGpuRenderer.CreateOffscreen(pixelWidth, pixelHeight);
+            return MakeOffscreen(Fallback, pixelWidth, pixelHeight);
         }
+    }
+
+    private static IRenderer MakeOffscreen(RendererBackend backend, int pixelWidth, int pixelHeight)
+    {
+        if (backend == RendererBackend.D3D11)
+        {
+            return D3D11Renderer.CreateOffscreen(pixelWidth, pixelHeight);
+        }
+
+        if (backend == RendererBackend.Vulkan || OwnWindows)
+        {
+            return VulkanRenderer.CreateOffscreen(pixelWidth, pixelHeight);
+        }
+
+        return SdlGpuRenderer.CreateOffscreen(pixelWidth, pixelHeight);
     }
 
     private static void GiveUpOnDefault(Exception error)
     {
         s_defaultFailed = true;
         string reason = error.Message.Split('\n')[0];
-        Console.Error.WriteLine($"[gpu-cs] D3D11 can't start ({reason}); drawing with SDL_GPU instead");
+        string instead = Fallback == RendererBackend.Vulkan ? "Vulkan" : "SDL_GPU";
+        string tried = Default == RendererBackend.D3D11 ? "D3D11" : "Vulkan";
+        Console.Error.WriteLine($"[gpu-cs] {tried} can't start ({reason}); drawing with {instead} instead");
     }
 }
+
+/// <summary>
+/// No renderer could draw into the app's window (no driver for its GPU API): the message says what to install.
+/// </summary>
+public sealed class RendererUnavailableException(string message, Exception inner)
+    : InvalidOperationException(message, inner);

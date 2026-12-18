@@ -170,3 +170,8 @@ dotnet_diagnostic.IDE0130.severity = none
 # The screen-reader bridges are the platform's, GpuCs.Platform.Uia and .AtSpi, kept in Hosting as they read the UI.
 [src/GpuCs.Hosting/Platform/**.cs]
 dotnet_diagnostic.IDE0130.severity = none
+
+# The auto-hinter, rasteriser and shaper keep the namespace of the fonts they work on, GpuCs.Text.Fonts, not their
+# folders'.
+[src/GpuCs.Text.Fonts/{Hinting,Rasterizing,Shaping}/**.cs]
+dotnet_diagnostic.IDE0130.severity = none

@@ -30,7 +30,7 @@ public class InternationalTextTests
 
     private static string Join(int[] values) => string.Join(",", values);
 
-    private static int RasterWidth(FreeTypeRasterizer raster, FontId font, uint glyph) =>
+    private static int RasterWidth(FontRasterizer raster, FontId font, uint glyph) =>
         raster.TryRasterize(font, glyph, 16, 0, out GlyphImage image) ? image.Width : -1;
 
     [Test]
@@ -38,8 +38,8 @@ public class InternationalTextTests
     {
         using FontLibrary fonts = Headless.SystemFonts();
         Headless.SkipUnlessDrawn(fonts, "日本 ✓", "CJK and symbol font");
-        using HarfBuzzShaper shaper = fonts.CreateShaper();
-        using FreeTypeRasterizer raster = fonts.CreateRasterizer();
+        using FontShaper shaper = fonts.CreateShaper();
+        using FontRasterizer raster = fonts.CreateRasterizer();
 
         var glyphs = new ShapedGlyph[16];
         int count = shaper.Shape("Hi 日本 ✓", FontId.Regular, 16, ref glyphs);
@@ -61,7 +61,7 @@ public class InternationalTextTests
     public async Task HebrewInsideEnglishIsReversedForDisplay()
     {
         using FontLibrary fonts = Headless.SystemFonts();
-        using HarfBuzzShaper shaper = fonts.CreateShaper();
+        using FontShaper shaper = fonts.CreateShaper();
         var layout = new TextLayout();
         layout.Layout(shaper, "abc אבג def", Style(), 0);
 
@@ -78,7 +78,7 @@ public class InternationalTextTests
     {
         using FontLibrary fonts = Headless.SystemFonts();
         Headless.SkipUnlessDrawn(fonts, "مرحبا بالعالم", "Arabic font");
-        using HarfBuzzShaper shaper = fonts.CreateShaper();
+        using FontShaper shaper = fonts.CreateShaper();
         var layout = new TextLayout();
         layout.Layout(shaper, "مرحبا بالعالم", Style(), 0); // "hello world", Arabic
 
@@ -108,7 +108,7 @@ public class InternationalTextTests
     public async Task ASetDirectionOverridesTheFirstStrongCharacter()
     {
         using FontLibrary fonts = Headless.SystemFonts();
-        using HarfBuzzShaper shaper = fonts.CreateShaper();
+        using FontShaper shaper = fonts.CreateShaper();
         var layout = new TextLayout();
         TextStyle leftToRight = Style() with { Direction = TextDirection.LeftToRight };
         layout.Layout(shaper, "שנה = year;", leftToRight, 0);
@@ -226,7 +226,7 @@ public class InternationalTextTests
     public async Task NumbersInsideRightToLeftTextStayLeftToRight()
     {
         using FontLibrary fonts = Headless.SystemFonts();
-        using HarfBuzzShaper shaper = fonts.CreateShaper();
+        using FontShaper shaper = fonts.CreateShaper();
         var layout = new TextLayout();
         layout.Layout(shaper, "שנה 2026", Style(), 0); // "year 2026"
         await Assert.That(layout.Lines[0].Rtl).IsTrue();
@@ -239,12 +239,7 @@ public class InternationalTextTests
     {
         using FontLibrary fonts = Headless.SystemFonts();
         Headless.SkipUnlessDrawn(fonts, "日本語のテキストを折り返す", "CJK font");
-        using HarfBuzzShaper shaper = fonts.CreateShaper();
-        if (!shaper.SupportsLineBreaking)
-        {
-            Skip.Test("this build has no line breaking");
-        }
-
+        using FontShaper shaper = fonts.CreateShaper();
         var layout = new TextLayout();
         layout.Layout(shaper, "日本語のテキストを折り返す", Style(wrap: true), 16 * 4.5f);
         // 13 ideographs/kana at 16 px each, 4 to a 72 px line; UAX #14 allows a break between any two here.
@@ -267,7 +262,7 @@ public class InternationalTextTests
     public async Task ThaiWrapsBetweenDictionaryWords()
     {
         using FontLibrary fonts = Headless.SystemFonts();
-        using HarfBuzzShaper shaper = fonts.CreateShaper();
+        using FontShaper shaper = fonts.CreateShaper();
         if (!shaper.SupportsThaiBreaking)
         {
             Skip.Test("this build has no Thai breaking");
@@ -307,12 +302,12 @@ public class InternationalTextTests
     public async Task DictionaryScriptsWrapBetweenWords(string text, string expected)
     {
         using FontLibrary fonts = Headless.SystemFonts();
-        if (!HarfBuzzShaper.SupportsDictionaryBreaking)
+        if (!FontShaper.SupportsDictionaryBreaking)
         {
             Skip.Test("this build has no dictionary line breaking");
         }
 
-        using HarfBuzzShaper shaper = fonts.CreateShaper();
+        using FontShaper shaper = fonts.CreateShaper();
         var breaks = new byte[text.Length];
         shaper.LineBreaks(text, breaks);
         var allowed = new List<int>();
@@ -331,7 +326,7 @@ public class InternationalTextTests
     // right half blue) and a 64 ppem strike (green). Pixels are premultiplied BGRA.
     private static readonly string CbdtFont = Path.Combine(AppContext.BaseDirectory, "Fonts", "CbdtTest.ttf");
 
-    private static (int W, int H, byte[] Pixels) Raster(FreeTypeRasterizer raster, FontId font, uint glyph, float size)
+    private static (int W, int H, byte[] Pixels) Raster(FontRasterizer raster, FontId font, uint glyph, float size)
     {
         if (!raster.TryRasterize(font, glyph, size, 0, out GlyphImage image) || !image.Color)
         {
@@ -352,8 +347,8 @@ public class InternationalTextTests
 
         fonts.DiscoverFallbacks = false;
         await Assert.That(fonts.AddFallback(CbdtFont, emoji: true)).IsTrue();
-        using HarfBuzzShaper shaper = fonts.CreateShaper();
-        using FreeTypeRasterizer raster = fonts.CreateRasterizer();
+        using FontShaper shaper = fonts.CreateShaper();
+        using FontRasterizer raster = fonts.CreateRasterizer();
 
         var glyphs = new ShapedGlyph[8];
         int count = shaper.Shape("a😀", FontId.Regular, 16, ref glyphs);
@@ -407,8 +402,8 @@ public class InternationalTextTests
 
         fonts.DiscoverFallbacks = false;
         fonts.AddFallback(CbdtFont, emoji: true);
-        using HarfBuzzShaper shaper = fonts.CreateShaper();
-        using FreeTypeRasterizer raster = fonts.CreateRasterizer();
+        using FontShaper shaper = fonts.CreateShaper();
+        using FontRasterizer raster = fonts.CreateRasterizer();
         var glyphs = new ShapedGlyph[8];
         shaper.Shape("😀", FontId.Regular, 20, ref glyphs);
         var cache = new GlyphCache(raster);
@@ -423,7 +418,7 @@ public class InternationalTextTests
     public async Task NaturalLineHeightFitsTheTallestFontOnEachLine()
     {
         using FontLibrary fonts = Headless.SystemFonts();
-        using HarfBuzzShaper shaper = fonts.CreateShaper();
+        using FontShaper shaper = fonts.CreateShaper();
         var latin = new TextLayout();
         var mixed = new TextLayout();
         latin.Layout(shaper, "Hello", Style(), 0);
@@ -478,8 +473,8 @@ public class InternationalTextTests
     public async Task EmojiSequencesAndFlagsAreOneGlyphFromAnEmojiFont()
     {
         using FontLibrary fonts = Headless.SystemFonts();
-        using HarfBuzzShaper shaper = fonts.CreateShaper();
-        using FreeTypeRasterizer raster = fonts.CreateRasterizer();
+        using FontShaper shaper = fonts.CreateShaper();
+        using FontRasterizer raster = fonts.CreateRasterizer();
         var glyphs = new ShapedGlyph[16];
         int count = shaper.Shape("👨‍👩‍👧‍👦", FontId.Regular, 16, ref glyphs); // man ZWJ woman ZWJ girl ZWJ boy
         if (GlyphIds.Font(glyphs[0].Glyph, FontId.Regular) == FontId.Regular)
@@ -509,8 +504,8 @@ public class InternationalTextTests
         }
 
         using FontLibrary fonts = Headless.SystemFonts();
-        using HarfBuzzShaper shaper = fonts.CreateShaper();
-        using FreeTypeRasterizer raster = fonts.CreateRasterizer();
+        using FontShaper shaper = fonts.CreateShaper();
+        using FontRasterizer raster = fonts.CreateRasterizer();
         var glyphs = new ShapedGlyph[16];
         int count = shaper.Shape("\U0001F600", FontId.Regular, 32, ref glyphs); // grinning face
         FontId font = GlyphIds.Font(glyphs[0].Glyph, FontId.Regular);
@@ -533,7 +528,7 @@ public class InternationalTextTests
     }
 
     private static (bool Ok, bool Color, int Width, int Height, int Top, int Opaque, int Yellow, bool Premultiplied)
-        Inspect(FreeTypeRasterizer raster, FontId font, uint glyph)
+        Inspect(FontRasterizer raster, FontId font, uint glyph)
     {
         if (!raster.TryRasterize(font, glyph, 32, 0, out GlyphImage image) || !image.Color)
         {
@@ -573,7 +568,7 @@ public class InternationalTextTests
     public async Task SpacesAndSymbolsNextToEmojiStayInTextFonts()
     {
         using FontLibrary fonts = Headless.SystemFonts();
-        using HarfBuzzShaper shaper = fonts.CreateShaper();
+        using FontShaper shaper = fonts.CreateShaper();
         var glyphs = new ShapedGlyph[32];
         // The emoji is seen first, so the emoji font is registered before any symbol font.
         int count = shaper.Shape("\U0001F600 \u2714 \u2764\uFE0F", FontId.Regular, 16, ref glyphs); // 😀 ✔ ❤️
@@ -601,7 +596,7 @@ public class InternationalTextTests
     public async Task ArabicBrokenMidWordKeepsItsJoinedForms()
     {
         using FontLibrary fonts = Headless.SystemFonts();
-        using HarfBuzzShaper shaper = fonts.CreateShaper();
+        using FontShaper shaper = fonts.CreateShaper();
         const string Word = "بببببببببببب"; // one long word of joining letters
         var whole = new ShapedGlyph[32];
         int count = shaper.Shape(Word, FontId.Regular, 16, ref whole);
@@ -632,7 +627,7 @@ public class InternationalTextTests
     {
         using FontLibrary fonts = Headless.SystemFonts();
         Headless.SkipUnlessDrawn(fonts, "שלום עולם ומה שלומך היום", "Hebrew font");
-        using HarfBuzzShaper shaper = fonts.CreateShaper();
+        using FontShaper shaper = fonts.CreateShaper();
         var layout = new TextLayout();
         layout.Layout(shaper, "שלום עולם ומה שלומך היום", Style(ellipsis: true), 0);
         var placed = new LayoutGlyph[64];
@@ -666,7 +661,7 @@ public class InternationalTextTests
     public async Task MixedScriptLayoutAllocatesNothingOnceWarm()
     {
         using FontLibrary fonts = Headless.SystemFonts();
-        using HarfBuzzShaper shaper = fonts.CreateShaper();
+        using FontShaper shaper = fonts.CreateShaper();
         var layout = new TextLayout();
         string first = "Inbox: שלום עולם 2026 — 日本語のテキスト ✓ مرحبا", second = "Inbox: مرحبا 2027 — 折り返す ✓ שלום עולם";
         for (int i = 0; i < 4; i++)

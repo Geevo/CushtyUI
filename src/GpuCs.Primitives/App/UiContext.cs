@@ -60,7 +60,7 @@ public sealed class UiContext : ICompositorSink
     /// <summary>Platform text input (IME, clipboard) for text fields; null when the host has none.</summary>
     public ITextInputHost? TextInput { get; internal set; }
 
-    /// <summary>App-thread text shaper (HarfBuzz); null when no font could be found.</summary>
+    /// <summary>App-thread text shaper; null when no font could be found.</summary>
     public ITextShaper? Shaper { get; internal set; }
     public double Now => Clock.Now;
 
@@ -95,8 +95,8 @@ public sealed class UiContext : ICompositorSink
 
     /// <summary>
     /// The window is drawn on a CPU adapter (WARP, lavapipe), where it started with no GPU or went after repeated
-    /// device losses: each frame there costs a CPU core, so motion is off (<see cref="ReducedMotion"/>). Kept current
-    /// by the host.
+    /// device losses: each frame there costs a CPU core, so motion is off (<see cref="ReducedMotion"/>) and glass is
+    /// solid (<see cref="ReducedTransparency"/>). Kept current by the host.
     /// </summary>
     public bool SoftwareRendering { get; set; }
 
@@ -107,8 +107,18 @@ public sealed class UiContext : ICompositorSink
     /// </summary>
     public float TextScale { get; set; } = 1;
 
-    /// <summary>Reduced-transparency preference: when true, glass draws the theme's solid surface.</summary>
-    public bool ReducedTransparency { get; set; }
+    /// <summary>
+    /// Reduced-transparency preference: when true, glass draws the theme's solid surface. True while the window is
+    /// drawn on the CPU (<see cref="SoftwareRendering"/>), where blurring what is behind glass costs a core, whatever
+    /// the app set.
+    /// </summary>
+    public bool ReducedTransparency
+    {
+        get => _reducedTransparency || SoftwareRendering;
+        set => _reducedTransparency = value;
+    }
+
+    private bool _reducedTransparency;
 
     internal bool QuitRequested => _quit.Value;
     private QuitFlag _quit = new();

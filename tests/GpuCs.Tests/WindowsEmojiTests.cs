@@ -14,8 +14,8 @@ public class WindowsEmojiTests
     {
         using FontLibrary fonts = FontLibrary.CreateDefault()!;
         FontId id = fonts.Add(SegoeEmoji);
-        using HarfBuzzShaper shaper = fonts.CreateShaper();
-        using FreeTypeRasterizer raster = fonts.CreateRasterizer();
+        using FontShaper shaper = fonts.CreateShaper();
+        using FontRasterizer raster = fonts.CreateRasterizer();
         var glyphs = new ShapedGlyph[8];
         shaper.Shape(emoji, id, 32, ref glyphs);
         bool ok = raster.TryRasterize(id, glyphs[0].Glyph, 32, 0, out GlyphImage image);
@@ -64,7 +64,7 @@ public class WindowsEmojiTests
     private static string[] FontsFor(string text)
     {
         using FontLibrary fonts = FontLibrary.CreateDefault()!;
-        using HarfBuzzShaper shaper = fonts.CreateShaper();
+        using FontShaper shaper = fonts.CreateShaper();
         var glyphs = new ShapedGlyph[64];
         int count = shaper.Shape(text, FontId.Regular, 16, ref glyphs);
         var result = new List<string>();

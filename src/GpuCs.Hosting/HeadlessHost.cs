@@ -362,8 +362,8 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
     private readonly WindowSemantics _semantics = new();
     private bool _wake;
     private readonly CommandQueue _queue = new(16384, growable: true);
-    private readonly HarfBuzzShaper? _shaper;
-    private readonly FreeTypeRasterizer? _rasterizer;
+    private readonly FontShaper? _shaper;
+    private readonly FontRasterizer? _rasterizer;
     private readonly GlyphCache? _glyphs;
     private readonly global::GpuCs.Scene.Scene _scene = new();
     private readonly IRenderer? _renderer;
@@ -400,7 +400,7 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
             return null;
         }
 
-        GpuCs.Imaging.ImageSource.InstallDefaultDecoder(GpuCs.Platform.Sdl3.SdlImage.TryCreate());
+        GpuCs.Imaging.ImageSource.InstallDefaultDecoder();
         WindowIcon? icon = WindowIcon.Decode(
             options.Icon, options.IconSize, GpuCs.Imaging.ImageSource.Decoder, out string? error);
         if (icon == null)
@@ -487,7 +487,7 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
 
         _glyphs ??= new GlyphCache(NoGlyphs.Instance); // vector paths need it without fonts too
         Compositor = new Compositor(_glyphs) { FrameStyle = Ui.FrameStyle };
-        GpuCs.Imaging.ImageSource.InstallDefaultDecoder(GpuCs.Platform.Sdl3.SdlImage.TryCreate());
+        GpuCs.Imaging.ImageSource.InstallDefaultDecoder();
         int pixelWidth = (int)MathF.Round(options.Width * options.Scale);
         int pixelHeight = (int)MathF.Round(options.Height * options.Scale);
         if (options.Render)

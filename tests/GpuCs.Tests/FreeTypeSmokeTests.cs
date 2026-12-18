@@ -6,7 +6,7 @@ namespace GpuCs.Tests;
 /// <summary>Real HarfBuzz + FreeType on the bundled fonts, so it runs on any machine.</summary>
 public class FreeTypeSmokeTests
 {
-    private static (bool, int, int) Rasterize(FreeTypeRasterizer raster, uint glyph)
+    private static (bool, int, int) Rasterize(FontRasterizer raster, uint glyph)
     {
         bool ok = raster.TryRasterize(FontId.Regular, glyph, 16, 0, out GlyphImage img);
         return (ok, img.Width, img.Height);
@@ -17,8 +17,8 @@ public class FreeTypeSmokeTests
     public async Task ShapesRasterisesAndReshapesWithoutAllocating()
     {
         using FontLibrary fonts = Headless.BundledFonts();
-        using HarfBuzzShaper shaper = fonts.CreateShaper();
-        using FreeTypeRasterizer raster = fonts.CreateRasterizer();
+        using FontShaper shaper = fonts.CreateShaper();
+        using FontRasterizer raster = fonts.CreateRasterizer();
 
         FontMetrics metrics = shaper.GetMetrics(FontId.Regular, 16);
         await Assert.That(metrics.Ascent).IsGreaterThan(8f);
@@ -62,8 +62,8 @@ public class FreeTypeSmokeTests
         // registered after the first frame grows the rasterizer's per-font tables when its first glyph is drawn.
         using FontLibrary fonts = Headless.BundledFonts();
         fonts.DiscoverFallbacks = false;
-        using HarfBuzzShaper shaper = fonts.CreateShaper();
-        using FreeTypeRasterizer raster = fonts.CreateRasterizer();
+        using FontShaper shaper = fonts.CreateShaper();
+        using FontRasterizer raster = fonts.CreateRasterizer();
         var glyphs = new ShapedGlyph[16];
         int count = shaper.Shape("Hello", FontId.Regular, 16, ref glyphs);
         var cache = new GlyphCache(raster, 256, 1024);

@@ -1,7 +1,6 @@
 using System.Buffers.Binary;
 using System.Text;
 using GpuCs.Imaging;
-using GpuCs.Platform.Sdl3;
 
 namespace GpuCs.Tests;
 
@@ -55,7 +54,7 @@ public class ImageHeaderTests
     [Test]
     public async Task AnImageStatingTooLargeASizeIsRefusedBeforeItDecodes()
     {
-        IImageDecoder decoder = SdlImage.TryCreate()!;
+        IImageDecoder decoder = BuiltInDecoder.Instance;
         byte[] png = Png(100_000, 100_000);
         decoder.TryDecode(png, out _, out _, out _, out string? error);
         await Assert.That(error).IsEqualTo("100000x100000 is larger than an image is let be");
@@ -70,7 +69,7 @@ public class ImageHeaderTests
     [Test]
     public async Task AnSvgStatingNoSizeIsDrawnIntoABrowsersDefault()
     {
-        IImageDecoder decoder = SdlImage.TryCreate()!;
+        IImageDecoder decoder = BuiltInDecoder.Instance;
         byte[] svg = Svg("", "<rect width=\"9000\" height=\"8000\" fill=\"#f00\"/>");
         bool decoded = decoder.TryDecode(svg, out int width, out int height, out _, out string? error);
         await Assert.That(decoded).IsTrue().Because(error ?? "");

@@ -3,7 +3,6 @@ using System.Collections.Concurrent;
 using GpuCs.Compositing;
 using GpuCs.Motion;
 using GpuCs.Platform;
-using GpuCs.Platform.Sdl3;
 using GpuCs.Text.FreeType;
 
 namespace GpuCs.Hosting;
@@ -12,13 +11,13 @@ namespace GpuCs.Hosting;
 internal sealed class DesktopWindow
 {
     public required AppWindow Handle;
-    public required Sdl3Window Window;
+    public required IPlatformWindow Window;
     public required CommandQueue Queue;
     public required PresentationSnapshot Snapshot;
     public required UiContext Ui;
     public required RenderLoop Render;
     public required NativeSurface Surface;
-    public FreeTypeRasterizer? Rasterizer;
+    public FontRasterizer? Rasterizer;
     /// <summary>Events for it arrived in this batch (it publishes even if it sent nothing).</summary>
     public bool HadEvents;
     /// <summary>Whether it was maximized when the app last heard (a change sends WindowStateChanged).</summary>
@@ -31,19 +30,19 @@ internal sealed class DesktopWindow
 /// <summary>
 /// The desktop host's windows. Opening and closing happen between batches (<see cref="ApplyPending"/>), so the
 /// list never changes while the loop walks it. Each window has its own render thread and GPU device; fonts and
-/// the shaper are shared on the app thread, each render thread rasterizes with its own FreeType instance.
+/// the shaper are shared on the app thread, each render thread rasterizes with its own font faces.
 /// </summary>
 internal sealed class DesktopWindows(
     DesktopOptions options,
     AnimationClock clock,
     FontLibrary? fonts,
-    HarfBuzzShaper? shaper)
+    FontShaper? shaper)
     : IWindowSystem, IDisposable
 {
     private readonly DesktopOptions _options = options;
     private readonly AnimationClock _clock = clock;
     private readonly FontLibrary? _fonts = fonts;
-    private readonly HarfBuzzShaper? _shaper = shaper;
+    private readonly FontShaper? _shaper = shaper;
     private readonly List<AppWindow> _toOpen = [], _toClose = [];
     private readonly ConcurrentQueue<(UiContext Ui, FileDialogResult Result)> _dialogs = new();
     private UiContext.QuitFlag? _quit;
@@ -154,7 +153,7 @@ internal sealed class DesktopWindows(
     }
 
     // The app's icon on a window as it opens, decoded with the first. A bad image is said once and the window kept.
-    private void SetIcon(Sdl3Window window)
+    private void SetIcon(IPlatformWindow window)
     {
         if (!_iconRead && _options.Icon != null)
         {
@@ -180,9 +179,9 @@ internal sealed class DesktopWindows(
     {
         WindowOptions options = handle.Options;
         var placement = new WindowBounds(options.X, options.Y, options.Width, options.Height);
-        var window = new Sdl3Window(
-            options.Title, placement, options.Resizable, options.Frame, maximized: options.Maximized);
-        LaunchTimeline.Mark("sdl window");
+        IPlatformWindow window = DesktopPlatform.Open(
+            options.Title, placement, options.Resizable, options.Frame, options.Maximized);
+        LaunchTimeline.Mark("os window");
         SetIcon(window);
         if (options.MinWidth > 0 || options.MinHeight > 0)
         {
@@ -197,9 +196,9 @@ internal sealed class DesktopWindows(
             TextInput = window,
             Windows = this,
             Window = handle,
-            FileDialogs = new SdlFileDialogs(window),
-            UrlOpener = GpuCs.Platform.Sdl3.SdlUrls.Open,
-            ThreadWake = window.WakePlain, // SDL_PushEvent is thread-safe
+            FileDialogs = window.FileDialogs,
+            UrlOpener = DesktopPlatform.UrlOpener,
+            ThreadWake = window.WakePlain, // thread-safe
             WindowControls = window,
             Frame = options.Frame,
             AppIcon = _iconImage,
@@ -209,7 +208,7 @@ internal sealed class DesktopWindows(
             _dialogs.Enqueue((target, result));
             if (Open.Count > 0)
             {
-                Open[0].Window.WakePlain(); // SDL_PushEvent is thread-safe
+                Open[0].Window.WakePlain(); // thread-safe
             }
         };
         if (_quit == null)
@@ -223,7 +222,7 @@ internal sealed class DesktopWindows(
 
         handle.Ui = ui;
 
-        FreeTypeRasterizer? rasterizer = _fonts?.CreateRasterizer(); // render-thread only
+        FontRasterizer? rasterizer = _fonts?.CreateRasterizer(); // render-thread only
         NativeSurface surface = window.GetNativeSurface();
         DesktopOptions renderOptions = handle.IsMain ? _options : _options with
         {
@@ -249,13 +248,31 @@ internal sealed class DesktopWindows(
 
         WindowEvents.Resize(ui, pixelWidth, pixelHeight, window.Scale, window.Inset);
         ui.SetBackground(new ColorF(0.07f, 0.07f, 0.09f));
-        ui.SystemTheme = Sdl3Window.SystemTheme;
+        ui.SystemTheme = DesktopPlatform.SystemTheme;
         Preferences?.ApplyTo(ui);
         LaunchTimeline.Mark("ui");
         handle.App.OnStart(ui);
         LaunchTimeline.Mark("app start");
         ui.Commit();
-        render.WaitUntilReady();
+        try
+        {
+            render.WaitUntilReady();
+        }
+        catch (RendererUnavailableException)
+        {
+            render.Stop(TimeSpan.FromSeconds(2));
+            window.Dispose();
+            queue.Dispose();
+            rasterizer?.Dispose();
+            throw;
+        }
+
+        if (!handle.IsMain && _options.LiveStats)
+        {
+            // Each window makes its own device: after the first went to software, this says where a new one is.
+            Console.WriteLine($"[gpu-cs] window \"{options.Title}\": {render.RendererDescription}");
+        }
+
         var made = new DesktopWindow
         {
             Handle = handle,

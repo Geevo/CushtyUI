@@ -632,11 +632,15 @@ internal struct ImageCopy()
     public uint Depth = 1;
 }
 
-/// <summary>A Wayland, Xlib or Win32 window's: its display or module, then the window.</summary>
+/// <summary>
+/// A Wayland, Xlib, xcb or Win32 window's: its display, connection or module, then the window (an xcb window id in
+/// the low 32 bits).
+/// </summary>
 [StructLayout(LayoutKind.Sequential)]
 internal unsafe struct SurfaceInfo
 {
     public const int Xlib = 1000004000;
+    public const int Xcb = 1000005000;
     public const int Wayland = 1000006000;
     public const int Win32 = 1000009000;
 

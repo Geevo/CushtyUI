@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using GpuCs.DesktopBus;
 using GpuCs.Platform;
 using GpuCs.Text;
 using GpuCs.UI;
@@ -7,7 +8,7 @@ using GpuCs.UI;
 namespace GpuCs.Platform.AtSpi;
 
 // The objects: requests from clients, answered from the semantic tree, and change events.
-public sealed unsafe partial class AtSpiBridge
+public sealed partial class AtSpiBridge
 {
     private const string Accessible = "org.a11y.atspi.Accessible";
     private const string Application = "org.a11y.atspi.Application";
@@ -134,41 +135,39 @@ public sealed unsafe partial class AtSpiBridge
 
     // Requests ---------------------------------------------------------------------------------------
 
-    private int OnMessage(nint message)
+    private void OnMessage(DBusMessage message)
     {
-        int type = DBus.dbus_message_get_type(message);
-        string interfaceName = DBus.Str(DBus.dbus_message_get_interface(message)) ?? "";
-        string member = DBus.Str(DBus.dbus_message_get_member(message)) ?? "";
-        if (type == DBus.MessageSignal)
+        string interfaceName = message.Interface ?? "";
+        string member = message.Member ?? "";
+        if (message.Kind == DBusMessageKind.Signal)
         {
             if (interfaceName == "org.a11y.atspi.Registry")
             {
                 OnRegistrySignal(message, member);
             }
 
-            return DBus.HandlerNotYetHandled;
+            return;
         }
 
-        if (type != DBus.MessageMethodCall)
+        if (message.Kind != DBusMessageKind.MethodCall)
         {
-            return DBus.HandlerNotYetHandled;
+            return;
         }
 
-        string path = DBus.Str(DBus.dbus_message_get_path(message)) ?? "";
+        string path = message.Path ?? "";
         RequestsHandled++;
         if (_trace)
         {
-            string? signature = DBus.Str(DBus.dbus_message_get_signature(message));
-            Console.Error.WriteLine($"[gpu-cs] accessibility: {path} {interfaceName}.{member}({signature})");
+            Console.Error.WriteLine($"[gpu-cs] accessibility: {path} {interfaceName}.{member}({message.Signature})");
         }
 
-        nint reply = 0;
+        DBusMessage? reply = null;
         string? errorName = null;
         string? errorText = null;
         try
         {
             reply = Handle(message, path, interfaceName, member);
-            if (reply == 0)
+            if (reply == null)
             {
                 errorName = "org.freedesktop.DBus.Error.UnknownMethod";
                 errorText = $"no {interfaceName}.{member} on {path}";
@@ -178,7 +177,7 @@ public sealed unsafe partial class AtSpiBridge
         {
             (errorName, errorText) = (error.Name, error.Message);
         }
-        catch (ArgumentException error)
+        catch (Exception error) when (error is ArgumentException or InvalidDataException)
         {
             (errorName, errorText) = ("org.freedesktop.DBus.Error.InvalidArgs", error.Message);
         }
@@ -189,32 +188,21 @@ public sealed unsafe partial class AtSpiBridge
 
         if (errorName != null)
         {
-            if (reply != 0)
-            {
-                DBus.dbus_message_unref(reply);
-            }
-
             if (_trace)
             {
                 Console.Error.WriteLine($"[gpu-cs] accessibility:   error {errorName}: {errorText}");
             }
 
-            byte* errorNameText = DBus.Utf8(errorName), errorMessageText = DBus.Utf8(errorText ?? "");
-            reply = DBus.dbus_message_new_error(message, errorNameText, errorMessageText);
-            DBus.Free(errorNameText);
-            DBus.Free(errorMessageText);
+            reply = DBusMessage.Error(message, errorName, errorText ?? "");
         }
 
-        if (DBus.dbus_message_get_no_reply(message) == 0)
+        if (!message.NoReplyExpected)
         {
-            DBus.dbus_connection_send(_connection, reply, null);
+            _connection!.Send(reply!);
         }
-
-        DBus.dbus_message_unref(reply);
-        return DBus.HandlerHandled;
     }
 
-    private void OnRegistrySignal(nint message, string member)
+    private void OnRegistrySignal(DBusMessage message, string member)
     {
         _reader.Begin(message);
         if (member == "EventListenerRegistered")
@@ -260,19 +248,19 @@ public sealed unsafe partial class AtSpiBridge
         }
     }
 
-    private nint NewReply(nint message)
+    private DBusMessage NewReply(DBusMessage message)
     {
-        nint reply = DBus.dbus_message_new_method_return(message);
+        DBusMessage reply = DBusMessage.MethodReturn(message);
         _writer.Begin(reply);
         return reply;
     }
 
-    private nint Handle(nint message, string path, string interfaceName, string member)
+    private DBusMessage? Handle(DBusMessage message, string path, string interfaceName, string member)
     {
         _reader.Begin(message);
         if (interfaceName == "org.freedesktop.DBus.Introspectable" && member == "Introspect")
         {
-            nint reply = NewReply(message);
+            DBusMessage reply = NewReply(message);
             _writer.String(Introspection);
             return reply;
         }
@@ -281,10 +269,10 @@ public sealed unsafe partial class AtSpiBridge
         {
             if (member != "GetItems")
             {
-                return 0;
+                return null;
             }
 
-            nint reply = NewReply(message);
+            DBusMessage reply = NewReply(message);
             _writer.EmptyArray("((so)(so)(so)iiassusau)");
             return reply;
         }
@@ -306,13 +294,13 @@ public sealed unsafe partial class AtSpiBridge
                 "Get" => PropertyGet(message, view, index, target, _reader.String()),
                 "GetAll" => PropertyGetAll(message, view, index, target),
                 "Set" => PropertySet(message, view, index, target, _reader.String()),
-                _ => 0,
+                _ => null,
             };
         }
 
         if (!Has(has, interfaceName))
         {
-            return 0;
+            return null;
         }
 
         return interfaceName switch
@@ -322,7 +310,7 @@ public sealed unsafe partial class AtSpiBridge
             {
                 "GetLocale" => StringReply(message, Locale),
                 "GetApplicationBusAddress" => StringReply(message, ""), // no peer-to-peer connections
-                _ => 0,
+                _ => null,
             },
             Component => HandleComponent(message, view, index, member),
             ActionIface => HandleAction(message, view, index, member),
@@ -330,7 +318,7 @@ public sealed unsafe partial class AtSpiBridge
             EditableText => HandleEditable(message, view, index, member),
             Hypertext => HandleHypertext(message, view, index, member),
             Hyperlink => HandleHyperlink(message, view, index, member),
-            _ => 0,
+            _ => null,
         };
     }
 
@@ -448,23 +436,23 @@ public sealed unsafe partial class AtSpiBridge
         return locale.Split('.')[0];
     }
 
-    private nint StringReply(nint message, string text)
+    private DBusMessage? StringReply(DBusMessage message, string text)
     {
-        nint reply = NewReply(message);
+        DBusMessage reply = NewReply(message);
         _writer.String(text);
         return reply;
     }
 
-    private nint BoolReply(nint message, bool value)
+    private DBusMessage? BoolReply(DBusMessage message, bool value)
     {
-        nint reply = NewReply(message);
+        DBusMessage reply = NewReply(message);
         _writer.Bool(value);
         return reply;
     }
 
-    private nint IntReply(nint message, int value)
+    private DBusMessage? IntReply(DBusMessage message, int value)
     {
-        nint reply = NewReply(message);
+        DBusMessage reply = NewReply(message);
         _writer.Int32(value);
         return reply;
     }
@@ -775,14 +763,14 @@ public sealed unsafe partial class AtSpiBridge
 
     // Accessible -------------------------------------------------------------------------------------
 
-    private nint HandleAccessible(nint message, View view, int index, string member)
+    private DBusMessage? HandleAccessible(DBusMessage message, View view, int index, string member)
     {
         switch (member)
         {
             case "GetChildren":
                 {
-                    nint reply = NewReply(message);
-                    _writer.Open(DBus.TypeArray, "(so)");
+                    DBusMessage reply = NewReply(message);
+                    _writer.Open(DBusType.Array, "(so)");
                     for (int position = 0, count = view.ChildCount(index); position < count; position++)
                     {
                         WriteRef(view, view.Child(index, position));
@@ -794,7 +782,7 @@ public sealed unsafe partial class AtSpiBridge
             case "GetChildAtIndex":
                 {
                     int position = _reader.Int32();
-                    nint reply = NewReply(message);
+                    DBusMessage reply = NewReply(message);
                     WriteRef(view, view.Child(index, position));
                     return reply;
                 }
@@ -802,7 +790,7 @@ public sealed unsafe partial class AtSpiBridge
                 return IntReply(message, index < 0 ? -1 : view.IndexInParent[index]);
             case "GetRole":
                 {
-                    nint reply = NewReply(message);
+                    DBusMessage reply = NewReply(message);
                     _writer.UInt32(RoleOf(view, index).Role);
                     return reply;
                 }
@@ -811,8 +799,8 @@ public sealed unsafe partial class AtSpiBridge
             case "GetState":
                 {
                     ulong states = StatesOf(view, index);
-                    nint reply = NewReply(message);
-                    _writer.Open(DBus.TypeArray, "u");
+                    DBusMessage reply = NewReply(message);
+                    _writer.Open(DBusType.Array, "u");
                     _writer.UInt32((uint)states);
                     _writer.UInt32((uint)(states >> 32));
                     _writer.Close();
@@ -820,15 +808,15 @@ public sealed unsafe partial class AtSpiBridge
                 }
             case "GetAttributes":
                 {
-                    nint reply = NewReply(message);
-                    _writer.Open(DBus.TypeArray, "{ss}");
-                    _writer.Open(DBus.TypeDictEntry);
+                    DBusMessage reply = NewReply(message);
+                    _writer.Open(DBusType.Array, "{ss}");
+                    _writer.Open(DBusType.DictEntry);
                     _writer.String("toolkit");
                     _writer.String("gpu-cs");
                     _writer.Close();
                     if (index >= 0 && view.Nodes[index].Key is int key)
                     {
-                        _writer.Open(DBus.TypeDictEntry);
+                        _writer.Open(DBusType.DictEntry);
                         _writer.String("id");
                         _writer.String(key.ToString(CultureInfo.InvariantCulture));
                         _writer.Close();
@@ -837,7 +825,7 @@ public sealed unsafe partial class AtSpiBridge
                     // A landmark's kind, which Orca reads from xml-roles as a browser gives it.
                     if (index >= 0 && LandmarkName(view.Nodes[index].Role) is { } landmark)
                     {
-                        _writer.Open(DBus.TypeDictEntry);
+                        _writer.Open(DBusType.DictEntry);
                         _writer.String("xml-roles");
                         _writer.String(landmark);
                         _writer.Close();
@@ -845,7 +833,7 @@ public sealed unsafe partial class AtSpiBridge
 
                     if (index >= 0 && view.Nodes[index].Level > 0)
                     {
-                        _writer.Open(DBus.TypeDictEntry);
+                        _writer.Open(DBusType.DictEntry);
                         _writer.String("level");
                         _writer.String(view.Nodes[index].Level.ToString(CultureInfo.InvariantCulture));
                         _writer.Close();
@@ -856,15 +844,15 @@ public sealed unsafe partial class AtSpiBridge
                 }
             case "GetApplication":
                 {
-                    nint reply = NewReply(message);
+                    DBusMessage reply = NewReply(message);
                     _writer.Reference(BusName, RootPath);
                     return reply;
                 }
             case "GetInterfaces":
                 {
                     Ifaces has = InterfacesOf(view, index);
-                    nint reply = NewReply(message);
-                    _writer.Open(DBus.TypeArray, "s");
+                    DBusMessage reply = NewReply(message);
+                    _writer.Open(DBusType.Array, "s");
                     ReadOnlySpan<string> names =
                     [
                         Accessible, Application, Component, ActionIface, ValueIface, TextIface, EditableText,
@@ -883,8 +871,8 @@ public sealed unsafe partial class AtSpiBridge
                 }
             case "GetRelationSet":
                 {
-                    nint reply = NewReply(message);
-                    _writer.Open(DBus.TypeArray, "(ua(so))");
+                    DBusMessage reply = NewReply(message);
+                    _writer.Open(DBusType.Array, "(ua(so))");
                     if (index >= 0)
                     {
                         WriteRelations(view, index);
@@ -894,7 +882,7 @@ public sealed unsafe partial class AtSpiBridge
                     return reply;
                 }
             default:
-                return 0;
+                return null;
         }
     }
 
@@ -923,9 +911,9 @@ public sealed unsafe partial class AtSpiBridge
             return; // not in the tree (a decoration)
         }
 
-        _writer.Open(DBus.TypeStruct, null);
+        _writer.Open(DBusType.Struct, null);
         _writer.UInt32(type);
-        _writer.Open(DBus.TypeArray, "(so)");
+        _writer.Open(DBusType.Array, "(so)");
         WriteRef(view, target);
         _writer.Close();
         _writer.Close();
@@ -943,9 +931,9 @@ public sealed unsafe partial class AtSpiBridge
 
             if (!open)
             {
-                _writer.Open(DBus.TypeStruct, null);
+                _writer.Open(DBusType.Struct, null);
                 _writer.UInt32(type);
-                _writer.Open(DBus.TypeArray, "(so)");
+                _writer.Open(DBusType.Array, "(so)");
                 open = true;
             }
 
@@ -974,12 +962,11 @@ public sealed unsafe partial class AtSpiBridge
         [Hyperlink] = ["NAnchors", "StartIndex", "EndIndex"],
     };
 
-    private nint PropertyGet(nint message, View view, int index, string interfaceName, string name)
+    private DBusMessage? PropertyGet(DBusMessage message, View view, int index, string interfaceName, string name)
     {
-        nint reply = NewReply(message);
+        DBusMessage reply = NewReply(message);
         if (!WriteProperty(view, index, interfaceName, name))
         {
-            DBus.dbus_message_unref(reply);
             throw new DBusErrorException(
                 "org.freedesktop.DBus.Error.UnknownProperty", $"no property {interfaceName}.{name}");
         }
@@ -987,15 +974,15 @@ public sealed unsafe partial class AtSpiBridge
         return reply;
     }
 
-    private nint PropertyGetAll(nint message, View view, int index, string interfaceName)
+    private DBusMessage? PropertyGetAll(DBusMessage message, View view, int index, string interfaceName)
     {
-        nint reply = NewReply(message);
-        _writer.Open(DBus.TypeArray, "{sv}");
+        DBusMessage reply = NewReply(message);
+        _writer.Open(DBusType.Array, "{sv}");
         if (PropertyNames.TryGetValue(interfaceName, out string[]? names))
         {
             foreach (string name in names)
             {
-                _writer.Open(DBus.TypeDictEntry);
+                _writer.Open(DBusType.DictEntry);
                 _writer.String(name);
                 WriteProperty(view, index, interfaceName, name);
                 _writer.Close();
@@ -1080,7 +1067,7 @@ public sealed unsafe partial class AtSpiBridge
                 _writer.VariantInt32(ActionCount(view, index));
                 return true;
             case (Hyperlink, "NAnchors"):
-                _writer.Open(DBus.TypeVariant, "n");
+                _writer.Open(DBusType.Variant, "n");
                 _writer.Int16(1);
                 _writer.Close();
                 return true;
@@ -1095,7 +1082,7 @@ public sealed unsafe partial class AtSpiBridge
         }
     }
 
-    private nint PropertySet(nint message, View view, int index, string interfaceName, string name)
+    private DBusMessage? PropertySet(DBusMessage message, View view, int index, string interfaceName, string name)
     {
         _reader.Enter(); // the variant
         switch (interfaceName, name)
@@ -1153,15 +1140,15 @@ public sealed unsafe partial class AtSpiBridge
         return ((int)MathF.Round(x), (int)MathF.Round(y), width, height);
     }
 
-    private nint HandleComponent(nint message, View view, int index, string member)
+    private DBusMessage? HandleComponent(DBusMessage message, View view, int index, string member)
     {
         switch (member)
         {
             case "GetExtents":
                 {
                     (int left, int top, int width, int height) = Extents(view, index, _reader.UInt32());
-                    nint reply = NewReply(message);
-                    _writer.Open(DBus.TypeStruct);
+                    DBusMessage reply = NewReply(message);
+                    _writer.Open(DBusType.Struct);
                     _writer.Int32(left);
                     _writer.Int32(top);
                     _writer.Int32(width);
@@ -1172,7 +1159,7 @@ public sealed unsafe partial class AtSpiBridge
             case "GetPosition":
                 {
                     (int left, int top, int width, int height) = Extents(view, index, _reader.UInt32());
-                    nint reply = NewReply(message);
+                    DBusMessage reply = NewReply(message);
                     _writer.Int32(left);
                     _writer.Int32(top);
                     return reply;
@@ -1180,7 +1167,7 @@ public sealed unsafe partial class AtSpiBridge
             case "GetSize":
                 {
                     (int left, int top, int width, int height) = Extents(view, index, 1);
-                    nint reply = NewReply(message);
+                    DBusMessage reply = NewReply(message);
                     _writer.Int32(width);
                     _writer.Int32(height);
                     return reply;
@@ -1195,13 +1182,13 @@ public sealed unsafe partial class AtSpiBridge
                 {
                     int x = _reader.Int32(), y = _reader.Int32();
                     int hit = AccessibleAtPoint(view, index, x, y, _reader.UInt32());
-                    nint reply = NewReply(message);
+                    DBusMessage reply = NewReply(message);
                     WriteRef(view, hit);
                     return reply;
                 }
             case "GetLayer":
                 {
-                    nint reply = NewReply(message);
+                    DBusMessage reply = NewReply(message);
                     _writer.UInt32(view.Nodes[index].Role switch
                     {
                         Role.Window => 7u,
@@ -1212,13 +1199,13 @@ public sealed unsafe partial class AtSpiBridge
                 }
             case "GetMDIZOrder":
                 {
-                    nint reply = NewReply(message);
+                    DBusMessage reply = NewReply(message);
                     _writer.Int16(0);
                     return reply;
                 }
             case "GetAlpha":
                 {
-                    nint reply = NewReply(message);
+                    DBusMessage reply = NewReply(message);
                     _writer.Double(view.Nodes[index].Opacity);
                     return reply;
                 }
@@ -1237,7 +1224,7 @@ public sealed unsafe partial class AtSpiBridge
             case "SetExtents" or "SetPosition" or "SetSize" or "ScrollToPoint":
                 return BoolReply(message, false);
             default:
-                return 0;
+                return null;
         }
     }
 
@@ -1287,7 +1274,7 @@ public sealed unsafe partial class AtSpiBridge
 
     // Action -----------------------------------------------------------------------------------------
 
-    private nint HandleAction(nint message, View view, int index, string member)
+    private DBusMessage? HandleAction(DBusMessage message, View view, int index, string member)
     {
         // ATK's "mnemonic;sequence;accelerator" form, which Orca splits on ';' to speak the accelerator.
         KeyChord chord = view.Nodes[index].Shortcut;
@@ -1297,11 +1284,11 @@ public sealed unsafe partial class AtSpiBridge
         {
             case "GetActions":
                 {
-                    nint reply = NewReply(message);
-                    _writer.Open(DBus.TypeArray, "(sss)");
+                    DBusMessage reply = NewReply(message);
+                    _writer.Open(DBusType.Array, "(sss)");
                     for (int action = 0, count = ActionCount(view, index); action < count; action++)
                     {
-                        _writer.Open(DBus.TypeStruct);
+                        _writer.Open(DBusType.Struct);
                         _writer.String(ActionAt(view, index, action)!);
                         _writer.String("");
                         _writer.String(action == 0 && primary ? binding : "");
@@ -1334,7 +1321,7 @@ public sealed unsafe partial class AtSpiBridge
                     return BoolReply(message, ok);
                 }
             default:
-                return 0;
+                return null;
         }
     }
 
@@ -1387,7 +1374,7 @@ public sealed unsafe partial class AtSpiBridge
         return (CodePoints(text, node.LinkStart), CodePoints(text, node.LinkEnd));
     }
 
-    private nint HandleHypertext(nint message, View view, int index, string member)
+    private DBusMessage? HandleHypertext(DBusMessage message, View view, int index, string member)
     {
         switch (member)
         {
@@ -1396,7 +1383,7 @@ public sealed unsafe partial class AtSpiBridge
             case "GetLink":
                 {
                     int link = LinkAt(view, index, _reader.Int32());
-                    nint reply = NewReply(message);
+                    DBusMessage reply = NewReply(message);
                     if (link < 0)
                     {
                         WriteRef(view, -2);
@@ -1424,18 +1411,18 @@ public sealed unsafe partial class AtSpiBridge
                     return IntReply(message, -1);
                 }
             default:
-                return 0;
+                return null;
         }
     }
 
-    private nint HandleHyperlink(nint message, View view, int index, string member)
+    private DBusMessage? HandleHyperlink(DBusMessage message, View view, int index, string member)
     {
         switch (member)
         {
             case "GetObject":
                 {
                     int anchor = _reader.Int32();
-                    nint reply = NewReply(message);
+                    DBusMessage reply = NewReply(message);
                     WriteRef(view, anchor == 0 ? index : -2);
                     return reply;
                 }
@@ -1445,7 +1432,7 @@ public sealed unsafe partial class AtSpiBridge
             case "IsValid":
                 return BoolReply(message, true);
             default:
-                return 0;
+                return null;
         }
     }
 
@@ -1634,16 +1621,16 @@ public sealed unsafe partial class AtSpiBridge
         return index - (pair ? 2 : 1);
     }
 
-    private nint TextRangeReply(nint message, string text, int start, int end)
+    private DBusMessage? TextRangeReply(DBusMessage message, string text, int start, int end)
     {
-        nint reply = NewReply(message);
+        DBusMessage reply = NewReply(message);
         _writer.String(text[start..end]);
         _writer.Int32(CodePoints(text, start));
         _writer.Int32(CodePoints(text, end));
         return reply;
     }
 
-    private nint HandleText(nint message, View view, int index, string member)
+    private DBusMessage? HandleText(DBusMessage message, View view, int index, string member)
     {
         SemanticNode node = view.Nodes[index];
         string text = TextOf(node);
@@ -1699,19 +1686,19 @@ public sealed unsafe partial class AtSpiBridge
                 return IntReply(message, -1);
             case "GetBoundedRanges":
                 {
-                    nint reply = NewReply(message);
+                    DBusMessage reply = NewReply(message);
                     _writer.EmptyArray("(iisv)");
                     return reply;
                 }
             case "ScrollSubstringTo" or "ScrollSubstringToPoint":
                 return BoolReply(message, false);
             default:
-                return 0;
+                return null;
         }
     }
 
     // The caret and the selection in a text: where they are, and moving them in a field.
-    private nint HandleSelection(nint message, SemanticNode node, string text, string member)
+    private DBusMessage? HandleSelection(DBusMessage message, SemanticNode node, string text, string member)
     {
         int id = node.VisualId;
         switch (member)
@@ -1729,7 +1716,7 @@ public sealed unsafe partial class AtSpiBridge
                 {
                     _reader.Int32();
                     int start = Math.Min(node.Caret, node.Anchor), end = Math.Max(node.Caret, node.Anchor);
-                    nint reply = NewReply(message);
+                    DBusMessage reply = NewReply(message);
                     _writer.Int32(start < 0 || start == end ? 0 : CodePoints(text, start));
                     _writer.Int32(start < 0 || start == end ? 0 : CodePoints(text, end));
                     return reply;
@@ -1755,12 +1742,12 @@ public sealed unsafe partial class AtSpiBridge
                     return BoolReply(message, ok);
                 }
             default:
-                return 0;
+                return null;
         }
     }
 
     // A text's formatting: the run of it around an offset, or one attribute there.
-    private nint HandleTextAttributes(nint message, SemanticNode node, string text, string member)
+    private DBusMessage? HandleTextAttributes(DBusMessage message, SemanticNode node, string text, string member)
     {
         switch (member)
         {
@@ -1784,7 +1771,7 @@ public sealed unsafe partial class AtSpiBridge
                     // The run of equal formatting around the offset (defaults aren't repeated).
                     int at = Utf16(text, _reader.Int32());
                     (RichMark marks, bool wrong, int start, int end) = RunAt(node, text, at);
-                    nint reply = NewReply(message);
+                    DBusMessage reply = NewReply(message);
                     WriteAttributes(marks, wrong);
                     _writer.Int32(CodePoints(text, start));
                     _writer.Int32(CodePoints(text, end));
@@ -1792,16 +1779,16 @@ public sealed unsafe partial class AtSpiBridge
                 }
             case "GetDefaultAttributes" or "GetDefaultAttributeSet":
                 {
-                    nint reply = NewReply(message);
+                    DBusMessage reply = NewReply(message);
                     _writer.EmptyArray("{ss}");
                     return reply;
                 }
             default:
-                return 0;
+                return null;
         }
     }
 
-    private nint CharacterExtents(nint message, View view, int index, string member)
+    private DBusMessage? CharacterExtents(DBusMessage message, View view, int index, string member)
     {
         // The element's box: per-character boxes aren't exposed yet.
         _reader.Int32();
@@ -1811,10 +1798,10 @@ public sealed unsafe partial class AtSpiBridge
         }
 
         (int left, int top, int width, int height) = Extents(view, index, _reader.UInt32());
-        nint reply = NewReply(message);
+        DBusMessage reply = NewReply(message);
         if (member == "GetRangeExtents")
         {
-            _writer.Open(DBus.TypeStruct);
+            _writer.Open(DBusType.Struct);
         }
 
         _writer.Int32(left);
@@ -1903,10 +1890,10 @@ public sealed unsafe partial class AtSpiBridge
             return;
         }
 
-        _writer.Open(DBus.TypeArray, "{ss}");
+        _writer.Open(DBusType.Array, "{ss}");
         foreach ((string key, string value) in attributes)
         {
-            _writer.Open(DBus.TypeDictEntry);
+            _writer.Open(DBusType.DictEntry);
             _writer.String(key);
             _writer.String(value);
             _writer.Close();
@@ -1915,7 +1902,7 @@ public sealed unsafe partial class AtSpiBridge
         _writer.Close();
     }
 
-    private nint HandleEditable(nint message, View view, int index, string member)
+    private DBusMessage? HandleEditable(DBusMessage message, View view, int index, string member)
     {
         SemanticNode node = view.Nodes[index];
         string current = node.Value ?? "";
@@ -1969,7 +1956,7 @@ public sealed unsafe partial class AtSpiBridge
             case "CutText" or "PasteText":
                 return BoolReply(message, false);
             default:
-                return 0;
+                return null;
         }
 
         bool ok = _actions?.SetText(node.VisualId, result) ?? false;
@@ -1983,12 +1970,8 @@ public sealed unsafe partial class AtSpiBridge
         string path, string interfaceName, string member, string detail, int detail1, int detail2, char variant,
         object? value)
     {
-        byte* pathText = DBus.Utf8(path), interfaceText = DBus.Utf8(interfaceName), memberText = DBus.Utf8(member);
-        nint signature = DBus.dbus_message_new_signal(pathText, interfaceText, memberText);
-        DBus.Free(pathText);
-        DBus.Free(interfaceText);
-        DBus.Free(memberText);
-        _writer.Begin(signature);
+        DBusMessage signal = DBusMessage.Signal(path, interfaceName, member);
+        _writer.Begin(signal);
         _writer.String(detail);
         _writer.Int32(detail1);
         _writer.Int32(detail2);
@@ -2012,8 +1995,7 @@ public sealed unsafe partial class AtSpiBridge
         }
 
         _writer.EmptyArray("{sv}");
-        DBus.dbus_connection_send(_connection, signature, null);
-        DBus.dbus_message_unref(signature);
+        _connection!.Send(signal);
         EventsSent++;
         if (_trace)
         {

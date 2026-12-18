@@ -64,7 +64,8 @@ public sealed class VectorPath
     private enum Shape : byte { Circle, Rect }
 
     internal VectorPath(
-        PathVerb[] verbs, Vector2[] points, RectF viewBox, FillRule fill, PathStroke stroke, IconLayer[]? layers = null)
+        PathVerb[] verbs, Vector2[] points, RectF viewBox, FillRule fill, PathStroke stroke, IconLayer[]? layers = null,
+        bool registered = true)
     {
         if (!(viewBox.Width > 0) || !(viewBox.Height > 0))
         {
@@ -77,6 +78,11 @@ public sealed class VectorPath
         ViewBox = viewBox;
         Fill = fill;
         Stroke = stroke;
+        if (!registered)
+        {
+            return;
+        }
+
         lock (RegistryLock)
         {
             Id = ++s_nextId;
@@ -124,7 +130,10 @@ public sealed class VectorPath
         }
     }
 
-    /// <summary>Unique, positive; what the compositor is sent.</summary>
+    /// <summary>
+    /// Unique, positive; what the compositor is sent. 0 for a path made only to be rasterized once, which is kept
+    /// nowhere (<see cref="PathBuilder.BuildUnregistered"/>).
+    /// </summary>
     public int Id { get; }
 
     /// <summary>
@@ -756,6 +765,31 @@ public sealed class PathBuilder
 
     public VectorPath Build(float viewBoxSize = 24, FillRule fill = FillRule.NonZero, PathStroke stroke = default) =>
         Build(new RectF(0, 0, viewBoxSize, viewBoxSize), fill, stroke);
+
+    /// <summary>
+    /// The path with every point moved by <paramref name="transform"/>, for one rasterization: it has no
+    /// <see cref="VectorPath.Id"/> and no list keeps it, so drawing a file's thousand shapes leaves nothing behind.
+    /// </summary>
+    internal VectorPath BuildUnregistered(RectF viewBox, FillRule fill, PathStroke stroke, Matrix3x2 transform)
+    {
+        var points = new Vector2[_points.Count];
+        for (int index = 0; index < points.Length; index++)
+        {
+            points[index] = Vector2.Transform(_points[index], transform);
+        }
+
+        return new VectorPath([.. _verbs], points, viewBox, fill, stroke, registered: false);
+    }
+
+    /// <summary>Empties the builder, to build another path with it.</summary>
+    internal void Clear()
+    {
+        _verbs.Clear();
+        _points.Clear();
+        _current = default;
+        _start = default;
+        _open = false;
+    }
 }
 
 /// <summary>SVG path data grammar (SVG 2, 9.3.9) into a <see cref="PathBuilder"/>.</summary>

@@ -8,5 +8,7 @@
     <InternalsVisibleTo Include="GpuCs.Platform" />
     <InternalsVisibleTo Include="GpuCs.Web" />
     <InternalsVisibleTo Include="GpuCs.Tests" />
+    <!-- Image decoding in C# (BuiltInDecoder), with no native library. -->
+    <ProjectReference Include="..\GpuCs.Imaging.Codecs\GpuCs.Imaging.Codecs.csproj" />
   </ItemGroup>
 </Project>

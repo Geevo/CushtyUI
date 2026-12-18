@@ -95,13 +95,14 @@ screen readers and hot reload come with it.
 ## C# all the way down
 
 The layout, text layout, compositor, animation springs, accessibility bridges and renderers are C#. The D3D11
-renderer (the Windows default) and the Vulkan renderer are our own. Underneath sit SDL3 for windows and input,
-and FreeType and HarfBuzz for fonts, linked into the one executable.
+renderer (the Windows default) and the Vulkan renderer are our own, and so are the windows on Linux (Wayland and
+X11). Underneath sits SDL3 for windows and input elsewhere, linked into the one executable; fonts are read, hinted,
+drawn and text shaped in C#.
 
 | Platform | Status |
 |---|---|
 | Windows | D3D11, the default |
-| Linux | Vulkan through SDL3's GPU API, or our own with `GPUCS_RENDERER=vulkan`; Wayland and X11 |
+| Linux | Vulkan, our own, in our own Wayland or X11 windows (SDL3's where neither answers) |
 | macOS | Metal through SDL3's GPU API; untested, as we have no Mac |
 
 Tested on NVIDIA and Intel GPUs, not yet AMD.

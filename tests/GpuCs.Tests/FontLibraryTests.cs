@@ -20,7 +20,7 @@ public class FontLibraryTests
             Monospace = Path.Combine(FontDir, "NotoSansMono-Regular.ttf"),
         };
         using FontLibrary fonts = FontLibrary.CreateDefault(files)!;
-        using HarfBuzzShaper shaper = fonts.CreateShaper();
+        using FontShaper shaper = fonts.CreateShaper();
         var glyphs = new ShapedGlyph[4];
         shaper.Shape("iW", FontId.Monospace, 16, ref glyphs);
         await Assert.That(glyphs[0].Advance).IsEqualTo(glyphs[1].Advance);
@@ -44,14 +44,14 @@ public class FontLibraryTests
         await Assert.That(FontId.Monospace.WithItalic()).IsEqualTo(FontId.MonospaceItalic);
         await Assert.That(FontId.MonospaceBold.WithItalic()).IsEqualTo(FontId.MonospaceBoldItalic);
         await Assert.That(FontId.MonospaceItalic.WithBold()).IsEqualTo(FontId.MonospaceBoldItalic);
-        using HarfBuzzShaper shaper = fonts.CreateShaper();
+        using FontShaper shaper = fonts.CreateShaper();
         var glyphs = new ShapedGlyph[4];
         shaper.Shape("iW", FontId.Monospace.WithBold(), 16, ref glyphs);
         await Assert.That(glyphs[0].Advance).IsEqualTo(glyphs[1].Advance);
 
         shaper.Shape("l", FontId.Monospace, 48, ref glyphs);
         uint letter = glyphs[0].Glyph;
-        using FreeTypeRasterizer raster = fonts.CreateRasterizer();
+        using FontRasterizer raster = fonts.CreateRasterizer();
         await Assert.That(Lean(raster, FontId.Monospace, letter)).IsLessThan(2);
         await Assert.That(Lean(raster, FontId.MonospaceItalic, letter)).IsGreaterThan(5);
     }
@@ -69,7 +69,7 @@ public class FontLibraryTests
             MonospaceBold = Path.Combine(FontDir, "NotoSans-SemiBold.ttf"),
         };
         using FontLibrary fonts = FontLibrary.CreateDefault(files)!;
-        using HarfBuzzShaper shaper = fonts.CreateShaper();
+        using FontShaper shaper = fonts.CreateShaper();
         var glyphs = new ShapedGlyph[4];
         shaper.Shape("iW", FontId.MonospaceBold, 16, ref glyphs);
         await Assert.That(glyphs[0].Advance).IsLessThan(glyphs[1].Advance);
@@ -86,8 +86,8 @@ public class FontLibraryTests
         string hebrew = Path.Combine(FontDir, "NotoSansHebrew.ttf");
         var files = new UiFontFiles { Regular = hebrew, Bold = hebrew, Weight = 400, BoldWeight = 700 };
         using FontLibrary fonts = FontLibrary.CreateDefault(files)!;
-        using HarfBuzzShaper shaper = fonts.CreateShaper();
-        using FreeTypeRasterizer raster = fonts.CreateRasterizer();
+        using FontShaper shaper = fonts.CreateShaper();
+        using FontRasterizer raster = fonts.CreateRasterizer();
         var glyphs = new ShapedGlyph[8];
         int count = shaper.Shape("\u05E9\u05DC\u05D5\u05DD", FontId.Regular, 32, ref glyphs);
         float regularWidth = Width(glyphs, count);
@@ -102,7 +102,7 @@ public class FontLibraryTests
         using var held = new FontLibrary();
         FontId heaviest = held.Add(hebrew, weight: 700);
         FontId past = held.Add(hebrew, weight: 950);
-        using FreeTypeRasterizer heldRaster = held.CreateRasterizer();
+        using FontRasterizer heldRaster = held.CreateRasterizer();
         await Assert.That(Ink(heldRaster, past, glyphs[0].Glyph)).IsEqualTo(Ink(heldRaster, heaviest, glyphs[0].Glyph));
     }
 
@@ -117,7 +117,7 @@ public class FontLibraryTests
         return width;
     }
 
-    private static int Ink(FreeTypeRasterizer raster, FontId font, uint glyph)
+    private static int Ink(FontRasterizer raster, FontId font, uint glyph)
     {
         raster.TryRasterize(font, glyph, 48, 0, out GlyphImage image);
         int ink = 0;
@@ -133,7 +133,7 @@ public class FontLibraryTests
     }
 
     // How far right the ink of a glyph's top row starts against its bottom row's, in pixels.
-    private static int Lean(FreeTypeRasterizer raster, FontId font, uint glyph)
+    private static int Lean(FontRasterizer raster, FontId font, uint glyph)
     {
         raster.TryRasterize(font, glyph, 48, 0, out GlyphImage image);
         return FirstInk(image, 0) - FirstInk(image, image.Height - 1);

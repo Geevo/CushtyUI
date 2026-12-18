@@ -13,7 +13,7 @@ public class LongDocumentTests
     public async Task AnEditShapesOnlyTheParagraphsItTouched()
     {
         using FontLibrary fonts = Headless.BundledFonts();
-        using HarfBuzzShaper shaper = fonts.CreateShaper();
+        using FontShaper shaper = fonts.CreateShaper();
         var style = new TextStyle { Font = FontId.Regular, Size = 14, Wrap = true };
         string text = string.Join("\n", Enumerable.Range(0, 1000).Select(line => $"line {line} of the document"));
         var layout = new TextLayout();
@@ -38,7 +38,7 @@ public class LongDocumentTests
     public async Task AnEditedLayoutIsTheLayoutOfTheEditedText()
     {
         using FontLibrary fonts = Headless.BundledFonts();
-        using HarfBuzzShaper shaper = fonts.CreateShaper();
+        using FontShaper shaper = fonts.CreateShaper();
         var style = new TextStyle { Font = FontId.Regular, Size = 14, Wrap = true };
         string[] pieces = ["a", "word ", "\n", "\t", "שלום ", "longer stretch of words ", "\n\n", "."];
         var random = new Random(7);

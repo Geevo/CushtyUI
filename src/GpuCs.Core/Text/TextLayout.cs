@@ -45,7 +45,7 @@ public struct TextLine
 /// Shaped, line-broken text for one element (application thread). Owns reusable buffers, so
 /// re-laying out text of similar length allocates nothing. Shaping and line breaking are separate:
 /// a new wrap width (the element was arranged narrower or wider) only re-breaks the already shaped
-/// glyphs. Lines break where the shaper reports a break opportunity (UAX #14 with libunibreak: after
+/// glyphs. Lines break where the shaper reports a break opportunity (UAX #14: after
 /// spaces, between ideographs, after hyphens...), mid-word when a single word is too long, and at '\n'.
 /// Glyphs are kept in logical order until a line is emitted; each line is then reordered for display
 /// with the bidi algorithm's rule L2, and right-to-left paragraphs align to the right.
