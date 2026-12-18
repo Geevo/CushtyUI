@@ -32,7 +32,7 @@ export function createNetWasmBridge(canvas) {
     const module = {
         nowSeconds: () => performance.now() / 1000.0,
         requestAnimationFrame: () => { if (frameCallback) { window.requestAnimationFrame(frameCallback); } },
-        isWebGpuReady: () => runtime.device != null,
+        isWebGpuReady: () => runtime.ready,
         getAdapterName: () => runtime.adapterName ?? "Unavailable",
         getSurfaceFormat: () => runtime.format ?? "bgra8unorm",
         resizeSurface: (w, h) => runtime.resizeSurface(w, h),
@@ -103,7 +103,7 @@ export function createNetWasmBridge(canvas) {
         const rect = canvas.getBoundingClientRect();
         const ok = await runtime.init(Math.round(rect.width * dpr), Math.round(rect.height * dpr));
         if (!ok) {
-            throw new Error("WebGPU is unavailable in this browser.");
+            throw new Error("Neither WebGPU nor WebGL 2 is available in this browser.");
         }
 
         frameCallback = (ts) => exports.onFrame(ts / 1000.0);

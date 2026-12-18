@@ -41,7 +41,7 @@ public sealed class WebGpuRenderer : IRenderer
         {
             AdapterName = "Unavailable";
             SurfaceFormatName = "BGRA8Unorm";
-            DeviceError = "WebGPU is not available in this browser.";
+            DeviceError = "Neither WebGPU nor WebGL 2 is available in this browser.";
         }
     }
 

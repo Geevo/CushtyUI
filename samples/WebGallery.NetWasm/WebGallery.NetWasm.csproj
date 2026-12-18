@@ -38,6 +38,6 @@
     <EmbeddedResource Include="..\Gallery\Pages\*.cs" LogicalName="Pages/%(Filename)%(Extension)" Link="Pages\%(Filename)%(Extension)" />
   </ItemGroup>
   <Target Name="CopyNetWasmWebAssets" AfterTargets="Publish">
-    <Copy SourceFiles="wwwroot\index.html;wwwroot\main.mjs;..\..\src\GpuCs.Web\wwwroot\gpucs-web.mjs;..\..\src\GpuCs.Web.NetWasm\wwwroot\netwasm-bridge.mjs" DestinationFolder="$(PublishDir)" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="wwwroot\index.html;wwwroot\main.mjs;..\..\src\GpuCs.Web\wwwroot\gpucs-web.mjs;..\..\src\GpuCs.Web\wwwroot\gpucs-webgl.mjs;..\..\src\GpuCs.Web\wwwroot\gpucs-gles-shaders.mjs;..\..\src\GpuCs.Web.NetWasm\wwwroot\netwasm-bridge.mjs" DestinationFolder="$(PublishDir)" SkipUnchangedFiles="true" />
   </Target>
 </Project>

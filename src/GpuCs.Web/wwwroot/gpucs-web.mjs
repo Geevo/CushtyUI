@@ -733,6 +733,7 @@ export class GpuCsWebRuntime {
         this.bindGroup = null;
         this.bindGroup2 = null;
         this.bindGroupDirty = true;
+        this.webgl = null; // where WebGPU can't start, WebGL 2 draws (gpucs-webgl.mjs)
 
         this.textCanvas = typeof OffscreenCanvas !== "undefined"
             ? new OffscreenCanvas(256, 256)
@@ -742,14 +743,17 @@ export class GpuCsWebRuntime {
         this.textCtx = this.textCanvas.getContext("2d", { willReadFrequently: true });
     }
 
-    async init(pixelWidth, pixelHeight) {
-        if (!navigator.gpu) {
-            return false;
-        }
+    /** Whether a device is drawing: WebGPU's, or WebGL 2's where WebGPU can't start. */
+    get ready() {
+        return this.device != null || this.webgl != null;
+    }
 
-        const adapter = await navigator.gpu.requestAdapter();
+    async init(pixelWidth, pixelHeight) {
+        const adapter = navigator.gpu && !new URLSearchParams(location.search).has("webgl")
+            ? await navigator.gpu.requestAdapter()
+            : null;
         if (!adapter) {
-            return false;
+            return this.initWebGl(pixelWidth, pixelHeight);
         }
 
         this.adapterName = adapter.info?.description || adapter.info?.device || "WebGPU Adapter";
@@ -811,7 +815,26 @@ export class GpuCsWebRuntime {
         return true;
     }
 
+    // WebGL 2 where the browser has no WebGPU, or ?webgl is in the page's address.
+    async initWebGl(pixelWidth, pixelHeight) {
+        const { WebGl2Renderer } = await import("./gpucs-webgl.mjs");
+        this.webgl = WebGl2Renderer.create(this.canvas);
+        if (!this.webgl) {
+            return false;
+        }
+
+        this.adapterName = this.webgl.adapterName;
+        this.format = this.webgl.format;
+        this.webgl.resizeSurface(pixelWidth, pixelHeight);
+        return true;
+    }
+
     resizeSurface(pixelWidth, pixelHeight) {
+        if (this.webgl) {
+            this.webgl.resizeSurface(pixelWidth, pixelHeight);
+            return;
+        }
+
         this.canvas.width = Math.max(1, pixelWidth);
         this.canvas.height = Math.max(1, pixelHeight);
         this.ensureOffscreenTargets(this.canvas.width, this.canvas.height);
@@ -929,6 +952,11 @@ export class GpuCsWebRuntime {
     }
 
     uploadGrayAtlas(atlasSize, x, y, width, height, pixels) {
+        if (this.webgl) {
+            this.webgl.uploadGrayAtlas(atlasSize, x, y, width, height, pixels);
+            return;
+        }
+
         this.ensureGrayAtlas(atlasSize);
         this.device.queue.writeTexture(
             { texture: this.grayAtlas, origin: { x, y, z: 0 } },
@@ -938,6 +966,11 @@ export class GpuCsWebRuntime {
     }
 
     uploadColorAtlas(atlasSize, x, y, width, height, pixels) {
+        if (this.webgl) {
+            this.webgl.uploadColorAtlas(atlasSize, x, y, width, height, pixels);
+            return;
+        }
+
         this.ensureColorAtlas(atlasSize);
         this.device.queue.writeTexture(
             { texture: this.colorAtlas, origin: { x, y, z: 0 } },
@@ -947,6 +980,11 @@ export class GpuCsWebRuntime {
     }
 
     uploadImageAtlas(atlasSize, x, y, width, height, pixels) {
+        if (this.webgl) {
+            this.webgl.uploadImageAtlas(atlasSize, x, y, width, height, pixels);
+            return;
+        }
+
         this.ensureImageAtlas(atlasSize);
         this.device.queue.writeTexture(
             { texture: this.imageAtlas, origin: { x, y, z: 0 } },
@@ -1005,6 +1043,13 @@ export class GpuCsWebRuntime {
     drawFrame(
         pixelWidth, pixelHeight, scale, r, g, b, a, quadCount, quadBytes, transformBytes,
         glassCount, glassBytes, liquidCount, liquidBytes, firstGlassQuad) {
+        if (this.webgl) {
+            this.webgl.drawFrame(
+                pixelWidth, pixelHeight, scale, r, g, b, a, quadCount, quadBytes, transformBytes,
+                glassCount, glassBytes, liquidCount, liquidBytes, firstGlassQuad);
+            return;
+        }
+
         if (!this.device || !this.context) {
             return;
         }
