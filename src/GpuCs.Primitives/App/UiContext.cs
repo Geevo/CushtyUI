@@ -60,7 +60,7 @@ public sealed class UiContext : ICompositorSink
     /// <summary>Platform text input (IME, clipboard) for text fields; null when the host has none.</summary>
     public ITextInputHost? TextInput { get; internal set; }
 
-    /// <summary>App-thread text shaper (HarfBuzz); null when no font could be found.</summary>
+    /// <summary>App-thread text shaper; null when no font could be found.</summary>
     public ITextShaper? Shaper { get; internal set; }
     public double Now => Clock.Now;
 

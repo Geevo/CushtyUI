@@ -10,7 +10,7 @@ release `native/pins.sh` names.
 | [stb_image](https://github.com/nothings/stb) | The C# JPEG decoder's transform, upsampling and colour arithmetic | MIT or public domain |
 | [libwebp](https://chromium.googlesource.com/webm/libwebp) | The C# WebP decoder's tables, layout and colour arithmetic | BSD 3-Clause |
 | [FreeType](https://gitlab.freedesktop.org/freetype/freetype) | Font loading, hinting and rasterizing, ported to C# | FreeType License (FTL) |
-| [HarfBuzz](https://github.com/harfbuzz/harfbuzz) | Text shaping; the C# colour glyph painter follows harfbuzz-raster's | MIT ("Old MIT") |
+| [HarfBuzz](https://github.com/harfbuzz/harfbuzz) | Text shaping, ported to C#; the C# colour glyph painter follows harfbuzz-raster's | MIT ("Old MIT") |
 
 **FreeType asks for credit** in an app's documentation, in this form, with the year of the FreeType release:
 

@@ -1,4 +1,3 @@
-using System.Buffers;
 using GpuCs.Text.Fonts;
 
 namespace GpuCs.Text.FreeType;
@@ -7,7 +6,7 @@ namespace GpuCs.Text.FreeType;
 /// Glyphs drawn in C# (GpuCs.Text.Fonts): outlines light-hinted to 8-bit coverage with subpixel pen offsets,
 /// COLR glyphs painted and colour bitmap strikes scaled, to premultiplied BGRA. One instance per thread.
 /// </summary>
-public sealed unsafe class FontRasterizer : IGlyphRasterizer, IDisposable
+public sealed class FontRasterizer : IGlyphRasterizer, IDisposable
 {
     private readonly FontLibrary _library;
     private readonly OutlineRasterizer _outlines = new();
@@ -15,7 +14,7 @@ public sealed unsafe class FontRasterizer : IGlyphRasterizer, IDisposable
     private readonly FontGlyphBitmap _strike = new();
     private FontGlyphRenderer?[] _renderers = [];
     private bool[] _unreadable = [];
-    private nint[] _blobs = [];
+    private MappedFontFile?[] _files = [];
     private byte[] _scaled = new byte[64 * 64 * 4];   // a colour bitmap scaled from its strike
     private float[] _rowSums = new float[64 * 4];      // horizontal pass of the box filter, one source row
     private int _growths;
@@ -38,15 +37,14 @@ public sealed unsafe class FontRasterizer : IGlyphRasterizer, IDisposable
         {
             Array.Resize(ref _renderers, _library.Count);
             Array.Resize(ref _unreadable, _library.Count);
-            Array.Resize(ref _blobs, _library.Count);
+            Array.Resize(ref _files, _library.Count);
             _growths++;
         }
 
         if (_renderers[index] is null && !_unreadable[index])
         {
             FontLibrary.FontData data = _library[index];
-            var file = new MappedFont((byte*)data.Data, data.Length);
-            FontFace? face = FontFace.Open(file.Memory, data.FaceIndex, out _);
+            FontFace? face = FontFace.Open(data.File.Memory, data.FaceIndex, out _);
             if (face is null)
             {
                 _unreadable[index] = true;
@@ -55,7 +53,7 @@ public sealed unsafe class FontRasterizer : IGlyphRasterizer, IDisposable
 
             FontLibrary.Vary(face, data.Weight);
             _renderers[index] = new FontGlyphRenderer(face);
-            _blobs[index] = HB.hb_blob_reference(data.Blob); // the face reads the mapping: kept until this is disposed
+            _files[index] = data.File.Reference(); // the face reads the mapping: kept until this is disposed
         }
 
         return _renderers[index];
@@ -229,31 +227,12 @@ public sealed unsafe class FontRasterizer : IGlyphRasterizer, IDisposable
 
     public void Dispose()
     {
-        foreach (nint blob in _blobs)
+        foreach (MappedFontFile? file in _files)
         {
-            if (blob != 0)
-            {
-                HB.hb_blob_destroy(blob);
-            }
+            file?.Release();
         }
 
-        _blobs = [];
+        _files = [];
         _renderers = [];
-    }
-
-    // A font file HarfBuzz mapped, read in place: the rasterizer keeps a reference to its blob while it reads it.
-    private sealed class MappedFont(byte* data, int length) : MemoryManager<byte>
-    {
-        public override Span<byte> GetSpan() => new(data, length);
-
-        public override MemoryHandle Pin(int elementIndex = 0) => new(data + elementIndex);
-
-        public override void Unpin()
-        {
-        }
-
-        protected override void Dispose(bool disposing)
-        {
-        }
     }
 }

@@ -18,7 +18,7 @@ public class LigatureTests
         FontId joined = fonts.Add(Font);
         FontId apart = fonts.Add(Font, ligatures: false);
         await Assert.That(apart).IsNotEqualTo(joined);
-        using HarfBuzzShaper shaper = fonts.CreateShaper();
+        using FontShaper shaper = fonts.CreateShaper();
         var glyphs = new ShapedGlyph[8];
         await Assert.That(shaper.Shape("fi", joined, 16, ref glyphs)).IsEqualTo(1);
         await Assert.That(shaper.Shape("fi", apart, 16, ref glyphs)).IsEqualTo(2);

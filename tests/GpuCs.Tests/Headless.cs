@@ -32,7 +32,7 @@ internal static class Headless
     /// </summary>
     public static void SkipUnlessDrawn(FontLibrary fonts, string text, string needed)
     {
-        using HarfBuzzShaper shaper = fonts.CreateShaper();
+        using FontShaper shaper = fonts.CreateShaper();
         var glyphs = new ShapedGlyph[64];
         int count = shaper.Shape(text, FontId.Regular, 16, ref glyphs);
         for (int i = 0; i < count; i++)

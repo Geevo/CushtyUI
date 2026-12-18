@@ -20,7 +20,7 @@ public class FontLibraryTests
             Monospace = Path.Combine(FontDir, "NotoSansMono-Regular.ttf"),
         };
         using FontLibrary fonts = FontLibrary.CreateDefault(files)!;
-        using HarfBuzzShaper shaper = fonts.CreateShaper();
+        using FontShaper shaper = fonts.CreateShaper();
         var glyphs = new ShapedGlyph[4];
         shaper.Shape("iW", FontId.Monospace, 16, ref glyphs);
         await Assert.That(glyphs[0].Advance).IsEqualTo(glyphs[1].Advance);
@@ -44,7 +44,7 @@ public class FontLibraryTests
         await Assert.That(FontId.Monospace.WithItalic()).IsEqualTo(FontId.MonospaceItalic);
         await Assert.That(FontId.MonospaceBold.WithItalic()).IsEqualTo(FontId.MonospaceBoldItalic);
         await Assert.That(FontId.MonospaceItalic.WithBold()).IsEqualTo(FontId.MonospaceBoldItalic);
-        using HarfBuzzShaper shaper = fonts.CreateShaper();
+        using FontShaper shaper = fonts.CreateShaper();
         var glyphs = new ShapedGlyph[4];
         shaper.Shape("iW", FontId.Monospace.WithBold(), 16, ref glyphs);
         await Assert.That(glyphs[0].Advance).IsEqualTo(glyphs[1].Advance);
@@ -69,7 +69,7 @@ public class FontLibraryTests
             MonospaceBold = Path.Combine(FontDir, "NotoSans-SemiBold.ttf"),
         };
         using FontLibrary fonts = FontLibrary.CreateDefault(files)!;
-        using HarfBuzzShaper shaper = fonts.CreateShaper();
+        using FontShaper shaper = fonts.CreateShaper();
         var glyphs = new ShapedGlyph[4];
         shaper.Shape("iW", FontId.MonospaceBold, 16, ref glyphs);
         await Assert.That(glyphs[0].Advance).IsLessThan(glyphs[1].Advance);
@@ -86,7 +86,7 @@ public class FontLibraryTests
         string hebrew = Path.Combine(FontDir, "NotoSansHebrew.ttf");
         var files = new UiFontFiles { Regular = hebrew, Bold = hebrew, Weight = 400, BoldWeight = 700 };
         using FontLibrary fonts = FontLibrary.CreateDefault(files)!;
-        using HarfBuzzShaper shaper = fonts.CreateShaper();
+        using FontShaper shaper = fonts.CreateShaper();
         using FontRasterizer raster = fonts.CreateRasterizer();
         var glyphs = new ShapedGlyph[8];
         int count = shaper.Shape("\u05E9\u05DC\u05D5\u05DD", FontId.Regular, 32, ref glyphs);

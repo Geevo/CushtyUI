@@ -21,7 +21,7 @@ public class WrapHitTestFuzzTests
     public async Task ACaretHitOnALineStaysOnIt()
     {
         using FontLibrary fonts = Headless.BundledFonts();
-        using HarfBuzzShaper shaper = fonts.CreateShaper();
+        using FontShaper shaper = fonts.CreateShaper();
         var layout = new TextLayout();
         var problems = new List<string>();
         for (int seed = 0; seed < 2000 && problems.Count < 10; seed++)

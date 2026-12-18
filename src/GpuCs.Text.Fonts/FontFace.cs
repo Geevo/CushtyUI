@@ -140,6 +140,12 @@ public sealed class FontFace
     /// <summary>How many colour entries each CPAL palette has, 0 without CPAL.</summary>
     public int PaletteEntryCount => _palettes?.EntryCount ?? 0;
 
+    /// <summary>Whether the face has COLR colour glyphs, v0 layers or v1 paints, and a palette to paint them.</summary>
+    public bool HasColorGlyphs => _palettes is not null && _colorGlyphs is not null;
+
+    /// <summary>Whether the face has colour bitmap strikes (CBDT or sbix) to draw its glyphs from.</summary>
+    public bool HasColorBitmaps => _bitmaps is not null && FixedSizeCount > 0;
+
     /// <summary>Whether <paramref name="glyph"/> has a COLR v0 or v1 colour paint.</summary>
     public bool HasColorPaint(uint glyph)
     {

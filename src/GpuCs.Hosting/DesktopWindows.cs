@@ -37,13 +37,13 @@ internal sealed class DesktopWindows(
     DesktopOptions options,
     AnimationClock clock,
     FontLibrary? fonts,
-    HarfBuzzShaper? shaper)
+    FontShaper? shaper)
     : IWindowSystem, IDisposable
 {
     private readonly DesktopOptions _options = options;
     private readonly AnimationClock _clock = clock;
     private readonly FontLibrary? _fonts = fonts;
-    private readonly HarfBuzzShaper? _shaper = shaper;
+    private readonly FontShaper? _shaper = shaper;
     private readonly List<AppWindow> _toOpen = [], _toClose = [];
     private readonly ConcurrentQueue<(UiContext Ui, FileDialogResult Result)> _dialogs = new();
     private UiContext.QuitFlag? _quit;

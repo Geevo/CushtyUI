@@ -144,3 +144,10 @@ glyphs drawn in 1.50 ms against FreeType's 1.89.
 
 Not followed: FreeType's tricky-font list (old CJK fonts that need their bytecode), and a monochrome `EBDT` strike at
 its own size, which FreeType chose over the outline and the app drew as nothing; the port draws the outline.
+
+## Shaping wired in (2026-12-18)
+
+`FontShaper` shapes each run with `TextShaper` on a `ShapingFont` of the face, and reads line and decoration metrics
+from the face, scaled as HarfBuzz scales them; the library maps each font file itself (`MappedFontFile`), so HarfBuzz
+is left to the tests' oracle with FreeType. The NativeAOT Gallery on Windows went from 12,704,256 to 12,446,208 B, and
+all 24 pages, light and dark, and the whole Text page with its eight scripts and emoji, drew the same pixels as before.

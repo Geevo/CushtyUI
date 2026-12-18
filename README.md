@@ -95,8 +95,8 @@ screen readers and hot reload come with it.
 ## C# all the way down
 
 The layout, text layout, compositor, animation springs, accessibility bridges and renderers are C#. The D3D11
-renderer (the Windows default) and the Vulkan renderer are our own. Underneath sit SDL3 for windows and input,
-and HarfBuzz for shaping, linked into the one executable; fonts are read, hinted and drawn in C#.
+renderer (the Windows default) and the Vulkan renderer are our own. Underneath sits SDL3 for windows and input,
+linked into the one executable; fonts are read, hinted, drawn and text shaped in C#.
 
 | Platform | Status |
 |---|---|

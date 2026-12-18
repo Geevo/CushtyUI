@@ -82,7 +82,7 @@ public static class DesktopHost
 
         using FontLibrary? fonts = LoadFonts(options);
         LaunchTimeline.Mark("fonts");
-        using HarfBuzzShaper? shaper = fonts?.CreateShaper(); // one shaper on the app thread serves every window
+        using FontShaper? shaper = fonts?.CreateShaper(); // one shaper on the app thread serves every window
         LaunchTimeline.Mark("shaper");
         ImageSource.InstallDefaultDecoder();
         LaunchTimeline.Mark("images");

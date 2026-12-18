@@ -17,7 +17,7 @@ public class FreeTypeSmokeTests
     public async Task ShapesRasterisesAndReshapesWithoutAllocating()
     {
         using FontLibrary fonts = Headless.BundledFonts();
-        using HarfBuzzShaper shaper = fonts.CreateShaper();
+        using FontShaper shaper = fonts.CreateShaper();
         using FontRasterizer raster = fonts.CreateRasterizer();
 
         FontMetrics metrics = shaper.GetMetrics(FontId.Regular, 16);
@@ -62,7 +62,7 @@ public class FreeTypeSmokeTests
         // registered after the first frame grows the rasterizer's per-font tables when its first glyph is drawn.
         using FontLibrary fonts = Headless.BundledFonts();
         fonts.DiscoverFallbacks = false;
-        using HarfBuzzShaper shaper = fonts.CreateShaper();
+        using FontShaper shaper = fonts.CreateShaper();
         using FontRasterizer raster = fonts.CreateRasterizer();
         var glyphs = new ShapedGlyph[16];
         int count = shaper.Shape("Hello", FontId.Regular, 16, ref glyphs);

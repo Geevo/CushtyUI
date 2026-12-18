@@ -53,11 +53,12 @@ internal static partial class Oracle
         }
 
         // On Linux the replaced libraries are libgpucs-oracle.so, which no app ships, beside libgpucs-native.so;
-        // a native build from before the ports had them in libgpucs-native.so, FreeType until the font port.
-        bool replaced = name is SdlImageLibrary or SheenBidiLibrary or UniBreakLibrary or FreeTypeLibrary;
+        // a native build from before the ports had them in libgpucs-native.so, FreeType and HarfBuzz until the font
+        // and shaping ports.
+        bool replaced = name is SdlImageLibrary or SheenBidiLibrary or UniBreakLibrary or FreeTypeLibrary
+            or HarfBuzzLibrary;
         bool inOracle = replaced && !OperatingSystem.IsWindows();
-        if (inOracle && NativeLibrary.TryLoad(NextToTests(OracleLibrary), out nint oracle)
-            && (name != FreeTypeLibrary || NativeLibrary.TryGetExport(oracle, "FT_Init_FreeType", out _)))
+        if (inOracle && NativeLibrary.TryLoad(NextToTests(OracleLibrary), out nint oracle) && Exports(oracle, name))
         {
             return oracle;
         }
@@ -75,6 +76,14 @@ internal static partial class Oracle
 
         return 0;
     }
+
+    // Whether the oracle library has what was asked for: one from before a port lacks that port's library.
+    private static bool Exports(nint oracle, string name) => name switch
+    {
+        FreeTypeLibrary => NativeLibrary.TryGetExport(oracle, "FT_Init_FreeType", out _),
+        HarfBuzzLibrary => NativeLibrary.TryGetExport(oracle, "hb_shape", out _),
+        _ => true,
+    };
 
     private static string NextToTests(string name)
     {
