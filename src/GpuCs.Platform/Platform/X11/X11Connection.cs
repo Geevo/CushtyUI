@@ -563,6 +563,10 @@ internal static unsafe partial class X11Connection
             case GenericEvent:
                 OnGeneric(xEvent);
                 break;
+            case var xkb when xkb == s_xkbEvent && s_xkbEvent != 0:
+                // NewKeyboardNotify (0) or MapNotify (1), at 1: a layout switched or a keyboard plugged in.
+                ReadKeymap();
+                break;
             case PropertyNotify when Xcb.U32(xEvent, 4) == Root:
                 OnRootProperty(Xcb.U32(xEvent, 8));
                 break;
@@ -578,9 +582,20 @@ internal static unsafe partial class X11Connection
         }
     }
 
+    internal static readonly bool Tracing = Environment.GetEnvironmentVariable("GPUCS_TRACE_X11") == "1";
+
+    /// <summary>Says what came from the server, with GPUCS_TRACE_X11=1.</summary>
+    internal static void Trace(string what)
+    {
+        if (Tracing)
+        {
+            Console.Error.WriteLine("[gpu-cs] x11: " + what);
+        }
+    }
+
     private static void OnError(byte* xEvent)
     {
-        if (Environment.GetEnvironmentVariable("GPUCS_TRACE_X11") == "1")
+        if (Tracing)
         {
             const int CodeField = 1, MajorField = 10;
             Console.Error.WriteLine($"[gpu-cs] X11 error {xEvent[CodeField]} from request {xEvent[MajorField]}");

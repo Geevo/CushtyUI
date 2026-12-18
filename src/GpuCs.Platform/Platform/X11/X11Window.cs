@@ -27,7 +27,7 @@ public sealed unsafe class X11Window : IPlatformWindow
     private bool _maximized, _fullscreen, _modal, _closed, _mapped;
     private int _minWidth, _minHeight; // logical px, 0 for none
     private int _x, _y;
-    private bool _positionKnown;
+    private bool _positionKnown, _positionGiven;
     private uint _display;
     private int _wakes; // WakePresentation | WakePlain, set from any thread
     private const int WakePresentation = 1, WakePlainBit = 2;
@@ -81,7 +81,7 @@ public sealed unsafe class X11Window : IPlatformWindow
         _height = Physical(Math.Max(1, placement.Height) + (2 * _margin));
         if (placement.X is int x && placement.Y is int y)
         {
-            (_x, _y, _positionKnown) = (Physical(x), Physical(y), true);
+            (_x, _y, _positionKnown, _positionGiven) = (Physical(x), Physical(y), true, true);
         }
 
         Handle = Xcb.xcb_generate_id(connection);
@@ -180,7 +180,7 @@ public sealed unsafe class X11Window : IPlatformWindow
         int least = _minWidth > 0 ? Physical(_minWidth) + extra : 0;
         int leastHeight = _minHeight > 0 ? Physical(_minHeight) + extra : 0;
         (int most, int mostHeight) = _resizable ? (0, 0) : (least, leastHeight);
-        uint[] hints = SizeHints(_positionKnown, least, leastHeight, most, mostHeight);
+        uint[] hints = SizeHints(_positionGiven, least, leastHeight, most, mostHeight);
         X11Connection.SetProperty(Handle, X11Atoms.WmNormalHints, X11Atoms.WmSizeHints, hints);
     }
 
@@ -287,6 +287,7 @@ public sealed unsafe class X11Window : IPlatformWindow
         uint protocol = Xcb.U32(xEvent, 12);
         if (protocol == X11Atoms.WmDeleteWindow)
         {
+            X11Connection.Trace("WM_DELETE_WINDOW");
             X11Connection.Enqueue(new PlatformEvent { Kind = PlatformEventKind.CloseRequested, WindowId = Id });
         }
         else if (protocol == X11Atoms.NetWmPing)
@@ -330,13 +331,16 @@ public sealed unsafe class X11Window : IPlatformWindow
         }
     }
 
-    /// <summary>Xft.dpi changed: the window's logical size stays, its pixels follow.</summary>
+    /// <summary>Xft.dpi changed: the window's logical size stays, its pixels and its margin's follow.</summary>
     internal void ScaleChanged()
     {
-        float logicalWidth = _width / _scale, logicalHeight = _height / _scale;
+        (int width, int height) = PixelSize;
+        float logicalWidth = width / _scale, logicalHeight = height / _scale;
         _scale = X11Connection.Scale;
+        int margins = 2 * Inset;
+        SetFrameExtents(); // first: a window manager keeps the size inside them as they change
         uint* size = stackalloc uint[2];
-        (size[0], size[1]) = ((uint)Physical(logicalWidth), (uint)Physical(logicalHeight));
+        (size[0], size[1]) = ((uint)(Physical(logicalWidth) + margins), (uint)(Physical(logicalHeight) + margins));
         const ushort WidthHeight = 0x4 | 0x8;
         Xcb.xcb_configure_window(X11Connection.Connection, Handle, WidthHeight, size);
         SetSizeHints();

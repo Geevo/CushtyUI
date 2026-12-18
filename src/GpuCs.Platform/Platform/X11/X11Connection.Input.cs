@@ -14,6 +14,9 @@ internal static unsafe partial class X11Connection
     private static KeyModifiers s_modifiers;
     private static nint s_xkbContext, s_keymap, s_xkbState;
     private static int s_keyboardDevice = -1;
+
+    // XKB's events' code (0 without it): a client using XKB gets these, not core MappingNotify, as its keymap changes.
+    private static byte s_xkbEvent;
     private static bool s_textInputWanted;
 
     // The last press's point on the screen (physical px), for the window manager to move or resize from.
@@ -45,6 +48,11 @@ internal static unsafe partial class X11Connection
             if (Xcb.xkb_x11_setup_xkb_extension(Connection, 1, 0, 0, &major, &minor, &baseEvent, &baseError) == 1)
             {
                 s_keyboardDevice = Xcb.xkb_x11_get_core_keyboard_device_id(Connection);
+                s_xkbEvent = baseEvent;
+                const ushort NewKeyboard = 1, Map = 2, AllMapParts = 0xFF;
+                Xcb.xcb_xkb_select_events(
+                    Connection, (ushort)s_keyboardDevice, NewKeyboard | Map, 0, NewKeyboard | Map, AllMapParts,
+                    AllMapParts, null);
                 ReadKeymap();
             }
         }
@@ -145,8 +153,13 @@ internal static unsafe partial class X11Connection
                     if (increment != 0)
                     {
                         bool vertical = Xcb.U16(deviceClass, ScrollTypeField) == Vertical;
-                        Scrolls[(device, Xcb.U16(deviceClass, NumberField))] = (vertical, increment);
+                        ushort number = Xcb.U16(deviceClass, NumberField);
+                        Scrolls[(device, number)] = (vertical, increment);
                         SmoothDevices.Add(device);
+                        if (Tracing)
+                        {
+                            Trace($"device {device} scrolls with valuator {number}, vertical {vertical}, {increment}");
+                        }
                     }
                 }
 
@@ -481,6 +494,11 @@ internal static unsafe partial class X11Connection
         if (notchesAcross == 0 && notchesDown == 0)
         {
             return;
+        }
+
+        if (Tracing)
+        {
+            Trace($"wheel {notchesAcross} across, {notchesDown} down");
         }
 
         (float x, float y) = window.ToWindow(s_pointerX, s_pointerY);

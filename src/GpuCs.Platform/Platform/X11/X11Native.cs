@@ -11,6 +11,7 @@ internal static unsafe partial class Xcb
 {
     public const string Library = "libxcb.so.1";
     public const string XkbX11 = "libxkbcommon-x11.so.0";
+    public const string XcbXkb = "libxcb-xkb.so.1";
 
     [LibraryImport(Library)]
     public static partial nint xcb_connect(byte* displayName, int* screen);
@@ -142,6 +143,11 @@ internal static unsafe partial class Xcb
 
     [LibraryImport(XkbX11)]
     public static partial int xkb_x11_get_core_keyboard_device_id(nint connection);
+
+    [LibraryImport(XcbXkb)]
+    public static partial uint xcb_xkb_select_events(
+        nint connection, ushort device, ushort affectWhich, ushort clear, ushort selectAll, ushort affectMap,
+        ushort map, void* details);
 
     [LibraryImport(XkbX11)]
     public static partial nint xkb_x11_keymap_new_from_device(nint context, nint connection, int device, int flags);
