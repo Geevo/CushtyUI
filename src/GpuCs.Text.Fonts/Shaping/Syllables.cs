@@ -187,12 +187,18 @@ internal static class Syllables
             return;
         }
 
+        int end = first;
+        while (end < VowelConstraints.Length && VowelConstraints[end].Script == VowelConstraints[first].Script)
+        {
+            end++;
+        }
+
         buffer.ClearOutput();
         int count = buffer.Length;
         buffer.Index = 0;
         while (buffer.Index + 1 < count && buffer.Successful)
         {
-            int length = MatchedLength(buffer, first, count);
+            int length = MatchedLength(buffer, first, end, count);
             if (length == 3)
             {
                 buffer.NextGlyph();
@@ -225,19 +231,34 @@ internal static class Syllables
     }
 
     // The length of the invalid sequence at the buffer's index, 0 for none; a two-character one before the
-    // longer one it starts, as HarfBuzz's generated switch tests them.
-    private static int MatchedLength(ShapingBuffer buffer, int first, int count)
+    // longer one it starts, as HarfBuzz's generated switch tests them. The script's sequences, from first to end,
+    // are in code point order, so those that start with the current character are found by halving.
+    private static int MatchedLength(ShapingBuffer buffer, int first, int end, int count)
     {
         ReadOnlySpan<VowelConstraint> constraints = VowelConstraints;
         GlyphInfo[] info = buffer.Info;
         int index = buffer.Index;
         uint current = info[index].Codepoint;
         uint next = info[index + 1].Codepoint;
-        uint script = constraints[first].Script;
-        for (int i = first; i < constraints.Length && constraints[i].Script == script; i++)
+        int low = first;
+        int high = end;
+        while (low < high)
+        {
+            int middle = (low + high) / 2;
+            if (constraints[middle].First < current)
+            {
+                low = middle + 1;
+            }
+            else
+            {
+                high = middle;
+            }
+        }
+
+        for (int i = low; i < end && constraints[i].First == current; i++)
         {
             VowelConstraint constraint = constraints[i];
-            if (constraint.First != current || constraint.Second != next)
+            if (constraint.Second != next)
             {
                 continue;
             }

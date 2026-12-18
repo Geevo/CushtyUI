@@ -42,7 +42,10 @@ internal static class SubstitutionLookups
 
         for (int i = 0; i < lookup.Subtables.Length; i++)
         {
-            if (WouldApply(data, lookup.Types[i], lookup.Subtables[i], glyphs, zeroContext))
+            bool wouldApply = lookup.Chains[i] is { } chain
+                ? ContextLookups.ChainCoveragesWouldApply(data, chain, glyphs, zeroContext)
+                : WouldApply(data, lookup.Types[i], lookup.Subtables[i], glyphs, zeroContext);
+            if (wouldApply)
             {
                 return true;
             }
@@ -468,6 +471,28 @@ internal static class ContextLookups
             default:
                 return false;
         }
+    }
+
+    /// <summary>ChainContextFormat3's would_apply, for the subtable read with its lookup.</summary>
+    public static bool ChainCoveragesWouldApply(ReadOnlySpan<byte> data, ChainCoverages chain,
+        ReadOnlySpan<uint> glyphs, bool zeroContext)
+    {
+        ChainRule rule = chain.Rule;
+        bool contextAllowed = !zeroContext || (rule.BacktrackCount == 0 && rule.LookaheadCount == 0);
+        if (!contextAllowed || rule.InputCount != glyphs.Length)
+        {
+            return false;
+        }
+
+        for (int i = 1; i < rule.InputCount; i++)
+        {
+            if (chain.Coverages[rule.Input + i - 1].Index(data, glyphs[i]) == OpenType.NotCovered)
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private static bool RuleSetWouldApply(ReadOnlySpan<byte> data, int ruleSet, ReadOnlySpan<uint> glyphs,
