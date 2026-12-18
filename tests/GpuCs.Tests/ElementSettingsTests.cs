@@ -163,9 +163,11 @@ public class ElementSettingsTests
         host.Settle();
         float body = host.Find("Body text").Bounds.Height;
         await Assert.That(host.Find("Small text").Bounds.Height).IsLessThan(body);
-        await Assert.That(host.Find("Small text").Bounds.Height).IsEqualTo(host.Find("Short form").Bounds.Height).Within(1);
+        float shortForm = host.Find("Short form").Bounds.Height;
+        await Assert.That(host.Find("Small text").Bounds.Height).IsEqualTo(shortForm).Within(1);
         await Assert.That(host.Find("A title").Bounds.Height).IsGreaterThan(body);
-        await Assert.That(host.Find("A title").Bounds.Height).IsEqualTo(host.Find("Short title").Bounds.Height).Within(1);
+        float shortTitle = host.Find("Short title").Bounds.Height;
+        await Assert.That(host.Find("A title").Bounds.Height).IsEqualTo(shortTitle).Within(1);
         await Assert.That(host.Find("Body again").Bounds.Height).IsEqualTo(body).Within(1);
     }
 }

@@ -596,7 +596,7 @@ public static partial class UiComponents
             .AlignItems(Align.Stretch);
         using (ui.Open(field))
         {
-            // No label: a space as tall as one, which no one reads, so what's in the field lines up with its neighbours.
+            // No label: a space as tall as one, which no one reads, so what's in it lines up with its neighbours.
             Element<TMsg> shown = label.Length > 0
                 ? ui.Text(label, id: "gpu-cs.field.label")
                 : ui.Text(NoLabel, id: "gpu-cs.field.label").Role(Role.Decoration);
