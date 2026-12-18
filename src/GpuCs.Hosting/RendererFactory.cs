@@ -72,7 +72,7 @@ internal static class RendererFactory
         {
             RendererBackend.D3D11 => OperatingSystem.IsWindows(),
             RendererBackend.Vulkan => OperatingSystem.IsWindows() || OperatingSystem.IsLinux(),
-            RendererBackend.Gles => OperatingSystem.IsLinux() && OwnWindows,
+            RendererBackend.Gles => OperatingSystem.IsLinux(),
             _ => true,
         };
         if (requested == RendererBackend.SdlGpu)
