@@ -139,6 +139,7 @@ internal struct SkippingIterator
         return context.Matches(Kind, MatchData, info.Codepoint, value) ? MatchYes : MatchNo;
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public readonly int Match(ref ApplyContext context, in GlyphInfo info)
     {
         int skip = MaySkip(ref context, info);
@@ -325,6 +326,7 @@ internal ref struct ApplyContext
         return true;
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public readonly bool Matches(MatchKind kind, int data, uint glyph, uint value)
     {
         return kind switch
@@ -333,7 +335,7 @@ internal ref struct ApplyContext
             MatchKind.Glyph => glyph == value,
             MatchKind.Class => (uint)OpenType.Class(Data, data, glyph) == value,
             MatchKind.Coverage => OpenType.Coverage(Data, OpenType.Resolve(data, value), glyph) != OpenType.NotCovered,
-            MatchKind.ChainCoverage => Chain!.Coverages[value].Index(Data, glyph) != OpenType.NotCovered,
+            MatchKind.ChainCoverage => Chain!.Covers(Data, (int)value, glyph),
             _ => true,
         };
     }

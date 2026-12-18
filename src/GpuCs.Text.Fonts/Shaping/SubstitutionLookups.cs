@@ -486,7 +486,7 @@ internal static class ContextLookups
 
         for (int i = 1; i < rule.InputCount; i++)
         {
-            if (chain.Coverages[rule.Input + i - 1].Index(data, glyphs[i]) == OpenType.NotCovered)
+            if (!chain.Covers(data, rule.Input + i - 1, glyphs[i]))
             {
                 return false;
             }
