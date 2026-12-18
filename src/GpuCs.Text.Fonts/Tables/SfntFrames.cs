@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 namespace GpuCs.Text.Fonts.Tables;
 
 /// <summary>
@@ -11,6 +12,7 @@ internal static class SfntRead
         return BigEndian.Fits(file.Length, at, 1) ? file[(int)at] : (byte)0;
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static ushort UInt16(ReadOnlySpan<byte> file, long at)
     {
         return BigEndian.Fits(file.Length, at, 2) ? BigEndian.UInt16(file, (int)at) : (ushort)0;
@@ -23,6 +25,7 @@ internal static class SfntRead
         return BigEndian.Fits(file.Length, at, 3) ? BigEndian.UInt24(file, (int)at) : 0;
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static uint UInt32(ReadOnlySpan<byte> file, long at)
     {
         return BigEndian.Fits(file.Length, at, 4) ? BigEndian.UInt32(file, (int)at) : 0;
