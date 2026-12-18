@@ -108,8 +108,11 @@ public enum Role : byte
     /// </summary>
     BlockQuote,
     // Landmarks: the parts of a window a screen reader lists and jumps between, as the web's. Put the role on the
-    // container, Column(role: Role.Main), and name it where a window has two of one kind (label: "Sessions").
-    /// <summary>The window's main content, one a window: a chat's conversation, an editor's file.</summary>
+    // container, Column(role: Role.Navigation), and name it where a window has two of one kind (label: "Sessions").
+    /// <summary>
+    /// The window's main content, one a window: a chat's conversation, an editor's file. <c>Content(title)</c> makes
+    /// one and names the window after it.
+    /// </summary>
     Main,
     /// <summary>The links or tabs that move between pages or places: a sidebar's list of pages.</summary>
     Navigation,

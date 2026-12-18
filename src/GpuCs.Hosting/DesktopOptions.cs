@@ -3,29 +3,13 @@ using GpuCs.Text.FreeType;
 
 namespace GpuCs.Hosting;
 
+/// <summary>
+/// What the app is to the desktop, the same for all its windows: its id and icon, its fonts, how it draws and when it
+/// quits. The main window's own settings are a <see cref="WindowOptions"/>:
+/// <c>DesktopHost.Run(app, new WindowOptions { ... }, new DesktopOptions { ... })</c>.
+/// </summary>
 public sealed record DesktopOptions
 {
-    public string Title { get; init; } = "gpu-cs";
-    public int Width { get; init; } = 960;
-    public int Height { get; init; } = 640;
-    /// <summary>The smallest size the user can resize the main window to; 0 for no limit.</summary>
-    public int MinWidth { get; init; }
-    public int MinHeight { get; init; }
-    /// <summary>
-    /// Opens the main window maximized; <see cref="Width"/> and <see cref="Height"/> are then the size it restores to
-    /// (<see cref="WindowOptions.Maximized"/>).
-    /// </summary>
-    public bool Maximized { get; init; }
-    /// <summary>
-    /// Where the main window's top-left goes, in screen coordinates; null for where the system puts it. Ignored on
-    /// Wayland (<see cref="WindowOptions.X"/>).
-    /// </summary>
-    public int? X { get; init; }
-    public int? Y { get; init; }
-    /// <summary>
-    /// Who draws the main window's frame: the system, or the app (<see cref="WindowOptions.Frame"/>).
-    /// </summary>
-    public GpuCs.Platform.WindowFrame Frame { get; init; }
     /// <summary>
     /// The app's identifier for the desktop, reverse-DNS as "org.example.Viewer": on Wayland the windows' app_id and
     /// on X11 their WM_CLASS, which the desktop matches to the app's .desktop file of that name for its name and icon
@@ -56,6 +40,20 @@ public sealed record DesktopOptions
     /// The app's own UI faces (ids 0 to 3), in place of the system's; GPUCS_FONT and the others still win.
     /// </summary>
     public UiFontFiles? Fonts { get; init; }
+
+    /// <summary>
+    /// Keeps the app running after its main window closes, while a window of its own
+    /// (<see cref="WindowOptions.Owned"/> false) is still open: it quits when the last window closes. False quits with
+    /// the main window, closing the rest.
+    /// </summary>
+    public bool QuitWhenLastWindowCloses { get; init; }
+
+    /// <summary>
+    /// Linux: holds up the computer shutting down for the app, as one whose <c>OnCloseRequested</c> is its own is
+    /// held up without asking, for an app that saves as it quits rather than when asked to close. It costs a thread
+    /// and a connection to the system bus, so an app with nothing to save leaves it off.
+    /// </summary>
+    public bool WatchShutdown { get; init; }
 
     /// <summary>GPUCS_PACING names a <see cref="PresentPacing"/>; FIFO without it.</summary>
     private static PresentPacing PacingFromEnvironment()

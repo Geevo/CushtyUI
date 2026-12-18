@@ -11,7 +11,7 @@ using GpuCs.UI;
 /// <see cref="IconButton"/>, <see cref="SummaryTile"/>, <see cref="StageFill"/>) directly into scope without
 /// <c>this.</c> or passing a builder around.
 /// </summary>
-public abstract class GalleryView : ComponentView
+public abstract class GalleryView : Page
 {
     /// <summary>The top of a page: what kind of page, its name and what it shows, and a button that shows the
     /// page's code.</summary>

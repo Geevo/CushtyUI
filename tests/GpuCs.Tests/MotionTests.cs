@@ -31,7 +31,7 @@ public class MotionTests
     public async Task WhatAnExpanderPushesDownSlidesWithIt()
     {
         using FontLibrary fonts = Headless.BundledFonts();
-        var app = new GalleryApp(Page.Mail) { LoadDictionaries = false };
+        var app = new GalleryApp(Screen.Mail) { LoadDictionaries = false };
         using HeadlessHost host = GalleryTests.Open(app, fonts);
         host.Settle();
         float before = Presented(host, "Subject", Role.TextField).Y;
@@ -48,7 +48,7 @@ public class MotionTests
     public async Task AThemeChangeFadesEveryColourTogether()
     {
         using FontLibrary fonts = Headless.BundledFonts();
-        var app = new GalleryApp(Page.Mail) { LoadDictionaries = false, Theme = Theme.Light };
+        var app = new GalleryApp(Screen.Mail) { LoadDictionaries = false, Theme = Theme.Light };
         using HeadlessHost host = GalleryTests.Open(app, fonts);
         host.Settle();
         await Assert.That(host.Compositor.Background).IsEqualTo(Theme.Light.Background);
@@ -87,7 +87,7 @@ public class MotionTests
         using FontLibrary fonts = Headless.BundledFonts();
         foreach (bool reduced in new[] { false, true })
         {
-            var app = new GalleryApp(Page.Mail) { LoadDictionaries = false, Theme = Theme.Light };
+            var app = new GalleryApp(Screen.Mail) { LoadDictionaries = false, Theme = Theme.Light };
             if (reduced)
             {
                 app.ReducedMotion = true;
@@ -273,7 +273,7 @@ public class MotionTests
     public async Task WhatThePointerDragsFollowsItWithoutASpring()
     {
         using FontLibrary fonts = Headless.BundledFonts();
-        var app = new GalleryApp(Page.Drag);
+        var app = new GalleryApp(Screen.Drag);
         using HeadlessHost host = GalleryTests.Open(app, fonts);
         host.Settle();
         // A swipe notice is held by OnDrag and snaps to the pointer while it's held: nothing it does springs.

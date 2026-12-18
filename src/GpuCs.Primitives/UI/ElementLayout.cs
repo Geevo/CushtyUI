@@ -206,6 +206,44 @@ internal sealed class ElementLayout
         return node.Measured;
     }
 
+    /// <summary>
+    /// How big the window's content is, laid out last at the window's size: its children side by side or one under
+    /// the other as the window lays them, with its padding, whatever size the window itself is. What scrolls counts
+    /// for nothing along its scroll axis.
+    /// </summary>
+    public Vector2 ContentSize()
+    {
+        ref Node root = ref _nodes[0];
+        ref LayoutStyle layout = ref root.Layout;
+        bool row = layout.Direction == Axis.Row;
+        float main = 0, cross = 0;
+        int flow = 0;
+        for (int child = root.FirstChild; child >= 0; child = _nodes[child].NextSibling)
+        {
+            ref Node node = ref _nodes[child];
+            if (node.Layout.Absolute || node.IsSpan)
+            {
+                continue;
+            }
+
+            // Measured after its text wrapped at the width it was arranged to, not grown to the window's.
+            Vector2 size = node.Measured;
+            Edges margin = node.Layout.Margin;
+            main += row ? size.X + margin.Horizontal : size.Y + margin.Vertical;
+            cross = MathF.Max(cross, row ? size.Y + margin.Vertical : size.X + margin.Horizontal);
+            flow++;
+        }
+
+        if (flow > 1)
+        {
+            main += layout.Gap * (flow - 1);
+        }
+
+        float width = (row ? main : cross) + layout.Padding.Horizontal;
+        float height = (row ? cross : main) + layout.Padding.Vertical;
+        return new Vector2(width, height);
+    }
+
     /// <summary>What a multi-line field has to scroll may have changed with its text, with no layout since.</summary>
     public void ScrollChanged(int field) => _extents.Sync(field);
 

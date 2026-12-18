@@ -190,6 +190,38 @@ public sealed partial class Ui<TMsg>
         return Open(element);
     }
 
+    /// <inheritdoc cref="ContentCore(string, string, int, string)"/>
+    /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
+    [Opens]
+    public Container<TMsg> Content(
+        string title,
+        ElementId? id = null,
+        Role? role = null,
+        string? label = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+    {
+        Element<TMsg> element = ContentCore(title, callerFile, callerLine, callerMember);
+
+        if (id.HasValue)
+        {
+            element.SetId(id.Value.Value);
+        }
+
+        if (role.HasValue)
+        {
+            element.Role(role.Value);
+        }
+
+        if (label != null)
+        {
+            element.Label(label);
+        }
+
+        return Open(element);
+    }
+
     /// <inheritdoc cref="TextCore(string, string, int, string)"/>
     public Element<TMsg> Text(
         string text,

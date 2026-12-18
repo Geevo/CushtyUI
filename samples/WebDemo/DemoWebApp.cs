@@ -4,9 +4,9 @@ using GpuCs.Web;
 
 public readonly record struct DemoMsg(int Kind, int Value = 0);
 
-// A page like a desktop one, Render() in bare calls: ComponentView gives the calls and the Render(Ui) the web host
+// A page like a desktop one, Render() in bare calls: View gives the calls and the Render(Ui) the web host
 // calls through IWebApp.
-public sealed class DemoWebApp : ComponentView<DemoMsg>, IWebApp<DemoMsg>
+public sealed class DemoWebApp : View<DemoMsg>, IWebApp<DemoMsg>
 {
     private const int MsgIncrement = 1;
     private const int MsgDecrement = 2;

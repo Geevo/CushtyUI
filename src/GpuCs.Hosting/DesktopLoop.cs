@@ -2,6 +2,7 @@ using System.Diagnostics;
 using GpuCs.Diagnostics;
 using GpuCs.Platform;
 using GpuCs.Platform.AtSpi;
+using GpuCs.Platform.Portal;
 using GpuCs.Platform.Uia;
 using GpuCs.UI;
 
@@ -30,6 +31,7 @@ internal sealed class DesktopLoop : IDisposable
     private readonly SystemPreferences _preferences;
     private readonly AtSpiBridge? _atSpi;
     private readonly UiaBridge? _uia;
+    private readonly ShutdownWatch? _shutdown;
     private LiveScript? _live; // a --live script, from the start of Run
 
     // On Wayland a window is on no display until the compositor shows it, and SDL answers with the primary one until
@@ -42,6 +44,7 @@ internal sealed class DesktopLoop : IDisposable
     internal DesktopLoop(
         AppBase app,
         DesktopOptions options,
+        string title,
         DesktopWindows windows,
         DesktopWindow main,
         SystemPreferences preferences)
@@ -51,6 +54,7 @@ internal sealed class DesktopLoop : IDisposable
         _preferences = preferences;
         _displayPending = main.Window.VideoDriver == "wayland";
         _displayShown = _displayPending ? 0 : main.Window.DisplayId;
+        _shutdown = WatchesShutdown(app, options) ? ShutdownWatch.Start(title, windows.WakeAny) : null;
         if (app.SemanticTree == null)
         {
             return;
@@ -58,8 +62,8 @@ internal sealed class DesktopLoop : IDisposable
 
         // Accessibility connects in the background; requests are answered on this thread between batches.
         WindowSemantics semantics = windows.Semantics;
-        Action wake = main.Window.WakePlain;
-        _atSpi = AtSpiBridge.Start(semantics, semantics, options.Title, wake, frames: semantics);
+        Action wake = windows.WakeAny;
+        _atSpi = AtSpiBridge.Start(semantics, semantics, title, wake, frames: semantics);
         if (OperatingSystem.IsWindows())
         {
             // UI Automation, answered from each window's WM_GETOBJECT, which the window procedure hands to the bridge.
@@ -85,6 +89,7 @@ internal sealed class DesktopLoop : IDisposable
 
     public void Dispose()
     {
+        _shutdown?.Dispose();
         _uia?.Dispose();
         _atSpi?.Dispose();
     }
@@ -197,6 +202,11 @@ internal sealed class DesktopLoop : IDisposable
 
         _windows.DeliverDialogs();
         DeliverPreferences();
+        if (_shutdown?.TakeShutdown() == true)
+        {
+            AskBeforeShutdown();
+        }
+
         _live?.Step(_main.Ui);
         DeliverPosted();
         _atSpi?.Pump();
@@ -226,12 +236,24 @@ internal sealed class DesktopLoop : IDisposable
             return;
         }
 
-        DesktopWindow? target = platformEvent.WindowId == 0 ? _main : _windows.Find(platformEvent.WindowId);
+        DesktopWindow? target = platformEvent.WindowId == 0 ? Primary : _windows.Find(platformEvent.WindowId);
         if (target != null)
         {
             HandleFor(target, in platformEvent);
         }
     }
+
+    /// <summary>
+    /// Whether to watch the computer shutting down for <paramref name="app"/>: when it can act on it, its
+    /// <c>OnCloseRequested</c> its own or <see cref="DesktopOptions.WatchShutdown"/> set; otherwise no thread and no
+    /// bus connection are made for it.
+    /// </summary>
+    internal static bool WatchesShutdown(AppBase app, DesktopOptions options) =>
+        options.WatchShutdown || app.AnswersClose;
+
+    // The window events for no window in particular go to: the main one, or the first still open once it has closed
+    // (DesktopOptions.QuitWhenLastWindowCloses).
+    private DesktopWindow? Primary => _main.Handle.IsOpen ? _main : _windows.Open.FirstOrDefault();
 
     private void HandleFor(DesktopWindow target, in PlatformEvent platformEvent)
     {
@@ -251,13 +273,11 @@ internal sealed class DesktopLoop : IDisposable
             target.Handle.Origin = target.Window.Position;
         }
 
-        bool stateChanged = WindowStateChanged(target, platformEvent.Kind) || focusChanged;
-
         // In Windows' size loop the frame of a size is shown before the window has it (FollowSizeLoop), so the window's
         // own word of that size has nothing left to do: laying the page out again and drawing another frame held the
         // next size's frame back by 3 ms of each step.
         bool shown = _inSizeLoop && ShownAlready(in platformEvent, target.Render.PresentedPixelSize);
-        if (platformEvent.Kind != PlatformEventKind.WindowStateChanged && !shown)
+        if (!shown)
         {
             WindowEvents.Deliver(target.App, target.Ui, in platformEvent);
         }
@@ -266,41 +286,6 @@ internal sealed class DesktopLoop : IDisposable
         {
             _preferences.Refresh(); // Windows: no message says its settings changed
         }
-
-        if (stateChanged)
-        {
-            var stateEvent = new PlatformEvent
-            {
-                Kind = PlatformEventKind.WindowStateChanged,
-                WindowId = platformEvent.WindowId,
-            };
-            WindowEvents.Deliver(target.App, target.Ui, stateEvent);
-        }
-    }
-
-    // Whether what a title bar shows has changed since the window's last event: its buttons, or being maximized.
-    private static bool WindowStateChanged(DesktopWindow target, PlatformEventKind kind)
-    {
-        bool changed = false;
-        WindowCapabilities capabilities = target.Window.Capabilities;
-        if (capabilities != target.WasCapabilities)
-        {
-            changed = true; // the compositor's wm_capabilities: the buttons follow
-            target.WasCapabilities = capabilities;
-        }
-
-        if (kind is PlatformEventKind.Resized
-            or PlatformEventKind.Shown
-            or PlatformEventKind.WindowStateChanged
-            or PlatformEventKind.Activated
-            or PlatformEventKind.Deactivated)
-        {
-            bool maximized = target.Window.IsMaximized;
-            changed |= maximized != target.WasMaximized;
-            target.WasMaximized = maximized;
-        }
-
-        return changed;
     }
 
     private void DeliverPreferences()
@@ -334,6 +319,25 @@ internal sealed class DesktopLoop : IDisposable
         }
     }
 
+    // The computer is shutting down: every window's app is asked now, on this thread, and logind let go once all have
+    // answered (each saving what it must first).
+    private void AskBeforeShutdown()
+    {
+        var shutdown = new PlatformEvent
+        {
+            Kind = PlatformEventKind.CloseRequested,
+            CloseReason = CloseReason.Shutdown,
+        };
+        DesktopWindow[] open = [.. _windows.Open];
+        foreach (DesktopWindow window in open)
+        {
+            window.HadEvents = true;
+            WindowEvents.Deliver(window.App, window.Ui, in shutdown);
+        }
+
+        _shutdown!.Answered();
+    }
+
     // Every window's timers, its render if it needs one, and what it drew sent to its render thread.
     private void Publish()
     {
@@ -341,6 +345,12 @@ internal sealed class DesktopLoop : IDisposable
         for (int i = 0; i < open.Count; i++)
         {
             DesktopWindow window = open[i];
+            if (window.HadEvents && !_main.Ui.QuitRequested)
+            {
+                // What changed about the window in this batch (its state, size, screen, scale), told once.
+                WindowEvents.TellChanges(window.App, window.Ui);
+            }
+
             if (!_main.Ui.QuitRequested)
             {
                 window.App.OnEventsHandled(window.Ui);

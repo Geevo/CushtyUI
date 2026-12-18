@@ -564,7 +564,7 @@ public class SpellingTests
     public async Task MailsSpellingMatchesItsGolden(bool dark, float scale)
     {
         using FontLibrary fonts = Headless.BundledFonts();
-        var app = new GalleryApp(Page.Mail, dark ? 1 : 0) { Checker = Prose() };
+        var app = new GalleryApp(Screen.Mail, dark ? 1 : 0) { Checker = Prose() };
         app.Mail.To.Chips.Add("Ann Archer");
         app.Mail.To.Chips.Add("Bob Baker");
         using HeadlessHost host = GalleryTests.Open(app, fonts, scale);

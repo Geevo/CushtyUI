@@ -34,7 +34,8 @@ The loop for a page you wrote:
 1. `check`: unnamed controls, text past its box, content cut off, targets under 24 px, contrast under
    4.5:1, rows with no id and more, one line a problem with `file:line` and a fix in the framework's calls.
 2. `sweep`: `check` at the window's smallest size, each side of each breakpoint (`Below`, `ByWidth`,
-   a container's `panel.Below`) and its own size, light and dark. A layout breaks most often at a breakpoint
+   a container's `panel.Below`) and its own size, light and dark, then at scales 1.5 and 2 (`scale 2` alone
+   moves the window to such a screen). A layout breaks most often at a breakpoint
    itself. A state the page reaches by input (an error shown, a dialog open) is checked by getting there first:
    `click "Invite"; sweep`.
 3. `shot page.png`, or `shot part.png "Order" group` for one element scrolled into view, then look at the
@@ -77,6 +78,11 @@ gpu-cs's own native libraries: in a worktree, link the checkout's `native/out`.
   `partial` page makes `SaveCommand`, `RemoveCommand(id)` for one taking a value, or `MoveCommand(card, -1)` for
   two. The window renders after any command; a field that keeps its own value needs none. A command reaches the window in bare calls as a render does:
   `Now`, `Focus("email")`, `SetClipboard(text)`, `OpenWindow(...)`, `ShowFileDialog(...)`, `Context` for the rest.
+  The page's own window is `Window`: `Window.State = WindowState.Maximized`, `Window.Bounds`, `Window.Scale`, and
+  `OnWindowChanged` hears what changed.
+- What the window shows is `Content("Inbox")`, one a window: the column round a page that fills its room, names
+  the window and is its main landmark. A view is a `View` (a `Page` for one of the app's pages), put where it goes
+  with `Place(view)`; an app showing one page at a time places it, and the page has the `Content`.
 - A page reads as nested bodies: a container opens as it's made and closes at the end of its `using`. What an
   element is goes in the call (its content, id, role and label), how it's laid out and looks chains after it,
   `using (Card(Axis.Row).Gap(12).Pad(16)) { ... }`.

@@ -453,7 +453,7 @@ public sealed partial class ChatPage : GalleryView
     private void Tick()
     {
         double now = Now;
-        if (_app.CurrentPage != Page.Chat || now < _next)
+        if (_app.CurrentPage != Screen.Chat || now < _next)
         {
             return;
         }

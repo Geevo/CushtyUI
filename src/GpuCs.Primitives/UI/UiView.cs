@@ -49,9 +49,6 @@ public abstract partial class UiView<TMsg> : IUiHost<TMsg> where TMsg : struct
     /// <summary>The system text scale factor.</summary>
     protected float TextScale => CurrentUi.TextScale;
 
-    /// <summary>Whether the window uses a custom (chromeless) frame.</summary>
-    protected bool CustomFrame => CurrentUi.CustomFrame;
-
     /// <summary>Whether dragging files out to other applications is supported on this platform.</summary>
     protected bool CanDragOut => _ui != null ? _ui.CanDragOut : Running.CanDragOut;
 
@@ -92,6 +89,25 @@ public abstract partial class UiView<TMsg> : IUiHost<TMsg> where TMsg : struct
     /// compositor's visuals).
     /// </summary>
     protected UiContext Context => Running;
+
+    /// <summary>
+    /// The window this view is in, in a command or a render: its state, bounds and screen, and what it can be asked
+    /// to do (<c>Window.State = WindowState.FullScreen</c>). Only views and apps reach it.
+    /// </summary>
+    protected AppWindow Window =>
+        Running.Window ?? throw new InvalidOperationException("This host has no window.");
+
+    /// <inheritdoc cref="UiContext.BeginWindowMove"/>
+    protected bool BeginWindowMove() => Running.BeginWindowMove();
+
+    /// <inheritdoc cref="UiContext.BeginWindowResize"/>
+    protected bool BeginWindowResize(FrameEdge edge) => Running.BeginWindowResize(edge);
+
+    /// <summary>Opens the system's window menu at the pointer. False where the platform has none.</summary>
+    protected bool ShowWindowMenu() => RunningApp.ShowWindowMenuAtPointer();
+
+    /// <inheritdoc cref="UiContext.ShowWindowMenu"/>
+    protected bool ShowWindowMenu(float x, float y) => Running.ShowWindowMenu(x, y);
 
     /// <summary>Whether this runs under <c>--headless</c> or in a test, with no desktop to open a file manager on.
     /// </summary>
@@ -182,7 +198,7 @@ public abstract partial class UiView<TMsg> : IUiHost<TMsg> where TMsg : struct
 
     /// <summary>Renders a child view into the current builder.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected void Show(UiView<TMsg> view) => view.Render(CurrentUi);
+    protected void Place(UiView<TMsg> view) => view.Render(CurrentUi);
 
     /// <inheritdoc cref="Ui{TMsg}.Below(float)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

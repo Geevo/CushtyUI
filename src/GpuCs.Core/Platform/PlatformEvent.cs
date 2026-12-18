@@ -157,6 +157,8 @@ public struct PlatformEvent
     public bool Continued;
     /// <summary>For <see cref="PlatformEventKind.SystemThemeChanged"/>: the OS's preference now.</summary>
     public UI.SystemTheme SystemTheme;
+    /// <summary>For <see cref="PlatformEventKind.CloseRequested"/>: who asks.</summary>
+    public CloseReason CloseReason;
 
     /// <summary>
     /// Characters carried inline, so text events allocate nothing. Longer commits arrive as several events.

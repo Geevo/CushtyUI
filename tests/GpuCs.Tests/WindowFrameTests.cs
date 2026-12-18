@@ -58,7 +58,7 @@ public class WindowFrameTests
 
         protected override void Update(UiContext ui, FrameMsg message) => Acted += message.Act;
 
-        public override bool OnCloseRequested(UiContext ui)
+        public override bool OnCloseRequested(UiContext ui, CloseReason reason)
         {
             CloseAsked++;
             return false;

@@ -101,14 +101,17 @@ internal static class DesktopPlatform
         return LinuxWindows.Sdl;
     }
 
-    /// <summary>Opens a window, hidden (<see cref="IPlatformWindow.Show"/>).</summary>
+    /// <summary>
+    /// Opens a window, hidden (<see cref="IPlatformWindow.Show"/>): maximised as it's shown if asked, and where the
+    /// system puts a new window rather than centred, with <paramref name="systemPlaces"/>, when no position is given.
+    /// </summary>
     /// <exception cref="DisplayUnavailableException">On Linux, no display server answers.</exception>
     public static IPlatformWindow Open(
-        string title, WindowBounds placement, bool resizable, WindowFrame frame, bool maximized)
+        string title, WindowBounds placement, bool resizable, WindowFrame frame, bool maximized, bool systemPlaces)
     {
         try
         {
-            return OpenOn(title, placement, resizable, frame, maximized);
+            return OpenOn(title, placement, resizable, frame, maximized, systemPlaces);
         }
         catch (Exception error) when (OperatingSystem.IsLinux() && NoDisplay())
         {
@@ -132,11 +135,11 @@ internal static class DesktopPlatform
     private static bool IsSet(string variable) => Environment.GetEnvironmentVariable(variable) is { Length: > 0 };
 
     private static IPlatformWindow OpenOn(
-        string title, WindowBounds placement, bool resizable, WindowFrame frame, bool maximized)
+        string title, WindowBounds placement, bool resizable, WindowFrame frame, bool maximized, bool systemPlaces)
     {
         if (UsesWin32)
         {
-            return new Win32Window(title, placement, resizable, frame, maximized);
+            return new Win32Window(title, placement, resizable, frame, maximized, systemPlaces);
         }
 
         if (UsesWayland)
@@ -149,12 +152,12 @@ internal static class DesktopPlatform
 
         if (UsesX11)
         {
-            var x11 = new X11Window(title, placement, resizable, frame, maximized);
+            var x11 = new X11Window(title, placement, resizable, frame, maximized, systemPlaces);
             x11.FileDialogs = new PortalFileDialogs(x11.PortalParent);
             return x11;
         }
 
-        return new Sdl3Window(title, placement, resizable, frame, maximized);
+        return new Sdl3Window(title, placement, resizable, frame, maximized, systemPlaces);
     }
 
     /// <summary>

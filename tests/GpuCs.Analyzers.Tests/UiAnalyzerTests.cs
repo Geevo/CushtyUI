@@ -416,7 +416,7 @@ public class UiAnalyzerTests
     public async Task APageMemberNamedAsACallIsFound()
     {
         ImmutableArray<Diagnostic> found = await Diagnostics("", helpers: """
-            private sealed class FilesPage : ComponentView<M>
+            private sealed class FilesPage : View<M>
             {
                 public readonly TableState Table = new(new TableColumn("Name", 100));
                 private bool Menu { get; set; }
@@ -447,7 +447,7 @@ public class UiAnalyzerTests
     public async Task ACommandGivenTheContextIsFound()
     {
         ImmutableArray<Diagnostic> found = await Diagnostics("", helpers: """
-            private sealed class CopyPage : ComponentView<M>
+            private sealed class CopyPage : View<M>
             {
                 [Command]
                 private void Copy(UiContext ui) { }
@@ -487,7 +487,7 @@ public class UiAnalyzerTests
     public async Task AsyncWorkInAPagesConstructorIsFound()
     {
         ImmutableArray<Diagnostic> found = await Diagnostics("", helpers: """
-            private sealed class SessionsPage : ComponentView<M>
+            private sealed class SessionsPage : View<M>
             {
                 public SessionsPage()
                 {
@@ -536,7 +536,7 @@ public class UiAnalyzerTests
     public async Task WaitingOnATaskIsFound()
     {
         ImmutableArray<Diagnostic> found = await Diagnostics("", helpers: """
-            private sealed class TrustPage : ComponentView<M>
+            private sealed class TrustPage : View<M>
             {
                 private System.Threading.Tasks.Task<int> _count = System.Threading.Tasks.Task.FromResult(1);
 
@@ -599,6 +599,21 @@ public class UiAnalyzerTests
             "_count.Result",
         ]);
     }
+
+    // GPUCS016: a window has one content, named after it; a second Content in one render is a Column meant, or a
+    // page placed in another's Content.
+    [Test]
+    public Task ASecondContentIsFound() => Check("""
+        using (ui.Content("Inbox"))
+        {
+            ui.Text("Mail");
+        }
+
+        using (ui.Content("Sent")) // GPUCS016
+        {
+            ui.Text("Sent mail");
+        }
+        """);
 
     // GPUCS012: a container kept in an Element local can't go in the using that closes it and has no RowsOnScreen.
     // Passing one where an element is asked for, or returning one after its using, is what the conversion is for.

@@ -14,17 +14,20 @@ namespace GpuCs.Hosting;
 public static class DesktopHost
 {
     /// <summary>
-    /// Must be called from the process main thread. Returns when the app quits (or its main window closes).
+    /// Opens <paramref name="app"/>'s main window as <paramref name="window"/> says, the app as
+    /// <paramref name="options"/> says (both have defaults), and runs it. Must be called from the process main thread.
+    /// Returns when the app quits (or its main window closes).
     /// <para>On Windows the loop runs in a single-threaded apartment, which OLE drag and drop needs to take files and
     /// text dragged in from other apps, and .NET's main thread is a multi-threaded one unless <c>Main</c> says
     /// otherwise (an app written with top-level statements can't): if the caller isn't in one, this runs the loop on
     /// a thread that is, and waits for it.</para>
     /// </summary>
-    public static int Run(AppBase app, DesktopOptions? options = null)
+    public static int Run(AppBase app, WindowOptions? window = null, DesktopOptions? options = null)
     {
+        window = MainWindowOf(window ?? new WindowOptions());
         if (!OperatingSystem.IsWindows() || Thread.CurrentThread.GetApartmentState() == ApartmentState.STA)
         {
-            return RunApp(app, options);
+            return RunApp(app, window, options);
         }
 
         int exit = 1;
@@ -35,7 +38,7 @@ public static class DesktopHost
             {
                 try
                 {
-                    exit = RunApp(app, options);
+                    exit = RunApp(app, window, options);
                 }
                 catch (Exception error)
                 {
@@ -60,12 +63,12 @@ public static class DesktopHost
     // The exit code of an app with no display to open its window on, or no renderer to draw it: 1, as any failure.
     private const int CannotStartExit = 1;
 
-    private static int RunApp(AppBase app, DesktopOptions? options)
+    private static int RunApp(AppBase app, WindowOptions mainOptions, DesktopOptions? options)
     {
         options ??= new DesktopOptions();
         // The GPU's driver takes a quarter of a second to start: it starts now, beside the fonts and the window.
         RendererFactory.StartDevice(options.Renderer);
-        if (RunHeadless(app, options) is { } headlessExit)
+        if (RunHeadless(app, mainOptions, options) is { } headlessExit)
         {
             return headlessExit;
         }
@@ -78,8 +81,8 @@ public static class DesktopHost
 
         var clock = new SystemAnimationClock();
         // Reduced motion and the text size come off this thread, the portal's first answer while the fonts load.
-        IPlatformWindow? wakeOnPreferences = null;
-        using var preferences = SystemPreferences.Start(() => Volatile.Read(ref wakeOnPreferences)?.WakePlain());
+        DesktopWindows? wakeOnPreferences = null;
+        using var preferences = SystemPreferences.Start(() => Volatile.Read(ref wakeOnPreferences)?.WakeAny());
         double processAge = (DateTime.Now - Process.GetCurrentProcess().StartTime).TotalSeconds;
         LaunchTimeline.Mark("preferences");
 
@@ -91,10 +94,10 @@ public static class DesktopHost
         LaunchTimeline.Mark("images");
         preferences.WaitForFirstRead();
         LaunchTimeline.Mark("portal");
-        UseDesktopsButtonLayout(options, preferences);
+        UseDesktopsButtonLayout(mainOptions, preferences);
 
         using var windows = new DesktopWindows(options, clock, fonts, shaper) { Preferences = preferences };
-        var mainHandle = new AppWindow(app, MainWindowOf(options), null, windows) { IsOpen = true };
+        var mainHandle = new AppWindow(app, mainOptions, null, windows) { IsOpen = true };
         DesktopWindow main;
         try
         {
@@ -108,24 +111,24 @@ public static class DesktopHost
 
         LaunchTimeline.Mark("window");
         IPlatformWindow window = main.Window;
-        Volatile.Write(ref wakeOnPreferences, window);
-        ImageSource.Loaded = window.WakePlain; // a finished decode wakes the loop to lay it out
+        Volatile.Write(ref wakeOnPreferences, windows);
+        ImageSource.Loaded = windows.WakeAny; // a finished decode wakes the loop to lay it out
 
         // Ctrl+C or a kill closes the app the way its window would: the loop ends, the summary prints, OnClosed runs.
         void Stop(PosixSignalContext context)
         {
             context.Cancel = true;
             Volatile.Write(ref main.Ui.SharedQuit.Value, true);
-            window.WakePlain();
+            windows.WakeAny();
         }
 
         using var onInterrupt = PosixSignalRegistration.Create(PosixSignal.SIGINT, Stop);
         using var onTerminate = PosixSignalRegistration.Create(PosixSignal.SIGTERM, Stop);
 
-        using var loop = new DesktopLoop(app, options, windows, main, preferences);
+        using var loop = new DesktopLoop(app, options, mainOptions.Title, windows, main, preferences);
         PrintStart(main, loop.DisplayPending);
         windows.ApplyPending(); // windows opened from OnStart
-        window.Show();
+        DesktopWindows.ShowAsAsked(main);
         LaunchTimeline.Mark("shown");
         LaunchTimeline.Close();
         loop.Run();
@@ -134,21 +137,26 @@ public static class DesktopHost
         RenderLoop render = main.Render;
         // Read while the window still draws: stopping lets the GPU driver go, and with it what it held.
         long workingSet = Environment.WorkingSet;
-        bool joined = render.Stop(TimeSpan.FromSeconds(2));
+        bool mainOpen = main.Handle.IsOpen; // else it closed before the last window did, and stopped then
+        bool joined = !mainOpen || render.Stop(TimeSpan.FromSeconds(2));
         LastSessionStats = render.Stats;
         PrintSummary(render, processAge, joined, launchStart, workingSet);
         PrintSessionEnd(loop, fonts, windows.RenderError == render.Error ? null : windows.RenderError);
-        app.OnClosed(main.Ui);
+        if (mainOpen)
+        {
+            app.OnClosed(main.Ui);
+        }
+
         return windows.RenderError == null && !loop.ScriptFailed ? 0 : 1;
     }
 
     // Runs the app's --headless script in place of its window, if it was started with one: the exit code, else null.
-    private static int? RunHeadless(AppBase app, DesktopOptions options)
+    private static int? RunHeadless(AppBase app, WindowOptions window, DesktopOptions options)
     {
         if (DevTools.IsEnabled)
         {
             return HeadlessScript.Requested(out string script, out bool inline)
-                ? HeadlessScript.Run(app, options, script, inline)
+                ? HeadlessScript.Run(app, window, options, script, inline)
                 : null;
         }
 
@@ -177,9 +185,9 @@ public static class DesktopHost
 
     // libadwaita's buttons go where the desktop's button layout says, which GNOME keeps in GSettings: the settings
     // portal gave it with the other preferences, as GTK reads it in a sandbox, before the first frame is drawn.
-    private static void UseDesktopsButtonLayout(DesktopOptions options, SystemPreferences preferences)
+    private static void UseDesktopsButtonLayout(WindowOptions window, SystemPreferences preferences)
     {
-        if (options.Frame == WindowFrame.Custom
+        if (window.Frame != WindowFrame.System
             && FrameStyle.GtkButtonLayout == null
             && preferences.ButtonLayout is { } layout
             && FrameStyle.Current.Name == "adwaita")
@@ -188,18 +196,13 @@ public static class DesktopHost
         }
     }
 
-    private static WindowOptions MainWindowOf(DesktopOptions options) => new()
+    // The main window's options with the host's size where they give none.
+    private static WindowOptions MainWindowOf(WindowOptions window)
     {
-        Title = options.Title,
-        Width = options.Width,
-        Height = options.Height,
-        MinWidth = options.MinWidth,
-        MinHeight = options.MinHeight,
-        Frame = options.Frame,
-        Maximized = options.Maximized,
-        X = options.X,
-        Y = options.Y,
-    };
+        const int MainWidth = 960, MainHeight = 640;
+        (int width, int height) = window.SizeOr(MainWidth, MainHeight);
+        return window with { Width = width, Height = height };
+    }
 
     private static void PrintStart(DesktopWindow main, bool displayPending)
     {

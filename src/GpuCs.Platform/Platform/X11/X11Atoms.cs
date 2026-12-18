@@ -20,6 +20,7 @@ internal static unsafe class X11Atoms
     public static uint NetWmWindowTypeDialog, MotifWmHints, NetWmMoveResize, GtkShowWindowMenu, GtkFrameExtents;
     public static uint NetWmIcon, NetActiveWindow, NetSupported, NetWmUserTime, NetFrameExtents;
     public static uint Clipboard, Targets, Incr, TextPlainUtf8, TextPlain, TextHtml, Selection;
+    public static uint NetWmStateAbove, NetWmStateDemandsAttention, NetWorkarea, WmHints;
 
     /// <summary>Asks the server for every atom, the requests together, then reads the replies.</summary>
     public static void Intern(nint connection)
@@ -32,7 +33,8 @@ internal static unsafe class X11Atoms
             "_NET_WM_WINDOW_TYPE_NORMAL", "_NET_WM_WINDOW_TYPE_DIALOG", "_MOTIF_WM_HINTS", "_NET_WM_MOVERESIZE",
             "_GTK_SHOW_WINDOW_MENU", "_GTK_FRAME_EXTENTS", "_NET_WM_ICON", "_NET_ACTIVE_WINDOW", "_NET_SUPPORTED",
             "_NET_WM_USER_TIME", "_NET_FRAME_EXTENTS", "CLIPBOARD", "TARGETS", "INCR", "text/plain;charset=utf-8",
-            "text/plain", "text/html", "GPUCS_SELECTION",
+            "text/plain", "text/html", "GPUCS_SELECTION", "_NET_WM_STATE_ABOVE", "_NET_WM_STATE_DEMANDS_ATTENTION",
+            "_NET_WORKAREA", "WM_HINTS",
         ];
         uint[] atoms = InternAll(connection, names);
         int next = 0;
@@ -67,7 +69,11 @@ internal static unsafe class X11Atoms
         TextPlainUtf8 = atoms[next++];
         TextPlain = atoms[next++];
         TextHtml = atoms[next++];
-        Selection = atoms[next];
+        Selection = atoms[next++];
+        NetWmStateAbove = atoms[next++];
+        NetWmStateDemandsAttention = atoms[next++];
+        NetWorkarea = atoms[next++];
+        WmHints = atoms[next];
     }
 
     /// <summary>The atoms of these names, made where the server has none yet.</summary>

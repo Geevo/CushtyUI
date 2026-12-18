@@ -115,7 +115,7 @@ public sealed partial class RichPage : GalleryView
 
         if (_toolbar.LinkOpen)
         {
-            Show(_toolbar.Link);
+            Place(_toolbar.Link);
         }
     }
 
@@ -131,7 +131,7 @@ public sealed partial class RichPage : GalleryView
                 {
                     if (_view == 0)
                     {
-                        Show(_toolbar);
+                        Place(_toolbar);
                     }
                 }
 

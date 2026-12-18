@@ -20,10 +20,6 @@ internal sealed class DesktopWindow
     public FontRasterizer? Rasterizer;
     /// <summary>Events for it arrived in this batch (it publishes even if it sent nothing).</summary>
     public bool HadEvents;
-    /// <summary>Whether it was maximized when the app last heard (a change sends WindowStateChanged).</summary>
-    public bool WasMaximized;
-    /// <summary>What the system let it do when the app last heard (a change sends WindowStateChanged).</summary>
-    public WindowCapabilities WasCapabilities = WindowCapabilities.All;
     public AppBase App => Handle.App;
 }
 
@@ -43,7 +39,7 @@ internal sealed class DesktopWindows(
     private readonly AnimationClock _clock = clock;
     private readonly FontLibrary? _fonts = fonts;
     private readonly FontShaper? _shaper = shaper;
-    private readonly List<AppWindow> _toOpen = [], _toClose = [];
+    private readonly List<AppWindow> _toOpen = [], _toClose = [], _toApply = [];
     private readonly ConcurrentQueue<(UiContext Ui, FileDialogResult Result)> _dialogs = new();
     private UiContext.QuitFlag? _quit;
     private bool _wake;
@@ -178,15 +174,31 @@ internal sealed class DesktopWindows(
     public DesktopWindow Create(AppWindow handle, bool show)
     {
         WindowOptions options = handle.Options;
-        var placement = new WindowBounds(options.X, options.Y, options.Width, options.Height);
+        const int OtherWidth = 480, OtherHeight = 360;
+        (int width, int height) = options.SizeOr(OtherWidth, OtherHeight);
+        WindowBounds placement = Placement(handle, width, height);
+        bool systemPlaces = options.Start == WindowStart.System;
         IPlatformWindow window = DesktopPlatform.Open(
-            options.Title, placement, options.Resizable, options.Frame, options.Maximized);
+            options.Title, placement, options.Resizable, options.Frame, options.State == WindowState.Maximized,
+            systemPlaces);
         LaunchTimeline.Mark("os window");
         SetIcon(window);
         if (options.MinWidth > 0 || options.MinHeight > 0)
         {
             window.SetMinimumSize(options.MinWidth, options.MinHeight);
         }
+
+        if (options.MaxWidth > 0 || options.MaxHeight > 0)
+        {
+            window.SetMaximumSize(options.MaxWidth, options.MaxHeight);
+        }
+
+        if (!options.MinimizeButton || !options.MaximizeButton)
+        {
+            window.SetButtons(options.MinimizeButton, options.MaximizeButton);
+        }
+
+        handle.Controls = window;
 
         var queue = new CommandQueue();
         var snapshot = new PresentationSnapshot();
@@ -224,11 +236,7 @@ internal sealed class DesktopWindows(
 
         FontRasterizer? rasterizer = _fonts?.CreateRasterizer(); // render-thread only
         NativeSurface surface = window.GetNativeSurface();
-        DesktopOptions renderOptions = handle.IsMain ? _options : _options with
-        {
-            Title = options.Title,
-            LiveStats = false
-        };
+        DesktopOptions renderOptions = handle.IsMain ? _options : _options with { LiveStats = false };
         var render = new RenderLoop(queue, snapshot, _clock, surface, renderOptions, rasterizer)
         {
             WaitsUntilShown = window.DrawsOnlyOnceShown,
@@ -240,10 +248,16 @@ internal sealed class DesktopWindows(
         LaunchTimeline.Mark("rasterizer");
         // The GPU device is made on the render thread, most of the time to a first frame: the app starts meanwhile.
         render.Begin(pixelWidth + (2 * window.Inset), pixelHeight + (2 * window.Inset));
+        handle.Native = surface;
 
-        if (handle.Parent != null && Find(handle.Parent) is { } parent)
+        if (handle.IsOwned && Find(handle.Parent!) is { } parent)
         {
             window.SetParent(parent.Window, options.Modal);
+        }
+
+        if (options.TopMost)
+        {
+            window.SetTopMost(true);
         }
 
         WindowEvents.Resize(ui, pixelWidth, pixelHeight, window.Scale, window.Inset);
@@ -253,6 +267,7 @@ internal sealed class DesktopWindows(
         LaunchTimeline.Mark("ui");
         handle.App.OnStart(ui);
         LaunchTimeline.Mark("app start");
+        FitToContent(handle, window, ui);
         ui.Commit();
         try
         {
@@ -285,13 +300,86 @@ internal sealed class DesktopWindows(
             Rasterizer = rasterizer,
         };
         Open.Add(made);
+        FollowWaker();
         Semantics.Add(handle);
         if (show)
         {
-            window.Show();
+            ShowAsAsked(made);
         }
 
         return made;
+    }
+
+    // A window that follows its content takes the size its views laid out at, before it is shown, kept centred where
+    // it was centred.
+    private static void FitToContent(AppWindow handle, IPlatformWindow window, UiContext ui)
+    {
+        void LayOut(int width, int height)
+        {
+            float scale = window.Scale;
+            int pixelWidth = (int)MathF.Round(width * scale), pixelHeight = (int)MathF.Round(height * scale);
+            WindowEvents.Resize(ui, pixelWidth, pixelHeight, scale, window.Inset);
+            handle.App.OnResize(ui);
+        }
+
+        float askedWidth = ui.Width, askedHeight = ui.Height;
+        if (WindowFit.Fit(handle, ui, window.Screen, LayOut) is not (int width, int height))
+        {
+            return;
+        }
+
+        WindowBounds now = window.Bounds;
+        bool placed = handle.Options.X != null && handle.Options.Y != null;
+        int? x = now.X, y = now.Y;
+        if (!placed)
+        {
+            float scale = window.Scale;
+            x += (int)MathF.Round((askedWidth - width) * scale / 2);
+            y += (int)MathF.Round((askedHeight - height) * scale / 2);
+        }
+
+        window.SetBounds(new WindowBounds(x, y, width, height));
+        LayOut(width, height);
+    }
+
+    /// <summary>
+    /// Shows a window made hidden, in the state it was asked to open in: maximised as it's shown, minimised or full
+    /// screen asked for once it is.
+    /// </summary>
+    public static void ShowAsAsked(DesktopWindow made)
+    {
+        made.Window.Show();
+        WindowState state = made.Handle.Options.State;
+        if (state is WindowState.Minimized or WindowState.FullScreen)
+        {
+            made.Window.SetState(state);
+        }
+    }
+
+    // Where a window opens: where it was asked to, else centred over its opener where that says where it is (the
+    // platform centres the rest on a screen, or places it with WindowStart.System).
+    private WindowBounds Placement(AppWindow handle, int width, int height)
+    {
+        WindowOptions options = handle.Options;
+        if (options.X is int x && options.Y is int y)
+        {
+            return new WindowBounds(x, y, width, height);
+        }
+
+        bool overOwner = options.Start is null or WindowStart.CenterOwner;
+        if (overOwner
+            && handle.Parent is { } opener
+            && Find(opener) is { } owner
+            && owner.Handle.Bounds is { X: int ownerX, Y: int ownerY } ownerBounds)
+        {
+            // Screen coordinates are the screen's pixels: the sizes go there at the opener's scale.
+            float scale = owner.Window.Scale;
+            int left = ownerX + (int)MathF.Round((ownerBounds.Width - width) * scale / 2);
+            int top = ownerY + (int)MathF.Round((ownerBounds.Height - height) * scale / 2);
+            return new WindowBounds(left, top, width, height);
+        }
+
+        return new WindowBounds(null, null, width, height);
     }
 
     void IWindowSystem.Open(AppWindow window) => _toOpen.Add(window);
@@ -308,9 +396,23 @@ internal sealed class DesktopWindows(
 
     void IWindowSystem.Raise(AppWindow window) => Find(window)?.Window.Raise();
 
-    /// <summary>Opens and closes what the batch asked for.</summary>
+    void IWindowSystem.Apply(AppWindow window)
+    {
+        if (!_toApply.Contains(window))
+        {
+            _toApply.Add(window);
+        }
+    }
+
+    /// <summary>Opens and closes what the batch asked for, and carries out the windows' requests.</summary>
     public void ApplyPending()
     {
+        for (int i = 0; i < _toApply.Count; i++)
+        {
+            _toApply[i].ApplyRequests();
+        }
+
+        _toApply.Clear();
         for (int i = 0; i < _toClose.Count; i++)
         {
             CloseTree(_toClose[i]);
@@ -356,7 +458,7 @@ internal sealed class DesktopWindows(
 
     private void CloseTree(AppWindow handle)
     {
-        if (handle.IsMain)
+        if (handle.IsMain && !(_options.QuitWhenLastWindowCloses && OthersStayOpen(handle)))
         {
             handle.Ui?.Quit(); // the loop ends; the host closes the rest
             return;
@@ -364,7 +466,7 @@ internal sealed class DesktopWindows(
 
         for (int i = Open.Count - 1; i >= 0; i--)
         {
-            if (i < Open.Count && Open[i].Handle.Parent == handle)
+            if (i < Open.Count && Open[i].Handle.Parent == handle && Open[i].Handle.IsOwned)
             {
                 CloseTree(Open[i].Handle);
             }
@@ -372,7 +474,7 @@ internal sealed class DesktopWindows(
 
         foreach (AppWindow pending in _toOpen)
         {
-            if (pending.Parent == handle)
+            if (pending.Parent == handle && pending.IsOwned)
             {
                 pending.IsOpen = false;
             }
@@ -382,12 +484,56 @@ internal sealed class DesktopWindows(
         {
             Destroy(found);
         }
+
+        if (Open.Count == 0)
+        {
+            handle.Ui?.Quit(); // the main window closed before: this was the last
+        }
     }
+
+    // Whether a window not owned by this one is open, which closing it leaves open.
+    private bool OthersStayOpen(AppWindow handle)
+    {
+        foreach (DesktopWindow window in Open)
+        {
+            if (window.Handle != handle && !OwnedBy(window.Handle, handle))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool OwnedBy(AppWindow window, AppWindow owner)
+    {
+        for (AppWindow? at = window; at is { IsOwned: true }; at = at.Parent)
+        {
+            if (at.Parent == owner)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Wakes the loop, from any thread, through a window still open (the main one may have closed before the app
+    /// quits).
+    /// </summary>
+    public void WakeAny() => Volatile.Read(ref _waker)?.WakePlain();
+
+    // The first open window, which WakeAny wakes: kept as the windows open and close, read from any thread.
+    private IPlatformWindow? _waker;
+
+    private void FollowWaker() => Volatile.Write(ref _waker, Open.Count > 0 ? Open[0].Window : null);
 
     private void Destroy(DesktopWindow window)
     {
         AppWindow handle = window.Handle;
         Open.Remove(window);
+        FollowWaker();
         Semantics.Remove(handle);
         handle.IsOpen = false;
         handle.IsActive = false;

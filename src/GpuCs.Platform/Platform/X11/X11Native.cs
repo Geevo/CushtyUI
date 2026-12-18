@@ -117,6 +117,12 @@ internal static unsafe partial class Xcb
     public static partial uint xcb_ungrab_pointer(nint connection, uint time);
 
     [LibraryImport(Library)]
+    public static partial uint xcb_query_pointer(nint connection, uint window);
+
+    [LibraryImport(Library)]
+    public static partial byte* xcb_query_pointer_reply(nint connection, uint cookie, nint* error);
+
+    [LibraryImport(Library)]
     public static partial uint xcb_translate_coordinates(nint connection, uint source, uint target, short x, short y);
 
     [LibraryImport(Library)]

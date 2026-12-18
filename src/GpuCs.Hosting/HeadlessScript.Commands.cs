@@ -92,6 +92,9 @@ public static partial class HeadlessScript
             case "textscale":
                 SetTextScale(root, host, words);
                 break;
+            case "scale":
+                SetScale(root, host, words);
+                break;
             case "motion":
                 SetMotion(root, host, words);
                 break;
@@ -551,6 +554,20 @@ public static partial class HeadlessScript
         }
 
         host.SetSystemPreferences(host.Ui.SystemReducedMotion, scale);
+        root.Settle();
+    }
+
+    // The window's device scale, as on a screen with another: it renders again at it, its logical size kept.
+    private static void SetScale(HeadlessHost root, HeadlessHost host, List<string> words)
+    {
+        string given = words[Arg(words, 1)];
+        if (!float.TryParse(given, System.Globalization.CultureInfo.InvariantCulture, out float scale)
+            || scale is < 0.5f or > 4f)
+        {
+            throw new ArgumentException($"scale is physical px per logical px, from 0.5 to 4, not \"{given}\"");
+        }
+
+        host.SetScale(scale);
         root.Settle();
     }
 

@@ -8,7 +8,7 @@ using GpuCs.Text;
 using GpuCs.UI;
 using static Parts;
 
-public enum Page : byte
+public enum Screen : byte
 {
     Home,
     Text, Buttons, Fields, Rich, Lists, Layout, Menus, Dialogs, Drawing, Motion, Drag, Custom,
@@ -20,41 +20,41 @@ public sealed partial class GalleryApp : ComponentApp
     public const int Width = 1320;
     public const int Height = 860;
 
-    internal readonly record struct Entry(Page Page, string Name, string Group, VectorPath Icon);
+    internal readonly record struct Entry(Screen Page, string Name, string Group, VectorPath Icon);
 
     internal static readonly Entry[] Pages =
     [
-        new(Page.Home, "Home", "", Look.Home),
-        new(Page.Text, "Text", "Components", Look.TextIcon),
-        new(Page.Buttons, "Buttons and choices", "Components", Look.Toggle),
-        new(Page.Fields, "Fields", "Components", Look.Field),
-        new(Page.Rich, "Rich editor", "Components", Look.Pen),
-        new(Page.Lists, "Lists and data", "Components", Look.List),
-        new(Page.Layout, "Layout", "Components", Look.Layout),
-        new(Page.Menus, "Menus and popups", "Components", Look.Menu),
-        new(Page.Dialogs, "Dialogs and notices", "Components", Look.Dialog),
-        new(Page.Drawing, "Drawing", "Components", Look.Shapes),
-        new(Page.Motion, "Motion", "Components", Look.Wave),
-        new(Page.Drag, "Drag and drop", "Components", Look.Move),
-        new(Page.Custom, "Make your own", "Components", Look.Knob),
-        new(Page.Board, "Board", "Showcase", Look.Board),
-        new(Page.Inbox, "Inbox", "Showcase", Look.Inbox),
-        new(Page.Files, "Files", "Showcase", Look.Folder),
-        new(Page.Editor, "Editor", "Showcase", Look.Doc),
-        new(Page.Stocks, "Stocks", "Showcase", Look.Chart),
-        new(Page.Rmm, "RMM", "Showcase", Look.Server),
-        new(Page.Chat, "Chat", "Showcase", Look.Bubble),
-        new(Page.Mail, "Mail", "Showcase", Look.Mail),
-        new(Page.Settings, "Settings", "Showcase", Look.Sliders),
-        new(Page.Glass, "Glass", "Showcase", Look.Drop),
-        new(Page.Springs, "Springs", "Showcase", Look.Spring),
+        new(Screen.Home, "Home", "", Look.Home),
+        new(Screen.Text, "Text", "Components", Look.TextIcon),
+        new(Screen.Buttons, "Buttons and choices", "Components", Look.Toggle),
+        new(Screen.Fields, "Fields", "Components", Look.Field),
+        new(Screen.Rich, "Rich editor", "Components", Look.Pen),
+        new(Screen.Lists, "Lists and data", "Components", Look.List),
+        new(Screen.Layout, "Layout", "Components", Look.Layout),
+        new(Screen.Menus, "Menus and popups", "Components", Look.Menu),
+        new(Screen.Dialogs, "Dialogs and notices", "Components", Look.Dialog),
+        new(Screen.Drawing, "Drawing", "Components", Look.Shapes),
+        new(Screen.Motion, "Motion", "Components", Look.Wave),
+        new(Screen.Drag, "Drag and drop", "Components", Look.Move),
+        new(Screen.Custom, "Make your own", "Components", Look.Knob),
+        new(Screen.Board, "Board", "Showcase", Look.Board),
+        new(Screen.Inbox, "Inbox", "Showcase", Look.Inbox),
+        new(Screen.Files, "Files", "Showcase", Look.Folder),
+        new(Screen.Editor, "Editor", "Showcase", Look.Doc),
+        new(Screen.Stocks, "Stocks", "Showcase", Look.Chart),
+        new(Screen.Rmm, "RMM", "Showcase", Look.Server),
+        new(Screen.Chat, "Chat", "Showcase", Look.Bubble),
+        new(Screen.Mail, "Mail", "Showcase", Look.Mail),
+        new(Screen.Settings, "Settings", "Showcase", Look.Sliders),
+        new(Screen.Glass, "Glass", "Showcase", Look.Drop),
+        new(Screen.Springs, "Springs", "Showcase", Look.Spring),
     ];
 
     private static readonly string[] Modes = ["Light", "Dark", "System"];
     private static readonly string[] Motions = ["Fade", "Slide", "Push", "Zoom"];
 
-    private Page _page;
-    private Page _from;
+    private Screen _page;
+    private Screen _from;
     private int _mode;
     private int _accent;
     private int _motion = 1;
@@ -89,7 +89,7 @@ public sealed partial class GalleryApp : ComponentApp
     private GlassPage? _glass;
     private SpringsPage? _springs;
 
-    public GalleryApp(Page page = Page.Home, int mode = 2, int accent = 0, int motion = 1)
+    public GalleryApp(Screen page = Screen.Home, int mode = 2, int accent = 0, int motion = 1)
     {
         _page = page;
         _motion = motion;
@@ -98,7 +98,7 @@ public sealed partial class GalleryApp : ComponentApp
         Theme = Look.Make(_mode, _accent);
     }
 
-    public Page CurrentPage => _page;
+    public Screen CurrentPage => _page;
     public int Accent => _accent;
     internal ToastState Notices => _toasts;
 
@@ -111,7 +111,7 @@ public sealed partial class GalleryApp : ComponentApp
     {
         Shortcut('k', KeyModifiers.Ctrl, FocusSearchCommand);
         Glow();
-        if (CustomFrame)
+        if (Window.Frame != WindowFrame.System)
         {
             RenderTitleBar();
         }
@@ -122,7 +122,9 @@ public sealed partial class GalleryApp : ComponentApp
             // Each page has its own scroller, so a new page starts at the top, and its transition brings it in over
             // the last; the frame clips them, so neither moves over the sidebar.
             Edges pagePadding = ByWidth(Wide, new Edges(20, 28, 28, 40), new Edges(40, 36, 48, 56));
-            using (Column().FillHeight().Grow().Clip())
+            // What the window shows: the page, named after it in the title bar, the task switcher and for a
+            // screen reader.
+            using (Content(NameOf(_page)).FillHeight().Clip())
             using (Column(id: (int)_page + 1000)
                 .FillWidth().Grow().Pad(pagePadding).ItemsCenter().ScrollY()
                 .Scrollbars()
@@ -139,6 +141,19 @@ public sealed partial class GalleryApp : ComponentApp
         }
 
         Toasts(_toasts, ToastChangedCommand);
+    }
+
+    private static string NameOf(Screen screen)
+    {
+        foreach (Entry entry in Pages)
+        {
+            if (entry.Page == screen)
+            {
+                return entry.Name;
+            }
+        }
+
+        return "Gallery";
     }
 
     // The example whose code is open over the page, -1 for none, and that code.
@@ -205,77 +220,77 @@ public sealed partial class GalleryApp : ComponentApp
     {
         switch (_page)
         {
-            case Page.Home:
-                Show(_home ??= new HomePage(this));
+            case Screen.Home:
+                Place(_home ??= new HomePage(this));
                 break;
-            case Page.Text:
-                Show(_text ??= new TextPage());
+            case Screen.Text:
+                Place(_text ??= new TextPage());
                 break;
-            case Page.Buttons:
-                Show(_buttons ??= new ButtonsPage(this));
+            case Screen.Buttons:
+                Place(_buttons ??= new ButtonsPage(this));
                 break;
-            case Page.Fields:
-                Show(_fields ??= new FieldsPage());
+            case Screen.Fields:
+                Place(_fields ??= new FieldsPage());
                 break;
-            case Page.Rich:
-                Show(_rich ??= new RichPage(this));
+            case Screen.Rich:
+                Place(_rich ??= new RichPage(this));
                 break;
-            case Page.Lists:
-                Show(Lists);
+            case Screen.Lists:
+                Place(Lists);
                 break;
-            case Page.Layout:
-                Show(_layout ??= new LayoutPage(this));
+            case Screen.Layout:
+                Place(_layout ??= new LayoutPage(this));
                 break;
-            case Page.Menus:
-                Show(_menus ??= new MenusPage());
+            case Screen.Menus:
+                Place(_menus ??= new MenusPage());
                 break;
-            case Page.Dialogs:
-                Show(Dialogs);
+            case Screen.Dialogs:
+                Place(Dialogs);
                 break;
-            case Page.Drawing:
-                Show(_drawing ??= new DrawingPage(this));
+            case Screen.Drawing:
+                Place(_drawing ??= new DrawingPage(this));
                 break;
-            case Page.Motion:
-                Show(_motionPage ??= new MotionPage(this));
+            case Screen.Motion:
+                Place(_motionPage ??= new MotionPage(this));
                 break;
-            case Page.Drag:
-                Show(_drag ??= new DragPage(Drag));
+            case Screen.Drag:
+                Place(_drag ??= new DragPage(Drag));
                 break;
-            case Page.Custom:
-                Show(Custom);
+            case Screen.Custom:
+                Place(Custom);
                 break;
-            case Page.Board:
-                Show(_board ??= new BoardPage(this));
+            case Screen.Board:
+                Place(_board ??= new BoardPage(this));
                 break;
-            case Page.Inbox:
-                Show(_inbox ??= new InboxPage());
+            case Screen.Inbox:
+                Place(_inbox ??= new InboxPage());
                 break;
-            case Page.Files:
-                Show(_files ??= new FilesPage(this));
+            case Screen.Files:
+                Place(_files ??= new FilesPage(this));
                 break;
-            case Page.Editor:
-                Show(_editor ??= new EditorPage(this));
+            case Screen.Editor:
+                Place(_editor ??= new EditorPage(this));
                 break;
-            case Page.Stocks:
-                Show(_stocks ??= new StocksPage(_toasts, Tree, Drag));
+            case Screen.Stocks:
+                Place(_stocks ??= new StocksPage(_toasts, Tree, Drag));
                 break;
-            case Page.Rmm:
-                Show(_rmm ??= new RmmPage(_toasts, ScrollToRow));
+            case Screen.Rmm:
+                Place(_rmm ??= new RmmPage(_toasts, ScrollToRow));
                 break;
-            case Page.Chat:
-                Show(_chat ??= new ChatPage(this));
+            case Screen.Chat:
+                Place(_chat ??= new ChatPage(this));
                 break;
-            case Page.Mail:
-                Show(Mail);
+            case Screen.Mail:
+                Place(Mail);
                 break;
-            case Page.Settings:
-                Show(_settings ??= new SettingsPage(_toasts));
+            case Screen.Settings:
+                Place(_settings ??= new SettingsPage(_toasts));
                 break;
-            case Page.Glass:
-                Show(_glass ??= new GlassPage(this));
+            case Screen.Glass:
+                Place(_glass ??= new GlassPage(this));
                 break;
-            case Page.Springs:
-                Show(_springs ??= new SpringsPage(this));
+            case Screen.Springs:
+                Place(_springs ??= new SpringsPage(this));
                 break;
         }
     }
@@ -465,7 +480,7 @@ public sealed partial class GalleryApp : ComponentApp
     private void ClearSearch() => _search.SetText("");
 
     [Command]
-    internal void Go(Page page)
+    internal void Go(Screen page)
     {
         if (page == _page)
         {

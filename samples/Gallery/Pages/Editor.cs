@@ -251,7 +251,7 @@ public sealed partial class EditorPage : GalleryView
 
         if (_toolbar.LinkOpen)
         {
-            Show(_toolbar.Link);
+            Place(_toolbar.Link);
         }
 
         if (HasDocument(_closing))
@@ -607,7 +607,7 @@ public sealed partial class EditorPage : GalleryView
 
             using (Row().Grow())
             {
-                Show(_toolbar);
+                Place(_toolbar);
             }
 
             IconButton(3, Look.Search, "Find (Ctrl+F)", findColor, FindCommand).Disabled(noDocument);

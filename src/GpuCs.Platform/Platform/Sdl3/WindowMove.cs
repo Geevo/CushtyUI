@@ -474,7 +474,7 @@ internal static unsafe class WindowMove
             {
                 1 => WindowCapabilities.WindowMenu,
                 2 => WindowCapabilities.Maximize,
-                3 => WindowCapabilities.Fullscreen,
+                3 => WindowCapabilities.FullScreen,
                 4 => WindowCapabilities.Minimize,
                 _ => WindowCapabilities.None,
             };

@@ -24,4 +24,13 @@ public enum WindowPart : byte
     /// window menu below it.
     /// </summary>
     Menu,
+    /// <summary>A press resizes the window from its top-left corner (<c>.WindowResize(edge)</c>), and so on.</summary>
+    ResizeTopLeft,
+    ResizeTop,
+    ResizeTopRight,
+    ResizeRight,
+    ResizeBottomRight,
+    ResizeBottom,
+    ResizeBottomLeft,
+    ResizeLeft,
 }

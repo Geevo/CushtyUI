@@ -57,7 +57,7 @@ SWITCHES = [
     "WindowDrag", "Italic",
 ]
 
-# Component calls live in GpuCs.Components (extension methods on Ui<TMsg> + ComponentView/ComponentApp forwarders).
+# Component calls live in GpuCs.Components (extension methods on Ui<TMsg> + View/ComponentApp forwarders).
 COMPONENT_NAMES = {
     "Card", "ActionBar", "Avatar", "Progress", "ProgressRing", "Spinner", "Skeleton", "Badge", "Terminal",
     "Button", "Checkbox", "RadioGroup", "Radio", "Switch", "ListBox", "ListItem", "TabPanel",
@@ -79,6 +79,7 @@ CALLS = [
     ("VDivider", "", "", False),
     ("Row", "", "", True),
     ("Column", "", "", True),
+    ("Content", "string title", "title", True),
     ("Card", "Axis direction = Axis.Column", "direction", True),
     ("Tabs", "TabLook look = TabLook.Underline", "look", True),
     ("TabPanel", "", "", True),
@@ -454,18 +455,18 @@ def main():
     write_components(root, component_calls)
     write_host_elements(
         root,
-        "src/GpuCs.Components/ComponentView.Elements.g.cs",
+        "src/GpuCs.Components/View.Elements.g.cs",
         "GpuCs.UI",
-        "public abstract partial class ComponentView<TMsg>",
+        "public abstract partial class View<TMsg>",
         "CurrentUi",
         extra_usings=[],
         calls=component_calls,
     )
     write_host_elements(
         root,
-        "src/GpuCs.Components/ComponentView.Command.Elements.g.cs",
+        "src/GpuCs.Components/View.Command.Elements.g.cs",
         "GpuCs.UI",
-        "public abstract partial class ComponentView",
+        "public abstract partial class View",
         "CurrentUi",
         extra_usings=[],
         msg_type="Command",
@@ -494,8 +495,8 @@ def main():
                      "CurrentUi", primitive_quiet)
     write_host_quiet(root, "src/GpuCs.Primitives/App/UiApp.QuietFields.g.cs", "public abstract partial class UiApp",
                      "CurrentUi", primitive_quiet)
-    write_host_quiet(root, "src/GpuCs.Components/ComponentView.QuietFields.g.cs",
-                     "public abstract partial class ComponentView", "CurrentUi", component_quiet)
+    write_host_quiet(root, "src/GpuCs.Components/View.QuietFields.g.cs",
+                     "public abstract partial class View", "CurrentUi", component_quiet)
     write_host_quiet(root, "src/GpuCs.Components/ComponentApp.QuietFields.g.cs",
                      "public abstract partial class ComponentApp", "CurrentUi", component_quiet)
 

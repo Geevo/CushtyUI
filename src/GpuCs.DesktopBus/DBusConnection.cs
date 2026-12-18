@@ -44,6 +44,8 @@ public sealed unsafe partial class DBusConnection : IDisposable
     private int _socket;
     private byte[] _incoming = new byte[4096];
     private int _incomingLength;
+    private bool _unixFds; // the bus agreed to pass file descriptors with messages
+    private readonly Queue<int> _receivedFds = new();
     private uint _lastSerial;
 
     private DBusConnection(int socket)
@@ -56,6 +58,24 @@ public sealed unsafe partial class DBusConnection : IDisposable
 
     /// <summary>False once the bus has closed the connection or it has failed.</summary>
     public bool IsConnected => _socket >= 0;
+
+    /// <summary>
+    /// The system bus's address: <c>DBUS_SYSTEM_BUS_ADDRESS</c>, or the socket every Linux system keeps at
+    /// <c>/run/dbus/system_bus_socket</c>.
+    /// </summary>
+    public static string SystemAddress =>
+        Environment.GetEnvironmentVariable("DBUS_SYSTEM_BUS_ADDRESS") is { Length: > 0 } address
+            ? address
+            : "unix:path=/run/dbus/system_bus_socket";
+
+    /// <summary>
+    /// The next file descriptor the bus passed with a message, in the order they came; the caller owns it and
+    /// closes it. False when none is waiting (or the connection didn't ask for them).
+    /// </summary>
+    public bool TryTakeFd(out int fd) => _receivedFds.TryDequeue(out fd);
+
+    /// <summary>Closes a file descriptor taken with <see cref="TryTakeFd"/>.</summary>
+    public static void CloseFd(int fd) => Native.close(fd);
 
     /// <summary>The socket's file descriptor, to wait on for something to read; -1 once closed.</summary>
     public int Handle => _socket;
@@ -84,7 +104,8 @@ public sealed unsafe partial class DBusConnection : IDisposable
     /// semicolons, tried in turn), authenticates and says Hello. Null, with <paramref name="problem"/>, when none
     /// of it answers within <paramref name="timeoutMs"/>.
     /// </summary>
-    public static DBusConnection? Open(string address, out string? problem, int timeoutMs = 3000)
+    public static DBusConnection? Open(
+        string address, out string? problem, int timeoutMs = 3000, bool unixFds = false)
     {
         problem = $"no D-Bus address in '{address}' is a Unix socket";
         foreach (string one in address.Split(';', StringSplitOptions.RemoveEmptyEntries))
@@ -101,7 +122,7 @@ public sealed unsafe partial class DBusConnection : IDisposable
             }
 
             var connection = new DBusConnection(socket);
-            if (connection.Authenticate(timeoutMs, out problem) && connection.Hello(timeoutMs, out problem))
+            if (connection.Authenticate(timeoutMs, unixFds, out problem) && connection.Hello(timeoutMs, out problem))
             {
                 problem = null;
                 return connection;
@@ -222,7 +243,9 @@ public sealed unsafe partial class DBusConnection : IDisposable
             nint read;
             fixed (byte* buffer = _incoming)
             {
-                read = Native.recv(_socket, buffer + _incomingLength, (nuint)(_incoming.Length - _incomingLength), 0);
+                read = _unixFds
+                    ? ReceiveWithFds(buffer + _incomingLength, _incoming.Length - _incomingLength)
+                    : Native.recv(_socket, buffer + _incomingLength, (nuint)(_incoming.Length - _incomingLength), 0);
             }
 
             if (read <= 0)
@@ -272,6 +295,10 @@ public sealed unsafe partial class DBusConnection : IDisposable
     public void Dispose()
     {
         Close();
+        while (_receivedFds.TryDequeue(out int fd))
+        {
+            Native.close(fd);
+        }
     }
 
     private void Close()
@@ -382,8 +409,47 @@ public sealed unsafe partial class DBusConnection : IDisposable
         return socket;
     }
 
+    // recvmsg: the bytes, and the file descriptors passed with them (SCM_RIGHTS), kept in order for TryTakeFd.
+    private nint ReceiveWithFds(byte* buffer, int length)
+    {
+        const int MostFds = 16;
+        const int ControlSize = 16 + (4 * MostFds); // cmsghdr (length, level, type) then the descriptors
+        byte* control = stackalloc byte[ControlSize];
+        var part = new Native.BufferPart { Base = buffer, Length = (nuint)length };
+        var header = new Native.MessageHeader
+        {
+            Parts = &part,
+            PartCount = 1,
+            Control = control,
+            ControlLength = ControlSize,
+        };
+        nint read = Native.recvmsg(_socket, &header, Native.CloseOnExecMessage);
+        for (byte* at = control; read > 0 && at + 16 <= control + (int)header.ControlLength;)
+        {
+            nuint size = *(nuint*)at;
+            int level = *(int*)(at + 8), type = *(int*)(at + 12);
+            if (size < 16)
+            {
+                break;
+            }
+
+            if (level == Native.SocketLevel && type == Native.Rights)
+            {
+                for (byte* fd = at + 16; fd + 4 <= at + (int)size; fd += 4)
+                {
+                    _receivedFds.Enqueue(*(int*)fd);
+                }
+            }
+
+            at += ((int)size + 7) & ~7;
+        }
+
+        return read;
+    }
+
     // The EXTERNAL mechanism: the bus knows who is on a Unix socket, and is told the same user id to agree with.
-    private bool Authenticate(int timeoutMs, out string? problem)
+    // Asked to, it then agrees to pass file descriptors with messages.
+    private bool Authenticate(int timeoutMs, bool unixFds, out string? problem)
     {
         string user = Native.geteuid().ToString(System.Globalization.CultureInfo.InvariantCulture);
         string hex = Convert.ToHexString(Encoding.ASCII.GetBytes(user));
@@ -399,6 +465,12 @@ public sealed unsafe partial class DBusConnection : IDisposable
         {
             problem = $"the bus refused the handshake: {answer ?? "no answer"}";
             return false;
+        }
+
+        if (unixFds && SendAll("NEGOTIATE_UNIX_FD\r\n"u8))
+        {
+            string? agreed = ReadLine(timeoutMs);
+            _unixFds = agreed is not null && agreed.StartsWith("AGREE_UNIX_FD", StringComparison.Ordinal);
         }
 
         problem = null;
@@ -745,6 +817,33 @@ public sealed unsafe partial class DBusConnection : IDisposable
 
         [LibraryImport("libc", SetLastError = true)]
         public static partial nint recv(int socket, byte* buffer, nuint length, int flags);
+
+        public const int SocketLevel = 1; // SOL_SOCKET
+        public const int Rights = 1; // SCM_RIGHTS
+        public const int CloseOnExecMessage = 0x40000000; // MSG_CMSG_CLOEXEC
+
+        [StructLayout(LayoutKind.Sequential)]
+        public struct BufferPart
+        {
+            public byte* Base;
+            public nuint Length;
+        }
+
+        // struct msghdr on 64-bit Linux.
+        [StructLayout(LayoutKind.Sequential)]
+        public struct MessageHeader
+        {
+            public void* Name;
+            public uint NameLength;
+            public BufferPart* Parts;
+            public nuint PartCount;
+            public void* Control;
+            public nuint ControlLength;
+            public int Flags;
+        }
+
+        [LibraryImport("libc", SetLastError = true)]
+        public static partial nint recvmsg(int socket, MessageHeader* message, int flags);
 
         [LibraryImport("libc", SetLastError = true)]
         public static partial int poll(PollFd* descriptors, nuint count, int timeoutMs);

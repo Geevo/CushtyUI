@@ -19,3 +19,4 @@ GPUCS012 | GpuCs | Warning | A container kept as an Element
 GPUCS013 | GpuCs | Warning | A command given the window's context
 GPUCS014 | GpuCs | Warning | Async work started in a page's constructor
 GPUCS015 | GpuCs | Warning | Waiting on a task on the app thread
+GPUCS016 | GpuCs | Warning | A second Content in one render

@@ -106,9 +106,6 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
     /// <summary>The system text scale factor.</summary>
     protected float TextScale => _ui.TextScale;
 
-    /// <summary>Whether the window uses a custom (chromeless) frame.</summary>
-    protected bool CustomFrame => _ui.CustomFrame;
-
     /// <summary>Whether dragging files out to other applications is supported on this platform.</summary>
     protected bool CanDragOut => CommandScope.InCommand && _context != null ? _context.CanDragOut : _ui.CanDragOut;
 
@@ -116,7 +113,7 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
     protected Vector2 ContextPoint => _ui.ContextPoint;
 
     /// <summary>Renders a child view into the current builder.</summary>
-    protected void Show(UiView<TMsg> view) => view.Render(_ui);
+    protected void Place(UiView<TMsg> view) => view.Render(_ui);
 
     /// <inheritdoc cref="Ui{TMsg}.Below(float)"/>
     protected bool Below(float width) => _ui.Below(width);
@@ -821,10 +818,10 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
         switch (Tree.TakeWindowAction()) // a caption button's click does what the system's would, not Update
         {
             case WindowPart.Minimize:
-                ui.Minimize();
+                ui.Window?.Minimize();
                 return;
             case WindowPart.Maximize:
-                ui.ToggleMaximize();
+                ui.Window?.ToggleMaximize();
                 return;
             case WindowPart.Menu:
                 // Below the icon, as the desktop opens it from its own.
@@ -832,7 +829,7 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
                 ui.ShowWindowMenu(icon.X, icon.Y + icon.Height);
                 return;
             case WindowPart.Close:
-                if (OnCloseRequested(ui))
+                if (OnCloseRequested(ui, CloseReason.User))
                 {
                     ui.CloseWindow();
                 }
@@ -849,7 +846,7 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
     private static int PointerHit(ElementTree<TMsg> tree, UiContext ui, float x, float y)
     {
         int hit = ui.HitTest(x, y);
-        if (ui.Frame != WindowFrame.Custom || !tree.IsScrim(hit))
+        if (ui.Frame == WindowFrame.System || !tree.IsScrim(hit))
         {
             return hit;
         }
@@ -870,7 +867,15 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
     // the window's, which a double click maximizes, a right click opens the menu of, and a drag moves.
     private bool TitleBarPress(ElementTree<TMsg> tree, UiContext ui, in PlatformEvent platformEvent, int hit)
     {
-        if (ui.Frame != WindowFrame.Custom || tree.WindowPartAt(hit) != WindowPart.TitleBar)
+        WindowPart part = ui.Frame == WindowFrame.System ? WindowPart.None : tree.WindowPartAt(hit);
+        if (part >= WindowPart.ResizeTopLeft)
+        {
+            // A grip the app drew: the system resizes from its edge while the button is held.
+            var edge = (FrameEdge)((int)FrameEdge.TopLeft + (int)part - (int)WindowPart.ResizeTopLeft);
+            return platformEvent.Button == PointerButton.Left && ui.BeginWindowResize(edge);
+        }
+
+        if (part != WindowPart.TitleBar)
         {
             return false;
         }
@@ -896,7 +901,11 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
         if (platformEvent.Clicks >= 2 && platformEvent.Clicks % 2 == 0)
         {
             _titlePress = false;
-            ui.ToggleMaximize();
+            if (ui.Window is { } window && window.Can(WindowCapabilities.Maximize))
+            {
+                window.ToggleMaximize();
+            }
+
             return true;
         }
 
@@ -949,6 +958,24 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
 
         Rebuild(ui, animate: false);
     }
+
+    internal sealed override void HearWindowChanged(UiContext ui, WindowChanges changes)
+    {
+        // A resize renders as it comes and a move shows nothing; anything else (state, focus, scale) a view may read.
+        const WindowChanges Rendered = WindowChanges.Size | WindowChanges.Position;
+        _invalid |= (changes & ~Rendered) != 0;
+        CommandScope.Saved scope = CommandScope.Enter(ui, this, inCommand: true);
+        try
+        {
+            OnWindowChanged(ui, changes);
+        }
+        finally
+        {
+            CommandScope.Leave(scope);
+        }
+    }
+
+    internal sealed override System.Numerics.Vector2? ContentSize(UiContext ui) => _tree?.ContentSize;
 
     public sealed override void OnResize(UiContext ui)
     {
@@ -1675,6 +1702,20 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
     /// <inheritdoc cref="UiContext.CloseWindow"/>
     protected void CloseWindow() => Context.CloseWindow();
 
+    /// <inheritdoc cref="UiContext.BeginWindowMove"/>
+    protected bool BeginWindowMove() => Context.BeginWindowMove();
+
+    /// <inheritdoc cref="UiContext.BeginWindowResize"/>
+    protected bool BeginWindowResize(FrameEdge edge) => Context.BeginWindowResize(edge);
+
+    /// <summary>Opens the system's window menu at the pointer. False where the platform has none.</summary>
+    protected bool ShowWindowMenu() => ShowWindowMenuAtPointer();
+
+    internal bool ShowWindowMenuAtPointer() => Context.ShowWindowMenu(_pointerX, _pointerY);
+
+    /// <inheritdoc cref="UiContext.ShowWindowMenu"/>
+    protected bool ShowWindowMenu(float x, float y) => Context.ShowWindowMenu(x, y);
+
     /// <inheritdoc cref="UiContext.OpenUrl"/>
     protected bool OpenUrl(string url) => Context.OpenUrl(url);
 
@@ -1921,7 +1962,7 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
 
         _ui.TextScale = ui.TextScale;
 
-        _ui.CustomFrame = ui.Frame == WindowFrame.Custom;
+        _ui.CustomFrame = ui.Frame != WindowFrame.System;
         _ui.WindowMaximized = ui.IsMaximized;
         _ui.WindowActive = ui.IsActive;
         _ui.CanDragOut = ui.CanDragOut;

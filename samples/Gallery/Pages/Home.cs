@@ -11,7 +11,7 @@ public sealed partial class HomePage(GalleryApp app) : GalleryView
     private readonly SliderState _heroLevel = new(0, 100, 68, step: 1);
     private bool _heroOn = true;
 
-    private readonly record struct Feature(string Title, string Text, VectorPath Icon, Page Page);
+    private readonly record struct Feature(string Title, string Text, VectorPath Icon, Screen Page);
 
     private static readonly Feature[] Features =
     [
@@ -19,32 +19,32 @@ public sealed partial class HomePage(GalleryApp app) : GalleryView
             "Springs everywhere",
             "Every change moves on a spring, on the render thread, so motion stays smooth while your code works.",
             Look.Wave,
-            Page.Motion),
+            Screen.Motion),
         new(
             "Glass and liquid",
             "Glass bends and blurs what is behind it. Shapes run together like drops of liquid.",
             Look.Drop,
-            Page.Glass),
+            Screen.Glass),
         new(
             "100,000 rows",
             "Virtual lists and tables scroll on the GPU, and a scrolling frame allocates nothing.",
             Look.List,
-            Page.Inbox),
+            Screen.Inbox),
         new(
             "Rich text",
             "Paragraphs and spans, links, a rich editor with HTML in and out, and spelling.",
             Look.Pen,
-            Page.Rich),
+            Screen.Rich),
         new(
             "Made for everyone",
             "Every control has a role and a name for screen readers, and works from the keyboard.",
             Look.Eye,
-            Page.Buttons),
+            Screen.Buttons),
         new(
             "Small and native",
             "Compiled ahead of time to native code. There is no runtime to install.",
             Look.Bolt,
-            Page.Drawing),
+            Screen.Drawing),
     ];
 
     protected override void Render()
@@ -120,12 +120,12 @@ public sealed partial class HomePage(GalleryApp app) : GalleryView
                 using (Row().PadTop(8).Gap(12))
                 {
                     ColorF darkAccent = Colors.Accent.Mix(new ColorF(0, 0, 0), 0.15f);
-                    PillButton(1, "Explore components", Look.Arrow, GoCommand(Page.Text), white, darkAccent);
+                    PillButton(1, "Explore components", Look.Arrow, GoCommand(Screen.Text), white, darkAccent);
                     PillButton(
                         2,
                         "Showcase apps",
                         null,
-                        GoCommand(Page.Board),
+                        GoCommand(Screen.Board),
                         white.WithAlpha(0.16f),
                         white,
                         white.WithAlpha(0.35f));
@@ -295,7 +295,7 @@ public sealed partial class HomePage(GalleryApp app) : GalleryView
     }
 
     [Command]
-    private void Go(Page page) => _app.Go(page);
+    private void Go(Screen page) => _app.Go(page);
 
     [Command]
     private void Boost() => _heroOn = !_heroOn;

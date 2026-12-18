@@ -74,6 +74,28 @@ internal struct DeviceString
     private char _first;
 }
 
+/// <summary>WINDOWPLACEMENT: where a window goes back to when restored, and how it is shown.</summary>
+[StructLayout(LayoutKind.Sequential)]
+internal struct WindowPlacement
+{
+    public uint Length;
+    public uint Flags;
+    public uint ShowCommand;
+    public NativePoint MinPosition, MaxPosition;
+    public NativeRect NormalPosition;
+}
+
+/// <summary>FLASHWINFO.</summary>
+[StructLayout(LayoutKind.Sequential)]
+internal struct FlashInfo
+{
+    public uint Size;
+    public nint Window;
+    public uint Flags;
+    public uint Count;
+    public uint Timeout;
+}
+
 /// <summary>MONITORINFOEXW.</summary>
 [StructLayout(LayoutKind.Sequential)]
 internal struct MonitorInfo
@@ -258,6 +280,18 @@ internal static unsafe partial class Win32
 
     [LibraryImport(User)]
     public static partial nint GetWindowLongPtrW(nint window, int index);
+
+    [LibraryImport(User)]
+    public static partial int GetWindowPlacement(nint window, WindowPlacement* placement);
+
+    [LibraryImport(User)]
+    public static partial int SetWindowPlacement(nint window, WindowPlacement* placement);
+
+    [LibraryImport(User)]
+    public static partial int FlashWindowEx(FlashInfo* info);
+
+    [LibraryImport(User)]
+    public static partial int GetCursorPos(NativePoint* point);
 
     [LibraryImport(User)]
     public static partial nint SetCapture(nint window);

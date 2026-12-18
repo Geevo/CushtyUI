@@ -22,7 +22,7 @@ public class DragMotionTests
     public async Task ABucketGrowsOnASpringAsACardIsDraggedOverIt()
     {
         using FontLibrary fonts = Headless.BundledFonts();
-        var app = new GalleryApp(Page.Board);
+        var app = new GalleryApp(Screen.Board);
         using HeadlessHost host = GalleryTests.Open(app, fonts);
         host.Settle();
         SemanticNode card = host.Find("Sketch the launch page", Role.Button), done = host.Find("Done", Role.Group);

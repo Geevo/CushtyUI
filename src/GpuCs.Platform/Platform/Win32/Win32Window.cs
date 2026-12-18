@@ -18,6 +18,8 @@ public sealed unsafe partial class Win32Window : IPlatformWindow, IWindowsFrameO
     private const uint StyleOverlapped = 0x00CF0000; // WS_OVERLAPPEDWINDOW
     private const uint StyleThickFrame = 0x00040000;
     private const uint StyleMaximizeBox = 0x00010000;
+    private const uint StyleMinimizeBox = 0x00020000;
+    private const uint StyleVisible = 0x10000000;
     private const uint StylePopup = 0x80000000;
     private const uint StyleClipChildren = 0x02000000;
     private const uint StyleClipSiblings = 0x04000000;
@@ -54,6 +56,7 @@ public sealed unsafe partial class Win32Window : IPlatformWindow, IWindowsFrameO
     private readonly bool _resizable;
     private readonly bool _maximized; // shown maximized
     private int _minWidth, _minHeight; // logical px
+    private int _maxWidth, _maxHeight; // logical px, 0 for none
     private int _lastWidth, _lastHeight;
     private float _lastScale;
     private bool _minimized;
@@ -98,16 +101,21 @@ public sealed unsafe partial class Win32Window : IPlatformWindow, IWindowsFrameO
         WindowBounds placement,
         bool resizable = true,
         WindowFrame frame = WindowFrame.System,
-        bool maximized = false)
+        bool maximized = false,
+        bool systemPlaces = false)
     {
         Frame = frame;
         _resizable = resizable;
         _maximized = maximized;
         Id = s_nextId++;
         RegisterClass();
-        uint style = frame == WindowFrame.Custom
-            ? StylePopup | StyleClipChildren | StyleClipSiblings
-            : StyleOverlapped | StyleClipChildren | StyleClipSiblings;
+        uint style = frame switch
+        {
+            WindowFrame.Custom => StylePopup | StyleClipChildren | StyleClipSiblings,
+            // A bare popup, with a minimise box so the task bar's button minimises it.
+            WindowFrame.None => StylePopup | StyleMinimizeBox | StyleClipChildren | StyleClipSiblings,
+            _ => StyleOverlapped | StyleClipChildren | StyleClipSiblings,
+        };
         if (!resizable && frame == WindowFrame.System)
         {
             style &= ~(StyleThickFrame | StyleMaximizeBox);
@@ -115,8 +123,10 @@ public sealed unsafe partial class Win32Window : IPlatformWindow, IWindowsFrameO
 
         // Made where it will be, so that its scale is that monitor's from the first: there, or on the primary
         // monitor, where it's then centred.
+        const int SystemDefault = unchecked((int)0x80000000); // CW_USEDEFAULT: Windows places it (it cascades)
         NativeRect work = PrimaryWorkArea();
-        int x = placement.X ?? work.Left, y = placement.Y ?? work.Top;
+        int x = placement.X ?? (systemPlaces ? SystemDefault : work.Left);
+        int y = placement.Y ?? (systemPlaces ? SystemDefault : work.Top);
         s_creating = this;
         fixed (char* text = title)
         {
@@ -132,7 +142,7 @@ public sealed unsafe partial class Win32Window : IPlatformWindow, IWindowsFrameO
         }
 
         OpenWindows[_hwnd] = this;
-        Place(placement, style);
+        Place(placement, style, systemPlaces);
         Win32DarkMenus.Allow(_hwnd);
         UseDarkTitleBar();
         Win32.RegisterTouchWindow(_hwnd, 0);
@@ -182,17 +192,12 @@ public sealed unsafe partial class Win32Window : IPlatformWindow, IWindowsFrameO
     }
 
     // The client area at the logical size at the monitor's scale, where the placement puts it, or where Windows does.
-    private void Place(WindowBounds placement, uint style)
+    private void Place(WindowBounds placement, uint style, bool systemPlaces = false)
     {
         float scale = Scale;
         int clientWidth = (int)MathF.Round(placement.Width * scale);
         int clientHeight = (int)MathF.Round(placement.Height * scale);
-        var rect = new NativeRect { Right = clientWidth, Bottom = clientHeight };
-        uint frameStyle = Frame == WindowFrame.Custom ? 0 : style;
-        if (frameStyle != 0)
-        {
-            Win32.AdjustWindowRectExForDpi(&rect, frameStyle, 0, ExtendedAppWindow, Win32.GetDpiForWindow(_hwnd));
-        }
+        NativeRect rect = FrameAround(clientWidth, clientHeight, style);
 
         int width = rect.Right - rect.Left;
         int height = rect.Bottom - rect.Top;
@@ -200,6 +205,10 @@ public sealed unsafe partial class Win32Window : IPlatformWindow, IWindowsFrameO
         {
             // The placement is the client area's top-left, as the bounds read back are.
             Win32.SetWindowPos(_hwnd, 0, left + rect.Left, top + rect.Top, width, height, SwpNoZOrder | SwpNoActivate);
+        }
+        else if (systemPlaces)
+        {
+            Win32.SetWindowPos(_hwnd, 0, 0, 0, width, height, SwpNoMove | SwpNoZOrder | SwpNoActivate);
         }
         else
         {
@@ -210,6 +219,21 @@ public sealed unsafe partial class Win32Window : IPlatformWindow, IWindowsFrameO
             Win32.SetWindowPos(
                 _hwnd, 0, clientLeft + rect.Left, clientTop + rect.Top, width, height, SwpNoZOrder | SwpNoActivate);
         }
+    }
+
+    // The window's rectangle round a client area at (0, 0) of the size given: the system's frame, the sizing border
+    // of a frame of the app's own, or nothing.
+    private NativeRect FrameAround(int clientWidth, int clientHeight, uint style)
+    {
+        var rect = new NativeRect { Right = clientWidth, Bottom = clientHeight };
+        if (Frame == WindowFrame.System)
+        {
+            Win32.AdjustWindowRectExForDpi(&rect, style, 0, ExtendedAppWindow, Win32.GetDpiForWindow(_hwnd));
+            return rect;
+        }
+
+        (int side, int bottom) = WindowsFrame.Border(_hwnd);
+        return new NativeRect { Left = -side, Top = 0, Right = clientWidth + side, Bottom = clientHeight + bottom };
     }
 
     private static NativeRect PrimaryWorkArea()
@@ -265,12 +289,12 @@ public sealed unsafe partial class Win32Window : IPlatformWindow, IWindowsFrameO
     public bool IsShown { get; private set; }
 
     /// <inheritdoc/>
-    public bool IsMaximized => Win32.IsZoomed(_hwnd) != 0;
+    public bool IsMaximized => !_fullScreen && Win32.IsZoomed(_hwnd) != 0;
 
     /// <inheritdoc/>
     public WindowBounds RestoredBounds => IsRestored ? CurrentBounds() : _restored;
 
-    private bool IsRestored => Win32.IsZoomed(_hwnd) == 0 && Win32.IsIconic(_hwnd) == 0;
+    private bool IsRestored => !_fullScreen && Win32.IsZoomed(_hwnd) == 0 && Win32.IsIconic(_hwnd) == 0;
 
     // The client area's top-left on the screen and its size in logical px.
     private WindowBounds CurrentBounds()
@@ -319,6 +343,9 @@ public sealed unsafe partial class Win32Window : IPlatformWindow, IWindowsFrameO
 
     /// <inheritdoc/>
     public void SetMinimumSize(int width, int height) => (_minWidth, _minHeight) = (width, height);
+
+    /// <inheritdoc/>
+    public void SetMaximumSize(int width, int height) => (_maxWidth, _maxHeight) = (width, height);
 
     /// <inheritdoc/>
     public void SetTitle(string title)

@@ -25,7 +25,7 @@ inherits one of:
 ```
 
 ```csharp
-return DesktopHost.Run(new HelloApp(), new DesktopOptions { Title = "Hello", Width = 480, Height = 320 });
+return DesktopHost.Run(new HelloApp(), new WindowOptions { Title = "Hello", Width = 480, Height = 320 });
 
 public sealed partial class HelloApp : ComponentApp
 {

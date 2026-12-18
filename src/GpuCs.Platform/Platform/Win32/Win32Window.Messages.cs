@@ -16,6 +16,10 @@ public sealed unsafe partial class Win32Window
     private const uint MessagePaint = 0x000F;
     private const uint MessageClose = 0x0010;
     private const uint MessageEndSession = 0x0016;
+    private const uint MessageQueryEndSession = 0x0011;
+    private const uint MessageSizing = 0x0214;
+    private const uint MessageEnterSizeMove = 0x0231;
+    private const uint MessageExitSizeMove = 0x0232;
     private const uint MessageEraseBackground = 0x0014;
     private const uint MessageShowWindow = 0x0018;
     private const uint MessageSettingChange = 0x001A;
@@ -104,6 +108,25 @@ public sealed unsafe partial class Win32Window
             case MessageClose:
                 Enqueue(new PlatformEvent { Kind = PlatformEventKind.CloseRequested, WindowId = Id });
                 return 0;
+            case MessageQueryEndSession:
+                return AskBeforeSessionEnds(lParam);
+            case MessageEnterSizeMove:
+                _inSizeMove = true;
+                break;
+            case MessageSizing when _inSizeMove && !_resizing:
+                // The size loop resizes rather than moves.
+                _resizing = true;
+                Enqueue(new PlatformEvent { Kind = PlatformEventKind.WindowStateChanged, WindowId = Id });
+                break;
+            case MessageExitSizeMove:
+                _inSizeMove = false;
+                if (_resizing)
+                {
+                    _resizing = false;
+                    Enqueue(new PlatformEvent { Kind = PlatformEventKind.WindowStateChanged, WindowId = Id });
+                }
+
+                break;
             case MessageEndSession when wParam != 0:
                 Enqueue(new PlatformEvent { Kind = PlatformEventKind.Quit });
                 return 0;
@@ -122,6 +145,11 @@ public sealed unsafe partial class Win32Window
                 return 0;
             case MessageMove:
                 TrackBounds();
+                if (IsShown)
+                {
+                    Enqueue(new PlatformEvent { Kind = PlatformEventKind.WindowStateChanged, WindowId = Id });
+                }
+
                 break;
             case MessageWindowPosChanged:
                 NoteMonitor();
@@ -137,7 +165,7 @@ public sealed unsafe partial class Win32Window
                 }
 
             case MessageGetMinMaxInfo:
-                MinimumTrackSize((MinMaxInfo*)lParam);
+                TrackSizes((MinMaxInfo*)lParam);
                 return 0;
             case MessageNonClientHitTest when Frame == WindowFrame.Custom:
                 return HitTest(lParam);
@@ -336,19 +364,43 @@ public sealed unsafe partial class Win32Window
         Enqueue(new PlatformEvent { Kind = PlatformEventKind.SystemThemeChanged, SystemTheme = theme });
     }
 
-    // The smallest the window's edge may be dragged to: the app's minimum, with the system's frame round it.
-    private void MinimumTrackSize(MinMaxInfo* info)
+    // The smallest and largest the window's edge may be dragged to: the app's, with the system's frame round them.
+    // A bare window maximises to the work area, as one with a frame does, not over the task bar.
+    private void TrackSizes(MinMaxInfo* info)
     {
-        if (_minWidth <= 0 && _minHeight <= 0)
+        if (_minWidth > 0 || _minHeight > 0)
         {
-            return;
+            (int width, int height) = WindowSize(_minWidth, _minHeight);
+            info->MinTrackSize.X = Math.Max(info->MinTrackSize.X, width);
+            info->MinTrackSize.Y = Math.Max(info->MinTrackSize.Y, height);
         }
 
+        if (_maxWidth > 0 || _maxHeight > 0)
+        {
+            (int width, int height) = WindowSize(_maxWidth, _maxHeight);
+            info->MaxTrackSize.X = _maxWidth > 0 ? width : info->MaxTrackSize.X;
+            info->MaxTrackSize.Y = _maxHeight > 0 ? height : info->MaxTrackSize.Y;
+        }
+
+        if (Frame == WindowFrame.None && !_fullScreen)
+        {
+            var monitor = new MonitorInfo { Size = (uint)sizeof(MonitorInfo) };
+            Win32.GetMonitorInfoW(Win32.MonitorFromWindow(_hwnd, MonitorNearest), &monitor);
+            info->MaxPosition.X = monitor.Work.Left - monitor.Monitor.Left;
+            info->MaxPosition.Y = monitor.Work.Top - monitor.Monitor.Top;
+            info->MaxSize.X = monitor.Work.Right - monitor.Work.Left;
+            info->MaxSize.Y = monitor.Work.Bottom - monitor.Work.Top;
+        }
+    }
+
+    // A client area of logical px as the window's size, with the system's frame round it where it draws one.
+    private (int Width, int Height) WindowSize(int logicalWidth, int logicalHeight)
+    {
         float scale = Scale;
         var rect = new NativeRect
         {
-            Right = (int)MathF.Ceiling(_minWidth * scale),
-            Bottom = (int)MathF.Ceiling(_minHeight * scale),
+            Right = (int)MathF.Ceiling(logicalWidth * scale),
+            Bottom = (int)MathF.Ceiling(logicalHeight * scale),
         };
         if (Frame == WindowFrame.System)
         {
@@ -356,8 +408,7 @@ public sealed unsafe partial class Win32Window
             Win32.AdjustWindowRectExForDpi(&rect, style, 0, ExtendedAppWindow, Win32.GetDpiForWindow(_hwnd));
         }
 
-        info->MinTrackSize.X = Math.Max(info->MinTrackSize.X, rect.Right - rect.Left);
-        info->MinTrackSize.Y = Math.Max(info->MinTrackSize.Y, rect.Bottom - rect.Top);
+        return (rect.Right - rect.Left, rect.Bottom - rect.Top);
     }
 
     // A frame of the app's own: the top edge resizes from inside, a few px deep, the corners from further along it.

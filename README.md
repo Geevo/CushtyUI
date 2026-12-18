@@ -35,7 +35,7 @@ public sealed partial class NotesApp : ComponentApp
 
     protected override void Render()
     {
-        using (Column().Grow().Pad(24).Gap(12))
+        using (Content("Notes").Pad(24).Gap(12))    // what the window shows, and its title
         {
             Text("Notes").Title().Bold();
             Text($"{_notes.Count} to do").Muted();
@@ -66,7 +66,7 @@ public sealed partial class NotesApp : ComponentApp
 
 ```csharp
 // Program.cs
-return DesktopHost.Run(new NotesApp(), new DesktopOptions { Title = "Notes", Width = 900, Height = 600 });
+return DesktopHost.Run(new NotesApp(), new WindowOptions { Title = "Notes", Width = 900, Height = 600 });
 ```
 
 `Text($"{_notes.Count} to do")` allocates nothing, as no render does. Light and dark themes, keyboard focus,

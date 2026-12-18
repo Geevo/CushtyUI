@@ -55,6 +55,7 @@ public static class ElementChecks
           columns      a table's header whose cells don't line up with the rows under it
           shortcut     two controls with one chord where the later is reached only from itself
           covered      a control under a box that draws nothing and takes nothing, which takes its clicks
+          two-content  a second Content() (main landmark) in one window: a window shows one, and is named after it
         """;
 
     /// <summary>The smallest a control may be on either side, as WCAG 2.2's target size (minimum) asks.</summary>
@@ -87,6 +88,11 @@ public static class ElementChecks
             }
         }
 
+        if (semantics != null)
+        {
+            SecondContent(tree, semantics, problems);
+        }
+
         var walk = new Walk(tree, problems, rootInfo.Bounds);
         walk.Visit(rootInfo.Id, rootInfo.Bounds, tree.InspectBackground);
         walk.SmallTargets();
@@ -97,6 +103,34 @@ public static class ElementChecks
 
         ShortcutClashes(tree, root, problems);
         return problems;
+    }
+
+    // A window's content is one: a second Content() (or Role.Main) is a page placed inside another, or two views
+    // each taking the window as theirs.
+    private static void SecondContent(
+        IElementInspector tree, IReadOnlyList<SemanticNode> semantics, List<ElementProblem> problems)
+    {
+        string? first = null;
+        foreach (SemanticNode node in semantics)
+        {
+            if (node.Role != Role.Main)
+            {
+                continue;
+            }
+
+            if (first == null)
+            {
+                first = node.Name;
+                continue;
+            }
+
+            if (tree.TryInspect(node.VisualId - 1, out ElementInfo info))
+            {
+                problems.Add(Problem(tree, info, "two-content",
+                    $"is a second Content() in the window, after \"{first}\": the window shows one, named after it.",
+                    "make the outer one a Column() and keep Content() for the page placed in it."));
+            }
+        }
     }
 
     // A shortcut is looked for from the focused element (or the last one pressed) out, an ancestor at a time. Of two

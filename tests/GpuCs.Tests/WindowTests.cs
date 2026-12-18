@@ -95,7 +95,7 @@ internal sealed class MainWindowApp : ComponentApp<WMsg>
         }
     }
 
-    public override bool OnCloseRequested(UiContext ui)
+    public override bool OnCloseRequested(UiContext ui, CloseReason reason)
     {
         Closes++;
         return !Dirty;

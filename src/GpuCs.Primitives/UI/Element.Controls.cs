@@ -785,6 +785,19 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     }
 
     /// <summary>
+    /// In a window the app frames itself (<c>WindowFrame.Custom</c> or <c>None</c>), a press on the element resizes
+    /// the window from <paramref name="edge"/>, as a press on the system frame's edge does: a grip in a corner, say.
+    /// Nothing where the platform can't hand a resize over (<c>WindowCapabilities.Resize</c>).
+    /// </summary>
+    public Element<TMsg> WindowResize(FrameEdge edge)
+    {
+        DragPart.WindowPart = edge == FrameEdge.None
+            ? WindowPart.None
+            : (WindowPart)((int)WindowPart.ResizeTopLeft + (int)edge - (int)FrameEdge.TopLeft);
+        return this;
+    }
+
+    /// <summary>
     /// Places a dialog this far from the window's top, centred across it, rather than in the window's middle: a
     /// command palette's place, which stays put as its results come and go. Kept <c>DialogMargin</c> from the
     /// bottom; in a window too short for it, it moves up.
