@@ -13,7 +13,7 @@ namespace GpuCs.Tests;
 public readonly record struct RichMsg(int Kind);
 
 // The rich-text editor in a window, with a plain field beside it to take the focus.
-internal sealed class RichApp(RichTextState? body = null) : ComponentApp<RichMsg>
+internal sealed class RichApp(RichTextState? body = null) : App<RichMsg>
 {
     public const int Width = 560, Height = 420;
     public const int Changed = 1, Link = 2;
@@ -616,7 +616,7 @@ public class RichEditorTests
         await Assert.That(links).IsEqualTo(1);
     }
 
-    private sealed class LongDocApp : ComponentApp<SubMsg>
+    private sealed class LongDocApp : App<SubMsg>
     {
         public readonly RichTextState Rich;
 

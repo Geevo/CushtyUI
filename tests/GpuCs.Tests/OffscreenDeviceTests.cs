@@ -6,7 +6,7 @@ namespace GpuCs.Tests;
 
 public class OffscreenDeviceTests
 {
-    private sealed class TestApp : ComponentApp<Msg>
+    private sealed class TestApp : App<Msg>
     {
         protected override void Render() { Root.Fill(Colors.Background); Text("hi"); }
         protected override void Update(UiContext ui, Msg message) { }

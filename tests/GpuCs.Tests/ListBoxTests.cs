@@ -14,7 +14,7 @@ public readonly record struct PickMsg(int Row);
 /// </summary>
 public class ListBoxTests
 {
-    internal sealed class ListApp(int count, bool virtualize) : ComponentApp<PickMsg>
+    internal sealed class ListApp(int count, bool virtualize) : App<PickMsg>
     {
         public int Selected;
         public int Picks;
@@ -187,7 +187,7 @@ public class ListBoxTests
 
     // A list given no height beside something else in a row fits its rows as it does in a column: what lets it scroll
     // when given a height they don't fit doesn't make it nothing tall where it's given none.
-    internal sealed class ListInRowApp : ComponentApp<PickMsg>
+    internal sealed class ListInRowApp : App<PickMsg>
     {
         protected override void Render()
         {

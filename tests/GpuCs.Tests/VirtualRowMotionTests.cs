@@ -12,7 +12,7 @@ namespace GpuCs.Tests;
 /// <summary>A virtualised list's rows close up on a spring when one goes.</summary>
 public class VirtualRowMotionTests
 {
-    private sealed class MailApp : ComponentApp<SMsg>
+    private sealed class MailApp : App<SMsg>
     {
         public readonly List<int> Ids = [.. Enumerable.Range(0, 200)];
         private static readonly string[] Names = [.. Enumerable.Range(0, 200).Select(mail => $"Mail {mail}")];

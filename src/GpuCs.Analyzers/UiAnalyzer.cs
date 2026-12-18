@@ -134,8 +134,8 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
             INamedTypeSymbol? commandViewType = start.Compilation.GetTypeByMetadataName("GpuCs.UI.View");
             INamedTypeSymbol? uiApp = start.Compilation.GetTypeByMetadataName("GpuCs.UI.UiApp`1");
             INamedTypeSymbol? uiAppCommand = start.Compilation.GetTypeByMetadataName("GpuCs.UI.UiApp");
-            INamedTypeSymbol? componentApp = start.Compilation.GetTypeByMetadataName("GpuCs.UI.ComponentApp`1");
-            INamedTypeSymbol? componentAppCommand = start.Compilation.GetTypeByMetadataName("GpuCs.UI.ComponentApp");
+            INamedTypeSymbol? componentApp = start.Compilation.GetTypeByMetadataName("GpuCs.UI.App`1");
+            INamedTypeSymbol? componentAppCommand = start.Compilation.GetTypeByMetadataName("GpuCs.UI.App");
             INamedTypeSymbol? uiComponents = start.Compilation.GetTypeByMetadataName("GpuCs.UI.UiComponents");
             INamedTypeSymbol? element = start.Compilation.GetTypeByMetadataName("GpuCs.UI.Element`1");
             INamedTypeSymbol? container = start.Compilation.GetTypeByMetadataName("GpuCs.UI.Container`1");
@@ -1257,7 +1257,7 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
         type is INamedTypeSymbol { Name: "Task" or "ValueTask" } named
             && named.ContainingNamespace?.ToDisplayString() == "System.Threading.Tasks";
 
-    // A page: a class deriving from one of gpu-cs's page classes (UiApp, UiView, ComponentApp, View).
+    // A page: a class deriving from one of gpu-cs's page classes (UiApp, UiView, App, View).
     private static bool IsPage(INamedTypeSymbol type, Types types)
     {
         for (INamedTypeSymbol? baseType = type.BaseType; baseType != null; baseType = baseType.BaseType)

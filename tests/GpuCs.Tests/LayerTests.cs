@@ -15,7 +15,7 @@ public class LayerTests
 
     private static readonly ColorF Red = new(1, 0, 0, 1), Blue = new(0, 0, 1, 1);
 
-    private sealed class LayerApp(int mode) : ComponentApp<LayerMsg>
+    private sealed class LayerApp(int mode) : App<LayerMsg>
     {
         protected override void Render()
         {

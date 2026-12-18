@@ -14,7 +14,7 @@ namespace GpuCs.Tests;
 /// A menu for a button at the end of a bar lines its end up with the button's, as a menu over a composer's last
 /// control does; a popup could only line up with its anchor's start, and ran off to the right.
 /// </summary>
-internal sealed partial class PopupEndApp(PopupPlacement placement) : ComponentApp
+internal sealed partial class PopupEndApp(PopupPlacement placement) : App
 {
     private readonly PopupPlacement _placement = placement;
 
@@ -34,7 +34,7 @@ internal sealed partial class PopupEndApp(PopupPlacement placement) : ComponentA
 }
 
 /// <summary>A menu opening from a button inside a card, running past the card as a menu does.</summary>
-internal sealed partial class CardMenuApp : ComponentApp
+internal sealed partial class CardMenuApp : App
 {
     protected override void Render()
     {

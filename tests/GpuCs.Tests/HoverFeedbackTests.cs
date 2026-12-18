@@ -15,7 +15,7 @@ namespace GpuCs.Tests;
 // under the pointer reads as hovered. On a spring from rest three or four rows were lit alike.
 public class HoverFeedbackTests
 {
-    private sealed class ListApp(bool animated = false) : ComponentApp<SubMsg>
+    private sealed class ListApp(bool animated = false) : App<SubMsg>
     {
         protected override void Render()
         {
@@ -47,7 +47,7 @@ public class HoverFeedbackTests
     }
 
     // The same rows with space between them: a checkbox list, a settings page.
-    private sealed class SpacedApp : ComponentApp<SubMsg>
+    private sealed class SpacedApp : App<SubMsg>
     {
         protected override void Render()
         {
@@ -239,7 +239,7 @@ public class HoverFeedbackTests
         await Assert.That(worst).IsLessThan(0.002f);  // in colour: only coverage changed
     }
 
-    private sealed class MenuApp : ComponentApp<Msg>
+    private sealed class MenuApp : App<Msg>
     {
         public static readonly ColorF Hover = new(0.3f, 0.3f, 0.4f);
         public ElementTree<Msg> AppTree => Tree;
@@ -271,7 +271,7 @@ public class HoverFeedbackTests
     }
 
     // A row of a table whose name cell takes a drag of its own: the cell is what the pointer hovers there.
-    private sealed class CellApp : ComponentApp<SubMsg>
+    private sealed class CellApp : App<SubMsg>
     {
         protected override void Render()
         {

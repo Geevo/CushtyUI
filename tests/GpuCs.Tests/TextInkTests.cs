@@ -86,7 +86,7 @@ public class TextInkTests
     }
 }
 
-internal sealed class TextInkPage : ComponentApp
+internal sealed class TextInkPage : App
 {
     public ColorF Fill;
     public ColorF Ink;

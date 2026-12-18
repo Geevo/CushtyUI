@@ -455,7 +455,7 @@ public class TextFieldTests
 
     // ---- OnChange and opening URLs --------------------------------------------------------------------------------
 
-    private sealed class ChangeApp(TextEditor editor) : ComponentApp<Msg>
+    private sealed class ChangeApp(TextEditor editor) : App<Msg>
     {
         public int Changes, Clicks;
         public void Rerender() => Invalidate();
@@ -595,7 +595,7 @@ public class TextFieldTests
         await Assert.That(Focused(host)).IsFalse();
     }
 
-    internal sealed class ComposerApp : ComponentApp<PickMsg>
+    internal sealed class ComposerApp : App<PickMsg>
     {
         public readonly TextEditor Prompt = new() { Multiline = true };
         public readonly KeyState Pressed = new();
@@ -631,7 +631,7 @@ public class TextFieldTests
         await Assert.That(Blue(host, "Message")).IsFalse();
     }
 
-    internal sealed class RingApp : ComponentApp<PickMsg>
+    internal sealed class RingApp : App<PickMsg>
     {
         public readonly TextEditor Ringed = new();
         public readonly TextEditor Plain = new();
@@ -663,7 +663,7 @@ public class TextFieldTests
     // A search field grown in a toolbar with a button after it, as an app port's: typing a long text widened the
     // field past its room, pushing the button on, and a field that is a group of its own (here its opacity) passed
     // its clip through to its text, drawn left of it as it scrolled to the caret.
-    private sealed class ToolbarApp(TextEditor editor) : ComponentApp<Msg>
+    private sealed class ToolbarApp(TextEditor editor) : App<Msg>
     {
         protected override void Render()
         {

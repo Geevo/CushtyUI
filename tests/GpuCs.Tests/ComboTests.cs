@@ -11,7 +11,7 @@ namespace GpuCs.Tests;
 public readonly record struct ComboMsg(int Kind);
 
 // An editable combo box and a chip field, with the app filtering their suggestions.
-internal sealed class ComboApp : ComponentApp<ComboMsg>
+internal sealed class ComboApp : App<ComboMsg>
 {
     public const int Width = 560, Height = 420;
     public const int CountryChanged = 1, FruitChanged = 2, ToChanged = 3, Other = 4;
@@ -578,7 +578,7 @@ public class ComboTests
 // A combo box's suggestions with what each is for beside it, as a datalist's labels are: split sizes with their discs.
 public class ComboDescriptionTests
 {
-    private sealed class SplitApp : ComponentApp<SubMsg>
+    private sealed class SplitApp : App<SubMsg>
     {
         public readonly ComboState SplitSize = new();
         public readonly List<string> Sizes = ["10m", "700m", "4092m", "4480m"];

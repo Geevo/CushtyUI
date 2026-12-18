@@ -10,7 +10,7 @@ namespace GpuCs.Tests;
 public readonly record struct ListsMsg(int Kind);
 
 // A tree of folders beside a 100,000-row table, in a splitter.
-internal sealed class ListsApp : ComponentApp<ListsMsg>
+internal sealed class ListsApp : App<ListsMsg>
 {
     public const int Width = 720, Height = 400;
     public readonly SplitState Panes = new(200, 120, 160);

@@ -7,7 +7,7 @@ using GpuCs.UI;
 namespace GpuCs.Tests;
 
 // Settings opened from a button or Ctrl+D, and buttons that focus the name field from code, at once or a second on.
-internal sealed partial class FocusApp : ComponentApp
+internal sealed partial class FocusApp : App
 {
     private readonly TextEditor _name = new();
     private double _focusAt = double.PositiveInfinity;

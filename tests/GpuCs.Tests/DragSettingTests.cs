@@ -8,7 +8,7 @@ namespace GpuCs.Tests;
 /// A sidebar the user widens by dragging its edge and puts back with a double click: the edge takes
 /// its drag and its double click as named settings, as it takes a click, where they could only be chained on.
 /// </summary>
-internal sealed partial class SidebarEdgeApp : ComponentApp
+internal sealed partial class SidebarEdgeApp : App
 {
     private const float DefaultWidth = 256;
     private readonly PointerDrag _edge = new();

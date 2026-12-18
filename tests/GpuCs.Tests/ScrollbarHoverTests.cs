@@ -21,7 +21,7 @@ public class ScrollbarHoverTests
         ScrollbarHover = new ColorF(1, 1, 1, 0.9f),
     };
 
-    internal sealed class ListApp : ComponentApp<int>
+    internal sealed class ListApp : App<int>
     {
         protected override void Render()
         {
@@ -106,7 +106,7 @@ public class ScrollbarHoverTests
         await Assert.That(host.Find("Row 0").Bounds.Y).IsLessThan(firstY - 100);
     }
 
-    internal sealed class GutterApp(bool gutter) : ComponentApp<int>
+    internal sealed class GutterApp(bool gutter) : App<int>
     {
         protected override void Render()
         {
@@ -156,7 +156,7 @@ public class ScrollbarHoverTests
         await Assert.That(plain.Find("Line").Bounds.Right).IsEqualTo(plainRight).Within(0.5f);
     }
 
-    internal sealed class WideApp : ComponentApp<int>
+    internal sealed class WideApp : App<int>
     {
         protected override void Render()
         {
@@ -199,7 +199,7 @@ public class ScrollbarHoverTests
     }
 
     // The gutter given up for padding of the same size, which a page that keeps its own room for the bars does.
-    internal sealed class GutterGivenUpApp : ComponentApp<int>
+    internal sealed class GutterGivenUpApp : App<int>
     {
         public bool Gutter = true;
 
@@ -243,7 +243,7 @@ public class ScrollbarHoverTests
     }
 
     // A pane the compositor scrolls, with a gutter, that becomes one the page scrolls itself (and leaves at the top).
-    internal sealed class ScrollsItselfLaterApp(string layout) : ComponentApp<int>
+    internal sealed class ScrollsItselfLaterApp(string layout) : App<int>
     {
         public bool Itself;
 
@@ -309,7 +309,7 @@ public class ScrollbarHoverTests
     }
 
     // A list that scrolls down only, with a row far wider than it.
-    internal sealed class DownOnlyApp : ComponentApp<int>
+    internal sealed class DownOnlyApp : App<int>
     {
         protected override void Render()
         {
@@ -352,7 +352,7 @@ public class ScrollbarHoverTests
     }
 
     // A list that scrolls down only, widening from 200 to 380 px on the theme's spring, its rows wider still.
-    internal sealed class WideningApp : ComponentApp<int>
+    internal sealed class WideningApp : App<int>
     {
         public bool Wide;
         public int Clicks;
@@ -430,7 +430,7 @@ public class ScrollbarHoverTests
     }
 
     // A pane the app takes away while its thumb is held, and then another in the same place.
-    private sealed class SwappedPaneApp : ComponentApp<int>
+    private sealed class SwappedPaneApp : App<int>
     {
         public int Pane;
 

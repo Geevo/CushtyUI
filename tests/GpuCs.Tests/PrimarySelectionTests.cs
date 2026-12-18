@@ -14,7 +14,7 @@ public class PrimarySelectionTests
 {
     private enum Act { Edited, RichEdited }
 
-    private sealed class FormApp : ComponentApp<Act>
+    private sealed class FormApp : App<Act>
     {
         public readonly TextEditor Name = new() { Value = "hello world" };
         public readonly TextEditor Note = new() { Value = "abc" };

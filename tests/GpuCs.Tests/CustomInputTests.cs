@@ -13,7 +13,7 @@ public enum In : byte { Inner, Outer, Drag, Toggle, Step, Posted, Wheel, Twice }
 public readonly record struct InMsg(In Kind, string? Text = null);
 
 // Input hooks on plain boxes: tab order, key bubbling, a drag, steps and an expandable element.
-internal sealed class InputApp : ComponentApp<InMsg>
+internal sealed class InputApp : App<InMsg>
 {
     public const int Width = 480, Height = 400;
     public readonly List<string> Log = [];
@@ -249,7 +249,7 @@ public class CustomInputTests
     }
 
     // A knob whose cursor says whether it's held, as a page draws one.
-    internal sealed class GrabApp : ComponentApp<int>
+    internal sealed class GrabApp : App<int>
     {
         public readonly PointerDrag Knob = new();
 
@@ -287,7 +287,7 @@ public class CustomInputTests
     }
 
     // A click swaps the element under the pointer for another with a cursor of its own, in the same place.
-    internal sealed class SwapApp : ComponentApp<int>
+    internal sealed class SwapApp : App<int>
     {
         public bool Swapped;
 
@@ -474,7 +474,7 @@ public class CustomInputTests
         await Assert.That(app.Received.ToString()).IsEqualTo("ls -l");
     }
 
-    internal sealed class TypingApp : ComponentApp<TerminalTests.TermMsg>
+    internal sealed class TypingApp : App<TerminalTests.TermMsg>
     {
         public readonly TextState Typed = new();
         public readonly System.Text.StringBuilder Received = new();

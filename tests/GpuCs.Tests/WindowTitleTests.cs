@@ -11,7 +11,7 @@ namespace GpuCs.Tests;
 // Forward keys, are one shortcut a page can take.
 public class WindowTitleTests
 {
-    private sealed class FolderApp : ComponentApp<SubMsg>
+    private sealed class FolderApp : App<SubMsg>
     {
         public string? Folder = "Documents";
         public int Back;

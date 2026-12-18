@@ -318,7 +318,7 @@ public class HeadlessScriptTests
         await Assert.That(app.Clicks).IsEqualTo(2); // each press clicks, as the DOM's click, click, dblclick
     }
 
-    private sealed class TwiceApp : ComponentApp<LiveScriptTests.LMsg>
+    private sealed class TwiceApp : App<LiveScriptTests.LMsg>
     {
         public int Clicks, Doubles;
         protected override void Render()
@@ -361,7 +361,7 @@ public class HeadlessScriptTests
         await Assert.That(output.ToString()).Contains("frames of 360x14");
     }
 
-    private sealed class FarDownApp : ComponentApp<SubMsg>
+    private sealed class FarDownApp : App<SubMsg>
     {
         protected override void Render()
         {

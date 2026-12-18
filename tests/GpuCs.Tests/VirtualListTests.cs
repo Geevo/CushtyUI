@@ -329,7 +329,7 @@ public class VirtualListTests
     }
 
     // A long virtual list whose rows take the focus; End on a row scrolls to the last row and focuses it.
-    private sealed class ListApp : ComponentApp<SubMsg>
+    private sealed class ListApp : App<SubMsg>
     {
         private const int Rows = 100_000;
         private readonly KeyState _key = new();
@@ -499,7 +499,7 @@ public class VirtualListTests
 /// Two lists of a thousand rows side by side, one open as it's made and asked for its rows on screen, the other
 /// opened by Begin() the old way: both describe the same rows.
 /// </summary>
-internal sealed class RowsOnScreenApp : ComponentApp
+internal sealed class RowsOnScreenApp : App
 {
     public const int Count = 1000;
     public const float RowHeight = 30;

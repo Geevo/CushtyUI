@@ -13,7 +13,7 @@ public class UiContextTests
 {
     private enum Msg { Copy, Paste }
 
-    private sealed class CopyingApp : ComponentApp<Msg>
+    private sealed class CopyingApp : App<Msg>
     {
         public string Pasted = "";
         public bool Headless;

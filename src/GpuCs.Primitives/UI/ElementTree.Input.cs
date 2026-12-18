@@ -455,8 +455,9 @@ public sealed partial class ElementTree<TMsg>
         return node;
     }
 
-    /// <summary>Focuses the first element with this key, as a click or Tab would (scrolling it into view). False
-    /// when there is none, or it doesn't take the focus.</summary>
+    /// <summary>Focuses the first element with this key, as a click or Tab would (scrolling it into view), or what
+    /// doesn't take the focus hands it to: the first thing inside it that does (a Field's control). False when there
+    /// is none.</summary>
     public bool FocusById(string key, double now) => FocusNodeOfKey(ElementIds.Of(key), now);
 
     /// <summary>
@@ -467,6 +468,13 @@ public sealed partial class ElementTree<TMsg>
     private bool FocusNodeOfKey(long elementKey, double now)
     {
         int node = InnerPart(_nodes.WithKey(elementKey));
+        if (node >= 0 && !IsFocusable(node) && !IsListContainer(node))
+        {
+            // What doesn't take the focus itself (a form's Field round its text field, a card) hands it to the first
+            // thing inside it that does, as a click on a field's label does.
+            node = FirstFocusableIn(node);
+        }
+
         if (node >= 0 && IsListContainer(node))
         {
             // A tree or table takes the focus on its current row; while that row is scrolled off and not realised,

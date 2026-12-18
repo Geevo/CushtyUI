@@ -9,7 +9,7 @@ public class MarkdownCodeBlockTests
     private const string Source =
         "Before\n\n```mermaid\nsequenceDiagram\n    A->>B: hello\n```\n\n```json\n{ \"answer\": 42 }\n```\n\nAfter";
 
-    private sealed class DiagramsApp(bool hook) : ComponentApp
+    private sealed class DiagramsApp(bool hook) : App
     {
         private readonly MarkdownDocument _document = MarkdownDocument.Parse(Source);
         public readonly List<string> Offered = [];

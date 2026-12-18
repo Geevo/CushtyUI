@@ -10,7 +10,7 @@ public class NestingTests
 {
     private const int SmallStack = 1024 * 1024;
 
-    private sealed class NestedPage(int levels) : ComponentApp
+    private sealed class NestedPage(int levels) : App
     {
         protected override void Render() => Nest(levels);
 

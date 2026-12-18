@@ -150,7 +150,7 @@ public class TerminalTests
         await Assert.That(line.TrimEnd()).IsEqualTo(expected.TrimEnd());
     }
 
-    internal sealed class DrawApp : ComponentApp<TermMsg>
+    internal sealed class DrawApp : App<TermMsg>
     {
         public readonly TerminalBuffer Buffer = new(40, 6, scrollback: 100);
 

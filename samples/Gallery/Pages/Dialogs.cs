@@ -182,7 +182,7 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts) :
             DialogTitle("Rename the document");
             Text("A name shows in the list and on the tab.").Muted().Wrap();
             TextField(_rename, "A name", id: "rename", label: "Name").FillWidth();
-            bool empty = _rename.Text.Trim().Length == 0;
+            bool empty = string.IsNullOrWhiteSpace(_rename.Value);
             if (empty)
             {
                 Text("The name can't be empty.").Small().TextColor(Colors.Error);
@@ -704,15 +704,15 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts) :
     [Command]
     private void SaveName()
     {
-        ReadOnlySpan<char> name = _rename.Text.Trim();
+        string name = _rename.Value.Trim();
         if (name.Length == 0)
         {
             return;
         }
 
-        if (!name.SequenceEqual(_docName))
+        if (name != _docName)
         {
-            _docName = name.ToString();
+            _docName = name;
             _docEdited = true;
         }
 
@@ -989,7 +989,7 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts) :
 public readonly record struct WinMsg(int Act, int Id = 0);
 
 // A small window of accents: picking one changes the gallery's.
-internal sealed class PaletteApp(GalleryApp gallery, DialogsPage page) : ComponentApp<WinMsg>
+internal sealed class PaletteApp(GalleryApp gallery, DialogsPage page) : App<WinMsg>
 {
     private const int PickAccent = 1;
 
@@ -1030,7 +1030,7 @@ internal sealed class PaletteApp(GalleryApp gallery, DialogsPage page) : Compone
 }
 
 // A modal export window: the gallery takes no input until it closes.
-internal sealed class ExportApp(GalleryApp gallery, DialogsPage page) : ComponentApp<WinMsg>
+internal sealed class ExportApp(GalleryApp gallery, DialogsPage page) : App<WinMsg>
 {
     private const int PickFormat = 1;
     private const int ToggleImages = 2;

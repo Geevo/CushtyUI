@@ -9,7 +9,7 @@ public class TextReuseTests
 {
     // Rows of different shapes: a name, none to two short tags, and a longer date. Rows that scroll in
     // take their text layouts from the ones rows scrolling out gave back.
-    private sealed class MixedRowsApp : ComponentApp<SubMsg>
+    private sealed class MixedRowsApp : App<SubMsg>
     {
         private const int Rows = 10_000;
         protected override void Render()
@@ -103,7 +103,7 @@ public class TextReuseTests
         await Allocations.AssertNone(bytes);
     }
 
-    private sealed class RowsApp : ComponentApp<SubMsg>
+    private sealed class RowsApp : App<SubMsg>
     {
         // 0 long notes among many short ones, 2 rows with short names, 3 the same rows with longer names,
         // 1 and 4 nothing: a parent makes its new children before it retires the old, so each change

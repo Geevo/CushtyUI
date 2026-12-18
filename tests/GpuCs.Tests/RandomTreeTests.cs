@@ -49,7 +49,7 @@ public partial class RandomTreeTests
     }
 
     // Draws whatever description it is given; the test changes it and asks for a render.
-    internal sealed class TreeApp : ComponentApp<SubMsg>
+    internal sealed class TreeApp : App<SubMsg>
     {
         public Node Top { get; set; } = new();
 

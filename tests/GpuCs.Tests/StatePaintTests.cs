@@ -16,7 +16,7 @@ public class StatePaintTests
     private static readonly ColorF Red = new(1, 0, 0, 1);
     private static readonly ColorF Green = new(0, 1, 0, 1);
 
-    internal sealed class StatesApp : ComponentApp<int>
+    internal sealed class StatesApp : App<int>
     {
         public int Renders;
 
@@ -136,7 +136,7 @@ public class StatePaintTests
         await Assert.That(IsGreenAt(over, bottom)).IsFalse();
     }
 
-    private sealed class HoverColourApp : ComponentApp<int>
+    private sealed class HoverColourApp : App<int>
     {
         public ColorF? Hover = Green;
 

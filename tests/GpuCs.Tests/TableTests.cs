@@ -9,7 +9,7 @@ namespace GpuCs.Tests;
 
 public readonly record struct TableMsg(int Kind);
 
-internal sealed class TableApp : ComponentApp<TableMsg>
+internal sealed class TableApp : App<TableMsg>
 {
     public const int Width = 480, Height = 320;
     public readonly TableState TableState = new(
@@ -83,7 +83,7 @@ internal sealed class TableApp : ComponentApp<TableMsg>
 
 // A table keyed by name: a button selects its last row, scrolls to it and focuses the table, as a page's type-ahead
 // would.
-internal sealed class KeyedTableApp : ComponentApp<TableMsg>
+internal sealed class KeyedTableApp : App<TableMsg>
 {
     public const int Rows = 500;
     public readonly TableState TableState = new(new TableColumn("Name", 200), new TableColumn("Size", 100));
@@ -121,7 +121,7 @@ internal sealed class KeyedTableApp : ComponentApp<TableMsg>
 }
 
 // A table of 300 fruit, sixty of each, that selects a row by the name typed on it.
-internal sealed class TypeAheadTableApp : ComponentApp<TableMsg>
+internal sealed class TypeAheadTableApp : App<TableMsg>
 {
     public const int Rows = 300;
     private static readonly string[] Fruit = ["apple", "banana", "cherry", "citrus", "date"];
@@ -161,7 +161,7 @@ internal sealed class TypeAheadTableApp : ComponentApp<TableMsg>
 }
 
 // A table whose odd rows are striped with a fill of the page's own.
-internal sealed class StripedTableApp : ComponentApp<TableMsg>
+internal sealed class StripedTableApp : App<TableMsg>
 {
     public readonly TableState TableState = new(new TableColumn("Name", 200), new TableColumn("Size", 100));
 
@@ -188,7 +188,7 @@ internal sealed class StripedTableApp : ComponentApp<TableMsg>
 }
 
 // Six columns wider than the window, some with minimums near their widths, as a file search's are.
-internal sealed class NarrowTableApp : ComponentApp<TableMsg>
+internal sealed class NarrowTableApp : App<TableMsg>
 {
     public const int Width = 560;
     public readonly TableState TableState = new(

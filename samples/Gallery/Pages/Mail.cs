@@ -670,7 +670,7 @@ public sealed partial class MailPage(GalleryApp app) : GalleryView
     [Command]
     private void SaveLink()
     {
-        _body.SetLink(_address.Text.Trim().ToString());
+        _body.SetLink(_address.Value.Trim());
         _linkOpen = false;
         FilterAll();
     }

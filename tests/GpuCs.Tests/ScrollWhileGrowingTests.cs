@@ -11,7 +11,7 @@ namespace GpuCs.Tests;
 /// </summary>
 public class ScrollWhileGrowingTests
 {
-    private sealed class StreamingChat : ComponentApp<SubMsg>
+    private sealed class StreamingChat : App<SubMsg>
     {
         public const float ListHeight = 300;
         public readonly List<string> Messages = [];

@@ -10,7 +10,7 @@ public class MenuToDialogFocusTests
 {
     private enum Act { Toggle, Rename, Close }
 
-    private sealed class RenameApp : ComponentApp<Act>
+    private sealed class RenameApp : App<Act>
     {
         public bool MenuOpen, DialogOpen;
 

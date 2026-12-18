@@ -14,7 +14,7 @@ namespace GpuCs.Tests;
 [NotInParallel]
 public class LayoutChecksTests
 {
-    internal sealed class PageApp(bool broken) : ComponentApp<SubMsg>
+    internal sealed class PageApp(bool broken) : App<SubMsg>
     {
         public readonly Dictionary<string, int> Lines = [];
         public bool Allocate;
@@ -250,7 +250,7 @@ public class LayoutChecksTests
 
     // A notice in a column of at most 440 px, centred in a page that scrolls down, as wide as the one long path in it
     // that has no place to break: it runs out of both sides of the window, and nothing scrolls sideways to it.
-    internal sealed class NoticeApp : ComponentApp<int>
+    internal sealed class NoticeApp : App<int>
     {
         public const string Path = @"D:\Backups\2026\November\Projects\HarbourLights\Exports\FinalFinal\"
             + "PhotographsForTheCatalogue_2026_11_24.tar.zst";
@@ -305,7 +305,7 @@ public class LayoutChecksTests
     // A reader scrolls by line itself: its rows are moved up by how far into the top line the view is, and an
     // unwrapped line runs past the view's right edge. Clipped, check called both cut off; said to scroll itself,
     // nothing is, and keys and the wheel its handlers leave don't move the rows natively.
-    internal sealed class ReaderApp : ComponentApp<Msg>
+    internal sealed class ReaderApp : App<Msg>
     {
         public static readonly string[] Lines =
         [
@@ -386,7 +386,7 @@ public class LayoutChecksTests
             .Because(string.Join("\n", problems));
     }
 
-    internal sealed class LinesApp : ComponentApp<ScrollAndFocusTests.PanelMsg>
+    internal sealed class LinesApp : App<ScrollAndFocusTests.PanelMsg>
     {
         protected override void Render()
         {
@@ -411,7 +411,7 @@ public class LayoutChecksTests
 
     // A text reader's line-number gutter: a filled column that scrolls itself, its numbers flush in their 20 px
     // lines to stay level with the text and moved by Translate as the text scrolls. Where they rest is the app's.
-    internal sealed class GutterApp(bool scrollsItself, float scrolled) : ComponentApp<ScrollAndFocusTests.PanelMsg>
+    internal sealed class GutterApp(bool scrollsItself, float scrolled) : App<ScrollAndFocusTests.PanelMsg>
     {
         private static readonly string[] Numbers = [.. Enumerable.Range(1, 30).Select(line => $"{line}")];
 
@@ -470,7 +470,7 @@ public class LayoutChecksTests
         await Assert.That(found).DoesNotContain("no-padding");
     }
 
-    internal sealed class CodeApp : ComponentApp<int>
+    internal sealed class CodeApp : App<int>
     {
         private const string LongLine = "string names = string.Join(\", \", projects.Select(project => project.Name));";
 
@@ -502,7 +502,7 @@ public class LayoutChecksTests
 
 // A reader that scrolls itself: its rows are a column moved up by Translate, and each line is pinned sideways inside a
 // row that clips it, by as far as the view is scrolled sideways.
-internal sealed partial class MovedReaderApp : ComponentApp
+internal sealed partial class MovedReaderApp : App
 {
     public static readonly string[] Lines =
     [

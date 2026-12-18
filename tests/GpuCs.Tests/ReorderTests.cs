@@ -11,7 +11,7 @@ public class ReorderTests
 {
     private static readonly float[] Widths = [60, 120, 80];
 
-    private sealed class TabsApp : ComponentApp<SubMsg>
+    private sealed class TabsApp : App<SubMsg>
     {
         public readonly List<int> Order = [0, 1, 2];
 

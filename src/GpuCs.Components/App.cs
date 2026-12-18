@@ -6,7 +6,7 @@ namespace GpuCs.UI;
 /// A <see cref="UiApp{TMsg}"/> with bare-call shorthands forwarded to <see cref="UiApp{TMsg}.CurrentUi"/> for
 /// <c>GpuCs.Components</c> widgets.
 /// </summary>
-public abstract partial class ComponentApp<TMsg> : UiApp<TMsg> where TMsg : struct
+public abstract partial class App<TMsg> : UiApp<TMsg> where TMsg : struct
 {
     /// <inheritdoc cref="UiComponents.WindowButtons{TMsg}"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -20,7 +20,7 @@ public abstract partial class ComponentApp<TMsg> : UiApp<TMsg> where TMsg : stru
 /// <summary>
 /// A <see cref="UiApp"/> using <see cref="Command"/> with bare-call shorthands for <c>GpuCs.Components</c> widgets.
 /// </summary>
-public abstract partial class ComponentApp : UiApp
+public abstract partial class App : UiApp
 {
     /// <inheritdoc cref="UiComponents.WindowButtons{TMsg}"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

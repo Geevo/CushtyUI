@@ -11,7 +11,7 @@ namespace GpuCs.Tests;
 // crossing it is, on the compositor, the rest faded.
 public class TextShimmerTests
 {
-    private sealed class WorkingApp : ComponentApp<Msg>
+    private sealed class WorkingApp : App<Msg>
     {
         protected override void Render()
         {

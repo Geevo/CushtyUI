@@ -109,7 +109,7 @@ public class PartsTests
         await Assert.That(marked).IsEqualTo(Features.All);
     }
 
-    private sealed class TaggedApp : ComponentApp
+    private sealed class TaggedApp : App
     {
         public object? Held;
 
@@ -148,7 +148,7 @@ public class PartsTests
         await Assert.That(held.IsAlive).IsFalse();
     }
 
-    private sealed class ReusedApp : ComponentApp
+    private sealed class ReusedApp : App
     {
         public object? Held;
         public bool Plain;

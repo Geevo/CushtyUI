@@ -50,7 +50,7 @@ internal static class ControlFixtures
     }
 
     // A real UiApp, driven the way DesktopHost drives it.
-    internal sealed class ControlsApp : ComponentApp<Msg>
+    internal sealed class ControlsApp : App<Msg>
     {
         public readonly SliderState Volume = new(0, 100, 0, step: 1);
         public readonly int[] Received = new int[4];
@@ -142,7 +142,7 @@ internal static class ControlFixtures
         return (host, app);
     }
 
-    internal sealed class KeyMenuApp : ComponentApp<Msg>
+    internal sealed class KeyMenuApp : App<Msg>
     {
         public bool Open;
         public int Picked;

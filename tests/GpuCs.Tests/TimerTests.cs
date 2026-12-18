@@ -101,7 +101,7 @@ public class TimerTests
 }
 
 /// <summary>An upload taking a step each 0.2 s until done, the page asking for the next as it renders.</summary>
-internal sealed partial class UploadApp : ComponentApp
+internal sealed partial class UploadApp : App
 {
     public const int AllSteps = 5;
     public const double Step = 0.2;
@@ -136,7 +136,7 @@ internal sealed partial class UploadApp : ComponentApp
 }
 
 /// <summary>A timer whose command changes nothing the time is worked out from.</summary>
-internal sealed partial class StuckApp : ComponentApp
+internal sealed partial class StuckApp : App
 {
     public int Runs;
 
@@ -151,7 +151,7 @@ internal sealed partial class StuckApp : ComponentApp
 }
 
 /// <summary>A clock: a render each second.</summary>
-internal sealed class ClockApp : ComponentApp
+internal sealed class ClockApp : App
 {
     public int Renders;
 
@@ -164,7 +164,7 @@ internal sealed class ClockApp : ComponentApp
 }
 
 /// <summary>Something that changes every frame while it's live.</summary>
-internal sealed class LiveApp : ComponentApp
+internal sealed class LiveApp : App
 {
     public int Renders;
     public bool Live = true;

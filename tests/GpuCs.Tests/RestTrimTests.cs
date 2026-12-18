@@ -130,7 +130,7 @@ public class RestTrimTests
     }
 }
 
-internal sealed class RestTrimPage : ComponentApp
+internal sealed class RestTrimPage : App
 {
     public const int FewRows = 10;
 
@@ -149,7 +149,7 @@ internal sealed class RestTrimPage : ComponentApp
 }
 
 // Shows as many rows as the last message posted to it says.
-internal sealed class PostedRowsPage : ComponentApp<int>
+internal sealed class PostedRowsPage : App<int>
 {
     private int _rows = RestTrimPage.FewRows;
 

@@ -9,7 +9,7 @@ namespace GpuCs.Tests;
 /// Every way a control gets its name and description: Label, LabelledBy, placeholder, tooltip, DescribedBy,
 /// Description.
 /// </summary>
-internal sealed class NamingApp : ComponentApp<SMsg>
+internal sealed class NamingApp : App<SMsg>
 {
     private readonly SliderState _a = new(0, 10, 1, step: 1), _b = new(0, 10, 2, step: 1), _c = new(0, 10, 3, step: 1);
     private readonly TextEditor _name = new(), _search = new();

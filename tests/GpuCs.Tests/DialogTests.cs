@@ -394,7 +394,7 @@ public class DialogTests
     }
 
     // A window used as a dialog: a field, a multi-line note, Cancel and a default Export; a menu that opens on Menu.
-    private sealed class ExportWindowApp : ComponentApp<SubMsg>
+    private sealed class ExportWindowApp : App<SubMsg>
     {
         public int Exports, Cancels;
         public bool MenuOpen;
@@ -436,7 +436,7 @@ public class DialogTests
     }
 
     // A dialog asking whether to replace a file, with a box to tick for every other one and Keep both as its default.
-    private sealed class ReplaceApp : ComponentApp<SubMsg>
+    private sealed class ReplaceApp : App<SubMsg>
     {
         public bool ForAll;
         public int Kept;
@@ -487,7 +487,7 @@ public class DialogTests
     }
 
     // A dialog taller than a short window: two boxes side by side, a note, a box to tick and a row of buttons.
-    private sealed class TallReplaceApp : ComponentApp<SubMsg>
+    private sealed class TallReplaceApp : App<SubMsg>
     {
         public int Kept;
 
@@ -578,7 +578,7 @@ public class DialogTests
         await Assert.That(host.Check().Count(problem => problem.Code == "small-target")).IsEqualTo(0);
     }
 
-    internal sealed class BehindApp : ComponentApp<PaletteMsg>
+    internal sealed class BehindApp : App<PaletteMsg>
     {
         protected override void Render()
         {
@@ -632,7 +632,7 @@ public class DialogTests
         await Assert.That(differing).IsEqualTo(0);
     }
 
-    internal sealed class ListUnderApp : ComponentApp<PaletteMsg>
+    internal sealed class ListUnderApp : App<PaletteMsg>
     {
         protected override void Render()
         {
@@ -823,7 +823,7 @@ public class DialogTests
     }
 
     // Buttons that open one of three dialogs, all described under one key: one with a field, a confirm, a message box.
-    internal sealed class DialogsApp(bool toasts) : ComponentApp<SubMsg>
+    internal sealed class DialogsApp(bool toasts) : App<SubMsg>
     {
         public int Open;
         private readonly TextEditor _name = new("Note");
@@ -877,7 +877,7 @@ public class DialogTests
 
     public readonly record struct PaletteMsg(int Value);
 
-    internal sealed class PaletteApp : ComponentApp<PaletteMsg>
+    internal sealed class PaletteApp : App<PaletteMsg>
     {
         public float Top;
         public float CardHeight = 150;
@@ -971,7 +971,7 @@ public class DialogTests
 // card too, as a file manager's Add dialog takes them; a dialog that takes none leaves the scrim refusing them.
 public class DialogFileDropTests
 {
-    private sealed class AddApp : ComponentApp<SubMsg>
+    private sealed class AddApp : App<SubMsg>
     {
         public bool TakesFiles = true;
         public int Drops;
@@ -1027,7 +1027,7 @@ public class DialogFileDropTests
     }
 
     // A dialog made inside the page's drop zone, taking no files itself.
-    private sealed class ZoneApp : ComponentApp<SubMsg>
+    private sealed class ZoneApp : App<SubMsg>
     {
         public bool Asking = true;
         public int Drops;
@@ -1084,7 +1084,7 @@ public class DialogFileDropTests
     }
 
     // A dialog with no label of its own, its title a DialogTitle, and one over it that has no title.
-    private sealed class TitledDialogApp : ComponentApp<SubMsg>
+    private sealed class TitledDialogApp : App<SubMsg>
     {
         public bool Second;
 

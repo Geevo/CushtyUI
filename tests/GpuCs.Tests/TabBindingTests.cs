@@ -7,7 +7,7 @@ using GpuCs.UI;
 namespace GpuCs.Tests;
 
 // A source editor that indents on Tab and outdents on Shift+Tab, and a plain field in a column that binds Tab.
-internal sealed partial class TabBindingApp : ComponentApp
+internal sealed partial class TabBindingApp : App
 {
     private readonly TextEditor _source = new() { Multiline = true };
     private readonly TextEditor _plain = new();

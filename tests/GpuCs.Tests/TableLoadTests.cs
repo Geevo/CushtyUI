@@ -9,7 +9,7 @@ public class TableLoadTests
 {
     // A list read a page at a time: rows come only when the app adds them, so what shows while they're fetched can be
     // looked at first.
-    internal sealed class PagedApp : ComponentApp<int>
+    internal sealed class PagedApp : App<int>
     {
         public const int Changed = 1, Arrive = 2;
         public const int Page = 100, Last = 300;
@@ -137,7 +137,7 @@ public class TableLoadTests
     }
 
     // A table whose rows the app has at hand: each ask is answered at once with one row more.
-    private sealed class RowAtATimeApp : ComponentApp<int>
+    private sealed class RowAtATimeApp : App<int>
     {
         public readonly TableState TableState = new(new TableColumn("Order", 160)) { MoreToLoad = true };
         public int Count = 1;
@@ -232,7 +232,7 @@ public class TableLoadTests
 
     // A table as tall as its rows on a page that scrolls, below what the page shows at first, or (Sideways) in a strip
     // that scrolls sideways, past its right end.
-    private sealed class PageTableApp : ComponentApp<int>
+    private sealed class PageTableApp : App<int>
     {
         public readonly TableState TableState =
             new(new TableColumn("Order", 160)) { MoreToLoad = true, FitRows = true };

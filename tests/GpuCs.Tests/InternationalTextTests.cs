@@ -126,7 +126,7 @@ public class InternationalTextTests
         await Assert.That(layout.Lines[0].Rtl).IsTrue();
     }
 
-    internal sealed class CodeApp : ComponentApp<int>
+    internal sealed class CodeApp : App<int>
     {
         protected override void Render()
         {
@@ -170,7 +170,7 @@ public class InternationalTextTests
         await Assert.That(leftmost - code.X).IsLessThan(20f);
     }
 
-    internal sealed class NameApp : ComponentApp<int>
+    internal sealed class NameApp : App<int>
     {
         protected override void Render()
         {

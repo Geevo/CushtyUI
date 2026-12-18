@@ -47,7 +47,7 @@ internal sealed partial class WheelFilterApp : UiApp
     }
 }
 
-internal sealed partial class AccentSegmentedApp : ComponentApp
+internal sealed partial class AccentSegmentedApp : App
 {
     private int _selected;
 

@@ -13,7 +13,7 @@ using SceneT = GpuCs.Scene.Scene;
 namespace GpuCs.Tests;
 
 /// <summary>A UiApp whose render and update are supplied by the test.</summary>
-internal sealed class SceneApp(Action<Ui<Msg>> render, Action<Msg>? update = null) : ComponentApp<Msg>
+internal sealed class SceneApp(Action<Ui<Msg>> render, Action<Msg>? update = null) : App<Msg>
 {
     protected override void Render() => render(CurrentUi);
     protected override void Update(UiContext ui, Msg message) => update?.Invoke(message);
@@ -198,7 +198,7 @@ public readonly record struct BMsg(BAct Act, int Arg = 0);
 /// Menus and dialogs together: a menu bar (File, Edit, View with checks and a Theme submenu), a segmented
 /// control, a button behind any dialog, and a message box or a confirm.
 /// </summary>
-internal sealed class BarApp : ComponentApp<BMsg>
+internal sealed class BarApp : App<BMsg>
 {
     public const int Width = 640, Height = 400;
     public static readonly string[] Titles = ["File", "Edit", "View"];

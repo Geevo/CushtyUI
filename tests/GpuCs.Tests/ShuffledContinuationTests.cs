@@ -11,7 +11,7 @@ public class ShuffledContinuationTests
 {
     private readonly record struct Search(string Query);
 
-    private sealed class SearchApp(bool keepsNewest) : ComponentApp<Search>
+    private sealed class SearchApp(bool keepsNewest) : App<Search>
     {
         public string Shown = "";
         private int _asked;

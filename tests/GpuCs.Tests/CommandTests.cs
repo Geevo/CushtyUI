@@ -10,7 +10,7 @@ namespace GpuCs.Tests;
 /// A page whose clicks are commands, written as the generator writes them for <c>[Command]</c> methods (this project
 /// builds without it): a static delegate made once and the page it's called on.
 /// </summary>
-internal sealed class CommandApp : ComponentApp
+internal sealed class CommandApp : App
 {
     public int Saves;
     public int Shown;
@@ -84,7 +84,7 @@ internal sealed class BareCommandView : View
 }
 
 /// <summary>An app that shows <see cref="BareCommandView"/>, and reads its own clock in a command.</summary>
-internal sealed class BareCommandApp : ComponentApp
+internal sealed class BareCommandApp : App
 {
     public readonly BareCommandView View = new();
     public double TickedAt = -1;
@@ -106,7 +106,7 @@ internal sealed class BareCommandApp : ComponentApp
 }
 
 /// <summary>A page with a field given no command: what it shows is read from the field's state as it renders.</summary>
-internal sealed class QuietFieldApp : ComponentApp
+internal sealed class QuietFieldApp : App
 {
     public readonly NumberState ItemsPerPage = new(25, 10, 200, 5);
     public readonly SliderState Volume = new(0, 100, value: 40, step: 1);
@@ -128,7 +128,7 @@ internal sealed class QuietFieldApp : ComponentApp
 /// <summary>
 /// A report of checksums: a table for its rows and columns, which keeps its own selection and sort, given no command.
 /// </summary>
-internal sealed class QuietTableApp : ComponentApp
+internal sealed class QuietTableApp : App
 {
     public readonly TableState Checksums = new(new TableColumn("File", 160), new TableColumn("CRC32", 100));
     public int ShownSelected;
@@ -154,7 +154,7 @@ internal sealed class QuietTableApp : ComponentApp
 /// A page whose commands do work off the app thread, as opening a file or asking a server would: one awaits it in an
 /// <c>async void</c> command, one starts a task it doesn't await and tracks it, one never finishes.
 /// </summary>
-internal sealed class BackgroundWorkApp : ComponentApp
+internal sealed class BackgroundWorkApp : App
 {
     private static readonly Action<BackgroundWorkApp> OpenAction = static app => app.Open();
     private static readonly Action<BackgroundWorkApp> RefreshAction = static app => app.Refresh();
@@ -244,7 +244,7 @@ internal sealed class BackgroundWorkApp : ComponentApp
 /// A page whose command awaits: what it loads arrives on another thread, and the code after the await changes the
 /// page, as after loading from a server.
 /// </summary>
-internal sealed class AsyncCommandApp : ComponentApp
+internal sealed class AsyncCommandApp : App
 {
     private static readonly Action<AsyncCommandApp> LoadAction = static app => app.Load();
 
@@ -278,7 +278,7 @@ internal sealed class AsyncCommandApp : ComponentApp
 /// A page whose timer awaits, as a search begun a moment after the last key is: what follows the await changes the
 /// page, on the app's thread, and the window renders it.
 /// </summary>
-internal sealed partial class TimedSearchApp : ComponentApp
+internal sealed partial class TimedSearchApp : App
 {
     public readonly TaskCompletionSource<string> Found = new(TaskCreationOptions.RunContinuationsAsynchronously);
     public int AppThread = -1;
@@ -336,7 +336,7 @@ internal sealed class InvitePage(UiApp app)
     }
 }
 
-internal sealed class InviteApp : ComponentApp
+internal sealed class InviteApp : App
 {
     public readonly InvitePage Page;
 
@@ -350,7 +350,7 @@ internal sealed class InviteApp : ComponentApp
 }
 
 // Loads its first page in Started, awaiting work done elsewhere, as an app connecting to its server does.
-internal sealed class LoadingApp : ComponentApp
+internal sealed class LoadingApp : App
 {
     public int LoadedOn = -1;
     public string Status = "Loading";

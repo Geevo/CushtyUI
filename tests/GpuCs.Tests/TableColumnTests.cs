@@ -240,7 +240,7 @@ public class TableColumnTests
     }
 
     // A row of fields made at one place in a loop, one to a column, in a table whose columns the app moves.
-    private sealed class FieldsApp : ComponentApp<int>
+    private sealed class FieldsApp : App<int>
     {
         public readonly TableState TableState = new(new TableColumn("Alpha", 160), new TableColumn("Beta", 160));
         public readonly TextEditor[] Editors = [new TextEditor(), new TextEditor()];

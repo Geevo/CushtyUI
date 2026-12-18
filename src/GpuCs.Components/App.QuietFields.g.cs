@@ -9,7 +9,7 @@ using GpuCs.UI;
 
 namespace GpuCs.UI;
 
-public abstract partial class ComponentApp
+public abstract partial class App
 {
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<Command> NumberField(

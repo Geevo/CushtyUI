@@ -22,7 +22,7 @@ public class MarkdownNearViewTests
         return text.ToString();
     }
 
-    private sealed class ReaderApp(string markdown) : ComponentApp<PickMsg>
+    private sealed class ReaderApp(string markdown) : App<PickMsg>
     {
         public MarkdownDocument Document { get; set; } = MarkdownDocument.Parse(markdown);
 

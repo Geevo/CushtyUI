@@ -9,7 +9,7 @@ namespace GpuCs.Tests;
 // system, which keeps it until the release, and hears how the target took it.
 public class DragOutTests
 {
-    private sealed class FilesApp : ComponentApp<TableMsg>
+    private sealed class FilesApp : App<TableMsg>
     {
         public readonly TableState TableState =
             new(new TableColumn("Name", 200, Share: 1), new TableColumn("Size", 100));
@@ -128,7 +128,7 @@ public class DragOutTests
         await Assert.That(app.UpCancelled).IsFalse();
     }
 
-    private sealed class AskingApp : ComponentApp<TableMsg>
+    private sealed class AskingApp : App<TableMsg>
     {
         public bool RenderSaw;
         public bool CommandSaw;

@@ -12,7 +12,7 @@ namespace GpuCs.Tests;
 public readonly record struct SpellMsg(int Kind);
 
 // A spellchecked field and rich editor in a window.
-internal sealed class SpellApp : ComponentApp<SpellMsg>
+internal sealed class SpellApp : App<SpellMsg>
 {
     public const int Width = 560, Height = 360;
     public readonly TextEditor Editor = new();

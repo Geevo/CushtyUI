@@ -12,7 +12,7 @@ namespace GpuCs.Tests;
 /// </summary>
 public class ElementSettingsTests
 {
-    internal sealed class BarApp : ComponentApp<int>
+    internal sealed class BarApp : App<int>
     {
         protected override void Render()
         {
@@ -61,7 +61,7 @@ public class ElementSettingsTests
     }
 
     // A setting worked out in a local may be absent: given, it's set; null, the element is left as it was.
-    internal sealed class MaybeApp : ComponentApp<int>
+    internal sealed class MaybeApp : App<int>
     {
         public int Clicked;
 

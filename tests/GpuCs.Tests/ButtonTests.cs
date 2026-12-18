@@ -7,7 +7,7 @@ using GpuCs.UI;
 namespace GpuCs.Tests;
 
 /// <summary>A standard, a primary and a destructive button in a row.</summary>
-internal sealed class ButtonApp : ComponentApp<Pick>
+internal sealed class ButtonApp : App<Pick>
 {
     public int Last = -1, Clicks;
 
@@ -33,7 +33,7 @@ public class ButtonTests
 {
     // A plain and an icon button, each 150 px, with a caption too long for them, ellipsised, right to left and
     // turning green under the pointer.
-    internal sealed class CaptionApp : ComponentApp<Pick>
+    internal sealed class CaptionApp : App<Pick>
     {
         public const string Caption = "A caption far too long for its button to hold";
         public const string IconCaption = "Another caption far too long for its button";
@@ -116,7 +116,7 @@ public class ButtonTests
     }
 
     // An icon button made wider or taller than its content, as an editor's 30 and 32 px close and sync buttons.
-    internal sealed class SizedIconApp : ComponentApp<Pick>
+    internal sealed class SizedIconApp : App<Pick>
     {
         protected override void Render()
         {

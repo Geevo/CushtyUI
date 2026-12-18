@@ -40,7 +40,7 @@ var window = new WindowOptions { Title = "Notes", Width = 900, Height = 600, Min
 return DesktopHost.Run(new NotesApp(), window);
 
 // NotesApp.cs
-public sealed partial class NotesApp : ComponentApp
+public sealed partial class NotesApp : App
 {
     private readonly List<(int Id, string Text)> _notes = [(1, "Buy milk")];
     private int _nextId = 2;
@@ -95,7 +95,8 @@ kept open (`tail -f cmds.txt | dotnet run --no-build -- --headless > out.log`, 0
 A card titled by bold text first in it (or `.Role(Role.Heading)`) is named by it: `shot c.png "Ingredients" group`. `theme light` or
 `theme dark` picks one; a script types only into what has focus (`click "Email" textfield; type "a@b.c"`, or
 `typeinto "Email" "a@b.c"`); `tree :41` shows what line 41 of your page made; `expect "Order 3" option selected`,
-`expect "Refund order" gone`; `advance 0.5` moves the clock (a toast timing out). A `shot` after a click shows what
+`expect "Refund order" gone`, `expect "Pharmacy" tablecell gone` (a table's row removed);
+`advance 0.5` moves the clock (a toast timing out). A `shot` after a click shows what
 it settles to; a transition as it runs is `click "Reader" tab nosettle; film t.png 0.45`, every frame in one sheet. With a dialog open, a name
 means the dialog's element (`click "Refund" button`).
 
@@ -164,6 +165,9 @@ means the dialog's element (`click "Refund" button`).
 - Toasts: `Toasts(_toasts, ToastCommand)` last in `Render()`, `_toasts.Show("Saved", NoticeKind.Success)` from a
   command; they stack in the bottom right, or down from the top right under a title bar and toolbar with
   `.Pin(Align.End, Align.Start, 0, 96)`.
+- A bar for a share (a chart's row, a quota): `Progress(fraction).Height(14).Radius(7).Label("Food")`, its fill
+  clipped to the track's round ends and springing to each new value. Two `Box().Share()`s give the same widths,
+  but a share narrower than the bar is tall draws as a dot of its own.
 - `Banner(kind, text, close)` is standalone. Put custom content or actions in `using (BannerWithContent(kind,
   close: close)) { ... }`. Supply `text:` for a built-in label, or describe the banner's words first inside the block.
 - Menus: `Menu`, `ContextMenu` (at the pointer, moved up to fit; a press outside goes on to what it's on) and
@@ -267,13 +271,28 @@ means the dialog's element (`click "Refund" button`).
   `using (Container<Command> list = ListBox().Scrollbars().Virtualize(count, 48))`, then in it
   `foreach (int row in list.RowsOnScreen) { ... }`, the rows on screen. A long column among other content of a
   scrolling page: `foreach (int row in column.RowsNearView(keys))`, a key a row, the rest standing as space.
-- A form field: `using (Field("Email address", error, "hint", id: "email")) TextField(...)`: the label
+- A form field: `using (Field("Email address", error, "hint", id: "email")) { TextField(_email); }`: the label
   names the control; a non-null error turns its border red, marks it invalid and shows under it, scrolled into view.
+  `Focus("email")` on the field's id focuses its control. Checked on save:
+
+  ```csharp
+  [Command]
+  private void Save()
+  {
+      _emailError = _email.Value.Contains('@') ? null : "Enter an email address";
+      if (_emailError != null)
+      {
+          Focus("email");
+      }
+  }
+  ```
 - A table on a page: `new TableState(new TableColumn("Member", 160, Share: 1), new TableColumn("Role", 100)) {
-  RowHeight = 48, FitRows = true, Selectable = false }`, then `using (Container<Command> list = Table(table, n,
-  ChangedCommand))` with `foreach (int row in list.RowsOnScreen)` in it, and per row
+  RowHeight = 48, FitRows = true, Selectable = false }`, then `using (Container<Command> list = Table(table, n))`
+  (it keeps its own sort and selection; `Table(table, n, ChangedCommand)` to hear them change) with
+  `foreach (int row in list.RowsOnScreen)` in it, and per row
   `using (TableRow(table, row))` with one element per column (a Column for name over email).
-  Without FitRows it fills its parent and scrolls, for a long list in a pane. `MovableColumns = true` lets titles
+  Without FitRows it fills its parent and scrolls, for a long list in a pane. It draws no surface of its own but
+  takes what it's in, a pane's or a card's: on a page, put it in a `Card()`. `MovableColumns = true` lets titles
   be dragged to move their columns (`table.ColumnOrder`); a double click on a title's edge fits its column, or
   resets it with `EdgeDoubleClick = EdgeDoubleClick.Reset`; with `ScrollSideways = true`, `PinnedAtStart = 1` keeps
   the first column in place as the rest scroll sideways under it. `Striped = true` stripes the rows, and
@@ -288,6 +307,9 @@ means the dialog's element (`click "Refund" button`).
   A colour as a soft fill behind text, never `IsDark ? ... : ...`: `Colors.Tint(Colors.Accent)` (a selected row),
   `Colors.Tint(tag, 0.16f)` stronger, `Colors.Tint(Colors.Success)` and `Colors.Tint(Colors.Error)` for a diff's
   lines; `Colors.Well` behind a count, a search box or inline code.
+  A dark switch: `Switch("Dark", Colors.IsDark, ToggleThemeCommand)`, the command setting
+  `Theme = Colors.IsDark ? Theme.Light : Theme.Dark;`; the window follows the OS until it's used. A control's state
+  read from `IsDark` is fine; a colour picked by it isn't.
   An app's own pair of themes, following the OS between them: `Theme = Theme.Follow(myLight, myDark)`. Colours of
   the app's own ride on each: `myLight = Theme.Light with { AppColors = MyColors.Light }`, read in a render as
   `Colors.App<MyColors>().Faint`.

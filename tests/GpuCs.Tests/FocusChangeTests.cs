@@ -9,7 +9,7 @@ namespace GpuCs.Tests;
 // Tab away, hears the focus come in and go out, and nothing as it moves between the field's own parts.
 public class FocusChangeTests
 {
-    private sealed class PathApp : ComponentApp<SubMsg>
+    private sealed class PathApp : App<SubMsg>
     {
         private readonly TextEditor _path = new("/docs/notes");
         private readonly TextEditor _filter = new();

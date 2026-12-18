@@ -544,7 +544,7 @@ public class RichDocumentTests
         await Assert.That(padded).IsGreaterThan(bare * 1.5f);
     }
 
-    internal sealed class TimelineApp : ComponentApp<PickMsg>
+    internal sealed class TimelineApp : App<PickMsg>
     {
         private static readonly RichTextState Tight = RichTextState.FromMarkdown("Tight words");
         private static readonly RichTextState Loose = RichTextState.FromMarkdown("Loose words");

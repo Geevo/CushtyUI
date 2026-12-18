@@ -56,7 +56,7 @@ public class LinkOpeningTests
 
     private enum Msg { Open }
 
-    private sealed class OpeningApp(IReadOnlyList<string> addresses) : ComponentApp<Msg>
+    private sealed class OpeningApp(IReadOnlyList<string> addresses) : App<Msg>
     {
         public int Opened;
 
