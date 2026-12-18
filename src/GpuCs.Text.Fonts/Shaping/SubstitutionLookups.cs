@@ -40,11 +40,11 @@ internal static class SubstitutionLookups
             return false;
         }
 
-        for (int i = 0; i < lookup.Subtables.Length; i++)
+        foreach (LookupSubtable subtable in lookup.Subtables)
         {
-            bool wouldApply = lookup.Chains[i] is { } chain
+            bool wouldApply = subtable.Chain is { } chain
                 ? ContextLookups.ChainCoveragesWouldApply(data, chain, glyphs, zeroContext)
-                : WouldApply(data, lookup.Types[i], lookup.Subtables[i], glyphs, zeroContext);
+                : WouldApply(data, subtable.Type, subtable.Offset, glyphs, zeroContext);
             if (wouldApply)
             {
                 return true;

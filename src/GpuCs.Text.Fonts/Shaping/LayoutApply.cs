@@ -112,27 +112,28 @@ internal static class LayoutApply
     public static bool ApplyOnce(ref ApplyContext context, LayoutLookup lookup)
     {
         uint glyph = context.Buffer.Info[context.Buffer.Index].Codepoint;
-        int[] subtables = lookup.Subtables;
+        LookupSubtable[] subtables = lookup.Subtables;
         for (int i = 0; i < subtables.Length; i++)
         {
-            if (!lookup.SubtableDigests[i].MayHave(glyph))
+            ref readonly LookupSubtable subtable = ref subtables[i];
+            if (!subtable.Digest.MayHave(glyph))
             {
                 continue;
             }
 
             context.Cache = lookup.Cache(i);
-            context.Chain = lookup.Chains[i];
+            context.Chain = subtable.Chain;
             int index = context.Cache is { } cache
-                ? cache.Covered(context.Data, lookup.Coverages[i], glyph)
-                : lookup.Coverages[i].Index(context.Data, glyph);
+                ? cache.Covered(context.Data, subtable.Coverage, glyph)
+                : subtable.Coverage.Index(context.Data, glyph);
             if (index == OpenType.NotCovered)
             {
                 continue;
             }
 
             bool applied = context.IsPositioning
-                ? PositioningLookups.Apply(ref context, lookup.Types[i], subtables[i], index)
-                : SubstitutionLookups.Apply(ref context, lookup.Types[i], subtables[i], index);
+                ? PositioningLookups.Apply(ref context, subtable.Type, subtable.Offset, index)
+                : SubstitutionLookups.Apply(ref context, subtable.Type, subtable.Offset, index);
             if (applied)
             {
                 return true;
