@@ -343,6 +343,36 @@ public sealed partial class Ui<TMsg>
         return element;
     }
 
+    /// <inheritdoc cref="TextCore(Phrase, string, int, string)"/>
+    public Element<TMsg> Text(
+        Phrase text,
+        ElementId? id = null,
+        Role? role = null,
+        string? label = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+    {
+        Element<TMsg> element = TextCore(text, callerFile, callerLine, callerMember);
+
+        if (id.HasValue)
+        {
+            element.SetId(id.Value.Value);
+        }
+
+        if (role.HasValue)
+        {
+            element.Role(role.Value);
+        }
+
+        if (label != null)
+        {
+            element.Label(label);
+        }
+
+        return element;
+    }
+
     /// <inheritdoc cref="IconCore(GpuCs.Imaging.VectorPath, string, int, string)"/>
     public Element<TMsg> Icon(
         GpuCs.Imaging.VectorPath path,
@@ -568,6 +598,36 @@ public sealed partial class Ui<TMsg>
         [CallerMemberName] string callerMember = "")
     {
         Element<TMsg> element = SpanCore(ref text, callerFile, callerLine, callerMember);
+
+        if (id.HasValue)
+        {
+            element.SetId(id.Value.Value);
+        }
+
+        if (role.HasValue)
+        {
+            element.Role(role.Value);
+        }
+
+        if (label != null)
+        {
+            element.Label(label);
+        }
+
+        return element;
+    }
+
+    /// <inheritdoc cref="SpanCore(Phrase, string, int, string)"/>
+    public Element<TMsg> Span(
+        Phrase text,
+        ElementId? id = null,
+        Role? role = null,
+        string? label = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+    {
+        Element<TMsg> element = SpanCore(text, callerFile, callerLine, callerMember);
 
         if (id.HasValue)
         {

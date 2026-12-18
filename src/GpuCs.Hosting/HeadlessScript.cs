@@ -85,6 +85,8 @@ public static partial class HeadlessScript
           size <w> <h>                  resize the window (logical px) and lay out again
           theme light | dark            change the system's light or dark setting (an error if the app keeps a
                                         theme of its own, which it would not follow)
+          lang [tag]                    show the app in a language (fr, pt-BR), as a page setting Language does:
+                                        every window renders again; alone, the language and those it ships
           textscale <n>                 change the system's text size, as a multiple (1.25 makes 14 px 17.5)
           scale <n>                     move the window to a screen of another scale (physical px per logical px,
                                         1.5 or 2 as laptops have): it renders again there at the same logical size,

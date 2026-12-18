@@ -1852,6 +1852,14 @@ public readonly partial struct Container<TMsg>
         return this;
     }
 
+    /// <inheritdoc cref="Element{TMsg}.Label(Phrase)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> Label(Phrase label)
+    {
+        _element.Label(label);
+        return this;
+    }
+
     /// <inheritdoc cref="Element{TMsg}.LabelledBy(int)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> LabelledBy(int id)

@@ -318,6 +318,11 @@ means the dialog's element (`click "Refund" button`).
   chained, `.Label($"Remove {name}")` (not `label:`, where it's a string first); a format
   after a colon, `{date:d MMM}`, and a culture first, `Text(culture, $"...")`. `Format($"...")` gives a span for the
   rest (a `? :`, a local, `Confirm`, a helper returning it). A record or a tuple in a hole makes a string each render: its parts go in.
+- Other languages: `Strings/en.txt` declares keys, `Save = Save`, `RemoveNote(string name) = Remove {name}`, a
+  plural's forms on indented lines (`one {count} file`, `other {count} files`); `Strings/fr.txt` translates them
+  (`RemoveNote = Supprimer {name}`). The build makes `Strings.Save`, a string, and `Strings.RemoveNote(name)`, a
+  `Phrase` that goes where a text does, 0 B a frame: `Button(Strings.Remove, ...).Label(Strings.RemoveNote(text))`.
+  `Language = "fr"` in a command shows every window in French; headless `lang fr`. docs/reference.md has the rest.
 - A heading a screen reader moves between: `.HeadingLevel(2)`. A footnote's number: `Span("1").Superscript()`;
   `.Subscript()` for H₂O. A value shown, not changed (a ticked task in a document): `.ReadOnly()`, not dimmed as
   `.Disabled()` is.

@@ -90,6 +90,7 @@ CALLS = [
     ("Text", '[InterpolatedStringHandlerArgument("")] ref UiTextHandler<TMsg> text', "ref text", False),
     ("Text", 'IFormatProvider? provider, [InterpolatedStringHandlerArgument("", "provider")] ref UiTextHandler<TMsg> text',
      "provider, ref text", False),
+    ("Text", "Phrase text", "text", False),
     ("Icon", "GpuCs.Imaging.VectorPath path", "path", False),
     ("Button", "ReadOnlySpan<char> text, TMsg click, ButtonKind kind = ButtonKind.Standard", "click, text, kind", False),
     ("Button",
@@ -121,6 +122,7 @@ CALLS = [
     ("Span", "string text", "text", False),
     ("Span", "ReadOnlySpan<char> text", "text", False),
     ("Span", '[InterpolatedStringHandlerArgument("")] ref UiTextHandler<TMsg> text', "ref text", False),
+    ("Span", "Phrase text", "text", False),
     ("Spacer", "float weight = 1", "weight", False),
     ("Image", "ImageSource source", "source", False),
     ("Plot", "PlotSeries series, float lineWidth = 2, float area = 0", "series, lineWidth, area", False),
@@ -238,7 +240,8 @@ TWINS = {}
 def with_formatted(calls):
     """
     Each call taking one text as ReadOnlySpan<char>, and a twin taking $"..." straight, as Text does:
-    MenuItem($"Add {word}", ...) formats into the render's own text where it needed Format($"...") before. A call
+    MenuItem($"Add {word}", ...) formats into the render's own text where it needed Format($"...") before; and one
+    taking a Phrase, a key of the app's Strings with holes, MenuItem(Strings.AddWord(word), ...). A call
     taking two texts (MessageBox's title and text) keeps Format, since one render's text holds one being formatted.
     """
     result = []
@@ -255,6 +258,11 @@ def with_formatted(calls):
             f"Format(ref {text})" if arg == text else arg for arg in split_parameters(forward))
         TWINS[(name, twin_declaration)] = (declaration, forward)
         result.append((name, twin_declaration, twin_forward, *rest))
+        phrase_declaration = ", ".join("Phrase " + text if part == texts[0] else part for part in parts)
+        phrase_forward = ", ".join(
+            f"Format({text})" if arg == text else arg for arg in split_parameters(forward))
+        TWINS[(name, phrase_declaration)] = (declaration, forward)
+        result.append((name, phrase_declaration, phrase_forward, *rest))
     return result
 
 
@@ -545,7 +553,7 @@ def write_components(root, calls):
         parameters += [f"{type_} {setting} = {'false' if type_ == 'bool' else 'null'}"
                        for setting, type_, _ in settings]
         parameters += CALLER_PARTS
-        core_args = "ui, " + forward.replace("Format(ref", "ui.Format(ref") + (", " if forward else "")
+        core_args = "ui, " + re.sub(r"\bFormat\(", "ui.Format(", forward) + (", " if forward else "")
         core_args += "callerFile, callerLine, callerMember"
         cref = component_core_cref(name, *cref_source(name, declaration, forward)).replace("GpuCs.Imaging.", "")
         if len(cref) > 120 - len('    /// <inheritdoc cref=""/>') and [c[0] for c in calls].count(name) == 1:

@@ -40,6 +40,17 @@ public abstract partial class UiView<TMsg> : IUiHost<TMsg> where TMsg : struct
     protected double Now => _ui != null ? _ui.Now : Running.Now;
 
     /// <summary>
+    /// The language the app shows, a tag such as <c>fr</c> or <c>pt-BR</c>: read it in a render, set it in a command,
+    /// and every window renders again with each <c>Strings</c> key in the best match the app ships. At start it is the
+    /// system's (or <c>DesktopOptions.Language</c>); under <c>--headless</c> the source language, until <c>lang</c>.
+    /// </summary>
+    protected string Language
+    {
+        get => AppLanguage.Current;
+        set => AppLanguage.Set(value);
+    }
+
+    /// <summary>
     /// Puts what follows in the <c>using</c> round it in an element that doesn't open as it's made: a popup anchored
     /// to a button, <c>using (Within(Button("Sort", ToggleSortCommand))) { ... }</c>.
     /// </summary>
@@ -242,6 +253,10 @@ public abstract partial class UiView<TMsg> : IUiHost<TMsg> where TMsg : struct
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected ReadOnlySpan<char> Format([InterpolatedStringHandlerArgument("")] scoped ref UiTextHandler<TMsg> text) =>
         CurrentUi.Format(ref text);
+
+    /// <inheritdoc cref="Ui{TMsg}.Format(Phrase)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected ReadOnlySpan<char> Format(Phrase phrase) => CurrentUi.Format(phrase);
 
     /// <inheritdoc cref="Ui{TMsg}.Format(IFormatProvider?, ref UiTextHandler{TMsg})"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

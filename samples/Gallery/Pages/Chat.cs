@@ -786,7 +786,7 @@ public sealed partial class ChatPage : GalleryView
             Icon(Look.Arrow).Decorative().Size(14).TextColor(ink).Rotate(90);
             if (hasNew)
             {
-                Text($"{channel.NewBelow} new {(channel.NewBelow == 1 ? "message" : "messages")}")
+                Text(Strings.NewMessages(channel.NewBelow))
                     .Small().Bold().TextColor(ink);
             }
             else
