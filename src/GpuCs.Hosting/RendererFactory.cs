@@ -1,4 +1,5 @@
 using GpuCs.Graphics.D3D11;
+using GpuCs.Graphics.Gles;
 using GpuCs.Graphics.SdlGpu;
 using GpuCs.Graphics.Vulkan;
 using GpuCs.Platform;
@@ -9,7 +10,8 @@ namespace GpuCs.Hosting;
 /// <summary>
 /// Makes the renderer an app draws with. One named, in the options or by <c>GPUCS_RENDERER</c>, is the one it gets or
 /// an error; the default, D3D11 on Windows and Vulkan on Linux, gives way to the fallback where it can't start:
-/// SDL_GPU in SDL's windows, Vulkan in gpu-cs's own (SDL_GPU draws only into SDL's).
+/// SDL_GPU in SDL's windows, OpenGL ES in gpu-cs's own on Linux and Vulkan in its own on Windows (SDL_GPU draws only
+/// into SDL's).
 /// </summary>
 internal static class RendererFactory
 {
@@ -18,7 +20,12 @@ internal static class RendererFactory
 
     // SDL_GPU draws into SDL's windows only: with gpu-cs's own windows Vulkan stands in for it, and SDL_GPU is left
     // out of an executable published with them.
-    private static RendererBackend Fallback => OwnWindows ? RendererBackend.Vulkan : RendererBackend.SdlGpu;
+    private static RendererBackend SdlStandIn => OwnWindows ? RendererBackend.Vulkan : RendererBackend.SdlGpu;
+
+    // What draws where the default can't start: in gpu-cs's own Linux windows OpenGL ES, which a virtual machine, an
+    // older GPU or a remote session has where Vulkan isn't.
+    private static RendererBackend Fallback =>
+        OperatingSystem.IsLinux() && OwnWindows ? RendererBackend.Gles : SdlStandIn;
 
     private static bool OwnWindows =>
         DesktopPlatform.UsesWin32 || DesktopPlatform.UsesWayland || DesktopPlatform.UsesX11;
@@ -50,8 +57,11 @@ internal static class RendererFactory
                 case "vulkan":
                     requested = RendererBackend.Vulkan;
                     break;
+                case "gles" or "opengles":
+                    requested = RendererBackend.Gles;
+                    break;
                 case "sdl" or "sdlgpu":
-                    return Fallback;
+                    return SdlStandIn;
                 default:
                     isDefault = Default != Fallback && !s_defaultFailed;
                     return isDefault ? Default : Fallback;
@@ -62,14 +72,15 @@ internal static class RendererFactory
         {
             RendererBackend.D3D11 => OperatingSystem.IsWindows(),
             RendererBackend.Vulkan => OperatingSystem.IsWindows() || OperatingSystem.IsLinux(),
+            RendererBackend.Gles => OperatingSystem.IsLinux() && OwnWindows,
             _ => true,
         };
         if (requested == RendererBackend.SdlGpu)
         {
-            return Fallback;
+            return SdlStandIn;
         }
 
-        return isHere ? requested : Fallback;
+        return isHere ? requested : SdlStandIn;
     }
 
     public static void StartDevice(RendererBackend requested)
@@ -108,16 +119,18 @@ internal static class RendererFactory
         {
             // Nothing else draws into gpu-cs's own windows: say what to install rather than crash.
             string reason = error.Message.Split('\n')[0];
+            bool bothTried = isDefault && Fallback == RendererBackend.Gles;
             throw new RendererUnavailableException(
-                CannotDraw(reason, OperatingSystem.IsLinux(), DesktopPlatform.SdlLinked), error);
+                CannotDraw(reason, OperatingSystem.IsLinux(), DesktopPlatform.SdlLinked, bothTried), error);
         }
     }
 
     /// <summary>
     /// What an app says when no renderer can draw into its window: why, and what to install. On Linux, the way to
-    /// SDL's window and SDL_GPU when the app has SDL in it (<paramref name="sdlLinked"/>).
+    /// SDL's window and SDL_GPU when the app has SDL in it (<paramref name="sdlLinked"/>), and both APIs named when
+    /// OpenGL ES was tried after Vulkan (<paramref name="glesTried"/>).
     /// </summary>
-    internal static string CannotDraw(string reason, bool linux, bool sdlLinked)
+    internal static string CannotDraw(string reason, bool linux, bool sdlLinked, bool glesTried = false)
     {
         if (!linux)
         {
@@ -125,7 +138,8 @@ internal static class RendererFactory
                 + "the graphics driver for this PC's GPU.";
         }
 
-        string message = $"gpu-cs couldn't start Vulkan to draw its window ({reason}). Install a Vulkan driver: "
+        string tried = glesTried ? "Vulkan or OpenGL ES" : "Vulkan";
+        string message = $"gpu-cs couldn't start {tried} to draw its window ({reason}). Install a Vulkan driver: "
             + "mesa-vulkan-drivers on Debian, Ubuntu and Fedora (vulkan-intel or vulkan-radeon on Arch), or your "
             + "GPU vendor's. With no GPU, Mesa's lavapipe draws on the CPU (in mesa-vulkan-drivers; vulkan-swrast "
             + "on Arch).";
@@ -138,6 +152,11 @@ internal static class RendererFactory
         if (backend == RendererBackend.D3D11)
         {
             return new D3D11Renderer(surface, pixelWidth, pixelHeight, pacing);
+        }
+
+        if (backend == RendererBackend.Gles)
+        {
+            return new GlesRenderer(surface, pixelWidth, pixelHeight, pacing);
         }
 
         if (backend == RendererBackend.Vulkan || OwnWindows)
@@ -169,6 +188,11 @@ internal static class RendererFactory
             return D3D11Renderer.CreateOffscreen(pixelWidth, pixelHeight);
         }
 
+        if (backend == RendererBackend.Gles)
+        {
+            return GlesRenderer.CreateOffscreen(pixelWidth, pixelHeight);
+        }
+
         if (backend == RendererBackend.Vulkan || OwnWindows)
         {
             return VulkanRenderer.CreateOffscreen(pixelWidth, pixelHeight);
@@ -181,7 +205,12 @@ internal static class RendererFactory
     {
         s_defaultFailed = true;
         string reason = error.Message.Split('\n')[0];
-        string instead = Fallback == RendererBackend.Vulkan ? "Vulkan" : "SDL_GPU";
+        string instead = Fallback switch
+        {
+            RendererBackend.Vulkan => "Vulkan",
+            RendererBackend.Gles => "OpenGL ES",
+            _ => "SDL_GPU",
+        };
         string tried = Default == RendererBackend.D3D11 ? "D3D11" : "Vulkan";
         Console.Error.WriteLine($"[gpu-cs] {tried} can't start ({reason}); drawing with {instead} instead");
     }
