@@ -1,0 +1,68 @@
+# The Gallery's words in English, the source language: each key, the types of its holes, and the words. fr.txt
+# translates them. The generator makes the Strings class of them; the Settings page and Chat's new messages use it.
+
+# The Settings page
+Showcase = SHOWCASE
+SettingsTitle = Settings
+SettingsIntro = An account's settings. Change anything and a bar comes up to save or discard; change it back and the bar goes. The passwords must match to save, and the colour recolours the avatar as you drag.
+Sections = Sections
+Profile = Profile
+Security = Security
+Preferences = Preferences
+Notifications = Notifications
+NoName = No name
+
+UnsavedChanges = Unsaved changes
+ChangesNotSaved = You have changes that aren't saved.
+PasswordsDontMatchYet = The passwords don't match yet.
+Discard = Discard
+SaveChanges = Save changes
+SettingsSaved = Settings saved.
+SettingsSavedAndPassword = Settings saved, and your password changed.
+
+ProfileHint = How the studio sees you, in chat, on boards and on files.
+Name = Name
+Email = Email
+EmailHint = Sign-in and the weekly digest go here.
+Role = Role
+Colour = Colour
+ColourHint = Your avatar's, and your cursor's in shared files.
+
+Password = Password
+PasswordHint = Leave both empty to keep the one you have.
+NewPassword = New password
+PasswordPlaceholder = At least 12 characters
+Confirm = Confirm
+ConfirmPlaceholder = Type it again
+ConfirmPassword = Confirm password
+PasswordsDontMatch = The passwords don't match.
+NoNewPassword = No new password.
+PasswordsMatch = The passwords match.
+
+PreferencesHint = Type a number, use Up and Down, or hold a stepper; Enter or leaving the field reads it.
+ItemsPerPage = Items per page
+TextSize = Text size
+HolidayFrom = Holiday from
+HolidayHint = Others see you're away from this day. Enter or Alt+Down opens the calendar.
+Language = Language
+LanguageHint = The words of this page and of Chat's new messages, so far; the rest of the Gallery stays in English.
+
+NotificationsHint = What reaches you while you're working.
+Mentions = Mentions
+MentionsHint = When someone writes your name.
+DirectMessages = Direct messages
+DirectMessagesHint = Every message sent to you alone.
+Comments = Comments on your work
+CommentsHint = Replies on boards and files you made.
+ProductNews = Product news
+ProductNewsHint = Now and then, what's new in the studio's tools.
+EmailDigest = Email digest
+EmailDigestHint = A summary of what you missed.
+Never = Never
+Daily = Daily
+Weekly = Weekly
+
+# Chat
+NewMessages(int count) =
+    one   {count} new message
+    other {count} new messages

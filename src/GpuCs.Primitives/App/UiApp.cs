@@ -23,6 +23,7 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
     private bool _fileDragIn; // a drag from another app is in the window: its OnFileDrag leave is owed
     private ElementTree<TMsg>? _tree;
     private bool _invalid = true;
+    private int _language;             // AppLanguage.Version when last checked
     // Windows: where the snap layouts show (IWindowControls.SetMaximizeButton), at _maximizeScale
     private RectF _maximizeButton;
     private float _maximizeScale;
@@ -103,6 +104,17 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
     /// </summary>
     protected double Now => CommandScope.InCommand && _context != null ? _context.Now : _ui.Now;
 
+    /// <summary>
+    /// The language the app shows, a tag such as <c>fr</c> or <c>pt-BR</c>: read it in a render, set it in a command,
+    /// and every window renders again with each <c>Strings</c> key in the best match the app ships. At start it is the
+    /// system's (or <c>DesktopOptions.Language</c>); under <c>--headless</c> the source language, until <c>lang</c>.
+    /// </summary>
+    protected string Language
+    {
+        get => AppLanguage.Current;
+        set => AppLanguage.Set(value);
+    }
+
     /// <summary>The system text scale factor.</summary>
     protected float TextScale => _ui.TextScale;
 
@@ -147,6 +159,9 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
     protected ReadOnlySpan<char> Format(
         [System.Runtime.CompilerServices.InterpolatedStringHandlerArgument("")] scoped ref UiTextHandler<TMsg> text) =>
         _ui.Format(ref text);
+
+    /// <inheritdoc cref="Ui{TMsg}.Format(Phrase)"/>
+    protected ReadOnlySpan<char> Format(Phrase phrase) => _ui.Format(phrase);
 
     /// <inheritdoc cref="Ui{TMsg}.Format(IFormatProvider?, ref UiTextHandler{TMsg})"/>
     protected ReadOnlySpan<char> Format(
@@ -986,6 +1001,13 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
     public sealed override void OnEventsHandled(UiContext ui)
     {
         ElementTree<TMsg> tree = Tree;
+        // The app's language changed, from this window's command or another's: its words are in the new one.
+        if (_language != AppLanguage.Version)
+        {
+            _language = AppLanguage.Version;
+            _invalid = true;
+        }
+
         // Update may post more: they are delivered in this pass too.
         while (_posted.TryDequeue(out TMsg posted))
         {

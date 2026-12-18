@@ -55,6 +55,13 @@ public sealed record DesktopOptions
     /// </summary>
     public bool WatchShutdown { get; init; }
 
+    /// <summary>
+    /// The language the app shows, a tag such as <c>fr</c>, whatever the system's: its <c>Strings</c> keys in the
+    /// best match it ships. Null, the default, takes the system's preferred language (none under <c>--headless</c>,
+    /// whose pages show the source language until <c>lang</c>); a page changes it later as a bare <c>Language</c>.
+    /// </summary>
+    public string? Language { get; init; }
+
     /// <summary>GPUCS_PACING names a <see cref="PresentPacing"/>; FIFO without it.</summary>
     private static PresentPacing PacingFromEnvironment()
     {

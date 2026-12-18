@@ -104,6 +104,22 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     }
 
     /// <summary>
+    /// The accessible name from a phrase of the app's, in the language shown: <c>.Label(Strings.RemoveNote(name))</c>.
+    /// </summary>
+    public Element<TMsg> Label(Phrase label)
+    {
+        int start = _ui.CharCount;
+        _ui.AppendPhrase(label);
+        ref ElementDesc<TMsg> desc = ref Desc;
+        ref SemanticsDesc semantics = ref _ui.Semantics.Of(ref desc.Semantics, ref desc.Parts);
+        semantics.LabelStart = start;
+        semantics.LabelLength = _ui.CharCount - start;
+        semantics.Label = semantics.LabelLength == 0 ? "" : null;
+        semantics.LabelIsFallback = false;
+        return this;
+    }
+
+    /// <summary>
     /// Named by another element's text (ARIA <c>aria-labelledby</c>): a setting's title for its slider or
     /// switch. The nearest element with that id counts: the first inside this one's parent, else inside its
     /// grandparent, and so on, so each copy of a component finds its own. <see cref="Label"/> wins.

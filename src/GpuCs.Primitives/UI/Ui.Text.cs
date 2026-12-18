@@ -41,6 +41,40 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         return NewText(text.Start);
     }
 
+    /// <summary>
+    /// Writes a phrase of the app's (<c>Strings.NewMessages(count)</c>) into this render's text in the language shown,
+    /// for a call that takes <see cref="ReadOnlySpan{T}"/> of char, as <see cref="Format(ref UiTextHandler{TMsg})"/>
+    /// does for <c>$"..."</c>. The span holds until the next render.
+    /// </summary>
+    public ReadOnlySpan<char> Format(Phrase phrase)
+    {
+        int start = CharCount;
+        AppendPhrase(phrase);
+        return Chars.AsSpan(start, CharCount - start);
+    }
+
+    internal void AppendPhrase(scoped in Phrase phrase)
+    {
+        int written;
+        while (!phrase.TryFormat(FreeChars, out written))
+        {
+            GrowChars();
+        }
+
+        CharCount += written;
+    }
+
+    /// <summary>A phrase of the app's in the language shown, <c>Text(Strings.NewMessages(count))</c>: 0 B.</summary>
+    private Element<TMsg> TextCore(
+        Phrase text, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+    {
+        Source(callerFile, callerLine, callerMember);
+        int start = CharCount;
+        AppendPhrase(text);
+        return NewText(start);
+    }
+
     /// <summary><see cref="Format(ref UiTextHandler{TMsg})"/> for a culture of the app's own.</summary>
     public ReadOnlySpan<char> Format(
         IFormatProvider? provider,
@@ -267,6 +301,17 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         Source(callerFile, callerLine, callerMember);
         int start = CharCount;
         AppendChars(text);
+        return NewSpan(start);
+    }
+
+    /// <summary>A phrase of the app's in the language shown, straight into the paragraph's text.</summary>
+    private Element<TMsg> SpanCore(
+        Phrase text, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+    {
+        Source(callerFile, callerLine, callerMember);
+        int start = CharCount;
+        AppendPhrase(text);
         return NewSpan(start);
     }
 

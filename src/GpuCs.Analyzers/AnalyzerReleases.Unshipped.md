@@ -20,3 +20,7 @@ GPUCS013 | GpuCs | Warning | A command given the window's context
 GPUCS014 | GpuCs | Warning | Async work started in a page's constructor
 GPUCS015 | GpuCs | Warning | Waiting on a task on the app thread
 GPUCS016 | GpuCs | Warning | A second Content in one render
+GPUCS017 | GpuCs | Error | A translated key the source language doesn't have
+GPUCS018 | GpuCs | Error | A line of a Strings file that can't be used
+GPUCS019 | GpuCs | Warning | A translation that lacks some of the source language's keys
+GPUCS020 | GpuCs | Warning | A plural key that lacks a form its language uses

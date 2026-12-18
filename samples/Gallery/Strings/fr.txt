@@ -1,0 +1,68 @@
+# The Gallery's words in French. The keys and their holes are en.txt's.
+
+# The Settings page
+Showcase = VITRINE
+SettingsTitle = Réglages
+SettingsIntro = Les réglages d'un compte. Changez quoi que ce soit et une barre apparaît pour enregistrer ou annuler ; remettez-le comme avant et elle s'en va. Les mots de passe doivent concorder pour enregistrer, et la couleur teinte l'avatar à mesure que vous la faites glisser.
+Sections = Sections
+Profile = Profil
+Security = Sécurité
+Preferences = Préférences
+Notifications = Notifications
+NoName = Sans nom
+
+UnsavedChanges = Modifications non enregistrées
+ChangesNotSaved = Certaines modifications ne sont pas enregistrées.
+PasswordsDontMatchYet = Les mots de passe ne concordent pas encore.
+Discard = Annuler
+SaveChanges = Enregistrer
+SettingsSaved = Réglages enregistrés.
+SettingsSavedAndPassword = Réglages enregistrés, et votre mot de passe a changé.
+
+ProfileHint = Comment le studio vous voit, dans le chat, sur les tableaux et dans les fichiers.
+Name = Nom
+Email = E-mail
+EmailHint = La connexion et le résumé de la semaine arrivent ici.
+Role = Rôle
+Colour = Couleur
+ColourHint = Celle de votre avatar, et de votre curseur dans les fichiers partagés.
+
+Password = Mot de passe
+PasswordHint = Laissez les deux vides pour garder celui que vous avez.
+NewPassword = Nouveau mot de passe
+PasswordPlaceholder = Au moins 12 caractères
+Confirm = Confirmer
+ConfirmPlaceholder = Retapez-le
+ConfirmPassword = Confirmer le mot de passe
+PasswordsDontMatch = Les mots de passe ne concordent pas.
+NoNewPassword = Pas de nouveau mot de passe.
+PasswordsMatch = Les mots de passe concordent.
+
+PreferencesHint = Tapez un nombre, utilisez Haut et Bas, ou maintenez un bouton ; Entrée ou quitter le champ le valide.
+ItemsPerPage = Éléments par page
+TextSize = Taille du texte
+HolidayFrom = En congé à partir du
+HolidayHint = Les autres voient que vous êtes absent dès ce jour. Entrée ou Alt+Bas ouvre le calendrier.
+Language = Langue
+LanguageHint = Les mots de cette page et des nouveaux messages du chat, pour l'instant ; le reste de la Galerie reste en anglais.
+
+NotificationsHint = Ce qui vous parvient pendant que vous travaillez.
+Mentions = Mentions
+MentionsHint = Quand quelqu'un écrit votre nom.
+DirectMessages = Messages directs
+DirectMessagesHint = Chaque message envoyé à vous seul.
+Comments = Commentaires sur votre travail
+CommentsHint = Les réponses sur les tableaux et fichiers que vous avez créés.
+ProductNews = Nouveautés
+ProductNewsHint = De temps en temps, ce qui change dans les outils du studio.
+EmailDigest = Résumé par e-mail
+EmailDigestHint = Un récapitulatif de ce que vous avez manqué.
+Never = Jamais
+Daily = Chaque jour
+Weekly = Chaque semaine
+
+# Chat
+NewMessages =
+    one   {count} nouveau message
+    many  {count} de nouveaux messages
+    other {count} nouveaux messages

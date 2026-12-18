@@ -338,8 +338,19 @@ internal sealed class DesktopLoop : IDisposable
         _shutdown!.Answered();
     }
 
-    // Every window's timers, its render if it needs one, and what it drew sent to its render thread.
+    // Every window's timers, its render if it needs one, and what it drew sent to its render thread. A command that
+    // changed the app's language as a window's work ran (one posted, or awaited) is shown by the windows before it too.
     private void Publish()
+    {
+        int language = AppLanguage.Version;
+        PublishEach();
+        if (language != AppLanguage.Version)
+        {
+            PublishEach();
+        }
+    }
+
+    private void PublishEach()
     {
         List<DesktopWindow> open = _windows.Open;
         for (int i = 0; i < open.Count; i++)

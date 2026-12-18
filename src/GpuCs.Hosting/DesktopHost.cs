@@ -68,12 +68,24 @@ public static class DesktopHost
         options ??= new DesktopOptions();
         // The GPU's driver takes a quarter of a second to start: it starts now, beside the fonts and the window.
         RendererFactory.StartDevice(options.Renderer);
+        if (options.Language != null)
+        {
+            AppLanguage.Set(options.Language);
+        }
+
         if (RunHeadless(app, mainOptions, options) is { } headlessExit)
         {
             return headlessExit;
         }
 
         long launchStart = Stopwatch.GetTimestamp();
+        // A script shows the source language, the same on every machine; a person their own.
+        if (options.Language == null && SystemLanguage.Read() is string language)
+        {
+            AppLanguage.Set(language);
+        }
+
+        LaunchTimeline.Mark("language");
         if (options.AppId != null)
         {
             DesktopPlatform.SetAppId(options.AppId); // read as each window opens

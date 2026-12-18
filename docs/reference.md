@@ -1157,6 +1157,83 @@ colours measured against a system window), the pointer on the maximise button sh
 the bar moves the window as a real title bar does, so it snaps at an edge. It resizes as a system window does, from
 the border a few pixels outside its left, right and bottom edges and from the top 6 px inside.
 
+## The app's words in other languages
+
+A folder `Strings` in the app holds a text file a language, named by its tag. The source language's (`en.txt`, or
+`<GpuCsSourceLanguage>de</GpuCsSourceLanguage>`'s) declares each key, the types of its holes and its words; the
+others translate it. At build time gpu-cs's generator makes a class `Strings` of them (the folder's name; another
+with `<GpuCsStrings>Words</GpuCsStrings>`), in the global namespace, so every page sees it. Nothing is read at run
+time and nothing is looked up by name.
+
+```text
+# Strings/en.txt
+Notes = Notes
+AddNote = Add note
+Remove = Remove
+RemoveNote(string name) = Remove {name}
+ToDo(int count) =
+    one   {count} to do
+    other {count} to do
+Due(DateOnly date) = Due {date:d MMM}
+```
+
+```text
+# Strings/fr.txt
+Notes = Notes
+AddNote = Ajouter une note
+Remove = Supprimer
+RemoveNote = Supprimer {name}
+ToDo =
+    one   {count} à faire
+    many  {count} à faire
+    other {count} à faire
+Due = À rendre le {date:d MMM}
+```
+
+A key with no holes is a `string`, `Strings.AddNote`; one with holes a method returning a `Phrase`,
+`Strings.RemoveNote(text)`. A phrase goes wherever a text does, `Text`, `Span`, `Button`, `MenuItem`, `Tab`, a
+`.Label(...)` and every call that takes one text, and into a sentence of the page's, `Text($"{Strings.Due(date)} ·
+{project}")`; `Format(phrase)` gives the span for the rest and `phrase.ToString()` a string to keep (a toast).
+It is written into the render's text as `Text($"...")` is: 0 B a frame. A hole is a string, a number or a
+`DateTime`, `DateTimeOffset`, `DateOnly`, `TimeOnly` or `TimeSpan`, with a format after a colon; a key takes up to
+four. `{{` and `}}` are braces. A key whose forms follow on indented lines is a plural, its form picked by its
+first whole-number hole (or the one named after the `=`, `Pages(int count, int of) = plural of`) by CLDR's rules for
+the language: `zero one two few many other`, `other` always needed. Whole numbers so far; numbers and dates are
+formatted as English is in every language until the languages' own data comes.
+
+```csharp
+using (Content(Strings.Notes).Pad(24).Gap(12))
+{
+    Text(Strings.Notes).Title().Bold();
+    Text(Strings.ToDo(_notes.Count)).Muted();
+    foreach ((int id, string text) in _notes)
+    {
+        using (Row(id: id).PadX(12).PadY(8).Gap(8).Fill(Colors.Surface).Radius(8))
+        {
+            Text(text).Grow(); // the person's own words: not translated
+            Button(Strings.Remove, RemoveCommand(id), ButtonKind.Link).Label(Strings.RemoveNote(text));
+        }
+    }
+
+    Button(Strings.AddNote, AddCommand, ButtonKind.Primary);
+}
+```
+
+`Language` on a page is the language shown, read in a render and set in a command, `Language = "fr"`: each key
+then gives the best match the app ships (`fr` for `fr-CA`, the source language where none matches) and every window
+renders again. `Strings.Languages` lists what ships, each named in itself (`Français`), for a picker
+(`samples/Gallery/Pages/SettingsPage.cs` has one). At start the language is the system's preferred one (Windows'
+first UI language, `LANGUAGE`, `LC_ALL`, `LC_MESSAGES` or `LANG` elsewhere), or `DesktopOptions.Language`; a
+headless script shows the source language until `lang fr`, and `lang` alone says which it is and what ships.
+
+The build checks the files at their lines: GPUCS017 a translated key the source lacks (with the nearest key),
+GPUCS018 a line it can't use (a hole the key doesn't take, a type it can't hold, a translation redeclaring holes, a
+plural with no `other`), GPUCS019 the keys a translation lacks, shown in the source language until translated, and
+GPUCS020 a plural form the language uses that a key lacks, or a language gpu-cs has no plural rule for yet. The
+rules it has: English, German, Dutch, the Nordic languages, Finnish, Estonian, Greek, Hungarian, Turkish,
+Bulgarian, Spanish, Italian, Portuguese, French, Polish, Russian, Ukrainian, Czech, Slovak, Arabic, Hebrew,
+Japanese, Chinese, Korean, Vietnamese, Thai, Indonesian and Malay.
+
 ## Requirements
 
 | | Version / note |
@@ -1310,6 +1387,7 @@ window "Settings"                   # later commands go to that window; close cl
 dialog /tmp/a.png /tmp/b.png        # answer the pending file dialog (dialog cancel; dialog alone lists them)
 size 900 640                        # lay the window out at another size
 theme light                         # as if the system switched to light
+lang fr                             # the app's Strings in French, every window rendered again (lang alone: which, and what ships)
 tree "Settings" depth=2             # elements with bounds, flags and the app's line: Button "Save" [..]  #3 · Toolbar · Pages/Edit.cs:212
 find "Save"                         # one element, then "at Pages/Edit.cs:212 in Toolbar"
 actions "Invoice" listitem          # what it does: "click, Space or Enter → InboxPage.Open  Pages/Inbox.cs:320",
@@ -1411,6 +1489,10 @@ compiler and the editor report these at the line:
 | GPUCS013 | warning | a page's `[Command]` method taking a `UiContext`, `void Copy(UiContext ui)`: the page's bare calls reach the window the command runs for (`Now`, `Focus("id")`, `SetClipboard(text)`, `OpenWindow(...)`, `Context` for the rest), so drop the parameter |
 | GPUCS014 | warning | a page's constructor starting async work, `LoadSessions()` an `async void` or `_ = LoadAsync()`: nothing awaits it there and its awaits carry on on the thread pool, writing state the render reads; start it in `Started(ui)`, which runs as a command does |
 | GPUCS015 | warning | waiting on a task on the app thread, `task.Result`, `task.Wait()`, `task.GetAwaiter().GetResult()` or `Task.WaitAll`, in a page or a class it calls: an await in the task carries on on the app thread, which the wait holds, so the window hangs; `await` it in an async command or `Run(...)` it. `Main`, a lambda, `Task.Run(...)`'s task and one awaited or checked `IsCompleted` first are left alone |
+| GPUCS017 | error | a key in a translation (`Strings/fr.txt`) that the source language's file doesn't declare: a typo, or a key renamed there; the message names the nearest key |
+| GPUCS018 | error | a line of a `Strings` file it can't use: no `=`, a hole the key doesn't take (`{nmae}`), a hole of a type a phrase can't hold, more than four holes, a translation declaring holes, a plural with no `other` form, a key twice |
+| GPUCS019 | warning | a translation lacking keys the source has, counted and named once a file: they show in the source language until translated |
+| GPUCS020 | warning | a plural key lacking a form its language uses for whole numbers (French `one many other`, Polish `one few many other`), or a language gpu-cs has no plural rule for yet |
 | GPUCS100 | warning (build) | an app built without gpu-cs's own native build (`native/out`), so on the system's SDL; `-p:GpuCsSystemLibraries=true` if that's meant |
 
 `<GpuCsAnalyzers>false</GpuCsAnalyzers>` in the project turns GPUCS001 to 005, 007 and 009 to 015 off (the commands are still made), and `<NoWarn>GPUCS002</NoWarn>` or a

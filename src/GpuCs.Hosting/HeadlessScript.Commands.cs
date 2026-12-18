@@ -89,6 +89,9 @@ public static partial class HeadlessScript
             case "theme":
                 SetTheme(root, host, words);
                 break;
+            case "lang":
+                SetLanguage(root, words, output);
+                break;
             case "textscale":
                 SetTextScale(root, host, words);
                 break;
@@ -541,6 +544,21 @@ public static partial class HeadlessScript
             "dark" => SystemTheme.Dark,
             _ => throw new ArgumentException($"theme is light or dark, not \"{words[1]}\""),
         });
+        root.Settle();
+    }
+
+    // The app's language, as a page's command sets it: every window renders again in it. Alone, what it is and ships.
+    private static void SetLanguage(HeadlessHost root, List<string> words, TextWriter output)
+    {
+        if (words.Count < 2)
+        {
+            IEnumerable<string> shipped = AppLanguage.Shipped.Select(language => $"{language.Tag} ({language.Name})");
+            string list = string.Join(", ", shipped);
+            output.WriteLine($"lang={AppLanguage.Current}; ships {(list.Length > 0 ? list : "no Strings folder")}");
+            return;
+        }
+
+        AppLanguage.Set(words[1]);
         root.Settle();
     }
 

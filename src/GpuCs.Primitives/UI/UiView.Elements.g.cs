@@ -172,6 +172,20 @@ public abstract partial class UiView<TMsg>
             provider, ref text, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="Ui{TMsg}.Text(Phrase, ElementId?, Role?, string?, string, int, string)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected Element<TMsg> Text(
+        Phrase text,
+        ElementId? id = null,
+        Role? role = null,
+        string? label = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+        => CurrentUi.Text(
+            text, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
+            callerMember: callerMember);
+
     /// <inheritdoc cref="Ui{TMsg}.Icon(VectorPath, ElementId?, Role?, string?, string, int, string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<TMsg> Icon(
@@ -292,6 +306,20 @@ public abstract partial class UiView<TMsg>
         [CallerMemberName] string callerMember = "")
         => CurrentUi.Span(
             ref text, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
+            callerMember: callerMember);
+
+    /// <inheritdoc cref="Ui{TMsg}.Span(Phrase, ElementId?, Role?, string?, string, int, string)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected Element<TMsg> Span(
+        Phrase text,
+        ElementId? id = null,
+        Role? role = null,
+        string? label = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+        => CurrentUi.Span(
+            text, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
     /// <inheritdoc cref="Ui{TMsg}.Spacer(float, ElementId?, Role?, string?, string, int, string)"/>

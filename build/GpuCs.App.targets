@@ -48,6 +48,18 @@
     <ProjectReference Include="$(MSBuildThisFileDirectory)../src/GpuCs.Analyzers/GpuCs.Analyzers.csproj"
                       ReferenceOutputAssembly="false" OutputItemType="Analyzer" SetTargetFramework="TargetFramework=netstandard2.0" />
   </ItemGroup>
+  <!-- The app's words in each language it ships: Strings/en.txt declares the keys, Strings/fr.txt and the rest
+       translate them, and the generator writes a Strings class of them (GPUCS017 to GPUCS020 check them).
+       GpuCsStrings names another folder, the class taking its name; GpuCsSourceLanguage another source than en. -->
+  <PropertyGroup>
+    <GpuCsStrings Condition="'$(GpuCsStrings)' == ''">Strings</GpuCsStrings>
+    <GpuCsSourceLanguage Condition="'$(GpuCsSourceLanguage)' == ''">en</GpuCsSourceLanguage>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(OutputType)' == 'Exe' or '$(OutputType)' == 'WinExe'">
+    <AdditionalFiles Include="$(GpuCsStrings)/*.txt" GpuCsStrings="$(GpuCsStrings)" />
+    <CompilerVisibleItemMetadata Include="AdditionalFiles" MetadataName="GpuCsStrings" />
+    <CompilerVisibleProperty Include="GpuCsSourceLanguage" />
+  </ItemGroup>
   <PropertyGroup Condition="'$(GpuCsAnalyzers)' == 'false'">
     <NoWarn>$(NoWarn);GPUCS001;GPUCS002;GPUCS003;GPUCS004;GPUCS005;GPUCS007;GPUCS009;GPUCS010;GPUCS011;GPUCS012;GPUCS013;GPUCS014;GPUCS015</NoWarn>
   </PropertyGroup>

@@ -1,6 +1,7 @@
 // Settings: an account's settings, in sections down the left. Change anything and a bar comes up from the bottom to
 // save or discard; it goes when what's on screen is what was saved, so changing a value back takes it away too. The
-// passwords must match to save, and the profile colour recolours the avatar as you drag.
+// passwords must match to save, and the profile colour recolours the avatar as you drag. Its words are keys of
+// Strings/en.txt, in French too (fr.txt): Preferences picks the language.
 
 using System.Globalization;
 using GpuCs;
@@ -18,18 +19,10 @@ public sealed partial class SettingsPage : GalleryView
         Notifications,
     }
 
-    private static readonly string[] SectionNames = ["Profile", "Security", "Preferences", "Notifications"];
+    private const int SectionCount = 4;
+    private const int NotificationCount = 4;
+    private const int DigestFrequencyCount = 3;
     private static readonly VectorPath[] SectionIcons = [Look.Home, Look.Eye, Look.Sliders, Look.Bubble];
-    private static readonly string[] DigestFrequencies = ["Never", "Daily", "Weekly"];
-    private static readonly string[] NotificationNames =
-        ["Mentions", "Direct messages", "Comments on your work", "Product news"];
-    private static readonly string[] NotificationDescriptions =
-    [
-        "When someone writes your name.",
-        "Every message sent to you alone.",
-        "Replies on boards and files you made.",
-        "Now and then, what's new in the studio's tools.",
-    ];
 
     private readonly ToastState _toasts;
     private Section _section;
@@ -57,11 +50,7 @@ public sealed partial class SettingsPage : GalleryView
 
     protected override void Render()
     {
-        Header(
-            "SHOWCASE",
-            "Settings",
-            "An account's settings. Change anything and a bar comes up to save or discard; change it back and the " +
-            "bar goes. The passwords must match to save, and the colour recolours the avatar as you drag.");
+        Header(Strings.Showcase, Strings.SettingsTitle, Strings.SettingsIntro);
 
         using (Card(Axis.Row).Height(580).FillWidth())
         {
@@ -81,13 +70,14 @@ public sealed partial class SettingsPage : GalleryView
     private void SectionTabs()
     {
         float width = Below(GalleryApp.Wide) ? 196 : 228;
-        using (Tabs(TabLook.Sidebar, label: "Sections").Width(width).FillHeight().Pad(12).BorderRight(1, Colors.Border))
+        using (Tabs(TabLook.Sidebar, label: Strings.Sections)
+            .Width(width).FillHeight().Pad(12).BorderRight(1, Colors.Border))
         {
             Avatar();
-            for (int i = 0; i < SectionNames.Length; i++)
+            for (int i = 0; i < SectionCount; i++)
             {
                 var section = (Section)i;
-                Tab(SectionNames[i], _section == section, SelectSectionCommand(section), SectionIcons[i], id: i);
+                Tab(SectionName(section), _section == section, SelectSectionCommand(section), SectionIcons[i], id: i);
             }
         }
     }
@@ -95,7 +85,7 @@ public sealed partial class SettingsPage : GalleryView
     // The section picked; keyed by it, so one fades out as the next fades in.
     private void SelectedSection()
     {
-        using (TabPanel(id: (int)_section, label: SectionNames[(int)_section])
+        using (TabPanel(id: (int)_section, label: SectionName(_section))
             .FillWidth().Grow().PadX(32).PadY(28).Gap(22).ScrollY().Scrollbars()
             .Transition(Transition.Fade()))
         {
@@ -120,15 +110,15 @@ public sealed partial class SettingsPage : GalleryView
     private void SaveBar()
     {
         bool passwordsDiffer = PasswordsDiffer;
-        string message = passwordsDiffer ? "The passwords don't match yet." : "You have changes that aren't saved.";
+        string message = passwordsDiffer ? Strings.PasswordsDontMatchYet : Strings.ChangesNotSaved;
         ColorF dotColor = passwordsDiffer ? Colors.Error : Colors.Warning;
         ColorF messageColor = passwordsDiffer ? Colors.Readable(Colors.Error) : Colors.Text;
-        using (ActionBar(label: "Unsaved changes"))
+        using (ActionBar(label: Strings.UnsavedChanges))
         {
             StatusDot(dotColor);
             Text(message).Grow().Small().TextColor(messageColor).Wrap();
-            Button("Discard", DiscardCommand);
-            Button("Save changes", SaveCommand, ButtonKind.Primary).Disabled(passwordsDiffer);
+            Button(Strings.Discard, DiscardCommand);
+            Button(Strings.SaveChanges, SaveCommand, ButtonKind.Primary).Disabled(passwordsDiffer);
         }
     }
 
@@ -136,45 +126,45 @@ public sealed partial class SettingsPage : GalleryView
 
     private void Profile()
     {
-        using (SettingsGroup("Profile", "How the studio sees you, in chat, on boards and on files."))
+        using (SettingsGroup(Strings.Profile, Strings.ProfileHint))
         {
-            using (LabelledField("Name"))
+            using (LabelledField(Strings.Name))
             {
-                TextField(_fullName, label: "Name").MaxWidth(420).FillWidth();
+                TextField(_fullName, label: Strings.Name).MaxWidth(420).FillWidth();
             }
 
-            using (LabelledField("Email", "Sign-in and the weekly digest go here."))
+            using (LabelledField(Strings.Email, Strings.EmailHint))
             {
-                TextField(_email, label: "Email").MaxWidth(420).FillWidth();
+                TextField(_email, label: Strings.Email).MaxWidth(420).FillWidth();
             }
 
-            using (LabelledField("Role"))
+            using (LabelledField(Strings.Role))
             {
-                TextField(_jobRole, label: "Role").MaxWidth(420).FillWidth();
+                TextField(_jobRole, label: Strings.Role).MaxWidth(420).FillWidth();
             }
 
-            using (LabelledField("Colour", "Your avatar's, and your cursor's in shared files."))
+            using (LabelledField(Strings.Colour, Strings.ColourHint))
             {
-                ColorField(_avatarColour, label: "Colour").Width(170);
+                ColorField(_avatarColour, label: Strings.Colour).Width(170);
             }
         }
     }
 
     private void Security()
     {
-        using (SettingsGroup("Password", "Leave both empty to keep the one you have."))
+        using (SettingsGroup(Strings.Password, Strings.PasswordHint))
         {
-            using (LabelledField("New password"))
+            using (LabelledField(Strings.NewPassword))
             {
                 PasswordField(
-                    _newPassword, "At least 12 characters", _passwordShown, TogglePasswordShownCommand,
-                    label: "New password")
+                    _newPassword, Strings.PasswordPlaceholder, _passwordShown, TogglePasswordShownCommand,
+                    label: Strings.NewPassword)
                     .MaxWidth(420).FillWidth();
             }
 
-            using (LabelledField("Confirm"))
+            using (LabelledField(Strings.Confirm))
             {
-                PasswordField(_confirmPassword, "Type it again", label: "Confirm password")
+                PasswordField(_confirmPassword, Strings.ConfirmPlaceholder, label: Strings.ConfirmPassword)
                     .MaxWidth(420).FillWidth();
             }
 
@@ -187,9 +177,9 @@ public sealed partial class SettingsPage : GalleryView
         bool empty = _newPassword.Text.Length == 0 && _confirmPassword.Text.Length == 0;
         (ColorF dotColor, string status) = (PasswordsDiffer, empty) switch
         {
-            (true, _) => (Colors.Error, "The passwords don't match."),
-            (false, true) => (Colors.Track, "No new password."),
-            _ => (Colors.Success, "The passwords match."),
+            (true, _) => (Colors.Error, Strings.PasswordsDontMatch),
+            (false, true) => (Colors.Track, Strings.NoNewPassword),
+            _ => (Colors.Success, Strings.PasswordsMatch),
         };
         ColorF statusColor = PasswordsDiffer ? Colors.Readable(Colors.Error) : Colors.MutedText;
         using (Row().Gap(8).ItemsCenter())
@@ -201,36 +191,47 @@ public sealed partial class SettingsPage : GalleryView
 
     private void Preferences()
     {
-        const string PreferencesDescription =
-            "Type a number, use Up and Down, or hold a stepper; Enter or leaving the field reads it.";
-        const string HolidayHint = "Others see you're away from this day. Enter or Alt+Down opens the calendar.";
-        using (SettingsGroup("Preferences", PreferencesDescription))
+        using (SettingsGroup(Strings.Preferences, Strings.PreferencesHint))
         {
             using (Row().Gap(24).Wrap())
             {
-                using (LabelledField("Items per page"))
+                using (LabelledField(Strings.ItemsPerPage))
                 {
-                    NumberField(_itemsPerPage, label: "Items per page").Width(130);
+                    NumberField(_itemsPerPage, label: Strings.ItemsPerPage).Width(130);
                 }
 
-                using (LabelledField("Text size"))
+                using (LabelledField(Strings.TextSize))
                 {
-                    NumberField(_textSize, label: "Text size").Width(130);
+                    NumberField(_textSize, label: Strings.TextSize).Width(130);
                 }
             }
 
-            using (LabelledField("Holiday from", HolidayHint))
+            using (LabelledField(Strings.HolidayFrom, Strings.HolidayHint))
             {
-                DateField(_holidayFrom, label: "Holiday from").Width(190);
+                DateField(_holidayFrom, label: Strings.HolidayFrom).Width(190);
+            }
+
+            // Each language named in itself; the app's words follow the one picked, in every window.
+            using (LabelledField(Strings.Language, Strings.LanguageHint))
+            {
+                ReadOnlySpan<LanguageInfo> languages = Strings.Languages;
+                int shown = AppLanguage.Match(Language, languages);
+                using (Segmented(label: Strings.Language).SelfStart())
+                {
+                    for (int i = 0; i < languages.Length; i++)
+                    {
+                        Segment(languages[i].Name, shown == i, PickLanguageCommand(i), id: i);
+                    }
+                }
             }
         }
     }
 
     private void Notifications()
     {
-        using (SettingsGroup("Notifications", "What reaches you while you're working."))
+        using (SettingsGroup(Strings.Notifications, Strings.NotificationsHint))
         {
-            for (int i = 0; i < NotificationNames.Length; i++)
+            for (int i = 0; i < NotificationCount; i++)
             {
                 using (Row(id: i)
                     .FillWidth().PadTop(4).PadBottom(12).Gap(16).ItemsCenter()
@@ -238,26 +239,59 @@ public sealed partial class SettingsPage : GalleryView
                 {
                     using (Column().Grow().Gap(2))
                     {
-                        Text(NotificationNames[i]).Decorative().Body();
-                        Text(NotificationDescriptions[i]).Caption().Muted().Wrap();
+                        Text(NotificationName(i)).Decorative().Body();
+                        Text(NotificationDescription(i)).Caption().Muted().Wrap();
                     }
 
-                    Switch(_notificationsOn[i], ToggleNotificationCommand(i), label: NotificationNames[i]);
+                    Switch(_notificationsOn[i], ToggleNotificationCommand(i), label: NotificationName(i));
                 }
             }
         }
 
-        using (SettingsGroup("Email digest", "A summary of what you missed."))
+        using (SettingsGroup(Strings.EmailDigest, Strings.EmailDigestHint))
         {
-            using (Segmented(label: "Email digest").SelfStart())
+            using (Segmented(label: Strings.EmailDigest).SelfStart())
             {
-                for (int i = 0; i < DigestFrequencies.Length; i++)
+                for (int i = 0; i < DigestFrequencyCount; i++)
                 {
-                    Segment(DigestFrequencies[i], _digestFrequency == i, SetDigestFrequencyCommand(i), id: i);
+                    Segment(DigestFrequency(i), _digestFrequency == i, SetDigestFrequencyCommand(i), id: i);
                 }
             }
         }
     }
+
+    // ---- Words that depend on a value, in the language shown ----
+
+    private static string SectionName(Section section) => section switch
+    {
+        Section.Profile => Strings.Profile,
+        Section.Security => Strings.Security,
+        Section.Preferences => Strings.Preferences,
+        _ => Strings.Notifications,
+    };
+
+    private static string NotificationName(int notification) => notification switch
+    {
+        0 => Strings.Mentions,
+        1 => Strings.DirectMessages,
+        2 => Strings.Comments,
+        _ => Strings.ProductNews,
+    };
+
+    private static string NotificationDescription(int notification) => notification switch
+    {
+        0 => Strings.MentionsHint,
+        1 => Strings.DirectMessagesHint,
+        2 => Strings.CommentsHint,
+        _ => Strings.ProductNewsHint,
+    };
+
+    private static string DigestFrequency(int frequency) => frequency switch
+    {
+        0 => Strings.Never,
+        1 => Strings.Daily,
+        _ => Strings.Weekly,
+    };
 
     // ---- Pieces the sections share ----
 
@@ -295,7 +329,7 @@ public sealed partial class SettingsPage : GalleryView
     private void Avatar()
     {
         const float Size = 40;
-        ReadOnlySpan<char> name = _fullName.Text.Length > 0 ? _fullName.Text : "No name";
+        ReadOnlySpan<char> name = _fullName.Text.Length > 0 ? _fullName.Text : Strings.NoName;
         using (Row().PadX(8).PadTop(4).PadBottom(16).Gap(10).ItemsCenter())
         {
             Avatar(_fullName.Text, _avatarColour.Color, Size).Decorative();
@@ -322,6 +356,9 @@ public sealed partial class SettingsPage : GalleryView
 
     [Command]
     private void SetDigestFrequency(int frequency) => _digestFrequency = frequency;
+
+    [Command]
+    private void PickLanguage(int language) => Language = Strings.Languages[language].Tag;
 
     [Command]
     private void Discard()
@@ -351,7 +388,7 @@ public sealed partial class SettingsPage : GalleryView
         _savedSettings = CurrentSettings();
         _newPassword.SetText("");
         _confirmPassword.SetText("");
-        string confirmation = passwordChanged ? "Settings saved, and your password changed." : "Settings saved.";
+        string confirmation = passwordChanged ? Strings.SettingsSavedAndPassword : Strings.SettingsSaved;
         _toasts.Show(confirmation, NoticeKind.Success, timeout: 3);
     }
 

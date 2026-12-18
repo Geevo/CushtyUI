@@ -901,6 +901,7 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
         for (int round = 0; round < 8; round++)
         {
             root._wake = false;
+            int language = AppLanguage.Version;
             while (root._dialogResults.TryDequeue(out (UiContext Ui, FileDialogResult Result) delivery))
             {
                 if (delivery.Ui.Window is not { IsOpen: false })
@@ -914,7 +915,8 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
                 root._windows[i].PumpOne();
             }
 
-            if (!root.ApplyPending() && !root._wake)
+            // A language changed by a later window's command: the earlier ones render in it too.
+            if (!root.ApplyPending() && !root._wake && language == AppLanguage.Version)
             {
                 break;
             }

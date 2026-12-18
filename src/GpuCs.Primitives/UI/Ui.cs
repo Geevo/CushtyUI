@@ -1059,6 +1059,19 @@ public readonly ref struct UiTextHandler<TMsg> where TMsg : struct
     public readonly void AppendLiteral(string value) => _ui.AppendChars(value);
     public readonly void AppendFormatted(string? value) => _ui.AppendChars(value);
     public readonly void AppendFormatted(ReadOnlySpan<char> value) => _ui.AppendChars(value);
+
+    /// <summary>A phrase of the app's in a sentence of the page's: <c>$"{Strings.Due(date)} · {project}"</c>.</summary>
+    public readonly void AppendFormatted(Phrase value)
+    {
+        int written;
+        while (!value.TryFormat(_ui.FreeChars, out written, _provider))
+        {
+            _ui.GrowChars();
+        }
+
+        _ui.CharCount += written;
+    }
+
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public void AppendFormatted<T>(T value) => AppendFormatted(value, null);
 
