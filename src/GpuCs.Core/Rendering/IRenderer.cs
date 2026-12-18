@@ -8,8 +8,8 @@ namespace GpuCs.Rendering;
 public enum RendererBackend : byte
 {
     /// <summary>
-    /// The one <c>GPUCS_RENDERER</c> names (<c>d3d11</c>, <c>vulkan</c> or <c>sdl</c>), or else the default: D3D11 on
-    /// Windows, with SDL_GPU where that can't start, and SDL_GPU everywhere else.
+    /// The one <c>GPUCS_RENDERER</c> names (<c>d3d11</c>, <c>vulkan</c>, <c>gles</c> or <c>sdl</c>), or else the
+    /// default: D3D11 on Windows and Vulkan on Linux, with OpenGL ES where Vulkan can't start, and SDL_GPU elsewhere.
     /// </summary>
     Auto,
     /// <summary>SDL3 GPU (<c>SDL_GPU</c>) backend (D3D12 / Vulkan / Metal).</summary>
@@ -18,6 +18,11 @@ public enum RendererBackend : byte
     D3D11,
     /// <summary>Vulkan itself, on Linux and Windows (a prototype: <c>GPUCS_RENDERER=vulkan</c>).</summary>
     Vulkan,
+    /// <summary>
+    /// OpenGL ES 3.0 through EGL, on Linux in gpu-cs's own windows: where Vulkan can't start, or
+    /// <c>GPUCS_RENDERER=gles</c>.
+    /// </summary>
+    Gles,
 }
 
 public enum PresentPacing
@@ -40,6 +45,17 @@ public enum FrameStatus
     Skipped,
     SurfaceReconfigured,
     DeviceLost,
+}
+
+/// <summary>What an API finds to draw on, asked before a renderer is made (the renderers' <c>Probe</c>).</summary>
+public enum AdapterKind : byte
+{
+    /// <summary>Nothing: the API isn't here, or has no device that draws.</summary>
+    None,
+    /// <summary>The CPU only: Mesa's lavapipe for Vulkan, llvmpipe or softpipe for OpenGL ES.</summary>
+    Software,
+    /// <summary>A GPU.</summary>
+    Hardware,
 }
 
 /// <summary>What a renderer's device may run on.</summary>

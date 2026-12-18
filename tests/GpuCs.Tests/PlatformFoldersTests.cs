@@ -14,6 +14,7 @@ public partial class PlatformFoldersTests
     [
         ("GpuCs.Platform/Graphics/D3D11", "GpuCs.Graphics.D3D11"),
         ("GpuCs.Platform/Graphics/Vulkan", "GpuCs.Graphics.Vulkan"),
+        ("GpuCs.Platform/Graphics/Gles", "GpuCs.Graphics.Gles"),
         ("GpuCs.Platform/Platform/Wayland", "GpuCs.Platform.Wayland"),
         ("GpuCs.Platform/Platform/X11", "GpuCs.Platform.X11"),
         ("GpuCs.Platform/Graphics/SdlGpu", "GpuCs.Graphics.SdlGpu"),

@@ -202,6 +202,44 @@ internal sealed unsafe class Gpu
     }
 
     /// <summary>
+    /// What Vulkan has to draw on, from the devices' types alone: no device is made.
+    /// </summary>
+    public static AdapterKind Probe()
+    {
+        try
+        {
+            nint instance = Instance;
+            nint* devices = stackalloc nint[MostDevices];
+            uint count = MostDevices;
+            Vk.Check(Vk.EnumeratePhysicalDevices(instance, &count, devices), "vkEnumeratePhysicalDevices");
+            AdapterKind found = AdapterKind.None;
+            PhysicalDeviceProperties properties;
+            for (int i = 0; i < count; i++)
+            {
+                Vk.GetPhysicalDeviceProperties(devices[i], &properties);
+                if (properties.ApiVersion < Vk.Version11 || GraphicsFamily(devices[i]) < 0)
+                {
+                    continue;
+                }
+
+                if (properties.DeviceType != TypeCpu)
+                {
+                    return AdapterKind.Hardware;
+                }
+
+                found = AdapterKind.Software;
+            }
+
+            return found;
+        }
+        catch (Exception error) when (error is InvalidOperationException or DllNotFoundException
+            or EntryPointNotFoundException)
+        {
+            return AdapterKind.None;
+        }
+    }
+
+    /// <summary>
     /// Makes a device on the first GPU the loader lists, which is the one that drives the display: Mesa's
     /// device-select layer puts the compositor's first, and DRI_PRIME's where that is set.
     /// </summary>

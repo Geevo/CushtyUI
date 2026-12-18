@@ -3,6 +3,8 @@
     <OutputType>Exe</OutputType>
     <IsPackable>false</IsPackable>
     <PublishAot>true</PublishAot>
+    <!-- Every shader set stays in the tests' executable: they read each one. -->
+    <GpuCsAllShaders>true</GpuCsAllShaders>
     <!-- The tests press Ctrl+Shift+I in the NativeAOT build too: on as in dotnet run, not waiting to be asked. -->
     <GpuCsDevTools>true</GpuCsDevTools>
     <!-- Its pages are written wrong on purpose, for the checks to find. -->

@@ -37,7 +37,7 @@ export async function mountCanvas(canvas, exports) {
     const rect = canvas.getBoundingClientRect();
     const ok = await runtime.init(Math.round(rect.width * dpr), Math.round(rect.height * dpr));
     if (!ok) {
-        throw new Error("WebGPU is unavailable in this browser.");
+        throw new Error("Neither WebGPU nor WebGL 2 is available in this browser.");
     }
 
     frameCallback = (ts) => exports.OnFrame(ts / 1000.0);
@@ -187,7 +187,7 @@ export async function mountCanvas(canvas, exports) {
 
 export function nowSeconds() { return performance.now() / 1000.0; }
 export function requestAnimationFrame() { if (frameCallback) { window.requestAnimationFrame(frameCallback); } }
-export function isWebGpuReady() { return runtime?.device != null; }
+export function isWebGpuReady() { return runtime?.ready ?? false; }
 export function getAdapterName() { return runtime?.adapterName ?? "Unavailable"; }
 export function getSurfaceFormat() { return runtime?.format ?? "bgra8unorm"; }
 export function resizeSurface(w, h) { runtime?.resizeSurface(w, h); }

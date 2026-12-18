@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- What gpu-cs asks of the system and the GPU: a folder each for the renderers (Graphics/D3D11, Vulkan and SdlGpu),
-       the window and input (Platform/Sdl3) and the fonts (Text/FreeType). It knows Core only, never the UI built on it,
-       and no folder names another's namespace (PlatformFoldersTests). -->
+  <!-- What gpu-cs asks of the system and the GPU: a folder each for the renderers (Graphics/D3D11, Vulkan, Gles and
+       SdlGpu), the window and input (Platform/Sdl3) and the fonts (Text/FreeType). It knows Core only, never the UI
+       built on it, and no folder names another's namespace (PlatformFoldersTests). -->
   <PropertyGroup>
     <RootNamespace>GpuCs</RootNamespace>
   </PropertyGroup>
@@ -20,5 +20,9 @@
     <EmbeddedResource Include="Graphics\SdlGpu\Shaders\Compiled\*.dxil;Graphics\SdlGpu\Shaders\Compiled\*.spv"
                       LogicalName="Shaders/%(Filename)%(Extension)" />
     <EmbeddedResource Include="Graphics\SdlGpu\Shaders\Compiled\*.msl" LogicalName="Shaders/%(Filename)%(Extension)" />
+    <!-- OpenGL ES's, which Gles/Shaders/translate.py makes from the same HLSL. -->
+    <EmbeddedResource Include="Graphics\Gles\Shaders\*.glsl" LogicalName="Shaders/%(Filename)%(Extension)" />
+    <!-- Which of them a trimmed executable leaves out, by the switches build/GpuCs.App.targets sets. -->
+    <EmbeddedResource Include="ILLink.Substitutions.xml" LogicalName="ILLink.Substitutions.xml" />
   </ItemGroup>
 </Project>
