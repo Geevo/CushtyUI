@@ -42,6 +42,7 @@ public sealed partial class FieldsPage : GalleryView
     private readonly NumberState _quantity = new(3, 1, 99);
     private readonly NumberState _price = new(12.5, 0, 1000, 0.5, decimals: 2);
     private readonly DateState _date = MakeDate();
+    private readonly DateState _leaving = MakeDate(optional: true);
     private readonly ColorState _colour = new(ColorF.FromRgb(0x18B6F5));
     private readonly SelectState _plan = new(1);
     private readonly ComboState _city = new();
@@ -85,12 +86,14 @@ public sealed partial class FieldsPage : GalleryView
         }
     }
 
-    private static DateState MakeDate()
+    // An optional date starts with none: a departure not yet known.
+    private static DateState MakeDate(bool optional = false)
     {
         var today = new DateOnly(2026, 11, 15);
         var culture = (CultureInfo)CultureInfo.InvariantCulture.Clone();
         culture.DateTimeFormat.FirstDayOfWeek = DayOfWeek.Monday;
-        return new DateState(today.AddDays(12), today, today.AddYears(1), culture) { Today = today };
+        DateOnly? first = optional ? null : today.AddDays(12);
+        return new DateState(first, today, today.AddYears(1), culture) { Today = today };
     }
 
     private static ChipState MakeLabels()
@@ -211,6 +214,7 @@ public sealed partial class FieldsPage : GalleryView
                 int nights = _date.Value.DayNumber - (_date.Today ?? _date.Value).DayNumber;
                 Text(_date.Culture, $"{_date.Value:dddd d MMMM}, in {nights} days.")
                     .Small().Muted();
+                DateField(_leaving, label: "Departure, if known").Width(200);
             }
 
             using (Card(2, "Colour", "Drag in the square, or type a hex value."))

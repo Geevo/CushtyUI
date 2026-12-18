@@ -6,7 +6,9 @@ namespace GpuCs.UI;
 /// <summary>
 /// App-owned state of a <c>DateField</c>: keep one instance per field and pass it on every render. The field opens and
 /// closes the calendar itself, moves through it, and writes <see cref="Value"/> when a day is picked (or Up and Down
-/// move it on the closed field), then delivers the field's message.
+/// move it on the closed field), then delivers the field's message. A date that may be left out (a due date) is
+/// <c>new DateState(null)</c>, <see cref="Optional"/>: it shows <see cref="Placeholder"/> while it has none, a button
+/// that clears it while it has one, and <see cref="Date"/> is null while it has none.
 /// </summary>
 public sealed class DateState : ControlState, IValueSource
 {
@@ -14,14 +16,16 @@ public sealed class DateState : ControlState, IValueSource
     internal const int FieldPart = -1;
     internal const int PreviousPart = -2;
     internal const int NextPart = -3;
+    internal const int ClearPart = -4;
 
     private DateOnly _value;
+    private bool _empty;
 
-    /// <param name="value">The starting date.</param>
+    /// <param name="value">The starting date, or null for none: a field that may be left empty.</param>
     /// <param name="min">The earliest date that can be picked (default: none).</param>
     /// <param name="max">The latest (default: none).</param>
     /// <param name="culture">Month and day names, and the first day of the week (default: the current culture).</param>
-    public DateState(DateOnly value, DateOnly? min = null, DateOnly? max = null, CultureInfo? culture = null)
+    public DateState(DateOnly? value, DateOnly? min = null, DateOnly? max = null, CultureInfo? culture = null)
     {
         if (max < min)
         {
@@ -53,7 +57,9 @@ public sealed class DateState : ControlState, IValueSource
             DayFullNames[i] = format.GetDayName(day);
         }
 
-        _value = Clamp(value);
+        _value = Clamp(value ?? DateOnly.FromDateTime(DateTime.Now));
+        _empty = value is null;
+        Optional = value is null;
         Shown = FirstOfMonth(_value);
         Focus = _value;
     }
@@ -64,12 +70,53 @@ public sealed class DateState : ControlState, IValueSource
     public DateOnly Min { get; }
     public DateOnly Max { get; }
 
-    /// <summary>The date, within [Min, Max].</summary>
+    /// <summary>
+    /// The date, within [Min, Max]. While an <see cref="Optional"/> field has none, the day its calendar opens on
+    /// (<see cref="Today"/>); <see cref="Date"/> says whether it has one.
+    /// </summary>
     public DateOnly Value
     {
-        get => _value;
-        set => _value = Clamp(value);
+        get => _empty ? Clamp(TodayOrNow) : _value;
+        set
+        {
+            _value = Clamp(value);
+            _empty = false;
+        }
     }
+
+    /// <summary>
+    /// The date, or null while an <see cref="Optional"/> field has none. Setting null empties it, as its clear button
+    /// and Delete do.
+    /// </summary>
+    public DateOnly? Date
+    {
+        get => _empty ? null : _value;
+        set
+        {
+            if (value is { } day)
+            {
+                Value = day;
+                return;
+            }
+
+            if (!Optional)
+            {
+                throw new InvalidOperationException(
+                    "Only an optional date can be empty: new DateState(null), or { Optional = true }.");
+            }
+
+            _empty = true;
+        }
+    }
+
+    /// <summary>
+    /// The field may be left without a date: it shows <see cref="Placeholder"/> while it has none and a button that
+    /// clears it while it has one, and Delete or Backspace on it clears it too. True when made with no date.
+    /// </summary>
+    public bool Optional { get; init; }
+
+    /// <summary>What an <see cref="Optional"/> field shows while it has no date.</summary>
+    public string Placeholder { get; set; } = "No date";
 
     /// <summary>
     /// How the field shows the date (a <see cref="DateOnly"/> format string, in <see cref="Culture"/>).
@@ -249,18 +296,22 @@ public sealed class DateState : ControlState, IValueSource
     {
         day = Clamp(day);
         IsOpen = false;
-        if (day == _value)
+        if (day == _value && !_empty)
         {
             return false;
         }
 
-        _value = day;
+        Value = day;
         return true;
     }
 
     // Writes the field's text into dest.
-    /// <summary>Formats <see cref="Value"/> into <paramref name="dest"/> using <see cref="Format"/>.</summary>
-    public int FormatValue(Span<char> dest) => _value.TryFormat(dest, out int length, Format, Culture) ? length : 0;
+    /// <summary>
+    /// Formats <see cref="Value"/> into <paramref name="dest"/> using <see cref="Format"/>; nothing while the field has
+    /// no date.
+    /// </summary>
+    public int FormatValue(Span<char> dest) =>
+        !_empty && _value.TryFormat(dest, out int length, Format, Culture) ? length : 0;
 
     double IValueSource.Value => double.NaN;
 
@@ -333,20 +384,39 @@ public sealed class DateState : ControlState, IValueSource
             return true;
         }
 
+        if (plain && key is Keys.Delete or Keys.Backspace && Optional)
+        {
+            Clear();
+            return true;
+        }
+
         if (!plain || !upOrDown)
         {
             return false;
         }
 
-        DateOnly before = _value;
-        Value = AddDays(before, key == Keys.Up ? 1 : -1);
-        if (_value != before)
+        // An empty field starts from today; one with a date moves a day.
+        DateOnly? before = Date;
+        Value = before is { } day ? AddDays(day, key == Keys.Up ? 1 : -1) : TodayOrNow;
+        if (Date != before)
         {
             Redraw();
             Send();
         }
 
         return true;
+    }
+
+    private void Clear()
+    {
+        if (_empty)
+        {
+            return;
+        }
+
+        _empty = true;
+        Redraw();
+        Send();
     }
 
     private bool DayKey(int key, DateOnly day, bool shift)
@@ -413,6 +483,9 @@ public sealed class DateState : ControlState, IValueSource
             case PreviousPart or NextPart:
                 TurnMonth(part == NextPart ? 1 : -1);
                 break;
+            case ClearPart:
+                Clear();
+                break;
             default:
                 PickDay(DateOnly.FromDayNumber(part));
                 break;
@@ -438,8 +511,8 @@ public sealed class DateState : ControlState, IValueSource
 
     private void Open(bool byKey)
     {
-        Focus = _value;
-        Shown = FirstOfMonth(_value);
+        Focus = Value;
+        Shown = FirstOfMonth(Focus);
         IsOpen = true;
         _openedByKey = byKey;
         Redraw();

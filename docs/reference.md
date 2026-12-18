@@ -96,6 +96,9 @@ the state changes, so none re-runs `Render`.
   `SearchField(_search, "Search mail")` is a text field with a search icon in one box that takes its layout,
   `OnChange` and `OnKey` (`.Width(240).OnChange(FilterCommand).OnKey(Keys.Down, NextCommand)`); Escape clears what
   it holds, and with nothing to clear leaves it, unless the page binds Escape.
+  A date that may be left out (a due date) is `_due = new DateState(null)`: the field shows "No date"
+  (`Placeholder`) while it has none and a × that clears it while it has one (Delete on it too), and `_due.Date` is
+  null while empty; `new DateState(day) { Optional = true }` starts with one.
 - **People and sidebars.** `Avatar("Ada Lovelace", color, size: 36)` is a person's initials in a circle of their
   colour, readable at 4.5:1 whatever the colour, `AvatarLook.Soft` a pale tint for lists; it is an image named for
   the person, so beside the name written out make it `.Decorative()`. A sidebar is `Tabs(TabLook.Sidebar)` with a
