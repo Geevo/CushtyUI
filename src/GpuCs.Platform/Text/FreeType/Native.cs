@@ -4,75 +4,8 @@ using System.Runtime.InteropServices;
 
 namespace GpuCs.Text.FreeType;
 
-// Hand-written bindings for the small FreeType and HarfBuzz surface we use. All signatures are
-// blittable (no marshalling stubs), so they are NativeAOT-safe. FT_Long/FT_Pos are C `long`
-// (CLong): 64-bit on Linux/macOS, 32-bit on Windows. Struct layouts follow freetype.h 2.13.
-
-[StructLayout(LayoutKind.Sequential)]
-internal unsafe struct FT_FaceRec
-{
-    public CLong NumFaces, FaceIndex, FaceFlags, StyleFlags, NumGlyphs;
-    public nint FamilyName, StyleName;
-    public int NumFixedSizes;
-    public nint AvailableSizes;
-    public int NumCharmaps;
-    public nint Charmaps;
-    public nint GenericData, GenericFinalizer;
-    public CLong BBoxXMin, BBoxYMin, BBoxXMax, BBoxYMax;
-    public ushort UnitsPerEm;
-    public short Ascender, Descender, Height, MaxAdvanceWidth, MaxAdvanceHeight, UnderlinePosition, UnderlineThickness;
-    public FT_GlyphSlotRec* Glyph;
-}
-
-[StructLayout(LayoutKind.Sequential)]
-internal struct FT_GlyphSlotRec
-{
-    public nint Library, Face, Next;
-    public uint GlyphIndex;
-    public nint GenericData, GenericFinalizer;
-    public CLong MetricsWidth, MetricsHeight;
-    public CLong HoriBearingX, HoriBearingY, HoriAdvance;
-    public CLong VertBearingX, VertBearingY, VertAdvance;
-    public CLong LinearHoriAdvance, LinearVertAdvance;
-    public CLong AdvanceX, AdvanceY;
-    public int Format;
-    public FT_Bitmap Bitmap;
-    public int BitmapLeft;
-    public int BitmapTop;
-}
-
-[StructLayout(LayoutKind.Sequential)]
-internal unsafe struct FT_Bitmap
-{
-    public uint Rows;
-    public uint Width;
-    public int Pitch;
-    public byte* Buffer;
-    public ushort NumGrays;
-    public byte PixelMode;
-    public byte PaletteMode;
-    public nint Palette;
-}
-
-/// <summary>One bitmap strike of a fixed-size (bitmap) face: <c>FT_Bitmap_Size</c>.</summary>
-[StructLayout(LayoutKind.Sequential)]
-internal struct FT_Bitmap_Size
-{
-    public short Height, Width;
-    public CLong Size, XPpem, YPpem; // 26.6
-}
-
-[StructLayout(LayoutKind.Sequential)]
-internal struct FT_Vector
-{
-    public CLong X, Y;
-}
-
-// A 2x2 transform in 16.16 fixed point, applied to a glyph's outline as it loads.
-internal struct FT_Matrix
-{
-    public CLong XX, XY, YX, YY;
-}
+// Hand-written bindings for the small HarfBuzz and fontconfig surface we use. All signatures are
+// blittable (no marshalling stubs), so they are NativeAOT-safe.
 
 [StructLayout(LayoutKind.Sequential)]
 internal struct HarfBuzzGlyphInfo
@@ -96,28 +29,6 @@ internal struct HarfBuzzGlyphPosition
     public int XAdvance, YAdvance, XOffset, YOffset, Var;
 }
 
-// A variable font's axes (FT_MM_Var and FT_Var_Axis).
-[StructLayout(LayoutKind.Sequential)]
-internal unsafe struct FT_MM_Var
-{
-    public uint NumAxis;
-    public uint NumDesigns;
-    public uint NumNamedStyles;
-    public FT_Var_Axis* Axis;
-    public void* NamedStyle;
-}
-
-[StructLayout(LayoutKind.Sequential)]
-internal unsafe struct FT_Var_Axis
-{
-    public byte* Name;
-    public CLong Minimum;
-    public CLong Default;
-    public CLong Maximum;
-    public CULong Tag;
-    public uint NameId;
-}
-
 // hb_variation_t: an axis by its tag and where on it.
 [StructLayout(LayoutKind.Sequential)]
 internal struct HarfBuzzVariation
@@ -131,63 +42,6 @@ internal struct HarfBuzzFontExtents
 {
     public int Ascender, Descender, LineGap;
     public int R9, R8, R7, R6, R5, R4, R3, R2, R1;
-}
-
-internal static unsafe partial class FT
-{
-    private const string Lib = "freetype";
-    public const int LoadRender = 0x4;
-    public const int LoadTargetLight = 1 << 16;
-    public const byte PixelModeGray = 2;
-    public const byte PixelModeBgra = 7;
-    public const int LoadColor = 1 << 20;
-    public const long FaceFlagScalable = 1 << 0;
-    public const long FaceFlagFixedSizes = 1 << 1;
-    public const long FaceFlagColor = 1 << 14;
-
-    static FT()
-    {
-        NativeResolver.Ensure();
-    }
-
-    [MethodImpl(MethodImplOptions.NoInlining)]
-    public static void EnsureResolver()
-    {
-    }
-
-    [LibraryImport(Lib)]
-    public static partial int FT_Init_FreeType(nint* library);
-
-    [LibraryImport(Lib)]
-    public static partial int FT_Done_FreeType(nint library);
-
-    [LibraryImport(Lib)]
-    public static partial int FT_New_Memory_Face(nint library, byte* data, CLong size, CLong index, FT_FaceRec** face);
-
-    [LibraryImport(Lib)]
-    public static partial int FT_Done_Face(FT_FaceRec* face);
-
-    [LibraryImport(Lib)]
-    public static partial int FT_Get_MM_Var(FT_FaceRec* face, FT_MM_Var** master);
-
-    [LibraryImport(Lib)]
-    public static partial int FT_Done_MM_Var(nint library, FT_MM_Var* master);
-
-    [LibraryImport(Lib)]
-    public static partial int FT_Set_Var_Design_Coordinates(FT_FaceRec* face, uint count, CLong* coordinates);
-
-    [LibraryImport(Lib)]
-    public static partial int FT_Set_Char_Size(
-        FT_FaceRec* face, CLong width, CLong height, uint horizontalResolution, uint verticalResolution);
-
-    [LibraryImport(Lib)]
-    public static partial void FT_Set_Transform(FT_FaceRec* face, FT_Matrix* matrix, FT_Vector* delta);
-
-    [LibraryImport(Lib)]
-    public static partial int FT_Load_Glyph(FT_FaceRec* face, uint glyphIndex, int loadFlags);
-
-    [LibraryImport(Lib)]
-    public static partial int FT_Select_Size(FT_FaceRec* face, int strikeIndex);
 }
 
 internal static unsafe partial class HB
@@ -281,6 +135,16 @@ internal static unsafe partial class HB
 
     [LibraryImport(Lib)]
     public static partial byte* hb_blob_get_data(nint blob, uint* length);
+
+    // Whether a face has colour glyphs: COLR v1 paint, v0 layers, or PNG strikes (CBDT, sbix).
+    [LibraryImport(Lib)]
+    public static partial int hb_ot_color_has_paint(nint face);
+
+    [LibraryImport(Lib)]
+    public static partial int hb_ot_color_has_layers(nint face);
+
+    [LibraryImport(Lib)]
+    public static partial int hb_ot_color_has_png(nint face);
 
     public const int DirectionLtr = 4;
     public const int DirectionRtl = 5;

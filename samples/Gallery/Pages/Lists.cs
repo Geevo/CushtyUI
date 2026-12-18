@@ -233,7 +233,7 @@ public sealed partial class ListsPage : GalleryView
                     Folder("Desktop", Doc("DesktopHost.cs"), Doc("Window.cs")),
                     Folder("Gpu", Doc("Device.cs"), Doc("Pipelines.cs"), Doc("Shaders.wgsl")),
                     Folder("Text",
-                        Folder("FreeType", Doc("FreeTypeRasterizer.cs"), Doc("ColrPainter.cs")),
+                        Folder("FreeType", Doc("FontRasterizer.cs"), Doc("ColrPainter.cs")),
                         Doc("GlyphCache.cs"),
                         Doc("Shaper.cs")),
                     Folder("UI",

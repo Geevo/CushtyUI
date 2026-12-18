@@ -39,7 +39,7 @@ public class HugeGlyphTests
     private static (int Left, int Width, int Height, int Top, float Ascent) Outline(FontLibrary fonts)
     {
         using HarfBuzzShaper shaper = fonts.CreateShaper();
-        using FreeTypeRasterizer rasterizer = fonts.CreateRasterizer();
+        using FontRasterizer rasterizer = fonts.CreateRasterizer();
         var glyphs = new ShapedGlyph[4];
         shaper.Shape("I", FontId.Regular, Size, ref glyphs);
         rasterizer.TryRasterize(FontId.Regular, GlyphIds.Glyph(glyphs[0].Glyph), Size, 0, out GlyphImage image);

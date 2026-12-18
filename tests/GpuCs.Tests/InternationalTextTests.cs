@@ -30,7 +30,7 @@ public class InternationalTextTests
 
     private static string Join(int[] values) => string.Join(",", values);
 
-    private static int RasterWidth(FreeTypeRasterizer raster, FontId font, uint glyph) =>
+    private static int RasterWidth(FontRasterizer raster, FontId font, uint glyph) =>
         raster.TryRasterize(font, glyph, 16, 0, out GlyphImage image) ? image.Width : -1;
 
     [Test]
@@ -39,7 +39,7 @@ public class InternationalTextTests
         using FontLibrary fonts = Headless.SystemFonts();
         Headless.SkipUnlessDrawn(fonts, "日本 ✓", "CJK and symbol font");
         using HarfBuzzShaper shaper = fonts.CreateShaper();
-        using FreeTypeRasterizer raster = fonts.CreateRasterizer();
+        using FontRasterizer raster = fonts.CreateRasterizer();
 
         var glyphs = new ShapedGlyph[16];
         int count = shaper.Shape("Hi 日本 ✓", FontId.Regular, 16, ref glyphs);
@@ -326,7 +326,7 @@ public class InternationalTextTests
     // right half blue) and a 64 ppem strike (green). Pixels are premultiplied BGRA.
     private static readonly string CbdtFont = Path.Combine(AppContext.BaseDirectory, "Fonts", "CbdtTest.ttf");
 
-    private static (int W, int H, byte[] Pixels) Raster(FreeTypeRasterizer raster, FontId font, uint glyph, float size)
+    private static (int W, int H, byte[] Pixels) Raster(FontRasterizer raster, FontId font, uint glyph, float size)
     {
         if (!raster.TryRasterize(font, glyph, size, 0, out GlyphImage image) || !image.Color)
         {
@@ -348,7 +348,7 @@ public class InternationalTextTests
         fonts.DiscoverFallbacks = false;
         await Assert.That(fonts.AddFallback(CbdtFont, emoji: true)).IsTrue();
         using HarfBuzzShaper shaper = fonts.CreateShaper();
-        using FreeTypeRasterizer raster = fonts.CreateRasterizer();
+        using FontRasterizer raster = fonts.CreateRasterizer();
 
         var glyphs = new ShapedGlyph[8];
         int count = shaper.Shape("a😀", FontId.Regular, 16, ref glyphs);
@@ -403,7 +403,7 @@ public class InternationalTextTests
         fonts.DiscoverFallbacks = false;
         fonts.AddFallback(CbdtFont, emoji: true);
         using HarfBuzzShaper shaper = fonts.CreateShaper();
-        using FreeTypeRasterizer raster = fonts.CreateRasterizer();
+        using FontRasterizer raster = fonts.CreateRasterizer();
         var glyphs = new ShapedGlyph[8];
         shaper.Shape("😀", FontId.Regular, 20, ref glyphs);
         var cache = new GlyphCache(raster);
@@ -474,7 +474,7 @@ public class InternationalTextTests
     {
         using FontLibrary fonts = Headless.SystemFonts();
         using HarfBuzzShaper shaper = fonts.CreateShaper();
-        using FreeTypeRasterizer raster = fonts.CreateRasterizer();
+        using FontRasterizer raster = fonts.CreateRasterizer();
         var glyphs = new ShapedGlyph[16];
         int count = shaper.Shape("👨‍👩‍👧‍👦", FontId.Regular, 16, ref glyphs); // man ZWJ woman ZWJ girl ZWJ boy
         if (GlyphIds.Font(glyphs[0].Glyph, FontId.Regular) == FontId.Regular)
@@ -505,7 +505,7 @@ public class InternationalTextTests
 
         using FontLibrary fonts = Headless.SystemFonts();
         using HarfBuzzShaper shaper = fonts.CreateShaper();
-        using FreeTypeRasterizer raster = fonts.CreateRasterizer();
+        using FontRasterizer raster = fonts.CreateRasterizer();
         var glyphs = new ShapedGlyph[16];
         int count = shaper.Shape("\U0001F600", FontId.Regular, 32, ref glyphs); // grinning face
         FontId font = GlyphIds.Font(glyphs[0].Glyph, FontId.Regular);
@@ -528,7 +528,7 @@ public class InternationalTextTests
     }
 
     private static (bool Ok, bool Color, int Width, int Height, int Top, int Opaque, int Yellow, bool Premultiplied)
-        Inspect(FreeTypeRasterizer raster, FontId font, uint glyph)
+        Inspect(FontRasterizer raster, FontId font, uint glyph)
     {
         if (!raster.TryRasterize(font, glyph, 32, 0, out GlyphImage image) || !image.Color)
         {

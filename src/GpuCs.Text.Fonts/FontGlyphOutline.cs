@@ -67,6 +67,12 @@ public sealed class FontGlyphOutline
     /// <summary>The height of the outline's bounding box.</summary>
     public long Height { get; internal set; }
 
+    /// <summary>
+    /// Whether the glyph says its contours overlap, as FreeType's FT_OUTLINE_OVERLAP: a simple glyph's first point
+    /// flag or a composite's first component flag, so a renderer draws it without filling the overlap twice.
+    /// </summary>
+    public bool Overlap { get; internal set; }
+
     /// <summary>Empties the outline, keeping its arrays.</summary>
     internal void Clear()
     {
@@ -79,6 +85,7 @@ public sealed class FontGlyphOutline
         BearingY = 0;
         Width = 0;
         Height = 0;
+        Overlap = false;
     }
 
     internal Span<long> WritableX => _x;

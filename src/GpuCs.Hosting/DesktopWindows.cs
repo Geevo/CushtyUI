@@ -18,7 +18,7 @@ internal sealed class DesktopWindow
     public required UiContext Ui;
     public required RenderLoop Render;
     public required NativeSurface Surface;
-    public FreeTypeRasterizer? Rasterizer;
+    public FontRasterizer? Rasterizer;
     /// <summary>Events for it arrived in this batch (it publishes even if it sent nothing).</summary>
     public bool HadEvents;
     /// <summary>Whether it was maximized when the app last heard (a change sends WindowStateChanged).</summary>
@@ -31,7 +31,7 @@ internal sealed class DesktopWindow
 /// <summary>
 /// The desktop host's windows. Opening and closing happen between batches (<see cref="ApplyPending"/>), so the
 /// list never changes while the loop walks it. Each window has its own render thread and GPU device; fonts and
-/// the shaper are shared on the app thread, each render thread rasterizes with its own FreeType instance.
+/// the shaper are shared on the app thread, each render thread rasterizes with its own font faces.
 /// </summary>
 internal sealed class DesktopWindows(
     DesktopOptions options,
@@ -223,7 +223,7 @@ internal sealed class DesktopWindows(
 
         handle.Ui = ui;
 
-        FreeTypeRasterizer? rasterizer = _fonts?.CreateRasterizer(); // render-thread only
+        FontRasterizer? rasterizer = _fonts?.CreateRasterizer(); // render-thread only
         NativeSurface surface = window.GetNativeSurface();
         DesktopOptions renderOptions = handle.IsMain ? _options : _options with
         {

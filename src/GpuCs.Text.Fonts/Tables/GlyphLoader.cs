@@ -52,6 +52,7 @@ internal static class GlyphLoader
     private const byte Repeat = 0x08;
     private const byte XSameOrPositive = 0x10;
     private const byte YSameOrPositive = 0x20;
+    private const byte OverlapSimple = 0x40;
 
     // A component's flags.
     private const ushort ArgumentsAreWords = 0x0001;
@@ -61,6 +62,7 @@ internal static class GlyphLoader
     private const ushort HasXYScale = 0x0040;
     private const ushort HasTwoByTwo = 0x0080;
     private const ushort UseMyMetrics = 0x0200;
+    private const ushort OverlapCompound = 0x0400;
     private const ushort ScaledComponentOffset = 0x0800;
 
     /// <summary>Loads a glyph's outline and metrics into the load's outline, as FreeType's TT_Load_Glyph.</summary>
@@ -278,6 +280,12 @@ internal static class GlyphLoader
             return error;
         }
 
+        // FreeType keeps the overlap flag of a simple glyph's first point, a component's too.
+        if (points > 0 && (tags[0] & OverlapSimple) != 0)
+        {
+            outline.Overlap = true;
+        }
+
         for (int i = 0; i < tags.Length; i++)
         {
             tags[i] &= OnCurve;
@@ -440,6 +448,12 @@ internal static class GlyphLoader
             components++;
         }
         while ((flags & MoreComponents) != 0);
+
+        // And a composite's, from its first component's flags.
+        if ((BigEndian.UInt16(file, (int)cursor) & OverlapCompound) != 0)
+        {
+            outline.Overlap = true;
+        }
 
         // FreeType varies the components' offsets as points, the first 65535 of them, as its count is 16-bit.
         int varied = 0;

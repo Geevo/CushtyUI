@@ -1,12 +1,13 @@
 using System.Globalization;
 using System.Runtime.InteropServices;
+using GpuCs.Text.Fonts;
 using GpuCs.Text.Unicode;
 
 namespace GpuCs.Text.FreeType;
 
 /// <summary>
 /// The set of fonts an app can use, memory-mapped once and shared read-only by the application-thread
-/// shaper and the render-thread rasterizer (each keeps its own FreeType/HarfBuzz objects, so neither
+/// shaper and the render-thread rasterizer (each keeps its own HarfBuzz objects or faces, so neither
 /// needs locks). Fonts are only ever appended: the shaper may add a fallback font while the render
 /// thread draws, and a glyph never reaches the render thread before the font it names is published.
 /// </summary>
@@ -29,42 +30,36 @@ public sealed unsafe class FontLibrary : IDisposable
         }
     }
 
-    // Sets a FreeType face of a variable font to its weight, the other axes at their defaults; the weight is held
-    // within the axis's range. A face with no weight axis is left as it is.
-    internal static void Vary(nint freeType, FT_FaceRec* face, float weight)
+    // Sets a face of a variable font to its weight, the other axes at their defaults; the weight is held within the
+    // axis's range. A face with no weight axis is left as it is.
+    internal static void Vary(FontFace face, float weight)
     {
-        FT_MM_Var* master;
-        if (weight <= 0 || FT.FT_Get_MM_Var(face, &master) != 0)
+        if (weight <= 0 || face.GetVariations(out _) is not { } variations)
         {
             return;
         }
 
-        int count = (int)Math.Min(master->NumAxis, 16);
-        Span<CLong> coordinates = stackalloc CLong[count];
+        int count = Math.Min(variations.Axes.Count, 16);
+        Span<long> coordinates = stackalloc long[count];
         bool found = false;
         for (int axis = 0; axis < count; axis++)
         {
-            FT_Var_Axis info = master->Axis[axis];
-            nint value = info.Default.Value;
-            if ((uint)info.Tag.Value == WeightAxis)
+            FontVariationAxis info = variations.Axes[axis];
+            long value = info.Default;
+            if (info.Tag == WeightAxis)
             {
-                var fixedWeight = (nint)MathF.Round(weight * 65536);
-                value = Math.Clamp(fixedWeight, info.Minimum.Value, info.Maximum.Value);
+                long fixedWeight = (long)MathF.Round(weight * 65536);
+                value = Math.Clamp(fixedWeight, info.Minimum, info.Maximum);
                 found = true;
             }
 
-            coordinates[axis] = new CLong(value);
+            coordinates[axis] = value;
         }
 
         if (found)
         {
-            fixed (CLong* values = coordinates)
-            {
-                FT.FT_Set_Var_Design_Coordinates(face, (uint)count, values);
-            }
+            face.SetDesignCoordinates(coordinates);
         }
-
-        FT.FT_Done_MM_Var(freeType, master);
     }
 
     private FontData[] _fonts = new FontData[8];
@@ -124,8 +119,7 @@ public sealed unsafe class FontLibrary : IDisposable
 
     /// <summary>
     /// Whether colour bitmap glyphs (CBDT/CBLC as in Noto Color Emoji on many distributions, sbix as in Apple
-    /// Color Emoji) are drawn in colour. They need only FreeType (built with libpng); <c>GPUCS_COLOR_EMOJI=0</c>
-    /// turns them off along with COLR painting.
+    /// Color Emoji) are drawn in colour; <c>GPUCS_COLOR_EMOJI=0</c> turns them off along with COLR painting.
     /// </summary>
     public static bool ColorBitmapsSupported { get; } = Environment.GetEnvironmentVariable("GPUCS_COLOR_EMOJI") != "0";
 
@@ -298,10 +292,10 @@ public sealed unsafe class FontLibrary : IDisposable
         : app is { Length: > 0 } && File.Exists(app) ? app : null;
 
     /// <summary>
-    /// Whether colour glyphs (COLR emoji) are painted in colour: needs cairo and HarfBuzz 7.0+, and is off
-    /// with <c>GPUCS_COLOR_EMOJI=0</c>. Otherwise emoji come from a monochrome emoji font.
+    /// Whether colour glyphs (COLR emoji) are painted in colour; <c>GPUCS_COLOR_EMOJI=0</c> turns them off, and emoji
+    /// then come from a monochrome emoji font.
     /// </summary>
-    public static bool ColorGlyphsSupported => ColorGlyphPainter.Supported;
+    public static bool ColorGlyphsSupported { get; } = Environment.GetEnvironmentVariable("GPUCS_COLOR_EMOJI") != "0";
 
     /// <summary>Whether <see cref="TryDiscover"/> may look for system fonts. Off for libraries built by hand.</summary>
     public bool DiscoverFallbacks { get; set; }
@@ -396,7 +390,7 @@ public sealed unsafe class FontLibrary : IDisposable
             else if (!_candidatesAdded)
             {
                 _candidatesAdded = true;
-                if (ColorGlyphPainter.Supported)
+                if (ColorGlyphsSupported)
                 {
                     foreach (string path in ColorEmojiCandidates)
                     {
@@ -460,14 +454,14 @@ public sealed unsafe class FontLibrary : IDisposable
         _ => false,
     };
 
-    // Emoji are asked for in colour (color=true) when the match can be drawn in colour: COLR paint when
-    // cairo is present, or colour bitmaps (CBDT, sbix), which need only FreeType. Otherwise without colour
-    // (color=false), so glyphs are drawn as coverage: COLR-only fonts without cairo have no outlines to
-    // draw. Noto Color Emoji (COLRv1 on Fedora, CBDT on Debian/Ubuntu) and Noto Emoji are the usual matches.
+    // Emoji are asked for in colour (color=true) when the match can be drawn in colour: COLR paint or colour
+    // bitmaps (CBDT, sbix). Otherwise, with colour turned off, without (color=false), so glyphs are drawn as
+    // coverage: COLR-only fonts have no outlines to draw. Noto Color Emoji (COLRv1 on Fedora, CBDT on
+    // Debian/Ubuntu) and Noto Emoji are the usual matches.
     private void FontConfigLookup(FontConfig config, uint codepoint)
     {
         bool emoji = IsEmoji(codepoint);
-        if (emoji && (ColorGlyphPainter.Supported || ColorBitmapsSupported)
+        if (emoji && (ColorGlyphsSupported || ColorBitmapsSupported)
             && config.Match(codepoint, emoji, color: true, out string? path, out int faceIndex)
             && HasDrawableColor(path!, faceIndex))
         {
@@ -502,8 +496,8 @@ public sealed unsafe class FontLibrary : IDisposable
         byte[] name = NullTerminated(path);
         nint blob = FromFile(name);
         nint face = HB.hb_face_create(blob, (uint)faceIndex);
-        bool color = (ColorGlyphPainter.Supported && ColorGlyphPainter.FaceHasColor(face))
-            || (ColorBitmapsSupported && HBColor.hb_ot_color_has_png(face) != 0);
+        bool painted = HB.hb_ot_color_has_paint(face) != 0 || HB.hb_ot_color_has_layers(face) != 0;
+        bool color = (ColorGlyphsSupported && painted) || (ColorBitmapsSupported && HB.hb_ot_color_has_png(face) != 0);
         HB.hb_face_destroy(face);
         HB.hb_blob_destroy(blob);
         return color;
@@ -585,7 +579,7 @@ public sealed unsafe class FontLibrary : IDisposable
         "/System/Library/Fonts/Menlo.ttc",
     ];
 
-    // COLR emoji fonts, used where fontconfig is not available and cairo is (unverified paths).
+    // COLR emoji fonts, used where fontconfig is not available (unverified paths).
     private static readonly string[] ColorEmojiCandidates =
     [
         @"C:\Windows\Fonts\seguiemj.ttf",
@@ -619,7 +613,7 @@ public sealed unsafe class FontLibrary : IDisposable
     public HarfBuzzShaper CreateShaper() => new(this);
 
     /// <summary>Creates a rasterizer for one thread (the render thread).</summary>
-    public FreeTypeRasterizer CreateRasterizer() => new(this);
+    public FontRasterizer CreateRasterizer() => new(this);
 
     public void Dispose()
     {
@@ -1265,287 +1259,6 @@ public sealed unsafe class HarfBuzzShaper : ITextShaper, IDisposable
         HB.hb_buffer_destroy(_buffer);
         Icu.Close(_wordIterator);
         _wordIterator = 0;
-    }
-}
-
-/// <summary>
-/// FreeType rasterization (light hinting, 8-bit coverage, subpixel pen offsets). One instance per thread.
-/// </summary>
-public sealed unsafe class FreeTypeRasterizer : IGlyphRasterizer, IDisposable
-{
-    private readonly FontLibrary _library;
-    private readonly nint _freeType;
-    private nint[] _faces = [], _blobs = [];
-    private float[] _sizes = [];
-    private readonly ColorGlyphPainter? _color;
-    private byte[] _scaled = new byte[64 * 64 * 4];   // a colour bitmap scaled from its strike
-    private float[] _rowSums = new float[64 * 4];      // horizontal pass of the box filter, one source row
-    private int _growths;
-
-    // An oblique face leans its outlines by 0.2 of their height, about 11 degrees, as browsers synthesize an italic.
-    private const int ObliqueSlant = 0x3333;
-
-    public int Growths => _growths + (_color?.Growths ?? 0);
-
-    internal FreeTypeRasterizer(FontLibrary library)
-    {
-        FT.EnsureResolver();
-        _library = library;
-        _color = ColorGlyphPainter.TryCreate(library);
-        nint freeType;
-        if (FT.FT_Init_FreeType(&freeType) != 0)
-        {
-            throw new InvalidOperationException("FT_Init_FreeType failed.");
-        }
-
-        _freeType = freeType;
-    }
-
-    private FT_FaceRec* Face(FontId id, float pixelSize)
-    {
-        int index = (uint)id.Value < (uint)_library.Count ? id.Value : 0;
-        if (index >= _faces.Length)
-        {
-            Array.Resize(ref _faces, _library.Count);
-            Array.Resize(ref _blobs, _library.Count);
-            Array.Resize(ref _sizes, _library.Count);
-            _growths++;
-        }
-
-        if (_faces[index] == 0)
-        {
-            FontLibrary.FontData data = _library[index];
-            FT_FaceRec* loaded;
-            var length = new CLong(data.Length);
-            if (FT.FT_New_Memory_Face(_freeType, (byte*)data.Data, length, new CLong(data.FaceIndex), &loaded) != 0)
-            {
-                return null;
-            }
-
-            FontLibrary.Vary(_freeType, loaded, data.Weight);
-            _faces[index] = (nint)loaded;
-            _blobs[index] = HB.hb_blob_reference(data.Blob); // FreeType reads the mapping: kept until this is disposed
-        }
-
-        var face = (FT_FaceRec*)_faces[index];
-        if (_sizes[index] != pixelSize)
-        {
-            // 26.6 points at 72 dpi == pixels.
-            FT.FT_Set_Char_Size(face, new CLong(0), new CLong((nint)MathF.Round(pixelSize * 64)), 72, 72);
-            _sizes[index] = pixelSize;
-        }
-
-        return face;
-    }
-
-    public bool TryRasterize(FontId font, uint glyph, float pixelSize, float subpixelX, out GlyphImage image)
-    {
-        image = default;
-        // Colour (COLR) glyphs are painted; everything else is a FreeType outline.
-        if (_color != null && _color.TryPaint(font, glyph, pixelSize, subpixelX, out image))
-        {
-            return true;
-        }
-
-        FT_FaceRec* face = Face(font, pixelSize);
-        if (face == null)
-        {
-            return false;
-        }
-
-        long flags = face->FaceFlags.Value;
-        if ((flags & FT.FaceFlagColor) != 0 && (flags & FT.FaceFlagFixedSizes) != 0 && face->NumFixedSizes > 0
-            && FontLibrary.ColorBitmapsSupported && TryColorBitmap(face, font, glyph, pixelSize, out image))
-        {
-            return true;
-        }
-
-        var delta = new FT_Vector { X = new CLong((nint)MathF.Round(subpixelX * 64)), Y = new CLong(0) };
-        bool oblique = (uint)font.Value < (uint)_library.Count && _library[font.Value].Oblique;
-        var slant = new FT_Matrix
-        {
-            XX = new CLong(0x10000),
-            XY = new CLong(ObliqueSlant),
-            YX = new CLong(0),
-            YY = new CLong(0x10000),
-        };
-        FT.FT_Set_Transform(face, oblique ? &slant : null, &delta);
-        if (FT.FT_Load_Glyph(face, glyph, FT.LoadRender | FT.LoadTargetLight) != 0)
-        {
-            return false;
-        }
-
-        FT_GlyphSlotRec* slot = face->Glyph;
-        ref FT_Bitmap bitmap = ref slot->Bitmap;
-        if (bitmap.PixelMode != FT.PixelModeGray || bitmap.Buffer == null)
-        {
-            return true; // empty (space) or unsupported (colour) glyph
-        }
-
-        int pitch = Math.Abs(bitmap.Pitch);
-        var bitmapBytes = new ReadOnlySpan<byte>(bitmap.Buffer, pitch * (int)bitmap.Rows);
-        image = new GlyphImage(
-            bitmapBytes, (int)bitmap.Width, (int)bitmap.Rows, bitmap.Pitch, slot->BitmapLeft, slot->BitmapTop);
-        return true;
-    }
-
-    // Colour bitmap glyphs (CBDT, sbix) come in fixed strikes (Noto Color Emoji: 109 ppem; Apple Color
-    // Emoji: 20 to 160). The smallest strike at least as large as the size is loaded as premultiplied BGRA
-    // and box-filtered down to it (bilinear-like stretch if every strike is smaller). Bitmaps are placed on
-    // whole pixels, so the subpixel offset is ignored.
-    private bool TryColorBitmap(FT_FaceRec* face, FontId font, uint glyph, float pixelSize, out GlyphImage image)
-    {
-        image = default;
-        var sizes = (FT_Bitmap_Size*)face->AvailableSizes;
-        int best = -1;
-        float bestPpem = 0;
-        for (int i = 0; i < face->NumFixedSizes; i++)
-        {
-            float pixelsPerEm = sizes[i].YPpem.Value / 64f;
-            if (pixelsPerEm <= 0)
-            {
-                continue;
-            }
-
-            bool better = best < 0
-                || (bestPpem < pixelSize ? pixelsPerEm > bestPpem : pixelsPerEm >= pixelSize && pixelsPerEm < bestPpem);
-            if (better)
-            {
-                best = i;
-                bestPpem = pixelsPerEm;
-            }
-        }
-
-        if (best < 0 || FT.FT_Select_Size(face, best) != 0)
-        {
-            return false;
-        }
-
-        // The next outline glyph must set its size again.
-        _sizes[(uint)font.Value < (uint)_library.Count ? font.Value : 0] = -1;
-        var zero = new FT_Vector();
-        FT.FT_Set_Transform(face, null, &zero);
-        if (FT.FT_Load_Glyph(face, glyph, FT.LoadRender | FT.LoadColor) != 0)
-        {
-            return false;
-        }
-
-        FT_GlyphSlotRec* slot = face->Glyph;
-        ref FT_Bitmap bitmap = ref slot->Bitmap;
-        if (bitmap.PixelMode != FT.PixelModeBgra || bitmap.Buffer == null || bitmap.Width == 0 || bitmap.Rows == 0)
-        {
-            return false;
-        }
-
-        float scale = pixelSize / bestPpem;
-        int sourceWidth = (int)bitmap.Width;
-        int sourceHeight = (int)bitmap.Rows;
-        int sourcePitch = bitmap.Pitch;
-        int targetWidth = Math.Max(1, (int)MathF.Round(sourceWidth * scale));
-        int targetHeight = Math.Max(1, (int)MathF.Round(sourceHeight * scale));
-        if (_scaled.Length < targetWidth * targetHeight * 4)
-        {
-            _scaled = new byte[Math.Max(targetWidth * targetHeight * 4, _scaled.Length * 2)];
-            _growths++;
-        }
-
-        if (_rowSums.Length < targetWidth * 4)
-        {
-            _rowSums = new float[Math.Max(targetWidth * 4, _rowSums.Length * 2)];
-            _growths++;
-        }
-
-        Resample(bitmap.Buffer, sourceWidth, sourceHeight, sourcePitch, _scaled, targetWidth, targetHeight);
-        int left = (int)MathF.Round(slot->BitmapLeft * scale);
-        int top = (int)MathF.Round(slot->BitmapTop * scale);
-        int targetPitch = targetWidth * 4;
-        Span<byte> pixels = _scaled.AsSpan(0, targetPitch * targetHeight);
-        image = new GlyphImage(pixels, targetWidth, targetHeight, targetPitch, left, top, color: true);
-        return true;
-    }
-
-    // Area-averaging resample of premultiplied BGRA (exact box filter when shrinking; when enlarging each
-    // destination pixel takes its one covering source pixel's share, i.e. nearest with blended edges).
-    private void Resample(
-        byte* src, int sourceWidth, int sourceHeight, int sourcePitch, byte[] dst, int targetWidth, int targetHeight)
-    {
-        float stepX = (float)sourceWidth / targetWidth;
-        float stepY = (float)sourceHeight / targetHeight;
-        Span<float> sum = stackalloc float[4];
-        float[] rows = _rowSums;
-        for (int y = 0; y < targetHeight; y++)
-        {
-            float y0 = y * stepY, y1 = y0 + stepY;
-            Array.Clear(rows, 0, targetWidth * 4);
-            for (int sy = (int)y0; sy < sourceHeight && sy < y1; sy++)
-            {
-                float weightY = Math.Min(y1, sy + 1) - Math.Max(y0, sy);
-                if (weightY <= 0)
-                {
-                    continue;
-                }
-
-                // A negative pitch stores the rows bottom up.
-                byte* row = sourcePitch >= 0
-                    ? src + (sy * sourcePitch)
-                    : src + ((sourceHeight - 1 - sy) * -sourcePitch);
-                for (int x = 0; x < targetWidth; x++)
-                {
-                    float x0 = x * stepX, x1 = x0 + stepX;
-                    sum.Clear();
-                    for (int sx = (int)x0; sx < sourceWidth && sx < x1; sx++)
-                    {
-                        float weightX = Math.Min(x1, sx + 1) - Math.Max(x0, sx);
-                        if (weightX <= 0)
-                        {
-                            continue;
-                        }
-
-                        byte* pixel = row + (sx * 4);
-                        sum[0] += pixel[0] * weightX;
-                        sum[1] += pixel[1] * weightX;
-                        sum[2] += pixel[2] * weightX;
-                        sum[3] += pixel[3] * weightX;
-                    }
-
-                    int offset = x * 4;
-                    rows[offset] += sum[0] * weightY;
-                    rows[offset + 1] += sum[1] * weightY;
-                    rows[offset + 2] += sum[2] * weightY;
-                    rows[offset + 3] += sum[3] * weightY;
-                }
-            }
-
-            float inverseArea = 1f / (stepX * stepY);
-            int destination = y * targetWidth * 4;
-            for (int i = 0; i < targetWidth * 4; i++)
-            {
-                dst[destination + i] = (byte)Math.Min(255f, (rows[i] * inverseArea) + 0.5f);
-            }
-        }
-    }
-
-    public void Dispose()
-    {
-        foreach (nint face in _faces)
-        {
-            if (face != 0)
-            {
-                FT.FT_Done_Face((FT_FaceRec*)face);
-            }
-        }
-
-        foreach (nint blob in _blobs)
-        {
-            if (blob != 0)
-            {
-                HB.hb_blob_destroy(blob);
-            }
-        }
-
-        _faces = _blobs = [];
-        _color?.Dispose();
-        FT.FT_Done_FreeType(_freeType);
     }
 }
 

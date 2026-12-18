@@ -38,7 +38,7 @@ public class TextInkTests
     private static float Coverage(FontLibrary fonts)
     {
         using HarfBuzzShaper shaper = fonts.CreateShaper();
-        using FreeTypeRasterizer rasterizer = fonts.CreateRasterizer();
+        using FontRasterizer rasterizer = fonts.CreateRasterizer();
         var glyphs = new ShapedGlyph[64];
         int count = shaper.Shape(Line, FontId.Regular, Size, ref glyphs);
         float total = 0;

@@ -11,6 +11,8 @@
     <ProjectReference Include="..\GpuCs.Core\GpuCs.Core.csproj" />
     <!-- Bidi, line and word breaking and the script and category tables, in C#. -->
     <ProjectReference Include="..\GpuCs.Text.Unicode\GpuCs.Text.Unicode.csproj" />
+    <!-- Font files read and glyphs hinted, rasterised and painted, in C#. -->
+    <ProjectReference Include="..\GpuCs.Text.Fonts\GpuCs.Text.Fonts.csproj" />
   </ItemGroup>
   <ItemGroup>
     <!-- The shaders, by file name: D3D11's own, and those SDL_GPU's compile.ps1 makes, which Vulkan uses as well. -->

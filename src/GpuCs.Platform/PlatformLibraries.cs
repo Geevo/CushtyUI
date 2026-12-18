@@ -5,9 +5,9 @@ using System.Runtime.InteropServices;
 namespace GpuCs;
 
 /// <summary>
-/// Finds the native libraries the platform calls: SDL for the window and SDL_GPU, FreeType and HarfBuzz for the
-/// fonts. An assembly registers one resolver, and the platform's parts are one assembly, so they
-/// share this one: each part calls <see cref="Ensure"/> before its first call out.
+/// Finds the native libraries the platform calls: SDL for the window and SDL_GPU, HarfBuzz for shaping. An assembly
+/// registers one resolver, and the platform's parts are one assembly, so they share this one: each part calls
+/// <see cref="Ensure"/> before its first call out.
 /// </summary>
 internal static class PlatformLibraries
 {
@@ -30,7 +30,7 @@ internal static class PlatformLibraries
 
     /// <summary>The libraries gpu-cs's native build provides: linked in, or in gpucs-native next to the app.</summary>
     public static bool Ours(string name) =>
-        name is "SDL3" or "harfbuzz" or "freetype";
+        name is "SDL3" or "harfbuzz";
 
     /// <summary>The library of that name: gpu-cs's own build, then a copy next to the app, then the system's.</summary>
     public static nint Resolve(string name, Assembly assembly, DllImportSearchPath? path)
@@ -75,7 +75,6 @@ internal static class PlatformLibraries
     private static string[] WindowsCandidates(string name) => name switch
     {
         "SDL3" => ["SDL3.dll"],
-        "freetype" => ["freetype.dll"],
         "harfbuzz" => ["harfbuzz.dll"],
         "fontconfig" => ["fontconfig-1.dll", "fontconfig.dll"],
         _ => [],
@@ -84,7 +83,6 @@ internal static class PlatformLibraries
     private static string[] MacCandidates(string name) => name switch
     {
         "SDL3" => ["libSDL3.dylib", "libSDL3.0.dylib"],
-        "freetype" => ["libfreetype.6.dylib", "libfreetype.dylib"],
         "harfbuzz" => ["libharfbuzz.0.dylib", "libharfbuzz.dylib"],
         "fontconfig" => ["libfontconfig.1.dylib", "libfontconfig.dylib"],
         _ => [],
@@ -93,7 +91,6 @@ internal static class PlatformLibraries
     private static string[] LinuxCandidates(string name) => name switch
     {
         "SDL3" => ["libSDL3.so.0", "libSDL3.so"],
-        "freetype" => ["libfreetype.so.6", "libfreetype.so"],
         "harfbuzz" => ["libharfbuzz.so.0", "libharfbuzz.so"],
         "fontconfig" => ["libfontconfig.so.1", "libfontconfig.so"],
         _ => [],

@@ -5,8 +5,8 @@
     project's targets over):
       <Import Project="path/to/gpu-cs/build/GpuCs.App.targets" />
     The GpuCs package has this same file, imported by NuGet, with native/out beside its folder as here.
-    Without it an app still builds and runs, but on the system's SDL, HarfBuzz and
-    FreeType, and -p:GpuCsStaticNative=true links nothing in.
+    Without it an app still builds and runs, but on the system's SDL and HarfBuzz,
+    and -p:GpuCsStaticNative=true links nothing in.
   -->
   <!-- NativeAOT executables on .NET 10: use the patched ILCompiler and NativeAOT runtime pack instead of the
        SDK-bundled 10.0.13 (CVE-2026-111497, GHSA-p3jp-9v83-76w9). An app on a later .NET keeps its own SDK's,
@@ -99,46 +99,52 @@
     <GpuCsNativeOracleDir Condition="!Exists('$(GpuCsNativeOracleDir)')">$(GpuCsNativeDir)</GpuCsNativeOracleDir>
     <GpuCsNativeOracleStaticDir>$(MSBuildThisFileDirectory)../native/out/$(GpuCsNativeRid)-oracle/</GpuCsNativeOracleStaticDir>
     <GpuCsNativeOracleStaticDir Condition="!Exists('$(GpuCsNativeOracleStaticDir)')">$(GpuCsNativeStaticDir)</GpuCsNativeOracleStaticDir>
+    <!-- FreeType, harfbuzz-raster, libpng and zlib joined the oracle with the font port; a native build from before
+         it has them with the others, beside an oracle folder of the earlier ports. -->
+    <GpuCsFontOracleDir>$(GpuCsNativeOracleDir)</GpuCsFontOracleDir>
+    <GpuCsFontOracleDir Condition="!Exists('$(GpuCsFontOracleDir)freetype.dll') and !Exists('$(GpuCsFontOracleDir)libfreetype.a')">$(GpuCsNativeDir)</GpuCsFontOracleDir>
+    <GpuCsFontOracleStaticDir>$(GpuCsNativeOracleStaticDir)</GpuCsFontOracleStaticDir>
+    <GpuCsFontOracleStaticDir Condition="!Exists('$(GpuCsFontOracleStaticDir)freetype.lib')">$(GpuCsNativeStaticDir)</GpuCsFontOracleStaticDir>
     <!-- An app on the package that publishes with NativeAOT is one executable without asking; dotnet run, which
          isn't publishing, still loads the libraries next to it. GpuCsStaticNative=false keeps them apart. -->
     <GpuCsStaticNative Condition="'$(GpuCsStaticNative)' == '' and '$(GpuCsInPackage)' == 'true' and '$(PublishAot)' == 'true' and '$(_IsPublishing)' == 'true' and (Exists('$(GpuCsNativeStaticDir)SDL3.lib') or Exists('$(GpuCsNativeDir)libSDL3.a'))">true</GpuCsStaticNative>
     <GpuCsNativeShared Condition="'$(GpuCsIsExecutable)' == 'true' and Exists('$(GpuCsNativeDir)libgpucs-native.so')">true</GpuCsNativeShared>
     <GpuCsNativeShared Condition="'$(PublishAot)' == 'true' and '$(GpuCsStaticNative)' == 'true'">false</GpuCsNativeShared>
-    <GpuCsNativeSharedWin Condition="'$(GpuCsIsExecutable)' == 'true' and $(GpuCsNativeRid.StartsWith('win-')) and Exists('$(GpuCsNativeDir)SDL3.dll') and Exists('$(GpuCsNativeDir)harfbuzz.dll') and Exists('$(GpuCsNativeDir)freetype.dll')">true</GpuCsNativeSharedWin>
+    <GpuCsNativeSharedWin Condition="'$(GpuCsIsExecutable)' == 'true' and $(GpuCsNativeRid.StartsWith('win-')) and Exists('$(GpuCsNativeDir)SDL3.dll') and Exists('$(GpuCsNativeDir)harfbuzz.dll')">true</GpuCsNativeSharedWin>
     <GpuCsNativeSharedWin Condition="'$(PublishAot)' == 'true' and '$(GpuCsStaticNative)' == 'true'">false</GpuCsNativeSharedWin>
   </PropertyGroup>
 
   <ItemGroup Condition="'$(GpuCsNativeSharedWin)' == 'true'">
     <_GpuCsWinNativeDll Include="$(GpuCsNativeDir)SDL3.dll" Condition="Exists('$(GpuCsNativeDir)SDL3.dll')" />
-    <_GpuCsWinNativeDll Include="$(GpuCsNativeDir)freetype.dll" Condition="Exists('$(GpuCsNativeDir)freetype.dll')" />
     <_GpuCsWinNativeDll Include="$(GpuCsNativeDir)harfbuzz.dll" Condition="Exists('$(GpuCsNativeDir)harfbuzz.dll')" />
   </ItemGroup>
   <!-- GpuCsNativeOracle=true, which only the tests set: the replaced libraries too, for the ports' comparisons. -->
   <ItemGroup Condition="'$(GpuCsNativeSharedWin)' == 'true' and '$(GpuCsNativeOracle)' == 'true'">
     <_GpuCsWinNativeDll Include="$(GpuCsNativeOracleDir)SDL3_image.dll" Condition="Exists('$(GpuCsNativeOracleDir)SDL3_image.dll')" />
+    <_GpuCsWinNativeDll Include="$(GpuCsFontOracleDir)freetype.dll" Condition="Exists('$(GpuCsFontOracleDir)freetype.dll')" />
     <_GpuCsWinNativeDll Include="$(GpuCsNativeOracleDir)SheenBidi.dll" Condition="Exists('$(GpuCsNativeOracleDir)SheenBidi.dll')" />
     <_GpuCsWinNativeDll Include="$(GpuCsNativeOracleDir)unibreak.dll" Condition="Exists('$(GpuCsNativeOracleDir)unibreak.dll')" />
   </ItemGroup>
 
-  <!-- Without native/out an app quietly runs on the system's SDL, FreeType and HarfBuzz, whose versions differ from
+  <!-- Without native/out an app quietly runs on the system's SDL and HarfBuzz, whose versions differ from
        gpu-cs's: a new worktree of gpu-cs has no native/out, and tests failed there with nothing saying why. The build
        says so. GpuCsSystemLibraries=true says it's meant. -->
   <Target Name="GpuCsSaySystemLibraries" BeforeTargets="CoreCompile"
           Condition="'$(GpuCsInPackage)' != 'true' and '$(GpuCsSystemLibraries)' != 'true' and '$(GpuCsIsExecutable)' == 'true' and $([MSBuild]::IsOSPlatform('Linux')) and '$(GpuCsNativeShared)' != 'true' and '$(GpuCsStaticNative)' != 'true'">
     <Warning Code="GPUCS100"
-             Text="gpu-cs's own native build isn't in $([System.IO.Path]::GetFullPath('$(GpuCsNativeDir)')), so $(MSBuildProjectName) runs on the system's SDL, FreeType and HarfBuzz. Build it (native/build-linux.sh), or in a worktree link the main checkout's native/out; -p:GpuCsSystemLibraries=true if the system's are meant." />
+             Text="gpu-cs's own native build isn't in $([System.IO.Path]::GetFullPath('$(GpuCsNativeDir)')), so $(MSBuildProjectName) runs on the system's SDL and HarfBuzz. Build it (native/build-linux.sh), or in a worktree link the main checkout's native/out; -p:GpuCsSystemLibraries=true if the system's are meant." />
   </Target>
 
   <Target Name="GpuCsSayMissingWindowsNative" BeforeTargets="CoreCompile"
           Condition="'$(GpuCsInPackage)' != 'true' and '$(GpuCsSystemLibraries)' != 'true' and '$(GpuCsIsExecutable)' == 'true' and $(GpuCsNativeRid.StartsWith('win-')) and '$(GpuCsNativeSharedWin)' != 'true' and '$(GpuCsStaticNative)' != 'true'">
     <Warning Code="GPUCS100"
-             Text="gpu-cs's Windows native DLLs (SDL3.dll, freetype.dll, harfbuzz.dll, ...) weren't found in $([System.IO.Path]::GetFullPath('$(GpuCsNativeDir)')), so $(MSBuildProjectName) will fail with DllNotFoundException unless they are on PATH. Populate or link native/out/win-x64 (see native/README.md), build with -p:GpuCsStaticNative=true, or pass -p:GpuCsSystemLibraries=true if provided externally." />
+             Text="gpu-cs's Windows native DLLs (SDL3.dll, harfbuzz.dll) weren't found in $([System.IO.Path]::GetFullPath('$(GpuCsNativeDir)')), so $(MSBuildProjectName) will fail with DllNotFoundException unless they are on PATH. Populate or link native/out/win-x64 (see native/README.md), build with -p:GpuCsStaticNative=true, or pass -p:GpuCsSystemLibraries=true if provided externally." />
   </Target>
 
   <Target Name="GpuCsSayNotInPackage" BeforeTargets="CoreCompile"
           Condition="'$(GpuCsInPackage)' == 'true' and '$(GpuCsSystemLibraries)' != 'true' and '$(GpuCsIsExecutable)' == 'true' and '$(GpuCsNativeShared)' != 'true' and '$(GpuCsNativeSharedWin)' != 'true' and '$(GpuCsStaticNative)' != 'true'">
     <Warning Code="GPUCS100"
-             Text="This GpuCs package has no native libraries for $(GpuCsNativeRid), so $(MSBuildProjectName) won't start there unless the system has SDL3, FreeType and HarfBuzz. Build for one it has with -r, such as win-x64; -p:GpuCsSystemLibraries=true if the system's are meant." />
+             Text="This GpuCs package has no native libraries for $(GpuCsNativeRid), so $(MSBuildProjectName) won't start there unless the system has SDL3 and HarfBuzz. Build for one it has with -r, such as win-x64; -p:GpuCsSystemLibraries=true if the system's are meant." />
   </Target>
 
   <Target Name="GpuCsCopySharedNative" AfterTargets="CopyFilesToOutputDirectory" Condition="'$(GpuCsNativeShared)' == 'true'">
@@ -165,29 +171,29 @@
     </ItemGroup>
   </Target>
 
-  <!-- The tests' oracle, linked in before SDL3, which SDL_image needs. -->
+  <!-- The tests' oracle, linked in before SDL3, which SDL_image needs, and HarfBuzz, which harfbuzz-raster does. -->
   <ItemGroup Condition="'$(PublishAot)' == 'true' and '$(GpuCsStaticNative)' == 'true' and '$(GpuCsNativeOracle)' == 'true' and !$([MSBuild]::IsOSPlatform('Windows'))">
     <DirectPInvoke Include="SDL3_image" />
     <DirectPInvoke Include="sheenbidi" />
     <DirectPInvoke Include="unibreak" />
+    <DirectPInvoke Include="freetype" />
     <NativeLibrary Include="$(GpuCsNativeOracleDir)libSDL3_image.a" />
     <NativeLibrary Include="$(GpuCsNativeOracleDir)libSheenBidi.a" />
     <NativeLibrary Include="$(GpuCsNativeOracleDir)libunibreak.a" />
     <NativeLibrary Include="$(GpuCsNativeOracleDir)libwebpdemux.a" />
     <NativeLibrary Include="$(GpuCsNativeOracleDir)libwebp.a" />
     <NativeLibrary Include="$(GpuCsNativeOracleDir)libsharpyuv.a" />
+    <NativeLibrary Include="$(GpuCsFontOracleDir)libharfbuzz-raster.a" />
+    <NativeLibrary Include="$(GpuCsFontOracleDir)libfreetype.a" />
+    <NativeLibrary Include="$(GpuCsFontOracleDir)libpng16.a" />
+    <NativeLibrary Include="$(GpuCsFontOracleDir)libz.a" />
   </ItemGroup>
   <ItemGroup Condition="'$(PublishAot)' == 'true' and '$(GpuCsStaticNative)' == 'true' and !$([MSBuild]::IsOSPlatform('Windows'))">
     <RuntimeHostConfigurationOption Include="GpuCs.NativeLinked" Value="true" Trim="true" />
     <DirectPInvoke Include="SDL3" />
     <DirectPInvoke Include="harfbuzz" />
-    <DirectPInvoke Include="freetype" />
     <NativeLibrary Include="$(GpuCsNativeDir)libSDL3.a" />
-    <NativeLibrary Include="$(GpuCsNativeDir)libharfbuzz-raster.a" />
     <NativeLibrary Include="$(GpuCsNativeDir)libharfbuzz.a" />
-    <NativeLibrary Include="$(GpuCsNativeDir)libfreetype.a" />
-    <NativeLibrary Include="$(GpuCsNativeDir)libpng16.a" />
-    <NativeLibrary Include="$(GpuCsNativeDir)libz.a" />
   </ItemGroup>
   <!-- Linux, NativeAOT: the executable runs on glibc 2.34 and later whatever glibc built it (glibc-floor.c says how),
        and the build fails if it wouldn't. GpuCsGlibcFloor=none leaves the build machine's versions in. -->
@@ -243,13 +249,8 @@
     <RuntimeHostConfigurationOption Include="GpuCs.NativeLinked" Value="true" Trim="true" />
     <DirectPInvoke Include="SDL3" />
     <DirectPInvoke Include="harfbuzz" />
-    <DirectPInvoke Include="freetype" />
     <NativeLibrary Include="$(GpuCsNativeStaticDir)SDL3.lib" />
-    <NativeLibrary Include="$(GpuCsNativeStaticDir)harfbuzz-raster.lib" />
     <NativeLibrary Include="$(GpuCsNativeStaticDir)harfbuzz.lib" />
-    <NativeLibrary Include="$(GpuCsNativeStaticDir)freetype.lib" />
-    <NativeLibrary Include="$(GpuCsNativeStaticDir)libpng16.lib" />
-    <NativeLibrary Include="$(GpuCsNativeStaticDir)zlib.lib" />
     <NativeLibrary Include="kernel32.lib" />
     <NativeLibrary Include="dxguid.lib" />
     <NativeLibrary Include="mincore.lib" />
@@ -270,6 +271,7 @@
     <DirectPInvoke Include="SDL3_image" />
     <DirectPInvoke Include="sheenbidi" />
     <DirectPInvoke Include="unibreak" />
+    <DirectPInvoke Include="freetype" />
     <NativeLibrary Include="$(GpuCsNativeOracleStaticDir)SDL3_image.lib" />
     <NativeLibrary Include="$(GpuCsNativeOracleStaticDir)SheenBidi.lib" />
     <NativeLibrary Include="$(GpuCsNativeOracleStaticDir)unibreak.lib" />
@@ -277,6 +279,10 @@
     <NativeLibrary Include="$(GpuCsNativeOracleStaticDir)libwebpdemux.lib" />
     <NativeLibrary Include="$(GpuCsNativeOracleStaticDir)libwebp.lib" />
     <NativeLibrary Include="$(GpuCsNativeOracleStaticDir)libsharpyuv.lib" />
+    <NativeLibrary Include="$(GpuCsFontOracleStaticDir)harfbuzz-raster.lib" />
+    <NativeLibrary Include="$(GpuCsFontOracleStaticDir)freetype.lib" />
+    <NativeLibrary Include="$(GpuCsFontOracleStaticDir)libpng16.lib" />
+    <NativeLibrary Include="$(GpuCsFontOracleStaticDir)zlib.lib" />
   </ItemGroup>
   <!-- -p:GpuCsLinkMap=true: a linker map in obj/, for the size table per component (native/sizes.py). -->
   <ItemGroup Condition="'$(PublishAot)' == 'true' and '$(GpuCsLinkMap)' == 'true' and !$([MSBuild]::IsOSPlatform('Windows'))">

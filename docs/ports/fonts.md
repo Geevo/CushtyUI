@@ -1,8 +1,8 @@
 # Fonts in C#, in place of FreeType
 
-`src/GpuCs.Text.Fonts` is a C# port of a native library gpu-cs links today. On this branch it is a library with
-its tests, which compare it with the native library; gpu-cs doesn't call it yet. What the notes below say
-was wired in was done on an earlier layout of the code and is to be done again on this one.
+`src/GpuCs.Text.Fonts` is a C# port of FreeType, as gpu-cs used it, and of harfbuzz-raster's colour glyph painting.
+Since 2026-12-18 the app draws every glyph with it (`FontRasterizer` in GpuCs.Platform); FreeType, harfbuzz-raster,
+libpng and zlib are left in the tests alone, as the oracle the port is compared with.
 
 ## The rules
 
@@ -132,5 +132,15 @@ and put back: a cell as one number, its cover and area already summed as the swe
 same output, but rasterises 10 to 18 % slower; and flattening a glyph of many bands once and keeping its lines, so
 that smaller bands would cost less, gained nothing.
 
-Left: wiring the three behind `IGlyphRasterizer` to switch over, CFF and CFF2, variations, `CBDT`/`sbix`, COLR in
-place of harfbuzz-raster, then libpng and zlib can go.
+## Wired in (2026-12-18)
+
+`FontRasterizer` opens each of the app's faces with `FontFace`, sets its weight on the `wght` axis, and draws a glyph
+as FreeType did: COLR first, then a colour bitmap strike, then the outline through `FontGlyphRenderer` (the
+auto-hinter for TrueType, the CFF hinter for CFF, then the transform, then the rasteriser at 4x where the glyph says
+its contours overlap). `FontGlyphRendererTests` renders about 300 glyphs of each of the app's faces and a CFF face at
+ten sizes, upright, moved and leaned, against FreeType: 123,643 renderings, every byte the same, and the overlap flag
+of 122,670 glyphs the same. `FontGlyphBenchmarks` times a page of glyphs under NativeAOT: Segoe UI opened and 432
+glyphs drawn in 1.50 ms against FreeType's 1.89.
+
+Not followed: FreeType's tricky-font list (old CJK fonts that need their bytecode), and a monochrome `EBDT` strike at
+its own size, which FreeType chose over the outline and the app drew as nothing; the port draws the outline.

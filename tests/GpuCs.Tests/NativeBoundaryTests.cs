@@ -18,7 +18,7 @@ public class NativeBoundaryTests
     {
         FontLibrary fonts = Headless.BundledFonts();
         using HarfBuzzShaper shaper = fonts.CreateShaper();
-        using FreeTypeRasterizer raster = fonts.CreateRasterizer();
+        using FontRasterizer raster = fonts.CreateRasterizer();
         var glyphs = new ShapedGlyph[64];
         shaper.Shape("a", FontId.Regular, 16, ref glyphs);
         raster.TryRasterize(FontId.Regular, glyphs[0].Glyph, 16, 0, out _);

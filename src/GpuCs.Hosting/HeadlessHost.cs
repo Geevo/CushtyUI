@@ -363,7 +363,7 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
     private bool _wake;
     private readonly CommandQueue _queue = new(16384, growable: true);
     private readonly HarfBuzzShaper? _shaper;
-    private readonly FreeTypeRasterizer? _rasterizer;
+    private readonly FontRasterizer? _rasterizer;
     private readonly GlyphCache? _glyphs;
     private readonly global::GpuCs.Scene.Scene _scene = new();
     private readonly IRenderer? _renderer;

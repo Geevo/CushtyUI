@@ -173,7 +173,7 @@ internal sealed class RenderLoop
 
     public void AcknowledgePresentationChanged() => Volatile.Write(ref _presentationChangedPending, 0);
 
-    /// <param name="rasterizer">Used only on the render thread (FreeType state is not shared with the shaper).</param>
+    /// <param name="rasterizer">Used only on the render thread (its faces are not shared with the shaper).</param>
     public RenderLoop(
         CommandQueue queue,
         PresentationSnapshot snapshot,
