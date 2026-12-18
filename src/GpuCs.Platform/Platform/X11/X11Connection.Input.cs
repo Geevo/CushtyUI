@@ -124,7 +124,8 @@ internal static unsafe partial class X11Connection
         }
     }
 
-    // Every device's scroll valuators, from XIQueryDevice.
+    // Every device's scroll valuators, from XIQueryDevice, and where each valuator is now: a scroll event's value is
+    // where it got to, so without where it was the first event after this one would be lost.
     private static void ReadScrollClasses()
     {
         Scrolls.Clear();
@@ -137,7 +138,7 @@ internal static unsafe partial class X11Connection
             return;
         }
 
-        const int InfoCountField = 8, InfosStart = 32, InfoHeader = 12, ScrollClass = 3;
+        const int InfoCountField = 8, InfosStart = 32, InfoHeader = 12, ValuatorClass = 2, ScrollClass = 3;
         byte* info = reply + InfosStart;
         for (int i = 0; i < Xcb.U16(reply, InfoCountField); i++)
         {
@@ -146,7 +147,12 @@ internal static unsafe partial class X11Connection
             byte* deviceClass = info + InfoHeader + ((nameLength + 3) & ~3);
             for (int c = 0; c < classCount; c++)
             {
-                if (Xcb.U16(deviceClass, 0) == ScrollClass)
+                if (Xcb.U16(deviceClass, 0) == ValuatorClass)
+                {
+                    const int NumberField = 6, ValueField = 28;
+                    ScrollValues[(device, Xcb.U16(deviceClass, NumberField))] = Fixed3232(deviceClass + ValueField);
+                }
+                else if (Xcb.U16(deviceClass, 0) == ScrollClass)
                 {
                     const int NumberField = 6, ScrollTypeField = 8, IncrementField = 16, Vertical = 1;
                     double increment = Fixed3232(deviceClass + IncrementField);
@@ -374,7 +380,11 @@ internal static unsafe partial class X11Connection
         if (enter)
         {
             s_pointerFocus = window;
-            ScrollValues.Clear(); // the valuators moved on while the pointer was elsewhere
+            if (s_inputOpcode != 0)
+            {
+                ReadScrollClasses(); // the valuators moved on while the pointer was elsewhere
+            }
+
             ApplyCursor();
             PointerMoved(window, Xcb.I16(xEvent, EventXField), Xcb.I16(xEvent, EventYField));
         }
