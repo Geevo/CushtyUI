@@ -86,11 +86,36 @@ public static class UnicodeCharacter
         return UnicodeTables.CombiningClassOf(codePoint);
     }
 
+    // The 256-character blocks of the Basic Multilingual Plane with a mirrored character in them, a bit each, so
+    // that a character of any other block is passed over without a search.
+    private static readonly ulong[] MirroredBlocks = FindMirroredBlocks();
+
     /// <summary>The character's Bidi_Mirroring_Glyph, or the character itself where it has none.</summary>
     public static uint Mirror(uint codePoint)
     {
+        uint block = codePoint >> 8;
+        if (block < 256 && (MirroredBlocks[(int)(block >> 6)] & (1UL << (int)(block & 63))) == 0)
+        {
+            return codePoint;
+        }
+
         int found = UnicodeTables.Mirrored.BinarySearch(codePoint);
         return found >= 0 ? UnicodeTables.MirrorGlyphs[found] : codePoint;
+    }
+
+    private static ulong[] FindMirroredBlocks()
+    {
+        var blocks = new ulong[4];
+        foreach (uint mirrored in UnicodeTables.Mirrored)
+        {
+            uint block = mirrored >> 8;
+            if (block < 256)
+            {
+                blocks[block >> 6] |= 1UL << (int)(block & 63);
+            }
+        }
+
+        return blocks;
     }
 
     /// <summary>Whether a code point is Extended_Pictographic, as emoji sequences are told by.</summary>
