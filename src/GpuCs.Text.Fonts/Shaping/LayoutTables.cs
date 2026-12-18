@@ -579,6 +579,7 @@ internal sealed class ShapingCache
     }
 
     /// <summary>A coverage index through the cache, <see cref="OpenType.NotCovered"/> kept as 0xFFFE.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public int Covered(ReadOnlySpan<byte> data, in CoverageTable coverage, uint glyph)
     {
         if (TryGet(Coverage, glyph, out int value))
@@ -586,6 +587,12 @@ internal sealed class ShapingCache
             return value == 0xFFFE ? OpenType.NotCovered : value;
         }
 
+        return CoveredMiss(data, coverage, glyph);
+    }
+
+    // A coverage index the cache doesn't have: searched for, and kept.
+    private int CoveredMiss(ReadOnlySpan<byte> data, in CoverageTable coverage, uint glyph)
+    {
         int index = coverage.Index(data, glyph);
         if (index == OpenType.NotCovered)
         {
