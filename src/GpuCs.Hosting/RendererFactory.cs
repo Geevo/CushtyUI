@@ -157,7 +157,7 @@ internal static class RendererFactory
             return new D3D11Renderer(surface, pixelWidth, pixelHeight, pacing);
         }
 
-        if (backend == RendererBackend.Gles)
+        if (OperatingSystem.IsLinux() && backend == RendererBackend.Gles)
         {
             return new GlesRenderer(surface, pixelWidth, pixelHeight, pacing);
         }
@@ -191,7 +191,7 @@ internal static class RendererFactory
             return D3D11Renderer.CreateOffscreen(pixelWidth, pixelHeight);
         }
 
-        if (backend == RendererBackend.Gles)
+        if (OperatingSystem.IsLinux() && backend == RendererBackend.Gles)
         {
             return GlesRenderer.CreateOffscreen(pixelWidth, pixelHeight);
         }
