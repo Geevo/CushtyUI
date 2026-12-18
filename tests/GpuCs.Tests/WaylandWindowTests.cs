@@ -18,6 +18,21 @@ public class WaylandWindowTests
         await Assert.That(LinuxKeys.Fixed(evdev)).IsEqualTo(key);
     }
 
+    // The Gallery's 1320 x 860 on a 1536 x 864 screen with a 44 px panel: KDE gives 1536 x 820 of room, and a
+    // window opened taller than that ran under the panel and off the screen, drawing rows no one could see.
+    [Test]
+    [Arguments(1320, 860, 1536, 820, 1320, 820)]
+    [Arguments(1320, 860, 0, 0, 1320, 860)]
+    [Arguments(1320, 860, 1000, 400, 1000, 500)]
+    [Arguments(640, 480, 1536, 820, 640, 480)]
+    public async Task AWindowOpensNoLargerThanTheRoomTheCompositorGives(
+        int width, int height, int boundsWidth, int boundsHeight, int fittedWidth, int fittedHeight)
+    {
+        (int Width, int Height) fitted =
+            WaylandWindow.FitBounds(width, height, boundsWidth, boundsHeight, minWidth: 360, minHeight: 500);
+        await Assert.That(fitted).IsEqualTo((fittedWidth, fittedHeight));
+    }
+
     [Test]
     public async Task AKeyThatTypesALetterIsTheLetterUnshifted()
     {

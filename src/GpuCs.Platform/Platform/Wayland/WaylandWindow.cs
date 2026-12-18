@@ -35,6 +35,10 @@ public sealed unsafe class WaylandWindow : IPlatformWindow
     private int _configureWidth, _configureHeight;
     private bool _configureFloating, _configured;
 
+    // The room a window should fit in, the work area's size (xdg_toplevel.configure_bounds), 0 where not said; and
+    // the smallest the app lets the window be.
+    private int _boundsWidth, _boundsHeight, _minWidth, _minHeight;
+
     // The configures not acked yet, each with the surface size (logical) it asks for, and what was sent last, all for
     // the render thread, under _frameLock.
     private readonly Lock _frameLock = new();
@@ -187,6 +191,9 @@ public sealed unsafe class WaylandWindow : IPlatformWindow
             case 1: // close
                 WaylandConnection.Enqueue(new PlatformEvent { Kind = PlatformEventKind.CloseRequested, WindowId = Id });
                 break;
+            case 2: // configure_bounds(width, height)
+                (_boundsWidth, _boundsHeight) = (args[0].Int, args[1].Int);
+                break;
             case 3: // wm_capabilities(array)
                 var capabilities = (WlArray*)args[0].Pointer;
                 Capabilities = ParseCapabilities(
@@ -217,11 +224,16 @@ public sealed unsafe class WaylandWindow : IPlatformWindow
 
     private void OnSurfaceConfigure(uint serial)
     {
+        bool first = !_configured;
         _configured = true;
         _margin = _ownShadow && _configureFloating ? Style.Margin : 0;
         if (_configureWidth > 0 && _configureHeight > 0)
         {
             (_width, _height) = (_configureWidth, _configureHeight);
+        }
+        else if (first && _resizable && _configureFloating)
+        {
+            (_width, _height) = FitBounds(_width, _height, _boundsWidth, _boundsHeight, _minWidth, _minHeight);
         }
 
         int margin = (int)_margin;
@@ -554,8 +566,22 @@ public sealed unsafe class WaylandWindow : IPlatformWindow
     {
         if (_resizable)
         {
+            (_minWidth, _minHeight) = (width, height);
             SetSizeLimits(width, height, 0, 0);
         }
+    }
+
+    /// <summary>
+    /// The size a window opens at in the room the compositor gives it (configure_bounds, 0 where it gives none): no
+    /// larger than the room, so it isn't drawn past the screen or under a panel, nor made smaller than its least size.
+    /// Its shadow, outside the window, may go past the room.
+    /// </summary>
+    internal static (int Width, int Height) FitBounds(
+        int width, int height, int boundsWidth, int boundsHeight, int minWidth, int minHeight)
+    {
+        int fittedWidth = boundsWidth > 0 ? Math.Min(width, Math.Max(boundsWidth, minWidth)) : width;
+        int fittedHeight = boundsHeight > 0 ? Math.Min(height, Math.Max(boundsHeight, minHeight)) : height;
+        return (fittedWidth, fittedHeight);
     }
 
     private void SetSizeLimits(int minWidth, int minHeight, int maxWidth, int maxHeight)
