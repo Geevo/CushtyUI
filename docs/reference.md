@@ -976,6 +976,12 @@ each render. Make the `StyledText` when the text or its highlighting changes and
 the paragraph keeps the spans it made from it, so a render costs nothing for them, and a new text, a look changed
 or a theme switch makes them again.
 
+Glyphs are fitted to the pixel grid before they're drawn. On Windows a TrueType font's own instructions do it, at
+whole-pixel sizes, run as a grayscale renderer runs them (mostly up and down, so text still sits on subpixel
+positions): Segoe UI, Arial or Calibri at 9 to 12 px come out darker and crisper than by light hinting. Elsewhere,
+and at fractional sizes, the light auto-hinter does it. `GPUCS_HINTING=light` or `instructions` picks one; old CJK
+fonts built from strokes their instructions place always use them.
+
 Transforms and grid:
 
 ```csharp

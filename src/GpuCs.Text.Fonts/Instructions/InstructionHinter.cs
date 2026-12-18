@@ -33,6 +33,7 @@ internal sealed class InstructionHinter
     private const byte Repeat = 0x08;
     private const byte XSameOrPositive = 0x10;
     private const byte YSameOrPositive = 0x20;
+    private const byte OverlapSimple = 0x40;
 
     // Old CJK fonts that build their glyphs from strokes placed by instructions, and draw nonsense without them. A
     // family name with any of these in it is one; those with nothing to tell them by are not caught.
@@ -43,7 +44,7 @@ internal sealed class InstructionHinter
         "Ming(for ISO10646)", "MingLiU", "MingMedium", "PMingLiU", "MingLi43",
     ];
 
-    private readonly byte[] _file;
+    private readonly ReadOnlyMemory<byte> _file;
     private readonly GlyphLocations _locations;
     private readonly MetricsTable _horizontalMetrics;
     private readonly MetricsTable _verticalMetrics;
@@ -81,7 +82,7 @@ internal sealed class InstructionHinter
     private InstructionHinter(FontFace face, in MaximumProfile profile, short[] controlValues, byte[] fontProgram,
         byte[] controlProgram)
     {
-        _file = face.FileMemory.ToArray();
+        _file = face.FileMemory;
         _locations = face.Locations;
         _horizontalMetrics = face.HorizontalMetrics;
         _glyphCount = (uint)face.GlyphCount;
@@ -92,7 +93,7 @@ internal sealed class InstructionHinter
         IsTricky = IsTrickyFamily(face.FamilyName);
         _interpreter = new InstructionInterpreter(profile, controlValues.Length, face.GlyphCount);
 
-        ReadOnlySpan<byte> file = _file;
+        ReadOnlySpan<byte> file = _file.Span;
         SfntDirectory directory = face.Directory!;
         if (directory.TryFind(SfntTag.Head, out SfntTable head) && BigEndian.Fits(file.Length, head.Offset, 18))
         {
@@ -120,6 +121,12 @@ internal sealed class InstructionHinter
 
     /// <summary>Whether the face is one of the old fonts whose glyphs are wrong without their instructions.</summary>
     public bool IsTricky { get; }
+
+    /// <summary>
+    /// Whether the glyph loaded last says its contours overlap: a simple glyph's first flags, any component's, or a
+    /// composite's first component's, as <see cref="FontGlyphOutline.Overlap"/> reads them.
+    /// </summary>
+    public bool Overlap { get; private set; }
 
     /// <summary>Whether the face has instructions: a font program, a control value program or glyph ones.</summary>
     public bool HasInstructions { get; private set; }
@@ -257,6 +264,7 @@ internal sealed class InstructionHinter
         _pointCount = 0;
         _contourCount = 0;
         _loads = 0;
+        Overlap = false;
         if (!Load(glyph, 0))
         {
             return false;
@@ -286,7 +294,7 @@ internal sealed class InstructionHinter
             return false;
         }
 
-        ReadOnlySpan<byte> file = _file;
+        ReadOnlySpan<byte> file = _file.Span;
         long offset = _locations.Get(file, glyph, out long length);
         int contours = 0;
         int xMin = 0;
@@ -340,7 +348,7 @@ internal sealed class InstructionHinter
 
         if (contours > 0)
         {
-            return LoadSimple(glyph, unscaled, contours, start + HeaderLength, start + length);
+            return LoadSimple(unscaled, contours, start + HeaderLength, start + length);
         }
 
         _phantoms = Scale(unscaled);
@@ -361,10 +369,9 @@ internal sealed class InstructionHinter
 
     // A simple glyph: its points read into the interpreter's zone with the phantom points after them, scaled,
     // hinted by its program, and added to those loaded.
-    private bool LoadSimple(uint glyph, in Phantoms unscaled, int contours, long cursor, long limit)
+    private bool LoadSimple(in Phantoms unscaled, int contours, long cursor, long limit)
     {
-        _ = glyph;
-        ReadOnlySpan<byte> file = _file;
+        ReadOnlySpan<byte> file = _file.Span;
         if (contours >= 0xFFF || cursor + (2L * contours) + 2 > limit)
         {
             return false;
@@ -408,10 +415,12 @@ internal sealed class InstructionHinter
         cursor += instructions;
         int total = points + PhantomPoints;
         zone.Reserve(total, contours);
-        if (!ReadOutline(file, zone, points, cursor, limit))
+        if (!ReadOutline(file, zone, points, cursor, limit, out byte firstFlags))
         {
             return false;
         }
+
+        Overlap |= (firstFlags & OverlapSimple) != 0;
 
         unscaled.CopyTo(zone.UnscaledX, zone.UnscaledY, points);
         zone.Flags.AsSpan(points, PhantomPoints).Clear();
@@ -480,8 +489,10 @@ internal sealed class InstructionHinter
     }
 
     // A simple glyph's flags and coordinates, into the zone's unscaled positions and flags.
-    private static bool ReadOutline(ReadOnlySpan<byte> file, GlyphZone zone, int points, long cursor, long limit)
+    private static bool ReadOutline(
+        ReadOnlySpan<byte> file, GlyphZone zone, int points, long cursor, long limit, out byte firstFlags)
     {
+        firstFlags = 0;
         ReadOnlySpan<byte> glyph = file[..(int)limit];
         Span<byte> flags = zone.Flags.AsSpan(0, points);
         int at = (int)cursor;
@@ -494,6 +505,11 @@ internal sealed class InstructionHinter
             }
 
             byte value = glyph[at++];
+            if (flag == 0)
+            {
+                firstFlags = value;
+            }
+
             flags[flag++] = value;
             if ((value & Repeat) != 0)
             {
@@ -572,7 +588,7 @@ internal sealed class InstructionHinter
     // asks) or by matching points, then the composite's own program run on all their points.
     private bool LoadComposite(uint glyph, int depth, long start, long length)
     {
-        ReadOnlySpan<byte> file = _file;
+        ReadOnlySpan<byte> file = _file.Span;
         for (int i = 0; i < depth; i++)
         {
             if (_ancestors[i] == (int)glyph)
@@ -612,6 +628,7 @@ internal sealed class InstructionHinter
         }
         while ((flags & GlyphLoader.MoreComponents) != 0);
 
+        Overlap |= (BigEndian.UInt16(file, (int)cursor) & GlyphLoader.OverlapCompound) != 0;
         long instructionsAt = at;
         int startPoint = _pointCount;
         int startContour = _contourCount;
@@ -853,7 +870,7 @@ internal sealed class InstructionHinter
 
     // Whether the family is one of the tricky fonts, past the six capitals and a plus a PDF puts before a subset's
     // name.
-    private static bool IsTrickyFamily(string? family)
+    internal static bool IsTrickyFamily(string? family)
     {
         if (family is null)
         {

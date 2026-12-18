@@ -12,13 +12,20 @@ namespace GpuCs.Text.Fonts;
 /// FT_Load_Glyph with FT_LOAD_RENDER | FT_LOAD_TARGET_LIGHT: a TrueType glyph auto-hinted in light mode, a CFF one
 /// by the CFF hinter, then leaned and moved by the transform and rendered to 8-bit coverage. What it learns of the
 /// face it keeps, so set the face's design coordinates before making it; once its buffers have grown, rendering
-/// allocates nothing. A slant keeps the auto-hinter on, as FT_Load_Glyph's does. Not thread safe.
+/// allocates nothing. A slant keeps the auto-hinter on, as FT_Load_Glyph's does. With
+/// <see cref="GlyphHinting.Instructions"/> a TrueType glyph is hinted by the font's own instructions instead, where
+/// it has them and the size is whole pixels; a face whose glyphs only come right by them (old CJK fonts that place
+/// strokes by instructions) always is. Not thread safe.
 /// </summary>
 public sealed class FontGlyphRenderer
 {
     private readonly FontFace _face;
     private readonly FaceHintingFont? _font;
     private readonly AutoHinter? _hinter;
+    private readonly GlyphHinting _hinting;
+    private readonly bool _tricky;
+    private InstructionHinter? _instructions;
+    private bool _instructionsChecked;
     private readonly GlyphOutline _hinted = new();
     private readonly FontGlyphOutline _cff = new();
     private OutlinePoint[] _points = new OutlinePoint[64];
@@ -29,11 +36,16 @@ public sealed class FontGlyphRenderer
     private long _scale;
     private int _ppem;
 
-    /// <summary>A renderer for <paramref name="face"/>, at its design coordinates as they are now.</summary>
-    public FontGlyphRenderer(FontFace face)
+    /// <summary>
+    /// A renderer for <paramref name="face"/>, at its design coordinates as they are now, its TrueType glyphs hinted
+    /// as <paramref name="hinting"/> says.
+    /// </summary>
+    public FontGlyphRenderer(FontFace face, GlyphHinting hinting = GlyphHinting.Light)
     {
         ArgumentNullException.ThrowIfNull(face);
         _face = face;
+        _hinting = hinting;
+        _tricky = InstructionHinter.IsTrickyFamily(face.FamilyName);
         if (face.OutlineFormat == FontOutlineFormat.TrueType)
         {
             _font = new FaceHintingFont(face);
@@ -67,14 +79,22 @@ public sealed class FontGlyphRenderer
         int contours;
         if (_hinter is not null)
         {
-            if (!_hinter.LoadGlyph(glyph, _scale, _scale, _hinted))
+            InstructionHinter? instructions = Instructions();
+            if (instructions is not null && instructions.LoadGlyph(glyph, _hinted))
+            {
+                overlap = instructions.Overlap;
+            }
+            else if (_hinter.LoadGlyph(glyph, _scale, _scale, _hinted))
+            {
+                overlap = _font!.Overlap;
+            }
+            else
             {
                 return false;
             }
 
             points = _hinted.PointCount;
             contours = _hinted.ContourCount;
-            overlap = _font!.Overlap;
             Grow(points, contours);
             Place(_hinted.X.AsSpan(0, points), _hinted.Y.AsSpan(0, points), slant, deltaX);
             _hinted.ContourEnds.AsSpan(0, contours).CopyTo(_ends);
@@ -102,6 +122,25 @@ public sealed class FontGlyphRenderer
         var outline = new OutlineSpans(
             _points.AsSpan(0, points), tags, _ends.AsSpan(0, contours), overlap: overlap);
         return rasterizer.Render(outline, _ppem, out bitmap) == RasterError.None;
+    }
+
+    // The font's instructions set to the size, where they're asked for and can hint it, or the font is one whose
+    // glyphs are built by them: null for light hinting.
+    private InstructionHinter? Instructions()
+    {
+        if (!_tricky && (_hinting != GlyphHinting.Instructions || (_height & 63) != 0))
+        {
+            return null;
+        }
+
+        if (!_instructionsChecked)
+        {
+            _instructionsChecked = true;
+            InstructionHinter? hinter = InstructionHinter.Create(_face);
+            _instructions = hinter is { HasInstructions: true } ? hinter : null;
+        }
+
+        return _instructions is not null && _instructions.SetSize(_height) ? _instructions : null;
     }
 
     // FT_Set_Char_Size(face, 0, height, 72, 72): a nominal request, at least a pixel, scaled by the em.

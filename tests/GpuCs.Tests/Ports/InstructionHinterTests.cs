@@ -34,6 +34,26 @@ public partial class InstructionHinterTests
     }
 
     [Test]
+    [Arguments("Inter-Regular.ttf")]
+    [Arguments("Inter-SemiBold.ttf")]
+    public async Task EveryGlyphOfTheGallerysFontsIsHintedAsFreeTypeHintsIt(string font)
+    {
+        Oracle.Require();
+        string? root = AppContext.BaseDirectory;
+        while (root is not null && !File.Exists(Path.Combine(root, "GpuCs.slnx")))
+        {
+            root = Path.GetDirectoryName(root);
+        }
+
+        if (root is null)
+        {
+            Skip.Test("not run from inside the repository");
+        }
+
+        await CompareEverySize(Path.Combine(root, "samples", "Gallery", "Fonts", font), 0);
+    }
+
+    [Test]
     [Arguments("segoeui.ttf", 0)]
     [Arguments("segoeuib.ttf", 0)]
     [Arguments("seguisb.ttf", 0)]
@@ -59,6 +79,17 @@ public partial class InstructionHinterTests
     [Arguments("sylfaen.ttf", 0)]
     [Arguments("gadugi.ttf", 0)]
     [Arguments("webdings.ttf", 0)]
+    [Arguments("LeelawUI.ttf", 0)]
+    [Arguments("ebrima.ttf", 0)]
+    [Arguments("micross.ttf", 0)]
+    [Arguments("mmrtext.ttf", 0)]
+    [Arguments("javatext.ttf", 0)]
+    [Arguments("himalaya.ttf", 0)]
+    [Arguments("msyi.ttf", 0)]
+    [Arguments("mvboli.ttf", 0)]
+    [Arguments("ntailu.ttf", 0)]
+    [Arguments("phagspa.ttf", 0)]
+    [Arguments("taile.ttf", 0)]
     public async Task EveryGlyphOfAWindowsFontIsHintedAsFreeTypeHintsIt(string font, int index)
     {
         Oracle.Require();
@@ -108,6 +139,47 @@ public partial class InstructionHinterTests
 
         // Hinting fits most glyphs' stems and heights to the pixel grid along y.
         await Assert.That(moved).IsGreaterThan(glyphs * 3 / 4);
+    }
+
+    [Test]
+    public async Task RenderingByInstructionsAllocatesNothingOnceWarm()
+    {
+        string path = OperatingSystem.IsWindows() && File.Exists(@"C:\Windows\Fonts\arial.ttf")
+            ? @"C:\Windows\Fonts\arial.ttf"
+            : Path.Combine(FontDirectory, "NotoSans-Regular.ttf");
+        FontFace face = FontFace.Open(File.ReadAllBytes(path), 0, out _)!;
+        var renderer = new FontGlyphRenderer(face, GlyphHinting.Instructions);
+        var rasterizer = new OutlineRasterizer();
+        int glyphs = Math.Min(face.GlyphCount, 400);
+
+        // Every glyph once at both sizes first: the buffers grow to the largest then.
+        RenderEveryGlyph(renderer, rasterizer, glyphs, 11);
+        RenderEveryGlyph(renderer, rasterizer, glyphs, 24);
+
+        using var noGc = NoGc.Region();
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        int rendered = 0;
+        for (int round = 0; round < 3; round++)
+        {
+            rendered += RenderEveryGlyph(renderer, rasterizer, glyphs, 11);
+            rendered += RenderEveryGlyph(renderer, rasterizer, glyphs, 24);
+        }
+
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        Console.WriteLine($"{rendered} glyphs rendered by {Path.GetFileName(path)}'s instructions, {allocated} B");
+        await Assert.That(rendered).IsGreaterThan(0);
+        await Allocations.AssertNone(allocated);
+    }
+
+    private static int RenderEveryGlyph(FontGlyphRenderer renderer, OutlineRasterizer rasterizer, int glyphs, int size)
+    {
+        int rendered = 0;
+        for (uint glyph = 0; glyph < glyphs; glyph++)
+        {
+            rendered += renderer.TryRender(glyph, size, 0, 0, rasterizer, out _) ? 1 : 0;
+        }
+
+        return rendered;
     }
 
     private static async Task CompareEverySize(string path, int index)

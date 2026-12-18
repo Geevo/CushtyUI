@@ -142,8 +142,18 @@ ten sizes, upright, moved and leaned, against FreeType: 123,643 renderings, ever
 of 122,670 glyphs the same. `FontGlyphBenchmarks` times a page of glyphs under NativeAOT: Segoe UI opened and 432
 glyphs drawn in 1.50 ms against FreeType's 1.89.
 
-Not followed: FreeType's tricky-font list (old CJK fonts that need their bytecode), and a monochrome `EBDT` strike at
-its own size, which FreeType chose over the outline and the app drew as nothing; the port draws the outline.
+Not followed: a monochrome `EBDT` strike at its own size, which FreeType chose over the outline and the app drew as
+nothing; the port draws the outline.
+
+## Instructions (2026-12-18)
+
+`Instructions/` runs a TrueType font's own programs (fpgm, prep, cvt and each glyph's) as the OpenType spec
+describes them, with a grayscale renderer's backward compatibility mode (x moves kept out), and loads the glyph with
+its phantom points. `InstructionHinterTests` compares every glyph of 44 faces (36 of Windows' own, Segoe UI, Arial,
+Consolas, Times New Roman, Calibri, the CJK faces and MingLiU-ExtB among them, and the test and Gallery fonts) at 9
+to 20 px with FreeType's v40 interpreter as the oracle: 3,249,540 loadings, every point the same.
+Tricky fonts are found by family name only; FreeType's list of 31 faces known by their table checksums is not kept.
+On Windows `FontRasterizer` uses the instructions at whole-pixel sizes; elsewhere the auto-hinter stays.
 
 ## Shaping wired in (2026-12-18)
 

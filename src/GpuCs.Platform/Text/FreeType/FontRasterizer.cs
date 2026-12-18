@@ -3,8 +3,9 @@ using GpuCs.Text.Fonts;
 namespace GpuCs.Text.FreeType;
 
 /// <summary>
-/// Glyphs drawn in C# (GpuCs.Text.Fonts): outlines light-hinted to 8-bit coverage with subpixel pen offsets,
-/// COLR glyphs painted and colour bitmap strikes scaled, to premultiplied BGRA. One instance per thread.
+/// Glyphs drawn in C# (GpuCs.Text.Fonts): outlines hinted as <see cref="FontLibrary.Hinting"/> says to 8-bit coverage
+/// with subpixel pen offsets, COLR glyphs painted and colour bitmap strikes scaled, to premultiplied BGRA. One
+/// instance per thread.
 /// </summary>
 public sealed class FontRasterizer : IGlyphRasterizer, IDisposable
 {
@@ -52,7 +53,7 @@ public sealed class FontRasterizer : IGlyphRasterizer, IDisposable
             }
 
             FontLibrary.Vary(face, data.Weight);
-            _renderers[index] = new FontGlyphRenderer(face);
+            _renderers[index] = new FontGlyphRenderer(face, FontLibrary.Hinting);
             _files[index] = data.File.Reference(); // the face reads the mapping: kept until this is disposed
         }
 

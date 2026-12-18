@@ -393,6 +393,8 @@ internal sealed partial class InstructionInterpreter
                     Definition = record,
                     Instruction = true,
                 };
+                // The opcode's own pops and pushes don't apply: the definition's instructions do the stack's work.
+                _newTop = _top;
                 GoToRange(definition.Range, definition.Start);
                 return;
             }
