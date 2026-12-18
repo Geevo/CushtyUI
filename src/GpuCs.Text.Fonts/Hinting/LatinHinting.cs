@@ -641,16 +641,16 @@ internal sealed partial class LatinMetrics
             foreach (int second in opposites)
             {
                 ref HintSegment segment2 = ref segments[second];
+                // The overlap's ends are taken by masks of the signs of the differences, and the pair is passed
+                // over by one test of both conditions: in this loop the compiler makes Math.Max and Math.Min
+                // branches, and those and a branch for each condition mispredicted.
                 long position2 = segment2.Pos;
-                if (position2 <= position1)
-                {
-                    continue;
-                }
-
-                long min = Math.Max(minCoord1, segment2.MinCoord);
-                long max = Math.Min(maxCoord1, segment2.MaxCoord);
+                long minDifference = minCoord1 - segment2.MinCoord;
+                long maxDifference = maxCoord1 - segment2.MaxCoord;
+                long min = minCoord1 - (minDifference & (minDifference >> 63));
+                long max = maxCoord1 - (maxDifference & ~(maxDifference >> 63));
                 long length = max - min;
-                if (length < lengthThreshold)
+                if ((position2 <= position1) | (length < lengthThreshold))
                 {
                     continue;
                 }
