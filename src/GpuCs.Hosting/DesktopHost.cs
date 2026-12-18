@@ -132,9 +132,11 @@ public static class DesktopHost
 
         windows.CloseAll(except: main);
         RenderLoop render = main.Render;
+        // Read while the window still draws: stopping lets the GPU driver go, and with it what it held.
+        long workingSet = Environment.WorkingSet;
         bool joined = render.Stop(TimeSpan.FromSeconds(2));
         LastSessionStats = render.Stats;
-        PrintSummary(render, processAge, joined, launchStart);
+        PrintSummary(render, processAge, joined, launchStart, workingSet);
         PrintSessionEnd(loop, fonts, windows.RenderError == render.Error ? null : windows.RenderError);
         app.OnClosed(main.Ui);
         return windows.RenderError == null && !loop.ScriptFailed ? 0 : 1;
@@ -235,7 +237,8 @@ public static class DesktopHost
     /// <summary>The frame statistics of the last window session to end, its summary's numbers, for tests.</summary>
     internal static FrameStats? LastSessionStats { get; private set; }
 
-    private static void PrintSummary(RenderLoop render, double processAgeAtMain, bool joined, long launchStart)
+    private static void PrintSummary(
+        RenderLoop render, double processAgeAtMain, bool joined, long launchStart, long workingSet)
     {
         FrameStats stats = render.Stats;
         Console.WriteLine("[gpu-cs] ---- session summary ----");
@@ -324,7 +327,7 @@ public static class DesktopHost
         Console.WriteLine(
             $"  GC collections        : gen0 {GC.CollectionCount(0)}, gen1 {GC.CollectionCount(1)}, "
                 + $"gen2 {GC.CollectionCount(2)}");
-        Console.WriteLine($"  working set           : {Environment.WorkingSet / (1024.0 * 1024.0):F1} MiB");
+        Console.WriteLine($"  working set           : {workingSet / (1024.0 * 1024.0):F1} MiB");
         if (!joined)
         {
             Console.WriteLine("  warning: render thread did not stop within 2 s");
