@@ -16,6 +16,9 @@ internal static unsafe partial class WaylandConnection
     public static bool LeftHeld;
 
     private static WaylandWindow? s_pointerFocus, s_keyboardFocus;
+
+    /// <summary>The surface of the window that has the keyboard; 0 for none of ours.</summary>
+    public static nint FocusedSurface => s_keyboardFocus?.Surface ?? 0;
     private static float s_pointerX, s_pointerY; // surface-local, logical
     // This pointer frame's scroll in notches: a wheel's (value120), else a touchpad's (axis, 10 a notch as SDL counts).
     private static float s_wheelX, s_wheelY, s_smoothX, s_smoothY;
@@ -78,6 +81,14 @@ internal static unsafe partial class WaylandConnection
             DataDevice = Wl.Create(
                 DataDeviceManager, 1, WaylandProtocols.DataDevice, [default, WlArgument.Of(Seat)]);
             Listen(DataDevice, WaylandObject.DataDevice);
+        }
+
+        if (PrimaryManager != 0 && PrimaryDevice == 0)
+        {
+            const uint GetDevice = 1;
+            PrimaryDevice = Wl.Create(
+                PrimaryManager, GetDevice, WaylandProtocols.PrimaryDevice, [default, WlArgument.Of(Seat)]);
+            Listen(PrimaryDevice, WaylandObject.PrimaryDevice);
         }
 
         if (TextInputManager != 0 && TextInput == 0)

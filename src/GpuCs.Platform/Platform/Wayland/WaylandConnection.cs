@@ -12,6 +12,7 @@ internal static unsafe partial class WaylandConnection
 {
     public static nint Display { get; private set; }
     public static nint Compositor, WmBase, Seat, DataDeviceManager, DecorationManager, Viewporter, Exporter;
+    public static nint Shm, IconManager, Activation, WmDialog, PrimaryManager;
     public static nint FractionalScaleManager, CursorShapeManager, TextInputManager, OutputManager;
     private static uint s_seatVersion;
     private static int s_displayFd = -1, s_wakeFd = -1;
@@ -124,6 +125,7 @@ internal static unsafe partial class WaylandConnection
                 case WaylandObject.Surface:
                 case WaylandObject.FractionalScale:
                 case WaylandObject.Exported:
+                case WaylandObject.ActivationToken:
                     if (Windows.TryGetValue(window, out WaylandWindow? target))
                     {
                         target.OnEvent((WaylandObject)kind, opcode, args);
@@ -163,6 +165,15 @@ internal static unsafe partial class WaylandConnection
                     break;
                 case WaylandObject.TextInput:
                     OnTextInput(opcode, args);
+                    break;
+                case WaylandObject.PrimaryDevice:
+                    OnPrimaryDevice(opcode, args);
+                    break;
+                case WaylandObject.PrimaryOffer:
+                    OnPrimaryOffer(proxy, opcode, args);
+                    break;
+                case WaylandObject.PrimarySource:
+                    OnPrimarySource(proxy, opcode, args);
                     break;
                 default:
                     break;
@@ -235,6 +246,26 @@ internal static unsafe partial class WaylandConnection
             {
                 WatchLogicalSize(output);
             }
+        }
+        else if (Wl.Is(interfaceName, "wl_shm"u8))
+        {
+            Shm = Bind(name, WaylandProtocols.Shm, version, 1);
+        }
+        else if (Wl.Is(interfaceName, "xdg_toplevel_icon_manager_v1"u8))
+        {
+            IconManager = Bind(name, WaylandProtocols.IconManager, version, 1);
+        }
+        else if (Wl.Is(interfaceName, "xdg_activation_v1"u8))
+        {
+            Activation = Bind(name, WaylandProtocols.Activation, version, 1);
+        }
+        else if (Wl.Is(interfaceName, "xdg_wm_dialog_v1"u8))
+        {
+            WmDialog = Bind(name, WaylandProtocols.WmDialog, version, 1);
+        }
+        else if (Wl.Is(interfaceName, "zwp_primary_selection_device_manager_v1"u8))
+        {
+            PrimaryManager = Bind(name, WaylandProtocols.PrimaryManager, version, 1);
         }
         else if (Wl.Is(interfaceName, "zxdg_exporter_v2"u8))
         {

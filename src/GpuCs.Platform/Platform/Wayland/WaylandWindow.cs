@@ -148,6 +148,9 @@ public sealed unsafe class WaylandWindow : IPlatformWindow
             case WaylandObject.Exported when opcode == 0: // handle
                 _exportedHandle = Wl.Text((byte*)args[0].Pointer);
                 break;
+            case WaylandObject.ActivationToken when opcode == 0: // done(token)
+                _activationToken = Wl.Text((byte*)args[0].Pointer);
+                break;
             default:
                 break;
         }
@@ -444,19 +447,108 @@ public sealed unsafe class WaylandWindow : IPlatformWindow
 
         IsShown = true;
         QueueSizeChange(force: true);
+        // The launcher's token (a notification, a dock, another app's window): the first window takes the focus it
+        // was started with. Taken once, so the app's later windows and children don't reuse it.
+        if (Environment.GetEnvironmentVariable(StartupToken) is { Length: > 0 } token)
+        {
+            Environment.SetEnvironmentVariable(StartupToken, null);
+            Activate(token);
+        }
     }
 
-    /// <summary>Wayland lets a window raise itself only with a token from the input that asked (xdg-activation).
+    private const string StartupToken = "XDG_ACTIVATION_TOKEN";
+
+    /// <summary>
+    /// Brings the window forward where the compositor lets it (xdg-activation): with a token for the last input the
+    /// app had, which it gives when that input was recent and in the app's own window. Nothing without the protocol.
     /// </summary>
     public void Raise()
     {
+        if (ActivationToken() is { } token)
+        {
+            Activate(token);
+        }
     }
 
+    // A token for the app's last input (its serial on the seat) in the window that has the keyboard, or this one.
+    private string? ActivationToken()
+    {
+        if (WaylandConnection.Activation == 0 || _closed)
+        {
+            return null;
+        }
+
+        const uint GetToken = 1, SetSerial = 0, SetAppId = 1, SetSurface = 2, Commit = 3, DestroyToken = 4;
+        _activationToken = null;
+        nint token = Wl.Create(WaylandConnection.Activation, GetToken, WaylandProtocols.ActivationToken, [default]);
+        WaylandConnection.Listen(token, WaylandObject.ActivationToken, Id);
+        if (WaylandConnection.InputSerial != 0 && WaylandConnection.Seat != 0)
+        {
+            WlArgument[] serial = [WlArgument.Of(WaylandConnection.InputSerial), WlArgument.Of(WaylandConnection.Seat)];
+            Wl.Request(token, SetSerial, serial);
+        }
+
+        if (AppId is { Length: > 0 } appId)
+        {
+            Wl.RequestText(token, SetAppId, appId);
+        }
+
+        nint focused = WaylandConnection.FocusedSurface;
+        Wl.Request(token, SetSurface, [WlArgument.Of(focused != 0 ? focused : _surface)]);
+        Wl.Request(token, Commit);
+        for (int round = 0; round < 5 && _activationToken == null; round++)
+        {
+            Wl.wl_display_roundtrip(WaylandConnection.Display);
+        }
+
+        Wl.Destroy(token, DestroyToken);
+        return _activationToken;
+    }
+
+    private string? _activationToken;
+
+    private void Activate(string token)
+    {
+        if (WaylandConnection.Activation == 0)
+        {
+            return;
+        }
+
+        const uint ActivateRequest = 2;
+        byte[] text = Wl.Utf8(token);
+        fixed (byte* tokenText = text)
+        {
+            WlArgument[] arguments = [WlArgument.Of((nint)tokenText), WlArgument.Of(_surface)];
+            Wl.Request(WaylandConnection.Activation, ActivateRequest, arguments);
+        }
+
+        Wl.wl_display_flush(WaylandConnection.Display);
+    }
+
+    /// <summary>
+    /// A child window over <paramref name="parent"/> (none: on its own again); a modal one holds its parent as a
+    /// dialog does, where the compositor has xdg-dialog. Applied with the window's next frame.
+    /// </summary>
     public void SetParent(IPlatformWindow? parent, bool modal)
     {
+        const uint SetParentRequest = 1, GetDialog = 1, SetModal = 1, UnsetModal = 2;
         nint parentToplevel = parent is WaylandWindow window ? window._toplevel : 0;
-        Wl.Request(_toplevel, 1, [WlArgument.Of(parentToplevel)]);
+        Wl.Request(_toplevel, SetParentRequest, [WlArgument.Of(parentToplevel)]);
+        if (WaylandConnection.WmDialog == 0)
+        {
+            return;
+        }
+
+        if (_dialog == 0)
+        {
+            _dialog = Wl.Create(
+                WaylandConnection.WmDialog, GetDialog, WaylandProtocols.Dialog, [default, WlArgument.Of(_toplevel)]);
+        }
+
+        Wl.Request(_dialog, modal && parentToplevel != 0 ? SetModal : UnsetModal);
     }
+
+    private nint _dialog;
 
     public void SetMinimumSize(int width, int height)
     {
@@ -472,8 +564,41 @@ public sealed unsafe class WaylandWindow : IPlatformWindow
         Wl.Request(_toplevel, 7, [WlArgument.Of(maxWidth), WlArgument.Of(maxHeight)]); // set_max_size
     }
 
-    /// <summary>Not yet: the icon is the desktop file's, found by the app id.</summary>
-    public bool SetIcon(int width, int height, ReadOnlySpan<byte> rgba) => false;
+    /// <summary>
+    /// The window's icon from pixels (xdg-toplevel-icon), where the compositor has the protocol; false without it,
+    /// when the icon is the one the desktop file the app id names gives.
+    /// </summary>
+    public bool SetIcon(int width, int height, ReadOnlySpan<byte> rgba)
+    {
+        if (WaylandConnection.IconManager == 0 || WaylandConnection.Shm == 0 || _closed || width <= 0
+            || height <= 0 || rgba.Length < width * height * 4)
+        {
+            return false;
+        }
+
+        int side = Math.Max(width, height); // the protocol takes square icons: a wide one is centred in its square
+        byte[] pixels = WaylandIcon.Square(rgba, width, height);
+        nint buffer = WaylandIcon.Buffer(pixels, side);
+        if (buffer == 0)
+        {
+            return false;
+        }
+
+        const uint CreateIcon = 1, SetIconRequest = 2, AddBuffer = 2, DestroyIcon = 0, DestroyBuffer = 0;
+        nint icon = Wl.Create(WaylandConnection.IconManager, CreateIcon, WaylandProtocols.Icon, [default]);
+        Wl.Request(icon, AddBuffer, [WlArgument.Of(buffer), WlArgument.Of(1)]);
+        Wl.Request(WaylandConnection.IconManager, SetIconRequest, [WlArgument.Of(_toplevel), WlArgument.Of(icon)]);
+        Wl.Destroy(icon, DestroyIcon);
+        Wl.Destroy(_iconBuffer, DestroyBuffer); // the one before, replaced
+        _iconBuffer = buffer;
+        Wl.wl_display_flush(WaylandConnection.Display);
+        return true;
+    }
+
+    private nint _iconBuffer;
+
+    /// <summary>The window's wl_surface.</summary>
+    internal nint Surface => _surface;
 
     public void SetTitle(string title) => Wl.RequestText(_toplevel, 2, title);
 
@@ -639,6 +764,10 @@ public sealed unsafe class WaylandWindow : IPlatformWindow
 
     public int GetClipboardHtml(ref char[] buffer) => WaylandConnection.GetClipboard(ref buffer, html: true);
 
+    public void SetPrimarySelection(ReadOnlySpan<char> text) => WaylandConnection.SetPrimarySelection(text);
+
+    public int GetPrimarySelection(ref char[] buffer) => WaylandConnection.GetPrimarySelection(ref buffer);
+
     public void SetCursor(PointerCursor cursor) => WaylandConnection.SetCursor(cursor);
 
     public void Dispose()
@@ -653,6 +782,8 @@ public sealed unsafe class WaylandWindow : IPlatformWindow
         {
             WaylandConnection.RemoveWindow(this, _surface);
             Wl.Destroy(_exported);
+            Wl.Destroy(_dialog);
+            Wl.Destroy(_iconBuffer);
             Wl.Destroy(_fractionalScale);
             Wl.Destroy(_viewport);
             Wl.Destroy(_decoration);

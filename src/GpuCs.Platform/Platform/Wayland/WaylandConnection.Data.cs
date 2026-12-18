@@ -92,7 +92,8 @@ internal static unsafe partial class WaylandConnection
     }
 
     // Reads what another app offers as this type: it writes into a pipe, which is read to its end (up to a second).
-    private static byte[] Receive(nint offer, string type)
+    // The offer's receive request is opcode 1 on wl_data_offer, 0 on a primary selection's.
+    private static byte[] Receive(nint offer, string type, uint receive = 1)
     {
         const int CloseOnExec = 0x80000;
         int* fds = stackalloc int[2];
@@ -104,7 +105,7 @@ internal static unsafe partial class WaylandConnection
         byte[] typeBytes = Wl.Utf8(type);
         fixed (byte* typeText = typeBytes)
         {
-            Wl.Request(offer, 1, [WlArgument.Of((nint)typeText), WlArgument.Of(fds[1])]);
+            Wl.Request(offer, receive, [WlArgument.Of((nint)typeText), WlArgument.Of(fds[1])]);
         }
 
         Wl.close(fds[1]);
@@ -170,22 +171,7 @@ internal static unsafe partial class WaylandConnection
         {
             case 1: // send(type, fd)
                 string type = Wl.Text((byte*)args[0].Pointer) ?? "";
-                byte[] bytes = Encoding.UTF8.GetBytes(type == Html ? s_copiedHtml : s_copiedText);
-                fixed (byte* data = bytes)
-                {
-                    for (int written = 0; written < bytes.Length;)
-                    {
-                        nint count = Wl.write(args[1].Int, data + written, (nuint)(bytes.Length - written));
-                        if (count <= 0)
-                        {
-                            break;
-                        }
-
-                        written += (int)count;
-                    }
-                }
-
-                Wl.close(args[1].Int);
+                WriteAndClose(args[1].Int, type == Html ? s_copiedHtml : s_copiedText);
                 break;
             case 2: // cancelled: another app's copy replaced ours
                 Wl.Destroy(source, 1);
@@ -198,6 +184,27 @@ internal static unsafe partial class WaylandConnection
             default:
                 break;
         }
+    }
+
+    // Writes text to the pipe another app reads what we offer from, and closes our end.
+    private static void WriteAndClose(int fd, string text)
+    {
+        byte[] bytes = Encoding.UTF8.GetBytes(text);
+        fixed (byte* data = bytes)
+        {
+            for (int written = 0; written < bytes.Length;)
+            {
+                nint count = Wl.write(fd, data + written, (nuint)(bytes.Length - written));
+                if (count <= 0)
+                {
+                    break;
+                }
+
+                written += (int)count;
+            }
+        }
+
+        Wl.close(fd);
     }
 
     /// <summary>The clipboard's text or HTML into <paramref name="buffer"/>; 0 when it has none.</summary>
@@ -218,6 +225,11 @@ internal static unsafe partial class WaylandConnection
             return 0;
         }
 
+        return CopyOut(text, ref buffer);
+    }
+
+    private static int CopyOut(string text, ref char[] buffer)
+    {
         if (buffer.Length < text.Length)
         {
             buffer = new char[Math.Max(buffer.Length * 2, text.Length)];

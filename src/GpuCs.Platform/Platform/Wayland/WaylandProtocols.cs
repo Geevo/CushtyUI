@@ -18,6 +18,9 @@ internal static unsafe class WaylandProtocols
     public static readonly WlInterface* TextInputManager, TextInput;
     public static readonly WlInterface* OutputManager, XdgOutput;
     public static readonly WlInterface* Exporter, Exported;
+    public static readonly WlInterface* Shm, ShmPool, Buffer, IconManager, Icon;
+    public static readonly WlInterface* Activation, ActivationToken, WmDialog, Dialog;
+    public static readonly WlInterface* PrimaryManager, PrimaryDevice, PrimaryOffer, PrimarySource;
 
     static WaylandProtocols()
     {
@@ -34,6 +37,9 @@ internal static unsafe class WaylandProtocols
         DataDeviceManager = Core(library, "wl_data_device_manager_interface");
         DataDevice = Core(library, "wl_data_device_interface");
         DataSource = Core(library, "wl_data_source_interface");
+        Shm = Core(library, "wl_shm_interface");
+        ShmPool = Core(library, "wl_shm_pool_interface");
+        Buffer = Core(library, "wl_buffer_interface");
 
         WmBase = Wl.Interface("xdg_wm_base", 5,
             ["destroy:", "create_positioner:n", "get_xdg_surface:no", "pong:u"], ["ping:u"]);
@@ -65,6 +71,23 @@ internal static unsafe class WaylandProtocols
             ["logical_position:ii", "logical_size:ii", "done:", "name:2s", "description:2s"]);
         Exporter = Wl.Interface("zxdg_exporter_v2", 1, ["destroy:", "export_toplevel:no"], []);
         Exported = Wl.Interface("zxdg_exported_v2", 1, ["destroy:"], ["handle:s"]);
+        IconManager = Wl.Interface("xdg_toplevel_icon_manager_v1", 1,
+            ["destroy:", "create_icon:n", "set_icon:o?o"], ["icon_size:i", "done:"]);
+        Icon = Wl.Interface("xdg_toplevel_icon_v1", 1, ["destroy:", "set_name:s", "add_buffer:oi"], []);
+        Activation = Wl.Interface("xdg_activation_v1", 1,
+            ["destroy:", "get_activation_token:n", "activate:so"], []);
+        ActivationToken = Wl.Interface("xdg_activation_token_v1", 1,
+            ["set_serial:uo", "set_app_id:s", "set_surface:o", "commit:", "destroy:"], ["done:s"]);
+        WmDialog = Wl.Interface("xdg_wm_dialog_v1", 1, ["destroy:", "get_xdg_dialog:no"], []);
+        Dialog = Wl.Interface("xdg_dialog_v1", 1, ["destroy:", "set_modal:", "unset_modal:"], []);
+        PrimaryManager = Wl.Interface("zwp_primary_selection_device_manager_v1", 1,
+            ["create_source:n", "get_device:no", "destroy:"], []);
+        PrimaryDevice = Wl.Interface("zwp_primary_selection_device_v1", 1,
+            ["set_selection:?ou", "destroy:"], ["data_offer:n", "selection:?o"]);
+        PrimaryOffer = Wl.Interface("zwp_primary_selection_offer_v1", 1, ["receive:sh", "destroy:"], ["offer:s"]);
+        PrimarySource = Wl.Interface("zwp_primary_selection_source_v1", 1,
+            ["offer:s", "destroy:"], ["send:sh", "cancelled:"]);
+        Wl.EventMakes(PrimaryDevice, 0, PrimaryOffer);
         TextInputManager = Wl.Interface("zwp_text_input_manager_v3", 1, ["destroy:", "get_text_input:no"], []);
         TextInput = Wl.Interface("zwp_text_input_v3", 1,
             [
@@ -101,4 +124,8 @@ internal enum WaylandObject
     XdgOutput,
     Ignored,
     Exported,
+    ActivationToken,
+    PrimaryDevice,
+    PrimaryOffer,
+    PrimarySource,
 }

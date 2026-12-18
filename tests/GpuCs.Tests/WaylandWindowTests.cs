@@ -34,6 +34,70 @@ public class WaylandWindowTests
         await Assert.That(Matches("wl_se"u8, "wl_seat"u8)).IsFalse();
     }
 
+    [Test]
+    public async Task AnIconIsAPremultipliedBgraSquareWithTheImageCentred()
+    {
+        // 2 wide, 1 high: half-transparent red, then opaque blue; in a 2 by 2 square, its second row empty
+        byte[] rgba = [255, 0, 0, 128, 0, 0, 255, 255];
+        byte[] square = WaylandIcon.Square(rgba, 2, 1);
+        await Assert.That(square.Length).IsEqualTo(2 * 2 * 4);
+        await Assert.That(string.Join(",", square[..8])).IsEqualTo("0,0,128,128,255,0,0,255");
+        await Assert.That(square[8..].All(channel => channel == 0)).IsTrue();
+    }
+
+    [Test]
+    public async Task ATallIconIsCentredAcross()
+    {
+        byte[] rgba = [10, 20, 30, 255, 40, 50, 60, 255, 70, 80, 90, 255];
+        byte[] square = WaylandIcon.Square(rgba, 1, 3);
+        int middleOfFirstRow = 1 * 4;
+        string middle = string.Join(",", square[middleOfFirstRow..(middleOfFirstRow + 4)]);
+        await Assert.That(middle).IsEqualTo("30,20,10,255");
+        await Assert.That(square[0..4].All(channel => channel == 0)).IsTrue();
+    }
+
+    // The requests sent by number name what the protocols' XML gives them: a wrong number is a different request.
+    [Test]
+    [Arguments("xdg_toplevel_icon_manager_v1", 1, "create_icon")]
+    [Arguments("xdg_toplevel_icon_manager_v1", 2, "set_icon")]
+    [Arguments("xdg_toplevel_icon_v1", 2, "add_buffer"), Arguments("xdg_activation_v1", 1, "get_activation_token")]
+    [Arguments("xdg_activation_v1", 2, "activate"), Arguments("xdg_activation_token_v1", 0, "set_serial")]
+    [Arguments("xdg_activation_token_v1", 2, "set_surface"), Arguments("xdg_activation_token_v1", 3, "commit")]
+    [Arguments("xdg_activation_token_v1", 4, "destroy"), Arguments("xdg_wm_dialog_v1", 1, "get_xdg_dialog")]
+    [Arguments("xdg_dialog_v1", 1, "set_modal"), Arguments("xdg_dialog_v1", 2, "unset_modal")]
+    [Arguments("zwp_primary_selection_device_manager_v1", 0, "create_source")]
+    [Arguments("zwp_primary_selection_device_manager_v1", 1, "get_device")]
+    [Arguments("zwp_primary_selection_device_v1", 0, "set_selection")]
+    [Arguments("zwp_primary_selection_offer_v1", 0, "receive")]
+    [Arguments("zwp_primary_selection_source_v1", 1, "destroy")]
+    public async Task ARequestSentByNumberIsTheOneMeant(string protocol, int opcode, string request)
+    {
+        if (!OperatingSystem.IsLinux())
+        {
+            return; // the protocols are made beside libwayland-client, which only Linux has
+        }
+
+        await Assert.That(RequestName(protocol, opcode)).IsEqualTo(request);
+    }
+
+    private static unsafe string? RequestName(string protocol, int opcode)
+    {
+        WlInterface* made = protocol switch
+        {
+            "xdg_toplevel_icon_manager_v1" => WaylandProtocols.IconManager,
+            "xdg_toplevel_icon_v1" => WaylandProtocols.Icon,
+            "xdg_activation_v1" => WaylandProtocols.Activation,
+            "xdg_activation_token_v1" => WaylandProtocols.ActivationToken,
+            "xdg_wm_dialog_v1" => WaylandProtocols.WmDialog,
+            "xdg_dialog_v1" => WaylandProtocols.Dialog,
+            "zwp_primary_selection_device_manager_v1" => WaylandProtocols.PrimaryManager,
+            "zwp_primary_selection_device_v1" => WaylandProtocols.PrimaryDevice,
+            "zwp_primary_selection_offer_v1" => WaylandProtocols.PrimaryOffer,
+            _ => WaylandProtocols.PrimarySource,
+        };
+        return Wl.Text(made->Methods[opcode].Name);
+    }
+
     private static unsafe bool Matches(ReadOnlySpan<byte> name, ReadOnlySpan<byte> want)
     {
         byte[] terminated = [.. name, 0];

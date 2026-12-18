@@ -179,6 +179,12 @@ internal static unsafe partial class Wl
     [LibraryImport(C)]
     public static partial int munmap(nint address, nuint length);
 
+    [LibraryImport(C, StringMarshalling = StringMarshalling.Utf8)]
+    public static partial int memfd_create(string name, uint flags);
+
+    [LibraryImport(C)]
+    public static partial int ftruncate(int fd, long length);
+
     /// <summary>A message with no arguments, or with these.</summary>
     public static nint Request(nint proxy, uint opcode, ReadOnlySpan<WlArgument> args = default)
     {
@@ -260,6 +266,17 @@ internal static unsafe partial class Wl
         made->EventCount = events.Length;
         made->Events = Messages(events);
         return made;
+    }
+
+    /// <summary>
+    /// Names the interface of the object event <paramref name="eventIndex"/> of <paramref name="of"/> makes with its
+    /// one argument (a new_id), which libwayland needs to make the object's proxy.
+    /// </summary>
+    public static void EventMakes(WlInterface* of, int eventIndex, WlInterface* made)
+    {
+        var types = (void**)NativeMemory.AllocZeroed(1, (nuint)sizeof(void*));
+        types[0] = made;
+        of->Events[eventIndex].Types = types;
     }
 
     // Every argument's interface unknown: libwayland needs one only for an object an event makes.
