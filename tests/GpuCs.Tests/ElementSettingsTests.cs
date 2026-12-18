@@ -128,4 +128,44 @@ public class ElementSettingsTests
         Span<byte> pixel = shot.Pixel(x, y);
         return pixel[2] > 200 && pixel[0] < 60;
     }
+
+    // A size of the theme's scale worked out from state takes the long form, .TextSize(size), as .AlignItems(align)
+    // is .ItemsCenter()'s; an on/off setting takes a bool, .Muted(done).
+    internal sealed class ScaleApp : App<int>
+    {
+        protected override void Render()
+        {
+            bool compact = true;
+            TextSize compactSize = compact ? TextSize.Small : TextSize.Body;
+            using (Column().Gap(8))
+            {
+                Text("Body text", id: 1);
+                Text("Small text", id: 2).TextSize(compactSize).Muted(compact);
+                Text("Short form", id: 3).Small();
+                Text("A title", id: 4).TextSize(TextSize.Title);
+                Text("Short title", id: 5).Title();
+                Text("Body again", id: 6).Title().TextSize(TextSize.Body);
+            }
+        }
+
+        protected override void Update(UiContext ui, int message)
+        {
+        }
+    }
+
+    [Test]
+    public async Task TheTypeScaleHasALongForm()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        using var host = new HeadlessHost(
+            new ScaleApp(),
+            new HeadlessOptions { Width = 300, Height = 200, Fonts = fonts });
+        host.Settle();
+        float body = host.Find("Body text").Bounds.Height;
+        await Assert.That(host.Find("Small text").Bounds.Height).IsLessThan(body);
+        await Assert.That(host.Find("Small text").Bounds.Height).IsEqualTo(host.Find("Short form").Bounds.Height).Within(1);
+        await Assert.That(host.Find("A title").Bounds.Height).IsGreaterThan(body);
+        await Assert.That(host.Find("A title").Bounds.Height).IsEqualTo(host.Find("Short title").Bounds.Height).Within(1);
+        await Assert.That(host.Find("Body again").Bounds.Height).IsEqualTo(body).Within(1);
+    }
 }

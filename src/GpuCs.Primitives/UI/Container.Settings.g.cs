@@ -2140,6 +2140,14 @@ public readonly partial struct Container<TMsg>
         return this;
     }
 
+    /// <inheritdoc cref="Element{TMsg}.TextSize(TextSize)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> TextSize(TextSize size)
+    {
+        _element.TextSize(size);
+        return this;
+    }
+
     /// <inheritdoc cref="Element{TMsg}.Decorative()"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> Decorative()
@@ -2738,6 +2746,33 @@ public readonly partial struct Container<TMsg>
     public Container<TMsg> Italic(bool on)
     {
         _element.Italic(on);
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.Muted(bool)"/>
+    [SetsNothingForNone]
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> Muted(bool on)
+    {
+        _element.Muted(on);
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.Snap(bool)"/>
+    [SetsNothingForNone]
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> Snap(bool on)
+    {
+        _element.Snap(on);
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.NaturalWidth(bool)"/>
+    [SetsNothingForNone]
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> NaturalWidth(bool on)
+    {
+        _element.NaturalWidth(on);
         return this;
     }
 }

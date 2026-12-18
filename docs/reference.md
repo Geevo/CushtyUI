@@ -83,10 +83,12 @@ the state changes, so none re-runs `Render`.
   `.Decorative()`, `Divider()`, `VDivider()`, and the theme's type scale, `.Caption()`, `.Small()`, `.Body()`,
   `.Lead()`, `.Heading()`, `.Title()` and `.Display()`, whose sizes a theme sets as `CaptionSize` to `DisplaySize`);
   a value worked out from state takes the long form
-  (`.AlignItems(align)`). A setting that may be absent can stay in the chain, or go in an `if` if that reads better: each setter takes
+  (`.AlignItems(align)`, `.TextSize(compact ? TextSize.Small : TextSize.Body)`). A setting that may be absent can
+  stay in the chain, or go in an `if` if that reads better: each setter takes
   its value as nullable too and does nothing for null (`.TextColor(invalid ? Colors.Error : null)`,
-  `.OnClick(row.Open)` with a `Command?`), and each that takes nothing takes a bool too (`.Center(centred)`,
-  `.Scrollbars(overflows)`). A virtual list walks the rows on screen in its using,
+  `.OnClick(row.Open)` with a `Command?`), and one that turns something on takes a bool too (`.Center(centred)`,
+  `.Scrollbars(overflows)`, `.Muted(done)`, `.Bold(unread)`). A shorthand for one value of several (`.Small()`,
+  `.ItemsCenter()`) takes none: its long form takes the value. A virtual list walks the rows on screen in its using,
   `foreach (int row in list.RowsOnScreen)`.
 - **Controls that keep their own value need no command**: `Slider(_volume)`, `Select(_role, options)`,
   `Split(_split)`, `NumberField(_count)`, `DateField(_from)`, `ColorField(_tint)` and the text fields

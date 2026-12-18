@@ -141,6 +141,27 @@ public readonly partial struct Element<TMsg>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Element<TMsg> Display() => FontSize(_ui.Theme.DisplaySize);
 
+    /// <summary>
+    /// Sets the font size to a step of the theme's type scale: the long form of <see cref="Small()"/>,
+    /// <see cref="Title()"/> and the rest, for a size worked out from state,
+    /// <c>.TextSize(compact ? TextSize.Small : TextSize.Body)</c>.
+    /// </summary>
+    public Element<TMsg> TextSize(TextSize size)
+    {
+        Theme theme = _ui.Theme;
+        float pixels = size switch
+        {
+            UI.TextSize.Caption => theme.CaptionSize,
+            UI.TextSize.Small => theme.SmallSize,
+            UI.TextSize.Lead => theme.LeadSize,
+            UI.TextSize.Heading => theme.HeadingSize,
+            UI.TextSize.Title => theme.TitleSize,
+            UI.TextSize.Display => theme.DisplaySize,
+            _ => theme.FontSize,
+        };
+        return FontSize(pixels);
+    }
+
     /// <summary>Marks this element as purely decorative (<see cref="GpuCs.UI.Role.Decoration"/>).</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Element<TMsg> Decorative() => Role(GpuCs.UI.Role.Decoration);
