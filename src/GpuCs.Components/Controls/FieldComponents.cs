@@ -576,7 +576,9 @@ public static partial class UiComponents
     /// <summary>
     /// Opens a labelled form field (<c>using (Field("Email", error, hint)) { ... }</c>). Describe the input control
     /// (such as <c>TextField</c>, <c>Select</c>, or <c>NumberField</c>) inside its <c>using</c> block; the label,
-    /// error styling, and hint are wired automatically when it closes.
+    /// error styling, and hint are wired automatically when it closes. An empty label keeps the label's line and names
+    /// nothing: in a row of fields aligned to their tops, <c>using (Field("")) { Button(...); }</c> lines a button up
+    /// with the controls, and an error under one field moves none of them.
     /// </summary>
     private static Element<TMsg> FieldCore<TMsg>(
         Ui<TMsg> ui,
@@ -594,7 +596,11 @@ public static partial class UiComponents
             .AlignItems(Align.Stretch);
         using (ui.Open(field))
         {
-            ui.Text(label, id: "gpu-cs.field.label").FontSize(ui.Theme.FontSize - 1).Bold();
+            // No label: a space as tall as one, which no one reads, so what's in the field lines up with its neighbours.
+            Element<TMsg> shown = label.Length > 0
+                ? ui.Text(label, id: "gpu-cs.field.label")
+                : ui.Text(NoLabel, id: "gpu-cs.field.label").Role(Role.Decoration);
+            shown.FontSize(ui.Theme.FontSize - 1).Bold();
         }
 
         return DescribeField(field, label, error, hint, hasLabel: true);
@@ -622,6 +628,8 @@ public static partial class UiComponents
             return field;
         }
     }
+
+    private const string NoLabel = "\u00a0";
 
     // What a field says, kept from where it opens to where it closes, then used for the next.
     private sealed class FieldWords
@@ -667,7 +675,7 @@ public static partial class UiComponents
         Element<TMsg>? control = words.HasLabel ? first?.NextSibling : first;
         if (control is { } described)
         {
-            if (!described.HasLabel)
+            if (!described.HasLabel && words.Label.Length > 0)
             {
                 described.Label(words.Label);
             }

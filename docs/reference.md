@@ -162,7 +162,9 @@ the state changes, so none re-runs `Render`.
     `Focus` on what doesn't take the focus (a `Field`, a card) focuses the first thing inside it that does;
   - one element made on two lines (an `if` and its `else`) that should stay one rather than be made again;
   - what a helper makes when it's called more than once in one parent and an earlier call comes and goes.
-  Ids are per parent, so `id: 1` in two different rows doesn't clash.
+  Ids are per parent, so `id: 1` in two different rows doesn't clash; a lookup by one (`Focus(1)`) takes the first,
+  and says so as a `note:` when more than one has it. A control's own parts, numbered inside it, never answer a page's
+  lookup.
 - **Visible text, accessible names, and ids.** A text button gets its accessible name from its text. Give an
   icon-only button a `label:`. Add an `id:` when code needs to find an element or a dynamic row needs a stable
   identity. A `Field` can supply both the visible label and the name of the input inside it.
@@ -174,6 +176,18 @@ the state changes, so none re-runs `Render`.
   using (Field("Email address"))
   {
       TextField(_email, "name@example.com", id: "email");  // Focus("email") uses this id
+  }
+  ```
+
+  Fields side by side align to their tops, so an error under one grows it and moves none of the others; a button
+  after them goes in a field with no label, which keeps the label's line and names nothing:
+
+  ```csharp
+  using (Row().Gap(12).ItemsStart())
+  {
+      using (Field("Title", _titleError)) { TextField(_title); }
+      using (Field("Priority")) { Select(_priority, Priorities); }
+      using (Field("")) { Button("Add", AddCommand, ButtonKind.Primary); }
   }
   ```
 
