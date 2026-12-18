@@ -331,6 +331,30 @@ public readonly partial struct Container<TMsg>
         return this;
     }
 
+    /// <inheritdoc cref="Element{TMsg}.Layout(LayoutState)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> Layout(LayoutState layout)
+    {
+        _element.Layout(layout);
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.Overlay(bool)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> Overlay(bool overlay = true)
+    {
+        _element.Overlay(overlay);
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.OverWindow(float)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> OverWindow(float margin = 0)
+    {
+        _element.OverWindow(margin);
+        return this;
+    }
+
     /// <inheritdoc cref="Element{TMsg}.Fill(ColorF)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> Fill(ColorF color)
@@ -416,78 +440,6 @@ public readonly partial struct Container<TMsg>
     public Container<TMsg> InstantFeedback()
     {
         _element.InstantFeedback();
-        return this;
-    }
-
-    /// <inheritdoc cref="Element{TMsg}.PaintSpring(SpringSpec)"/>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> PaintSpring(SpringSpec spring)
-    {
-        _element.PaintSpring(spring);
-        return this;
-    }
-
-    /// <inheritdoc cref="Element{TMsg}.Translate(float, float)"/>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> Translate(float x, float y)
-    {
-        _element.Translate(x, y);
-        return this;
-    }
-
-    /// <inheritdoc cref="Element{TMsg}.Scale(float)"/>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> Scale(float scale)
-    {
-        _element.Scale(scale);
-        return this;
-    }
-
-    /// <inheritdoc cref="Element{TMsg}.Scale(float, float)"/>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> Scale(float scaleX, float scaleY)
-    {
-        _element.Scale(scaleX, scaleY);
-        return this;
-    }
-
-    /// <inheritdoc cref="Element{TMsg}.Rotate(float)"/>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> Rotate(float degrees)
-    {
-        _element.Rotate(degrees);
-        return this;
-    }
-
-    /// <inheritdoc cref="Element{TMsg}.Spin(float, bool)"/>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> Spin(float secondsPerTurn, bool turning = true)
-    {
-        _element.Spin(secondsPerTurn, turning);
-        return this;
-    }
-
-    /// <inheritdoc cref="Element{TMsg}.Bounce(float, float, float)"/>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> Bounce(float period, float height = 0.8f, float delay = 0)
-    {
-        _element.Bounce(period, height, delay);
-        return this;
-    }
-
-    /// <inheritdoc cref="Element{TMsg}.TransformOrigin(float, float)"/>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> TransformOrigin(float x, float y)
-    {
-        _element.TransformOrigin(x, y);
-        return this;
-    }
-
-    /// <inheritdoc cref="Element{TMsg}.Transform(in Transform2D)"/>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> Transform(in Transform2D transform)
-    {
-        _element.Transform(in transform);
         return this;
     }
 
@@ -619,22 +571,6 @@ public readonly partial struct Container<TMsg>
         return this;
     }
 
-    /// <inheritdoc cref="Element{TMsg}.Morph(int)"/>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> Morph(int key)
-    {
-        _element.Morph(key);
-        return this;
-    }
-
-    /// <inheritdoc cref="Element{TMsg}.Morph(string)"/>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> Morph(string key)
-    {
-        _element.Morph(key);
-        return this;
-    }
-
     /// <inheritdoc cref="Element{TMsg}.Accent(bool)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> Accent(bool accent = true)
@@ -643,323 +579,11 @@ public readonly partial struct Container<TMsg>
         return this;
     }
 
-    /// <inheritdoc cref="Element{TMsg}.Transition(in Transition)"/>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> Transition(in Transition transition)
-    {
-        _element.Transition(in transition);
-        return this;
-    }
-
     /// <inheritdoc cref="Element{TMsg}.Glass(in GlassStyle)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> Glass(in GlassStyle style)
     {
         _element.Glass(in style);
-        return this;
-    }
-
-    /// <inheritdoc cref="Element{TMsg}.RovingStart(bool)"/>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> RovingStart(bool starts = true)
-    {
-        _element.RovingStart(starts);
-        return this;
-    }
-
-    /// <inheritdoc cref="Element{TMsg}.RovingFocus(Roving)"/>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> RovingFocus(Roving kind)
-    {
-        _element.RovingFocus(kind);
-        return this;
-    }
-
-    /// <inheritdoc cref="Element{TMsg}.SelectionIndicator(bool)"/>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> SelectionIndicator(bool indicator = true)
-    {
-        _element.SelectionIndicator(indicator);
-        return this;
-    }
-
-    /// <inheritdoc cref="Element{TMsg}.TabList(TabLook)"/>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> TabList(TabLook look)
-    {
-        _element.TabList(look);
-        return this;
-    }
-
-    /// <inheritdoc cref="Element{TMsg}.MatchAnchorWidth(bool)"/>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> MatchAnchorWidth(bool match = true)
-    {
-        _element.MatchAnchorWidth(match);
-        return this;
-    }
-
-    /// <inheritdoc cref="Element{TMsg}.WindowCaption(WindowPart)"/>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> WindowCaption(WindowPart part)
-    {
-        _element.WindowCaption(part);
-        return this;
-    }
-
-    /// <inheritdoc cref="Element{TMsg}.TellsClick(IClickTarget, int)"/>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> TellsClick(IClickTarget target, int part = 0)
-    {
-        _element.TellsClick(target, part);
-        return this;
-    }
-
-    /// <inheritdoc cref="Element{TMsg}.Tag(object?)"/>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> Tag(object? tag)
-    {
-        _element.Tag(tag);
-        return this;
-    }
-
-    /// <inheritdoc cref="Element{TMsg}.RevealOnAppear()"/>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> RevealOnAppear()
-    {
-        _element.RevealOnAppear();
-        return this;
-    }
-
-    /// <inheritdoc cref="Element{TMsg}.EscapeClears()"/>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> EscapeClears()
-    {
-        _element.EscapeClears();
-        return this;
-    }
-
-    /// <inheritdoc cref="Element{TMsg}.MainPart()"/>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> MainPart()
-    {
-        _element.MainPart();
-        return this;
-    }
-
-    /// <inheritdoc cref="Element{TMsg}.NamesParent()"/>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> NamesParent()
-    {
-        _element.NamesParent();
-        return this;
-    }
-
-    /// <inheritdoc cref="Element{TMsg}.NamedByParent()"/>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> NamedByParent()
-    {
-        _element.NamedByParent();
-        return this;
-    }
-
-    /// <inheritdoc cref="Element{TMsg}.GrowUnlessSized()"/>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> GrowUnlessSized()
-    {
-        _element.GrowUnlessSized();
-        return this;
-    }
-
-    /// <inheritdoc cref="Element{TMsg}.Masked(bool)"/>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> Masked(bool masked = true)
-    {
-        _element.Masked(masked);
-        return this;
-    }
-
-    /// <inheritdoc cref="Element{TMsg}.Layout(LayoutState)"/>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> Layout(LayoutState layout)
-    {
-        _element.Layout(layout);
-        return this;
-    }
-
-    /// <inheritdoc cref="Element{TMsg}.Level(int)"/>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> Level(int level)
-    {
-        _element.Level(level);
-        return this;
-    }
-
-    /// <inheritdoc cref="Element{TMsg}.HeadingLevel(byte)"/>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> HeadingLevel(byte level)
-    {
-        _element.HeadingLevel(level);
-        return this;
-    }
-
-    /// <inheritdoc cref="Element{TMsg}.Decoration(TextDecoration)"/>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> Decoration(TextDecoration decoration)
-    {
-        _element.Decoration(decoration);
-        return this;
-    }
-
-    /// <inheritdoc cref="Element{TMsg}.Placeholder(bool)"/>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> Placeholder(bool showsPlaceholder = true)
-    {
-        _element.Placeholder(showsPlaceholder);
-        return this;
-    }
-
-    /// <inheritdoc cref="Element{TMsg}.FallbackLabel(string?)"/>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> FallbackLabel(string? label)
-    {
-        _element.FallbackLabel(label);
-        return this;
-    }
-
-    /// <inheritdoc cref="Element{TMsg}.Edits(DocumentState, TMsg)"/>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> Edits(DocumentState document, TMsg changed)
-    {
-        _element.Edits(document, changed);
-        return this;
-    }
-
-    /// <inheritdoc cref="Element{TMsg}.OnLink(TMsg)"/>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> OnLink(TMsg link)
-    {
-        _element.OnLink(link);
-        return this;
-    }
-
-    /// <inheritdoc cref="Element{TMsg}.ShowsBlock(int)"/>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> ShowsBlock(int block)
-    {
-        _element.ShowsBlock(block);
-        return this;
-    }
-
-    /// <inheritdoc cref="Element{TMsg}.Inert(bool)"/>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> Inert(bool inert = true)
-    {
-        _element.Inert(inert);
-        return this;
-    }
-
-    /// <inheritdoc cref="Element{TMsg}.Overlay(bool)"/>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> Overlay(bool overlay = true)
-    {
-        _element.Overlay(overlay);
-        return this;
-    }
-
-    /// <inheritdoc cref="Element{TMsg}.OverWindow(float)"/>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> OverWindow(float margin = 0)
-    {
-        _element.OverWindow(margin);
-        return this;
-    }
-
-    /// <inheritdoc cref="Element{TMsg}.ForwardKeyTo(Element{TMsg})"/>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> ForwardKeyTo(Element<TMsg> outer)
-    {
-        _element.ForwardKeyTo(outer);
-        return this;
-    }
-
-    /// <inheritdoc cref="Element{TMsg}.ForwardLabelTo(Element{TMsg})"/>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> ForwardLabelTo(Element<TMsg> outer)
-    {
-        _element.ForwardLabelTo(outer);
-        return this;
-    }
-
-    /// <inheritdoc cref="Element{TMsg}.ClosesOuter(Element{TMsg})"/>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> ClosesOuter(Element<TMsg> outer)
-    {
-        _element.ClosesOuter(outer);
-        return this;
-    }
-
-    /// <inheritdoc cref="Element{TMsg}.OnClose(Action{Ui{TMsg}, Element{TMsg}})"/>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> OnClose(Action<Ui<TMsg>, Element<TMsg>> finalize)
-    {
-        _element.OnClose(finalize);
-        return this;
-    }
-
-    /// <inheritdoc cref="Element{TMsg}.MoveAfter(Element{TMsg})"/>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> MoveAfter(Element<TMsg> sibling)
-    {
-        _element.MoveAfter(sibling);
-        return this;
-    }
-
-    /// <inheritdoc cref="Element{TMsg}.ClickMessage(TMsg)"/>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> ClickMessage(TMsg message)
-    {
-        _element.ClickMessage(message);
-        return this;
-    }
-
-    /// <inheritdoc cref="Element{TMsg}.ForwardIconTo(Element{TMsg})"/>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> ForwardIconTo(Element<TMsg> icon)
-    {
-        _element.ForwardIconTo(icon);
-        return this;
-    }
-
-    /// <inheritdoc cref="Element{TMsg}.ForwardTextTo(Element{TMsg})"/>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> ForwardTextTo(Element<TMsg> text)
-    {
-        _element.ForwardTextTo(text);
-        return this;
-    }
-
-    /// <inheritdoc cref="Element{TMsg}.PreserveSelectionFill(bool)"/>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> PreserveSelectionFill(bool preserve = true)
-    {
-        _element.PreserveSelectionFill(preserve);
-        return this;
-    }
-
-    /// <inheritdoc cref="Element{TMsg}.Loop(Compositing.LoopKind, float, float, float)"/>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> Loop(Compositing.LoopKind kind, float period, float from = 0, float span = 0)
-    {
-        _element.Loop(kind, period, from, span);
-        return this;
-    }
-
-    /// <inheritdoc cref="Element{TMsg}.ProgressValue(float)"/>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> ProgressValue(float value)
-    {
-        _element.ProgressValue(value);
         return this;
     }
 
@@ -1012,100 +636,11 @@ public readonly partial struct Container<TMsg>
         return this;
     }
 
-    /// <inheritdoc cref="Element{TMsg}.FollowSideways(bool)"/>
+    /// <inheritdoc cref="Element{TMsg}.Decoration(TextDecoration)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> FollowSideways(bool follow = true)
+    public Container<TMsg> Decoration(TextDecoration decoration)
     {
-        _element.FollowSideways(follow);
-        return this;
-    }
-
-    /// <inheritdoc cref="Element{TMsg}.PinCells(int, int)"/>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> PinCells(int start, int end = 0)
-    {
-        _element.PinCells(start, end);
-        return this;
-    }
-
-    /// <inheritdoc cref="Element{TMsg}.Scroll(ScrollMode)"/>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> Scroll(ScrollMode mode = ScrollMode.Vertical)
-    {
-        _element.Scroll(mode);
-        return this;
-    }
-
-    /// <inheritdoc cref="Element{TMsg}.ScrollsItself(ScrollMode)"/>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> ScrollsItself(ScrollMode axes = ScrollMode.Vertical)
-    {
-        _element.ScrollsItself(axes);
-        return this;
-    }
-
-    /// <inheritdoc cref="Element{TMsg}.Scrollbars(float, bool)"/>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> Scrollbars(float thickness = 6, bool gutter = false)
-    {
-        _element.Scrollbars(thickness, gutter);
-        return this;
-    }
-
-    /// <inheritdoc cref="Element{TMsg}.Virtualize(int, float)"/>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> Virtualize(int count, float rowHeight)
-    {
-        _element.Virtualize(count, rowHeight);
-        return this;
-    }
-
-    /// <inheritdoc cref="Element{TMsg}.Virtualize(int, float, int)"/>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> Virtualize(int count, float rowHeight, int dataCount)
-    {
-        _element.Virtualize(count, rowHeight, dataCount);
-        return this;
-    }
-
-    /// <inheritdoc cref="Element{TMsg}.Virtualize(ListRows, TMsg)"/>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> Virtualize(ListRows rows, TMsg edges)
-    {
-        _element.Virtualize(rows, edges);
-        return this;
-    }
-
-    /// <inheritdoc cref="Element{TMsg}.Virtualize(ListRows, TMsg, TMsg)"/>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> Virtualize(ListRows rows, TMsg edges, TMsg moved)
-    {
-        _element.Virtualize(rows, edges, moved);
-        return this;
-    }
-
-    /// <inheritdoc cref="Element{TMsg}.StickToEnd(bool)"/>
-    [SetsNothingForNone]
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> StickToEnd(bool on = true)
-    {
-        _element.StickToEnd(on);
-        return this;
-    }
-
-    /// <inheritdoc cref="Element{TMsg}.Sticky(bool, float)"/>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> Sticky(bool on = true, float top = 0)
-    {
-        _element.Sticky(on, top);
-        return this;
-    }
-
-    /// <inheritdoc cref="Element{TMsg}.VirtualHeaders(int[], int, float)"/>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> VirtualHeaders(int[] rows, int count, float headerHeight)
-    {
-        _element.VirtualHeaders(rows, count, headerHeight);
+        _element.Decoration(decoration);
         return this;
     }
 
@@ -1294,6 +829,110 @@ public readonly partial struct Container<TMsg>
         return this;
     }
 
+    /// <inheritdoc cref="Element{TMsg}.PaintSpring(SpringSpec)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> PaintSpring(SpringSpec spring)
+    {
+        _element.PaintSpring(spring);
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.Translate(float, float)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> Translate(float x, float y)
+    {
+        _element.Translate(x, y);
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.Scale(float)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> Scale(float scale)
+    {
+        _element.Scale(scale);
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.Scale(float, float)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> Scale(float scaleX, float scaleY)
+    {
+        _element.Scale(scaleX, scaleY);
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.Rotate(float)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> Rotate(float degrees)
+    {
+        _element.Rotate(degrees);
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.Spin(float, bool)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> Spin(float secondsPerTurn, bool turning = true)
+    {
+        _element.Spin(secondsPerTurn, turning);
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.Bounce(float, float, float)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> Bounce(float period, float height = 0.8f, float delay = 0)
+    {
+        _element.Bounce(period, height, delay);
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.TransformOrigin(float, float)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> TransformOrigin(float x, float y)
+    {
+        _element.TransformOrigin(x, y);
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.Transform(in Transform2D)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> Transform(in Transform2D transform)
+    {
+        _element.Transform(in transform);
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.Morph(int)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> Morph(int key)
+    {
+        _element.Morph(key);
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.Morph(string)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> Morph(string key)
+    {
+        _element.Morph(key);
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.Transition(in Transition)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> Transition(in Transition transition)
+    {
+        _element.Transition(in transition);
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.Loop(Compositing.LoopKind, float, float, float)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> Loop(Compositing.LoopKind kind, float period, float from = 0, float span = 0)
+    {
+        _element.Loop(kind, period, from, span);
+        return this;
+    }
+
     /// <inheritdoc cref="Element{TMsg}.Animate(in SpringSpec)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> Animate(in SpringSpec spring)
@@ -1302,19 +941,27 @@ public readonly partial struct Container<TMsg>
         return this;
     }
 
-    /// <inheritdoc cref="Element{TMsg}.HitTest(bool)"/>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> HitTest(bool hit = true)
-    {
-        _element.HitTest(hit);
-        return this;
-    }
-
     /// <inheritdoc cref="Element{TMsg}.Snap()"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> Snap()
     {
         _element.Snap();
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.Inert(bool)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> Inert(bool inert = true)
+    {
+        _element.Inert(inert);
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.HitTest(bool)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> HitTest(bool hit = true)
+    {
+        _element.HitTest(hit);
         return this;
     }
 
@@ -1387,6 +1034,439 @@ public readonly partial struct Container<TMsg>
     public Container<TMsg> OnScroll(TMsg message)
     {
         _element.OnScroll(message);
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.RevealOnAppear()"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> RevealOnAppear()
+    {
+        _element.RevealOnAppear();
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.FollowSideways(bool)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> FollowSideways(bool follow = true)
+    {
+        _element.FollowSideways(follow);
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.PinCells(int, int)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> PinCells(int start, int end = 0)
+    {
+        _element.PinCells(start, end);
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.Scroll(ScrollMode)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> Scroll(ScrollMode mode = ScrollMode.Vertical)
+    {
+        _element.Scroll(mode);
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.ScrollsItself(ScrollMode)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> ScrollsItself(ScrollMode axes = ScrollMode.Vertical)
+    {
+        _element.ScrollsItself(axes);
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.Scrollbars(float, bool)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> Scrollbars(float thickness = 6, bool gutter = false)
+    {
+        _element.Scrollbars(thickness, gutter);
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.Virtualize(int, float)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> Virtualize(int count, float rowHeight)
+    {
+        _element.Virtualize(count, rowHeight);
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.Virtualize(int, float, int)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> Virtualize(int count, float rowHeight, int dataCount)
+    {
+        _element.Virtualize(count, rowHeight, dataCount);
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.Virtualize(ListRows, TMsg)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> Virtualize(ListRows rows, TMsg edges)
+    {
+        _element.Virtualize(rows, edges);
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.Virtualize(ListRows, TMsg, TMsg)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> Virtualize(ListRows rows, TMsg edges, TMsg moved)
+    {
+        _element.Virtualize(rows, edges, moved);
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.StickToEnd(bool)"/>
+    [SetsNothingForNone]
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> StickToEnd(bool on = true)
+    {
+        _element.StickToEnd(on);
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.Sticky(bool, float)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> Sticky(bool on = true, float top = 0)
+    {
+        _element.Sticky(on, top);
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.VirtualHeaders(int[], int, float)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> VirtualHeaders(int[] rows, int count, float headerHeight)
+    {
+        _element.VirtualHeaders(rows, count, headerHeight);
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.Level(int)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> Level(int level)
+    {
+        _element.Level(level);
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.HeadingLevel(byte)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> HeadingLevel(byte level)
+    {
+        _element.HeadingLevel(level);
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.ProgressValue(float)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> ProgressValue(float value)
+    {
+        _element.ProgressValue(value);
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.Role(Role, bool)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> Role(Role role, bool isChecked = false)
+    {
+        _element.Role(role, isChecked);
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.Label(string)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> Label(string label)
+    {
+        _element.Label(label);
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.Label(ReadOnlySpan{char})"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> Label(ReadOnlySpan<char> label)
+    {
+        _element.Label(label);
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.Label(ref UiTextHandler{TMsg})"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> Label([InterpolatedStringHandlerArgument("")] ref UiTextHandler<TMsg> label)
+    {
+        _element.Label(ref label);
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.Label(Phrase)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> Label(Phrase label)
+    {
+        _element.Label(label);
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.LabelledBy(int)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> LabelledBy(int id)
+    {
+        _element.LabelledBy(id);
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.LabelledBy(string)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> LabelledBy(string id)
+    {
+        _element.LabelledBy(id);
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.DescribedBy(int)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> DescribedBy(int id)
+    {
+        _element.DescribedBy(id);
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.DescribedBy(string)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> DescribedBy(string id)
+    {
+        _element.DescribedBy(id);
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.Description(string)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> Description(string description)
+    {
+        _element.Description(description);
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.RovingStart(bool)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> RovingStart(bool starts = true)
+    {
+        _element.RovingStart(starts);
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.RovingFocus(Roving)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> RovingFocus(Roving kind)
+    {
+        _element.RovingFocus(kind);
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.SelectionIndicator(bool)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> SelectionIndicator(bool indicator = true)
+    {
+        _element.SelectionIndicator(indicator);
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.TabList(TabLook)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> TabList(TabLook look)
+    {
+        _element.TabList(look);
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.MatchAnchorWidth(bool)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> MatchAnchorWidth(bool match = true)
+    {
+        _element.MatchAnchorWidth(match);
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.WindowCaption(WindowPart)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> WindowCaption(WindowPart part)
+    {
+        _element.WindowCaption(part);
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.TellsClick(IClickTarget, int)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> TellsClick(IClickTarget target, int part = 0)
+    {
+        _element.TellsClick(target, part);
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.Tag(object?)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> Tag(object? tag)
+    {
+        _element.Tag(tag);
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.EscapeClears()"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> EscapeClears()
+    {
+        _element.EscapeClears();
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.MainPart()"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> MainPart()
+    {
+        _element.MainPart();
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.NamesParent()"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> NamesParent()
+    {
+        _element.NamesParent();
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.NamedByParent()"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> NamedByParent()
+    {
+        _element.NamedByParent();
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.GrowUnlessSized()"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> GrowUnlessSized()
+    {
+        _element.GrowUnlessSized();
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.Masked(bool)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> Masked(bool masked = true)
+    {
+        _element.Masked(masked);
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.Placeholder(bool)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> Placeholder(bool showsPlaceholder = true)
+    {
+        _element.Placeholder(showsPlaceholder);
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.FallbackLabel(string?)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> FallbackLabel(string? label)
+    {
+        _element.FallbackLabel(label);
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.Edits(DocumentState, TMsg)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> Edits(DocumentState document, TMsg changed)
+    {
+        _element.Edits(document, changed);
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.OnLink(TMsg)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> OnLink(TMsg link)
+    {
+        _element.OnLink(link);
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.ShowsBlock(int)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> ShowsBlock(int block)
+    {
+        _element.ShowsBlock(block);
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.ForwardKeyTo(Element{TMsg})"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> ForwardKeyTo(Element<TMsg> outer)
+    {
+        _element.ForwardKeyTo(outer);
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.ForwardLabelTo(Element{TMsg})"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> ForwardLabelTo(Element<TMsg> outer)
+    {
+        _element.ForwardLabelTo(outer);
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.ClosesOuter(Element{TMsg})"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> ClosesOuter(Element<TMsg> outer)
+    {
+        _element.ClosesOuter(outer);
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.OnClose(Action{Ui{TMsg}, Element{TMsg}})"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> OnClose(Action<Ui<TMsg>, Element<TMsg>> finalize)
+    {
+        _element.OnClose(finalize);
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.MoveAfter(Element{TMsg})"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> MoveAfter(Element<TMsg> sibling)
+    {
+        _element.MoveAfter(sibling);
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.ClickMessage(TMsg)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> ClickMessage(TMsg message)
+    {
+        _element.ClickMessage(message);
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.ForwardIconTo(Element{TMsg})"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> ForwardIconTo(Element<TMsg> icon)
+    {
+        _element.ForwardIconTo(icon);
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.ForwardTextTo(Element{TMsg})"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> ForwardTextTo(Element<TMsg> text)
+    {
+        _element.ForwardTextTo(text);
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.PreserveSelectionFill(bool)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> PreserveSelectionFill(bool preserve = true)
+    {
+        _element.PreserveSelectionFill(preserve);
         return this;
     }
 
@@ -1689,6 +1769,14 @@ public readonly partial struct Container<TMsg>
         return this;
     }
 
+    /// <inheritdoc cref="Element{TMsg}.WindowResize(FrameEdge)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> WindowResize(FrameEdge edge)
+    {
+        _element.WindowResize(edge);
+        return this;
+    }
+
     /// <inheritdoc cref="Element{TMsg}.DialogTop(float)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> DialogTop(float top)
@@ -1817,86 +1905,6 @@ public readonly partial struct Container<TMsg>
     public Container<TMsg> TooltipImage(ImageSource? image, float size = 160)
     {
         _element.TooltipImage(image, size);
-        return this;
-    }
-
-    /// <inheritdoc cref="Element{TMsg}.Role(Role, bool)"/>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> Role(Role role, bool isChecked = false)
-    {
-        _element.Role(role, isChecked);
-        return this;
-    }
-
-    /// <inheritdoc cref="Element{TMsg}.Label(string)"/>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> Label(string label)
-    {
-        _element.Label(label);
-        return this;
-    }
-
-    /// <inheritdoc cref="Element{TMsg}.Label(ReadOnlySpan{char})"/>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> Label(ReadOnlySpan<char> label)
-    {
-        _element.Label(label);
-        return this;
-    }
-
-    /// <inheritdoc cref="Element{TMsg}.Label(ref UiTextHandler{TMsg})"/>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> Label([InterpolatedStringHandlerArgument("")] ref UiTextHandler<TMsg> label)
-    {
-        _element.Label(ref label);
-        return this;
-    }
-
-    /// <inheritdoc cref="Element{TMsg}.Label(Phrase)"/>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> Label(Phrase label)
-    {
-        _element.Label(label);
-        return this;
-    }
-
-    /// <inheritdoc cref="Element{TMsg}.LabelledBy(int)"/>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> LabelledBy(int id)
-    {
-        _element.LabelledBy(id);
-        return this;
-    }
-
-    /// <inheritdoc cref="Element{TMsg}.LabelledBy(string)"/>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> LabelledBy(string id)
-    {
-        _element.LabelledBy(id);
-        return this;
-    }
-
-    /// <inheritdoc cref="Element{TMsg}.DescribedBy(int)"/>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> DescribedBy(int id)
-    {
-        _element.DescribedBy(id);
-        return this;
-    }
-
-    /// <inheritdoc cref="Element{TMsg}.DescribedBy(string)"/>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> DescribedBy(string id)
-    {
-        _element.DescribedBy(id);
-        return this;
-    }
-
-    /// <inheritdoc cref="Element{TMsg}.Description(string)"/>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> Description(string description)
-    {
-        _element.Description(description);
         return this;
     }
 
