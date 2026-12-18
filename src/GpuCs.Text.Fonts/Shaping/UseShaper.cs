@@ -15,7 +15,7 @@ internal sealed class UseShaper : ComplexShaper
     // The categories the shaper itself reads, numbered as the USE machine numbers them.
     private const int B = 1;
     private const int CGJ = 6;
-    private const int H = 12;
+    private const int Halant = 12;
     private const int Zwnj = 14;
     private const int R = 18;
     private const int VPre = 22;
@@ -299,7 +299,7 @@ internal sealed class UseShaper : ComplexShaper
 
     private static bool IsHalant(in GlyphInfo info)
     {
-        return (info.ShaperCategory is H or HVM or IS) && !info.Ligated;
+        return (info.ShaperCategory is Halant or HVM or IS) && !info.Ligated;
     }
 
     private static bool Reorder(ShapePlan plan, ShapingFont font, ShapingBuffer buffer)

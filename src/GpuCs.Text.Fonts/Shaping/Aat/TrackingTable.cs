@@ -94,7 +94,7 @@ internal sealed class TrackingTable
         bool horizontal = ShapingBuffer.IsHorizontal(buffer.Direction);
         ReadOnlySpan<byte> table = _table.Span;
         float tracking = Tracking(table, horizontal ? _horizontal : _vertical, pointSize);
-        int advance = horizontal ? font.EmScaleRoundX(tracking) : font.EmScaleRoundY(tracking);
+        int advance = horizontal ? font.ScaleUnitsRoundX(tracking) : font.ScaleUnitsRoundY(tracking);
         GlyphInfo[] info = buffer.Info;
         GlyphPosition[] positions = buffer.Pos;
         int start = 0;

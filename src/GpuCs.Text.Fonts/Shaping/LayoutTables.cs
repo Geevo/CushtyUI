@@ -317,7 +317,7 @@ internal static class OpenType
 
                     uint index = (uint)((U16(data, table) << 16) | U16(data, table + 2));
                     float delta = font.Definitions.VariationDelta(index, font.Coordinates);
-                    return vertical ? font.EmScaleFloatY(delta) : font.EmScaleFloatX(delta);
+                    return vertical ? font.ScaleUnitsFloatY(delta) : font.ScaleUnitsFloatX(delta);
                 }
 
             default:
@@ -742,9 +742,9 @@ internal sealed class LayoutTable
         return OpenType.U16(data, languageSystem + 4);
     }
 
-    public static int FeatureIndex(ReadOnlySpan<byte> data, int languageSystem, int i)
+    public static int FeatureIndex(ReadOnlySpan<byte> data, int languageSystem, int index)
     {
-        return OpenType.U16(data, languageSystem + 6 + (i * 2));
+        return OpenType.U16(data, languageSystem + 6 + (index * 2));
     }
 
     public int FeatureCount(ReadOnlySpan<byte> data) => OpenType.U16(data, _featureList);
@@ -799,8 +799,8 @@ internal sealed class LayoutTable
 
     public static int LookupIndexCount(ReadOnlySpan<byte> data, int feature) => OpenType.U16(data, feature + 2);
 
-    public static int LookupIndex(ReadOnlySpan<byte> data, int feature, int i) =>
-        OpenType.U16(data, feature + 4 + (i * 2));
+    public static int LookupIndex(ReadOnlySpan<byte> data, int feature, int index) =>
+        OpenType.U16(data, feature + 4 + (index * 2));
 
     /// <summary>The first feature variation record whose conditions hold, FeatureVariations::find_index.</summary>
     public uint FindVariations(ReadOnlySpan<byte> data, ReadOnlySpan<int> coordinates, GlyphDefinitions definitions)

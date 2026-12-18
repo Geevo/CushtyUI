@@ -28,28 +28,28 @@ internal static class SyllableMachine
         int tokenStart = 0;
         int tokenEnd = 0;
         int act = 0;
-        int p = 0;
+        int position = 0;
         int end = categories.Length;
         int serial = 1;
         while (true)
         {
             int transition;
-            if (p < end)
+            if (position < end)
             {
                 if (TMachine.FromStateActions[state] == TMachine.FromStateAction)
                 {
-                    tokenStart = p;
+                    tokenStart = position;
                 }
 
                 int keys = state * 2;
                 int span = TMachine.KeySpans[state];
-                int category = categories[p];
+                int category = categories[position];
                 int offset = span > 0 && TMachine.Keys[keys] <= category && category <= TMachine.Keys[keys + 1]
                     ? category - TMachine.Keys[keys]
                     : span;
                 transition = TMachine.Indices[TMachine.IndexOffsets[state] + offset];
             }
-            else if (p == end && TMachine.EofTransitions[state] > 0)
+            else if (position == end && TMachine.EofTransitions[state] > 0)
             {
                 transition = TMachine.EofTransitions[state] - 1;
             }
@@ -67,7 +67,7 @@ internal static class SyllableMachine
                 switch (kind)
                 {
                     case MarkEnd:
-                        tokenEnd = p + 1;
+                        tokenEnd = position + 1;
                         if (TMachine.ActionActs[action] != 0)
                         {
                             act = TMachine.ActionActs[action];
@@ -76,18 +76,18 @@ internal static class SyllableMachine
                         break;
 
                     case FoundThrough:
-                        tokenEnd = p + 1;
+                        tokenEnd = position + 1;
                         Mark(buffer, glyphAt, tokenStart, tokenEnd, type, TMachine.BrokenType, ref serial);
                         break;
 
                     case FoundBefore:
-                        tokenEnd = p;
-                        p--;
+                        tokenEnd = position;
+                        position--;
                         Mark(buffer, glyphAt, tokenStart, tokenEnd, type, TMachine.BrokenType, ref serial);
                         break;
 
                     case FoundToEnd:
-                        p = tokenEnd - 1;
+                        position = tokenEnd - 1;
                         Mark(buffer, glyphAt, tokenStart, tokenEnd, type, TMachine.BrokenType, ref serial);
                         break;
 
@@ -95,7 +95,7 @@ internal static class SyllableMachine
                         int actType = act < TMachine.ActTypes.Length ? TMachine.ActTypes[act] : NoAct;
                         if (actType != NoAct)
                         {
-                            p = tokenEnd - 1;
+                            position = tokenEnd - 1;
                             Mark(buffer, glyphAt, tokenStart, tokenEnd, actType, TMachine.BrokenType,
                                 ref serial);
                         }
@@ -112,8 +112,8 @@ internal static class SyllableMachine
                 tokenStart = 0;
             }
 
-            p++;
-            if (p > end)
+            position++;
+            if (position > end)
             {
                 break;
             }

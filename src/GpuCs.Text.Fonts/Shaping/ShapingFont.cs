@@ -130,30 +130,30 @@ public sealed partial class ShapingFont
 
     // em_mult: a value in font units, taken as 16 bits as HarfBuzz takes it, to the scale.
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal int EmScaleX(int value) => (int)((((short)value * _xMultiplier) + 32768) >> 16);
+    internal int ScaleUnitsX(int value) => (int)((((short)value * _xMultiplier) + 32768) >> 16);
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal int EmScaleY(int value) => (int)((((short)value * _yMultiplier) + 32768) >> 16);
+    internal int ScaleUnitsY(int value) => (int)((((short)value * _yMultiplier) + 32768) >> 16);
 
     // em_scalef: rounded as HarfBuzz's roundf does, half up.
-    internal int EmScaleFloatX(float value) => (int)MathF.Floor((value * _xMultiplierFloat) + 0.5f);
+    internal int ScaleUnitsFloatX(float value) => (int)MathF.Floor((value * _xMultiplierFloat) + 0.5f);
 
-    internal int EmScaleFloatY(float value) => (int)MathF.Floor((value * _yMultiplierFloat) + 0.5f);
+    internal int ScaleUnitsFloatY(float value) => (int)MathF.Floor((value * _yMultiplierFloat) + 0.5f);
 
     // em_multf: rounded as roundf does, halves away from zero.
-    internal int EmScaleRoundX(float value)
+    internal int ScaleUnitsRoundX(float value)
     {
         return (int)MathF.Round(value * _xMultiplierFloat, MidpointRounding.AwayFromZero);
     }
 
-    internal int EmScaleRoundY(float value)
+    internal int ScaleUnitsRoundY(float value)
     {
         return (int)MathF.Round(value * _yMultiplierFloat, MidpointRounding.AwayFromZero);
     }
 
-    internal float EmFloatScaleX(int value) => (short)value * _xMultiplierFloat;
+    internal float ScaleUnitsExactX(int value) => (short)value * _xMultiplierFloat;
 
-    internal float EmFloatScaleY(int value) => (short)value * _yMultiplierFloat;
+    internal float ScaleUnitsExactY(int value) => (short)value * _yMultiplierFloat;
 
     /// <summary>Takes up the face's current variation coordinates, once each time they change.</summary>
     internal void Refresh()
@@ -298,7 +298,7 @@ public sealed partial class ShapingFont
                 advance = AdvanceWithoutVariations(data, glyph);
             }
 
-            positions[i].XAdvance = EmScaleX((int)advance);
+            positions[i].XAdvance = ScaleUnitsX((int)advance);
         }
     }
 
@@ -307,7 +307,7 @@ public sealed partial class ShapingFont
     {
         if (_bearingCount == 0)
         {
-            return EmScaleX(_defaultAdvance);
+            return ScaleUnitsX(_defaultAdvance);
         }
 
         uint advance = AdvanceWithoutVariations(data, glyph);
@@ -324,7 +324,7 @@ public sealed partial class ShapingFont
             }
         }
 
-        return EmScaleX((int)advance);
+        return ScaleUnitsX((int)advance);
     }
 
     private uint AdvanceWithoutVariations(ReadOnlySpan<byte> data, uint glyph)

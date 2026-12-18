@@ -411,6 +411,6 @@ internal ref struct ApplyContext
         Buffer.OutputGlyph(glyph);
     }
 
-    /// <summary>The match position <paramref name="i"/> of the lookup at this nesting level.</summary>
-    public readonly ref int Position(int i) => ref MatchPositions[MatchStart + i];
+    /// <summary>The match position <paramref name="index"/> of the lookup at this nesting level.</summary>
+    public readonly ref int Position(int index) => ref MatchPositions[MatchStart + index];
 }

@@ -441,7 +441,7 @@ internal sealed class ExtendedKerning
                 : 0;
             if (kern != 0)
             {
-                int scaled = horizontal ? font.EmScaleX(kern) : font.EmScaleY(kern);
+                int scaled = horizontal ? font.ScaleUnitsX(kern) : font.ScaleUnitsY(kern);
                 if (crossStream)
                 {
                     if (horizontal)
@@ -676,11 +676,11 @@ internal struct KerningStackTransitions(KerxSubtable subtable, uint kernMask, in
                 {
                     if (horizontal)
                     {
-                        position.YOffset += font.EmScaleY(value);
+                        position.YOffset += font.ScaleUnitsY(value);
                     }
                     else
                     {
-                        position.XOffset += font.EmScaleX(value);
+                        position.XOffset += font.ScaleUnitsX(value);
                     }
 
                     buffer.Scratch |= ScratchFlags.HasGposAttachment;
@@ -690,14 +690,14 @@ internal struct KerningStackTransitions(KerxSubtable subtable, uint kernMask, in
             {
                 if (horizontal)
                 {
-                    int scaled = font.EmScaleX(value);
+                    int scaled = font.ScaleUnitsX(value);
                     position.XAdvance += scaled;
                     position.XOffset += scaled;
                 }
                 else
                 {
-                    position.YAdvance += font.EmScaleY(value);
-                    position.YOffset += font.EmScaleY(value);
+                    position.YAdvance += font.ScaleUnitsY(value);
+                    position.YOffset += font.ScaleUnitsY(value);
                 }
             }
         }
@@ -762,8 +762,8 @@ internal struct KerningAnchorTransitions(KerxSubtable subtable, AnchorTable anch
                         font.GlyphCount);
                     (int currentX, int currentY) = anchors.Get(buffer.Info[buffer.Index].Codepoint,
                         OpenType.U16(table, (int)action + 2), font.GlyphCount);
-                    position.XOffset = font.EmScaleX(markX) - font.EmScaleX(currentX);
-                    position.YOffset = font.EmScaleY(markY) - font.EmScaleY(currentY);
+                    position.XOffset = font.ScaleUnitsX(markX) - font.ScaleUnitsX(currentX);
+                    position.YOffset = font.ScaleUnitsY(markY) - font.ScaleUnitsY(currentY);
                     break;
                 }
 
@@ -776,10 +776,10 @@ internal struct KerningAnchorTransitions(KerxSubtable subtable, AnchorTable anch
                     }
 
                     int at = (int)action;
-                    position.XOffset = font.EmScaleX(OpenType.S16(table, at)) -
-                        font.EmScaleX(OpenType.S16(table, at + 4));
-                    position.YOffset = font.EmScaleY(OpenType.S16(table, at + 2)) -
-                        font.EmScaleY(OpenType.S16(table, at + 6));
+                    position.XOffset = font.ScaleUnitsX(OpenType.S16(table, at)) -
+                        font.ScaleUnitsX(OpenType.S16(table, at + 4));
+                    position.YOffset = font.ScaleUnitsY(OpenType.S16(table, at + 2)) -
+                        font.ScaleUnitsY(OpenType.S16(table, at + 6));
                     break;
                 }
 

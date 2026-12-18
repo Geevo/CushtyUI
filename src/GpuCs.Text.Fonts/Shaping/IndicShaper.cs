@@ -14,13 +14,13 @@ internal sealed class IndicShaper : ComplexShaper
 
     // indic_category_t, as the syllable machine numbers the categories.
     internal const int X = 0;
-    internal const int C = 1;
-    internal const int V = 2;
-    internal const int N = 3;
-    internal const int H = 4;
+    internal const int Consonant = 1;
+    internal const int Vowel = 2;
+    internal const int Nukta = 3;
+    internal const int Halant = 4;
     internal const int Zwnj = 5;
     internal const int Zwj = 6;
-    internal const int M = 7;
+    internal const int Matra = 7;
     internal const int SM = 8;
     internal const int Placeholder = 10;
     internal const int DottedCircle = 11;
@@ -74,11 +74,11 @@ internal sealed class IndicShaper : ComplexShaper
     private const int Init = 11;
     private const int BasicFeatureCount = 11;
 
-    private const int ConsonantFlags = (1 << C) | (1 << CS) | (1 << Ra) | (1 << CM) | (1 << V) | (1 << Placeholder) |
-        (1 << DottedCircle);
+    private const int ConsonantFlags = (1 << Consonant) | (1 << CS) | (1 << Ra) | (1 << CM) | (1 << Vowel) |
+        (1 << Placeholder) | (1 << DottedCircle);
 
     private const int JoinerFlags = (1 << Zwj) | (1 << Zwnj);
-    private const int MatraFlags = (1 << M) | (1 << MPst);
+    private const int MatraFlags = (1 << Matra) | (1 << MPst);
 
     private IndicShaper()
     {
@@ -244,7 +244,7 @@ internal sealed class IndicShaper : ComplexShaper
 
     private static bool IsJoiner(in GlyphInfo info) => IsOneOf(info, JoinerFlags);
 
-    private static bool IsHalant(in GlyphInfo info) => IsOneOf(info, 1 << H);
+    private static bool IsHalant(in GlyphInfo info) => IsOneOf(info, 1 << Halant);
 
     private static bool SetupSyllables(ShapePlan plan, ShapingFont font, ShapingBuffer buffer)
     {
@@ -332,7 +332,7 @@ internal sealed class IndicShaper : ComplexShaper
 
         // Kannada's Ra, halant, ZWJ behaves as Ra, ZWJ, halant.
         if (buffer.Script == Kannada && start + 3 <= end && IsOneOf(info[start], 1 << Ra) &&
-            IsOneOf(info[start + 1], 1 << H) && IsOneOf(info[start + 2], 1 << Zwj))
+            IsOneOf(info[start + 1], 1 << Halant) && IsOneOf(info[start + 2], 1 << Zwj))
         {
             buffer.MergeClusters(start + 1, start + 3);
             (info[start + 1], info[start + 2]) = (info[start + 2], info[start + 1]);
@@ -374,16 +374,16 @@ internal sealed class IndicShaper : ComplexShaper
             }
 
             bool nonJoiner = info[i].ShaperCategory == Zwnj;
-            int j = i;
+            int before = i;
             do
             {
-                j--;
+                before--;
                 if (nonJoiner)
                 {
-                    info[j].Mask &= ~indic.Masks[Half];
+                    info[before].Mask &= ~indic.Masks[Half];
                 }
             }
-            while (j > start && !IsConsonant(info[j]));
+            while (before > start && !IsConsonant(info[before]));
         }
     }
 
@@ -427,17 +427,17 @@ internal sealed class IndicShaper : ComplexShaper
             hasReph = true;
         }
 
-        int i = end;
+        int at = end;
         bool seenBelow = false;
         do
         {
-            i--;
-            if (IsConsonant(info[i]))
+            at--;
+            if (IsConsonant(info[at]))
             {
-                int position = info[i].ShaperAuxiliary;
+                int position = info[at].ShaperAuxiliary;
                 if (position != PositionBelowC && (position != PositionPostC || seenBelow))
                 {
-                    baseConsonant = i;
+                    baseConsonant = at;
                     break;
                 }
 
@@ -446,15 +446,15 @@ internal sealed class IndicShaper : ComplexShaper
                     seenBelow = true;
                 }
 
-                baseConsonant = i;
+                baseConsonant = at;
             }
-            else if (start < i && info[i].ShaperCategory == Zwj && info[i - 1].ShaperCategory == H)
+            else if (start < at && info[at].ShaperCategory == Zwj && info[at - 1].ShaperCategory == Halant)
             {
                 // A ZWJ after a halant asks for a half form, and stops the search.
                 break;
             }
         }
-        while (i > limit);
+        while (at > limit);
 
         // With no other consonant, the Ra makes no reph and is the base.
         if (hasReph && baseConsonant == start && limit - baseConsonant <= 2)
@@ -472,25 +472,25 @@ internal sealed class IndicShaper : ComplexShaper
         bool disallowDoubleHalants = buffer.Script == Kannada;
         for (int i = baseConsonant + 1; i < end; i++)
         {
-            if (info[i].ShaperCategory != H)
+            if (info[i].ShaperCategory != Halant)
             {
                 continue;
             }
 
-            int j;
-            for (j = end - 1; j > i; j--)
+            int last;
+            for (last = end - 1; last > i; last--)
             {
-                if (IsConsonant(info[j]) || (disallowDoubleHalants && info[j].ShaperCategory == H))
+                if (IsConsonant(info[last]) || (disallowDoubleHalants && info[last].ShaperCategory == Halant))
                 {
                     break;
                 }
             }
 
-            if (info[j].ShaperCategory != H && j > i)
+            if (info[last].ShaperCategory != Halant && last > i)
             {
                 GlyphInfo halant = info[i];
-                Array.Copy(info, i + 1, info, i, j - i);
-                info[j] = halant;
+                Array.Copy(info, i + 1, info, i, last - i);
+                info[last] = halant;
             }
 
             break;
@@ -500,14 +500,14 @@ internal sealed class IndicShaper : ComplexShaper
     // Joiners, nuktas, register shifters, medial consonants and halants move with what comes before them.
     private static void AttachMiscellaneousMarks(GlyphInfo[] info, int start, int end)
     {
-        const int Attached = JoinerFlags | (1 << N) | (1 << RS) | (1 << CM) | (1 << H);
+        const int Attached = JoinerFlags | (1 << Nukta) | (1 << RS) | (1 << CM) | (1 << Halant);
         int lastPosition = PositionStart;
         for (int i = start; i < end; i++)
         {
             if ((Flag(info[i].ShaperCategory) & Attached) != 0)
             {
                 info[i].ShaperAuxiliary = (byte)lastPosition;
-                if (info[i].ShaperCategory == H && info[i].ShaperAuxiliary == PositionPreM)
+                if (info[i].ShaperCategory == Halant && info[i].ShaperAuxiliary == PositionPreM)
                 {
                     // A halant doesn't move with a left matra.
                     for (int j = i; j > start; j--)
@@ -571,14 +571,14 @@ internal sealed class IndicShaper : ComplexShaper
         for (int i = start + 1; i < end; i++)
         {
             GlyphInfo moving = info[i];
-            int j = i;
-            while (j > start && info[j - 1].ShaperAuxiliary > moving.ShaperAuxiliary)
+            int slot = i;
+            while (slot > start && info[slot - 1].ShaperAuxiliary > moving.ShaperAuxiliary)
             {
-                info[j] = info[j - 1];
-                j--;
+                info[slot] = info[slot - 1];
+                slot--;
             }
 
-            info[j] = moving;
+            info[slot] = moving;
         }
 
         int firstLeftMatra = end;
@@ -606,13 +606,13 @@ internal sealed class IndicShaper : ComplexShaper
         if (firstLeftMatra < lastLeftMatra)
         {
             buffer.ReverseRange(firstLeftMatra, lastLeftMatra + 1);
-            int i = firstLeftMatra;
-            for (int j = i; j <= lastLeftMatra; j++)
+            int runStart = firstLeftMatra;
+            for (int j = runStart; j <= lastLeftMatra; j++)
             {
                 if ((Flag(info[j].ShaperCategory) & MatraFlags) != 0)
                 {
-                    buffer.ReverseRange(i, j + 1);
-                    i = j + 1;
+                    buffer.ReverseRange(runStart, j + 1);
+                    runStart = j + 1;
                 }
             }
         }
@@ -632,14 +632,14 @@ internal sealed class IndicShaper : ComplexShaper
 
                 int min = i;
                 int max = i;
-                int j = start + info[i].Syllable;
-                while (j != i)
+                int place = start + info[i].Syllable;
+                while (place != i)
                 {
-                    min = Math.Min(min, j);
-                    max = Math.Max(max, j);
-                    int next = start + info[j].Syllable;
-                    info[j].Syllable = 255;
-                    j = next;
+                    min = Math.Min(min, place);
+                    max = Math.Max(max, place);
+                    int next = start + info[place].Syllable;
+                    info[place].Syllable = 255;
+                    place = next;
                 }
 
                 buffer.MergeClusters(Math.Max(baseConsonant, min), max + 1);
@@ -687,7 +687,7 @@ internal sealed class IndicShaper : ComplexShaper
         {
             for (int i = start; i + 1 < baseConsonant; i++)
             {
-                if (info[i].ShaperCategory == Ra && info[i + 1].ShaperCategory == H &&
+                if (info[i].ShaperCategory == Ra && info[i + 1].ShaperCategory == Halant &&
                     (i + 2 == baseConsonant || info[i + 2].ShaperCategory != Zwj))
                 {
                     info[i].Mask |= masks[Blwf];
@@ -752,7 +752,7 @@ internal sealed class IndicShaper : ComplexShaper
             {
                 if (info[i].Codepoint == viramaGlyph && info[i].Ligated && info[i].Multiplied)
                 {
-                    info[i].ShaperCategory = H;
+                    info[i].ShaperCategory = Halant;
                     info[i].GlyphProps &= unchecked((ushort)~(GlyphProperties.Ligated | GlyphProperties.Multiplied));
                 }
             }
@@ -872,7 +872,7 @@ internal sealed class IndicShaper : ComplexShaper
 
         if (baseConsonant < end)
         {
-            while (start < baseConsonant && IsOneOf(info[baseConsonant], (1 << N) | (1 << H)))
+            while (start < baseConsonant && IsOneOf(info[baseConsonant], (1 << Nukta) | (1 << Halant)))
             {
                 baseConsonant--;
             }
@@ -896,7 +896,7 @@ internal sealed class IndicShaper : ComplexShaper
         {
             while (true)
             {
-                while (newPosition > start && !IsOneOf(info[newPosition], MatraFlags | (1 << H)))
+                while (newPosition > start && !IsOneOf(info[newPosition], MatraFlags | (1 << Halant)))
                 {
                     newPosition--;
                 }
@@ -1077,7 +1077,7 @@ internal sealed class IndicShaper : ComplexShaper
                 int newPosition = baseConsonant;
                 if (buffer.Script != Malayalam && buffer.Script != Tamil)
                 {
-                    while (newPosition > start && !IsOneOf(info[newPosition - 1], MatraFlags | (1 << H)))
+                    while (newPosition > start && !IsOneOf(info[newPosition - 1], MatraFlags | (1 << Halant)))
                     {
                         newPosition--;
                     }

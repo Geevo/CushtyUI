@@ -724,9 +724,9 @@ public sealed class ShapingBuffer
                     {
                         uint mask = Info[i].Mask;
                         uint oldCluster = Info[kept - 1].Cluster;
-                        for (int k = kept; k > 0 && Info[k - 1].Cluster == oldCluster; k--)
+                        for (int earlier = kept; earlier > 0 && Info[earlier - 1].Cluster == oldCluster; earlier--)
                         {
-                            SetCluster(ref Info[k - 1], cluster, mask);
+                            SetCluster(ref Info[earlier - 1], cluster, mask);
                         }
                     }
 
@@ -773,17 +773,17 @@ public sealed class ShapingBuffer
         }
 
         int start = 0;
-        int i;
-        for (i = 1; i < Length; i++)
+        int at;
+        for (at = 1; at < Length; at++)
         {
-            if (!Info[i].IsContinuation)
+            if (!Info[at].IsContinuation)
             {
-                ReverseRange(start, i);
-                start = i;
+                ReverseRange(start, at);
+                start = at;
             }
         }
 
-        ReverseRange(start, i);
+        ReverseRange(start, at);
         Reverse();
     }
 
@@ -795,17 +795,17 @@ public sealed class ShapingBuffer
         }
 
         int start = 0;
-        int i;
-        for (i = 1; i < Length; i++)
+        int at;
+        for (at = 1; at < Length; at++)
         {
-            if (Info[i - 1].Cluster != Info[i].Cluster)
+            if (Info[at - 1].Cluster != Info[at].Cluster)
             {
-                ReverseRange(start, i);
-                start = i;
+                ReverseRange(start, at);
+                start = at;
             }
         }
 
-        ReverseRange(start, i);
+        ReverseRange(start, at);
         Reverse();
     }
 
@@ -949,22 +949,22 @@ public sealed class ShapingBuffer
     {
         for (int i = start + 1; i < end; i++)
         {
-            int j = i;
+            int target = i;
             int combiningClass = Info[i].ModifiedCombiningClass;
-            while (j > start && Info[j - 1].ModifiedCombiningClass > combiningClass)
+            while (target > start && Info[target - 1].ModifiedCombiningClass > combiningClass)
             {
-                j--;
+                target--;
             }
 
-            if (i == j)
+            if (i == target)
             {
                 continue;
             }
 
-            MergeClusters(j, i + 1);
+            MergeClusters(target, i + 1);
             GlyphInfo moved = Info[i];
-            Array.Copy(Info, j, Info, j + 1, i - j);
-            Info[j] = moved;
+            Array.Copy(Info, target, Info, target + 1, i - target);
+            Info[target] = moved;
         }
     }
 

@@ -11,7 +11,7 @@ internal sealed class KhmerShaper : ComplexShaper
     public static readonly KhmerShaper Instance = new();
 
     // khmer_category_t, as the syllable machine numbers them.
-    private const int H = 4;
+    private const int Halant = 4;
     private const int DottedCircle = 11;
     private const int Ra = 15;
     private const int VowelPreBase = 22;
@@ -168,7 +168,7 @@ internal sealed class KhmerShaper : ComplexShaper
         int coengs = 0;
         for (int i = start + 1; i < end; i++)
         {
-            if (info[i].ShaperCategory == H && coengs <= 2 && i + 1 < end)
+            if (info[i].ShaperCategory == Halant && coengs <= 2 && i + 1 < end)
             {
                 coengs++;
                 if (info[i + 1].ShaperCategory != Ra)

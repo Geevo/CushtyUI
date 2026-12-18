@@ -171,42 +171,42 @@ internal sealed class ArabicShaper : ComplexShaper
     {
         GlyphInfo[] info = buffer.Info;
         Span<GlyphInfo> moved = stackalloc GlyphInfo[MaxCombiningMarks];
-        int i = start;
+        int at = start;
         for (int combiningClass = 220; combiningClass <= 230; combiningClass += 10)
         {
-            while (i < end && info[i].ModifiedCombiningClass < combiningClass)
+            while (at < end && info[at].ModifiedCombiningClass < combiningClass)
             {
-                i++;
+                at++;
             }
 
-            if (i == end)
+            if (at == end)
             {
                 break;
             }
 
-            if (info[i].ModifiedCombiningClass > combiningClass)
+            if (info[at].ModifiedCombiningClass > combiningClass)
             {
                 continue;
             }
 
-            int j = i;
-            while (j < end && info[j].ModifiedCombiningClass == combiningClass &&
-                ModifierCombiningMarks.Contains(info[j].Codepoint))
+            int runEnd = at;
+            while (runEnd < end && info[runEnd].ModifiedCombiningClass == combiningClass &&
+                ModifierCombiningMarks.Contains(info[runEnd].Codepoint))
             {
-                j++;
+                runEnd++;
             }
 
-            if (i == j)
+            if (at == runEnd)
             {
                 continue;
             }
 
-            buffer.MergeClusters(start, j);
-            int count = Math.Min(j - i, MaxCombiningMarks);
-            info.AsSpan(i, count).CopyTo(moved);
-            info.AsSpan(start, i - start).CopyTo(info.AsSpan(start + count));
+            buffer.MergeClusters(start, runEnd);
+            int count = Math.Min(runEnd - at, MaxCombiningMarks);
+            info.AsSpan(at, count).CopyTo(moved);
+            info.AsSpan(start, at - start).CopyTo(info.AsSpan(start + count));
             moved[..count].CopyTo(info.AsSpan(start));
-            int newStart = start + j - i;
+            int newStart = start + runEnd - at;
             int newClass = combiningClass == 220 ? ModifiedCombiningClasses.Ccc22 : ModifiedCombiningClasses.Ccc26;
             while (start < newStart)
             {
@@ -214,7 +214,7 @@ internal sealed class ArabicShaper : ComplexShaper
                 start++;
             }
 
-            i = j;
+            at = runEnd;
         }
     }
 
@@ -471,30 +471,30 @@ internal sealed class ArabicShaper : ComplexShaper
 
                 buffer.UnsafeToBreak(context, end);
                 int xOffset = remaining / 2;
-                for (int k = end; k > start; k--)
+                for (int index = end; index > start; index--)
                 {
-                    int width = font.HorizontalAdvance(data, info[k - 1].Codepoint);
-                    long repeat = info[k - 1].ShaperAuxiliary == StretchRepeating ? 1 + copies : 1;
-                    positions[k - 1].XAdvance = 0;
-                    for (long n = 0; n < repeat; n++)
+                    int width = font.HorizontalAdvance(data, info[index - 1].Codepoint);
+                    long repeat = info[index - 1].ShaperAuxiliary == StretchRepeating ? 1 + copies : 1;
+                    positions[index - 1].XAdvance = 0;
+                    for (long copy = 0; copy < repeat; copy++)
                     {
                         if (rightToLeft)
                         {
                             xOffset -= width;
-                            if (n > 0)
+                            if (copy > 0)
                             {
                                 xOffset += overlap;
                             }
                         }
 
-                        positions[k - 1].XOffset = xOffset;
+                        positions[index - 1].XOffset = xOffset;
                         write--;
-                        info[write] = info[k - 1];
-                        positions[write] = positions[k - 1];
+                        info[write] = info[index - 1];
+                        positions[write] = positions[index - 1];
                         if (!rightToLeft)
                         {
                             xOffset += width;
-                            if (n > 0)
+                            if (copy > 0)
                             {
                                 xOffset -= overlap;
                             }

@@ -454,12 +454,12 @@ internal sealed class ShapePlan
         ReadOnlySpan<byte> data = table.Data;
         var context = new ApplyContext(data, font, buffer, tableIndex == 1);
         LookupMap[] lookups = _lookups[tableIndex];
-        int i = 0;
+        int mapped = 0;
         foreach (StageMap stage in _stages[tableIndex])
         {
-            for (; i < stage.LastLookup; i++)
+            for (; mapped < stage.LastLookup; mapped++)
             {
-                LookupMap entry = lookups[i];
+                LookupMap entry = lookups[mapped];
                 LayoutLookup? lookup = table.Lookup(data, entry.Index);
                 if (lookup is null || !lookup.Digest.MayIntersect(buffer.Digest))
                 {
@@ -785,25 +785,25 @@ internal sealed class ShapePlan
         {
             lookups.Sort(start, lookups.Count - start, Comparer<LookupMap>.Create(
                 (first, second) => first.Index.CompareTo(second.Index)));
-            int j = start;
-            for (int i = j + 1; i < lookups.Count; i++)
+            int kept = start;
+            for (int i = kept + 1; i < lookups.Count; i++)
             {
-                if (lookups[i].Index != lookups[j].Index)
+                if (lookups[i].Index != lookups[kept].Index)
                 {
-                    j++;
-                    lookups[j] = lookups[i];
+                    kept++;
+                    lookups[kept] = lookups[i];
                 }
                 else
                 {
-                    LookupMap merged = lookups[j];
+                    LookupMap merged = lookups[kept];
                     merged.Mask |= lookups[i].Mask;
                     merged.AutoZwnj &= lookups[i].AutoZwnj;
                     merged.AutoZwj &= lookups[i].AutoZwj;
-                    lookups[j] = merged;
+                    lookups[kept] = merged;
                 }
             }
 
-            lookups.RemoveRange(j + 1, lookups.Count - (j + 1));
+            lookups.RemoveRange(kept + 1, lookups.Count - (kept + 1));
         }
 
         private void AddLookups(int table, int featureIndex, uint variations, uint mask,
@@ -841,18 +841,18 @@ internal sealed class ShapePlan
                     : first.Sequence.CompareTo(second.Sequence));
             }
 
-            int j = 0;
+            int kept = 0;
             for (int i = 1; i < infos.Count; i++)
             {
                 FeatureInfo next = infos[i];
-                if (next.Tag != infos[j].Tag)
+                if (next.Tag != infos[kept].Tag)
                 {
-                    j++;
-                    infos[j] = next;
+                    kept++;
+                    infos[kept] = next;
                     continue;
                 }
 
-                FeatureInfo merged = infos[j];
+                FeatureInfo merged = infos[kept];
                 if ((next.Flags & FeatureFlags.Global) != 0)
                 {
                     merged.Flags |= FeatureFlags.Global;
@@ -868,10 +868,10 @@ internal sealed class ShapePlan
                 merged.Flags |= next.Flags & FeatureFlags.HasFallback;
                 merged.SubstitutionStage = Math.Min(merged.SubstitutionStage, next.SubstitutionStage);
                 merged.PositioningStage = Math.Min(merged.PositioningStage, next.PositioningStage);
-                infos[j] = merged;
+                infos[kept] = merged;
             }
 
-            infos.RemoveRange(j + 1, infos.Count - (j + 1));
+            infos.RemoveRange(kept + 1, infos.Count - (kept + 1));
             return infos;
         }
 

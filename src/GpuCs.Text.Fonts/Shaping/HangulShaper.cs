@@ -298,12 +298,12 @@ internal sealed class HangulShaper : ComplexShaper
 
                 GlyphInfo[] output = buffer.OutInfo;
                 int end = start + length;
-                int i = start;
-                output[i++].ShaperAuxiliary = LeadingJamo;
-                output[i++].ShaperAuxiliary = VowelJamo;
-                if (i < end)
+                int at = start;
+                output[at++].ShaperAuxiliary = LeadingJamo;
+                output[at++].ShaperAuxiliary = VowelJamo;
+                if (at < end)
                 {
-                    output[i].ShaperAuxiliary = TrailingJamo;
+                    output[at].ShaperAuxiliary = TrailingJamo;
                 }
 
                 buffer.MergeOutClusters(start, end);

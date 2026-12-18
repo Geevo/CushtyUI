@@ -271,12 +271,12 @@ public partial class ShapingTests
         private KerningFont(Dictionary<uint, byte[]> tables, FontFace face)
         {
             _tables = tables;
-            A = Glyph(face, 'A');
-            V = Glyph(face, 'V');
-            T = Glyph(face, 'T');
-            O = Glyph(face, 'o');
-            E = Glyph(face, 'e');
-            R = Glyph(face, 'R');
+            LetterA = Glyph(face, 'A');
+            LetterV = Glyph(face, 'V');
+            LetterT = Glyph(face, 'T');
+            LetterO = Glyph(face, 'o');
+            LetterE = Glyph(face, 'e');
+            LetterR = Glyph(face, 'R');
             Comma = Glyph(face, ',');
             Period = Glyph(face, '.');
             Marks = [Glyph(face, 0x300), Glyph(face, 0x301), Glyph(face, 0x307), Glyph(face, 0x316),
@@ -284,17 +284,17 @@ public partial class ShapingTests
             _anchors = AnchorPoints();
         }
 
-        public int A { get; }
+        public int LetterA { get; }
 
-        public int V { get; }
+        public int LetterV { get; }
 
-        public int T { get; }
+        public int LetterT { get; }
 
-        public int O { get; }
+        public int LetterO { get; }
 
-        public int E { get; }
+        public int LetterE { get; }
 
-        public int R { get; }
+        public int LetterR { get; }
 
         public int Comma { get; }
 
@@ -302,7 +302,7 @@ public partial class ShapingTests
 
         public int[] Marks { get; }
 
-        private int[] Bases => [A, V, T, O, E, R];
+        private int[] Bases => [LetterA, LetterV, LetterT, LetterO, LetterE, LetterR];
 
         public static KerningFont Load()
         {
@@ -418,8 +418,9 @@ public partial class ShapingTests
             int start = Header(writer, coverage, 0, 0);
             (int Left, int Right, int Value)[] pairs =
             [
-                (A, V, -80), (V, A, -90), (T, O, -120), (T, E, -110), (V, O, -60), (A, T, -40), (T, Comma, -70),
-                (V, Comma, -100), (T, Period, -95), (A, A, 7),
+                (LetterA, LetterV, -80), (LetterV, LetterA, -90), (LetterT, LetterO, -120), (LetterT, LetterE, -110),
+                (LetterV, LetterO, -60), (LetterA, LetterT, -40), (LetterT, Comma, -70),
+                (LetterV, Comma, -100), (LetterT, Period, -95), (LetterA, LetterA, 7),
             ];
             Array.Sort(pairs, (x, y) => ((x.Left << 16) | x.Right).CompareTo((y.Left << 16) | y.Right));
             writer.U32(pairs.Length).U32(6).U32(0).U32(0);
@@ -440,7 +441,7 @@ public partial class ShapingTests
 
             // Classes: 4 for A and T, 5 for V and o, 6 for marks.
             writer.SetU32(machine + 4, writer.Position - machine);
-            ClassLookup(writer, [.. Pairs([A, T], 4), .. Pairs([V, O], 5), .. Pairs(Marks, 6)]);
+            ClassLookup(writer, [.. Pairs([LetterA, LetterT], 4), .. Pairs([LetterV, LetterO], 5), .. Pairs(Marks, 6)]);
 
             // States 0 and 1 alike; entries: 0 nothing, 1 push, 2 push and kern by values 0, 3 reset, 4 push and
             // stay, kerning by values 2.
@@ -476,9 +477,9 @@ public partial class ShapingTests
             int start = Header(writer, coverage, 2, 0);
             writer.U32(3 * 2).U32(0).U32(0).U32(0);
             writer.SetU32(start + 16, writer.Position - start);
-            ClassLookup(writer, [.. Pairs([A, V], 3), .. Pairs([T], 6)]);
+            ClassLookup(writer, [.. Pairs([LetterA, LetterV], 3), .. Pairs([LetterT], 6)]);
             writer.SetU32(start + 20, writer.Position - start);
-            ClassLookup(writer, [.. Pairs([V, A], 1), .. Pairs([O, E, Comma], 2)]);
+            ClassLookup(writer, [.. Pairs([LetterV, LetterA], 1), .. Pairs([LetterO, LetterE, Comma], 2)]);
             writer.SetU32(start + 24, writer.Position - start);
             foreach (int value in (int[])[0, 0, 0, 0, -70, -20, 0, -15, -130])
             {
@@ -524,9 +525,12 @@ public partial class ShapingTests
             int size = valuesAreLong ? 4 : 2;
             writer.U32(valuesAreLong ? 1 : 0).U16(2).U16(3).U32(0).U32(0).U32(0).U32(0);
             writer.SetU32(start + 20, writer.Position - start);
-            Lookup(writer, [.. Pairs([A, V], 0), .. Pairs([T], 3)], size);
+            Lookup(writer, [.. Pairs([LetterA, LetterV], 0), .. Pairs([LetterT], 3)], size);
             writer.SetU32(start + 24, writer.Position - start);
-            Lookup(writer, [.. Pairs([V], 0), .. Pairs([A, Period], 1), .. Pairs([O, E], 2)], size);
+            Lookup(
+                writer,
+                [.. Pairs([LetterV], 0), .. Pairs([LetterA, Period], 1), .. Pairs([LetterO, LetterE], 2)],
+                size);
             writer.SetU32(start + 28, writer.Position - start);
             foreach (int value in (int[])[-60, -25, 0, -10, -45, -125])
             {

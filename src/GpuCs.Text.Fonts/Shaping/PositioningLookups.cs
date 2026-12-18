@@ -56,12 +56,12 @@ internal static class PositioningLookups
         bool horizontal = ShapingBuffer.IsHorizontal(context.Direction);
         if ((format & XPlacement) != 0)
         {
-            position.XOffset += font.EmScaleX(ReadShort(data, ref values, ref worked));
+            position.XOffset += font.ScaleUnitsX(ReadShort(data, ref values, ref worked));
         }
 
         if ((format & YPlacement) != 0)
         {
-            position.YOffset += font.EmScaleY(ReadShort(data, ref values, ref worked));
+            position.YOffset += font.ScaleUnitsY(ReadShort(data, ref values, ref worked));
         }
 
         if ((format & XAdvance) != 0)
@@ -69,7 +69,7 @@ internal static class PositioningLookups
             int value = ReadShort(data, ref values, ref worked);
             if (horizontal)
             {
-                position.XAdvance += font.EmScaleX(value);
+                position.XAdvance += font.ScaleUnitsX(value);
             }
         }
 
@@ -78,7 +78,7 @@ internal static class PositioningLookups
             int value = ReadShort(data, ref values, ref worked);
             if (!horizontal)
             {
-                position.YAdvance -= font.EmScaleY(value);
+                position.YAdvance -= font.ScaleUnitsY(value);
             }
         }
 
@@ -332,8 +332,8 @@ internal static class PositioningLookups
             return (0f, 0f);
         }
 
-        float x = font.EmFloatScaleX(OpenType.S16(data, anchor + 2));
-        float y = font.EmFloatScaleY(OpenType.S16(data, anchor + 4));
+        float x = font.ScaleUnitsExactX(OpenType.S16(data, anchor + 2));
+        float y = font.ScaleUnitsExactY(OpenType.S16(data, anchor + 4));
         if (format == 3)
         {
             if (font.XPpem != 0 || font.HasNonzeroCoordinates)
@@ -383,9 +383,9 @@ internal static class PositioningLookups
             return false;
         }
 
-        int i = context.Input.Index;
-        int j = buffer.Index;
-        buffer.UnsafeToBreak(i, j + 1);
+        int exitGlyph = context.Input.Index;
+        int entryGlyph = buffer.Index;
+        buffer.UnsafeToBreak(exitGlyph, entryGlyph + 1);
         (float exitX, float exitY) = Anchor(ref context, previousExit);
         (float entryX, float entryY) = Anchor(ref context, thisEntry);
         GlyphPosition[] positions = buffer.Pos;
@@ -393,36 +393,36 @@ internal static class PositioningLookups
         switch (context.Direction)
         {
             case ShapingDirection.LeftToRight:
-                positions[i].XAdvance = Round(exitX) + positions[i].XOffset;
-                shift = Round(entryX) + positions[j].XOffset;
-                positions[j].XAdvance -= shift;
-                positions[j].XOffset -= shift;
+                positions[exitGlyph].XAdvance = Round(exitX) + positions[exitGlyph].XOffset;
+                shift = Round(entryX) + positions[entryGlyph].XOffset;
+                positions[entryGlyph].XAdvance -= shift;
+                positions[entryGlyph].XOffset -= shift;
                 break;
 
             case ShapingDirection.RightToLeft:
-                shift = Round(exitX) + positions[i].XOffset;
-                positions[i].XAdvance -= shift;
-                positions[i].XOffset -= shift;
-                positions[j].XAdvance = Round(entryX) + positions[j].XOffset;
+                shift = Round(exitX) + positions[exitGlyph].XOffset;
+                positions[exitGlyph].XAdvance -= shift;
+                positions[exitGlyph].XOffset -= shift;
+                positions[entryGlyph].XAdvance = Round(entryX) + positions[entryGlyph].XOffset;
                 break;
 
             case ShapingDirection.TopToBottom:
-                positions[i].YAdvance = Round(exitY) + positions[i].YOffset;
-                shift = Round(entryY) + positions[j].YOffset;
-                positions[j].YAdvance -= shift;
-                positions[j].YOffset -= shift;
+                positions[exitGlyph].YAdvance = Round(exitY) + positions[exitGlyph].YOffset;
+                shift = Round(entryY) + positions[entryGlyph].YOffset;
+                positions[entryGlyph].YAdvance -= shift;
+                positions[entryGlyph].YOffset -= shift;
                 break;
 
             case ShapingDirection.BottomToTop:
-                shift = Round(exitY) + positions[i].YOffset;
-                positions[i].YAdvance -= shift;
-                positions[i].YOffset -= shift;
-                positions[j].YAdvance = Round(entryY);
+                shift = Round(exitY) + positions[exitGlyph].YOffset;
+                positions[exitGlyph].YAdvance -= shift;
+                positions[exitGlyph].YOffset -= shift;
+                positions[entryGlyph].YAdvance = Round(entryY);
                 break;
         }
 
-        int child = i;
-        int parent = j;
+        int child = exitGlyph;
+        int parent = entryGlyph;
         int xOffset = Round(entryX - exitX);
         int yOffset = Round(entryY - exitY);
         if ((context.LookupProps & LookupFlags.RightToLeft) == 0)
@@ -483,19 +483,19 @@ internal static class PositioningLookups
         return OpenType.Offset16(data, subtable, field);
     }
 
-    private static void ReverseCursiveMinorOffset(GlyphPosition[] positions, int length, int i, bool horizontal,
+    private static void ReverseCursiveMinorOffset(GlyphPosition[] positions, int length, int glyph, bool horizontal,
         int newParent)
     {
-        int chain = positions[i].AttachChain;
-        int type = positions[i].AttachType;
+        int chain = positions[glyph].AttachChain;
+        int type = positions[glyph].AttachType;
         if (chain == 0 || (type & AttachTypes.Cursive) == 0)
         {
             return;
         }
 
-        positions[i].AttachChain = 0;
-        int j = i + chain;
-        if ((uint)j >= (uint)length || j == newParent)
+        positions[glyph].AttachChain = 0;
+        int parent = glyph + chain;
+        if ((uint)parent >= (uint)length || parent == newParent)
         {
             return;
         }
@@ -506,18 +506,18 @@ internal static class PositioningLookups
             return;
         }
 
-        ReverseCursiveMinorOffset(positions, length, j, horizontal, newParent);
+        ReverseCursiveMinorOffset(positions, length, parent, horizontal, newParent);
         if (horizontal)
         {
-            positions[j].YOffset = -positions[i].YOffset;
+            positions[parent].YOffset = -positions[glyph].YOffset;
         }
         else
         {
-            positions[j].XOffset = -positions[i].XOffset;
+            positions[parent].XOffset = -positions[glyph].XOffset;
         }
 
-        positions[j].AttachChain = (short)reversed;
-        positions[j].AttachType = (byte)type;
+        positions[parent].AttachChain = (short)reversed;
+        positions[parent].AttachType = (byte)type;
     }
 
     // MarkBasePosFormat1::accept: a glyph a multiple substitution made is a base only where it begins its group.
@@ -648,17 +648,17 @@ internal static class PositioningLookups
             return false;
         }
 
-        int j = context.Input.Index;
-        if (!buffer.Info[j].IsMark)
+        int previous = context.Input.Index;
+        if (!buffer.Info[previous].IsMark)
         {
             return false;
         }
 
         GlyphInfo current = buffer.Info[buffer.Index];
         int id1 = current.LigId;
-        int id2 = buffer.Info[j].LigId;
+        int id2 = buffer.Info[previous].LigId;
         int component1 = current.LigComp;
-        int component2 = buffer.Info[j].LigComp;
+        int component2 = buffer.Info[previous].LigComp;
         bool good = id1 == id2
             ? id1 == 0 || component1 == component2
             : (id1 > 0 && component1 == 0) || (id2 > 0 && component2 == 0);
@@ -668,7 +668,7 @@ internal static class PositioningLookups
         }
 
         int mark2Index = OpenType.Coverage(data, OpenType.Offset16(data, subtable, subtable + 4),
-            buffer.Info[j].Codepoint);
+            buffer.Info[previous].Codepoint);
         if (mark2Index == OpenType.NotCovered)
         {
             return false;
@@ -677,7 +677,7 @@ internal static class PositioningLookups
         int classCount = OpenType.U16(data, subtable + 6);
         int mark1Array = OpenType.Offset16(data, subtable, subtable + 8);
         int mark2Array = OpenType.Offset16(data, subtable, subtable + 10);
-        return MarkArrayApply(ref context, mark1Array, mark1Index, mark2Index, mark2Array, classCount, j);
+        return MarkArrayApply(ref context, mark1Array, mark1Index, mark2Index, mark2Array, classCount, previous);
     }
 
     // MarkArray::apply: the mark placed so its anchor meets the anchor of the glyph it attaches to.
@@ -765,73 +765,73 @@ internal static class PositioningLookups
         }
     }
 
-    private static void PropagateAttachmentOffsets(GlyphPosition[] positions, int length, int i,
+    private static void PropagateAttachmentOffsets(GlyphPosition[] positions, int length, int glyph,
         ShapingDirection direction, int nestingLevel)
     {
-        int chain = positions[i].AttachChain;
-        int type = positions[i].AttachType;
-        positions[i].AttachChain = 0;
-        int j = i + chain;
-        if ((uint)j >= (uint)length || nestingLevel == 0)
+        int chain = positions[glyph].AttachChain;
+        int type = positions[glyph].AttachType;
+        positions[glyph].AttachChain = 0;
+        int parent = glyph + chain;
+        if ((uint)parent >= (uint)length || nestingLevel == 0)
         {
             return;
         }
 
-        if (positions[j].AttachChain != 0)
+        if (positions[parent].AttachChain != 0)
         {
-            PropagateAttachmentOffsets(positions, length, j, direction, nestingLevel - 1);
+            PropagateAttachmentOffsets(positions, length, parent, direction, nestingLevel - 1);
         }
 
         if ((type & AttachTypes.Cursive) != 0)
         {
             if (ShapingBuffer.IsHorizontal(direction))
             {
-                positions[i].YOffset += positions[j].YOffset;
+                positions[glyph].YOffset += positions[parent].YOffset;
             }
             else
             {
-                positions[i].XOffset += positions[j].XOffset;
+                positions[glyph].XOffset += positions[parent].XOffset;
             }
 
             return;
         }
 
-        positions[i].XOffset += positions[j].XOffset;
-        positions[i].YOffset += positions[j].YOffset;
+        positions[glyph].XOffset += positions[parent].XOffset;
+        positions[glyph].YOffset += positions[parent].YOffset;
         bool forward = ShapingBuffer.IsForward(direction);
-        if (j < i)
+        if (parent < glyph)
         {
             if (forward)
             {
-                for (int k = j; k < i; k++)
+                for (int between = parent; between < glyph; between++)
                 {
-                    positions[i].XOffset -= positions[k].XAdvance;
-                    positions[i].YOffset -= positions[k].YAdvance;
+                    positions[glyph].XOffset -= positions[between].XAdvance;
+                    positions[glyph].YOffset -= positions[between].YAdvance;
                 }
             }
             else
             {
-                for (int k = j + 1; k < i + 1; k++)
+                for (int between = parent + 1; between < glyph + 1; between++)
                 {
-                    positions[i].XOffset += positions[k].XAdvance;
-                    positions[i].YOffset += positions[k].YAdvance;
+                    positions[glyph].XOffset += positions[between].XAdvance;
+                    positions[glyph].YOffset += positions[between].YAdvance;
                 }
             }
         }
         else if (forward)
         {
-            for (int k = i; k < j; k++)
+            for (int between = glyph; between < parent; between++)
             {
-                positions[i].XOffset += positions[k].XAdvance;
-                positions[i].YOffset += positions[k].YAdvance;
+                positions[glyph].XOffset += positions[between].XAdvance;
+                positions[glyph].YOffset += positions[between].YAdvance;
             }
         }
         else
         {
-            for (int k = i + 1; k < j + 1; k++)
+            for (int between = glyph + 1; between < parent + 1; between++)
             {
-                positions[i].XOffset -= positions[k].XAdvance;
-                positions[i].YOffset -= positions[k].YAdvance;
+                positions[glyph].XOffset -= positions[between].XAdvance;
+                positions[glyph].YOffset -= positions[between].YAdvance;
             }
         }
     }

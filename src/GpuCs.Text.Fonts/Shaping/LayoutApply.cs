@@ -229,21 +229,21 @@ internal static class LayoutApply
                     {
                         bool found = false;
                         GlyphInfo[] outInfo = buffer.OutInfo;
-                        int j = buffer.OutLength;
-                        while (j > 0 && outInfo[j - 1].LigId == firstLigId)
+                        int back = buffer.OutLength;
+                        while (back > 0 && outInfo[back - 1].LigId == firstLigId)
                         {
-                            if (outInfo[j - 1].LigComp == 0)
+                            if (outInfo[back - 1].LigComp == 0)
                             {
-                                j--;
+                                back--;
                                 found = true;
                                 break;
                             }
 
-                            j--;
+                            back--;
                         }
 
                         bool skippable = found &&
-                            context.Input.MaySkip(ref context, outInfo[j]) == SkippingIterator.SkipYes;
+                            context.Input.MaySkip(ref context, outInfo[back]) == SkippingIterator.SkipYes;
                         ligatureBase = skippable ? MaySkip : MayNotSkip;
                     }
 

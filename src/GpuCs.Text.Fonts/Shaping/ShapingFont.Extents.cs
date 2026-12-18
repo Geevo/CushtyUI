@@ -186,10 +186,10 @@ public sealed partial class ShapingFont
     // hb_font_t::scale_glyph_extents: each corner scaled, then the size between them.
     private GlyphExtents Scale(int xBearing, int yBearing, int width, int height)
     {
-        int x1 = EmScaleX(xBearing);
-        int y1 = EmScaleY(yBearing);
-        int x2 = EmScaleX(xBearing + width);
-        int y2 = EmScaleY(yBearing + height);
+        int x1 = ScaleUnitsX(xBearing);
+        int y1 = ScaleUnitsY(yBearing);
+        int x2 = ScaleUnitsX(xBearing + width);
+        int y2 = ScaleUnitsY(yBearing + height);
         return new GlyphExtents(x1, y1, x2 - x1, y2 - y1);
     }
 }

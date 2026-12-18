@@ -198,23 +198,23 @@ internal static partial class ArabicFallback
     {
         for (int i = 1; i < glyphs.Length; i++)
         {
-            int j = i;
-            while (j > 0 && glyphs[j - 1] > glyphs[i])
+            int target = i;
+            while (target > 0 && glyphs[target - 1] > glyphs[i])
             {
-                j--;
+                target--;
             }
 
-            if (j == i)
+            if (target == i)
             {
                 continue;
             }
 
             ushort glyph = glyphs[i];
             ushort item = with[i];
-            glyphs[j..i].CopyTo(glyphs[(j + 1)..]);
-            with[j..i].CopyTo(with[(j + 1)..]);
-            glyphs[j] = glyph;
-            with[j] = item;
+            glyphs[target..i].CopyTo(glyphs[(target + 1)..]);
+            with[target..i].CopyTo(with[(target + 1)..]);
+            glyphs[target] = glyph;
+            with[target] = item;
         }
     }
 
@@ -331,14 +331,14 @@ internal static partial class ArabicFallback
                 Set16(setFields + (i * 2), set - subtable);
                 U16(perFirst[i]);
                 int ligatureFields = _length;
-                for (int k = 0; k < perFirst[i]; k++)
+                for (int entry = 0; entry < perFirst[i]; entry++)
                 {
                     U16(0);
                 }
 
-                for (int k = 0; k < perFirst[i]; k++)
+                for (int entry = 0; entry < perFirst[i]; entry++)
                 {
-                    Set16(ligatureFields + (k * 2), _length - set);
+                    Set16(ligatureFields + (entry * 2), _length - set);
                     U16(ligatures[ligature++]);
                     int taken = Math.Min(components, componentList.Length - component);
                     U16(taken + 1);

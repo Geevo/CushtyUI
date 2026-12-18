@@ -270,7 +270,7 @@ internal sealed class KerningTable
         bool horizontal, bool crossStream)
     {
         Span<GlyphPosition> positions = buffer.Pos;
-        int scaled = horizontal ? font.EmScaleX(kern) : font.EmScaleY(kern);
+        int scaled = horizontal ? font.ScaleUnitsX(kern) : font.ScaleUnitsY(kern);
         if (crossStream)
         {
             if (horizontal)

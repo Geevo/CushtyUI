@@ -123,22 +123,22 @@ internal static class FallbackMarkPositioning
                 continue;
             }
 
-            int j;
-            for (j = i + 1; j < end; j++)
+            int after;
+            for (after = i + 1; after < end; after++)
             {
-                if (info[j].IsHidden || info[j].IsDefaultIgnorable)
+                if (info[after].IsHidden || info[after].IsDefaultIgnorable)
                 {
                     continue;
                 }
 
-                if (!info[j].IsUnicodeMark)
+                if (!info[after].IsUnicodeMark)
                 {
                     break;
                 }
             }
 
-            PositionAroundBase(plan, font, buffer, i, j, adjustOffsets);
-            i = j - 1;
+            PositionAroundBase(plan, font, buffer, i, after, adjustOffsets);
+            i = after - 1;
         }
     }
 
@@ -258,15 +258,15 @@ internal static class FallbackMarkPositioning
     }
 
     private static void PositionMark(ShapingFont font, ShapingBuffer buffer, ReadOnlySpan<byte> data,
-        ref GlyphExtents baseExtents, int i, int combiningClass)
+        ref GlyphExtents baseExtents, int index, int combiningClass)
     {
-        if (!font.TryGetGlyphExtents(data, buffer.Info[i].Codepoint, out GlyphExtents mark))
+        if (!font.TryGetGlyphExtents(data, buffer.Info[index].Codepoint, out GlyphExtents mark))
         {
             return;
         }
 
         int yGap = font.YScale / 16;
-        ref GlyphPosition position = ref buffer.Pos[i];
+        ref GlyphPosition position = ref buffer.Pos[index];
         position.XOffset = 0;
         position.YOffset = 0;
         bool doubleMark = combiningClass is DoubleBelow or DoubleAbove;

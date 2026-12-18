@@ -12,9 +12,9 @@ internal sealed class MyanmarShaper : ComplexShaper
     public static readonly MyanmarShaper Instance = new();
 
     // myanmar_category_t, as the syllable machine numbers them.
-    private const int C = 1;
+    private const int Consonant = 1;
     private const int IndependentVowel = 2;
-    private const int H = 4;
+    private const int Halant = 4;
     private const int A = 9;
     private const int GenericBase = 10;
     private const int DottedCircle = 11;
@@ -26,7 +26,7 @@ internal sealed class MyanmarShaper : ComplexShaper
     private const int MedialRa = 36;
     private const int VariationSelector = 40;
 
-    private const int ConsonantFlags = (1 << C) | (1 << CS) | (1 << Ra) | (1 << IndependentVowel) |
+    private const int ConsonantFlags = (1 << Consonant) | (1 << CS) | (1 << Ra) | (1 << IndependentVowel) |
         (1 << GenericBase) | (1 << DottedCircle);
 
     private const int ConsonantSyllable = 0;
@@ -122,7 +122,7 @@ internal sealed class MyanmarShaper : ComplexShaper
         bool hasKinzi = false;
         int limit = start;
         if (start + 3 <= end && info[start].ShaperCategory == Ra && info[start + 1].ShaperCategory == Asat &&
-            info[start + 2].ShaperCategory == H)
+            info[start + 2].ShaperCategory == Halant)
         {
             limit += 3;
             baseConsonant = start;
@@ -164,13 +164,13 @@ internal sealed class MyanmarShaper : ComplexShaper
         if (firstLeftMatra < lastLeftMatra)
         {
             buffer.ReverseRange(firstLeftMatra, lastLeftMatra + 1);
-            int i = firstLeftMatra;
-            for (int j = i; j <= lastLeftMatra; j++)
+            int runStart = firstLeftMatra;
+            for (int j = runStart; j <= lastLeftMatra; j++)
             {
                 if (info[j].ShaperCategory == VowelPreBase)
                 {
-                    buffer.ReverseRange(i, j + 1);
-                    i = j + 1;
+                    buffer.ReverseRange(runStart, j + 1);
+                    runStart = j + 1;
                 }
             }
         }
@@ -180,60 +180,60 @@ internal sealed class MyanmarShaper : ComplexShaper
     // it, then below vowels, anusvara and the rest after it in the order the script writes them.
     private static void SetPositions(GlyphInfo[] info, int start, int end, int baseConsonant, bool hasKinzi)
     {
-        int i = start;
-        for (; i < start + (hasKinzi ? 3 : 0); i++)
+        int at = start;
+        for (; at < start + (hasKinzi ? 3 : 0); at++)
         {
-            info[i].ShaperAuxiliary = IndicShaper.PositionAfterMain;
+            info[at].ShaperAuxiliary = IndicShaper.PositionAfterMain;
         }
 
-        for (; i < baseConsonant; i++)
+        for (; at < baseConsonant; at++)
         {
-            info[i].ShaperAuxiliary = IndicShaper.PositionPreC;
+            info[at].ShaperAuxiliary = IndicShaper.PositionPreC;
         }
 
-        if (i < end)
+        if (at < end)
         {
-            info[i].ShaperAuxiliary = IndicShaper.PositionBaseC;
-            i++;
+            info[at].ShaperAuxiliary = IndicShaper.PositionBaseC;
+            at++;
         }
 
         byte position = IndicShaper.PositionAfterMain;
-        for (; i < end; i++)
+        for (; at < end; at++)
         {
-            int category = info[i].ShaperCategory;
+            int category = info[at].ShaperCategory;
             if (category == MedialRa)
             {
-                info[i].ShaperAuxiliary = IndicShaper.PositionPreC;
+                info[at].ShaperAuxiliary = IndicShaper.PositionPreC;
             }
             else if (category == VowelPreBase)
             {
-                info[i].ShaperAuxiliary = IndicShaper.PositionPreM;
+                info[at].ShaperAuxiliary = IndicShaper.PositionPreM;
             }
             else if (category == VariationSelector)
             {
-                info[i].ShaperAuxiliary = info[i - 1].ShaperAuxiliary;
+                info[at].ShaperAuxiliary = info[at - 1].ShaperAuxiliary;
             }
             else if (position == IndicShaper.PositionAfterMain && category == VowelBelow)
             {
                 position = IndicShaper.PositionBelowC;
-                info[i].ShaperAuxiliary = position;
+                info[at].ShaperAuxiliary = position;
             }
             else if (position == IndicShaper.PositionBelowC && category == A)
             {
-                info[i].ShaperAuxiliary = IndicShaper.PositionBeforeSub;
+                info[at].ShaperAuxiliary = IndicShaper.PositionBeforeSub;
             }
             else if (position == IndicShaper.PositionBelowC && category == VowelBelow)
             {
-                info[i].ShaperAuxiliary = position;
+                info[at].ShaperAuxiliary = position;
             }
             else if (position == IndicShaper.PositionBelowC)
             {
                 position = IndicShaper.PositionAfterSub;
-                info[i].ShaperAuxiliary = position;
+                info[at].ShaperAuxiliary = position;
             }
             else
             {
-                info[i].ShaperAuxiliary = position;
+                info[at].ShaperAuxiliary = position;
             }
         }
     }
@@ -244,21 +244,21 @@ internal sealed class MyanmarShaper : ComplexShaper
         GlyphInfo[] info = buffer.Info;
         for (int i = start + 1; i < end; i++)
         {
-            int j = i;
-            while (j > start && info[j - 1].ShaperAuxiliary > info[i].ShaperAuxiliary)
+            int target = i;
+            while (target > start && info[target - 1].ShaperAuxiliary > info[i].ShaperAuxiliary)
             {
-                j--;
+                target--;
             }
 
-            if (i == j)
+            if (i == target)
             {
                 continue;
             }
 
-            buffer.MergeClusters(j, i + 1);
+            buffer.MergeClusters(target, i + 1);
             GlyphInfo moving = info[i];
-            Array.Copy(info, j, info, j + 1, i - j);
-            info[j] = moving;
+            Array.Copy(info, target, info, target + 1, i - target);
+            info[target] = moving;
         }
     }
 }
