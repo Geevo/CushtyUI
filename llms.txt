@@ -164,6 +164,9 @@ means the dialog's element (`click "Refund" button`).
 - Toasts: `Toasts(_toasts, ToastCommand)` last in `Render()`, `_toasts.Show("Saved", NoticeKind.Success)` from a
   command; they stack in the bottom right, or down from the top right under a title bar and toolbar with
   `.Pin(Align.End, Align.Start, 0, 96)`.
+- A bar for a share (a chart's row, a quota): `Progress(fraction).Height(14).Radius(7).Label("Food")`, its fill
+  clipped to the track's round ends and springing to each new value. Two `Box().Share()`s give the same widths,
+  but a share narrower than the bar is tall draws as a dot of its own.
 - `Banner(kind, text, close)` is standalone. Put custom content or actions in `using (BannerWithContent(kind,
   close: close)) { ... }`. Supply `text:` for a built-in label, or describe the banner's words first inside the block.
 - Menus: `Menu`, `ContextMenu` (at the pointer, moved up to fit; a press outside goes on to what it's on) and
