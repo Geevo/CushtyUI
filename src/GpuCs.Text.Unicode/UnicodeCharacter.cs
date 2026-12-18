@@ -86,15 +86,16 @@ public static class UnicodeCharacter
         return UnicodeTables.CombiningClassOf(codePoint);
     }
 
-    // The 256-character blocks of the Basic Multilingual Plane with a mirrored character in them, a bit each, so
-    // that a character of any other block is passed over without a search.
+    // A bit for each of the first 256 characters that is mirrored, then one for each 256-character block of the
+    // Basic Multilingual Plane with a mirrored character in it, so that most characters are passed over without a
+    // search.
     private static readonly ulong[] MirroredBlocks = FindMirroredBlocks();
 
     /// <summary>The character's Bidi_Mirroring_Glyph, or the character itself where it has none.</summary>
     public static uint Mirror(uint codePoint)
     {
-        uint block = codePoint >> 8;
-        if (block < 256 && (MirroredBlocks[(int)(block >> 6)] & (1UL << (int)(block & 63))) == 0)
+        uint bit = codePoint < 256 ? codePoint : 256 + (codePoint >> 8);
+        if (bit < 512 && (MirroredBlocks[(int)(bit >> 6)] & (1UL << (int)(bit & 63))) == 0)
         {
             return codePoint;
         }
@@ -105,13 +106,18 @@ public static class UnicodeCharacter
 
     private static ulong[] FindMirroredBlocks()
     {
-        var blocks = new ulong[4];
+        var blocks = new ulong[8];
         foreach (uint mirrored in UnicodeTables.Mirrored)
         {
-            uint block = mirrored >> 8;
-            if (block < 256)
+            uint block = 256 + (mirrored >> 8);
+            if (block < 512)
             {
                 blocks[block >> 6] |= 1UL << (int)(block & 63);
+            }
+
+            if (mirrored < 256)
+            {
+                blocks[mirrored >> 6] |= 1UL << (int)(mirrored & 63);
             }
         }
 

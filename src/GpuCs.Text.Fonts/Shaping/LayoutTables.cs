@@ -408,6 +408,7 @@ internal struct GlyphDigest
 
     public static GlyphDigest Full => new() { _low = ulong.MaxValue, _middle = ulong.MaxValue, _high = ulong.MaxValue };
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void Add(uint glyph)
     {
         _low |= 1UL << (int)(glyph & 63);
@@ -437,6 +438,7 @@ internal struct GlyphDigest
             (_high & (1UL << (int)((glyph >> 6) & 63))) != 0;
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public readonly bool MayIntersect(in GlyphDigest other)
     {
         return (_low & other._low) != 0 && (_middle & other._middle) != 0 && (_high & other._high) != 0;
