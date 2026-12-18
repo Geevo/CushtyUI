@@ -47,6 +47,10 @@ internal static partial class ArabicFallback
 
         private const ushort Shadda = 248;
 
+        // The lengths of the ligature lists, for the one count of their single sets.
+        private const ushort LamAlefCount = 4;
+        private const ushort ShaddaCount = 3;
+
         /// <summary>
         /// arabic_fallback_plan_init_win1256: the lookups of the manifest whose feature the plan has, rlig, init,
         /// medi, fina and rlig again, where the font's letters are where Windows-1256 puts them.
@@ -63,7 +67,8 @@ internal static partial class ArabicFallback
 
             ReadOnlySpan<uint> manifest = [RequiredLigaturesTag, InitialTag, MedialTag, FinalTag, RequiredLigaturesTag];
             var writer = new LookupListWriter(manifest.Length);
-            var masks = new List<uint>(manifest.Length);
+            var masks = new uint[manifest.Length];
+            int count = 0;
             for (int i = 0; i < manifest.Length; i++)
             {
                 uint mask = plan.Get1Mask(manifest[i]);
@@ -72,11 +77,11 @@ internal static partial class ArabicFallback
                     continue;
                 }
 
-                masks.Add(mask);
+                masks[count++] = mask;
                 WriteLookup(writer, i);
             }
 
-            return masks.Count == 0 ? null : new ArabicFallbackPlan([.. masks], writer.Finish());
+            return count == 0 ? null : new ArabicFallbackPlan(masks.AsSpan(0, count).ToArray(), writer.Finish());
         }
 
         private static bool Maps(ShapingFont font, ReadOnlySpan<byte> data, uint letter, uint glyph)
@@ -93,7 +98,7 @@ internal static partial class ArabicFallback
                     {
                         int lookup = writer.BeginLookup(4, LookupFlags.IgnoreMarks, 1);
                         writer.Subtable(lookup, 0);
-                        writer.LigatureSubtable([LamGlyph], [LamAlefSecond.Length], LamAlefLigatures, 1,
+                        writer.LigatureSubtable([LamGlyph], [LamAlefCount], LamAlefLigatures, 1,
                             LamAlefSecond);
                         break;
                     }
@@ -134,7 +139,7 @@ internal static partial class ArabicFallback
                     {
                         int lookup = writer.BeginLookup(4, 0, 1);
                         writer.Subtable(lookup, 0);
-                        writer.LigatureSubtable([Shadda], [ShaddaSecond.Length], ShaddaLigatures, 1, ShaddaSecond);
+                        writer.LigatureSubtable([Shadda], [ShaddaCount], ShaddaLigatures, 1, ShaddaSecond);
                         break;
                     }
             }

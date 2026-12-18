@@ -1,5 +1,4 @@
 using System.Buffers.Binary;
-using System.Runtime.InteropServices;
 
 namespace GpuCs.Text.Fonts;
 
@@ -39,22 +38,23 @@ internal static partial class ArabicFallback
     {
         ReadOnlySpan<byte> data = font.Face.FileSpan;
         var writer = new LookupListWriter(FeatureTags.Length);
-        var masks = new List<uint>(FeatureTags.Length);
+        var masks = new uint[FeatureTags.Length];
+        int count = 0;
         for (int i = 0; i < FeatureTags.Length; i++)
         {
             uint mask = plan.Get1Mask(FeatureTags[i]);
             if (mask != 0 && WriteLookup(writer, font, data, i))
             {
-                masks.Add(mask);
+                masks[count++] = mask;
             }
         }
 
-        if (masks.Count == 0 && OperatingSystem.IsWindows())
+        if (count == 0 && OperatingSystem.IsWindows())
         {
             return Windows1256.Create(plan, font);
         }
 
-        return masks.Count == 0 ? null : new ArabicFallbackPlan([.. masks], writer.Finish());
+        return count == 0 ? null : new ArabicFallbackPlan(masks.AsSpan(0, count).ToArray(), writer.Finish());
     }
 
     /// <summary>
@@ -125,22 +125,27 @@ internal static partial class ArabicFallback
     private static bool WriteLigatures(LookupListWriter writer, ShapingFont font, ReadOnlySpan<byte> data,
         ReadOnlySpan<ushort> table, int components, int lookupFlags)
     {
-        var firstGlyphs = new List<ushort>();
-        var rows = new List<int>();
+        // The table's length bounds each count: its rows, ligatures and their components.
+        var firstGlyphs = new ushort[table.Length];
+        var rows = new ushort[table.Length];
+        int firsts = 0;
         for (int row = 0; row < table.Length; row += 2 + (table[row + 1] * (components + 1)))
         {
             if (font.TryGetNominalGlyph(data, table[row], out uint first))
             {
-                firstGlyphs.Add((ushort)first);
-                rows.Add(row);
+                firstGlyphs[firsts] = (ushort)first;
+                rows[firsts] = (ushort)row;
+                firsts++;
             }
         }
 
-        StableSort(CollectionsMarshal.AsSpan(firstGlyphs), CollectionsMarshal.AsSpan(rows));
-        var perFirst = new int[firstGlyphs.Count];
-        var ligatures = new List<ushort>();
-        var componentList = new List<ushort>();
-        for (int i = 0; i < rows.Count; i++)
+        StableSort(firstGlyphs.AsSpan(0, firsts), rows.AsSpan(0, firsts));
+        var perFirst = new ushort[firsts];
+        var ligatures = new ushort[table.Length];
+        var componentList = new ushort[table.Length];
+        int ligatureCount = 0;
+        int componentCount = 0;
+        for (int i = 0; i < firsts; i++)
         {
             int row = rows[i];
             for (int ligature = 0; ligature < table[row + 1]; ligature++)
@@ -163,7 +168,7 @@ internal static partial class ArabicFallback
                         break;
                     }
 
-                    componentList.Add((ushort)componentGlyph);
+                    componentList[componentCount++] = (ushort)componentGlyph;
                 }
 
                 if (!matched)
@@ -171,25 +176,25 @@ internal static partial class ArabicFallback
                     continue;
                 }
 
-                ligatures.Add((ushort)ligatureGlyph);
+                ligatures[ligatureCount++] = (ushort)ligatureGlyph;
                 perFirst[i]++;
             }
         }
 
-        if (ligatures.Count == 0)
+        if (ligatureCount == 0)
         {
             return false;
         }
 
         int lookup = writer.BeginLookup(4, lookupFlags, 1);
         writer.Subtable(lookup, 0);
-        writer.LigatureSubtable(CollectionsMarshal.AsSpan(firstGlyphs), perFirst,
-            CollectionsMarshal.AsSpan(ligatures), components, CollectionsMarshal.AsSpan(componentList));
+        writer.LigatureSubtable(firstGlyphs.AsSpan(0, firsts), perFirst, ligatures.AsSpan(0, ligatureCount),
+            components, componentList.AsSpan(0, componentCount));
         return true;
     }
 
     // hb_stable_sort: an insertion sort of the glyphs, the other array's items moved with theirs.
-    private static void StableSort<T>(Span<ushort> glyphs, Span<T> with)
+    private static void StableSort(Span<ushort> glyphs, Span<ushort> with)
     {
         for (int i = 1; i < glyphs.Length; i++)
         {
@@ -205,7 +210,7 @@ internal static partial class ArabicFallback
             }
 
             ushort glyph = glyphs[i];
-            T item = with[i];
+            ushort item = with[i];
             glyphs[j..i].CopyTo(glyphs[(j + 1)..]);
             with[j..i].CopyTo(with[(j + 1)..]);
             glyphs[j] = glyph;
@@ -304,7 +309,7 @@ internal static partial class ArabicFallback
         /// LigatureSubstFormat1::serialize: for each first glyph a set of its count of ligatures, each with
         /// <paramref name="components"/> glyphs taken in turn from <paramref name="componentList"/>.
         /// </summary>
-        public void LigatureSubtable(ReadOnlySpan<ushort> firstGlyphs, ReadOnlySpan<int> perFirst,
+        public void LigatureSubtable(ReadOnlySpan<ushort> firstGlyphs, ReadOnlySpan<ushort> perFirst,
             ReadOnlySpan<ushort> ligatures, int components, ReadOnlySpan<ushort> componentList)
         {
             int subtable = _length;
