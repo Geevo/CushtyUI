@@ -12,7 +12,7 @@ public class SkeletonTests
 {
     private const int WindowWidth = 600;
 
-    private sealed class AvatarApp : ComponentApp<SubMsg>
+    private sealed class AvatarApp : App<SubMsg>
     {
         protected override void Render()
         {

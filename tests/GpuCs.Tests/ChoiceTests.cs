@@ -10,7 +10,7 @@ namespace GpuCs.Tests;
 public readonly record struct Pick(int Index);
 
 /// <summary>A button, a radio group of five sizes ("Medium" disabled), and a text field after it.</summary>
-internal sealed class RadioApp : ComponentApp<Pick>
+internal sealed class RadioApp : App<Pick>
 {
     public static readonly string[] Sizes = ["Small", "Medium", "Large", "Huge", "Giant"];
     public int Selected = 2;
@@ -49,7 +49,7 @@ internal sealed class RadioApp : ComponentApp<Pick>
 /// A select of 30 countries ("Chile" disabled, "Canada" with a second line, "Austria" with an icon) between two
 /// buttons.
 /// </summary>
-internal sealed class SelectApp(bool atBottom = false) : ComponentApp<Pick>
+internal sealed class SelectApp(bool atBottom = false) : App<Pick>
 {
     public static readonly SelectOption[] Countries =
     [
@@ -85,7 +85,7 @@ internal sealed class SelectApp(bool atBottom = false) : ComponentApp<Pick>
 }
 
 /// <summary>Twelve tabs (the fourth disabled) in a row too narrow for them, a panel, and a button below.</summary>
-internal sealed class TabsApp : ComponentApp<Pick>
+internal sealed class TabsApp : App<Pick>
 {
     public static readonly string[] Names =
     [
@@ -127,7 +127,7 @@ internal sealed class TabsApp : ComponentApp<Pick>
 }
 
 /// <summary>One of each new control, for the screen reader check.</summary>
-internal sealed class ChoicesApp : ComponentApp<Pick>
+internal sealed class ChoicesApp : App<Pick>
 {
     private static readonly SelectOption[] Countries = ["Austria", "Brazil", "Canada"];
     private readonly SelectState _country = new(1);

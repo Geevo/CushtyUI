@@ -13,7 +13,7 @@ public class KeyboardHoverTests
 {
     private enum Act { Toggle, Pick }
 
-    private sealed class MenuApp : ComponentApp<Act>
+    private sealed class MenuApp : App<Act>
     {
         public bool MenuOpen;
 
@@ -75,7 +75,7 @@ public class KeyboardHoverTests
         await Assert.That(Hovered(host, "Mono", Role.MenuItem)).IsTrue();
     }
 
-    private sealed class FilesApp : ComponentApp<int>
+    private sealed class FilesApp : App<int>
     {
         public readonly TreeState Files = new() { RowHeight = 24 };
         public readonly TreeRow[] Rows = MakeRows();

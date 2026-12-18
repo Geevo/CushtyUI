@@ -69,7 +69,7 @@ public class HugeGlyphTests
     }
 }
 
-internal sealed class HugeGlyphPage : ComponentApp
+internal sealed class HugeGlyphPage : App
 {
     public float Top;
 

@@ -14,7 +14,7 @@ public partial class HandlerStoreTests
         public int Clicks;
     }
 
-    private sealed class ToggleApp : ComponentApp
+    private sealed class ToggleApp : App
     {
         public Target? Held;
         public bool Clickable = true;
@@ -61,7 +61,7 @@ public partial class HandlerStoreTests
     }
 
     // An element given one message of every kind, then none.
-    private sealed class EveryKindApp : ComponentApp
+    private sealed class EveryKindApp : App
     {
         public Target? Held;
 
@@ -126,7 +126,7 @@ public partial class HandlerStoreTests
     }
 
     // A number field for the row selected, its command carrying the row.
-    private sealed partial class RowsApp : ComponentApp
+    private sealed partial class RowsApp : App
     {
         public readonly NumberState Quantity = new(value: 5);
         public readonly ListRows Rows = new(estimate: 20);

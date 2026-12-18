@@ -110,7 +110,7 @@ public class ListRowsTests
     }
 
     // A reader of ten million lines.
-    private sealed class HugeReaderApp : ComponentApp<SubMsg>
+    private sealed class HugeReaderApp : App<SubMsg>
     {
         public const int Count = 10_000_000;
         public const float Top = 40, ListHeight = 300;
@@ -248,7 +248,7 @@ public class ListRowsTests
         await Assert.That(host.Check()).IsEmpty();
     }
 
-    private sealed class ChatApp : ComponentApp<SubMsg>
+    private sealed class ChatApp : App<SubMsg>
     {
         public const float Top = 40, ListHeight = 300;
         public readonly List<string> Messages = [];
@@ -404,7 +404,7 @@ public class ListRowsTests
     }
 
     // A reader of wrapped lines, which says the line at the top and goes to a line with context above it.
-    private sealed class ReaderApp : ComponentApp<SubMsg>
+    private sealed class ReaderApp : App<SubMsg>
     {
         public const float Top = 40, ListHeight = 300;
         public readonly string[] Lines =
@@ -495,7 +495,7 @@ public class ListRowsTests
     }
 
     // Two chats on one list: each keeps its own place.
-    private sealed class TwoChatsApp : ComponentApp<SubMsg>
+    private sealed class TwoChatsApp : App<SubMsg>
     {
         public readonly List<string>[] Messages = [[], []];
         public readonly ListRows[] Rows = [new(30), new(30)];
@@ -595,7 +595,7 @@ public class ListRowsTests
 
     // A chat whose list shares a column with a composer that grows a line at a time: the list gets shorter, not the
     // messages fewer.
-    private sealed class ResizingChatApp : ComponentApp<SubMsg>
+    private sealed class ResizingChatApp : App<SubMsg>
     {
         public const float Height = 360;
         public readonly List<string> Messages = [];

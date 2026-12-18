@@ -7,7 +7,7 @@ using GpuCs.UI;
 namespace GpuCs.Tests;
 
 // Avatars of each look in colours that don't read as they are, and a sidebar of three folders, one with a count.
-internal sealed partial class AvatarAndSidebarApp : ComponentApp
+internal sealed partial class AvatarAndSidebarApp : App
 {
     private static readonly string[] Folders = ["Inbox", "Starred", "Archive"];
     private static readonly VectorPath Square = VectorPath.Parse("M4 4h16v16H4z");

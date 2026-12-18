@@ -11,7 +11,7 @@ public enum Act : byte { None, Wifi, Dark, Volume, OpenFont, CloseFont, PickFont
 public readonly record struct SMsg(Act Act, int Arg = 0);
 
 /// <summary>A small settings screen with every control, driven only by role and name in the tests.</summary>
-internal sealed class SettingsApp : ComponentApp<SMsg>
+internal sealed class SettingsApp : App<SMsg>
 {
     public static readonly string[] Fonts = ["Inter", "Noto Sans", "Source Serif"];
     public bool Wifi = true, Dark;
@@ -225,7 +225,7 @@ public class SemanticsTests
     }
 }
 
-internal sealed class DocumentApp : ComponentApp<int>
+internal sealed class DocumentApp : App<int>
 {
     protected override void Render()
     {

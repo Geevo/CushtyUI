@@ -11,7 +11,7 @@ public class LiveScriptTests
 {
     internal readonly record struct LMsg(int Id);
 
-    private sealed class ListApp : ComponentApp<LMsg>
+    private sealed class ListApp : App<LMsg>
     {
         public readonly TextEditor Editor = new(64);
         protected override void Render()
@@ -28,7 +28,7 @@ public class LiveScriptTests
         protected override void Update(UiContext ui, LMsg msg) { }
     }
 
-    internal sealed class FarApp : ComponentApp<LMsg>
+    internal sealed class FarApp : App<LMsg>
     {
         public int Clicks;
         protected override void Render()
@@ -185,7 +185,7 @@ public class LiveScriptTests
 }
 
 // A quick command and a slow one, whose render after is slow too.
-internal sealed partial class SlowWorkPage : ComponentApp
+internal sealed partial class SlowWorkPage : App
 {
     public int Quick;
     private bool _heavy;

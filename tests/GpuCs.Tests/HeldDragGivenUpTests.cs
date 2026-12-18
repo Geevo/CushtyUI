@@ -14,7 +14,7 @@ public class HeldDragGivenUpTests
 
     private enum Act { Drag, Remove, Disable, Dialog, Close }
 
-    private sealed class PadApp : ComponentApp<Act>
+    private sealed class PadApp : App<Act>
     {
         public readonly PointerDrag Pad = new();
         public readonly List<(DragPhase Phase, bool Cancelled)> Drags = [];

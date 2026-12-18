@@ -6,7 +6,7 @@ namespace GpuCs.Tests;
 
 // A document's source field and a button that goes back to it where it was left, as switching tabs does: ScrollTo
 // its offset, then Focus it.
-internal sealed partial class ReturnToSourceApp : ComponentApp
+internal sealed partial class ReturnToSourceApp : App
 {
     public readonly TextEditor Source = new() { Multiline = true };
     public float Offset;

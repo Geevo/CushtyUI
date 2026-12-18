@@ -14,7 +14,7 @@ public class ShortcutScopeTests
 {
     private enum Pane { Left, Right }
 
-    private sealed class PanesApp : ComponentApp<Pane>
+    private sealed class PanesApp : App<Pane>
     {
         public readonly List<Pane> Found = [];
         public readonly TextEditor RightField = new("");
@@ -65,7 +65,7 @@ public class ShortcutScopeTests
         await Assert.That(host.Check().Count(problem => problem.Code == "shortcut")).IsEqualTo(0);
     }
 
-    private sealed class ClashApp : ComponentApp<int>
+    private sealed class ClashApp : App<int>
     {
         protected override void Render()
         {

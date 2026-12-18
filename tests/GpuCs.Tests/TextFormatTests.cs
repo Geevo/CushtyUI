@@ -44,7 +44,7 @@ public class TextFormatTests
     // A control taking one text takes $"..." as Text does, on a page and on a Ui, formatted into the render's text
     // with nothing allocated: MenuItem($"Add {word}") needed Format($"...") round it. So does a name, on an element
     // and on a container: .Label($"More options for {provider}") took only a string or a span.
-    private sealed class FilesPage : ComponentApp<Msg>
+    private sealed class FilesPage : App<Msg>
     {
         public int Files = 3;
 
@@ -109,7 +109,7 @@ public class TextFormatTests
 
     // A helper can return what Format makes, to draw it and name a row with it: the span lies in the render's text,
     // but C# took it as tied to the $"..." being formatted (CS8347), so the port formatted it where it was drawn.
-    private sealed class ActivityPage : ComponentApp<Msg>
+    private sealed class ActivityPage : App<Msg>
     {
         public int Shells = 1;
 

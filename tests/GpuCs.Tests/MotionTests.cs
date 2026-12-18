@@ -293,7 +293,7 @@ public class MotionTests
         host.PointerUp(x + 40, y);
     }
 
-    private sealed class NotesApp : ComponentApp<SMsg>
+    private sealed class NotesApp : App<SMsg>
     {
         public readonly TextEditor Notes = new(2048) { Multiline = true };
         protected override void Render()
@@ -332,7 +332,7 @@ public class MotionTests
 
     // A chart as the Gallery's RMM page draws one: placed at once, its grid lines too, and a plot over them that
     // animates, in a card a notice pushes down.
-    private sealed class ChartUnderNoticeApp : ComponentApp<SubMsg>
+    private sealed class ChartUnderNoticeApp : App<SubMsg>
     {
         private bool _notice;
 

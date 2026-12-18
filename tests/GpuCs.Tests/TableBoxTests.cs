@@ -10,7 +10,7 @@ namespace GpuCs.Tests;
 // and selects the rows it spans, as a file manager's details view does, scrolling them at their edge.
 public class TableBoxTests
 {
-    private sealed class BoxApp : ComponentApp<TableMsg>
+    private sealed class BoxApp : App<TableMsg>
     {
         public readonly TableState TableState = new(
             new TableColumn("Name", 180, Share: 1),

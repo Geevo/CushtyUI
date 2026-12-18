@@ -8,7 +8,7 @@ internal readonly record struct ReaderMsg(int Kind);
 
 // A column of 200 selectable lines 20 px tall in a box 200 px tall: one Scroll() box, or a reader that scrolls itself
 // by its OnWheel and keeps only the ten lines on screen in the tree.
-internal sealed class LinesApp : ComponentApp<ReaderMsg>
+internal sealed class LinesApp : App<ReaderMsg>
 {
     public const int Lines = 200;
     public const float LineHeight = 20;
@@ -61,7 +61,7 @@ internal sealed class LinesApp : ComponentApp<ReaderMsg>
 }
 
 // One line 1,200 px wide in a box 200 px wide: a Scroll(Both) box, or one that scrolls itself both ways by its OnWheel.
-internal sealed class WideLineApp : ComponentApp<ReaderMsg>
+internal sealed class WideLineApp : App<ReaderMsg>
 {
     public const float ViewWidth = 200;
     public const float LineWidth = 1200;

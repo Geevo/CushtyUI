@@ -12,7 +12,7 @@ public enum InsAct : byte { None, Save }
 public readonly record struct InsMsg(InsAct Act);
 
 /// <summary>A small window whose lines the tests know: each builder call notes the line it is on.</summary>
-internal sealed class InspectedApp : ComponentApp<InsMsg>
+internal sealed class InspectedApp : App<InsMsg>
 {
     public int Saves;
     public int SaveLine, RowLine, TextLine, CountLine, CheckLine, BadgeLine;

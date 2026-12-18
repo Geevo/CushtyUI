@@ -10,7 +10,7 @@ namespace GpuCs.Tests;
 public readonly record struct NoticeMsg(int Kind, int Arg = 0);
 
 // Notices and disclosure: banners, an expander, an accordion and toasts.
-internal sealed class NoticesApp : ComponentApp<NoticeMsg>
+internal sealed class NoticesApp : App<NoticeMsg>
 {
     public const int Width = 640, Height = 600;
     public const int Toggle = 1, Section = 2, BannerClosed = 3, Restart = 4, ShowToast = 5, ToastChanged = 6, Proxy = 7,
@@ -127,7 +127,7 @@ internal sealed class NoticesApp : ComponentApp<NoticeMsg>
 }
 
 // An expander keyed by name, which a button focuses.
-internal sealed class KeyedExpanderApp : ComponentApp<NoticeMsg>
+internal sealed class KeyedExpanderApp : App<NoticeMsg>
 {
     protected override void Render()
     {
@@ -673,7 +673,7 @@ public class NoticesTests
 }
 
 // A banner of the page's own words: a bold title before the reason, then an action, as a failure banner reads.
-internal sealed class OwnWordsBannerApp : ComponentApp<NoticeMsg>
+internal sealed class OwnWordsBannerApp : App<NoticeMsg>
 {
     public int Closed;
     public bool Dismissible { get; init; } = true;

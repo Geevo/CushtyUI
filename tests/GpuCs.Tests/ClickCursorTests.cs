@@ -9,7 +9,7 @@ namespace GpuCs.Tests;
 /// An app that looks like a web page shows the hand over what it can click, as a web page's buttons, rows and menu
 /// items do; a desktop app keeps the arrow.
 /// </summary>
-internal sealed partial class ClickCursorApp : ComponentApp
+internal sealed partial class ClickCursorApp : App
 {
     private readonly TextEditor _name = new();
 

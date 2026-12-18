@@ -40,7 +40,7 @@ var window = new WindowOptions { Title = "Notes", Width = 900, Height = 600, Min
 return DesktopHost.Run(new NotesApp(), window);
 
 // NotesApp.cs
-public sealed partial class NotesApp : ComponentApp
+public sealed partial class NotesApp : App
 {
     private readonly List<(int Id, string Text)> _notes = [(1, "Buy milk")];
     private int _nextId = 2;

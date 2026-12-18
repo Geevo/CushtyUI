@@ -9,7 +9,7 @@ namespace GpuCs.Tests;
 public readonly record struct TouchMsg(int Row);
 
 /// <summary>A list 300 px tall of 40 rows 30 px tall, each counting its clicks.</summary>
-internal sealed class TouchApp : ComponentApp<TouchMsg>
+internal sealed class TouchApp : App<TouchMsg>
 {
     public const int Rows = 40, RowHeight = 30, ListHeight = 300;
     public static readonly string[] Names = [.. Enumerable.Range(0, Rows).Select(row => $"Row {row}")];
@@ -53,7 +53,7 @@ internal sealed class TouchApp : ComponentApp<TouchMsg>
 }
 
 // One button at one place, which the test swaps for another of another key, or takes away.
-internal sealed class SwapApp : ComponentApp<TouchMsg>
+internal sealed class SwapApp : App<TouchMsg>
 {
     public const int Preview = 1, Discard = 2;
     public int Shown = Preview;

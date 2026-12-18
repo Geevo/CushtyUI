@@ -10,7 +10,7 @@ namespace GpuCs.Tests;
 // the same page written well reports nothing, including what looks like a problem and isn't.
 public class ElementChecksTests
 {
-    internal sealed class PageApp : ComponentApp<SubMsg>
+    internal sealed class PageApp : App<SubMsg>
     {
         private readonly bool _broken;
 
@@ -147,7 +147,7 @@ public class ElementChecksTests
 
     // White text on a gradient from a deep blue to a pale one, on a dark page: it reads at one end and not the other.
     // The check used to skip a gradient's fill and measure against the page, which passed it.
-    private sealed class GradientApp(bool readable) : ComponentApp<SubMsg>
+    private sealed class GradientApp(bool readable) : App<SubMsg>
     {
         public int Line;
 

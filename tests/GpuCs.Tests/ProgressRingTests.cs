@@ -8,7 +8,7 @@ namespace GpuCs.Tests;
 // going from one end's to the other's along it, leaves its inside clear for what it holds, and springs to a new value.
 public class ProgressRingTests
 {
-    private sealed class RingApp : ComponentApp<SubMsg>
+    private sealed class RingApp : App<SubMsg>
     {
         public float Value = 0.5f;
 

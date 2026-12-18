@@ -1,6 +1,6 @@
 // A page of many plain elements, none in a virtual list, with one counter in its header: a click changes that
 // one thing and the page describes all of its rows again. Four elements a row.
-public sealed partial class StressApp(int rows) : ComponentApp
+public sealed partial class StressApp(int rows) : App
 {
     private int _count;
 

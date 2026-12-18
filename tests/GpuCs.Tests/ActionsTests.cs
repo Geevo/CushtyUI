@@ -6,7 +6,7 @@ using GpuCs.UI;
 namespace GpuCs.Tests;
 
 // A page whose elements do something on a click, a key, a right click and a drop, for the actions command.
-internal sealed partial class ActionsApp : ComponentApp
+internal sealed partial class ActionsApp : App
 {
     private readonly TextEditor _note = new();
 

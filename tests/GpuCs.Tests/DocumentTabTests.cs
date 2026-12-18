@@ -8,7 +8,7 @@ public class DocumentTabTests
 {
     private readonly record struct TabMsg(bool Close, int Tab);
 
-    private sealed class EditorTabsApp : ComponentApp<TabMsg>
+    private sealed class EditorTabsApp : App<TabMsg>
     {
         public readonly List<string> Names = ["Program.cs", "Readme.md", "Notes.txt"];
         public int Selected;

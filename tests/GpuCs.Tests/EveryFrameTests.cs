@@ -15,7 +15,7 @@ namespace GpuCs.Tests;
 [NotInParallel(["windows", "atspi"])]
 public partial class EveryFrameTests
 {
-    private sealed class EveryFrameApp(bool changing) : ComponentApp
+    private sealed class EveryFrameApp(bool changing) : App
     {
         public int Renders;
         public long FirstFrame = -1;
@@ -63,7 +63,7 @@ public partial class EveryFrameTests
     }
 
     // Minimises itself once shown, then counts its renders for a second.
-    private sealed partial class MinimisedApp : ComponentApp
+    private sealed partial class MinimisedApp : App
     {
         public int Renders;
         public int RendersMinimised = -1;
@@ -97,7 +97,7 @@ public partial class EveryFrameTests
     }
 
     // Runs the page in a real window until it quits, or skips the test where there is no window to be had.
-    private static bool Run(ComponentApp app)
+    private static bool Run(App app)
     {
         int exit = int.MinValue;
         var runner = new Thread(() =>

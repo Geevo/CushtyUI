@@ -9,7 +9,7 @@ namespace GpuCs.Tests;
 public class PaletteTests
 {
     // An editor's commands, a button that opens the palette with Ctrl+Shift+P, and a line saying what last ran.
-    internal sealed class PaletteApp : ComponentApp<int>
+    internal sealed class PaletteApp : App<int>
     {
         public const int OpenMessage = -1, CloseMessage = -2;
         public static readonly string[] Names =
@@ -395,7 +395,7 @@ public class PaletteTests
     }
 
     // The app's own list, which it changes in place.
-    private sealed class ShrinkingPaletteApp : ComponentApp<int>
+    private sealed class ShrinkingPaletteApp : App<int>
     {
         public readonly PaletteState Palette = new();
         public readonly List<PaletteCommand<int>> Commands = [new("Open file", 0), new("Save", 1), new("Save all", 2)];
@@ -534,7 +534,7 @@ public class PaletteTests
     }
 
     // A palette on a page that scrolls, as the Gallery's: made inside the page's scrolling column.
-    private sealed class PagePaletteApp : ComponentApp<int>
+    private sealed class PagePaletteApp : App<int>
     {
         public readonly PaletteState Palette = new();
         public readonly List<PaletteCommand<int>> Commands = [];
@@ -655,7 +655,7 @@ public class PaletteTests
     }
 
     // A palette listing files rather than commands.
-    private sealed class FilePickerApp : ComponentApp<int>
+    private sealed class FilePickerApp : App<int>
     {
         private static readonly PaletteWords Words = new()
         {

@@ -380,7 +380,7 @@ public class ScrollbarTests
         await Assert.That(app.AppTree.DraggingScrollbar).IsFalse();
     }
 
-    private sealed class ListApp : ComponentApp<Msg>
+    private sealed class ListApp : App<Msg>
     {
         public ElementTree<Msg> AppTree => Tree;
         protected override void Render()

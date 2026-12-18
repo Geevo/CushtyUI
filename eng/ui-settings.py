@@ -57,7 +57,7 @@ SWITCHES = [
     "WindowDrag", "Italic",
 ]
 
-# Component calls live in GpuCs.Components (extension methods on Ui<TMsg> + View/ComponentApp forwarders).
+# Component calls live in GpuCs.Components (extension methods on Ui<TMsg> + View/App forwarders).
 COMPONENT_NAMES = {
     "Card", "ActionBar", "Avatar", "Progress", "ProgressRing", "Spinner", "Skeleton", "Badge", "Terminal",
     "Button", "Checkbox", "RadioGroup", "Radio", "Switch", "ListBox", "ListItem", "TabPanel",
@@ -474,18 +474,18 @@ def main():
     )
     write_host_elements(
         root,
-        "src/GpuCs.Components/ComponentApp.Elements.g.cs",
+        "src/GpuCs.Components/App.Elements.g.cs",
         "GpuCs.UI",
-        "public abstract partial class ComponentApp<TMsg>",
+        "public abstract partial class App<TMsg>",
         "CurrentUi",
         extra_usings=[],
         calls=component_calls,
     )
     write_host_elements(
         root,
-        "src/GpuCs.Components/ComponentApp.Command.Elements.g.cs",
+        "src/GpuCs.Components/App.Command.Elements.g.cs",
         "GpuCs.UI",
-        "public abstract partial class ComponentApp",
+        "public abstract partial class App",
         "CurrentUi",
         extra_usings=[],
         msg_type="Command",
@@ -497,8 +497,8 @@ def main():
                      "CurrentUi", primitive_quiet)
     write_host_quiet(root, "src/GpuCs.Components/View.QuietFields.g.cs",
                      "public abstract partial class View", "CurrentUi", component_quiet)
-    write_host_quiet(root, "src/GpuCs.Components/ComponentApp.QuietFields.g.cs",
-                     "public abstract partial class ComponentApp", "CurrentUi", component_quiet)
+    write_host_quiet(root, "src/GpuCs.Components/App.QuietFields.g.cs",
+                     "public abstract partial class App", "CurrentUi", component_quiet)
 
 
 def write_scope_remarks(w):

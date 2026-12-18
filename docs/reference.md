@@ -9,7 +9,7 @@ Animation runs on a render thread that owns analytic springs, so the app never r
 ## The element API
 
 ```csharp
-public sealed partial class Counter : ComponentApp
+public sealed partial class Counter : App
 {
     private bool _on;
 
@@ -45,9 +45,9 @@ the state changes, so none re-runs `Render`.
 
 ### How the API fits together
 
-- **Views, state, and commands (`ComponentApp`, `View` and `Page`).** Every view follows one predictable shape: **State** (plain
+- **Views, state, and commands (`App`, `View` and `Page`).** Every view follows one predictable shape: **State** (plain
   C# fields and control state objects) → **`Render()`** (pure description of UI from state) → **`[Command]`**
-  methods (the only place state mutates). Both `ComponentApp` (window root) and `View` (reusable widgets,
+  methods (the only place state mutates). Both `App` (window root) and `View` (reusable widgets,
   panels; `Page` is a `View` that is one of the app's pages) inherit `UiApp` / `UiView` and expose both the core primitives and the built-in widgets (`Row`,
   `Column`, `Text`, `Button`, `Card`, `Table`, `Colors`, `Below`, `Shortcut`, `Divider`, ...) directly as `protected`
   methods with zero runtime overhead (`AggressiveInlining`) — no `ui.` prefix and no `Ui<Command>` parameter
@@ -1459,7 +1459,7 @@ Automation) and macOS are not done yet.
 ## The package
 
 `GpuCs`, not published yet, is the one package: the components, the primitives, the window host, every renderer, the
-analyzers and the native libraries. An app that wants the components inherits `ComponentApp`; one that makes everything
+analyzers and the native libraries. An app that wants the components inherits `App`; one that makes everything
 itself inherits `UiApp`, and NativeAOT leaves out the components it doesn't use.
 
 ```bash
@@ -1481,7 +1481,7 @@ src/GpuCs.Core             pure engine (zero dependencies): geometry, Motion (Sp
 src/GpuCs.Primitives       UI primitives (Ui/Element fluent builder, ElementTree reconciliation, flex/grid layout,
                            styles, semantics) and portable app runtime (AppBase, UiApp, UiView, UiContext)
 src/GpuCs.Components       built-in themed widgets (Button, Card, Table, TreeView, Tabs, Menus, Fields, RichText, ...)
-                           and ComponentApp / View bare-call shorthands, all on the primitives' public calls
+                           and App / View bare-call shorthands, all on the primitives' public calls
 src/GpuCs.Hosting          what runs an app: DesktopHost in its windows, HeadlessHost in none, the loop and the render
                            thread, and the platform's screen-reader bridges, which read the UI:
   Platform/Uia             the accessibility tree over UI Automation (Windows)
@@ -1506,7 +1506,7 @@ tests/GpuCs.Tests          TUnit tests (also run under NativeAOT)
 ```
 
 An app is built on five: Core, Primitives, Components, Platform and Hosting, with the analyzers.
-`GpuCs.Core` has no dependencies; its text interfaces are implemented by `GpuCs.Text.FreeType` (in GpuCs.Platform) on desktop and Canvas2D in the browser. The portable app API (`AppBase`, `ComponentApp`, `UiApp`, `UiContext`, `GpuCs.UI.*`) exposes no SDL or OS types.
+`GpuCs.Core` has no dependencies; its text interfaces are implemented by `GpuCs.Text.FreeType` (in GpuCs.Platform) on desktop and Canvas2D in the browser. The portable app API (`AppBase`, `App`, `UiApp`, `UiContext`, `GpuCs.UI.*`) exposes no SDL or OS types.
 
 See [docs/architecture.md](architecture.md) for design, measurements and known risks.
 

@@ -25,7 +25,7 @@ public class ButtonLabelTests
     }
 }
 
-internal sealed partial class PickerApp : ComponentApp
+internal sealed partial class PickerApp : App
 {
     [Command]
     private void Pick()

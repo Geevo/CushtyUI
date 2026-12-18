@@ -401,7 +401,7 @@ public class MarkdownTests
         await Assert.That(bytes).IsEqualTo(0L);
     }
 
-    internal sealed class TableApp : ComponentApp<PickMsg>
+    internal sealed class TableApp : App<PickMsg>
     {
         public int Renders;
 
@@ -425,7 +425,7 @@ public class MarkdownTests
 
     // A README in an app port's reader: its links drew as links and did nothing, no click, no Tab stop, not in the
     // tree; the paragraph was one text element.
-    internal sealed class LinkApp : ComponentApp<PickMsg>
+    internal sealed class LinkApp : App<PickMsg>
     {
         public readonly List<string?> Opened = [];
 
@@ -472,7 +472,7 @@ public class MarkdownTests
         await Assert.That(string.Join(" ", app.Opened)).IsEqualTo("docs/usage.md https://example.com");
     }
 
-    internal sealed class StructureApp(string markdown, RichTextStyle style = default) : ComponentApp<PickMsg>
+    internal sealed class StructureApp(string markdown, RichTextStyle style = default) : App<PickMsg>
     {
         private readonly MarkdownDocument _document = MarkdownDocument.Parse(markdown);
 
@@ -591,7 +591,7 @@ public class MarkdownTests
         await Assert.That(host.Check()).IsEmpty();
     }
 
-    internal sealed class ImageApp : ComponentApp<PickMsg>
+    internal sealed class ImageApp : App<PickMsg>
     {
         public readonly List<string?> Opened = [];
         public readonly List<string> Loaded = [];
@@ -741,7 +741,7 @@ public class MarkdownTests
         await Assert.That(new string(buffer, 0, length)).IsEqualTo("Steps:\nFirst item\nSecond item\nDone.");
     }
 
-    internal sealed class SelectApp(string markdown) : ComponentApp<PickMsg>
+    internal sealed class SelectApp(string markdown) : App<PickMsg>
     {
         private readonly MarkdownDocument _document = MarkdownDocument.Parse(markdown);
 

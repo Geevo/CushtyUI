@@ -5,7 +5,7 @@ using GpuCs.UI;
 namespace GpuCs.Tests;
 
 // A button that springs a box from narrow to wide and back.
-internal sealed partial class SpringOnKeyApp : ComponentApp
+internal sealed partial class SpringOnKeyApp : App
 {
     public bool Wide;
 

@@ -8,7 +8,7 @@ namespace GpuCs.Tests;
 // and draws again when a value changes in place. A NaN value leaves a gap.
 public class PlotTests
 {
-    private sealed class PlotApp : ComponentApp<SubMsg>
+    private sealed class PlotApp : App<SubMsg>
     {
         public readonly PlotSeries Series = new(5);
 

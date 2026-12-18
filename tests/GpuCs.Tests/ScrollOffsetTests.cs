@@ -11,7 +11,7 @@ namespace GpuCs.Tests;
 // history: Back goes to the rows as they were scrolled, not only to the focused one.
 public class ScrollOffsetTests
 {
-    private sealed class PlacesApp : ComponentApp<TableMsg>
+    private sealed class PlacesApp : App<TableMsg>
     {
         public readonly TableState TableState = new(
             new TableColumn("Name", 180, Share: 1),
@@ -49,7 +49,7 @@ public class ScrollOffsetTests
     }
 
     // A chat that shows "jump to latest" once it's scrolled up from its end, as a chat app's timeline does.
-    private sealed class ChatApp : ComponentApp<TableMsg>
+    private sealed class ChatApp : App<TableMsg>
     {
         public int Lines = 40, Scrolls;
         public Vector2 Offset, Range;
@@ -110,7 +110,7 @@ public class ScrollOffsetTests
 
     // Three groups of ten lines, each under a header held at the list's top while its group shows (Home's groups and
     // Settings' page header in a chat app); each header is its own colour, filled to the list's right edge.
-    private sealed class GroupsApp : ComponentApp<TableMsg>
+    private sealed class GroupsApp : App<TableMsg>
     {
         public static readonly ColorF[] Headers =
             [new(0.9f, 0.1f, 0.1f, 1), new(0.1f, 0.1f, 0.9f, 1), new(0.1f, 0.7f, 0.1f, 1)];
@@ -171,7 +171,7 @@ public class ScrollOffsetTests
 
     // A chat app's Home holds its search row at the top and each project's header under it. A sticky container held
     // its own fill while what was inside it scrolled away, and a header could be held only at the very top.
-    private sealed class HomeApp : ComponentApp<TableMsg>
+    private sealed class HomeApp : App<TableMsg>
     {
         public static readonly ColorF Search = new(0.9f, 0.1f, 0.1f, 1);
         public static readonly ColorF Project = new(0.1f, 0.1f, 0.9f, 1);

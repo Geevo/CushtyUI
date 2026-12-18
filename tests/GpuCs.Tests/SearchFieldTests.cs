@@ -7,7 +7,7 @@ using GpuCs.UI;
 namespace GpuCs.Tests;
 
 // A search field as a page writes one: its layout, name, OnChange and keys on the one call.
-internal sealed partial class SearchFieldApp : ComponentApp
+internal sealed partial class SearchFieldApp : App
 {
     public readonly TextEditor Search = new();
     public readonly TextEditor Other = new();

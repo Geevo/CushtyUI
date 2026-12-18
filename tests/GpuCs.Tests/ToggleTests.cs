@@ -30,7 +30,7 @@ public class ToggleTests
         KnobOff = ColorF.FromRgb(0x0000ff),
     };
 
-    internal sealed class SwitchApp : ComponentApp<SwitchMsg>
+    internal sealed class SwitchApp : App<SwitchMsg>
     {
         public bool On = true;
 
@@ -112,7 +112,7 @@ public class ToggleTests
         await Assert.That(sink.Creates).IsEqualTo(0);
     }
 
-    private sealed class WarningApp : ComponentApp<SwitchMsg>
+    private sealed class WarningApp : App<SwitchMsg>
     {
         protected override void Render()
         {

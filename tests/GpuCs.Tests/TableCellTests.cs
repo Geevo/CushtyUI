@@ -173,7 +173,7 @@ public class TableCellTests
     }
 
     // A table made with no columns, its rows still there.
-    private sealed class NoColumnsApp : ComponentApp<int>
+    private sealed class NoColumnsApp : App<int>
     {
         public readonly TableState TableState = new() { CellSelection = true };
 

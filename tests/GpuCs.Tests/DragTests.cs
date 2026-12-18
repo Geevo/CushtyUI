@@ -13,7 +13,7 @@ public readonly record struct DMsg(DAct Act, int List = 0, int Index = 0);
 /// <summary>
 /// Two lists whose rows can be dragged within and between them, and a box that takes files from other apps.
 /// </summary>
-internal sealed class DragApp : ComponentApp<DMsg>
+internal sealed class DragApp : App<DMsg>
 {
     public static readonly string[] Names = [.. Enumerable.Range(0, 200).Select(index => $"Item {index}")];
     public readonly List<int>[] Lists = [[.. Enumerable.Range(0, 30)], [.. Enumerable.Range(100, 5)]];
@@ -498,7 +498,7 @@ public class DragTests
     }
 
     /// <summary>A card with two lines of text and a dot, lifted a little larger as it drags.</summary>
-    private sealed class CardDragApp : ComponentApp<DMsg>
+    private sealed class CardDragApp : App<DMsg>
     {
 
         protected override void Update(UiContext ctx, DMsg msg) { }
@@ -600,7 +600,7 @@ public readonly record struct HintMsg(HintAct Act);
 /// A page that shows a drop card only while a drag from another app is over the window, as a file manager's
 /// "drop to extract" hint, and notes the clock each render.
 /// </summary>
-internal sealed class DropHintApp : ComponentApp<HintMsg>
+internal sealed class DropHintApp : App<HintMsg>
 {
     public bool Hinting;
     public bool Twin;

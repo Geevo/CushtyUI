@@ -12,7 +12,7 @@ namespace GpuCs.Tests;
 public readonly record struct FieldsMsg(int Kind);
 
 // Fields together: a number, a decimal, a password, a date and a colour, in a form.
-internal sealed class FieldsApp : ComponentApp<FieldsMsg>
+internal sealed class FieldsApp : App<FieldsMsg>
 {
     public const int Width = 560, Height = 520;
     public static readonly CultureInfo Culture = MondayFirst();
@@ -918,7 +918,7 @@ public class FieldsTests
 
 // A password field that appears in an open dialog and is focused by its key, with a change message on each edit.
 // A date field alone, in a culture of the app's choosing.
-internal sealed class CalendarApp(DateState date) : ComponentApp<FieldsMsg>
+internal sealed class CalendarApp(DateState date) : App<FieldsMsg>
 {
     public readonly DateState Date = date;
 
@@ -933,7 +933,7 @@ internal sealed class CalendarApp(DateState date) : ComponentApp<FieldsMsg>
     }
 }
 
-internal sealed class AskPasswordApp : ComponentApp<FieldsMsg>
+internal sealed class AskPasswordApp : App<FieldsMsg>
 {
     public readonly TextEditor Password = new();
     public int Changes;

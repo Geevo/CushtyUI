@@ -8,7 +8,7 @@ namespace GpuCs.Tests;
 // such an element does too. It is still drawn and read, and taking hits again blocks the control again.
 public class HitTestTests
 {
-    private sealed class ShadeApp : ComponentApp<SubMsg>
+    private sealed class ShadeApp : App<SubMsg>
     {
         public bool ShadeTakesHits;
         public bool ShadeHoldsABox;
@@ -46,7 +46,7 @@ public class HitTestTests
     }
 
     // A styled paragraph lying over a button, its spans kept from render to render once given.
-    private sealed class StyledShadeApp : ComponentApp<SubMsg>
+    private sealed class StyledShadeApp : App<SubMsg>
     {
         private static readonly StyledText Note = new("three new mails here", [new(0, 5, 0), new(10, 5, 1)]);
 

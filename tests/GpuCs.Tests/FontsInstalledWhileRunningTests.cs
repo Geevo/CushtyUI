@@ -131,7 +131,7 @@ public class FontsInstalledWhileRunningTests
     }
 }
 
-internal sealed class HebrewPage : ComponentApp
+internal sealed class HebrewPage : App
 {
     protected override void Render()
     {

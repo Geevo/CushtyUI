@@ -8,7 +8,7 @@ namespace GpuCs.Tests;
 
 public readonly record struct SplitMsg(int Kind);
 
-internal sealed class SplitApp : ComponentApp<SplitMsg>
+internal sealed class SplitApp : App<SplitMsg>
 {
     public const int Width = 640, Height = 400;
     public SplitState Panes = new(200, 120, 160);
@@ -239,7 +239,7 @@ public class SplitTests
     }
 }
 
-internal sealed class SplitListApp : ComponentApp<SplitMsg>
+internal sealed class SplitListApp : App<SplitMsg>
 {
     private readonly SplitState _panes = new(200, 120, 160);
 

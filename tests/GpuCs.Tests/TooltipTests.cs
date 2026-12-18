@@ -169,7 +169,7 @@ public class TooltipTests
     }
 
     // Two image files' entries, as an editor's file list shows them: one captioned, one with a smaller square.
-    private sealed class ThumbnailApp : ComponentApp<Msg>
+    private sealed class ThumbnailApp : App<Msg>
     {
         private readonly ImageSource _cat = ImageSource.FromPixels(320, 160, new byte[320 * 160 * 4]);
         private readonly ImageSource _dog = ImageSource.FromPixels(60, 120, new byte[60 * 120 * 4]);
@@ -195,7 +195,7 @@ public class TooltipTests
         }
     }
 
-    private sealed class TallCardApp : ComponentApp<Msg>
+    private sealed class TallCardApp : App<Msg>
     {
         protected override void Render()
         {
@@ -238,7 +238,7 @@ public class TooltipTests
     }
 
     // A button whose tooltip says what it will do, which a message changes while the pointer rests on it.
-    private sealed class ChangingTipApp : ComponentApp<int>
+    private sealed class ChangingTipApp : App<int>
     {
         public string? Tip = "Mute";
 

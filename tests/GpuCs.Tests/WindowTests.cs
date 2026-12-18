@@ -22,7 +22,7 @@ public enum WAct : byte
 public readonly record struct WMsg(WAct Act);
 
 /// <summary>A main window that opens a settings window, a modal dialog and file dialogs.</summary>
-internal sealed class MainWindowApp : ComponentApp<WMsg>
+internal sealed class MainWindowApp : App<WMsg>
 {
     public int Clicks, Applied, Confirmed, Cancelled, Closes;
     public bool Dirty;
@@ -106,7 +106,7 @@ public enum SetAct : byte { None, Apply, Toggle, About, Close }
 
 public readonly record struct SetMsg(SetAct Act);
 
-internal sealed class SettingsWindowApp(MainWindowApp main) : ComponentApp<SetMsg>
+internal sealed class SettingsWindowApp(MainWindowApp main) : App<SetMsg>
 {
     public bool On, Closed;
     public int Toggles;
@@ -145,7 +145,7 @@ internal sealed class SettingsWindowApp(MainWindowApp main) : ComponentApp<SetMs
     public override void OnClosed(UiContext ui) => Closed = true;
 }
 
-internal sealed class AboutApp : ComponentApp<SetMsg>
+internal sealed class AboutApp : App<SetMsg>
 {
     public bool Closed;
     protected override void Render() => Text("gpu-cs");
@@ -153,7 +153,7 @@ internal sealed class AboutApp : ComponentApp<SetMsg>
     public override void OnClosed(UiContext ui) => Closed = true;
 }
 
-internal sealed class ConfirmApp(MainWindowApp main) : ComponentApp<SetMsg>
+internal sealed class ConfirmApp(MainWindowApp main) : App<SetMsg>
 {
     protected override void Render()
     {
@@ -169,7 +169,7 @@ internal sealed class ConfirmApp(MainWindowApp main) : ComponentApp<SetMsg>
 }
 
 // A main window that opens a window holding one button, named as asked; each press is counted by its name.
-internal sealed class OneButtonMainApp : ComponentApp<WMsg>
+internal sealed class OneButtonMainApp : App<WMsg>
 {
     public readonly Dictionary<string, int> Presses = [];
 
@@ -186,7 +186,7 @@ internal sealed class OneButtonMainApp : ComponentApp<WMsg>
     }
 }
 
-internal sealed class OneButtonApp(OneButtonMainApp main, string name) : ComponentApp<SetMsg>
+internal sealed class OneButtonApp(OneButtonMainApp main, string name) : App<SetMsg>
 {
     protected override void Render() => Button(name, new SetMsg(SetAct.Apply)).Id(1);
 
@@ -195,7 +195,7 @@ internal sealed class OneButtonApp(OneButtonMainApp main, string name) : Compone
 }
 
 // One button in its window, Preview or Discard keyed differently, or none; it counts the presses of each.
-internal sealed class SwapButtonApp : ComponentApp<SetMsg>
+internal sealed class SwapButtonApp : App<SetMsg>
 {
     public readonly Dictionary<string, int> Presses = [];
     public string? Shown = "Preview";

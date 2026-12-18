@@ -7,7 +7,7 @@ using GpuCs.UI;
 namespace GpuCs.Tests;
 
 /// <summary>A form whose "Save" button and options group can be turned off.</summary>
-internal sealed class DisabledApp : ComponentApp<SMsg>
+internal sealed class DisabledApp : App<SMsg>
 {
     public bool SaveOff, GroupOff;
     public int Saves, Cancels, Toggles, Slides;
@@ -198,7 +198,7 @@ public class DisabledTests
     }
 
     // A page that scrolls holding a pane that scrolls, which can be disabled.
-    private sealed class DisabledPaneApp : ComponentApp<int>
+    private sealed class DisabledPaneApp : App<int>
     {
         public bool PaneOff = true;
         public bool AskOpen;

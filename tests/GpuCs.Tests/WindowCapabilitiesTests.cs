@@ -14,7 +14,7 @@ public class WindowCapabilitiesTests
 {
     private enum Act { Share }
 
-    private sealed class FramedApp : ComponentApp<Act>
+    private sealed class FramedApp : App<Act>
     {
         protected override void Render()
         {

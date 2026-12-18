@@ -178,7 +178,7 @@ public class TextLayoutTests
         await Assert.That(bold).IsGreaterThan(regular + 2);
     }
 
-    internal sealed class SpacedApp : ComponentApp<PickMsg>
+    internal sealed class SpacedApp : App<PickMsg>
     {
         public int Selected;
 

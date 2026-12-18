@@ -184,7 +184,7 @@ public class ColourTests
     }
 
     // A title placed over a banner, as a wordmark sits over a coloured wash: white on blue, in a light window.
-    internal sealed class BannerApp(ColorF banner) : ComponentApp<PickMsg>
+    internal sealed class BannerApp(ColorF banner) : App<PickMsg>
     {
         protected override void Render()
         {

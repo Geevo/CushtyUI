@@ -292,7 +292,7 @@ public class ScrollAndFocusTests
         await Assert.That(last.Y).IsGreaterThanOrEqualTo(0f);
     }
 
-    internal sealed class LogApp : ComponentApp<PickMsg>
+    internal sealed class LogApp : App<PickMsg>
     {
         protected override void Render()
         {
@@ -449,7 +449,7 @@ public class ScrollAndFocusTests
         await Assert.That(Ringed(host, "Details")).IsFalse();
     }
 
-    internal sealed class PanelApp : ComponentApp<PanelMsg>
+    internal sealed class PanelApp : App<PanelMsg>
     {
         public bool Open;
 

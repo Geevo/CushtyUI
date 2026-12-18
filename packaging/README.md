@@ -5,7 +5,7 @@ Desktop apps in C#, drawn on the GPU and published with NativeAOT as one executa
 One package, with every renderer and the native libraries in it, so there is nothing else to install or build. An app
 inherits one of:
 
-- `ComponentApp`, with the components: buttons, fields, lists, dialogs and the rest.
+- `App`, with the components: buttons, fields, lists, dialogs and the rest.
 - `UiApp`, without them, to make its own from rows, columns, text, images and input. NativeAOT leaves out what an app
   doesn't use.
 
@@ -27,7 +27,7 @@ inherits one of:
 ```csharp
 return DesktopHost.Run(new HelloApp(), new WindowOptions { Title = "Hello", Width = 480, Height = 320 });
 
-public sealed partial class HelloApp : ComponentApp
+public sealed partial class HelloApp : App
 {
     private int _count;
 

@@ -13,7 +13,7 @@ public class MultilineFieldTests
 {
     private readonly record struct FMsg(int Id);
 
-    private sealed class FieldApp(float? height) : ComponentApp<FMsg>
+    private sealed class FieldApp(float? height) : App<FMsg>
     {
         public readonly TextEditor Notes = new(4096) { Multiline = true };
         protected override void Render()
@@ -121,7 +121,7 @@ public class MultilineFieldTests
         await Assert.That(app.Editor.Text.Length).IsEqualTo(0);
     }
 
-    private sealed class ComposerApp : ComponentApp<SubMsg>
+    private sealed class ComposerApp : App<SubMsg>
     {
         public readonly TextEditor Editor = new(256) { Multiline = true, EnterSends = true };
         public readonly KeyState Keys = new();

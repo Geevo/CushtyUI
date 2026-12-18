@@ -7,7 +7,7 @@ using GpuCs.UI;
 namespace GpuCs.Tests;
 
 // A search field binding its keys one at a time, as a page does, in a column binding one of its own.
-internal sealed partial class KeyBindingApp : ComponentApp
+internal sealed partial class KeyBindingApp : App
 {
     public const int Enter = 1, ShiftEnter = 2, CancelReply = 3, Refresh = 4;
     private const string Tagged = "tagged";

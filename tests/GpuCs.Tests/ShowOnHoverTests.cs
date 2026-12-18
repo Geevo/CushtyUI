@@ -11,7 +11,7 @@ namespace GpuCs.Tests;
 // reply buttons, a mail row's archive. And an overlay pinned to the bottom middle of its parent.
 public class ShowOnHoverTests
 {
-    private sealed class RowsApp : ComponentApp<SubMsg>
+    private sealed class RowsApp : App<SubMsg>
     {
         protected override void Render()
         {
@@ -140,7 +140,7 @@ public class ShowOnHoverTests
         await Assert.That(Red(host, age)).IsTrue();
     }
 
-    internal sealed class StatusApp : ComponentApp<PickMsg>
+    internal sealed class StatusApp : App<PickMsg>
     {
         protected override void Render()
         {
@@ -158,7 +158,7 @@ public class ShowOnHoverTests
     }
     // A panel that closes on a timer asks first whether the pointer or the focus is in it: each message records what
     // the page read, a posted one standing in for the timer.
-    private sealed class PanelApp : ComponentApp<SubMsg>
+    private sealed class PanelApp : App<SubMsg>
     {
         public bool PointerInside, FocusInside;
 

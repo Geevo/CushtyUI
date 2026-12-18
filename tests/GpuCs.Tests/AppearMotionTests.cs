@@ -13,7 +13,7 @@ namespace GpuCs.Tests;
 /// <summary>What comes in fades in and what goes fades out.</summary>
 public class AppearMotionTests
 {
-    private sealed class ToggleApp : ComponentApp<SMsg>
+    private sealed class ToggleApp : App<SMsg>
     {
         public bool Shown;
         protected override void Render()
@@ -38,7 +38,7 @@ public class AppearMotionTests
     // A chat at its end, a thought opened above the reply: the reply sprang on to make room while the
     // thought was there whole at once, so it was drawn under the reply's text until the room was made, and when shut
     // it faded where it was as the reply slid up over it.
-    private sealed class ChatApp : ComponentApp<Msg>
+    private sealed class ChatApp : App<Msg>
     {
         public static readonly ColorF Thought = new(0.9f, 0.1f, 0.1f, 1);
         public static readonly ColorF Reply = new(0.1f, 0.1f, 0.9f, 1);

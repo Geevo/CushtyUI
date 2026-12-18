@@ -5,7 +5,7 @@ using GpuCs.UI;
 namespace GpuCs.Tests;
 
 // Editor tabs, each with a close button inside it, and a list of options, each with a remove button inside it.
-internal sealed partial class NestedControlsApp : ComponentApp
+internal sealed partial class NestedControlsApp : App
 {
     private static readonly string[] Files = ["Program.cs", "Page.cs"];
     public int Picked;

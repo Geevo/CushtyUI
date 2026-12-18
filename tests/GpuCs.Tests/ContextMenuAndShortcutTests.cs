@@ -11,7 +11,7 @@ public enum MAct : byte { None, Open, Menu, CloseMenu, Archive, Delete, New, Sav
 public readonly record struct MMsg(MAct Act, int Arg = 0);
 
 /// <summary>A message list: rows open on click and have a context menu; Save, Find and New have shortcuts.</summary>
-internal sealed class MenuApp : ComponentApp<MMsg>
+internal sealed class MenuApp : App<MMsg>
 {
     public const int Rows = 40;
     public static readonly string[] Names = [.. Enumerable.Range(0, Rows).Select(row => $"Message {row}")];
@@ -569,7 +569,7 @@ public class ContextMenuAndShortcutTests
 }
 
 // A row's context menu taller than the room below the pointer, with headings over its groups.
-internal sealed class TallMenuApp : ComponentApp<MMsg>
+internal sealed class TallMenuApp : App<MMsg>
 {
     public static readonly string[] Items =
         ["Open", "Extract", "Copy", "Move", "Delete", "Properties", "Name", "Size", "Date"];

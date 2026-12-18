@@ -94,7 +94,7 @@ public class TabGroupTests
     }
 }
 
-internal sealed class TabGroupPage : ComponentApp
+internal sealed class TabGroupPage : App
 {
     public int PanelIndex;
 
@@ -116,7 +116,7 @@ internal sealed class TabGroupPage : ComponentApp
         ui.Box().Id(name).Size(80, 24).Fill(ui.Theme.Surface).Label(name).Role(Role.Group);
 }
 
-internal sealed class UnfocusableClickPage : ComponentApp<int>
+internal sealed class UnfocusableClickPage : App<int>
 {
     public int Clicks;
 

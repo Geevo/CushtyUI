@@ -28,7 +28,7 @@ Plain C#: no markup, no bindings, no reflection. `Render()` describes the window
 children nest in its `using` block, and a `[Command]` method changes state, after which the window renders again.
 
 ```csharp
-public sealed partial class NotesApp : ComponentApp
+public sealed partial class NotesApp : App
 {
     private readonly List<(int Id, string Text)> _notes = [(1, "Buy milk")];
     private int _nextId = 2;

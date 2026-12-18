@@ -55,7 +55,7 @@ public class RowsNearViewTests
     }
 }
 
-internal sealed class ModelsPage : ComponentApp
+internal sealed class ModelsPage : App
 {
     public const int Gap = 4;
     private readonly long[] _keys = [.. Enumerable.Range(0, 1_000).Select(model => (long)model)];
@@ -78,7 +78,7 @@ internal sealed class ModelsPage : ComponentApp
     }
 }
 
-internal sealed class CentredListPage : ComponentApp
+internal sealed class CentredListPage : App
 {
     public const float RowWidth = 100;
 

@@ -30,7 +30,7 @@ public class ContentTests
         }
     }
 
-    private sealed partial class MailApp : ComponentApp
+    private sealed partial class MailApp : App
     {
         public bool ShowSent;
         public bool Nested;

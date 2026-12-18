@@ -10,7 +10,7 @@ namespace GpuCs.Tests;
 public readonly record struct TreeViewMsg(int Kind);
 
 // Three folders: Alpha (two files), Beta (200 files: more than fit), Gamma (empty).
-internal sealed class TreeApp : ComponentApp<TreeViewMsg>
+internal sealed class TreeApp : App<TreeViewMsg>
 {
     public const int Width = 400, Height = 300;
     public readonly TreeState Files = new();
@@ -371,7 +371,7 @@ public class TreeViewTests
         await Assert.That(second.Y - first.Y).IsEqualTo(22f);
     }
 
-    internal sealed class FilesApp(float rowHeight) : ComponentApp<int>
+    internal sealed class FilesApp(float rowHeight) : App<int>
     {
         private static readonly VectorPath Square = VectorPath.Parse("M2 2h12v12H2z", 16);
 

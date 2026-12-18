@@ -18,7 +18,7 @@ public class MenuTests
 
     // An open menu: an item with an icon and a shortcut, an item with neither icon, a check item, and a submenu with
     // an icon.
-    private sealed class IconMenuApp(bool icons) : ComponentApp<Msg>
+    private sealed class IconMenuApp(bool icons) : App<Msg>
     {
         public ElementTree<Msg> AppTree => Tree;
         protected override void Render()

@@ -3,7 +3,7 @@ using System.Diagnostics;
 // Several windows open and drawing at once, for the GPU driver and the compositor: the first opens the others before
 // it's on screen itself, every window draws each frame, and after a while the process exits with all of them open.
 // STRESS_WINDOWS=<count> STRESS_SECONDS=<seconds>
-public sealed partial class WindowsApp(int others, double seconds) : ComponentApp
+public sealed partial class WindowsApp(int others, double seconds) : App
 {
     private const int Steps = 300;
     private static readonly long OpenedAt = Stopwatch.GetTimestamp();

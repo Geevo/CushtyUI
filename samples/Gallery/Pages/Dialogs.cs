@@ -989,7 +989,7 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts) :
 public readonly record struct WinMsg(int Act, int Id = 0);
 
 // A small window of accents: picking one changes the gallery's.
-internal sealed class PaletteApp(GalleryApp gallery, DialogsPage page) : ComponentApp<WinMsg>
+internal sealed class PaletteApp(GalleryApp gallery, DialogsPage page) : App<WinMsg>
 {
     private const int PickAccent = 1;
 
@@ -1030,7 +1030,7 @@ internal sealed class PaletteApp(GalleryApp gallery, DialogsPage page) : Compone
 }
 
 // A modal export window: the gallery takes no input until it closes.
-internal sealed class ExportApp(GalleryApp gallery, DialogsPage page) : ComponentApp<WinMsg>
+internal sealed class ExportApp(GalleryApp gallery, DialogsPage page) : App<WinMsg>
 {
     private const int PickFormat = 1;
     private const int ToggleImages = 2;

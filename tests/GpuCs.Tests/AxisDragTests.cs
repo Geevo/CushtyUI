@@ -9,7 +9,7 @@ namespace GpuCs.Tests;
 // pointer goes, so the preview slides and the drop lands on the strip. A preview scaled up keeps its edges.
 public class AxisDragTests
 {
-    private sealed class StripApp : ComponentApp<SubMsg>
+    private sealed class StripApp : App<SubMsg>
     {
         public int Drops;
 
@@ -95,7 +95,7 @@ public class AxisDragTests
 
     // A list of twelve rows in a page that scrolls, the dragged row left out of the list while it's held, as the
     // Gallery's Reorder card does.
-    private sealed class ListInPageApp : ComponentApp<SubMsg>
+    private sealed class ListInPageApp : App<SubMsg>
     {
         protected override void Render()
         {

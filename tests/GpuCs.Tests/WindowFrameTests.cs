@@ -12,7 +12,7 @@ public class WindowFrameTests
 {
     private readonly record struct FrameMsg(int Act);
 
-    private sealed class FramedApp : ComponentApp<FrameMsg>
+    private sealed class FramedApp : App<FrameMsg>
     {
         public int Acted, CloseAsked;
         public bool Asking;
@@ -133,7 +133,7 @@ public class WindowFrameTests
     }
 
     // An app's own top bar taller than the desktop's, 40 px.
-    private sealed class TallBarApp : ComponentApp
+    private sealed class TallBarApp : App
     {
         protected override void Render()
         {
@@ -340,7 +340,7 @@ public class WindowFrameTests
         await Assert.That(hovered).IsEqualTo(under + 0.15f * (text - under)).Within(1f); // 10% to 15%
     }
 
-    private sealed class SwatchApp : ComponentApp<FrameMsg>
+    private sealed class SwatchApp : App<FrameMsg>
     {
         protected override void Render()
         {

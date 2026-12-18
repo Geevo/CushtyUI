@@ -13,7 +13,7 @@ public class KeyCapsAndMenuButtonTests
 {
     private static readonly VectorPath Triangle = VectorPath.Parse("M8 5l10 7-10 7z");
 
-    private sealed class PickerApp : ComponentApp<Msg>
+    private sealed class PickerApp : App<Msg>
     {
         public bool Open;
         public int Saves;

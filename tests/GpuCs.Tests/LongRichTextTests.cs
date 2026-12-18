@@ -289,7 +289,7 @@ public class LongRichTextTests
         }
     }
 
-    private sealed class ReaderApp(RichTextState body) : ComponentApp<PickMsg>
+    private sealed class ReaderApp(RichTextState body) : App<PickMsg>
     {
         protected override void Render()
         {

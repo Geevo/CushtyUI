@@ -343,7 +343,7 @@ public class LayoutTests
         await Assert.That(app.ChartWidth).IsEqualTo(380f);
     }
 
-    internal sealed class FitApp : ComponentApp<SubMsg>
+    internal sealed class FitApp : App<SubMsg>
     {
         public float ChartWidth, BoxWidth = 300;
         public RectF Laid(string key) => Tree.TryGetLaidOutBounds(key, out RectF bounds) ? bounds : default;

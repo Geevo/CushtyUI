@@ -9,7 +9,7 @@ namespace GpuCs.Tests;
 // what changed told once to OnWindowChanged, and no way to it but from a view or an app.
 public class WindowApiTests
 {
-    private sealed class WatchingApp : ComponentApp<SubMsg>
+    private sealed class WatchingApp : App<SubMsg>
     {
         public readonly List<WindowChanges> Heard = [];
         public readonly List<CloseReason> CloseReasons = [];
@@ -126,7 +126,7 @@ public class WindowApiTests
         await Assert.That(app.Heard.Contains(WindowChanges.Size | WindowChanges.Position)).IsTrue();
     }
 
-    private sealed class QuietApp : ComponentApp
+    private sealed class QuietApp : App
     {
         protected override void Render()
         {
@@ -240,7 +240,7 @@ public class WindowApiTests
     {
         Assembly[] framework =
         [
-            typeof(AppWindow).Assembly, typeof(ComponentApp).Assembly, typeof(HeadlessHost).Assembly,
+            typeof(AppWindow).Assembly, typeof(App).Assembly, typeof(HeadlessHost).Assembly,
             typeof(IWindowControls).Assembly,
         ];
         var leaks = new List<string>();

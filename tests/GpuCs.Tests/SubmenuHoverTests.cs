@@ -9,7 +9,7 @@ public class SubmenuHoverTests
     private static readonly string[] Subs = ["Size", "Align", "Colour"];
 
     // An open menu of three submenus side by side and a plain item; one submenu open at a time, by index.
-    private sealed class SubsApp : ComponentApp<SubMsg>
+    private sealed class SubsApp : App<SubMsg>
     {
         public int Sub = -1, Opens, Closes;
         public string Inside = "Inside";

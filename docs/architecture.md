@@ -13,7 +13,7 @@ How gpu-cs is put together. [reference.md](reference.md) is the API; this is wha
 | `GpuCs.Hosting` | What runs an app: `DesktopHost` in windows, `HeadlessHost` in none, the render thread, and the screen-reader bridges |
 | `GpuCs.Analyzers` | The Roslyn analyzers every app builds with |
 
-An app can be written on the primitives alone (`UiApp`) or with the components (`ComponentApp`); NativeAOT leaves out
+An app can be written on the primitives alone (`UiApp`) or with the components (`App`); NativeAOT leaves out
 what an app doesn't use. The app API exposes no SDL or OS types.
 
 ## Two threads
