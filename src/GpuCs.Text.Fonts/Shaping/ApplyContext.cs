@@ -19,6 +19,9 @@ internal enum MatchKind
 
     /// <summary>Whether a coverage table, at an offset from a subtable, covers the glyph.</summary>
     Coverage,
+
+    /// <summary>Whether a coverage of the chained rule being applied, read with its lookup, covers the glyph.</summary>
+    ChainCoverage,
 }
 
 /// <summary>
@@ -122,7 +125,17 @@ internal struct SkippingIterator
             return MatchMaybe;
         }
 
-        uint value = GlyphData >= 0 ? OpenType.U16(context.Data, GlyphData) : 0u;
+        // A chained rule read with its lookup counts its coverages; any other rule's values are in the font.
+        uint value;
+        if (Kind == MatchKind.ChainCoverage)
+        {
+            value = (uint)GlyphData;
+        }
+        else
+        {
+            value = GlyphData >= 0 ? OpenType.U16(context.Data, GlyphData) : 0u;
+        }
+
         return context.Matches(Kind, MatchData, info.Codepoint, value) ? MatchYes : MatchNo;
     }
 
@@ -190,11 +203,12 @@ internal struct SkippingIterator
         return false;
     }
 
+    // The next value of the rule's array: two bytes on in the font, or the next of a chained rule's coverages.
     private void AdvanceGlyphData()
     {
         if (GlyphData >= 0)
         {
-            GlyphData += 2;
+            GlyphData += Kind == MatchKind.ChainCoverage ? 1 : 2;
         }
     }
 }
@@ -216,6 +230,9 @@ internal ref struct ApplyContext
 
     /// <summary>The cache of the subtable being applied, where it keeps one.</summary>
     public ShapingCache? Cache;
+
+    /// <summary>The subtable being applied, read with its lookup, where it is a chained context of coverages.</summary>
+    public ChainCoverages? Chain;
     public LayoutTable? Table;
     public bool IsPositioning;
     public ShapingDirection Direction;
@@ -316,6 +333,7 @@ internal ref struct ApplyContext
             MatchKind.Glyph => glyph == value,
             MatchKind.Class => (uint)OpenType.Class(Data, data, glyph) == value,
             MatchKind.Coverage => OpenType.Coverage(Data, OpenType.Resolve(data, value), glyph) != OpenType.NotCovered,
+            MatchKind.ChainCoverage => Chain!.Coverages[value].Index(Data, glyph) != OpenType.NotCovered,
             _ => true,
         };
     }

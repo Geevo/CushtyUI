@@ -120,6 +120,7 @@ internal static class LayoutApply
             }
 
             context.Cache = lookup.Cache(i, context.IsPositioning);
+            context.Chain = lookup.Chains[i];
             int index = context.Cache is { } cache
                 ? cache.Covered(context.Data, lookup.Coverages[i], glyph)
                 : lookup.Coverages[i].Index(context.Data, glyph);
@@ -745,6 +746,59 @@ internal static class LayoutApply
 }
 
 /// <summary>Where the parts of a chained rule are: its backtrack, input, lookahead and lookup records.</summary>
+/// <summary>
+/// A ChainContextFormat3 subtable read once, with its lookup: its rule, the input's first coverage counted, and its
+/// coverages in order, backtrack, input and lookahead, so that <see cref="ChainRule"/>'s arrays are places in them.
+/// </summary>
+internal sealed class ChainCoverages(ChainRule rule, CoverageTable[] coverages)
+{
+    // The most coverages read ahead: a rule matches at most this many glyphs on each side and its input.
+    private const int MostCoverages = ApplyContext.MaxContextLength * 3;
+
+    public ChainRule Rule { get; } = rule;
+
+    public CoverageTable[] Coverages { get; } = coverages;
+
+    /// <summary>The subtable at <paramref name="subtable"/> read; null where it has more coverages than fit.</summary>
+    public static ChainCoverages? Read(ReadOnlySpan<byte> data, int subtable)
+    {
+        ChainRule inFont = ChainRule.ReadCoverages(data, subtable);
+        int backtrackCount = inFont.BacktrackCount;
+        int inputCount = inFont.InputCount;
+        int total = backtrackCount + inputCount + inFont.LookaheadCount;
+        if (total > MostCoverages)
+        {
+            return null;
+        }
+
+        var coverages = new CoverageTable[total];
+        for (int i = 0; i < backtrackCount; i++)
+        {
+            coverages[i] = CoverageAt(data, subtable, inFont.Backtrack + (i * 2));
+        }
+
+        for (int i = 0; i < inputCount; i++)
+        {
+            coverages[backtrackCount + i] = CoverageAt(data, subtable, inFont.Input - 2 + (i * 2));
+        }
+
+        int lookahead = backtrackCount + inputCount;
+        for (int i = 0; i < inFont.LookaheadCount; i++)
+        {
+            coverages[lookahead + i] = CoverageAt(data, subtable, inFont.Lookahead + (i * 2));
+        }
+
+        var rule = new ChainRule(backtrackCount, 0, inputCount, backtrackCount + 1, inFont.LookaheadCount, lookahead,
+            inFont.LookupCount, inFont.Records);
+        return new ChainCoverages(rule, coverages);
+    }
+
+    private static CoverageTable CoverageAt(ReadOnlySpan<byte> data, int subtable, int field)
+    {
+        return CoverageTable.Read(data, OpenType.Offset16(data, subtable, field));
+    }
+}
+
 internal readonly struct ChainRule(
     int backtrackCount, int backtrack, int inputCount, int input, int lookaheadCount, int lookahead, int lookupCount,
     int records)

@@ -469,7 +469,7 @@ internal struct GlyphDigest
 /// <summary>One lookup of GSUB or GPOS, its subtables found through any extension and its flags.</summary>
 internal sealed class LayoutLookup(
     int[] subtables, byte[] types, int props, bool reverse, GlyphDigest digest, GlyphDigest[] subtableDigests,
-    CoverageTable[] coverages)
+    CoverageTable[] coverages, ChainCoverages?[] chains)
 {
     /// <summary>Where each subtable is, past any extension.</summary>
     public int[] Subtables { get; } = subtables;
@@ -493,6 +493,9 @@ internal sealed class LayoutLookup(
     /// leaves alone.
     /// </summary>
     public CoverageTable[] Coverages { get; } = coverages;
+
+    /// <summary>Each subtable read ahead where it is a chained context of coverages; null for others.</summary>
+    public ChainCoverages?[] Chains { get; } = chains;
 
     // As HarfBuzz gives the first 8 subtables of a lookup their own caches, made when first applied.
     private const int CachedSubtables = 8;
@@ -898,6 +901,8 @@ internal sealed class LayoutTable
         byte[] types = new byte[count];
         var digests = new GlyphDigest[count];
         var coverages = new CoverageTable[count];
+        var chains = new ChainCoverages?[count];
+        int chainType = _isPositioning ? 8 : 6;
         var digest = default(GlyphDigest);
         for (int i = 0; i < count; i++)
         {
@@ -917,6 +922,11 @@ internal sealed class LayoutTable
             types[i] = (byte)subtableType;
             int coverage = PrimaryCoverage(data, subtable, subtableType);
             coverages[i] = CoverageTable.Read(data, coverage);
+            if (subtableType == chainType && OpenType.U16(data, subtable) == 3)
+            {
+                chains[i] = ChainCoverages.Read(data, subtable);
+            }
+
             if (coverage == OpenType.Null)
             {
                 digests[i] = default;
@@ -930,7 +940,7 @@ internal sealed class LayoutTable
         }
 
         bool reverse = !_isPositioning && count > 0 && types[0] == 8;
-        return new LayoutLookup(subtables, types, flag, reverse, digest, digests, coverages);
+        return new LayoutLookup(subtables, types, flag, reverse, digest, digests, coverages, chains);
     }
 
     // The coverage every subtable checks the current glyph against first, the one its digest is made from.

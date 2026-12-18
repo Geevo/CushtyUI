@@ -556,6 +556,17 @@ internal static class ContextLookups
                         new Matcher(MatchKind.Class, lookaheadClasses));
                 }
 
+            case 3 when context.Chain is { } chain:
+                {
+                    if (chain.Rule.InputCount == 0)
+                    {
+                        return false;
+                    }
+
+                    var read = new Matcher(MatchKind.ChainCoverage, subtable);
+                    return LayoutApply.ChainContextApply(ref context, chain.Rule, read, read, read);
+                }
+
             case 3:
                 {
                     ChainRule rule = ChainRule.ReadCoverages(data, subtable);
