@@ -112,8 +112,11 @@ public sealed class FontLibrary : IDisposable
     /// by the font's own instructions on Windows, whose faces are hinted for small sizes by hand (Segoe UI's strokes
     /// come out darker and crisper at 9 to 12 px than light hinting makes them), and light elsewhere, as the desktops
     /// there set it.
+    /// Set it before the first glyph is drawn: a face keeps the hinting it was first drawn with.
     /// </summary>
-    public static GlyphHinting Hinting { get; } = HintingFromEnvironment();
+    public GlyphHinting Hinting { get; set; } = DefaultHinting;
+
+    private static readonly GlyphHinting DefaultHinting = HintingFromEnvironment();
 
     /// <summary>
     /// Whether colour bitmap glyphs (CBDT/CBLC as in Noto Color Emoji on many distributions, sbix as in Apple

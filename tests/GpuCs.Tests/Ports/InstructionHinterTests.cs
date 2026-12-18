@@ -142,6 +142,7 @@ public partial class InstructionHinterTests
     }
 
     [Test]
+    [NotInParallel]
     public async Task RenderingByInstructionsAllocatesNothingOnceWarm()
     {
         string path = OperatingSystem.IsWindows() && File.Exists(@"C:\Windows\Fonts\arial.ttf")

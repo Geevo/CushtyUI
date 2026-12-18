@@ -53,7 +53,7 @@ public sealed class FontRasterizer : IGlyphRasterizer, IDisposable
             }
 
             FontLibrary.Vary(face, data.Weight);
-            _renderers[index] = new FontGlyphRenderer(face, FontLibrary.Hinting);
+            _renderers[index] = new FontGlyphRenderer(face, _library.Hinting);
             _files[index] = data.File.Reference(); // the face reads the mapping: kept until this is disposed
         }
 
