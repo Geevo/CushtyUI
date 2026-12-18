@@ -81,7 +81,7 @@
        gpu-cs's own on Wayland, x11 on X11, linux either (Wayland in a Wayland session, else X11), the Linux ones with
        no fallback to SDL, and leaves SDL's windows (and SDL_GPU, which draws only into them) out of a trimmed
        executable; sdl the other way round. Unset, GPUCS_PLATFORM picks as the app starts (win32, wayland, x11, linux
-       or sdl, SDL when unset). -->
+       or sdl); with neither, Linux is linux (SDL only where no server answers) and the rest SDL. -->
   <PropertyGroup>
     <_GpuCsOwnLinux Condition="'$(GpuCsPlatform)' == 'wayland' or '$(GpuCsPlatform)' == 'x11' or '$(GpuCsPlatform)' == 'linux'">true</_GpuCsOwnLinux>
   </PropertyGroup>

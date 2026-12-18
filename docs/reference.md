@@ -1,7 +1,7 @@
 # gpu-cs reference
 
 A minimal, NativeAOT-first, GPU-accelerated UI framework for C# and .NET (10 and 11).
-SDL3 handles windows and input (or gpu-cs's own windows on user32, Wayland or X11, `GPUCS_PLATFORM=win32`, `wayland`, `x11` or `linux` for Wayland in a Wayland session and X11 elsewhere). gpu-cs draws with D3D11 itself on Windows and Vulkan itself on Linux, and through SDL3's GPU API (`SDL_GPU`: Metal on macOS & iOS) elsewhere, with precompiled offline shaders and no bundled graphics runtime.
+On Linux the windows and input are gpu-cs's own: Wayland in a Wayland session, else X11, and SDL3's only where neither answers. Elsewhere SDL3 handles them (or gpu-cs's own on user32 with `GPUCS_PLATFORM=win32`). `GPUCS_PLATFORM=wayland`, `x11` or `sdl` picks one on Linux. gpu-cs draws with D3D11 itself on Windows and Vulkan itself on Linux, and through SDL3's GPU API (`SDL_GPU`: Metal on macOS & iOS) elsewhere, with precompiled offline shaders and no bundled graphics runtime.
 Animation runs on a render thread that owns analytic springs, so the app never re-runs to advance motion.
 
 ![The Gallery's home page](../tests/GpuCs.Tests/Goldens/page-home-dark@1x.png)

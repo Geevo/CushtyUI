@@ -70,6 +70,32 @@ public class X11WindowTests
     }
 
     [Test]
+    [Arguments(null, true, true)]
+    [Arguments("", true, true)]
+    [Arguments("linux", true, true)]
+    [Arguments("wayland", true, false)]
+    [Arguments("x11", false, true)]
+    [Arguments("sdl", false, false)]
+    [Arguments("win32", false, false)]
+    public async Task NothingAskedForIsOurOwnWindowsOnLinuxAndSdlIsAskedFor(string? asked, bool wayland, bool x11)
+    {
+        await Assert.That(OwnOnLinux(asked)).IsEqualTo((wayland, x11));
+    }
+
+    [Test]
+    public async Task ByDefaultSdlIsOnlyTheFallbackWhereNeitherServerAnswers()
+    {
+        static bool Yes() => true;
+        static bool No() => false;
+        (bool wayland, bool x11) = OwnOnLinux(null);
+        await Assert.That(PickLinux(wayland, x11, false, true, Yes, Yes)).IsEqualTo(LinuxWindows.Wayland);
+        await Assert.That(PickLinux(wayland, x11, false, waylandSession: false, Yes, Yes)).IsEqualTo(LinuxWindows.X11);
+        await Assert.That(PickLinux(wayland, x11, false, waylandSession: true, No, Yes)).IsEqualTo(LinuxWindows.X11);
+        await Assert.That(PickLinux(wayland, x11, false, waylandSession: true, No, No)).IsEqualTo(LinuxWindows.Sdl);
+        await Assert.That(PickLinux(wayland, x11, false, waylandSession: false, Yes, No)).IsEqualTo(LinuxWindows.Sdl);
+    }
+
+    [Test]
     public async Task LinuxOpensWaylandInAWaylandSessionElseX11()
     {
         static bool Yes() => true;

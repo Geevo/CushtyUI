@@ -11,10 +11,11 @@ namespace GpuCs.Hosting;
 
 /// <summary>
 /// Which window system the desktop's windows are made with: SDL, or gpu-cs's own on user32 (<see cref="Win32Window"/>),
-/// Wayland (<see cref="WaylandWindow"/>) or X11 (<see cref="X11Window"/>). <c>GPUCS_PLATFORM=win32</c>, <c>wayland</c>,
-/// <c>x11</c>, <c>linux</c> (Wayland in a Wayland session, else X11) or <c>sdl</c> picks at startup; an app published
-/// with <c>-p:GpuCsPlatform=</c> one of them has it fixed and the others left out of the executable. gpu-cs's own
-/// Linux windows fall back to SDL where their server doesn't answer, if SDL is in the app.
+/// Wayland (<see cref="WaylandWindow"/>) or X11 (<see cref="X11Window"/>). On Linux the windows are gpu-cs's own unless
+/// asked otherwise: Wayland in a Wayland session, else X11, and SDL's only where neither server answers (if SDL is in
+/// the app). <c>GPUCS_PLATFORM=win32</c>, <c>wayland</c>, <c>x11</c>, <c>linux</c> (the default) or <c>sdl</c> picks at
+/// startup; an app published with <c>-p:GpuCsPlatform=</c> one of them has it fixed and the others left out of the
+/// executable.
 /// </summary>
 internal static class DesktopPlatform
 {
@@ -34,6 +35,20 @@ internal static class DesktopPlatform
     private static readonly string? Asked = Environment.GetEnvironmentVariable("GPUCS_PLATFORM");
     private static readonly bool Win32Asked = Asked is "win32" or "windows";
 
+    private static readonly (bool Wayland, bool X11) LinuxAsked = OwnOnLinux(Asked);
+
+    /// <summary>
+    /// Which of gpu-cs's own Linux windows GPUCS_PLATFORM lets the app open: nothing asked for (or linux) is both,
+    /// Wayland in a Wayland session and X11 elsewhere; sdl, or another system's, neither.
+    /// </summary>
+    internal static (bool Wayland, bool X11) OwnOnLinux(string? asked) => asked switch
+    {
+        null or "" or "linux" => (true, true),
+        "wayland" => (true, false),
+        "x11" => (false, true),
+        _ => (false, false),
+    };
+
     /// <summary>Whether the windows are gpu-cs's own on Wayland (asked for, and a compositor answered).</summary>
     [System.Runtime.Versioning.SupportedOSPlatformGuard("linux")]
     public static bool UsesWayland => OperatingSystem.IsLinux() && WaylandChosen && Linux == LinuxWindows.Wayland;
@@ -51,10 +66,11 @@ internal static class DesktopPlatform
 
     [FeatureSwitchDefinition(WaylandSwitch)]
     private static bool WaylandChosen =>
-        AppContext.TryGetSwitch(WaylandSwitch, out bool on) ? on : Asked is "wayland" or "linux";
+        AppContext.TryGetSwitch(WaylandSwitch, out bool on) ? on : LinuxAsked.Wayland;
 
     [FeatureSwitchDefinition(X11Switch)]
-    private static bool X11Chosen => AppContext.TryGetSwitch(X11Switch, out bool on) ? on : Asked is "x11" or "linux";
+    private static bool X11Chosen =>
+        AppContext.TryGetSwitch(X11Switch, out bool on) ? on : LinuxAsked.X11;
 
     internal enum LinuxWindows : byte { Sdl, Wayland, X11 }
 
@@ -65,8 +81,8 @@ internal static class DesktopPlatform
         () => WaylandWindow.Available, () => X11Window.Available);
 
     /// <summary>
-    /// Both asked for (linux): Wayland in a Wayland session, else X11. One alone: it, where its server answers or
-    /// there's no SDL to fall back to. SDL otherwise.
+    /// Both asked for (linux, the default): Wayland in a Wayland session where it answers, else X11 where it answers.
+    /// One alone: it, where its server answers or there's no SDL to fall back to. SDL otherwise.
     /// </summary>
     internal static LinuxWindows PickLinux(
         bool wayland, bool x11, bool ownOnly, bool waylandSession, Func<bool> waylandAnswers, Func<bool> x11Answers)

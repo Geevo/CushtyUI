@@ -9,7 +9,7 @@ How gpu-cs is put together. [reference.md](reference.md) is the API; this is wha
 | `GpuCs.Core` | The engine, with no dependencies: geometry, springs, the scene, the compositor and its command queue, the text interfaces and layout |
 | `GpuCs.Primitives` | The element API, the element tree and its reconciliation, flex and grid layout, input, focus, semantics, and the app base classes |
 | `GpuCs.Components` | The themed controls (buttons, fields, tables, trees, menus, rich text, ...), built only on the primitives' public calls |
-| `GpuCs.Platform` | What's asked of the system and the GPU: SDL3 windows and input, the D3D11, Vulkan and `SDL_GPU` renderers, FreeType and HarfBuzz |
+| `GpuCs.Platform` | What's asked of the system and the GPU: windows and input (our own on Wayland, X11 and user32, or SDL3's), the D3D11, Vulkan and `SDL_GPU` renderers, FreeType and HarfBuzz |
 | `GpuCs.Hosting` | What runs an app: `DesktopHost` in windows, `HeadlessHost` in none, the render thread, and the screen-reader bridges |
 | `GpuCs.Analyzers` | The Roslyn analyzers every app builds with |
 
