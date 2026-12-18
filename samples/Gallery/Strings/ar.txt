@@ -17,7 +17,12 @@ ChangesNotSaved = لديك تغييرات لم تُحفظ.
 PasswordsDontMatchYet = كلمتا المرور غير متطابقتين بعد.
 Discard = تجاهل
 SaveChanges = حفظ التغييرات
-SettingsSaved = حُفظت الإعدادات.
+SettingsSaved =
+    Profile       حُفظ الملف الشخصي.
+    Security      حُفظت إعدادات الأمان.
+    Preferences   حُفظت التفضيلات.
+    Notifications حُفظت إعدادات الإشعارات.
+    other         حُفظت الإعدادات.
 SettingsSavedAndPassword = حُفظت الإعدادات، وتغيّرت كلمة المرور.
 
 ProfileHint = كيف يراك الاستوديو، في الدردشة وعلى اللوحات وفي الملفات.

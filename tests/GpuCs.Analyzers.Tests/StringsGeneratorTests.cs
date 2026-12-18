@@ -228,6 +228,51 @@ public class StringsGeneratorTests
         await Assert.That((string)sorted.Invoke(null, [Enum.ToObject(sort, 1)])!).IsEqualTo("Sorted by Date");
     }
 
+    // A select key: a line for each member of an enum hole, as French agrees its words with a noun's gender, and
+    // 'other' for a member with no line; one with a line it can't use is found at it.
+    [Test]
+    public async Task AnEnumHoleSelectsALine()
+    {
+        const string Probe = """
+            namespace App;
+            public enum Kind { Board, Image, Sheet }
+            public static class Probe
+            {
+                public static string Shared(Kind kind) => Strings.Shared(kind).ToString();
+            }
+            """;
+        const string English = """
+            Shared(Kind kind) = select kind
+                Board  New board shared.
+                Image  New image shared.
+                other  New file shared.
+            """;
+        const string French = """
+            Shared =
+                Board  Nouveau tableau partagé.
+                Image  Nouvelle image partagée.
+                other  Nouveau fichier partagé.
+            """;
+        (Compilation compiled, ImmutableArray<Diagnostic> found) =
+            Run(Probe, ("Strings/en.txt", English), ("Strings/fr.txt", French));
+        await Assert.That(found).IsEmpty().Because(string.Join("\n", found));
+        System.Reflection.MethodInfo shared = Load(compiled).GetType("App.Probe")!.GetMethod("Shared")!;
+        Type kind = shared.GetParameters()[0].ParameterType;
+        string Say(int member) => (string)shared.Invoke(null, [Enum.ToObject(kind, member)])!;
+        AppLanguage.Set("fr");
+        string image = Say(1);
+        string sheet = Say(2);
+        AppLanguage.Set("en");
+
+        await Assert.That(Say(0)).IsEqualTo("New board shared.");
+        await Assert.That(image).IsEqualTo("Nouvelle image partagée.");
+        await Assert.That(sheet).IsEqualTo("Nouveau fichier partagé.");
+
+        (_, ImmutableArray<Diagnostic> wrong) = Run(
+            Probe, ("Strings/en.txt", English), ("Strings/fr.txt", French.Replace("Image ", "Picture ")));
+        await Assert.That(wrong.Select(diagnostic => diagnostic.Id)).Contains("GPUCS018");
+    }
+
     // A debug build's pseudo languages: the source's words longer, accented and bracketed, its holes kept; pseudo-rtl
     // the same right to left. A release build has neither.
     [Test]

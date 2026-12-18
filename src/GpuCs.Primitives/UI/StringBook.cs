@@ -10,6 +10,7 @@ public sealed class StringBook
     private const int Forms = 6;
 
     private readonly sbyte[] _pluralHoles;
+    private readonly byte[]? _choices;
     private readonly int[] _starts;
     private LanguageInfo[] _languages;
     private (Func<int, StringPack> Load, int Index)[] _loads;
@@ -25,16 +26,23 @@ public sealed class StringBook
     /// <param name="framework">
     /// gpu-cs's own words: shown in the language the app's own words are, and given their languages by the app.
     /// </param>
-    public StringBook(LanguageInfo[] languages, sbyte[] pluralHoles, Func<int, StringPack> load, bool framework = false)
+    /// <param name="choices">
+    /// For each key with holes, how many lines a select key has (one for each member of the enum its hole holds, and
+    /// 'other'), 0 for the rest; null when none selects.
+    /// </param>
+    public StringBook(
+        LanguageInfo[] languages, sbyte[] pluralHoles, Func<int, StringPack> load, bool framework = false,
+        byte[]? choices = null)
     {
         _languages = languages;
         _pluralHoles = pluralHoles;
+        _choices = choices;
         _starts = new int[pluralHoles.Length];
         int slot = 0;
         for (int key = 0; key < pluralHoles.Length; key++)
         {
             _starts[key] = slot;
-            slot += pluralHoles[key] < 0 ? 1 : Forms;
+            slot += pluralHoles[key] < 0 ? 1 : FormsOf(key);
         }
 
         _loads = new (Func<int, StringPack>, int)[languages.Length];
@@ -52,6 +60,22 @@ public sealed class StringBook
 
     /// <summary>The languages the app ships, the source first, each named in itself.</summary>
     public ReadOnlySpan<LanguageInfo> Languages => _languages.AsSpan(0, _shipped);
+
+    // For a translator, in a debug build: how many keys the source has, and the keys each language lacks.
+    internal int KeyCount { get; private set; }
+
+    internal string[][]? Lacking { get; private set; }
+
+    /// <summary>
+    /// In a debug build, how many keys the source has and the keys each language shipped lacks, in the order of
+    /// <see cref="Languages"/> (written by the generator, for <c>lang report</c>).
+    /// </summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public void Report(int keys, string[][] lacking)
+    {
+        KeyCount = keys;
+        Lacking = lacking;
+    }
 
     // Every language, the pseudo ones too.
     internal ReadOnlySpan<LanguageInfo> AllLanguages => _languages;
@@ -117,13 +141,24 @@ public sealed class StringBook
 
     internal int PluralHole(int key) => _pluralHoles[key];
 
-    internal ReadOnlySpan<char> Template(int key, in PluralNumber count)
+    // How many forms a key with several has: a select key's lines, or the six plural forms.
+    private int FormsOf(int key) => _choices != null && _choices[key] > 0 ? _choices[key] : Forms;
+
+    internal ReadOnlySpan<char> Template(int key, in PluralNumber count, int choice = -1)
     {
         s_keysRead++;
         int start = _starts[key];
         if (_pluralHoles[key] < 0)
         {
             return _pack.Phrases[start];
+        }
+
+        if (_choices != null && _choices[key] > 0)
+        {
+            // The line for the enum member, else 'other', the last.
+            int other = _choices[key] - 1;
+            int line = (uint)choice < (uint)other ? choice : other;
+            return _pack.Phrases[start + line] ?? _pack.Phrases[start + other];
         }
 
         PluralForm form = _pack.Plural(count);

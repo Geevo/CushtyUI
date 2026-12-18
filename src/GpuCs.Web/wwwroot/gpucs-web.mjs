@@ -1545,6 +1545,7 @@ export class SemanticsMirror {
         }
 
         setAttr(el, "aria-description", node.d || null);
+        setAttr(el, "lang", node.lg || null);
         setAttr(el, "aria-level", node.l ? String(node.l) : null);
         setAttr(el, "aria-disabled", (state & S_DISABLED) ? "true" : null);
         setAttr(el, "aria-invalid", (state & S_INVALID) ? "true" : null);

@@ -240,14 +240,20 @@ public sealed class StringsGenerator : IIncrementalGenerator
                 continue;
             }
 
-            anyPlural = true;
-            if (entry.Forms[5] == null)
+            if (entry.Forms[entry.Forms.Length - 1] == null)
             {
-                output.ReportDiagnostic(Diagnostic.Create(BadLine, entry.Location,
-                    $"{Name(file)}: plural key '{entry.Key}' has no 'other' form, which every language needs"));
+                output.ReportDiagnostic(Diagnostic.Create(BadLine, entry.Location, entry.Selects
+                    ? $"{Name(file)}: select key '{entry.Key}' has no 'other' line, for a member it doesn't name"
+                    : $"{Name(file)}: plural key '{entry.Key}' has no 'other' form, which every language needs"));
                 continue;
             }
 
+            if (entry.Selects)
+            {
+                continue;
+            }
+
+            anyPlural = true;
             if (rule == null)
             {
                 continue;
@@ -313,10 +319,12 @@ public sealed class StringsGenerator : IIncrementalGenerator
 
                 int space = IndexOfSpace(trimmed);
                 string form = space < 0 ? trimmed : trimmed.Substring(0, space);
-                int which = Array.IndexOf(FormNames, form);
+                int which = plural.Selects ? ChoiceForm(plural, form) : Array.IndexOf(FormNames, form);
                 if (which < 0)
                 {
-                    Bad($"'{form}' isn't a plural form: they are zero, one, two, few, many and other");
+                    Bad(plural.Selects
+                        ? $"'{form}' isn't a member of {plural.Holes[plural.PluralHole].Type}, nor 'other'"
+                        : $"'{form}' isn't a plural form: they are zero, one, two, few, many and other");
                     continue;
                 }
 
@@ -416,10 +424,35 @@ public sealed class StringsGenerator : IIncrementalGenerator
 
             var entry = new Entry(key, holes, here);
             // 'plural count' or nothing after the '=': the forms follow, on indented lines.
+            bool formsFollow = number + 1 < lines.Length && lines[number + 1].Length > 0
+                && char.IsWhiteSpace(lines[number + 1][0]);
             bool pluralHead = value.StartsWith("plural ", StringComparison.Ordinal)
-                && SyntaxFacts.IsValidIdentifier(value.Substring(7).Trim())
-                && number + 1 < lines.Length && lines[number + 1].Length > 0 && char.IsWhiteSpace(lines[number + 1][0]);
-            if (value.Length == 0 || pluralHead)
+                && SyntaxFacts.IsValidIdentifier(value.Substring(7).Trim()) && formsFollow;
+            // 'select gender': a line for each of an enum hole's members, as a language's words change with it.
+            bool selectHead = value.StartsWith("select ", StringComparison.Ordinal)
+                && SyntaxFacts.IsValidIdentifier(value.Substring(7).Trim()) && formsFollow;
+            if (selectHead || (value.Length == 0 && declared?.Selects == true))
+            {
+                string? chosen = selectHead ? value.Substring(7).Trim() : null;
+                int picks = chosen != null ? holes.FindIndex(hole => hole.Name == chosen) : declared!.PluralHole;
+                if (declared != null && !declared.Selects)
+                {
+                    Bad($"'{key}' isn't a select key in the source; give it its lines there first");
+                    continue;
+                }
+
+                if (picks < 0 || holes[picks].Choices is not { } choices)
+                {
+                    Bad($"'{chosen}' isn't one of '{key}''s enum holes, whose member picks its line");
+                    continue;
+                }
+
+                entry.PluralHole = picks;
+                entry.Selects = true;
+                entry.Forms = new string?[choices.Members.Length + 1];
+                plural = entry;
+            }
+            else if (value.Length == 0 || pluralHead)
             {
                 string? named = pluralHead ? value.Substring(7).Trim() : null;
                 int counted = named != null
@@ -456,8 +489,9 @@ public sealed class StringsGenerator : IIncrementalGenerator
                 {
                     // A language with one form for every number writes it once.
                     entry.PluralHole = declared.PluralHole;
-                    entry.Forms = new string?[6];
-                    entry.Forms[5] = template;
+                    entry.Selects = declared.Selects;
+                    entry.Forms = new string?[declared.Forms.Length];
+                    entry.Forms[entry.Forms.Length - 1] = template;
                 }
                 else
                 {
@@ -627,7 +661,10 @@ public sealed class StringsGenerator : IIncrementalGenerator
         List<Entry> plain = [.. keys.Where(key => key.Holes.Count == 0 && key.Forms == null)];
         IEnumerable<int> pluralHoles = phrases.Select(key => key.Forms == null ? -1 : key.PluralHole);
         body.AppendLine($"        [{string.Join(", ", pluralHoles)}],");
-        body.AppendLine($"        _load{(framework ? ", framework: true" : "")});");
+        string choices = phrases.Any(key => key.Selects)
+            ? ", choices: [" + string.Join(", ", phrases.Select(key => key.Selects ? key.Forms!.Length : 0)) + "]"
+            : "";
+        body.AppendLine($"        _load{(framework ? ", framework: true" : "")}{choices});");
         body.AppendLine();
         if (framework)
         {
@@ -642,6 +679,7 @@ public sealed class StringsGenerator : IIncrementalGenerator
             body.AppendLine("    internal static void _register()");
             body.AppendLine("    {");
             body.AppendLine("        global::System.GC.KeepAlive(_book);");
+            WriteReport(body, keys, languages);
             body.AppendLine("        _frameworkWords();");
             body.AppendLine("    }");
             body.AppendLine();
@@ -668,7 +706,7 @@ public sealed class StringsGenerator : IIncrementalGenerator
             string parameters = string.Join(", ", key.Holes.Select(hole => $"{hole.CSharpType} {Name(hole)}"));
             string values = string.Join(", ", key.Holes.Select(Value));
             body.AppendLine();
-            body.AppendLine($"    /// <summary>{Xml(key.Words ?? key.Forms?[5] ?? "")}</summary>");
+            body.AppendLine($"    /// <summary>{Xml(key.Words ?? key.Forms?[key.Forms.Length - 1] ?? "")}</summary>");
             body.AppendLine($"    public static global::GpuCs.UI.Phrase {key.Key}({parameters}) => "
                 + $"new(_book, {i}, {values});");
         }
@@ -702,6 +740,30 @@ public sealed class StringsGenerator : IIncrementalGenerator
         }
 
         return code.ToString();
+    }
+
+    // A select key's line for an enum member (by its name), 'other' last; -1 for neither.
+    private static int ChoiceForm(Entry key, string form)
+    {
+        string[] members = key.Holes[key.PluralHole].Choices!.Members;
+        return form == "other" ? members.Length : Array.IndexOf(members, form);
+    }
+
+    // In a debug build (one with the pseudo languages), for lang report: the keys each language shipped lacks.
+    private static void WriteReport(
+        StringBuilder body, List<Entry> keys, List<(StringsFile File, Dictionary<string, Entry> Entries)> languages)
+    {
+        if (!languages.Any(language => Pseudo.NameOf(language.File.Tag) != null))
+        {
+            return;
+        }
+
+        IEnumerable<string> lacking = languages
+            .Where(language => Pseudo.NameOf(language.File.Tag) == null)
+            .Select(language => "[" + string.Join(", ", keys
+                .Where(key => !language.Entries.ContainsKey(key.Key))
+                .Select(key => Literal(key.Key))) + "]");
+        body.AppendLine($"        _book.Report({keys.Count}, [{string.Join(", ", lacking)}]);");
     }
 
     // Each language's plural rule, once, as a method of the class.
@@ -755,6 +817,7 @@ public sealed class StringsGenerator : IIncrementalGenerator
             var entry = new Entry(key.Key, key.Holes, key.Location)
             {
                 PluralHole = key.PluralHole,
+                Selects = key.Selects,
                 Words = key.Words == null ? null : Pseudo.Of(key.Words, rightToLeft),
                 Forms = key.Forms?.Select(form => form == null ? null : Pseudo.Of(form, rightToLeft)).ToArray(),
             };
@@ -1015,7 +1078,11 @@ public sealed class StringsGenerator : IIncrementalGenerator
 
         public string?[]? Forms { get; set; }
 
+        // The hole whose value picks a form: a number's plural form, or an enum's member (Selects).
         public int PluralHole { get; set; } = -1;
+
+        // Its forms are picked by an enum hole's member, one line each and 'other' last, not by a number.
+        public bool Selects { get; set; }
     }
 
     private sealed class Settings(string sourceTag, bool framework, bool pseudo) : IEquatable<Settings>

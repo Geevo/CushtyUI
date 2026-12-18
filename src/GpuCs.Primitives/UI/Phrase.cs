@@ -75,10 +75,10 @@ public readonly ref struct Phrase
             return true;
         }
 
-        PluralNumber count = _book.PluralHole(_key) is int counted and >= 0 && counted < _count
-            ? Hole(counted).Count
-            : default;
-        ReadOnlySpan<char> template = _book.Template(_key, count);
+        int picks = _book.PluralHole(_key);
+        PluralNumber count = picks >= 0 && picks < _count ? Hole(picks).Count : default;
+        int choice = picks >= 0 && picks < _count ? Hole(picks).Choice : -1;
+        ReadOnlySpan<char> template = _book.Template(_key, count, choice);
 
         // Its numbers and dates as the language its words are in writes them; English's are the invariant culture's.
         provider ??= _book.Culture ?? CultureInfo.InvariantCulture;

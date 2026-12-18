@@ -572,6 +572,12 @@ public static partial class HeadlessScript
             return;
         }
 
+        if (words[1] == "report")
+        {
+            WriteTranslatorReport(output);
+            return;
+        }
+
         if (AppLanguage.IsPseudo(words[1]) && !AppLanguage.HasPseudo)
         {
             throw new ArgumentException(
@@ -581,6 +587,53 @@ public static partial class HeadlessScript
 
         AppLanguage.Set(words[1]);
         root.Settle();
+    }
+
+    // For a translator: each language the app ships, how many of the source's keys it has, and the ones it lacks,
+    // shown in the source language until translated.
+    // Written a piece at a time, as it is little used: a report in a few lines of code, not in an exe's size.
+    private static void WriteTranslatorReport(TextWriter output)
+    {
+        bool any = false;
+        foreach (StringBook book in AppLanguage.AllBooks)
+        {
+            if (book.IsFramework)
+            {
+                continue;
+            }
+
+            any = true;
+            ReadOnlySpan<LanguageInfo> languages = book.Languages;
+            if (book.Lacking is not { } lacking)
+            {
+                output.WriteLine("a debug build lists the keys each language lacks (or the build's GPUCS019 warnings)");
+                continue;
+            }
+
+            for (int language = 0; language < languages.Length && language < lacking.Length; language++)
+            {
+                output.Write(languages[language].Tag);
+                output.Write(" (");
+                output.Write(languages[language].Name);
+                output.Write(language == 0 ? "), the source: " : "): ");
+                output.Write(book.KeyCount - lacking[language].Length);
+                output.Write(" of ");
+                output.Write(book.KeyCount);
+                output.Write(" keys");
+                for (int key = 0; key < lacking[language].Length; key++)
+                {
+                    output.Write(key == 0 ? ", lacks " : ", ");
+                    output.Write(lacking[language][key]);
+                }
+
+                output.WriteLine(language > 0 && lacking[language].Length == 0 ? ", all translated" : "");
+            }
+        }
+
+        if (!any)
+        {
+            output.WriteLine("no Strings folder: the app's words are as written");
+        }
     }
 
     private static void SetTextScale(HeadlessHost root, HeadlessHost host, List<string> words)

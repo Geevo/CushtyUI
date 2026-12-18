@@ -133,3 +133,96 @@ internal sealed partial class MirroredApp : App
     {
     }
 }
+
+// An element in a language of its own: an Arabic quote in an English page runs right to left, what is in it too, and
+// a screen reader is told its language; the app's language is what text is shaped in otherwise.
+[NotInParallel]
+public class ElementLanguageTests
+{
+    [Test]
+    public async Task AQuoteInArabicRunsRightToLeftInAnEnglishPage()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        AppLanguage.Set("en");
+        using HeadlessHost host = CommandTests.Open(new QuoteApp(), fonts);
+        host.Settle();
+        SemanticNode first = host.Find("First", Role.Button);
+        SemanticNode second = host.Find("Second", Role.Button);
+        SemanticNode english = host.Find("English", Role.Button);
+
+        await Assert.That(first.Bounds.X).IsGreaterThan(second.Bounds.X);
+        await Assert.That(first.Language).IsEqualTo("ar"); // what is in it is in its language
+        await Assert.That(english.Language).IsNull();
+        await Assert.That(english.Bounds.X).IsEqualTo(QuoteApp.Pad);
+    }
+
+    [Test]
+    public async Task TextIsShapedInTheAppsLanguage()
+    {
+        AppLanguage.Set("ar");
+        uint arabic = GpuCs.Text.TextLanguage.App;
+        AppLanguage.Set("en");
+
+        await Assert.That(arabic).IsEqualTo(0x41524120u); // 'ARA '
+        await Assert.That(GpuCs.Text.TextLanguage.App).IsEqualTo(0x454E4720u); // 'ENG '
+        await Assert.That(GpuCs.Text.TextLanguage.TagOf("sr-Latn")).IsEqualTo(0x53524220u); // 'SRB '
+        await Assert.That(GpuCs.Text.TextLanguage.TagOf("zh-TW")).IsEqualTo(0x5A485420u); // 'ZHT '
+        await Assert.That(GpuCs.Text.TextLanguage.TagOf("tlh")).IsEqualTo(0u);
+    }
+
+    // A select key of the Gallery's: a line for each section, French agreeing its words with each.
+    [Test]
+    public async Task ASelectKeyTakesTheLineForTheMember()
+    {
+        AppLanguage.Set("fr");
+        string security = Strings.SettingsSaved(SettingsPage.Section.Security).ToString();
+        string preferences = Strings.SettingsSaved(SettingsPage.Section.Preferences).ToString();
+        string other = Strings.SettingsSaved((SettingsPage.Section)9).ToString();
+        AppLanguage.Set("en");
+
+        await Assert.That(security).IsEqualTo("Sécurité enregistrée.");
+        await Assert.That(preferences).IsEqualTo("Préférences enregistrées.");
+        await Assert.That(other).IsEqualTo("Réglages enregistrés.");
+        await Assert.That(Strings.SettingsSaved(SettingsPage.Section.Profile).ToString()).IsEqualTo("Profile saved.");
+    }
+
+    // For a translator: each language shipped, how many keys it has and the ones it lacks.
+    [Test]
+    public async Task TheReportSaysWhatEachLanguageLacks()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        AppLanguage.Set("en");
+        using HeadlessHost host = CommandTests.Open(new TranslatedApp(), fonts);
+        var output = new StringWriter();
+        HeadlessScript.Execute(host, new StringReader("lang report\n"), output, interactive: false);
+        string said = output.ToString();
+
+        await Assert.That(said).Contains("en (English), the source: ");
+        await Assert.That(said).Contains("fr (Français): ");
+        await Assert.That(said).Contains("ar (العربية): ");
+        await Assert.That(said).Contains("all translated");
+    }
+}
+
+// A row of buttons in Arabic in an English page, and one in English after it.
+internal sealed partial class QuoteApp : App
+{
+    public const float Pad = 16;
+
+    protected override void Render()
+    {
+        Root.Pad(Pad).Gap(8).ItemsStart();
+        using (Row().Gap(8).Language("ar"))
+        {
+            Button("First", NoneCommand);
+            Button("Second", NoneCommand);
+        }
+
+        Button("English", NoneCommand);
+    }
+
+    [Command]
+    private void None()
+    {
+    }
+}

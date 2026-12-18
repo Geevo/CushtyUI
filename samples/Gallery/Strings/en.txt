@@ -17,7 +17,13 @@ ChangesNotSaved = You have changes that aren't saved.
 PasswordsDontMatchYet = The passwords don't match yet.
 Discard = Discard
 SaveChanges = Save changes
-SettingsSaved = Settings saved.
+# A select key: a line for each section, as French agrees its words with each one's gender and number
+SettingsSaved(Section section) = select section
+    Profile       Profile saved.
+    Security      Security settings saved.
+    Preferences   Preferences saved.
+    Notifications Notification settings saved.
+    other         Settings saved.
 SettingsSavedAndPassword = Settings saved, and your password changed.
 
 ProfileHint = How the studio sees you, in chat, on boards and on files.

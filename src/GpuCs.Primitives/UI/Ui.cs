@@ -583,6 +583,13 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         parentDesc.LastChild = index;
         ref ElementDesc<TMsg> desc = ref Items[index];
         desc.Position = parentDesc.ChildCount++;
+        if (parentDesc.Text.Language != 0)
+        {
+            // In an element of a language of its own (Language("ar")): its words are in it too.
+            desc.Text.Language = parentDesc.Text.Language;
+            desc.Text.Direction = parentDesc.Text.Direction;
+        }
+
         desc.SourceFile = _sourceFile;
         desc.SourceLine = _sourceLine;
         desc.SourceMember = _sourceMember;

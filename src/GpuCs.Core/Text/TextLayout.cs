@@ -567,14 +567,14 @@ public sealed class TextLayout
     private int ShapeGlyphs(ITextShaper shaper, ReadOnlySpan<char> paragraph, int start, int end,
         ref ShapedGlyph[] scratch)
     {
-        if (_runCount == 0 && Style.Direction == TextDirection.Auto)
+        if (_runCount == 0 && Style.Direction == TextDirection.Auto && Style.Language == 0)
         {
             return shaper.Shape(paragraph, Style.Font, Style.Size, ref scratch);
         }
 
         if (_runCount == 0)
         {
-            var one = new TextRun(end - start, Style.Font, Style.Size);
+            var one = new TextRun(end - start, Style.Font, Style.Size, Language: Style.Language);
             return shaper.Shape(paragraph, new ReadOnlySpan<TextRun>(ref one), Style.Direction, ref scratch);
         }
 
@@ -587,7 +587,9 @@ public sealed class TextLayout
                 Array.Resize(ref _paraRuns, runCount * 2);
             }
 
-            _paraRuns[runCount++] = _runs[run] with { End = Math.Min(_runs[run].End, end) - start };
+            uint language = _runs[run].Language != 0 ? _runs[run].Language : Style.Language;
+            int runEnd = Math.Min(_runs[run].End, end) - start;
+            _paraRuns[runCount++] = _runs[run] with { End = runEnd, Language = language };
             if (_runs[run].End >= end)
             {
                 break;

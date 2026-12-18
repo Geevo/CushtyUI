@@ -2148,6 +2148,14 @@ public readonly partial struct Container<TMsg>
         return this;
     }
 
+    /// <inheritdoc cref="Element{TMsg}.Language(string)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> Language(string language)
+    {
+        _element.Language(language);
+        return this;
+    }
+
     /// <inheritdoc cref="Element{TMsg}.Decorative()"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> Decorative()

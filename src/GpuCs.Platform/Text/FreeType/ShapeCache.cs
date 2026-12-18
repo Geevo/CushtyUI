@@ -29,6 +29,7 @@ internal sealed class ShapeCache
         public int Font;
         public float Size;
         public TextDirection Direction;
+        public uint Language;
         public bool RightToLeft;
         public int CharStart;
         public int CharLength;
@@ -64,7 +65,7 @@ internal sealed class ShapeCache
         {
             ref Entry entry = ref _entries[_slots[slot] - 1];
             bool same = entry.Hash == hash && entry.Font == run.Font.Value && entry.Size == run.Size
-                && entry.Direction == direction
+                && entry.Direction == direction && entry.Language == LanguageOf(run)
                 && _chars.AsSpan(entry.CharStart, entry.CharLength).SequenceEqual(text);
             if (!same)
             {
@@ -114,6 +115,7 @@ internal sealed class ShapeCache
             Font = run.Font.Value,
             Size = run.Size,
             Direction = direction,
+            Language = LanguageOf(run),
             RightToLeft = rightToLeft,
             CharStart = _charCount,
             CharLength = text.Length,
@@ -189,5 +191,8 @@ internal sealed class ShapeCache
     }
 
     private static int Hash(ReadOnlySpan<char> text, TextRun run, TextDirection direction) =>
-        HashCode.Combine(string.GetHashCode(text), run.Font.Value, run.Size, direction);
+        HashCode.Combine(string.GetHashCode(text), run.Font.Value, run.Size, direction, LanguageOf(run));
+
+    // What a text is shaped in: its run's language, or the app's.
+    private static uint LanguageOf(TextRun run) => run.Language != 0 ? run.Language : TextLanguage.App;
 }

@@ -381,6 +381,12 @@ public sealed class WebSemantics
             WriteString(node.Description);
         }
 
+        if (node.Language != null)
+        {
+            _json.Append(",\"lg\":");
+            WriteString(node.Language);
+        }
+
         if (node.Value != null)
         {
             _json.Append(",\"v\":");

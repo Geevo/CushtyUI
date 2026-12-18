@@ -116,6 +116,10 @@ internal static partial class UiaNative
     [LibraryImport("uiautomationcore.dll")]
     public static partial int UiaDisconnectProvider(IRawElementProviderSimple provider);
 
+    // A language's Windows locale id from its BCP 47 tag ("ar", "fr-CA"); 0 for one it doesn't know.
+    [LibraryImport("kernel32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    public static partial int LocaleNameToLCID(string name, uint flags);
+
     [LibraryImport("oleaut32.dll")]
     public static partial nint SafeArrayCreateVector(ushort variantType, int lowerBound, uint elements);
 

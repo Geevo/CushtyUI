@@ -16,7 +16,12 @@ ChangesNotSaved = Certaines modifications ne sont pas enregistrées.
 PasswordsDontMatchYet = Les mots de passe ne concordent pas encore.
 Discard = Annuler
 SaveChanges = Enregistrer
-SettingsSaved = Réglages enregistrés.
+SettingsSaved =
+    Profile       Profil enregistré.
+    Security      Sécurité enregistrée.
+    Preferences   Préférences enregistrées.
+    Notifications Notifications enregistrées.
+    other         Réglages enregistrés.
 SettingsSavedAndPassword = Réglages enregistrés, et votre mot de passe a changé.
 
 ProfileHint = Comment le studio vous voit, dans le chat, sur les tableaux et dans les fichiers.

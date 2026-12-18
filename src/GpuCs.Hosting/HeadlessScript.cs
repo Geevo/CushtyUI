@@ -89,6 +89,7 @@ public static partial class HeadlessScript
                                         every window renders again; alone, the language and those it ships;
                                         pseudo (words longer, accented, bracketed) and pseudo-rtl (and right to
                                         left) in a debug build, where check untranslated finds words from no key
+          lang report                   for a translator: each language shipped, its keys and those it lacks
           textscale <n>                 change the system's text size, as a multiple (1.25 makes 14 px 17.5)
           scale <n>                     move the window to a screen of another scale (physical px per logical px,
                                         1.5 or 2 as laptops have): it renders again there at the same logical size,

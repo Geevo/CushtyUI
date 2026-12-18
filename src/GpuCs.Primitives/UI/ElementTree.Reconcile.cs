@@ -364,6 +364,7 @@ public sealed partial class ElementTree<TMsg>
             LabelledBy = semantics.LabelledBy,
             DescribedBy = semantics.DescribedBy,
             Description = semantics.Description,
+            Language = semantics.Language,
             LabelIsFallback = semantics.LabelIsFallback,
         };
         node.Role = semantics.Role;

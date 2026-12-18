@@ -1203,6 +1203,12 @@ plural of`) by CLDR's rules for the language: `zero one two few many other`, `ot
 counts too, `Hours(double count)`: 1.5 is `other` in English and `one` in French, by the digits the value has after
 its point (1.0 as a `double` is 1; a `decimal` 1.50 is 1.5).
 
+A select key takes a line for each member of an enum hole, as a language changes its words with a noun's gender or
+a person's: `SettingsSaved(Section section) = select section`, then indented lines `Profile Profile saved.`,
+`Security Security settings saved.` and `other Settings saved.` for a member with no line of its own. French writes
+`Sécurité enregistrée.` and `Préférences enregistrées.` there; a translation takes its lines after
+`SettingsSaved =`, or one line for every member.
+
 Numbers and dates are written as the language writes them: `{amount:N2}` is `1 234,50` in French and `1.234,50` in
 German, `{date:dddd d MMMM}` `dimanche 8 mars`, and a date field's calendar names its days and starts its week as
 the language does. The data is CLDR's, written by the generator into the app for each language it ships, and for
@@ -1262,6 +1268,15 @@ slider, a tab strip and a menu bar the way they point on screen, and an icon mar
 so: a code field (`.LineNumbers()`), a horizontal scroller's content, a colour square; `.Mirror(false)` keeps any
 other element and what's in it left to right, a media player's controls or a chart's axis. `sweep ar` checks a page
 in Arabic, `lang pseudo-rtl` without a translation.
+
+An element in another language than the window's, a quote, a name in its own script, a language picker's entries,
+says so: `Text(quote).Language("ar")`, or `.Language("ar")` on a container for all in it. It runs the way that
+language is written, its letters are shaped as that language draws them (text is otherwise shaped in the app's
+language), and a screen reader reads it in that language: UI Automation's culture, AT-SPI's locale and the web's
+`lang` say it, as they say the window's language for the rest.
+
+`lang report` in a debug build lists, for a translator, each language the app ships, how many of the source's keys
+it has and the ones it lacks; the build's GPUCS019 warnings say the same at each file.
 
 The build checks the files at their lines: GPUCS017 a translated key the source lacks (with the nearest key),
 GPUCS018 a line it can't use (a hole the key doesn't take, a type it can't hold, a translation redeclaring holes, a
@@ -1430,6 +1445,7 @@ size 900 640                        # lay the window out at another size
 theme light                         # as if the system switched to light
 lang fr                             # the app's Strings in French, every window rendered again (lang alone: which, and what ships)
 lang pseudo                         # a debug build's words longer, accented, bracketed; pseudo-rtl right to left too
+lang report                         # each language shipped: how many keys it has, the ones it lacks (debug build)
 check untranslated                  # in a pseudo language: words shown that came from no key, at their lines
 tree "Settings" depth=2             # elements with bounds, flags and the app's line: Button "Save" [..]  #3 · Toolbar · Pages/Edit.cs:212
 find "Save"                         # one element, then "at Pages/Edit.cs:212 in Toolbar"

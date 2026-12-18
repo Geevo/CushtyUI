@@ -325,7 +325,10 @@ means the dialog's element (`click "Refund" button`).
   `Phrase` that goes where a text does, 0 B a frame: `Button(Strings.Remove, ...).Label(Strings.RemoveNote(text))`.
   `Language = "fr"` in a command shows every window in French, its numbers and dates as French writes them;
   headless `lang fr`, and in a debug build `lang pseudo` (longer, bracketed words) then `check untranslated`.
-  The person's own words (a note's body) are marked `.Untranslated()`. docs/reference.md has the rest.
+  The person's own words (a note's body) are marked `.Untranslated()`. An enum hole picks a line of a select key
+  (`Saved(Section section) = select section`, then `Profile Profile saved.` and `other Settings saved.`). Arabic
+  and Hebrew turn the window round (`lang pseudo-rtl` shows it); words in another language than the window's say
+  so, `.Language("ar")`. `lang report` lists what each language lacks. docs/reference.md has the rest.
 - A heading a screen reader moves between: `.HeadingLevel(2)`. A footnote's number: `Span("1").Superscript()`;
   `.Subscript()` for H₂O. A value shown, not changed (a ticked task in a document): `.ReadOnly()`, not dimmed as
   `.Disabled()` is.

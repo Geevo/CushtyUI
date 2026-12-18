@@ -163,6 +163,18 @@ public static class AppLanguage
         Reapply();
     }
 
+    /// <summary>The books of words, the app's (each Strings folder) and gpu-cs's own (<c>IsFramework</c>).</summary>
+    internal static StringBook[] AllBooks
+    {
+        get
+        {
+            lock (Books)
+            {
+                return s_books;
+            }
+        }
+    }
+
     // Each book shows its best match for the language asked for: the app's first, then gpu-cs's own words in the
     // language the app's are shown in, so a French app's dialogs say Annuler and an English-only one's Cancel.
     internal static void Reapply()
@@ -209,6 +221,7 @@ public static class AppLanguage
             && string.Equals(current, PseudoRightToLeft, StringComparison.OrdinalIgnoreCase);
         Shown = shown ?? (pseudoMirror ? PseudoRightToLeft : "en");
         IsRightToLeft = WritesRightToLeft(Shown);
+        GpuCs.Text.TextLanguage.App = GpuCs.Text.TextLanguage.TagOf(Shown);
         Culture = primary?.Culture ?? CultureInfo.InvariantCulture;
         Version++;
     }

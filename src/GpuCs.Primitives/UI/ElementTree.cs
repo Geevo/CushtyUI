@@ -200,6 +200,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
     {
         public long LabelledBy, DescribedBy;
         public string? Description;
+        public string? Language;
         public bool LabelIsFallback;
     }
     private LayoutGlyph[] _placed = new LayoutGlyph[256];
