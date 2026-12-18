@@ -837,12 +837,3 @@ public sealed unsafe class WaylandWindow : IPlatformWindow
     /// <summary>Whether a compositor is there (connects on first use).</summary>
     public static bool Available => WaylandConnection.Connect();
 }
-
-/// <summary>A window without file dialogs: each says so, as an error.</summary>
-internal sealed class NoFileDialogs : IFileDialogHost
-{
-    public static readonly NoFileDialogs Instance = new();
-
-    public void Show(FileDialog dialog, int id, Action<FileDialogResult> done) =>
-        done(new FileDialogResult(id, [], 0, "No file dialogs on this window system"));
-}

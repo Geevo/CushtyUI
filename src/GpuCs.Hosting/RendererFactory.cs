@@ -20,7 +20,8 @@ internal static class RendererFactory
     // out of an executable published with them.
     private static RendererBackend Fallback => OwnWindows ? RendererBackend.Vulkan : RendererBackend.SdlGpu;
 
-    private static bool OwnWindows => DesktopPlatform.UsesWin32 || DesktopPlatform.UsesWayland;
+    private static bool OwnWindows =>
+        DesktopPlatform.UsesWin32 || DesktopPlatform.UsesWayland || DesktopPlatform.UsesX11;
 
     // The renderer an app gets when it names none: its OS's own API, where it has one gpu-cs draws with.
     private static RendererBackend Default

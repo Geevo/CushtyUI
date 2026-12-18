@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using GpuCs.Platform.Linux;
 
 namespace GpuCs.Platform.Wayland;
 
@@ -60,7 +61,7 @@ internal static unsafe partial class WaylandConnection
 
         s_displayFd = Wl.wl_display_get_fd(Display);
         const int NonBlockingCloseOnExec = 0x800 | 0x80000; // EFD_NONBLOCK | EFD_CLOEXEC
-        s_wakeFd = Wl.eventfd(0, NonBlockingCloseOnExec);
+        s_wakeFd = Libc.eventfd(0, NonBlockingCloseOnExec);
         s_registry = Wl.Create(Display, 1, WaylandProtocols.Registry, [default]); // wl_display.get_registry
         Listen(s_registry, WaylandObject.Registry);
         Wl.wl_display_roundtrip(Display); // the globals
@@ -382,7 +383,7 @@ internal static unsafe partial class WaylandConnection
     public static void WakeFromAnyThread()
     {
         ulong one = 1;
-        Wl.write(s_wakeFd, &one, sizeof(ulong));
+        Libc.write(s_wakeFd, &one, sizeof(ulong));
     }
 
     /// <summary>
@@ -452,9 +453,9 @@ internal static unsafe partial class WaylandConnection
 
         Wl.wl_display_flush(Display);
         PollFd* fds = stackalloc PollFd[2];
-        fds[0] = new PollFd { Fd = s_displayFd, Events = Wl.PollIn };
-        fds[1] = new PollFd { Fd = s_wakeFd, Events = Wl.PollIn };
-        if (Wl.poll(fds, 2, timeoutMs) > 0 && (fds[0].Revents & Wl.PollIn) != 0)
+        fds[0] = new PollFd { Fd = s_displayFd, Events = Libc.PollIn };
+        fds[1] = new PollFd { Fd = s_wakeFd, Events = Libc.PollIn };
+        if (Libc.poll(fds, 2, timeoutMs) > 0 && (fds[0].Revents & Libc.PollIn) != 0)
         {
             Wl.wl_display_read_events(Display);
         }
@@ -469,10 +470,10 @@ internal static unsafe partial class WaylandConnection
             return;
         }
 
-        if ((fds[1].Revents & Wl.PollIn) != 0)
+        if ((fds[1].Revents & Libc.PollIn) != 0)
         {
             ulong count;
-            Wl.read(s_wakeFd, &count, sizeof(ulong));
+            Libc.read(s_wakeFd, &count, sizeof(ulong));
         }
 
         TakeWakes();

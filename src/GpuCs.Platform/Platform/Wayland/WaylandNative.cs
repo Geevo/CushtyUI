@@ -51,22 +51,11 @@ internal unsafe struct WlArray
     public void* Data;
 }
 
-[StructLayout(LayoutKind.Sequential)]
-internal struct PollFd
-{
-    public int Fd;
-    public short Events;
-    public short Revents;
-}
-
-/// <summary>libwayland-client, libxkbcommon and the few calls of libc the Wayland backend needs.</summary>
+/// <summary>libwayland-client.</summary>
 internal static unsafe partial class Wl
 {
     public const string Client = "libwayland-client.so.0";
-    public const string Xkb = "libxkbcommon.so.0";
-    private const string C = "libc";
     public const uint MarshalDestroy = 1; // WL_MARSHAL_FLAG_DESTROY
-    public const short PollIn = 1;
 
     [LibraryImport(Client)]
     public static partial nint wl_display_connect(byte* name);
@@ -115,75 +104,6 @@ internal static unsafe partial class Wl
 
     [LibraryImport(Client)]
     public static partial void wl_proxy_destroy(nint proxy);
-
-    [LibraryImport(Xkb)]
-    public static partial nint xkb_context_new(int flags);
-
-    [LibraryImport(Xkb)]
-    public static partial nint xkb_keymap_new_from_string(nint context, byte* text, int format, int flags);
-
-    [LibraryImport(Xkb)]
-    public static partial void xkb_keymap_unref(nint keymap);
-
-    [LibraryImport(Xkb)]
-    public static partial int xkb_keymap_key_repeats(nint keymap, uint key);
-
-    [LibraryImport(Xkb)]
-    public static partial int xkb_keymap_key_get_syms_by_level(
-        nint keymap, uint key, uint layout, uint level, uint** syms);
-
-    [LibraryImport(Xkb)]
-    public static partial nint xkb_state_new(nint keymap);
-
-    [LibraryImport(Xkb)]
-    public static partial void xkb_state_unref(nint state);
-
-    [LibraryImport(Xkb)]
-    public static partial int xkb_state_update_mask(
-        nint state, uint depressed, uint latched, uint locked, uint depressedLayout, uint latchedLayout,
-        uint lockedLayout);
-
-    [LibraryImport(Xkb)]
-    public static partial int xkb_state_key_get_utf8(nint state, uint key, byte* buffer, nuint size);
-
-    [LibraryImport(Xkb)]
-    public static partial uint xkb_state_key_get_layout(nint state, uint key);
-
-    [LibraryImport(Xkb)]
-    public static partial int xkb_state_mod_name_is_active(nint state, byte* name, int type);
-
-    [LibraryImport(Xkb)]
-    public static partial uint xkb_keysym_to_utf32(uint keysym);
-
-    [LibraryImport(C, SetLastError = true)]
-    public static partial int poll(PollFd* fds, nuint count, int timeout);
-
-    [LibraryImport(C)]
-    public static partial int eventfd(uint initial, int flags);
-
-    [LibraryImport(C, SetLastError = true)]
-    public static partial nint read(int fd, void* buffer, nuint count);
-
-    [LibraryImport(C, SetLastError = true)]
-    public static partial nint write(int fd, void* buffer, nuint count);
-
-    [LibraryImport(C)]
-    public static partial int close(int fd);
-
-    [LibraryImport(C)]
-    public static partial int pipe2(int* fds, int flags);
-
-    [LibraryImport(C)]
-    public static partial nint mmap(nint address, nuint length, int protection, int flags, int fd, nint offset);
-
-    [LibraryImport(C)]
-    public static partial int munmap(nint address, nuint length);
-
-    [LibraryImport(C, StringMarshalling = StringMarshalling.Utf8)]
-    public static partial int memfd_create(string name, uint flags);
-
-    [LibraryImport(C)]
-    public static partial int ftruncate(int fd, long length);
 
     /// <summary>A message with no arguments, or with these.</summary>
     public static nint Request(nint proxy, uint opcode, ReadOnlySpan<WlArgument> args = default)

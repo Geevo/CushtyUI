@@ -78,19 +78,36 @@
   </ItemGroup>
 
   <!-- The window system, fixed at build time: GpuCsPlatform=win32 makes the windows gpu-cs's own on user32, wayland
-       gpu-cs's own on Wayland (with no fallback to SDL), and leaves SDL's windows (and SDL_GPU, which draws only into
-       them) out of a trimmed executable; sdl the other way round. Unset, GPUCS_PLATFORM picks as the app starts
-       (win32, wayland or sdl, SDL when unset). -->
+       gpu-cs's own on Wayland, x11 on X11, linux either (Wayland in a Wayland session, else X11), the Linux ones with
+       no fallback to SDL, and leaves SDL's windows (and SDL_GPU, which draws only into them) out of a trimmed
+       executable; sdl the other way round. Unset, GPUCS_PLATFORM picks as the app starts (win32, wayland, x11, linux
+       or sdl, SDL when unset). -->
+  <PropertyGroup>
+    <_GpuCsOwnLinux Condition="'$(GpuCsPlatform)' == 'wayland' or '$(GpuCsPlatform)' == 'x11' or '$(GpuCsPlatform)' == 'linux'">true</_GpuCsOwnLinux>
+  </PropertyGroup>
   <ItemGroup Condition="'$(GpuCsPlatform)' == 'win32'">
     <RuntimeHostConfigurationOption Include="GpuCs.Platform.Win32" Value="true" Trim="true" />
   </ItemGroup>
+  <ItemGroup Condition="'$(_GpuCsOwnLinux)' == 'true'">
+    <RuntimeHostConfigurationOption Include="GpuCs.Platform.Win32" Value="false" Trim="true" />
+    <RuntimeHostConfigurationOption Include="GpuCs.Platform.OwnWindowsOnly" Value="true" Trim="true" />
+  </ItemGroup>
   <ItemGroup Condition="'$(GpuCsPlatform)' == 'wayland'">
     <RuntimeHostConfigurationOption Include="GpuCs.Platform.Wayland" Value="true" Trim="true" />
-    <RuntimeHostConfigurationOption Include="GpuCs.Platform.WaylandOnly" Value="true" Trim="true" />
+    <RuntimeHostConfigurationOption Include="GpuCs.Platform.X11" Value="false" Trim="true" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(GpuCsPlatform)' == 'x11'">
+    <RuntimeHostConfigurationOption Include="GpuCs.Platform.Wayland" Value="false" Trim="true" />
+    <RuntimeHostConfigurationOption Include="GpuCs.Platform.X11" Value="true" Trim="true" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(GpuCsPlatform)' == 'linux'">
+    <RuntimeHostConfigurationOption Include="GpuCs.Platform.Wayland" Value="true" Trim="true" />
+    <RuntimeHostConfigurationOption Include="GpuCs.Platform.X11" Value="true" Trim="true" />
   </ItemGroup>
   <ItemGroup Condition="'$(GpuCsPlatform)' == 'sdl'">
     <RuntimeHostConfigurationOption Include="GpuCs.Platform.Win32" Value="false" Trim="true" />
     <RuntimeHostConfigurationOption Include="GpuCs.Platform.Wayland" Value="false" Trim="true" />
+    <RuntimeHostConfigurationOption Include="GpuCs.Platform.X11" Value="false" Trim="true" />
   </ItemGroup>
 
   <!-- gpu-cs's own native build (native/build-linux.sh), in native/out/<rid>.
@@ -195,10 +212,10 @@
   </ItemGroup>
   <ItemGroup Condition="'$(PublishAot)' == 'true' and '$(GpuCsStaticNative)' == 'true' and !$([MSBuild]::IsOSPlatform('Windows'))">
     <RuntimeHostConfigurationOption Include="GpuCs.NativeLinked" Value="true" Trim="true" />
-    <DirectPInvoke Include="SDL3" Condition="'$(GpuCsPlatform)' != 'wayland'" />
+    <DirectPInvoke Include="SDL3" Condition="'$(_GpuCsOwnLinux)' != 'true'" />
     <DirectPInvoke Include="harfbuzz" />
     <DirectPInvoke Include="freetype" />
-    <NativeLibrary Include="$(GpuCsNativeDir)libSDL3.a" Condition="'$(GpuCsPlatform)' != 'wayland'" />
+    <NativeLibrary Include="$(GpuCsNativeDir)libSDL3.a" Condition="'$(_GpuCsOwnLinux)' != 'true'" />
     <NativeLibrary Include="$(GpuCsNativeDir)libharfbuzz-raster.a" />
     <NativeLibrary Include="$(GpuCsNativeDir)libharfbuzz.a" />
     <NativeLibrary Include="$(GpuCsNativeDir)libfreetype.a" />

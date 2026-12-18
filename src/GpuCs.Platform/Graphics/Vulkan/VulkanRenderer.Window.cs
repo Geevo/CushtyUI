@@ -34,6 +34,10 @@ public sealed unsafe partial class VulkanRenderer
                 create = Vk.CreateXlibSurface;
                 type = SurfaceInfo.Xlib;
                 break;
+            case NativeSurfaceKind.Xcb:
+                create = Vk.CreateXcbSurface;
+                type = SurfaceInfo.Xcb;
+                break;
             case NativeSurfaceKind.Win32:
                 create = Vk.CreateWin32Surface;
                 type = SurfaceInfo.Win32;
@@ -57,7 +61,8 @@ public sealed unsafe partial class VulkanRenderer
             throw new InvalidOperationException($"{gpu.Name} can't show a window on this display.");
         }
 
-        CanBeTransparent = _native.Kind == NativeSurfaceKind.Wayland
+        // An X11 window is transparent only in a 32-bit visual, which the surface then says it can blend.
+        CanBeTransparent = _native.Kind is NativeSurfaceKind.Wayland or NativeSurfaceKind.Xcb
             && (Capabilities().CompositeAlpha & Vk.CompositePreMultiplied) != 0;
         _format = PickFormat();
         _presentMode = PickPresentMode();

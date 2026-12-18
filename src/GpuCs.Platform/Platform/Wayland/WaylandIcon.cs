@@ -1,3 +1,5 @@
+using GpuCs.Platform.Linux;
+
 namespace GpuCs.Platform.Wayland;
 
 /// <summary>
@@ -40,31 +42,31 @@ internal static unsafe class WaylandIcon
         const int ReadWrite = 3, Shared = 1;
         const uint CreatePool = 0, CreateBuffer = 0, DestroyPool = 1;
         const uint Argb8888 = 0;
-        int fd = Wl.memfd_create("gpu-cs-icon", CloseOnExec);
+        int fd = Libc.memfd_create("gpu-cs-icon", CloseOnExec);
         if (fd < 0)
         {
             return 0;
         }
 
-        if (Wl.ftruncate(fd, pixels.Length) != 0)
+        if (Libc.ftruncate(fd, pixels.Length) != 0)
         {
-            Wl.close(fd);
+            Libc.close(fd);
             return 0;
         }
 
-        nint map = Wl.mmap(0, (nuint)pixels.Length, ReadWrite, Shared, fd, 0);
+        nint map = Libc.mmap(0, (nuint)pixels.Length, ReadWrite, Shared, fd, 0);
         if (map == -1)
         {
-            Wl.close(fd);
+            Libc.close(fd);
             return 0;
         }
 
         pixels.CopyTo(new Span<byte>((void*)map, pixels.Length));
-        Wl.munmap(map, (nuint)pixels.Length);
+        Libc.munmap(map, (nuint)pixels.Length);
         nint pool = Wl.Create(
             WaylandConnection.Shm, CreatePool, WaylandProtocols.ShmPool,
             [default, WlArgument.Of(fd), WlArgument.Of(pixels.Length)]);
-        Wl.close(fd); // the pool holds its own copy of the descriptor
+        Libc.close(fd); // the pool holds its own copy of the descriptor
         nint buffer = Wl.Create(
             pool, CreateBuffer, WaylandProtocols.Buffer,
             [

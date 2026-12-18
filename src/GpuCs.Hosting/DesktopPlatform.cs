@@ -5,20 +5,23 @@ using GpuCs.Platform.Portal;
 using GpuCs.Platform.Sdl3;
 using GpuCs.Platform.Wayland;
 using GpuCs.Platform.Win32;
+using GpuCs.Platform.X11;
 
 namespace GpuCs.Hosting;
 
 /// <summary>
-/// Which window system the desktop's windows are made with: SDL, or gpu-cs's own on user32 (<see cref="Win32Window"/>)
-/// or Wayland (<see cref="WaylandWindow"/>). <c>GPUCS_PLATFORM=win32</c>, <c>wayland</c> or <c>sdl</c> picks at
-/// startup; an app published with <c>-p:GpuCsPlatform=win32</c> (or <c>wayland</c>, <c>sdl</c>) has it fixed and the
-/// others left out of the executable. Wayland's falls back to SDL where no compositor answers.
+/// Which window system the desktop's windows are made with: SDL, or gpu-cs's own on user32 (<see cref="Win32Window"/>),
+/// Wayland (<see cref="WaylandWindow"/>) or X11 (<see cref="X11Window"/>). <c>GPUCS_PLATFORM=win32</c>, <c>wayland</c>,
+/// <c>x11</c>, <c>linux</c> (Wayland in a Wayland session, else X11) or <c>sdl</c> picks at startup; an app published
+/// with <c>-p:GpuCsPlatform=</c> one of them has it fixed and the others left out of the executable. gpu-cs's own
+/// Linux windows fall back to SDL where their server doesn't answer, if SDL is in the app.
 /// </summary>
 internal static class DesktopPlatform
 {
     private const string Switch = "GpuCs.Platform.Win32";
     private const string WaylandSwitch = "GpuCs.Platform.Wayland";
-    private const string WaylandOnlySwitch = "GpuCs.Platform.WaylandOnly";
+    private const string X11Switch = "GpuCs.Platform.X11";
+    private const string OwnOnlySwitch = "GpuCs.Platform.OwnWindowsOnly";
 
     /// <summary>Whether the windows are gpu-cs's own on user32.</summary>
     [System.Runtime.Versioning.SupportedOSPlatformGuard("windows")]
@@ -28,28 +31,59 @@ internal static class DesktopPlatform
     private static bool Win32Chosen => AppContext.TryGetSwitch(Switch, out bool on) ? on : Win32Asked;
 
     // Read once: the loop asks each time it waits.
-    private static readonly bool Win32Asked =
-        Environment.GetEnvironmentVariable("GPUCS_PLATFORM") is "win32" or "windows";
+    private static readonly string? Asked = Environment.GetEnvironmentVariable("GPUCS_PLATFORM");
+    private static readonly bool Win32Asked = Asked is "win32" or "windows";
 
     /// <summary>Whether the windows are gpu-cs's own on Wayland (asked for, and a compositor answered).</summary>
     [System.Runtime.Versioning.SupportedOSPlatformGuard("linux")]
-    public static bool UsesWayland => OperatingSystem.IsLinux() && WaylandChosen && (WaylandOnly || WaylandAnswered);
+    public static bool UsesWayland => OperatingSystem.IsLinux() && WaylandChosen && Linux == LinuxWindows.Wayland;
 
-    // Published with GpuCsPlatform=wayland: no SDL to fall back to.
+    /// <summary>Whether the windows are gpu-cs's own on X11 (asked for, and an X server answered).</summary>
+    [System.Runtime.Versioning.SupportedOSPlatformGuard("linux")]
+    public static bool UsesX11 => OperatingSystem.IsLinux() && X11Chosen && Linux == LinuxWindows.X11;
+
     /// <summary>SDL is in the app: it can open SDL's window (not when published with only gpu-cs's own).</summary>
-    public static bool SdlLinked => !WaylandOnly && !(OperatingSystem.IsWindows() && Win32Chosen);
+    public static bool SdlLinked => !OwnOnly && !(OperatingSystem.IsWindows() && Win32Chosen);
 
-    [FeatureSwitchDefinition(WaylandOnlySwitch)]
-    private static bool WaylandOnly => AppContext.TryGetSwitch(WaylandOnlySwitch, out bool on) && on;
+    // Published with GpuCsPlatform=wayland, x11 or linux: no SDL to fall back to.
+    [FeatureSwitchDefinition(OwnOnlySwitch)]
+    private static bool OwnOnly => AppContext.TryGetSwitch(OwnOnlySwitch, out bool on) && on;
 
     [FeatureSwitchDefinition(WaylandSwitch)]
-    private static bool WaylandChosen => AppContext.TryGetSwitch(WaylandSwitch, out bool on) ? on : WaylandAsked;
+    private static bool WaylandChosen =>
+        AppContext.TryGetSwitch(WaylandSwitch, out bool on) ? on : Asked is "wayland" or "linux";
 
-    private static readonly bool WaylandAsked = Environment.GetEnvironmentVariable("GPUCS_PLATFORM") == "wayland";
+    [FeatureSwitchDefinition(X11Switch)]
+    private static bool X11Chosen => AppContext.TryGetSwitch(X11Switch, out bool on) ? on : Asked is "x11" or "linux";
 
-    private static bool WaylandAnswered => s_waylandAnswered ??= WaylandWindow.Available;
+    internal enum LinuxWindows : byte { Sdl, Wayland, X11 }
 
-    private static bool? s_waylandAnswered;
+    private static LinuxWindows? s_linux;
+
+    private static LinuxWindows Linux => s_linux ??= PickLinux(
+        WaylandChosen, X11Chosen, OwnOnly, Environment.GetEnvironmentVariable("WAYLAND_DISPLAY") is { Length: > 0 },
+        () => WaylandWindow.Available, () => X11Window.Available);
+
+    /// <summary>
+    /// Both asked for (linux): Wayland in a Wayland session, else X11. One alone: it, where its server answers or
+    /// there's no SDL to fall back to. SDL otherwise.
+    /// </summary>
+    internal static LinuxWindows PickLinux(
+        bool wayland, bool x11, bool ownOnly, bool waylandSession, Func<bool> waylandAnswers, Func<bool> x11Answers)
+    {
+        bool both = wayland && x11;
+        if (wayland && (!both || waylandSession) && ((ownOnly && !both) || waylandAnswers()))
+        {
+            return LinuxWindows.Wayland;
+        }
+
+        if (x11 && (ownOnly || x11Answers()))
+        {
+            return LinuxWindows.X11;
+        }
+
+        return LinuxWindows.Sdl;
+    }
 
     /// <summary>Opens a window, hidden (<see cref="IPlatformWindow.Show"/>).</summary>
     public static IPlatformWindow Open(
@@ -68,6 +102,13 @@ internal static class DesktopPlatform
             return wayland;
         }
 
+        if (UsesX11)
+        {
+            var x11 = new X11Window(title, placement, resizable, frame, maximized);
+            x11.FileDialogs = new PortalFileDialogs(x11.PortalParent);
+            return x11;
+        }
+
         return new Sdl3Window(title, placement, resizable, frame, maximized);
     }
 
@@ -79,6 +120,11 @@ internal static class DesktopPlatform
         if (UsesWin32)
         {
             return Win32Window.WaitAny(out platformEvent, timeoutMs);
+        }
+
+        if (UsesX11)
+        {
+            return X11Window.WaitAny(out platformEvent, timeoutMs);
         }
 
         return UsesWayland
@@ -94,6 +140,11 @@ internal static class DesktopPlatform
             return Win32Window.PollAny(out platformEvent);
         }
 
+        if (UsesX11)
+        {
+            return X11Window.PollAny(out platformEvent);
+        }
+
         return UsesWayland ? WaylandWindow.PollAny(out platformEvent) : Sdl3Window.PollAny(out platformEvent);
     }
 
@@ -106,7 +157,7 @@ internal static class DesktopPlatform
         {
             Win32Window.MoveToSizing(id);
         }
-        else if (!UsesWayland)
+        else if (!UsesWayland && !UsesX11)
         {
             Sdl3Window.MoveToSizing(id);
         }
@@ -125,6 +176,10 @@ internal static class DesktopPlatform
         {
             WaylandWindow.AppId = appId;
         }
+        else if (UsesX11)
+        {
+            X11Window.AppId = appId;
+        }
         else
         {
             Sdl3Window.AppId = appId;
@@ -141,7 +196,7 @@ internal static class DesktopPlatform
                 return Win32Window.SystemTheme;
             }
 
-            return UsesWayland ? PortalTheme() : Sdl3Window.SystemTheme;
+            return UsesWayland || UsesX11 ? PortalTheme() : Sdl3Window.SystemTheme;
         }
     }
 
@@ -164,7 +219,7 @@ internal static class DesktopPlatform
                 return Win32Urls.Open;
             }
 
-            return UsesWayland ? OpenWithDesktop : SdlUrls.Open;
+            return UsesWayland || UsesX11 ? OpenWithDesktop : SdlUrls.Open;
         }
     }
 
@@ -200,6 +255,11 @@ internal static class DesktopPlatform
         if (UsesWayland)
         {
             return $"gpu-cs Wayland ({surface})";
+        }
+
+        if (UsesX11)
+        {
+            return $"gpu-cs X11 ({surface})";
         }
 
         // SDL packs its version as major * 1000000 + minor * 1000 + micro.

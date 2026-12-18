@@ -1,3 +1,4 @@
+using GpuCs.Platform.Linux;
 using GpuCs.Platform.Wayland;
 using GpuCs.UI;
 
@@ -14,16 +15,16 @@ public class WaylandWindowTests
     [Arguments(104u, Keys.PageUp), Arguments(109u, Keys.PageDown), Arguments(158u, Keys.BrowserBack)]
     public async Task KeysThatTypeNothingAreTheAppsKeys(uint evdev, int key)
     {
-        await Assert.That(WaylandKeys.Fixed(evdev)).IsEqualTo(key);
+        await Assert.That(LinuxKeys.Fixed(evdev)).IsEqualTo(key);
     }
 
     [Test]
     public async Task AKeyThatTypesALetterIsTheLetterUnshifted()
     {
-        await Assert.That(WaylandKeys.Fixed(30)).IsEqualTo(0); // A: read from the keymap
-        await Assert.That(WaylandKeys.FromCharacter('A')).IsEqualTo('a');
-        await Assert.That(WaylandKeys.FromCharacter('é')).IsEqualTo('é');
-        await Assert.That(WaylandKeys.FromCharacter(0x1B)).IsEqualTo(0);
+        await Assert.That(LinuxKeys.Fixed(30)).IsEqualTo(0); // A: read from the keymap
+        await Assert.That(LinuxKeys.FromCharacter('A')).IsEqualTo('a');
+        await Assert.That(LinuxKeys.FromCharacter('é')).IsEqualTo('é');
+        await Assert.That(LinuxKeys.FromCharacter(0x1B)).IsEqualTo(0);
     }
 
     [Test]

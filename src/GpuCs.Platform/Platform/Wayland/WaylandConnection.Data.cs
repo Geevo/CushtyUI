@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text;
+using GpuCs.Platform.Linux;
 
 namespace GpuCs.Platform.Wayland;
 
@@ -97,7 +98,7 @@ internal static unsafe partial class WaylandConnection
     {
         const int CloseOnExec = 0x80000;
         int* fds = stackalloc int[2];
-        if (Wl.pipe2(fds, CloseOnExec) != 0)
+        if (Libc.pipe2(fds, CloseOnExec) != 0)
         {
             return [];
         }
@@ -108,20 +109,20 @@ internal static unsafe partial class WaylandConnection
             Wl.Request(offer, receive, [WlArgument.Of((nint)typeText), WlArgument.Of(fds[1])]);
         }
 
-        Wl.close(fds[1]);
+        Libc.close(fds[1]);
         Wl.wl_display_flush(Display);
         var read = new List<byte>();
         byte* buffer = stackalloc byte[4096];
         long deadline = Stopwatch.GetTimestamp() + Stopwatch.Frequency;
         while (Stopwatch.GetTimestamp() < deadline)
         {
-            var poll = new PollFd { Fd = fds[0], Events = Wl.PollIn };
-            if (Wl.poll(&poll, 1, 100) <= 0)
+            var poll = new PollFd { Fd = fds[0], Events = Libc.PollIn };
+            if (Libc.poll(&poll, 1, 100) <= 0)
             {
                 continue;
             }
 
-            nint count = Wl.read(fds[0], buffer, 4096);
+            nint count = Libc.read(fds[0], buffer, 4096);
             if (count <= 0)
             {
                 break;
@@ -130,7 +131,7 @@ internal static unsafe partial class WaylandConnection
             read.AddRange(new ReadOnlySpan<byte>(buffer, (int)count));
         }
 
-        Wl.close(fds[0]);
+        Libc.close(fds[0]);
         return [.. read];
     }
 
@@ -194,7 +195,7 @@ internal static unsafe partial class WaylandConnection
         {
             for (int written = 0; written < bytes.Length;)
             {
-                nint count = Wl.write(fd, data + written, (nuint)(bytes.Length - written));
+                nint count = Libc.write(fd, data + written, (nuint)(bytes.Length - written));
                 if (count <= 0)
                 {
                     break;
@@ -204,7 +205,7 @@ internal static unsafe partial class WaylandConnection
             }
         }
 
-        Wl.close(fd);
+        Libc.close(fd);
     }
 
     /// <summary>The clipboard's text or HTML into <paramref name="buffer"/>; 0 when it has none.</summary>

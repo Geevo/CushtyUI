@@ -153,6 +153,7 @@ internal static unsafe class Vk
 
     public static delegate* unmanaged<nint, void*, nint, ulong*, int> CreateWaylandSurface;
     public static delegate* unmanaged<nint, void*, nint, ulong*, int> CreateXlibSurface;
+    public static delegate* unmanaged<nint, void*, nint, ulong*, int> CreateXcbSurface;
     public static delegate* unmanaged<nint, void*, nint, ulong*, int> CreateWin32Surface;
     public static delegate* unmanaged<nint, ulong, nint, void> DestroySurface;
     public static delegate* unmanaged<nint, uint, ulong, uint*, int> GetSurfaceSupport;
@@ -313,6 +314,8 @@ internal static unsafe class Vk
             Find(instance, "vkCreateWaylandSurfaceKHR"u8, needed: false);
         CreateXlibSurface = (delegate* unmanaged<nint, void*, nint, ulong*, int>)
             Find(instance, "vkCreateXlibSurfaceKHR"u8, needed: false);
+        CreateXcbSurface = (delegate* unmanaged<nint, void*, nint, ulong*, int>)
+            Find(instance, "vkCreateXcbSurfaceKHR"u8, needed: false);
         CreateWin32Surface = (delegate* unmanaged<nint, void*, nint, ulong*, int>)
             Find(instance, "vkCreateWin32SurfaceKHR"u8, needed: false);
         DestroySurface = (delegate* unmanaged<nint, ulong, nint, void>)

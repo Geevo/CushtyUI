@@ -1,0 +1,93 @@
+using GpuCs.Hosting;
+using GpuCs.Platform;
+using GpuCs.Platform.X11;
+using static GpuCs.Hosting.DesktopPlatform;
+
+namespace GpuCs.Tests;
+
+// gpu-cs's own windows on X11 (GPUCS_PLATFORM=x11). What needs a server was tried under XWayland on KDE Plasma by
+// hand; these are the parts that don't: which window gets a shadow's margin, the scale from Xft.dpi, the properties
+// the window manager reads, and which window system a Linux app opens with.
+public class X11WindowTests
+{
+    [Test]
+    public async Task WithoutACompositorAWindowOfItsOwnFrameHasNoMarginAndSoSquareCorners()
+    {
+        await Assert.That(X11Window.HasShadowMargin(WindowFrame.Custom, false, true, compositing: true)).IsTrue();
+        await Assert.That(X11Window.HasShadowMargin(WindowFrame.Custom, false, true, compositing: false)).IsFalse();
+        await Assert.That(X11Window.HasShadowMargin(WindowFrame.Custom, false, alphaVisual: false, true)).IsFalse();
+        await Assert.That(X11Window.HasShadowMargin(WindowFrame.Custom, shadowOff: true, true, true)).IsFalse();
+        await Assert.That(X11Window.HasShadowMargin(WindowFrame.System, false, true, true)).IsFalse();
+    }
+
+    [Test]
+    [Arguments("Xft.dpi:\t120\nXft.antialias:\t1\n", 1.25f)]
+    [Arguments("Xcursor.size:\t24\nXft.dpi: 144", 1.5f)]
+    [Arguments("Xft.dpi:\t96", 1f)]
+    [Arguments("Xcursor.size:\t24", 1f)]
+    [Arguments("Xft.dpi:\tnone", 1f)]
+    [Arguments("", 1f)]
+    public async Task TheScaleIsXftDpiOverNinetySix(string resources, float scale)
+    {
+        await Assert.That(X11Connection.ScaleFromResources(resources)).IsEqualTo(scale);
+    }
+
+    [Test]
+    public async Task AnIconIsItsSizeThenStraightAlphaArgbPixels()
+    {
+        byte[] rgba = [255, 0, 0, 128, 1, 2, 3, 255];
+        uint[] data = X11Window.IconData(2, 1, rgba);
+        await Assert.That(string.Join(",", data.Select(value => value.ToString("x8")))).IsEqualTo(
+            "00000002,00000001,80ff0000,ff010203");
+    }
+
+    [Test]
+    public async Task AFixedSizeIsTheLeastAndTheMostAndAGivenPositionIsTheUsers()
+    {
+        uint[] hints = X11Window.SizeHints(positionGiven: true, 300, 200, 300, 200);
+        const uint UserPosition = 1, ProgramPosition = 4, MinSize = 16, MaxSize = 32;
+        await Assert.That(hints.Length).IsEqualTo(18);
+        await Assert.That(hints[0]).IsEqualTo(UserPosition | ProgramPosition | MinSize | MaxSize);
+        await Assert.That(string.Join(",", hints[5..9])).IsEqualTo("300,200,300,200");
+        await Assert.That(X11Window.SizeHints(false, 0, 0, 0, 0)[0]).IsEqualTo(0u);
+    }
+
+    [Test]
+    public async Task ACursorHasItsThemeNameAndTheOlderOne()
+    {
+        await Assert.That(X11Connection.CursorNames(PointerCursor.Text).Name).IsEqualTo("text");
+        await Assert.That(X11Connection.CursorNames(PointerCursor.ResizeDiagonalDown).Legacy)
+            .IsEqualTo("bottom_right_corner");
+        await Assert.That(X11Connection.CursorNames(PointerCursor.Default).Legacy).IsEqualTo("left_ptr");
+    }
+
+    [Test]
+    public async Task ModifiersComeFromTheEventsState()
+    {
+        await Assert.That(X11Connection.ModifiersOf(1 | 4)).IsEqualTo(KeyModifiers.Shift | KeyModifiers.Ctrl);
+        await Assert.That(X11Connection.ModifiersOf(8 | 0x40)).IsEqualTo(KeyModifiers.Alt | KeyModifiers.Meta);
+        await Assert.That(X11Connection.ModifiersOf(2 | 0x10)).IsEqualTo(KeyModifiers.None); // Caps and Num Lock
+    }
+
+    [Test]
+    public async Task LinuxOpensWaylandInAWaylandSessionElseX11()
+    {
+        static bool Yes() => true;
+        static bool No() => false;
+        await Assert.That(PickLinux(true, true, true, waylandSession: true, Yes, Yes)).IsEqualTo(LinuxWindows.Wayland);
+        await Assert.That(PickLinux(true, true, true, waylandSession: false, Yes, Yes)).IsEqualTo(LinuxWindows.X11);
+        await Assert.That(PickLinux(true, true, false, waylandSession: true, No, Yes)).IsEqualTo(LinuxWindows.X11);
+    }
+
+    [Test]
+    public async Task OneAskedForIsTakenWhereItsServerAnswersOrNoSdlIsThere()
+    {
+        static bool Yes() => true;
+        static bool No() => false;
+        await Assert.That(PickLinux(false, true, false, true, Yes, Yes)).IsEqualTo(LinuxWindows.X11);
+        await Assert.That(PickLinux(false, true, false, true, Yes, No)).IsEqualTo(LinuxWindows.Sdl);
+        await Assert.That(PickLinux(false, true, ownOnly: true, true, No, No)).IsEqualTo(LinuxWindows.X11);
+        await Assert.That(PickLinux(true, false, false, false, Yes, Yes)).IsEqualTo(LinuxWindows.Wayland);
+        await Assert.That(PickLinux(false, false, false, true, Yes, Yes)).IsEqualTo(LinuxWindows.Sdl);
+    }
+}

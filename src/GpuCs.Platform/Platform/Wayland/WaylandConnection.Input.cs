@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using GpuCs.Platform.Linux;
 
 namespace GpuCs.Platform.Wayland;
 
@@ -365,7 +366,7 @@ internal static unsafe partial class WaylandConnection
             case 4: // modifiers(serial, depressed, latched, locked, group)
                 if (s_xkbState != 0)
                 {
-                    Wl.xkb_state_update_mask(
+                    Xkb.xkb_state_update_mask(
                         s_xkbState, args[1].Unsigned, args[2].Unsigned, args[3].Unsigned, 0, 0, args[4].Unsigned);
                     s_modifiers = ReadModifiers();
                 }
@@ -384,12 +385,12 @@ internal static unsafe partial class WaylandConnection
         const int TextV1 = 1, ReadOnly = 1, Private = 2;
         if (format != TextV1)
         {
-            Wl.close(fd);
+            Libc.close(fd);
             return;
         }
 
-        nint map = Wl.mmap(0, size, ReadOnly, Private, fd, 0);
-        Wl.close(fd);
+        nint map = Libc.mmap(0, size, ReadOnly, Private, fd, 0);
+        Libc.close(fd);
         if (map == -1)
         {
             return;
@@ -397,11 +398,11 @@ internal static unsafe partial class WaylandConnection
 
         if (s_xkbContext == 0)
         {
-            s_xkbContext = Wl.xkb_context_new(0);
+            s_xkbContext = Xkb.xkb_context_new(0);
         }
 
-        nint keymap = Wl.xkb_keymap_new_from_string(s_xkbContext, (byte*)map, TextV1, 0);
-        Wl.munmap(map, size);
+        nint keymap = Xkb.xkb_keymap_new_from_string(s_xkbContext, (byte*)map, TextV1, 0);
+        Libc.munmap(map, size);
         if (keymap == 0)
         {
             return;
@@ -409,34 +410,34 @@ internal static unsafe partial class WaylandConnection
 
         if (s_xkbState != 0)
         {
-            Wl.xkb_state_unref(s_xkbState);
-            Wl.xkb_keymap_unref(s_keymap);
+            Xkb.xkb_state_unref(s_xkbState);
+            Xkb.xkb_keymap_unref(s_keymap);
         }
 
         s_keymap = keymap;
-        s_xkbState = Wl.xkb_state_new(keymap);
+        s_xkbState = Xkb.xkb_state_new(keymap);
     }
 
     private static KeyModifiers ReadModifiers()
     {
         const int Effective = 8; // XKB_STATE_MODS_EFFECTIVE
         KeyModifiers modifiers = KeyModifiers.None;
-        if (Wl.xkb_state_mod_name_is_active(s_xkbState, (byte*)Name("Shift"u8), Effective) > 0)
+        if (Xkb.xkb_state_mod_name_is_active(s_xkbState, (byte*)Name("Shift"u8), Effective) > 0)
         {
             modifiers |= KeyModifiers.Shift;
         }
 
-        if (Wl.xkb_state_mod_name_is_active(s_xkbState, (byte*)Name("Control"u8), Effective) > 0)
+        if (Xkb.xkb_state_mod_name_is_active(s_xkbState, (byte*)Name("Control"u8), Effective) > 0)
         {
             modifiers |= KeyModifiers.Ctrl;
         }
 
-        if (Wl.xkb_state_mod_name_is_active(s_xkbState, (byte*)Name("Mod1"u8), Effective) > 0)
+        if (Xkb.xkb_state_mod_name_is_active(s_xkbState, (byte*)Name("Mod1"u8), Effective) > 0)
         {
             modifiers |= KeyModifiers.Alt;
         }
 
-        if (Wl.xkb_state_mod_name_is_active(s_xkbState, (byte*)Name("Mod4"u8), Effective) > 0)
+        if (Xkb.xkb_state_mod_name_is_active(s_xkbState, (byte*)Name("Mod4"u8), Effective) > 0)
         {
             modifiers |= KeyModifiers.Meta;
         }
@@ -461,13 +462,13 @@ internal static unsafe partial class WaylandConnection
         }
 
         uint xkbKey = evdev + 8;
-        int key = WaylandKeys.Fixed(evdev);
+        int key = LinuxKeys.Fixed(evdev);
         if (key == 0 && s_keymap != 0)
         {
             uint* syms;
-            uint layout = Wl.xkb_state_key_get_layout(s_xkbState, xkbKey);
-            int count = Wl.xkb_keymap_key_get_syms_by_level(s_keymap, xkbKey, layout, 0, &syms);
-            key = count > 0 ? WaylandKeys.FromCharacter(Wl.xkb_keysym_to_utf32(syms[0])) : 0;
+            uint layout = Xkb.xkb_state_key_get_layout(s_xkbState, xkbKey);
+            int count = Xkb.xkb_keymap_key_get_syms_by_level(s_keymap, xkbKey, layout, 0, &syms);
+            key = count > 0 ? LinuxKeys.FromCharacter(Xkb.xkb_keysym_to_utf32(syms[0])) : 0;
         }
 
         if (key != 0)
@@ -488,7 +489,7 @@ internal static unsafe partial class WaylandConnection
             return;
         }
 
-        if (!repeat && s_keymap != 0 && Wl.xkb_keymap_key_repeats(s_keymap, xkbKey) != 0 && s_repeatRate > 0)
+        if (!repeat && s_keymap != 0 && Xkb.xkb_keymap_key_repeats(s_keymap, xkbKey) != 0 && s_repeatRate > 0)
         {
             s_repeatKey = evdev;
             s_repeatNext = Stopwatch.GetTimestamp() + (s_repeatDelay * Stopwatch.Frequency / 1000);
@@ -506,7 +507,7 @@ internal static unsafe partial class WaylandConnection
         }
 
         byte* utf8 = stackalloc byte[64];
-        int length = Wl.xkb_state_key_get_utf8(s_xkbState, xkbKey, utf8, 64);
+        int length = Xkb.xkb_state_key_get_utf8(s_xkbState, xkbKey, utf8, 64);
         if (length <= 0 || utf8[0] < 0x20 || utf8[0] == 0x7F)
         {
             return;

@@ -1,11 +1,11 @@
-namespace GpuCs.Platform.Wayland;
+namespace GpuCs.Platform.Linux;
 
 /// <summary>
-/// Linux's key codes (evdev, as <c>wl_keyboard.key</c> gives them) as the app's keys, which are SDL's keycodes: a
-/// key that types a character is that character unshifted on the layout (read from the keymap), any other its USB
-/// usage with bit 30 set.
+/// Linux's key codes (evdev, as <c>wl_keyboard.key</c> gives them, and X11's keycodes less 8) as the app's keys,
+/// which are SDL's keycodes: a key that types a character is that character unshifted on the layout (read from the
+/// keymap), any other its USB usage with bit 30 set.
 /// </summary>
-internal static class WaylandKeys
+internal static class LinuxKeys
 {
     private const int Mask = 1 << 30;
 
