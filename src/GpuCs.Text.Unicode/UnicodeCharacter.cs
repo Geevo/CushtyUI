@@ -86,6 +86,12 @@ public static class UnicodeCharacter
         return UnicodeTables.CombiningClassOf(codePoint);
     }
 
+    // A bit for each character of the Basic Multilingual Plane with a canonical decomposition, and one for each that
+    // is the second of a pair that composes, so that the others are passed over without a search. One beyond the
+    // plane is always searched.
+    private static readonly ulong[] Decomposable = FindDecomposable();
+    private static readonly ulong[] ComposableSeconds = FindComposableSeconds();
+
     // A bit for each of the first 256 characters that is mirrored, then one for each 256-character block of the
     // Basic Multilingual Plane with a mirrored character in it, so that most characters are passed over without a
     // search.
@@ -102,6 +108,41 @@ public static class UnicodeCharacter
 
         int found = UnicodeTables.Mirrored.BinarySearch(codePoint);
         return found >= 0 ? UnicodeTables.MirrorGlyphs[found] : codePoint;
+    }
+
+    private static bool MayHave(ulong[] bits, uint codePoint)
+    {
+        return codePoint > 0xFFFF || (bits[(int)(codePoint >> 6)] & (1UL << (int)(codePoint & 63))) != 0;
+    }
+
+    private static ulong[] FindDecomposable()
+    {
+        var bits = new ulong[0x10000 / 64];
+        foreach (uint character in UnicodeTables.Decomposed)
+        {
+            SetBasicPlaneBit(bits, character);
+        }
+
+        return bits;
+    }
+
+    private static ulong[] FindComposableSeconds()
+    {
+        var bits = new ulong[0x10000 / 64];
+        foreach (ulong pair in UnicodeTables.ComposedPairs)
+        {
+            SetBasicPlaneBit(bits, (uint)(pair & 0x1FFFFF));
+        }
+
+        return bits;
+    }
+
+    private static void SetBasicPlaneBit(ulong[] bits, uint character)
+    {
+        if (character <= 0xFFFF)
+        {
+            bits[character >> 6] |= 1UL << (int)(character & 63);
+        }
     }
 
     private static ulong[] FindMirroredBlocks()
@@ -156,6 +197,11 @@ public static class UnicodeCharacter
             return true;
         }
 
+        if (!MayHave(Decomposable, codePoint))
+        {
+            return false;
+        }
+
         int found = UnicodeTables.Decomposed.BinarySearch(codePoint);
         if (found < 0)
         {
@@ -194,7 +240,7 @@ public static class UnicodeCharacter
             return true;
         }
 
-        if (first >= 0x200000 || second >= 0x200000)
+        if (first >= 0x200000 || second >= 0x200000 || !MayHave(ComposableSeconds, second))
         {
             return false;
         }
