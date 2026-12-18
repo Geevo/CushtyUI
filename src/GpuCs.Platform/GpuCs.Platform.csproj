@@ -22,5 +22,7 @@
     <EmbeddedResource Include="Graphics\SdlGpu\Shaders\Compiled\*.msl" LogicalName="Shaders/%(Filename)%(Extension)" />
     <!-- OpenGL ES's, which Gles/Shaders/translate.py makes from the same HLSL. -->
     <EmbeddedResource Include="Graphics\Gles\Shaders\*.glsl" LogicalName="Shaders/%(Filename)%(Extension)" />
+    <!-- Which of them a trimmed executable leaves out, by the switches build/GpuCs.App.targets sets. -->
+    <EmbeddedResource Include="ILLink.Substitutions.xml" LogicalName="ILLink.Substitutions.xml" />
   </ItemGroup>
 </Project>

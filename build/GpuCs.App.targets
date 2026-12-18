@@ -110,6 +110,27 @@
     <RuntimeHostConfigurationOption Include="GpuCs.Platform.X11" Value="false" Trim="true" />
   </ItemGroup>
 
+  <!-- The shaders an OS never draws with, left out of its trimmed executable (GpuCs.Platform's
+       ILLink.Substitutions.xml): Direct3D's off Windows, OpenGL ES's off Linux, Metal's off Apple's, and Direct3D
+       12's where SDL's windows are left out. GpuCsAllShaders=true keeps them all (the tests read every set). -->
+  <PropertyGroup Condition="'$(GpuCsAllShaders)' != 'true' and '$(RuntimeIdentifier)' != ''">
+    <_GpuCsWindowsRid Condition="$(RuntimeIdentifier.StartsWith('win'))">true</_GpuCsWindowsRid>
+    <_GpuCsLinuxRid Condition="$(RuntimeIdentifier.StartsWith('linux'))">true</_GpuCsLinuxRid>
+    <_GpuCsAppleRid Condition="$(RuntimeIdentifier.StartsWith('osx')) or $(RuntimeIdentifier.StartsWith('ios')) or $(RuntimeIdentifier.StartsWith('maccatalyst'))">true</_GpuCsAppleRid>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(_GpuCsWindowsRid)' != 'true' and '$(RuntimeIdentifier)' != '' and '$(GpuCsAllShaders)' != 'true'">
+    <RuntimeHostConfigurationOption Include="GpuCs.Shaders.Dxbc" Value="false" Trim="true" />
+  </ItemGroup>
+  <ItemGroup Condition="('$(_GpuCsWindowsRid)' != 'true' or '$(GpuCsPlatform)' == 'win32') and '$(RuntimeIdentifier)' != '' and '$(GpuCsAllShaders)' != 'true'">
+    <RuntimeHostConfigurationOption Include="GpuCs.Shaders.Dxil" Value="false" Trim="true" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(_GpuCsAppleRid)' != 'true' and '$(RuntimeIdentifier)' != '' and '$(GpuCsAllShaders)' != 'true'">
+    <RuntimeHostConfigurationOption Include="GpuCs.Shaders.Msl" Value="false" Trim="true" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(_GpuCsLinuxRid)' != 'true' and '$(RuntimeIdentifier)' != '' and '$(GpuCsAllShaders)' != 'true'">
+    <RuntimeHostConfigurationOption Include="GpuCs.Shaders.Glsl" Value="false" Trim="true" />
+  </ItemGroup>
+
   <!-- gpu-cs's own native build (native/build-linux.sh), in native/out/<rid>.
        Executables get it as libgpucs-native next to them (JIT dev loop and tests), in place of the system
        libraries. NativeAOT with -p:GpuCsStaticNative=true links it into
