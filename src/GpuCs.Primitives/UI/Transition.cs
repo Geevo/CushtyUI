@@ -27,11 +27,14 @@ public enum TransitionKind : byte
     Zoom,
 }
 
-/// <summary>The edge an element comes in from.</summary>
+/// <summary>
+/// The edge an element comes in from: its end (the right, or the left in a language written right to left), its start,
+/// the bottom or the top.
+/// </summary>
 public enum TransitionEdge : byte
 {
-    Right,
-    Left,
+    End,
+    Start,
     Bottom,
     Top,
 }
@@ -43,7 +46,7 @@ public enum TransitionEdge : byte
 /// </summary>
 public readonly record struct Transition(
     TransitionKind Kind,
-    TransitionEdge From = TransitionEdge.Right,
+    TransitionEdge From = TransitionEdge.End,
     float Distance = 0,
     SpringSpec Spring = default,
     bool Inward = true)

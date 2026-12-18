@@ -9,6 +9,9 @@ namespace GpuCs.UI;
 /// </summary>
 internal sealed class OnScreen(Nodes nodes)
 {
+    /// <summary>Whether the element is laid out right to left, its start on the right.</summary>
+    public bool RightToLeft(int node) => node >= 0 && nodes[node].RightToLeft;
+
     /// <summary>What was last presented; with none, nothing is taken to be scrolled or moving.</summary>
     public PresentationSnapshot? Snapshot { get; set; }
 

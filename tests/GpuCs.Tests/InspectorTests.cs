@@ -252,7 +252,7 @@ public class InspectorTests
         await Assert.That(details["Id"]).IsEqualTo("#3");
         await Assert.That(details["Layout.Width"]).IsEqualTo("Fill 2");
         await Assert.That(details["Layout.Height"]).IsEqualTo("10");
-        await Assert.That(details["Layout.Padding"]).IsEqualTo("4 top and bottom, 12 left and right");
+        await Assert.That(details["Layout.Padding"]).IsEqualTo("4 top and bottom, 12 start and end");
         await Assert.That(details["Paint.Fill"]).IsEqualTo("#FF000080");
         await Assert.That(details["Paint.DragOverFill"]).IsEqualTo("#00FF0080");
         await Assert.That(details["Paint.Transform"]).IsEqualTo("scale 1.03");

@@ -102,11 +102,12 @@ means the dialog's element (`click "Refund" button`).
 
 ## What there is
 
-- Layout: `Row Column Box Grid Spacer Split`, `.Scroll()` on a column to scroll it; `Gap Pad PadX PadY PadTop PadBottom PadLeft PadRight Margin Size Width
+- Layout: `Row Column Box Grid Spacer Split`, `.Scroll()` on a column to scroll it; `Gap Pad PadX PadY PadTop PadBottom PadStart PadEnd Margin Size Width
   Height Min/MaxWidth Grow Share Shrink FillWidth Justify AlignItems Wrap WrapItems Direction(Axis.Row|Column)`
   (`.PadX(12).PadY(8)`, `.PadTop(8)` for one side, `.Pad(12).PadTop(16)` for all but one, each changing only its
   sides; `.Margin(new Edges(Top: 16))` for room above one child of a column, on top of its gap); a column stretches
-  its children across but a button keeps its width (`.SelfStretch()` or `.FillWidth()` widens it);
+  its children across but a button keeps its width (`.SelfStretch()` or `.FillWidth()` widens it); Start and End
+  are left and right, turned round in a language written right to left (`.Mirror(false)` keeps one left to right);
   `Grow()` splits spare space after sizing to content. `Share()` splits by weight alone. Both follow the parent's
   main axis, as does `Shrink()`. `FillWidth()` always asks for width.
   breakpoints `Below(w)`, `ByWidth(w, narrow, wide)`; by a container's own width, inside its using,

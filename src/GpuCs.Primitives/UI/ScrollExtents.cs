@@ -40,7 +40,7 @@ internal sealed class ScrollExtents(Nodes nodes, Sender sender, Fields fields, L
         for (int child = node.FirstChild; child >= 0; child = nodes[child].NextSibling)
         {
             Edges margin = nodes[child].Layout.Margin;
-            right = MathF.Max(right, nodes[child].Rect.Right + margin.Right);
+            right = MathF.Max(right, nodes[child].Rect.Right + margin.End);
             bottom = MathF.Max(bottom, nodes[child].Rect.Bottom + margin.Bottom);
         }
 
@@ -49,7 +49,7 @@ internal sealed class ScrollExtents(Nodes nodes, Sender sender, Fields fields, L
         {
             bottom = MathF.Max(bottom, node.Rect.Y + node.Layout.Padding.Top + text.Height);
             // Not wrapped, as wide as its longest line, and the caret after it.
-            right = MathF.Max(right, node.Rect.X + node.Layout.Padding.Left + text.Width + (1 / sender.PixelScale));
+            right = MathF.Max(right, node.Rect.X + node.Layout.Padding.Start + text.Width + (1 / sender.PixelScale));
         }
 
         if (node.Virtual && node.VCount > 0) // every row counts, realised or not
@@ -60,7 +60,7 @@ internal sealed class ScrollExtents(Nodes nodes, Sender sender, Fields fields, L
         // Snapped edge by edge, as the bounds are: content that just fits is exactly as wide as the snapped box, and a
         // box at half a pixel gets no bar from a whole-size rounding that the box's own edges didn't make.
         RectF snapped = sender.Snap(new RectF(node.Rect.X, node.Rect.Y,
-            right + node.Layout.Padding.Right - node.Rect.X, bottom + node.Layout.Padding.Bottom - node.Rect.Y));
+            right + node.Layout.Padding.End - node.Rect.X, bottom + node.Layout.Padding.Bottom - node.Rect.Y));
         // An axis it doesn't scroll has nothing to scroll, however wide the content: no bar is drawn or pressed there,
         // and nothing pages it along (a vertical list's track clicked sideways moved it 180 px). Its extent is 0, not
         // the box's size, which a box still widening to it (its presented size short of it) would overflow.

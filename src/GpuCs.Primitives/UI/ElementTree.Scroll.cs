@@ -195,7 +195,7 @@ public sealed partial class ElementTree<TMsg>
         float right = (layout.Scroll & ScrollMode.Vertical) != 0 ? gutter : 0;
         float bottom = (layout.Scroll & ScrollMode.Horizontal) != 0 ? gutter : 0;
         Edges padding = layout.Padding;
-        layout.Padding = padding with { Right = padding.Right + right, Bottom = padding.Bottom + bottom };
+        layout.Padding = padding with { End = padding.End + right, Bottom = padding.Bottom + bottom };
         return new Vector2(right, bottom);
     }
 }

@@ -80,22 +80,25 @@ internal struct KeyBinding<TMsg> where TMsg : struct
 /// </summary>
 public enum PopupPlacement : byte
 {
-    /// <summary>Under the anchor, its left edge on the anchor's.</summary>
+    /// <summary>Under the anchor, its start (left, or right in Arabic) on the anchor's.</summary>
     Below,
 
-    /// <summary>Over the anchor, its left edge on the anchor's.</summary>
+    /// <summary>Over the anchor, its start on the anchor's.</summary>
     Above,
 
-    /// <summary>To the right of the anchor, its top on the anchor's.</summary>
-    Right,
+    /// <summary>
+    /// Beside the anchor at its end, its top on the anchor's: to the right, or the left in a language written right to
+    /// left. A submenu opens here.
+    /// </summary>
+    End,
 
-    /// <summary>To the left of the anchor, its top on the anchor's.</summary>
-    Left,
+    /// <summary>Beside the anchor at its start, its top on the anchor's: left, or right right to left.</summary>
+    Start,
 
-    /// <summary>Under the anchor, its right edge on the anchor's: a menu for a button at the end of a bar.</summary>
+    /// <summary>Under the anchor, its end on the anchor's: a menu for a button at the end of a bar.</summary>
     BelowEnd,
 
-    /// <summary>Over the anchor, its right edge on the anchor's.</summary>
+    /// <summary>Over the anchor, its end on the anchor's.</summary>
     AboveEnd,
 }
 

@@ -671,7 +671,7 @@ public sealed partial class ElementTree<TMsg>
         if (gutter > 0)
         {
             Edges padding = desc.Layout.Padding;
-            desc.Layout.Padding = padding with { Left = padding.Left + gutter };
+            desc.Layout.Padding = padding with { Start = padding.Start + gutter };
             _render.Fields.Of(ref desc.Field, ref desc.Parts).NumbersTaken = true;
         }
     }

@@ -12,10 +12,10 @@ public static class Icons
     private static VectorPath Stroke(string pathData) =>
         VectorPath.Parse(pathData).WithStroke(2f, LineCap.Round, LineJoin.Round);
 
-    /// <summary>A chevron pointing left: back, previous.</summary>
-    public static readonly VectorPath Back = Stroke("M15 5l-7 7 7 7");
-    /// <summary>A chevron pointing right: forward, next, a row that opens more.</summary>
-    public static readonly VectorPath Forward = Stroke("M9 5l7 7-7 7");
+    /// <summary>A chevron pointing back, previous: left, or right in a window laid out right to left.</summary>
+    public static readonly VectorPath Back = Stroke("M15 5l-7 7 7 7").Directional();
+    /// <summary>A chevron pointing forward, next, a row that opens more: right, or left right to left.</summary>
+    public static readonly VectorPath Forward = Stroke("M9 5l7 7-7 7").Directional();
     /// <summary>A chevron pointing down: expand, a menu below.</summary>
     public static readonly VectorPath ChevronDown = Stroke("M5 9l7 7 7-7");
     /// <summary>A chevron pointing up: collapse.</summary>

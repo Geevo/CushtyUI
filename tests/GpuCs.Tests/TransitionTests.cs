@@ -216,7 +216,7 @@ public class TransitionTests
     public async Task APushKeepsBothPagesWholeAndTheOldOneGoesOnceItIsOut()
     {
         using FontLibrary fonts = Headless.BundledFonts();
-        var pages = new Pages { By = Transition.Push(TransitionEdge.Right) };
+        var pages = new Pages { By = Transition.Push(TransitionEdge.End) };
         using HeadlessHost host = Open(pages, fonts, out SceneApp app);
         Switch(host, app, pages);
         int page = PageId(app, pages);

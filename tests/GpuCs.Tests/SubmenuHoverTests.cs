@@ -25,7 +25,7 @@ public class SubmenuHoverTests
                     {
                         if (Sub == i)
                         {
-                            using (Menu(PopupPlacement.Right).OnDismiss(new SubMsg(0)))
+                            using (Menu(PopupPlacement.End).OnDismiss(new SubMsg(0)))
                             {
                                 MenuItem(Inside, new SubMsg(2)).Id(1);
                             }

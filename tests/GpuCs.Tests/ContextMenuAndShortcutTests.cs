@@ -555,7 +555,7 @@ public class ContextMenuAndShortcutTests
             int id = pending.Pop();
             if (elements.TryInspect(id, out ElementInfo info) && info.Text == text)
             {
-                return info.Bounds.X + info.Layout.Padding.Left;
+                return info.Bounds.X + info.Layout.Padding.Start;
             }
 
             for (int child = elements.InspectFirstChild(id); child >= 0; child = elements.InspectNextSibling(child))

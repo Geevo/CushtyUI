@@ -426,7 +426,7 @@ public class LayoutChecksTests
                     {
                         for (int line = 0; line < Numbers.Length; line++)
                         {
-                            Text(Numbers[line]).Id(line).Height(20).Width(56).PadRight(8)
+                            Text(Numbers[line]).Id(line).Height(20).Width(56).PadEnd(8)
                                 .TextAlign(TextAlign.End);
                         }
                     }

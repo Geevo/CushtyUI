@@ -157,7 +157,7 @@ public sealed partial class GlassPage(GalleryApp app) : GalleryView
                     .Tooltip("Click to dismiss")
                     .Glass(look)
                     .Animate(Colors.Spring)
-                    .Transition(Transition.Slide(TransitionEdge.Right))
+                    .Transition(Transition.Slide(TransitionEdge.End))
                     .HoverFill(Colors.Hover)
                     .OnClick(DismissCommand(id)))
                 {

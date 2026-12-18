@@ -184,7 +184,7 @@ public static partial class UiComponents
             {
                 float left = icons && !look.HasIcon ? MenuIconSize + MenuIconGap : 0;
                 float right = checks && look.KeepsCheckRoom ? MenuCheckWidth + MenuRowGap : 0;
-                row.PadMore(new Edges(Left: left, Right: right));
+                row.PadMore(new Edges(Start: left, End: right));
             }
         }
     }

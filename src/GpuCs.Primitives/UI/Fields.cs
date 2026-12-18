@@ -201,7 +201,7 @@ internal sealed class Fields(Nodes nodes, Sender sender, Marks marks, Scrollers 
     {
         Edges padding = node.Layout.Padding;
         return new Vector2(
-            node.Rect.X + padding.Left - node.SentRect.X - field.ScrollX,
+            node.Rect.X + padding.LeftOnScreen(node.Mirrors) - node.SentRect.X - field.ScrollX,
             node.Rect.Y + padding.Top - node.SentRect.Y + layout.PlaceOffsetY(room.Y));
     }
 
@@ -311,7 +311,8 @@ internal sealed class Fields(Nodes nodes, Sender sender, Marks marks, Scrollers 
             // In the field itself, with its padding round it: not under its line numbers or a bar, and its first line
             // shown is scrolled to the top.
             Edges padding = node.Layout.Padding;
-            area = new RectF(x - padding.Left, y - padding.Top, padding.Horizontal, caret.Z + padding.Vertical);
+            float left = padding.LeftOnScreen(node.Mirrors);
+            area = new RectF(x - left, y - padding.Top, padding.Horizontal, caret.Z + padding.Vertical);
         }
 
         scrollers.Show(index, area);
@@ -419,7 +420,7 @@ internal sealed class Fields(Nodes nodes, Sender sender, Marks marks, Scrollers 
 
         Edges padding = node.Layout.Padding;
         Vector2 room = Room(in node);
-        float localX = x - rect.X - padding.Left + field.ScrollX;
+        float localX = x - rect.X - padding.LeftOnScreen(node.Mirrors) + field.ScrollX;
         float localY = y - rect.Y - padding.Top - layout.PlaceOffsetY(room.Y);
         if (node.Layout.Scroll != ScrollMode.None
             && snapshot != null

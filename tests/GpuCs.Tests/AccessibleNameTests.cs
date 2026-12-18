@@ -185,7 +185,7 @@ public class AccessibleNameTests
                     ui.Text("Alone").Id(1).Bold();
                 }
 
-                using (ui.Column().Id(5).PadRight(30))
+                using (ui.Column().Id(5).PadEnd(30))
                 {
                     ui.Text("Lists and tables").Id(1).Role(Role.Heading);
                     using (ui.Row().Id(2).Pin(Align.End, Align.Center).ShowOnHover())

@@ -331,7 +331,7 @@ public sealed partial class GalleryApp : App
     // The window's own title bar: the Gallery draws its frame (WindowFrame.Custom), so the bar runs across the glow.
     private void RenderTitleBar()
     {
-        using (TitleBar().PadLeft(16))
+        using (TitleBar().PadStart(16))
         {
             WindowButtons(TitleBarSide.Start);
             Text("gpu-cs · Gallery").Grow().Small().TextColor(Colors.Text);

@@ -176,6 +176,11 @@ public sealed partial class ElementTree<TMsg>
             sides = paint.HasHoverBorderSides ? extras.HoverBorderSides : sides;
         }
 
+        if (node.Mirrors)
+        {
+            sides = new Vector4(sides.X, sides.W, sides.Z, sides.Y); // its start side is on the right
+        }
+
         BorderLine line = paint.BorderLine;
         if (index == RingOwner(_focus.Node) && !_focus.IsQuiet && !IsListContainer(index) && !node.NoFocusRing)
         {

@@ -725,7 +725,7 @@ public sealed class Inspector : UiApp<InspectorMsg>
                     {
                         // The pointer over a line shows its copy button at the end.
                         Container<InspectorMsg> line = Row().Id(10 + i).Gap(12).FillWidth()
-                            .PadX(6).PadRight(30)
+                            .PadX(6).PadEnd(30)
                             .Radius(4).HoverFill(theme.Hover);
                         using (line)
                         {

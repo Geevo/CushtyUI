@@ -39,7 +39,7 @@ internal sealed class PopupBounds(Nodes nodes, OnScreen onScreen)
         }
         else if (node.InWindow)
         {
-            bounds = Pinned(ref node, window);
+            bounds = Pinned(ref node, window, nodes[0].RightToLeft);
         }
         else if (node.Follow)
         {
@@ -47,7 +47,9 @@ internal sealed class PopupBounds(Nodes nodes, OnScreen onScreen)
         }
         else
         {
-            bounds = Beside(ref node, window, AnchorOf(ref node));
+            // Right to left, its start is the anchor's right edge, and Beside is to the left.
+            int anchor = node.AnchorNode >= 0 && nodes[node.AnchorNode].Alive ? node.AnchorNode : node.Parent;
+            bounds = Beside(ref node, window, AnchorOf(ref node), nodes[Math.Max(0, anchor)].RightToLeft);
         }
 
         Vector2 shift = onScreen.ShiftIn(node.SentClip);
@@ -66,8 +68,8 @@ internal sealed class PopupBounds(Nodes nodes, OnScreen onScreen)
     }
 
     // In the window's corner its pin names, moved by the pin's offset: Pin(Align.End, Align.Start, 0, 96) is the top
-    // right, under 96 px of title bar and toolbar.
-    private static RectF Pinned(ref Node node, RectF window)
+    // end, the right (the left right to left), under 96 px of title bar and toolbar.
+    private static RectF Pinned(ref Node node, RectF window, bool rightToLeft)
     {
         float margin = node.WindowMargin;
         ref readonly LayoutStyle layout = ref node.Layout;
@@ -75,9 +77,17 @@ internal sealed class PopupBounds(Nodes nodes, OnScreen onScreen)
         float roomY = window.Height - (2 * margin) - MathF.Abs(layout.Offset.Y);
         float width = MathF.Min(node.Measured.X, MathF.Max(0, roomX));
         float height = MathF.Min(node.Measured.Y, MathF.Max(0, roomY));
-        float left = layout.PinX switch
+        Align pinX = layout.PinX;
+        float offsetX = layout.Offset.X;
+        if (rightToLeft)
         {
-            Align.Start => window.X + margin,
+            pinX = pinX switch { Align.Start or Align.Stretch => Align.End, Align.End => Align.Start, _ => pinX };
+            offsetX = -offsetX;
+        }
+
+        float left = pinX switch
+        {
+            Align.Start or Align.Stretch => window.X + margin,
             Align.Center => window.X + ((window.Width - width) / 2),
             _ => window.Right - margin - width,
         };
@@ -87,7 +97,7 @@ internal sealed class PopupBounds(Nodes nodes, OnScreen onScreen)
             Align.Center => window.Y + ((window.Height - height) / 2),
             _ => window.Bottom - margin - height,
         };
-        return new RectF(left + layout.Offset.X, top + layout.Offset.Y, width, height);
+        return new RectF(left + offsetX, top + layout.Offset.Y, width, height);
     }
 
     // What it goes beside, as it is on the screen: its anchor, or the point it opens at.
@@ -119,7 +129,7 @@ internal sealed class PopupBounds(Nodes nodes, OnScreen onScreen)
         return new RectF(snappedX, snappedY, width, height);
     }
 
-    private static RectF Beside(ref Node node, RectF window, RectF anchor)
+    private static RectF Beside(ref Node node, RectF window, RectF anchor, bool rightToLeft)
     {
         float width = node.Measured.X;
         float height = node.Measured.Y;
@@ -137,16 +147,17 @@ internal sealed class PopupBounds(Nodes nodes, OnScreen onScreen)
         }
 
         width = MathF.Min(width, MathF.Max(0, window.Width - (2 * Gap)));
-        bool toTheSide = node.Placement is PopupPlacement.Left or PopupPlacement.Right;
+        bool toTheSide = node.Placement is PopupPlacement.Start or PopupPlacement.End;
         if (!toTheSide)
         {
-            return AboveOrBelow(ref node, window, anchor, width, height);
+            return AboveOrBelow(ref node, window, anchor, width, height, rightToLeft);
         }
 
-        return LeftOrRight(ref node, window, anchor, width, height);
+        return LeftOrRight(ref node, window, anchor, width, height, rightToLeft);
     }
 
-    private static RectF AboveOrBelow(ref Node node, RectF window, RectF anchor, float width, float height)
+    private static RectF AboveOrBelow(
+        ref Node node, RectF window, RectF anchor, float width, float height, bool rightToLeft)
     {
         float gap = node.HasPoint ? 0 : Gap;
         bool prefersBelow = node.Placement is PopupPlacement.Below or PopupPlacement.BelowEnd;
@@ -170,27 +181,29 @@ internal sealed class PopupBounds(Nodes nodes, OnScreen onScreen)
             y = below ? anchor.Bottom + gap : anchor.Y - gap - height;
         }
 
-        // Its start on the anchor's, or its end on the anchor's end; either way kept in the window. A tooltip's left
-        // edge is at the pointer where it rests, as a browser's title and the system's tooltips, so a wide row's isn't
-        // far off at the row's left edge.
-        float start = atEnd ? anchor.Right - width : anchor.X;
+        // Its start on the anchor's, or its end on the anchor's end; either way kept in the window. A tooltip's start
+        // is at the pointer where it rests, as a browser's title and the system's tooltips, so a wide row's isn't far
+        // off at the row's start. Right to left, the start is the right edge.
+        bool alignsRight = atEnd != rightToLeft;
+        float start = alignsRight ? anchor.Right - width : anchor.X;
         if (node.HasPointer)
         {
-            start = node.Pointer.X;
+            start = rightToLeft ? node.Pointer.X - width : node.Pointer.X;
         }
 
         float x = MathF.Max(window.X + Gap, MathF.Min(start, window.Right - Gap - width));
         return new RectF(x, y, width, height);
     }
 
-    private static RectF LeftOrRight(ref Node node, RectF window, RectF anchor, float width, float height)
+    private static RectF LeftOrRight(
+        ref Node node, RectF window, RectF anchor, float width, float height, bool rightToLeft)
     {
         float gap = node.HasPoint ? 0 : Gap;
         height = MathF.Min(height, MathF.Max(0, window.Height - (2 * Gap)));
         float y = MathF.Max(window.Y + Gap, MathF.Min(anchor.Y, window.Bottom - Gap - height));
         float roomRight = window.Right - Gap - (anchor.Right + gap);
         float roomLeft = anchor.X - gap - (window.X + Gap);
-        bool right = node.Placement == PopupPlacement.Right
+        bool right = (node.Placement == PopupPlacement.End) != rightToLeft
             ? width <= roomRight || roomRight >= roomLeft
             : !(width <= roomLeft || roomLeft >= roomRight);
         if (width > roomRight && width > roomLeft)

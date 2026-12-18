@@ -71,7 +71,7 @@ public sealed partial class SettingsPage : GalleryView
     {
         float width = Below(GalleryApp.Wide) ? 196 : 228;
         using (Tabs(TabLook.Sidebar, label: Strings.Sections)
-            .Width(width).FillHeight().Pad(12).BorderRight(1, Colors.Border))
+            .Width(width).FillHeight().Pad(12).BorderEnd(1, Colors.Border))
         {
             Avatar();
             for (int i = 0; i < SectionCount; i++)

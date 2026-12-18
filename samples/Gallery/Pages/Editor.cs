@@ -357,7 +357,7 @@ public sealed partial class EditorPage : GalleryView
         {
             if (exportOpen)
             {
-                using (Menu(PopupPlacement.Right).OnDismiss(CloseSubMenuCommand))
+                using (Menu(PopupPlacement.End).OnDismiss(CloseSubMenuCommand))
                 {
                     MenuItem("Markdown…", ExportCommand(MarkdownFormat));
                     MenuItem("HTML…", ExportCommand(Html));
@@ -404,7 +404,7 @@ public sealed partial class EditorPage : GalleryView
         {
             if (stylesOpen)
             {
-                using (Menu(PopupPlacement.Right).OnDismiss(CloseSubMenuCommand))
+                using (Menu(PopupPlacement.End).OnDismiss(CloseSubMenuCommand))
                 {
                     int style = StyleOf(state);
                     for (int i = 0; i < Styles.Length; i++)
@@ -433,7 +433,7 @@ public sealed partial class EditorPage : GalleryView
         {
             if (zoomOpen)
             {
-                using (Menu(PopupPlacement.Right).OnDismiss(CloseSubMenuCommand))
+                using (Menu(PopupPlacement.End).OnDismiss(CloseSubMenuCommand))
                 {
                     MenuItem("Zoom in", ZoomCommand(1), new KeyChord('=', KeyModifiers.Ctrl))
                         .Disabled(_zoom == Zooms.Length - 1);
@@ -523,7 +523,7 @@ public sealed partial class EditorPage : GalleryView
                 float borderWidth = selected ? 1 : 0;
                 ColorF border = selected ? Colors.Border : ColorF.Transparent;
                 using (Row(id: 10 + doc.Id, label: doc.Name)
-                    .Height(32).MaxWidth(220).PadLeft(12).PadRight(6).Gap(6).ItemsCenter()
+                    .Height(32).MaxWidth(220).PadStart(12).PadEnd(6).Gap(6).ItemsCenter()
                     .Fill(fill).HoverFill(hoverFill).Radius(8).Border(borderWidth, border).Morph(TabMorph + doc.Id)
                     .OnClick(SelectTabCommand(i))
                     .Role(Role.Tab, selected)
@@ -581,7 +581,7 @@ public sealed partial class EditorPage : GalleryView
         DragState drag = _app.Drag;
         using (DragPreview())
         using (Row()
-            .Width(drag.SourceSize.X).Height(drag.SourceSize.Y).PadLeft(12).PadRight(6).Gap(6)
+            .Width(drag.SourceSize.X).Height(drag.SourceSize.Y).PadStart(12).PadEnd(6).Gap(6)
             .ItemsCenter()
             .Fill(Colors.Background).Radius(8).Lifted().Morph(TabMorph + doc.Id))
         {
@@ -705,7 +705,7 @@ public sealed partial class EditorPage : GalleryView
         using (Column().Fill(tint))
         {
             Text("OUTLINE").Decorative()
-                .PadLeft(16).PadRight(12).PadTop(14).PadBottom(8)
+                .PadStart(16).PadEnd(12).PadTop(14).PadBottom(8)
                 .FontSize(Look.Caption - 1).Bold().Muted();
             using (Column(role: Role.Tree, label: "Outline")
                 .FillWidth().Grow().PadX(8).PadBottom(12).Gap(1).ScrollY())
@@ -733,7 +733,7 @@ public sealed partial class EditorPage : GalleryView
                     float textSize = top ? Look.Small + 0.5f : Look.Small;
                     ColorF textColor = top || selected ? Colors.Text : Colors.MutedText;
                     using (Row(id: id + 1)
-                        .FillWidth().PadLeft(indent).PadRight(8).PadY(6).Gap(8).ItemsCenter()
+                        .FillWidth().PadStart(indent).PadEnd(8).PadY(6).Gap(8).ItemsCenter()
                         .Fill(fill).HoverFill(hoverFill).PressedFill(Colors.Pressed).Radius(7)
                         .OnClick(GoToHeadingCommand(id)).Role(Role.TreeItem, selected))
                     {

@@ -94,7 +94,7 @@ public class LanguageTests
             interactive: false);
         string said = output.ToString();
         await Assert.That(code).IsEqualTo(0).Because(said);
-        await Assert.That(said).Contains("lang=en; ships en (English), fr (Français)");
+        await Assert.That(said).Contains("lang=en; ships en (English), ar (العربية), fr (Français)");
         await Assert.That(said).Contains("lang=fr-CA; ships");
         await Assert.That(host.Find("Settings", Role.Text)).IsNotNull();
     }

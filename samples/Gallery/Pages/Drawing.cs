@@ -187,7 +187,7 @@ public sealed partial class DrawingPage(GalleryApp app) : GalleryView
                     EdgeLabel("Along the bottom");
                 }
 
-                using (Edge(5).BorderLeft(4, Colors.Accent))
+                using (Edge(5).BorderStart(4, Colors.Accent))
                 {
                     EdgeLabel("A bar at the start");
                 }

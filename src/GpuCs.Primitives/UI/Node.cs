@@ -52,6 +52,8 @@ internal struct Node
     public Vector2 Measured;        // base size from content / fixed sizes
     public RectF Rect;              // arranged, absolute, logical px
     public bool HasRect;
+    public bool RightToLeft;        // its content runs right to left, as the window's language or its own Flow says
+    public bool Mirrors;            //   and is placed mirrored, its sides swapped (not in a sideways scroller)
     public RectF SentRect;
     public bool HasSentRect;
     public int SentOrder;

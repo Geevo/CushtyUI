@@ -32,7 +32,7 @@ public sealed partial class MenusPage : GalleryView
 
     private static readonly string[] Sides = ["Above", "Below", "Left", "Right"];
     private static readonly PopupPlacement[] SidePlacements =
-        [PopupPlacement.Above, PopupPlacement.Below, PopupPlacement.Left, PopupPlacement.Right];
+        [PopupPlacement.Above, PopupPlacement.Below, PopupPlacement.Start, PopupPlacement.End];
     private static readonly string[] Reminders =
         ["In 20 minutes", "In an hour", "This evening", "Tomorrow morning", "Next week"];
     private static readonly string[] ColourNames = ["No colour", "Violet", "Blue", "Teal", "Green", "Amber", "Rose"];
@@ -233,7 +233,7 @@ public sealed partial class MenusPage : GalleryView
         {
             if (_subOpen == 0)
             {
-                using (Menu(PopupPlacement.Right).OnDismiss(CloseSubMenuCommand))
+                using (Menu(PopupPlacement.End).OnDismiss(CloseSubMenuCommand))
                 {
                     for (int i = 0; i < NoteSizes.Length; i++)
                     {
@@ -247,7 +247,7 @@ public sealed partial class MenusPage : GalleryView
         {
             if (_subOpen == 1)
             {
-                using (Menu(PopupPlacement.Right).OnDismiss(CloseSubMenuCommand))
+                using (Menu(PopupPlacement.End).OnDismiss(CloseSubMenuCommand))
                 {
                     for (int i = 0; i < NoteAligns.Length; i++)
                     {
@@ -264,7 +264,7 @@ public sealed partial class MenusPage : GalleryView
         {
             if (_subOpen == 2)
             {
-                using (Menu(PopupPlacement.Right).OnDismiss(CloseSubMenuCommand))
+                using (Menu(PopupPlacement.End).OnDismiss(CloseSubMenuCommand))
                 {
                     for (int i = 0; i < Papers.Length; i++)
                     {
@@ -415,7 +415,7 @@ public sealed partial class MenusPage : GalleryView
             {
                 if (colourOpen)
                 {
-                    using (Menu(PopupPlacement.Right).OnDismiss(CloseFileSubMenuCommand))
+                    using (Menu(PopupPlacement.End).OnDismiss(CloseFileSubMenuCommand))
                     {
                         for (int colour = 0; colour < ColourNames.Length; colour++)
                         {

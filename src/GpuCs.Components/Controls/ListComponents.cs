@@ -149,7 +149,7 @@ public static partial class UiComponents
         bool selected = index == state.Selected;
         Element<TMsg> item = ui.Box(id: row.Id >= 0 ? row.Id : index)
             .Direction(Axis.Row)
-            .PadRight(8)
+            .PadEnd(8)
             .Gap(4)
             .AlignItems(Align.Center)
             .Radius(MathF.Max(0, theme.Radius - 2))

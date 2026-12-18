@@ -7,6 +7,18 @@ namespace GpuCs.UI;
 public readonly partial struct Element<TMsg> where TMsg : struct
 {
     /// <summary>
+    /// Whether what is in it turns round in a language written right to left, Arabic or Hebrew, as the rest of the
+    /// window does: its start on the right, its first child rightmost. <c>Mirror(false)</c> keeps it left to right in
+    /// every language, for what is laid out as the world is rather than as text is: a media player's controls, a
+    /// map, a clock face, a phone's keypad. Its text still runs the language's way.
+    /// </summary>
+    public Element<TMsg> Mirror(bool mirrors)
+    {
+        Desc.Layout.Flow = mirrors ? Flow.Inherit : Flow.LeftToRight;
+        return this;
+    }
+
+    /// <summary>
     /// The element's width. A fixed width below a control's own minimum (a select's or a field's) lowers it, so the
     /// width asked for is the one drawn; a minWidth given with it still holds.
     /// </summary>
@@ -165,9 +177,9 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     {
         Edges padding = Desc.Layout.Padding;
         Desc.Layout.Padding = new Edges(
-            padding.Left + more.Left,
+            padding.Start + more.Start,
             padding.Top + more.Top,
-            padding.Right + more.Right,
+            padding.End + more.End,
             padding.Bottom + more.Bottom);
         return this;
     }

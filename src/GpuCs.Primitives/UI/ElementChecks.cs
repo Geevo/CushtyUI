@@ -596,7 +596,7 @@ public static class ElementChecks
         private void CheckTextFits(in ElementInfo element)
         {
             Edges pad = element.Layout.Padding;
-            float innerWidth = element.LayoutBounds.Width - pad.Left - pad.Right;
+            float innerWidth = element.LayoutBounds.Width - pad.Start - pad.End;
             float innerHeight = element.LayoutBounds.Height - pad.Top - pad.Bottom;
             bool ellipsis = (element.Flags & ElementFlags.Ellipsis) != 0;
             bool wide = element.TextWidth > innerWidth + 1 && !ellipsis;
@@ -1223,7 +1223,7 @@ public static class ElementChecks
             }
 
             Edges padding = element.Layout.Padding;
-            float least = MathF.Min(MathF.Min(padding.Left, padding.Right), MathF.Min(padding.Top, padding.Bottom));
+            float least = MathF.Min(MathF.Min(padding.Start, padding.End), MathF.Min(padding.Top, padding.Bottom));
             bool padded = least >= 2;
             int text = -1;
             float inset = TextInset(element.Id, element.Bounds, depth: 0, judged, ref text);
@@ -1268,8 +1268,8 @@ public static class ElementChecks
 
             Edges pad = column.Layout.Padding;
             return element.Layout.Direction == Axis.Row && column.Layout.Direction == Axis.Column && !column.Layout.Wrap
-                && MathF.Abs(element.Bounds.X - (column.Bounds.X + pad.Left)) < 1
-                && MathF.Abs(element.Bounds.Right - (column.Bounds.Right - pad.Right)) < 1;
+                && MathF.Abs(element.Bounds.X - (column.Bounds.X + pad.Start)) < 1
+                && MathF.Abs(element.Bounds.Right - (column.Bounds.Right - pad.End)) < 1;
         }
 
         // How close any text drawn inside comes to the box's judged edges (left and right, top): where its glyphs
@@ -1301,23 +1301,23 @@ public static class ElementChecks
                 {
                     Edges padding = kid.Layout.Padding;
                     // Where its glyphs start: a right-aligned line number's are at the end of its box, not its left.
-                    float room = kid.Bounds.Width - padding.Left - padding.Right - kid.TextWidth;
+                    float room = kid.Bounds.Width - padding.Start - padding.End - kid.TextWidth;
                     float shift = kid.TextAlign switch
                     {
                         TextAlign.End => MathF.Max(0, room),
                         TextAlign.Center => MathF.Max(0, room / 2),
                         _ => 0,
                     };
-                    float left = judged.Sides ? kid.Bounds.X + padding.Left + shift - box.X : float.MaxValue;
+                    float left = judged.Sides ? kid.Bounds.X + padding.Start + shift - box.X : float.MaxValue;
                     float top = judged.Top ? kid.Bounds.Y + padding.Top - box.Y : float.MaxValue;
                     float inset = MathF.Min(left, top);
                     // Right-aligned text ends at its box's right. Text ending past it, a long line in a view scrolling
                     // sideways, is cut off or spills, which other checks judge, not text at the edge.
-                    float end = kid.Bounds.Right - padding.Right;
+                    float end = kid.Bounds.Right - padding.End;
                     bool atRight = end >= box.Right - 0.5f && end <= box.Right + 0.5f;
-                    if (judged.Sides && atRight && kid.TextWidth >= kid.Bounds.Width - padding.Left - padding.Right - 1)
+                    if (judged.Sides && atRight && kid.TextWidth >= kid.Bounds.Width - padding.Start - padding.End - 1)
                     {
-                        inset = MathF.Min(inset, box.Right - (kid.Bounds.Right - padding.Right));
+                        inset = MathF.Min(inset, box.Right - (kid.Bounds.Right - padding.End));
                     }
 
                     if (inset < least)

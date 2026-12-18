@@ -73,13 +73,14 @@ the state changes, so none re-runs `Render`.
   What an element is goes in the call: its own content
   (label/text, state, command) and its `id:`, `role:` and `label:`. How it's laid out, looks and acts chains
   after it, layout first, then look, then input: `Row(id: id).Width(200).PadX(12).PadY(8).Fill(Colors.Surface)
-  .OnClick(OpenCommand)`. Padding is `.Pad(12)` on every side, then `.PadX()` (left and right), `.PadY()` (top and
-  bottom), `.PadTop()`, `.PadBottom()`, `.PadLeft()` and `.PadRight()`, each changing only its sides:
+  .OnClick(OpenCommand)`. Padding is `.Pad(12)` on every side, then `.PadX()` (both sides), `.PadY()` (top and
+  bottom), `.PadTop()`, `.PadBottom()`, `.PadStart()` and `.PadEnd()` (left and right, or right and left in a
+  language written right to left), each changing only its sides:
   `.PadX(12).PadY(8)`, `.Pad(12).PadTop(16)`. A column stretches its children across, except a button, which keeps
   its own width at the column's start: `.FillWidth()` or `.SelfStretch()` widens it, and `.NaturalWidth()` keeps
   any other element at its width.
   Zero-cost shorthands keep chains crisp for a fixed value (`.ItemsCenter/Start/End()`,
-  `.SelfStart/Center/End/Stretch()`, `.ScrollY/X/Both()`, `.BorderTop/Bottom/Left/Right(1, Colors.Border)`, `.Muted()`, `.Pill()`,
+  `.SelfStart/Center/End/Stretch()`, `.ScrollY/X/Both()`, `.BorderTop/Bottom/Start/End(1, Colors.Border)`, `.Muted()`, `.Pill()`,
   `.Decorative()`, `Divider()`, `VDivider()`, and the theme's type scale, `.Caption()`, `.Small()`, `.Body()`,
   `.Lead()`, `.Heading()`, `.Title()` and `.Display()`, whose sizes a theme sets as `CaptionSize` to `DisplaySize`);
   a value worked out from state takes the long form
@@ -390,7 +391,7 @@ using (Row().Tooltip("Font used by the editor").OnClick(OpenFontCommand))
 ```
 
 A popup is anchored to the element it is described in. It is placed after layout, below it by default
-(`Popup(PopupPlacement.Left)` and so on for other sides), and kept in the window. `UiApp` adds the
+(`Popup(PopupPlacement.Start)` and so on for other sides), and kept in the window. `UiApp` adds the
 tooltip bubble itself, below its element with its left edge where the pointer rested, as a browser's title, so a
 wide row's isn't far off at the row's left edge; on an element taller than 48 px it goes just below the pointer. A
 picture goes in it with `.TooltipImage(_thumb)`, fitted in a 160 px square (`.TooltipImage(_thumb, 120)` for
@@ -463,7 +464,7 @@ using (MenuBar())                                                     // F10 foc
                 {
                     if (_sub)
                     {
-                        using (Menu(PopupPlacement.Right).OnDismiss(ToggleSubCommand))
+                        using (Menu(PopupPlacement.End).OnDismiss(ToggleSubCommand))
                         {
                             MenuItem("Dark", ToggleDarkCommand);
                         }
@@ -1249,6 +1250,18 @@ the words shown and the names a screen reader says that came from no key, each a
 keys, `sweep` checks each size in both after the usual passes, and says what they found that the others didn't
 (`[800x600 light pseudo]`); `sweep fr ar` checks in the languages named. A release build has neither
 (`-p:GpuCsPseudoLanguages=true` adds them).
+
+In a language written right to left (Arabic, Hebrew, Persian, Urdu, `pseudo-rtl`) the window is laid out turned
+round: a row's first child at its right, text aligned to the right, the sidebar on the right, the scrollbar on the
+left. The sides a page names are its start and end, not left and right: `.PadStart(12)` and `.PadEnd()`,
+`.BorderStart()`, `new Edges(Start: 8, Top: 4, End: 8, Bottom: 4)`, `Justify.Start`, `Pin(Align.End, ...)`,
+`PopupPlacement.End`, `TransitionEdge.Start`; each is the left in English and the right in Arabic, with nothing to
+write twice. Popups open on the side the line runs to, toasts pin to the mirrored corner, Left and Right step a
+slider, a tab strip and a menu bar the way they point on screen, and an icon marked `.Directional()` (`Icons.Back`,
+`Icons.Forward`, an arrow of the app's own) points the other way. What runs left to right in every language stays
+so: a code field (`.LineNumbers()`), a horizontal scroller's content, a colour square; `.Mirror(false)` keeps any
+other element and what's in it left to right, a media player's controls or a chart's axis. `sweep ar` checks a page
+in Arabic, `lang pseudo-rtl` without a translation.
 
 The build checks the files at their lines: GPUCS017 a translated key the source lacks (with the nearest key),
 GPUCS018 a line it can't use (a hole the key doesn't take, a type it can't hold, a translation redeclaring holes, a

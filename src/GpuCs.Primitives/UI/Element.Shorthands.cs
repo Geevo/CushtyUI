@@ -7,7 +7,7 @@ public readonly partial struct Element<TMsg>
     /// <summary>Padding left and right, the top and bottom left as they were: <c>.Pad(8).PadX(16)</c>.</summary>
     public Element<TMsg> PadX(float horizontal)
     {
-        Desc.Layout.Padding = Desc.Layout.Padding with { Left = horizontal, Right = horizontal };
+        Desc.Layout.Padding = Desc.Layout.Padding with { Start = horizontal, End = horizontal };
         return this;
     }
 
@@ -32,17 +32,20 @@ public readonly partial struct Element<TMsg>
         return this;
     }
 
-    /// <summary>Padding on the left, the other sides left as they were.</summary>
-    public Element<TMsg> PadLeft(float left)
+    /// <summary>
+    /// Padding at the start, where a line of text starts (the left, or the right in Arabic), the other sides left as
+    /// they were.
+    /// </summary>
+    public Element<TMsg> PadStart(float start)
     {
-        Desc.Layout.Padding = Desc.Layout.Padding with { Left = left };
+        Desc.Layout.Padding = Desc.Layout.Padding with { Start = start };
         return this;
     }
 
-    /// <summary>Padding on the right, the other sides left as they were.</summary>
-    public Element<TMsg> PadRight(float right)
+    /// <summary>Padding at the end (the right, or the left in Arabic), the other sides left as they were.</summary>
+    public Element<TMsg> PadEnd(float end)
     {
-        Desc.Layout.Padding = Desc.Layout.Padding with { Right = right };
+        Desc.Layout.Padding = Desc.Layout.Padding with { End = end };
         return this;
     }
 
@@ -101,13 +104,13 @@ public readonly partial struct Element<TMsg>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Element<TMsg> BorderBottom(float width, ColorF color) => Border(new Edges(0, 0, 0, width), color);
 
-    /// <summary>Draws a border along the left edge only.</summary>
+    /// <summary>Draws a border along the start edge only: the left, or the right in Arabic.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Element<TMsg> BorderLeft(float width, ColorF color) => Border(new Edges(width, 0, 0, 0), color);
+    public Element<TMsg> BorderStart(float width, ColorF color) => Border(new Edges(width, 0, 0, 0), color);
 
-    /// <summary>Draws a border along the right edge only.</summary>
+    /// <summary>Draws a border along the end edge only: the right, or the left in Arabic.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Element<TMsg> BorderRight(float width, ColorF color) => Border(new Edges(0, 0, width, 0), color);
+    public Element<TMsg> BorderEnd(float width, ColorF color) => Border(new Edges(0, 0, width, 0), color);
 
     /// <summary>Sets the text colour to the current theme's <see cref="Theme.MutedText"/>.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

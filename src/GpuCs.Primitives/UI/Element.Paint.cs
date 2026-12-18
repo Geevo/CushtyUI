@@ -46,10 +46,10 @@ public readonly partial struct Element<TMsg> where TMsg : struct
         return this;
     }
 
-    // The widest side, which the border's width is, and each side's share of it (top, right, bottom, left); all
-    // zero when every side is the same.
+    // The widest side, which the border's width is, and each side's share of it (top, end, bottom, start: right and
+    // left until the element is laid out right to left); all zero when every side is the same.
     private static float Widest(Edges widths) =>
-        MathF.Max(0, MathF.Max(MathF.Max(widths.Left, widths.Top), MathF.Max(widths.Right, widths.Bottom)));
+        MathF.Max(0, MathF.Max(MathF.Max(widths.Start, widths.Top), MathF.Max(widths.End, widths.Bottom)));
 
     private static Vector4 SidesOf(Edges widths)
     {
@@ -61,9 +61,9 @@ public readonly partial struct Element<TMsg> where TMsg : struct
 
         var sides = new Vector4(
             MathF.Max(0, widths.Top) / max,
-            MathF.Max(0, widths.Right) / max,
+            MathF.Max(0, widths.End) / max,
             MathF.Max(0, widths.Bottom) / max,
-            MathF.Max(0, widths.Left) / max);
+            MathF.Max(0, widths.Start) / max);
         return sides == Vector4.One ? default : sides;
     }
 

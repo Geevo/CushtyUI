@@ -345,6 +345,12 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         return element;
     }
 
+    // Which way a text runs that doesn't say: the theme's, right to left where the language shown is written so.
+    private GpuCs.Text.TextDirection TextDirectionNow =>
+        Theme.TextDirection == GpuCs.Text.TextDirection.LeftToRight && AppLanguage.IsRightToLeft
+            ? GpuCs.Text.TextDirection.RightToLeft
+            : Theme.TextDirection;
+
     private Element<TMsg> NewText(int start)
     {
         var element = new Element<TMsg>(this, AddChild());
@@ -353,7 +359,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         desc.TextStart = start;
         desc.TextLength = CharCount - start;
         desc.Text.Size = Theme.FontSize * TextScale;
-        desc.Text.Direction = Theme.TextDirection;
+        desc.Text.Direction = TextDirectionNow;
         desc.Paint.TextColor = Theme.Text;
         return element;
     }
