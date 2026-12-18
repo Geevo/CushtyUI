@@ -66,7 +66,9 @@ the state changes, so none re-runs `Render`.
   children. Builders such as `Row`, `Column`, and `Card` open as they are made and return a `Container`, which the
   `using` closes; `Box`, `Text` and `Button` add a leaf, an `Element`, which goes in no `using`: one round it
   doesn't compile. A container takes every setting an element does and is one where an element is asked for.
-  GPUCS009 catches a container made with no `using` to close it.
+  GPUCS009 catches a container made with no `using` to close it. The `using` is .NET's scope pattern, as in
+  `using (logger.BeginScope(...))`: it closes what was opened, here a container, at its closing brace, and the
+  container is a struct, so a page allocates nothing for it.
   What an element is goes in the call: its own content
   (label/text, state, command) and its `id:`, `role:` and `label:`. How it's laid out, looks and acts chains
   after it, layout first, then look, then input: `Row(id: id).Width(200).PadX(12).PadY(8).Fill(Colors.Surface)
