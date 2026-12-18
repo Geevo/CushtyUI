@@ -95,7 +95,8 @@ kept open (`tail -f cmds.txt | dotnet run --no-build -- --headless > out.log`, 0
 A card titled by bold text first in it (or `.Role(Role.Heading)`) is named by it: `shot c.png "Ingredients" group`. `theme light` or
 `theme dark` picks one; a script types only into what has focus (`click "Email" textfield; type "a@b.c"`, or
 `typeinto "Email" "a@b.c"`); `tree :41` shows what line 41 of your page made; `expect "Order 3" option selected`,
-`expect "Refund order" gone`; `advance 0.5` moves the clock (a toast timing out). A `shot` after a click shows what
+`expect "Refund order" gone`, `expect "Pharmacy" tablecell gone` (a table's row removed);
+`advance 0.5` moves the clock (a toast timing out). A `shot` after a click shows what
 it settles to; a transition as it runs is `click "Reader" tab nosettle; film t.png 0.45`, every frame in one sheet. With a dialog open, a name
 means the dialog's element (`click "Refund" button`).
 
@@ -306,6 +307,9 @@ means the dialog's element (`click "Refund" button`).
   A colour as a soft fill behind text, never `IsDark ? ... : ...`: `Colors.Tint(Colors.Accent)` (a selected row),
   `Colors.Tint(tag, 0.16f)` stronger, `Colors.Tint(Colors.Success)` and `Colors.Tint(Colors.Error)` for a diff's
   lines; `Colors.Well` behind a count, a search box or inline code.
+  A dark switch: `Switch("Dark", Colors.IsDark, ToggleThemeCommand)`, the command setting
+  `Theme = Colors.IsDark ? Theme.Light : Theme.Dark;`; the window follows the OS until it's used. A control's state
+  read from `IsDark` is fine; a colour picked by it isn't.
   An app's own pair of themes, following the OS between them: `Theme = Theme.Follow(myLight, myDark)`. Colours of
   the app's own ride on each: `myLight = Theme.Light with { AppColors = MyColors.Light }`, read in a render as
   `Colors.App<MyColors>().Faint`.

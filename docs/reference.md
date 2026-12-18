@@ -79,7 +79,7 @@ the state changes, so none re-runs `Render`.
   its own width at the column's start: `.FillWidth()` or `.SelfStretch()` widens it, and `.NaturalWidth()` keeps
   any other element at its width.
   Zero-cost shorthands keep chains crisp for a fixed value (`.ItemsCenter/Start/End()`,
-  `.SelfStart/Center/End/Stretch()`, `.ScrollY/X/Both()`, `.BorderTop/Bottom/Left/Right()`, `.Muted()`, `.Pill()`,
+  `.SelfStart/Center/End/Stretch()`, `.ScrollY/X/Both()`, `.BorderTop/Bottom/Left/Right(1, Colors.Border)`, `.Muted()`, `.Pill()`,
   `.Decorative()`, `Divider()`, `VDivider()`, and the theme's type scale, `.Caption()`, `.Small()`, `.Body()`,
   `.Lead()`, `.Heading()`, `.Title()` and `.Display()`, whose sizes a theme sets as `CaptionSize` to `DisplaySize`);
   a value worked out from state takes the long form

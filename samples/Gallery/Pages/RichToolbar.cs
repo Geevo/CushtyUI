@@ -212,7 +212,7 @@ public sealed partial class RichToolbar(GalleryApp app, Func<RichTextState> docu
     [Command]
     private void SaveLink()
     {
-        Document.SetLink(_address.Text.Trim().ToString());
+        Document.SetLink(_address.Value.Trim());
         LinkOpen = false;
     }
 
