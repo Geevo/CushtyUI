@@ -55,15 +55,17 @@ internal static class GlyphLoader
     private const byte OverlapSimple = 0x40;
 
     // A component's flags.
-    private const ushort ArgumentsAreWords = 0x0001;
-    private const ushort ArgumentsAreOffsets = 0x0002;
-    private const ushort HasScale = 0x0008;
-    private const ushort MoreComponents = 0x0020;
-    private const ushort HasXYScale = 0x0040;
-    private const ushort HasTwoByTwo = 0x0080;
-    private const ushort UseMyMetrics = 0x0200;
-    private const ushort OverlapCompound = 0x0400;
-    private const ushort ScaledComponentOffset = 0x0800;
+    internal const ushort ArgumentsAreWords = 0x0001;
+    internal const ushort ArgumentsAreOffsets = 0x0002;
+    internal const ushort RoundToGrid = 0x0004;
+    internal const ushort HasScale = 0x0008;
+    internal const ushort MoreComponents = 0x0020;
+    internal const ushort HasXYScale = 0x0040;
+    internal const ushort HasTwoByTwo = 0x0080;
+    internal const ushort HasInstructions = 0x0100;
+    internal const ushort UseMyMetrics = 0x0200;
+    internal const ushort OverlapCompound = 0x0400;
+    internal const ushort ScaledComponentOffset = 0x0800;
 
     /// <summary>Loads a glyph's outline and metrics into the load's outline, as FreeType's TT_Load_Glyph.</summary>
     public static FontError Load(ref GlyphLoad load, uint glyph)
@@ -535,7 +537,7 @@ internal static class GlyphLoader
         return FontError.None;
     }
 
-    private static long ArgumentsLength(ushort flags)
+    internal static long ArgumentsLength(ushort flags)
     {
         long size = 2;
         if ((flags & ArgumentsAreWords) != 0)
@@ -620,7 +622,7 @@ internal static class GlyphLoader
     }
 
     // One component record: the glyph, its two arguments and its transform in 16.16.
-    private readonly record struct Component(
+    internal readonly record struct Component(
         ushort Flags, ushort Glyph, int Argument1, int Argument2, long XX, long YX, long XY, long YY)
     {
         private const long One = 0x10000;

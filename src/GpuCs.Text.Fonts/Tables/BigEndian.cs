@@ -64,6 +64,9 @@ internal static class SfntTag
     public const uint MetricsVariations = 0x4D564152;
     public const uint Sing = 0x53494E47;
     public const uint Meta = 0x4D455441;
+    public const uint ControlValues = 0x63767420;
+    public const uint FontProgram = 0x6670676D;
+    public const uint ControlValueProgram = 0x70726570;
 
     public const uint Collection = 0x74746366;
     public const uint OpenTypeCff = 0x4F54544F;
