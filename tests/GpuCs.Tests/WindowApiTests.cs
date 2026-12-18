@@ -107,6 +107,26 @@ public class WindowApiTests
     }
 
     [Test]
+    public async Task TheScreenIsAskedForOnlyWhenTheWindowMovedOrWasScaled()
+    {
+        var app = new WatchingApp();
+        using HeadlessHost host = Open(app);
+        host.Settle();
+        int asked = host.WindowControls.ScreenAsked;
+
+        for (int step = 0; step < 20; step++)
+        {
+            host.PointerMove(100 + step, 100);
+        }
+
+        await Assert.That(host.WindowControls.ScreenAsked).IsEqualTo(asked);
+        app.Own.Bounds = new WindowBounds(40, 30, 640, 480);
+        host.Settle();
+        await Assert.That(host.WindowControls.ScreenAsked).IsGreaterThan(asked);
+        await Assert.That(app.Heard.Contains(WindowChanges.Size | WindowChanges.Position)).IsTrue();
+    }
+
+    [Test]
     public async Task AResizeByTheFrameIsToldAsItStartsAndEnds()
     {
         var app = new WatchingApp();

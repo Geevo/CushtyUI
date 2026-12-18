@@ -183,7 +183,22 @@ public sealed class HeadlessWindowControls : IWindowControls
     public List<System.Numerics.Vector2> Menus { get; } = [];
 
     /// <summary>The screen the window is on: a made-up one of the window's scale, at the origin.</summary>
-    public ScreenInfo Screen { get; internal set; } = new("headless", 1, 60, null, null);
+    public ScreenInfo Screen
+    {
+        get
+        {
+            ScreenAsked++;
+            return field;
+        }
+
+        internal set;
+    } = new("headless", 1, 60, null, null);
+
+    /// <summary>
+    /// How often the app asked which screen it's on: a desktop makes its name each time, so the app asks only when the
+    /// window may be on another.
+    /// </summary>
+    internal int ScreenAsked { get; private set; }
 
     public void Minimize()
     {
@@ -1200,7 +1215,8 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
     /// </summary>
     private bool ApplyPending()
     {
-        bool changed = _toClose.Count > 0 || _toOpen.Count > 0;
+        // A request carried out is a change the app hears of in the next round, as a desktop's window tells of it.
+        bool changed = _toClose.Count > 0 || _toOpen.Count > 0 || _toApply.Count > 0;
         for (int i = 0; i < _toApply.Count; i++)
         {
             _toApply[i].ApplyRequests();

@@ -142,6 +142,7 @@ public sealed class AppWindow
 
     // What the app last heard of the window: a change is told to OnWindowChanged and renders the views again.
     private WindowLook _heard;
+    private string _screenName = "";
 
     internal AppWindow(AppBase app, WindowOptions options, AppWindow? parent, IWindowSystem? system)
     {
@@ -387,8 +388,17 @@ public sealed class AppWindow
     /// <summary>What changed since the app last heard (nothing the first time: that is how it opened).</summary>
     internal WindowChanges Changes()
     {
+        WindowBounds bounds = Bounds;
+        float scale = Scale;
+        if (!_heard.Known || bounds != _heard.Bounds || scale != _heard.Scale)
+        {
+            // Its screen's name is a string made by the system: asked for only when the window moved or was scaled,
+            // as it must have to be on another screen, so an event that changes neither allocates nothing.
+            _screenName = Screen.Name ?? "";
+        }
+
         var look = new WindowLook(
-            State, Bounds, IsActive, Screen.Name ?? "", Scale, TopMost, Capabilities, IsResizing, Known: true);
+            State, bounds, IsActive, _screenName, scale, TopMost, Capabilities, IsResizing, Known: true);
         WindowLook heard = _heard;
         _heard = look;
         if (!heard.Known)
