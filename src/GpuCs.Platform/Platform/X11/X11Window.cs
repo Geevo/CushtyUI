@@ -77,8 +77,9 @@ public sealed unsafe class X11Window : IPlatformWindow
         bool shadowOff = Environment.GetEnvironmentVariable("GPUCS_NO_SHADOW") == "1";
         _ownShadow = HasShadowMargin(frame, shadowOff, X11Connection.ArgbVisual != 0, X11Connection.Compositing);
         _margin = _ownShadow && !maximized ? Style.Margin : 0;
-        _width = Physical(Math.Max(1, placement.Width) + (2 * _margin));
-        _height = Physical(Math.Max(1, placement.Height) + (2 * _margin));
+        // The content and the margin rounded apart, so the content is the size asked for.
+        _width = Physical(Math.Max(1, placement.Width)) + (2 * Inset);
+        _height = Physical(Math.Max(1, placement.Height)) + (2 * Inset);
         if (placement.X is int x && placement.Y is int y)
         {
             (_x, _y, _positionKnown, _positionGiven) = (Physical(x), Physical(y), true, true);
