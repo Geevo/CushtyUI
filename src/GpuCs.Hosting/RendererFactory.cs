@@ -22,10 +22,13 @@ internal static class RendererFactory
     // out of an executable published with them.
     private static RendererBackend SdlStandIn => OwnWindows ? RendererBackend.Vulkan : RendererBackend.SdlGpu;
 
-    // What draws where the default can't start: in gpu-cs's own Linux windows OpenGL ES, which a virtual machine, an
-    // older GPU or a remote session has where Vulkan isn't.
+    // What draws where the default can't start: on Linux OpenGL ES, which a virtual machine, an older GPU or a remote
+    // session has where Vulkan isn't, in gpu-cs's own windows and headless unless SDL's were asked for.
     private static RendererBackend Fallback =>
-        OperatingSystem.IsLinux() && OwnWindows ? RendererBackend.Gles : SdlStandIn;
+        OperatingSystem.IsLinux() && (OwnWindows || OwnAskedOnLinux) ? RendererBackend.Gles : SdlStandIn;
+
+    private static bool OwnAskedOnLinux =>
+        DesktopPlatform.OwnOnLinux(Environment.GetEnvironmentVariable("GPUCS_PLATFORM")) != (false, false);
 
     private static bool OwnWindows =>
         DesktopPlatform.UsesWin32 || DesktopPlatform.UsesWayland || DesktopPlatform.UsesX11;

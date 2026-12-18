@@ -7,7 +7,8 @@ namespace GpuCs.Tests;
 // and Linux's by default, so a Linux test of SDL_GPU asks for SDL's windows).
 // The Gallery runs in a process of its own, as the choice is kept for the life of one. GPUCS_TEST_D3D11_FAILS has
 // D3D11 fail making its device, or once its swapchain is on the window, which SDL_GPU can't draw to until that is let
-// go of; GPUCS_TEST_VULKAN_FAILS=device has Vulkan fail making its device.
+// go of; GPUCS_TEST_VULKAN_FAILS=device has Vulkan fail making its device, and GPUCS_TEST_GLES_FAILS=device OpenGL ES
+// its context. On Linux OpenGL ES stands in for Vulkan, in gpu-cs's own windows and headless.
 [NotInParallel("windows")]
 public class DefaultRendererTests
 {
@@ -20,7 +21,7 @@ public class DefaultRendererTests
 
     private static async Task<(int ExitCode, string Printed)> RunGallery(
         string renderer, string fails, bool headless, string failsVariable = "GPUCS_TEST_D3D11_FAILS",
-        string? platform = null, bool noDisplay = false)
+        string? platform = null, bool noDisplay = false, bool glesFails = false)
     {
         if (GalleryExe() is not { } gallery)
         {
@@ -44,6 +45,11 @@ public class DefaultRendererTests
 
         start.Environment["GPUCS_RENDERER"] = renderer;
         start.Environment[failsVariable] = fails;
+        if (glesFails)
+        {
+            start.Environment["GPUCS_TEST_GLES_FAILS"] = "device";
+        }
+
         if (platform != null)
         {
             start.Environment["GPUCS_PLATFORM"] = platform;
@@ -163,10 +169,39 @@ public class DefaultRendererTests
         await Assert.That(printed).Contains("via SDL_GPU/");
     }
 
-    // Nothing else draws into gpu-cs's own Wayland window: where Vulkan can't start the app says so, and what to
-    // install, and exits, rather than crash.
     [Test]
-    public async Task WhereVulkanCannotStartInGpuCsWaylandWindowTheAppSaysWhatToInstall()
+    [Arguments(true), Arguments(false)]
+    public async Task WhereVulkanCannotStartOnLinuxOpenGlEsDraws(bool headless)
+    {
+        LinuxOnly();
+        if (!headless && Environment.GetEnvironmentVariable("WAYLAND_DISPLAY") is null or "")
+        {
+            Skip.Test("no Wayland compositor (WAYLAND_DISPLAY)");
+        }
+
+        (int exitCode, string printed) = await RunGallery(
+            renderer: "", fails: "device", headless, failsVariable: "GPUCS_TEST_VULKAN_FAILS",
+            platform: headless ? null : "wayland");
+        await Assert.That(exitCode).IsEqualTo(0).Because(printed);
+        await Assert.That(printed)
+            .Contains("Vulkan can't start (GPUCS_TEST_VULKAN_FAILS=device); drawing with OpenGL ES");
+        await Assert.That(printed).Contains("via gpu-cs/opengles");
+    }
+
+    [Test]
+    public async Task OpenGlEsAskedForByNameDrawsOnLinux()
+    {
+        LinuxOnly();
+        (int exitCode, string printed) = await RunGallery(renderer: "gles", fails: "", headless: true);
+        await Assert.That(exitCode).IsEqualTo(0).Because(printed);
+        await Assert.That(printed).Contains("via gpu-cs/opengles");
+        await Assert.That(printed).DoesNotContain("can't start");
+    }
+
+    // Nothing else draws into gpu-cs's own Wayland window: where neither Vulkan nor OpenGL ES can start the app says
+    // so, and what to install, and exits, rather than crash.
+    [Test]
+    public async Task WhereNoRendererCanStartInGpuCsWaylandWindowTheAppSaysWhatToInstall()
     {
         LinuxOnly();
         if (Environment.GetEnvironmentVariable("WAYLAND_DISPLAY") is null or "")
@@ -176,10 +211,10 @@ public class DefaultRendererTests
 
         (int exitCode, string printed) = await RunGallery(
             renderer: "", fails: "device", headless: false, failsVariable: "GPUCS_TEST_VULKAN_FAILS",
-            platform: "wayland");
+            platform: "wayland", glesFails: true);
         await Assert.That(exitCode).IsEqualTo(1).Because(printed);
         await Assert.That(printed)
-            .Contains("couldn't start Vulkan to draw its window (GPUCS_TEST_VULKAN_FAILS=device)");
+            .Contains("couldn't start Vulkan or OpenGL ES to draw its window (GPUCS_TEST_GLES_FAILS=device)");
         await Assert.That(printed).Contains("mesa-vulkan-drivers");
         await Assert.That(printed).DoesNotContain("Unhandled exception");
     }
@@ -210,5 +245,9 @@ public class DefaultRendererTests
         await Assert.That(waylandOnly).DoesNotContain("GPUCS_PLATFORM");
         string windows = GpuCs.Hosting.RendererFactory.CannotDraw("no device", linux: false, sdlLinked: false);
         await Assert.That(windows).Contains("graphics driver");
+        string both = GpuCs.Hosting.RendererFactory.CannotDraw(
+            "no context", linux: true, sdlLinked: false, glesTried: true);
+        await Assert.That(both)
+            .StartsWith("gpu-cs couldn't start Vulkan or OpenGL ES to draw its window (no context).");
     }
 }

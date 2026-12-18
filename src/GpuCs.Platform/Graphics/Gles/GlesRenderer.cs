@@ -44,6 +44,10 @@ public sealed unsafe partial class GlesRenderer : IRenderer
     private bool _inFrame;
     private GlesTexture? _targetTexture; // offscreen
     private GlesTexture? _sceneTexture;  // windowed with glass, which reads what is under it
+
+    // Off screen, drawing into a pbuffer as into a window (GPUCS_TEST_GLES_TARGET=window): its rows bottom up, read
+    // back turned over, so that the tests see what a window shows.
+    private readonly bool _likeAWindow;
     private uint _sceneWidth, _sceneHeight;
 
     // Offscreen frames the GPU hasn't finished, so a fast loop can't queue without end.
@@ -108,6 +112,7 @@ public sealed unsafe partial class GlesRenderer : IRenderer
     private GlesRenderer(int pixelWidth, int pixelHeight)
     {
         IsOffscreen = true;
+        _likeAWindow = Environment.GetEnvironmentVariable("GPUCS_TEST_GLES_TARGET") == "window";
         Start(pixelWidth, pixelHeight);
     }
 
@@ -236,7 +241,7 @@ public sealed unsafe partial class GlesRenderer : IRenderer
             return false;
         }
 
-        if (IsOffscreen)
+        if (IsOffscreen && !_likeAWindow)
         {
             _plan.PrepareBlurs(_width, _height, _backdropWidth, _backdropHeight);
             return false;
@@ -287,15 +292,15 @@ public sealed unsafe partial class GlesRenderer : IRenderer
             }
         }
 
+        if (useSceneTarget)
+        {
+            CopySceneToWindow();
+        }
+
         if (IsOffscreen)
         {
             QueueOffscreenFrame();
             return;
-        }
-
-        if (useSceneTarget)
-        {
-            CopySceneToWindow();
         }
 
         beforePresent?.Invoke();

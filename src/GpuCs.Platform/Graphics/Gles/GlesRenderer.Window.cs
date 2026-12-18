@@ -34,6 +34,10 @@ public sealed unsafe partial class GlesRenderer
             CreateSurface();
             CanBeTransparent = alphaBits > 0;
         }
+        else if (_likeAWindow)
+        {
+            MakePbuffer(1, 1);
+        }
 
         if (Egl.MakeCurrent(_display, _surface, _surface, _context) == 0)
         {
@@ -50,8 +54,8 @@ public sealed unsafe partial class GlesRenderer
     // An 8-bit RGBA config OpenGL ES 3 draws with; for an X11 window, the one in the window's visual.
     private nint PickConfig(out int alphaBits)
     {
-        int surfaceType = IsOffscreen ? 0 : Egl.WindowBit;
-        int alpha = _native.Kind == NativeSurfaceKind.Wayland ? 8 : 0;
+        int surfaceType = IsOffscreen ? (_likeAWindow ? Egl.PbufferBit : 0) : Egl.WindowBit;
+        int alpha = _native.Kind == NativeSurfaceKind.Wayland || _likeAWindow ? 8 : 0;
         int* wanted = stackalloc int[]
         {
             Egl.RenderableType, Egl.OpenGlEs3Bit,
@@ -66,24 +70,52 @@ public sealed unsafe partial class GlesRenderer
             throw new InvalidOperationException("EGL has no config OpenGL ES 3 draws with.");
         }
 
-        int chosen = 0;
-        if (_native.Kind == NativeSurfaceKind.Xcb && !IsOffscreen)
+        // EGL lists deeper configs first (10-bit, say): the first of exactly 8 bits a channel is taken, and for an X11
+        // window the one in its visual.
+        uint visual = _native.Kind == NativeSurfaceKind.Xcb && !IsOffscreen
+            ? XcbVisual.Of(_native.Display, (uint)_native.Window)
+            : 0;
+        int chosen = -1;
+        for (int i = 0; i < count; i++)
         {
-            uint visual = XcbVisual.Of(_native.Display, (uint)_native.Window);
-            for (int i = 0; i < count; i++)
+            if (!HasEightBitChannels(configs[i], alpha))
             {
-                int id;
-                if (Egl.GetConfigAttrib(_display, configs[i], Egl.NativeVisualId, &id) != 0 && (uint)id == visual)
-                {
-                    chosen = i;
-                    break;
-                }
+                continue;
             }
+
+            int id;
+            bool inVisual = visual == 0
+                || (Egl.GetConfigAttrib(_display, configs[i], Egl.NativeVisualId, &id) != 0 && (uint)id == visual);
+            if (inVisual)
+            {
+                chosen = i;
+                break;
+            }
+
+            if (chosen < 0)
+            {
+                chosen = i;
+            }
+        }
+
+        if (chosen < 0)
+        {
+            throw new InvalidOperationException("EGL has no 8-bit config OpenGL ES 3 draws with.");
         }
 
         int bits;
         alphaBits = Egl.GetConfigAttrib(_display, configs[chosen], Egl.AlphaSize, &bits) != 0 ? bits : 0;
         return configs[chosen];
+    }
+
+    private bool HasEightBitChannels(nint config, int alpha)
+    {
+        int red, green, blue, alphaBits;
+        bool read = Egl.GetConfigAttrib(_display, config, Egl.RedSize, &red) != 0
+            & Egl.GetConfigAttrib(_display, config, Egl.GreenSize, &green) != 0
+            & Egl.GetConfigAttrib(_display, config, Egl.BlueSize, &blue) != 0
+            & Egl.GetConfigAttrib(_display, config, Egl.AlphaSize, &alphaBits) != 0;
+        return read && red == 8 && green == 8 && blue == 8 && (alpha == 0 ? alphaBits is 0 or 8 : alphaBits == 8);
     }
 
     private void CreateSurface()
@@ -116,6 +148,27 @@ public sealed unsafe partial class GlesRenderer
         if (_surface == 0)
         {
             throw Egl.Failed("eglCreatePlatformWindowSurface");
+        }
+    }
+
+    private void MakePbuffer(int width, int height)
+    {
+        if (_surface != 0)
+        {
+            _ = Egl.MakeCurrent(_display, 0, 0, _context);
+            _ = Egl.DestroySurface(_display, _surface);
+        }
+
+        int* size = stackalloc int[] { Egl.Width, width, Egl.Height, height, Egl.None };
+        _surface = Egl.CreatePbufferSurface(_display, _config, size);
+        if (_surface == 0)
+        {
+            throw Egl.Failed("eglCreatePbufferSurface");
+        }
+
+        if (Egl.MakeCurrent(_display, _surface, _surface, _context) == 0)
+        {
+            throw Egl.Failed("eglMakeCurrent");
         }
     }
 
@@ -198,6 +251,12 @@ public sealed unsafe partial class GlesRenderer
         _height = _wantHeight;
         if (_width == 0 || _height == 0)
         {
+            return;
+        }
+
+        if (_likeAWindow)
+        {
+            MakePbuffer((int)_width, (int)_height);
             return;
         }
 
@@ -305,7 +364,7 @@ public sealed unsafe partial class GlesRenderer
             throw new InvalidOperationException("ReadPixels needs an offscreen renderer.");
         }
 
-        if (_targetTexture is null or { Name: 0 })
+        if (!_likeAWindow && _targetTexture is null or { Name: 0 })
         {
             throw new InvalidOperationException("Nothing has been rendered.");
         }
@@ -317,14 +376,32 @@ public sealed unsafe partial class GlesRenderer
         }
 
         MakeCurrent();
-        Gl.BindFramebuffer(Gl.ReadFramebuffer, _targetTexture.Framebuffers[0]);
+        Gl.BindFramebuffer(Gl.ReadFramebuffer, _likeAWindow ? 0 : _targetTexture!.Framebuffers[0]);
         Gl.PixelStorei(Gl.PackAlignment, 4);
         fixed (byte* pixels = rgba)
         {
-            // The texture's rows run top down, so they come back in the order a picture's do.
+            // The texture's rows run top down, so they come back in the order a picture's do; a window's bottom up.
             Gl.ReadPixels(0, 0, (int)_width, (int)_height, Gl.Rgba, Gl.UnsignedByte, pixels);
         }
 
         Gl.BindFramebuffer(Gl.ReadFramebuffer, 0);
+        if (_likeAWindow)
+        {
+            TurnOver(rgba[..(rowBytes * (int)_height)], rowBytes);
+        }
+    }
+
+    private static void TurnOver(Span<byte> rows, int rowBytes)
+    {
+        int count = rows.Length / rowBytes;
+        for (int top = 0, bottom = count - 1; top < bottom; top++, bottom--)
+        {
+            Span<byte> upper = rows.Slice(top * rowBytes, rowBytes);
+            Span<byte> lower = rows.Slice(bottom * rowBytes, rowBytes);
+            for (int i = 0; i < rowBytes; i++)
+            {
+                (upper[i], lower[i]) = (lower[i], upper[i]);
+            }
+        }
     }
 }

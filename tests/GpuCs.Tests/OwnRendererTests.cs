@@ -9,17 +9,20 @@ using VulkanGpu = GpuCs.Graphics.Vulkan.Gpu;
 
 namespace GpuCs.Tests;
 
-// gpu-cs's own renderers, D3D11's and Vulkan's, draw what the SDL_GPU one draws, and go on drawing it after their
-// device is replaced.
+// gpu-cs's own renderers, D3D11's, Vulkan's and OpenGL ES's, draw what the SDL_GPU one draws, and go on drawing it
+// after their device is replaced.
 public class OwnRendererTests
 {
     private const int Size = 220;
 
     private static void SkipWithout(RendererBackend backend)
     {
-        bool isHere = backend == RendererBackend.D3D11
-            ? OperatingSystem.IsWindows()
-            : OperatingSystem.IsWindows() || OperatingSystem.IsLinux();
+        bool isHere = backend switch
+        {
+            RendererBackend.D3D11 => OperatingSystem.IsWindows(),
+            RendererBackend.Gles => OperatingSystem.IsLinux(),
+            _ => OperatingSystem.IsWindows() || OperatingSystem.IsLinux(),
+        };
         if (!isHere)
         {
             Skip.Test($"{backend} isn't on this system");
@@ -68,9 +71,18 @@ public class OwnRendererTests
         return largest;
     }
 
+    private static string Named(RendererBackend backend) => backend switch
+    {
+        RendererBackend.D3D11 => "gpu-cs/direct3d11",
+        RendererBackend.Gles => "gpu-cs/opengles",
+        _ => "gpu-cs/vulkan",
+    };
+
     [Test]
+    [NotInParallel("gles")]
     [Arguments(RendererBackend.D3D11)]
     [Arguments(RendererBackend.Vulkan)]
+    [Arguments(RendererBackend.Gles)]
     public async Task ItDrawsWhatTheSdlRendererDraws(RendererBackend backend)
     {
         SkipWithout(backend);
@@ -78,16 +90,39 @@ public class OwnRendererTests
         using HeadlessHost sdl = Open(Scene(), fonts, RendererBackend.SdlGpu);
         using HeadlessHost own = Open(Scene(), fonts, backend);
 
-        await Assert.That(own.RendererDescription)
-            .Contains(backend == RendererBackend.D3D11 ? "gpu-cs/direct3d11" : "gpu-cs/vulkan");
+        await Assert.That(own.RendererDescription).Contains(Named(backend));
         await Assert.That(own.LastBackdropSegments).IsEqualTo(1);
         await Assert.That(own.LastLayers).IsEqualTo(1);
         await Assert.That(LargestDifference(sdl.Capture(), own.Capture())).IsLessThanOrEqualTo(2);
     }
 
+    // OpenGL ES draws into a window as GL does, rows bottom up, turned over by the shaders and by the copy of a frame
+    // with glass into it; off screen it draws a pbuffer as it would a window (GPUCS_TEST_GLES_TARGET=window).
     [Test]
+    [NotInParallel("gles")]
+    public async Task OpenGlEsDrawsTheSameIntoAWindowAsIntoATexture()
+    {
+        SkipWithout(RendererBackend.Gles);
+        using FontLibrary fonts = Headless.BundledFonts();
+        using HeadlessHost texture = Open(Scene(), fonts, RendererBackend.Gles);
+        Environment.SetEnvironmentVariable("GPUCS_TEST_GLES_TARGET", "window");
+        try
+        {
+            using HeadlessHost window = Open(Scene(), fonts, RendererBackend.Gles);
+            await Assert.That(window.LastBackdropSegments).IsEqualTo(1);
+            await Assert.That(LargestDifference(texture.Capture(), window.Capture())).IsEqualTo(0);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("GPUCS_TEST_GLES_TARGET", null);
+        }
+    }
+
+    [Test]
+    [NotInParallel("gles")]
     [Arguments(RendererBackend.D3D11)]
     [Arguments(RendererBackend.Vulkan)]
+    [Arguments(RendererBackend.Gles)]
     public async Task ItDrawsTheSameAfterItsDeviceIsReplacedInSoftwareAndOnTheGpu(RendererBackend backend)
     {
         SkipWithout(backend);

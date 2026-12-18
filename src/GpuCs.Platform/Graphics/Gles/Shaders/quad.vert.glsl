@@ -10,21 +10,16 @@ precision highp sampler2DArray;
 // down, so a texel's row is its y as D3D's and Vulkan's are. y is the target's height.
 uniform vec2 gles_window;
 
-vec4 window_position(vec4 position) {
-    return vec4(position.x, gles_window.x > 0.5 ? position.y : -position.y, position.zw);
-}
-
-vec4 frag_position() {
-    float y = gles_window.x > 0.5 ? gles_window.y - gl_FragCoord.y : gl_FragCoord.y;
-    return vec4(gl_FragCoord.x, y, gl_FragCoord.zw);
-}
-
 ivec2 data_texel(uint index) {
     return ivec2(int(index % 1024u), int(index / 1024u));
 }
 
 float hlsl_fmod(float a, float b) {
     return a - b * trunc(a / b);
+}
+
+vec4 window_position(vec4 position) {
+    return vec4(position.x, gles_window.x > 0.5 ? position.y : -position.y, position.zw);
 }
 
 // One instanced "uber quad": analytic rounded-rect SDF with per-corner radii, border and clip.

@@ -247,15 +247,6 @@ precision highp sampler2DArray;
 // down, so a texel's row is its y as D3D's and Vulkan's are. y is the target's height.
 uniform vec2 gles_window;
 
-vec4 window_position(vec4 position) {{
-    return vec4(position.x, gles_window.x > 0.5 ? position.y : -position.y, position.zw);
-}}
-
-vec4 frag_position() {{
-    float y = gles_window.x > 0.5 ? gles_window.y - gl_FragCoord.y : gl_FragCoord.y;
-    return vec4(gl_FragCoord.x, y, gl_FragCoord.zw);
-}}
-
 ivec2 data_texel(uint index) {{
     return ivec2(int(index % {width}u), int(index / {width}u));
 }}
@@ -263,6 +254,19 @@ ivec2 data_texel(uint index) {{
 float hlsl_fmod(float a, float b) {{
     return a - b * trunc(a / b);
 }}
+"""
+
+VERTEX_PRELUDE = """
+vec4 window_position(vec4 position) {
+    return vec4(position.x, gles_window.x > 0.5 ? position.y : -position.y, position.zw);
+}
+"""
+
+FRAGMENT_PRELUDE = """
+vec4 frag_position() {
+    float y = gles_window.x > 0.5 ? gles_window.y - gl_FragCoord.y : gl_FragCoord.y;
+    return vec4(gl_FragCoord.x, y, gl_FragCoord.zw);
+}
 """
 
 
@@ -303,6 +307,7 @@ def translate(name, stage):
 
     text = re.sub(r"\n{3,}", "\n\n", text).strip() + "\n"
     prelude = PRELUDE.format(source=f"{name}.hlsl", digest=source_hash(raw), width=DATA_WIDTH)
+    prelude += VERTEX_PRELUDE if stage == "vert" else FRAGMENT_PRELUDE
     return prelude + "\n" + text
 
 

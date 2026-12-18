@@ -197,7 +197,7 @@ internal static unsafe class Egl
     public const int None = 0x3038, Success = 0x3000, ContextLost = 0x300E;
     public const int RedSize = 0x3024, GreenSize = 0x3023, BlueSize = 0x3022, AlphaSize = 0x3021;
     public const int RenderableType = 0x3040, OpenGlEs3Bit = 0x40, SurfaceType = 0x3033, WindowBit = 4;
-    public const int NativeVisualId = 0x302E, ConfigCaveat = 0x3027;
+    public const int NativeVisualId = 0x302E, PbufferBit = 1, Width = 0x3057, Height = 0x3056;
     public const uint OpenGlEsApi = 0x30A0;
     public const int ContextMajorVersion = 0x3098, ContextMinorVersion = 0x30FB;
     public const int PlatformWayland = 0x31D8, PlatformXcb = 0x31DC, PlatformXcbScreen = 0x31DE;
@@ -215,6 +215,7 @@ internal static unsafe class Egl
     public static delegate* unmanaged<nint, nint, uint> DestroyContext;
     public static delegate* unmanaged<nint, nint, void*, int*, nint> CreatePlatformWindowSurface;
     public static delegate* unmanaged<nint, nint, uint> DestroySurface;
+    public static delegate* unmanaged<nint, nint, int*, nint> CreatePbufferSurface;
     public static delegate* unmanaged<nint, nint, nint, nint, uint> MakeCurrent;
     public static delegate* unmanaged<nint> GetCurrentContext;
     public static delegate* unmanaged<nint, nint, uint> SwapBuffers;
@@ -256,6 +257,7 @@ internal static unsafe class Egl
         CreateContext = (delegate* unmanaged<nint, nint, nint, int*, nint>)Export(library, "eglCreateContext");
         DestroyContext = (delegate* unmanaged<nint, nint, uint>)Export(library, "eglDestroyContext");
         DestroySurface = (delegate* unmanaged<nint, nint, uint>)Export(library, "eglDestroySurface");
+        CreatePbufferSurface = (delegate* unmanaged<nint, nint, int*, nint>)Export(library, "eglCreatePbufferSurface");
         MakeCurrent = (delegate* unmanaged<nint, nint, nint, nint, uint>)Export(library, "eglMakeCurrent");
         GetCurrentContext = (delegate* unmanaged<nint>)Export(library, "eglGetCurrentContext");
         SwapBuffers = (delegate* unmanaged<nint, nint, uint>)Export(library, "eglSwapBuffers");
