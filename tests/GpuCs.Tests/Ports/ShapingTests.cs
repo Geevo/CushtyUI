@@ -395,13 +395,49 @@ public partial class ShapingTests
         }
 
         var differences = new Differences("HarfBuzz's test cases, the port against HarfBuzz", shown: 40);
-        var buffer = new ShapingBuffer();
-        int skipped = 0;
+
         // HarfBust's GSUB has offsets that overlap others and lead past the table: HarfBuzz's sanitizer zeroes them
         // in place, which changes the overlapping ones too; the port reads what is past the table as 0 and leaves
         // the rest.
         string[] files = [.. Directory.GetFiles(Path.Combine(folder, "tests"), "*.tests")
             .Where(file => Path.GetFileName(file) != "harfbust.tests")];
+        int skipped = CompareFiles(differences, Path.Combine(folder, "tests"), files);
+        Console.WriteLine($"HarfBuzz's tests: {differences.Compared} compared, {skipped} left out");
+        differences.AssertNone();
+        await Assert.That(differences.Compared).IsGreaterThan(100);
+    }
+
+    /// <summary>
+    /// The text-rendering tests of AAT's tables (test/shape/data/text-rendering-tests: MORX, KERX and TRAK) on
+    /// their fonts, the port against HarfBuzz.
+    /// </summary>
+    [Test]
+    public async Task AatTextRenderingTestsShapeAsHarfBuzzDoes()
+    {
+        Oracle.Require();
+        string? inHouse = InHouseFolder();
+        if (inHouse is null)
+        {
+            Console.WriteLine("HarfBuzz's source is not beside native/out; its test cases are skipped.");
+            return;
+        }
+
+        string folder = Path.Combine(Path.GetDirectoryName(inHouse)!, "text-rendering-tests", "tests");
+        var differences = new Differences("AAT's text-rendering tests, the port against HarfBuzz", shown: 40);
+        string[] prefixes = ["MORX", "KERX", "TRAK"];
+        string[] files = [.. Directory.GetFiles(folder, "*.tests").Where(file =>
+            prefixes.Any(prefix => Path.GetFileName(file).StartsWith(prefix, StringComparison.Ordinal)))];
+        int skipped = CompareFiles(differences, folder, files);
+        Console.WriteLine($"AAT's text-rendering tests: {differences.Compared} compared, {skipped} left out");
+        differences.AssertNone();
+        await Assert.That(differences.Compared).IsGreaterThan(100);
+    }
+
+    // Each test case of the files shaped both ways; gives how many were left out.
+    private static int CompareFiles(Differences differences, string folder, string[] files)
+    {
+        var buffer = new ShapingBuffer();
+        int skipped = 0;
         Array.Sort(files, StringComparer.Ordinal);
         foreach (string file in files)
         {
@@ -409,7 +445,7 @@ public partial class ShapingTests
             for (int line = 0; line < lines.Length; line++)
             {
                 string input = $"{Path.GetFileName(file)}:{line + 1}";
-                TestCase? test = TestCase.Parse(lines[line], Path.Combine(folder, "tests"));
+                TestCase? test = TestCase.Parse(lines[line], folder);
                 if (test is null || !File.Exists(test.FontPath))
                 {
                     skipped += test is null ? 0 : 1;
@@ -423,9 +459,7 @@ public partial class ShapingTests
             }
         }
 
-        Console.WriteLine($"HarfBuzz's tests: {differences.Compared} compared, {skipped} left out");
-        differences.AssertNone();
-        await Assert.That(differences.Compared).IsGreaterThan(100);
+        return skipped;
     }
 
     // Shapes one test case both ways; false where the port's shaper for its script is not written yet.
@@ -433,12 +467,13 @@ public partial class ShapingTests
     {
         byte[] data = File.ReadAllBytes(test.FontPath);
         FontFace? face = FontFace.Open(data, test.FaceIndex, out _);
-        if (face == null || HasAppleLayout(face))
+        if (face == null)
         {
             return false;
         }
 
         using var oracle = new HarfBuzz(data, test.FaceIndex);
+        oracle.SetPointSize(test.PointSize);
         if (test.Variations.Length > 0)
         {
             FontVariations? variations = face.GetVariations(out _);
@@ -465,7 +500,7 @@ public partial class ShapingTests
                 [.. test.Variations.Select(pair => pair.Value)]);
         }
 
-        var port = new ShapingFont(face);
+        var port = new ShapingFont(face) { PointSize = test.PointSize };
         FontFeature[] features = [.. test.Features.Select(feature =>
             new FontFeature(feature.Tag, feature.Value, feature.Start, feature.End))];
         foreach (int scale in (int[])[port.UnitsPerEm, 37 * 64])
@@ -497,13 +532,6 @@ public partial class ShapingTests
         return true;
     }
 
-    // AAT's morx, kerx and trak, which HarfBuzz shapes with and the port doesn't read yet.
-    private static bool HasAppleLayout(FontFace face)
-    {
-        return face.Directory is { } directory && (directory.TryFind(0x6D6F7278, out _) ||
-            directory.TryFind(0x6B657278, out _) || directory.TryFind(0x7472616B, out _));
-    }
-
     // HarfBuzz's in-house tests, in the source beside the native libraries native/out links to.
     private static string? InHouseFolder()
     {
@@ -529,7 +557,8 @@ public partial class ShapingTests
 
     // One line of a .tests file: font;options;code points;expected.
     private sealed record TestCase(string FontPath, int FaceIndex, string Text, ShapingDirection Direction,
-        uint Script, (uint Tag, uint Value, uint Start, uint End)[] Features, (uint Tag, float Value)[] Variations)
+        uint Script, (uint Tag, uint Value, uint Start, uint End)[] Features, (uint Tag, float Value)[] Variations,
+        float PointSize)
     {
         public static TestCase? Parse(string line, string folder)
         {
@@ -549,6 +578,8 @@ public partial class ShapingTests
             uint script = 0;
             var features = new List<(uint, uint, uint, uint)>();
             var variations = new List<(uint, float)>();
+            float pointSize = 0;
+            bool removeIgnorables = false;
             foreach (string option in fields[1].Split(' ', StringSplitOptions.RemoveEmptyEntries))
             {
                 string name = option.Split('=')[0];
@@ -560,6 +591,14 @@ public partial class ShapingTests
                     case "--no-positions":
                     case "--no-clusters":
                     case "--show-flags":
+                    case "--ned":
+                    case "--font-size":
+                        break;
+                    case "--remove-default-ignorables":
+                        removeIgnorables = true;
+                        break;
+                    case "--font-ptem" when value.Length > 0:
+                        pointSize = float.Parse(value, CultureInfo.InvariantCulture);
                         break;
                     case "--face-index":
                         faceIndex = int.Parse(value, CultureInfo.InvariantCulture);
@@ -598,11 +637,29 @@ public partial class ShapingTests
             {
                 string hex = code.StartsWith("U+", StringComparison.Ordinal) ? code[2..] : code;
                 int codePoint = int.Parse(hex, NumberStyles.HexNumber, CultureInfo.InvariantCulture);
+
+                // The port has no flag to remove default ignorables, so only text with none is compared.
+                if (removeIgnorables && IsDefaultIgnorable(codePoint))
+                {
+                    return null;
+                }
+
                 text.Append(char.ConvertFromUtf32(codePoint));
             }
 
             string font = Path.GetFullPath(Path.Combine(folder, fields[0]));
-            return new TestCase(font, faceIndex, text.ToString(), direction, script, [.. features], [.. variations]);
+            return new TestCase(font, faceIndex, text.ToString(), direction, script, [.. features], [.. variations],
+                pointSize);
+        }
+
+        // Unicode's Default_Ignorable_Code_Point.
+        private static bool IsDefaultIgnorable(int codePoint)
+        {
+            return codePoint is 0xAD or 0x34F or 0x61C or (>= 0x115F and <= 0x1160) or (>= 0x17B4 and <= 0x17B5) or
+                (>= 0x180B and <= 0x180F) or (>= 0x200B and <= 0x200F) or (>= 0x202A and <= 0x202E) or
+                (>= 0x2060 and <= 0x206F) or 0x3164 or (>= 0xFE00 and <= 0xFE0F) or 0xFEFF or 0xFFA0 or
+                (>= 0xFFF0 and <= 0xFFF8) or (>= 0x1BCA0 and <= 0x1BCA3) or (>= 0x1D173 and <= 0x1D17A) or
+                (>= 0xE0000 and <= 0xE0FFF);
         }
 
         // hb_feature_from_string's common forms: [+-]tag[[start[:end]]][=value].

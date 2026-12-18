@@ -69,10 +69,27 @@ public static class TextShaper
             SynthesizeGlyphClasses(buffer);
         }
 
-        buffer.UpdateDigest();
-        plan.Substitute(font, buffer);
+        if (plan.ApplyMorx)
+        {
+            plan.SubstituteMorph(font, buffer, features);
+            buffer.UpdateDigest();
+            if (plan.ApplyGpos)
+            {
+                AatLayout.RemoveDeletedGlyphs(buffer);
+            }
+        }
+        else
+        {
+            buffer.UpdateDigest();
+            plan.Substitute(font, buffer);
+        }
 
         Position(plan, font, buffer, data);
+
+        if (plan.ApplyMorx && !plan.ApplyGpos)
+        {
+            AatLayout.RemoveDeletedGlyphs(buffer);
+        }
 
         HideDefaultIgnorables(buffer, font, data);
         plan.Shaper.PostprocessGlyphs(plan, buffer, font);
