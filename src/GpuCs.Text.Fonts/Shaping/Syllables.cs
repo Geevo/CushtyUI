@@ -193,11 +193,30 @@ internal static class Syllables
             end++;
         }
 
+        var starts = new SequenceStarts(VowelConstraints[first].First, VowelConstraints[end - 1].First);
+        for (int i = first; i < end; i++)
+        {
+            starts.Add(VowelConstraints[i].First);
+        }
+
         buffer.ClearOutput();
         int count = buffer.Length;
         buffer.Index = 0;
         while (buffer.Index + 1 < count && buffer.Successful)
         {
+            // The characters before the next that may start a sequence are copied on in one step.
+            int candidate = buffer.Index;
+            while (candidate + 1 < count && !starts.MayStart(buffer.Info[candidate].Codepoint))
+            {
+                candidate++;
+            }
+
+            if (candidate > buffer.Index)
+            {
+                buffer.NextGlyphs(candidate - buffer.Index);
+                continue;
+            }
+
             int length = MatchedLength(buffer, first, end, count);
             if (length == 3)
             {
@@ -275,6 +294,45 @@ internal static class Syllables
         }
 
         return 0;
+    }
+
+    // The characters a script's sequences start with, as bits from the first of them; one past 128 of the first
+    // is taken as a possible start, so the test only ever rules a character out.
+    private struct SequenceStarts(uint first, uint last)
+    {
+        private const int Bits = 128;
+
+        private ulong _low;
+        private ulong _high;
+
+        public void Add(uint character)
+        {
+            uint offset = character - first;
+            if (offset < Bits / 2)
+            {
+                _low |= 1UL << (int)offset;
+            }
+            else if (offset < Bits)
+            {
+                _high |= 1UL << (int)(offset - (Bits / 2));
+            }
+        }
+
+        public readonly bool MayStart(uint character)
+        {
+            uint offset = character - first;
+            if (offset < Bits / 2)
+            {
+                return (_low & (1UL << (int)offset)) != 0;
+            }
+
+            if (offset < Bits)
+            {
+                return (_high & (1UL << (int)(offset - (Bits / 2)))) != 0;
+            }
+
+            return offset <= last - first;
+        }
     }
 
     private readonly record struct VowelConstraint(uint Script, uint First, uint Second, uint Third);
