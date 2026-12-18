@@ -14,11 +14,15 @@ public partial class PlatformFoldersTests
     [
         ("GpuCs.Platform/Graphics/D3D11", "GpuCs.Graphics.D3D11"),
         ("GpuCs.Platform/Graphics/Vulkan", "GpuCs.Graphics.Vulkan"),
+        ("GpuCs.Platform/Platform/Wayland", "GpuCs.Platform.Wayland"),
+        ("GpuCs.Platform/Platform/X11", "GpuCs.Platform.X11"),
         ("GpuCs.Platform/Graphics/SdlGpu", "GpuCs.Graphics.SdlGpu"),
         ("GpuCs.Platform/Platform/Sdl3", "GpuCs.Platform.Sdl3"),
+        ("GpuCs.Platform/Platform/Win32", "GpuCs.Platform.Win32"),
         ("GpuCs.Platform/Text/FreeType", "GpuCs.Text.FreeType"),
         ("GpuCs.Hosting/Platform/Uia", "GpuCs.Platform.Uia"),
         ("GpuCs.Hosting/Platform/AtSpi", "GpuCs.Platform.AtSpi"),
+        ("GpuCs.Hosting/Platform/Portal", "GpuCs.Platform.Portal"),
     ];
 
     [GeneratedRegex(@"//.*$", RegexOptions.Multiline)]

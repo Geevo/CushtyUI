@@ -57,6 +57,9 @@ public static class DesktopHost
         return exit;
     }
 
+    // The exit code of an app with no display to open its window on, or no renderer to draw it: 1, as any failure.
+    private const int CannotStartExit = 1;
+
     private static int RunApp(AppBase app, DesktopOptions? options)
     {
         options ??= new DesktopOptions();
@@ -70,12 +73,12 @@ public static class DesktopHost
         long launchStart = Stopwatch.GetTimestamp();
         if (options.AppId != null)
         {
-            Sdl3Window.AppId = options.AppId; // read as each window opens
+            DesktopPlatform.SetAppId(options.AppId); // read as each window opens
         }
 
         var clock = new SystemAnimationClock();
         // Reduced motion and the text size come off this thread, the portal's first answer while the fonts load.
-        Sdl3Window? wakeOnPreferences = null;
+        IPlatformWindow? wakeOnPreferences = null;
         using var preferences = SystemPreferences.Start(() => Volatile.Read(ref wakeOnPreferences)?.WakePlain());
         double processAge = (DateTime.Now - Process.GetCurrentProcess().StartTime).TotalSeconds;
         LaunchTimeline.Mark("preferences");
@@ -92,9 +95,19 @@ public static class DesktopHost
 
         using var windows = new DesktopWindows(options, clock, fonts, shaper) { Preferences = preferences };
         var mainHandle = new AppWindow(app, MainWindowOf(options), null, windows) { IsOpen = true };
-        DesktopWindow main = windows.Create(mainHandle, show: false);
+        DesktopWindow main;
+        try
+        {
+            main = windows.Create(mainHandle, show: false);
+        }
+        catch (Exception error) when (error is RendererUnavailableException or DisplayUnavailableException)
+        {
+            Console.Error.WriteLine("[gpu-cs] " + error.Message);
+            return CannotStartExit;
+        }
+
         LaunchTimeline.Mark("window");
-        Sdl3Window window = main.Window;
+        IPlatformWindow window = main.Window;
         Volatile.Write(ref wakeOnPreferences, window);
         ImageSource.Loaded = window.WakePlain; // a finished decode wakes the loop to lay it out
 
@@ -188,16 +201,10 @@ public static class DesktopHost
 
     private static void PrintStart(DesktopWindow main, bool displayPending)
     {
-        Sdl3Window window = main.Window;
-        // SDL packs its version as major * 1000000 + minor * 1000 + micro.
-        int sdlVersion = Sdl3Window.SdlVersion;
-        int major = sdlVersion / 1000000;
-        int minor = sdlVersion / 1000 % 1000;
-        int micro = sdlVersion % 1000;
+        IPlatformWindow window = main.Window;
         (int pixelWidth, int pixelHeight) = window.PixelSize;
         Console.WriteLine(
-            $"[gpu-cs] SDL {major}.{minor}.{micro} ({window.VideoDriver}, {main.Surface.Kind}) | "
-                + $"{main.Render.RendererDescription}");
+            $"[gpu-cs] {DesktopPlatform.Describe(window, main.Surface.Kind)} | {main.Render.RendererDescription}");
         Console.WriteLine($"[gpu-cs] images: {ImageSource.Decoder.Name}");
         string drawable = $"scale {window.Scale:F2}, drawable {pixelWidth}x{pixelHeight} px";
         Console.WriteLine(displayPending

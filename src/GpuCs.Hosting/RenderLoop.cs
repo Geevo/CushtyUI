@@ -260,6 +260,11 @@ internal sealed class RenderLoop
     public void WaitUntilReady()
     {
         _ready.Wait();
+        if (Error is RendererUnavailableException unavailable)
+        {
+            throw new RendererUnavailableException(unavailable.Message, unavailable);
+        }
+
         if (Error != null)
         {
             throw new InvalidOperationException("Renderer initialisation failed: " + Error.Message, Error);
@@ -297,6 +302,7 @@ internal sealed class RenderLoop
         {
             renderer = CreateRenderer(_initialWidth, _initialHeight, dwmPaces);
             _software = renderer.IsSoftware;
+            _compositor.Software = _software;
             LaunchTimeline.Mark("gpu device");
             RendererDescription = $"{renderer.AdapterName} via {renderer.ProviderName}/{renderer.BackendName}, "
                 + $"{renderer.SurfaceFormatName}, present={renderer.PresentModeName}";
@@ -407,6 +413,7 @@ internal sealed class RenderLoop
                 if (renderer.IsSoftware != _software)
                 {
                     _software = renderer.IsSoftware;
+                    _compositor.Software = _software;
                     PresentationChanged?.Invoke(); // the app's thread takes it up
                 }
 
@@ -795,8 +802,10 @@ internal sealed class RenderLoop
             _recoveryStart = 0;
             if (_options.LiveStats)
             {
+                string where = renderer.IsSoftware ? "in software, motion reduced" : "on the GPU";
                 TraceWriter.Standard.WriteLine(
-                    $"[gpu-cs] renderer recreated; first present {milliseconds:F1} ms after the loss was seen");
+                    $"[gpu-cs] renderer recreated on {renderer.AdapterName}, {where}; first present "
+                    + $"{milliseconds:F1} ms after the loss was seen");
             }
         }
 

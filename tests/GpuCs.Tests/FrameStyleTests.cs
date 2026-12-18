@@ -281,4 +281,52 @@ public class FrameStyleTests
         await Assert.That(string.Join(",", start)).IsEqualTo("Menu");
         await Assert.That(string.Join(",", end)).IsEqualTo("Minimize,Maximize,Close");
     }
+
+    // On a CPU adapter each layer of the window's shadow is a band of pixels shaded round the whole window each
+    // frame: the strongest layer is drawn alone.
+    [Test]
+    public async Task OnACpuAdapterTheWindowCastsItsStrongestShadowAlone()
+    {
+        Compositor compositor = Framed(FrameStyle.Breeze([]), out SceneT scene);
+        compositor.Software = true;
+        compositor.Tick(0);
+        compositor.BuildScene(scene, 0);
+        QuadPrimitive[] quads = Pieces(scene, Middle);
+        QuadPrimitive[] shadows = [.. quads.Where(quad => quad.Kind == QuadPrimitive.KindShadow)];
+        await Assert.That(shadows.Length).IsEqualTo(1);
+        await Assert.That((shadows[0].BorderWidth, shadows[0].Background.W)).IsEqualTo((24f, 0.8f));
+    }
+
+    // Started outside the session's environment (over ssh, from a service), an app has no XDG_CURRENT_DESKTOP: the
+    // window manager its user runs says which desktop it is on, another user's not.
+    [Test]
+    public async Task WithNoDesktopNamedTheUsersWindowManagerSaysWhich()
+    {
+        string proc = Path.Combine(Path.GetTempPath(), "gpucs-proc-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            FakeProcess(proc, "1", "systemd", 0);
+            FakeProcess(proc, "200", "gnome-shell", 120); // another user's session
+            FakeProcess(proc, "300", "kwin_wayland", 1000);
+            await Assert.That(FrameStyle.RunningDesktop(proc, "1000")).IsEqualTo("KDE");
+            await Assert.That(FrameStyle.RunningDesktop(proc, "120")).IsEqualTo("GNOME");
+            await Assert.That(FrameStyle.RunningDesktop(proc, "7")).IsNull();
+            string? desktop = FrameStyle.RunningDesktop(proc, "1000");
+            await Assert.That(FrameStyle.Detect(null, desktop).Name).IsEqualTo("breeze");
+        }
+        finally
+        {
+            Directory.Delete(proc, recursive: true);
+        }
+    }
+
+    private static void FakeProcess(string proc, string id, string command, int user)
+    {
+        string dir = Path.Combine(proc, id);
+        Directory.CreateDirectory(dir);
+        File.WriteAllText(Path.Combine(dir, "comm"), command + "\n");
+        string status = $"Name:\t{command}\nUid:\t{user}\t{user}\t{user}\t{user}\n";
+        File.WriteAllText(Path.Combine(dir, "status"), status);
+    }
 }
+

@@ -1,7 +1,7 @@
 # gpu-cs reference
 
 A minimal, NativeAOT-first, GPU-accelerated UI framework for C# and .NET (10 and 11).
-SDL3 handles windows and input. gpu-cs draws with D3D11 itself on Windows, and through SDL3's GPU API (`SDL_GPU`: Vulkan on Linux & Android, Metal on macOS & iOS) elsewhere, with precompiled offline shaders and no bundled graphics runtime.
+On Linux the windows and input are gpu-cs's own: Wayland in a Wayland session, else X11, and SDL3's only where neither answers. Elsewhere SDL3 handles them (or gpu-cs's own on user32 with `GPUCS_PLATFORM=win32`). `GPUCS_PLATFORM=wayland`, `x11` or `sdl` picks one on Linux. gpu-cs draws with D3D11 itself on Windows and Vulkan itself on Linux, and through SDL3's GPU API (`SDL_GPU`: Metal on macOS & iOS) elsewhere, with precompiled offline shaders and no bundled graphics runtime.
 Animation runs on a render thread that owns analytic springs, so the app never re-runs to advance motion.
 
 ![The Gallery's home page](../tests/GpuCs.Tests/Goldens/page-home-dark@1x.png)
@@ -1085,7 +1085,7 @@ the border a few pixels outside its left, right and bottom edges and from the to
 | .NET SDK | 10 or 11 |
 | SDL3 | 3.2+ shared library on the loader path (tested 3.4.20, Fedora `SDL3` package). No headers needed. |
 | Images | None: PNG, JPEG, WebP, GIF, BMP, QOI, TGA and SVG are decoded in C# (`BuiltInDecoder`) |
-| GPU | D3D11 (Windows; where it can't start, `SDL_GPU`'s D3D12), Vulkan (Linux), Metal (macOS). Tried on NVIDIA under Windows and on NVIDIA and Intel under Linux, not yet on AMD. `GPUCS_RENDERER=sdl` draws with `SDL_GPU` on Windows too, should D3D11 draw something wrong |
+| GPU | D3D11 (Windows; where it can't start, `SDL_GPU`'s D3D12), Vulkan (Linux, gpu-cs's own; where it can't start, `SDL_GPU`'s), Metal (macOS). Tried on NVIDIA under Windows and on NVIDIA and Intel under Linux, not yet on AMD. `GPUCS_RENDERER=sdl` draws with `SDL_GPU` on Windows too, should D3D11 draw something wrong |
 | Fonts and shaping | None: reading, hinting, rasterizing, colour glyphs and shaping are in C# (`GpuCs.Text.Fonts`) |
 | Bidi, line and word breaking | None: UAX #9, #14 and #29 are in C# (`GpuCs.Text.Unicode`, Unicode 17.0.0) |
 | ICU, fontconfig | Optional system libraries for Thai, Lao, Khmer and Myanmar word breaking and for font fallback (`libicuuc.so.NN`, `libfontconfig.so.1`). Without them those scripts break at spaces and fallback fonts come from a fixed list. `GPUCS_FONT_FALLBACK=0` turns fallback discovery off; `GPUCS_ICU=0` turns ICU off; `GPUCS_COLOR_EMOJI=0` turns colour emoji off |

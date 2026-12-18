@@ -652,6 +652,25 @@ public sealed partial class Compositor(GlyphCache? glyphCache = null, ImageCache
     /// </summary>
     public FrameStyle FrameStyle { get; set; } = FrameStyle.Current;
 
+    /// <summary>
+    /// Drawn on a CPU adapter (WARP, lavapipe), where every pixel shaded costs the CPU: glass is a plain fill of its
+    /// tint with no backdrop to blur, and the window's own shadow is its strongest layer alone.
+    /// </summary>
+    public bool Software
+    {
+        get => _software;
+        set
+        {
+            if (value != _software)
+            {
+                _software = value;
+                NeedsRedraw = true;
+            }
+        }
+    }
+
+    private bool _software;
+
     // The window's corners (top-left, top-right, bottom-right, bottom-left) while it has a margin, square without.
     private Vector4 WindowRadii
     {

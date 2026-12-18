@@ -19,13 +19,13 @@ public class NamingTests
     private static readonly HashSet<string> Components = ["X", "Y", "Z", "W", "R", "G", "B", "A"];
 
     // Two-letter words a name may start with: OnClick, IsWide, AnOpenDialog, UpdateMenu are words, not prefixes. So are
-    // the names of things that are two letters: UiApp, IdOf, QtLighter (the Qt toolkit's lighter()), and Wayland's
-    // wl_ types as WlMessage.
+    // the names of things that are two letters: UiApp, IdOf, QtLighter (the Qt toolkit's lighter()), Wayland's
+    // wl_ types as WlMessage, and the window manager's names, X11's WM_ atoms and xdg_wm_base, as WmName.
     private static readonly HashSet<string> Words =
     [
         "on", "in", "is", "no", "my", "up", "to", "by", "as", "at", "of", "or", "go", "do", "if", "it", "be", "we",
         "ok", "an",
-        "ui", "id", "qt", "wl",
+        "ui", "id", "qt", "wl", "wm",
     ];
 
     [Test]

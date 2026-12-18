@@ -74,15 +74,16 @@ internal sealed unsafe class Gpu
         ReadOnlySpan<byte> surface = "VK_KHR_surface"u8;
         ReadOnlySpan<byte> wayland = "VK_KHR_wayland_surface"u8;
         ReadOnlySpan<byte> xlib = "VK_KHR_xlib_surface"u8;
+        ReadOnlySpan<byte> xcb = "VK_KHR_xcb_surface"u8;
         ReadOnlySpan<byte> win32 = "VK_KHR_win32_surface"u8;
         ReadOnlySpan<byte> validation = "VK_LAYER_KHRONOS_validation"u8;
-        fixed (byte* surfaceName = surface, waylandName = wayland, xlibName = xlib, win32Name = win32)
+        fixed (byte* surfaceName = surface, waylandName = wayland, xlibName = xlib, xcbName = xcb, win32Name = win32)
         fixed (byte* validationName = validation)
         {
             ExtensionProperties[] known = InstanceExtensions();
-            byte** extensions = stackalloc byte*[4];
+            byte** extensions = stackalloc byte*[5];
             uint count = 0;
-            Span<nint> wanted = [(nint)surfaceName, (nint)waylandName, (nint)xlibName, (nint)win32Name];
+            Span<nint> wanted = [(nint)surfaceName, (nint)waylandName, (nint)xlibName, (nint)xcbName, (nint)win32Name];
             foreach (nint name in wanted)
             {
                 if (Has(known, (byte*)name))
@@ -206,6 +207,11 @@ internal sealed unsafe class Gpu
     /// </summary>
     public static Gpu Make(AdapterUse use)
     {
+        if (Environment.GetEnvironmentVariable("GPUCS_TEST_VULKAN_FAILS") == "device")
+        {
+            throw new InvalidOperationException("GPUCS_TEST_VULKAN_FAILS=device");
+        }
+
         nint instance = Instance;
         nint* devices = stackalloc nint[MostDevices];
         uint count = MostDevices;
