@@ -9,9 +9,10 @@ namespace GpuCs.Hosting;
 
 /// <summary>
 /// Makes the renderer an app draws with. One named, in the options or by <c>GPUCS_RENDERER</c>, is the one it gets or
-/// an error; the default, D3D11 on Windows and Vulkan on Linux, gives way to the fallback where it can't start:
-/// SDL_GPU in SDL's windows, OpenGL ES in gpu-cs's own on Linux and Vulkan in its own on Windows (SDL_GPU draws only
-/// into SDL's).
+/// an error; the default, D3D11 on Windows, gives way to the fallback where it can't start: SDL_GPU in SDL's windows
+/// and Vulkan in gpu-cs's own (SDL_GPU draws only into SDL's). On Linux, in gpu-cs's own windows and headless, a GPU
+/// comes before the CPU whichever API reaches it: Vulkan on a GPU, then OpenGL ES on one, then Vulkan on the CPU
+/// (lavapipe), then OpenGL ES on it (llvmpipe), and the other API where the one picked can't start.
 /// </summary>
 internal static class RendererFactory
 {
@@ -22,10 +23,27 @@ internal static class RendererFactory
     // out of an executable published with them.
     private static RendererBackend SdlStandIn => OwnWindows ? RendererBackend.Vulkan : RendererBackend.SdlGpu;
 
-    // What draws where the default can't start: on Linux OpenGL ES, which a virtual machine, an older GPU or a remote
-    // session has where Vulkan isn't, in gpu-cs's own windows and headless unless SDL's were asked for.
-    private static RendererBackend Fallback =>
-        OperatingSystem.IsLinux() && (OwnWindows || OwnAskedOnLinux) ? RendererBackend.Gles : SdlStandIn;
+    // Set once on Linux, where both APIs draw, from what each has to draw on (LinuxOrder).
+    private static Task<RendererBackend>? s_linuxDefault;
+    private static readonly Lock LinuxDefaultLock = new();
+
+    // On Linux, in gpu-cs's own windows and headless unless SDL's were asked for, Vulkan and OpenGL ES both draw:
+    // OpenGL ES where a virtual machine, an older GPU or a remote session has no Vulkan on a GPU.
+    private static bool BothOnLinux => OperatingSystem.IsLinux() && (OwnWindows || OwnAskedOnLinux);
+
+    // What draws where the default can't start: on Linux the other of the two APIs.
+    private static RendererBackend Fallback
+    {
+        get
+        {
+            if (!BothOnLinux)
+            {
+                return SdlStandIn;
+            }
+
+            return Default == RendererBackend.Gles ? RendererBackend.Vulkan : RendererBackend.Gles;
+        }
+    }
 
     private static bool OwnAskedOnLinux =>
         DesktopPlatform.OwnOnLinux(Environment.GetEnvironmentVariable("GPUCS_PLATFORM")) != (false, false);
@@ -43,8 +61,56 @@ internal static class RendererFactory
                 return RendererBackend.D3D11;
             }
 
+            if (BothOnLinux)
+            {
+                return StartLinuxDefault().GetAwaiter().GetResult();
+            }
+
             return OperatingSystem.IsLinux() ? RendererBackend.Vulkan : RendererBackend.SdlGpu;
         }
+    }
+
+    // Asks each API what it has to draw on, on a thread of its own, and starts Vulkan's device if Vulkan is picked.
+    private static Task<RendererBackend> StartLinuxDefault()
+    {
+        lock (LinuxDefaultLock)
+        {
+            return s_linuxDefault ??= Task.Run(() =>
+            {
+                RendererBackend picked = LinuxOrder(VulkanRenderer.Probe(), GlesRenderer.Probe);
+                if (picked == RendererBackend.Vulkan)
+                {
+                    VulkanRenderer.StartDevice();
+                }
+
+                return picked;
+            });
+        }
+    }
+
+    /// <summary>
+    /// Which API draws on Linux: a GPU before the CPU whichever reaches it, and Vulkan before OpenGL ES on the same.
+    /// OpenGL ES is asked (its probe makes a context) only where Vulkan has no GPU.
+    /// </summary>
+    internal static RendererBackend LinuxOrder(AdapterKind vulkan, Func<AdapterKind> gles)
+    {
+        if (vulkan == AdapterKind.Hardware)
+        {
+            return RendererBackend.Vulkan;
+        }
+
+        AdapterKind other = gles();
+        if (other == AdapterKind.Hardware)
+        {
+            return RendererBackend.Gles;
+        }
+
+        if (vulkan == AdapterKind.Software || other == AdapterKind.None)
+        {
+            return RendererBackend.Vulkan;
+        }
+
+        return RendererBackend.Gles;
     }
 
     private static RendererBackend Choose(RendererBackend requested, out bool isDefault)
@@ -88,6 +154,14 @@ internal static class RendererFactory
 
     public static void StartDevice(RendererBackend requested)
     {
+        bool linuxDefault = BothOnLinux && requested == RendererBackend.Auto
+            && Environment.GetEnvironmentVariable("GPUCS_RENDERER") is null or "";
+        if (linuxDefault)
+        {
+            _ = StartLinuxDefault();
+            return;
+        }
+
         switch (Choose(requested, out _))
         {
             case RendererBackend.D3D11:
@@ -122,7 +196,7 @@ internal static class RendererFactory
         {
             // Nothing else draws into gpu-cs's own windows: say what to install rather than crash.
             string reason = error.Message.Split('\n')[0];
-            bool bothTried = isDefault && Fallback == RendererBackend.Gles;
+            bool bothTried = isDefault && BothOnLinux;
             throw new RendererUnavailableException(
                 CannotDraw(reason, OperatingSystem.IsLinux(), DesktopPlatform.SdlLinked, bothTried), error);
         }
@@ -214,7 +288,12 @@ internal static class RendererFactory
             RendererBackend.Gles => "OpenGL ES",
             _ => "SDL_GPU",
         };
-        string tried = Default == RendererBackend.D3D11 ? "D3D11" : "Vulkan";
+        string tried = Default switch
+        {
+            RendererBackend.D3D11 => "D3D11",
+            RendererBackend.Gles => "OpenGL ES",
+            _ => "Vulkan",
+        };
         Console.Error.WriteLine($"[gpu-cs] {tried} can't start ({reason}); drawing with {instead} instead");
     }
 }

@@ -153,6 +153,9 @@ public sealed unsafe partial class VulkanRenderer : IRenderer
         return gpu;
     });
 
+    /// <summary>What Vulkan has to draw on here, from its devices' types: none is made.</summary>
+    public static AdapterKind Probe() => Gpu.Probe();
+
     private static Gpu TakeDevice(bool offscreen, AdapterUse use)
     {
         // After a loss the device is never the lost one, and is on the adapter asked for.

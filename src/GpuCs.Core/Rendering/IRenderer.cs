@@ -47,6 +47,17 @@ public enum FrameStatus
     DeviceLost,
 }
 
+/// <summary>What an API finds to draw on, asked before a renderer is made (the renderers' <c>Probe</c>).</summary>
+public enum AdapterKind : byte
+{
+    /// <summary>Nothing: the API isn't here, or has no device that draws.</summary>
+    None,
+    /// <summary>The CPU only: Mesa's lavapipe for Vulkan, llvmpipe or softpipe for OpenGL ES.</summary>
+    Software,
+    /// <summary>A GPU.</summary>
+    Hardware,
+}
+
 /// <summary>What a renderer's device may run on.</summary>
 public enum AdapterUse : byte
 {

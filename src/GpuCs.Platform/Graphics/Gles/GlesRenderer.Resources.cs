@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using GpuCs.Platform;
 using GpuCs.Rendering;
 using GpuCs.Scene;
 
@@ -32,8 +33,7 @@ public sealed unsafe partial class GlesRenderer
         Gl.Load();
         string renderer = Gl.Text(Gl.Renderer);
         AdapterName = renderer.Length > 0 ? renderer : "OpenGL ES";
-        IsSoftware = renderer.Contains("llvmpipe", StringComparison.Ordinal)
-            || renderer.Contains("softpipe", StringComparison.Ordinal);
+        IsSoftware = DrawsInSoftware(renderer);
         MaxTextureSide = (uint)Math.Max(2048, Gl.Integer(Gl.MaxTextureSize));
         string extensions = Gl.Text(Gl.Extensions);
         _halfFloatTargets = extensions.Contains("GL_EXT_color_buffer_float", StringComparison.Ordinal)
@@ -90,6 +90,63 @@ public sealed unsafe partial class GlesRenderer
         EnsureData(ref _quadData, 256, 256, QuadPrimitive.SizeInBytes);
         EnsureData(ref _glassData, 4, 4, GlassPrimitive.SizeInBytes);
         EnsureData(ref _liquidData, 8, 8, LiquidShape.SizeInBytes);
+    }
+
+    // Mesa's drivers on the CPU, by the names GL_RENDERER gives them.
+    internal static bool DrawsInSoftware(string renderer) => renderer.Contains("llvmpipe", StringComparison.Ordinal)
+        || renderer.Contains("softpipe", StringComparison.Ordinal);
+
+    /// <summary>
+    /// What OpenGL ES 3 has to draw on here, from GL_RENDERER in a context made with no surface and let go at once:
+    /// no renderer is made.
+    /// </summary>
+    public static AdapterKind Probe()
+    {
+        if (Environment.GetEnvironmentVariable("GPUCS_TEST_GLES_FAILS") == "device")
+        {
+            return AdapterKind.None;
+        }
+
+        try
+        {
+            nint display = EglDisplays.For(NativeSurfaceKind.Unknown, 0);
+            int* wanted = stackalloc int[] { Egl.RenderableType, Egl.OpenGlEs3Bit, Egl.SurfaceType, 0, Egl.None };
+            nint config;
+            int count;
+            if (Egl.BindApi(Egl.OpenGlEsApi) == 0 || Egl.ChooseConfig(display, wanted, &config, 1, &count) == 0
+                || count == 0)
+            {
+                return AdapterKind.None;
+            }
+
+            int* attributes = stackalloc int[] { Egl.ContextMajorVersion, 3, Egl.ContextMinorVersion, 0, Egl.None };
+            nint context = Egl.CreateContext(display, config, 0, attributes);
+            if (context == 0)
+            {
+                return AdapterKind.None;
+            }
+
+            string renderer = "";
+            if (Egl.MakeCurrent(display, 0, 0, context) != 0)
+            {
+                Gl.Load();
+                renderer = Gl.Text(Gl.Renderer);
+                _ = Egl.MakeCurrent(display, 0, 0, 0);
+            }
+
+            _ = Egl.DestroyContext(display, context);
+            if (renderer.Length == 0)
+            {
+                return AdapterKind.None;
+            }
+
+            return DrawsInSoftware(renderer) ? AdapterKind.Software : AdapterKind.Hardware;
+        }
+        catch (Exception error) when (error is InvalidOperationException or DllNotFoundException
+            or EntryPointNotFoundException)
+        {
+            return AdapterKind.None;
+        }
     }
 
     private static int Uniform(uint program, ReadOnlySpan<byte> name)

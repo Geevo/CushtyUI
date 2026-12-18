@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using GpuCs.Rendering;
 
 namespace GpuCs.Tests;
 
@@ -232,6 +233,36 @@ public class DefaultRendererTests
         await Assert.That(exitCode).IsEqualTo(1).Because(printed);
         await Assert.That(printed).Contains("[gpu-cs] " + GpuCs.Hosting.DesktopPlatform.NoDisplayMessage);
         await Assert.That(printed).DoesNotContain("Unhandled exception");
+    }
+
+    // On Linux a GPU comes before the CPU whichever API reaches it, and Vulkan before OpenGL ES on the same.
+    [Test]
+    [Arguments(AdapterKind.Hardware, AdapterKind.Hardware, RendererBackend.Vulkan)]
+    [Arguments(AdapterKind.Hardware, AdapterKind.Software, RendererBackend.Vulkan)]
+    [Arguments(AdapterKind.Hardware, AdapterKind.None, RendererBackend.Vulkan)]
+    [Arguments(AdapterKind.Software, AdapterKind.Hardware, RendererBackend.Gles)]
+    [Arguments(AdapterKind.None, AdapterKind.Hardware, RendererBackend.Gles)]
+    [Arguments(AdapterKind.Software, AdapterKind.Software, RendererBackend.Vulkan)]
+    [Arguments(AdapterKind.Software, AdapterKind.None, RendererBackend.Vulkan)]
+    [Arguments(AdapterKind.None, AdapterKind.Software, RendererBackend.Gles)]
+    [Arguments(AdapterKind.None, AdapterKind.None, RendererBackend.Vulkan)]
+    public async Task OnLinuxAGpuComesBeforeTheCpuWhicheverApiReachesIt(
+        AdapterKind vulkan, AdapterKind gles, RendererBackend picked)
+    {
+        await Assert.That(GpuCs.Hosting.RendererFactory.LinuxOrder(vulkan, () => gles)).IsEqualTo(picked);
+    }
+
+    [Test]
+    public async Task OpenGlEsIsNotAskedWhereVulkanHasAGpu()
+    {
+        bool asked = false;
+        RendererBackend picked = GpuCs.Hosting.RendererFactory.LinuxOrder(AdapterKind.Hardware, () =>
+        {
+            asked = true;
+            return AdapterKind.Hardware;
+        });
+        await Assert.That(picked).IsEqualTo(RendererBackend.Vulkan);
+        await Assert.That(asked).IsFalse();
     }
 
     [Test]
