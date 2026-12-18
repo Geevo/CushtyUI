@@ -171,15 +171,14 @@ internal sealed class AxisHints
             Array.Resize(ref _segmentsGoing, Math.Max(segments.Length, _segmentsGoing.Length * 2));
         }
 
+        // Each index is written and kept by counting it only where it goes that way, as a branch on the
+        // direction mispredicted; the indices have room for every segment.
         Span<int> indices = _segmentsGoing;
         int found = 0;
         for (int segment = 0; segment < segments.Length; segment++)
         {
-            if (segments[segment].Dir == direction)
-            {
-                indices[found] = segment;
-                found++;
-            }
+            indices[found] = segment;
+            found += segments[segment].Dir == direction ? 1 : 0;
         }
 
         return indices[..found];
@@ -539,15 +538,14 @@ internal sealed class GlyphHints
 
     private static void MarkWeakPoints(Span<HintPoint> points)
     {
+        // Each pass tests a point once where FreeType's tests branch twice or three times, as each of those
+        // branches mispredicted: the three tests of the first are put together without a branch, and in the
+        // second a point already weak and a control point, made weak, are told apart from the rest at once.
         for (int point = 0; point < points.Length; point++)
         {
             ref HintPoint current = ref points[point];
-            if ((current.Flags & HintPoint.WeakInterpolation) != 0)
-            {
-                continue;
-            }
-
-            if (current.InDir == HintDirection.None && current.OutDir == HintDirection.None)
+            bool notWeak = (current.Flags & HintPoint.WeakInterpolation) == 0;
+            if (notWeak & current.InDir == HintDirection.None & current.OutDir == HintDirection.None)
             {
                 int nextU = point + (int)current.ScratchU;
                 int previousV = point + (int)current.ScratchV;
@@ -568,17 +566,15 @@ internal sealed class GlyphHints
         for (int point = 0; point < points.Length; point++)
         {
             ref HintPoint current = ref points[point];
-            if ((current.Flags & HintPoint.WeakInterpolation) != 0)
+            ushort flags = current.Flags;
+            if ((flags & (HintPoint.WeakInterpolation | HintPoint.Control)) != 0)
             {
+                current.Flags = (ushort)(flags | HintPoint.WeakInterpolation);
                 continue;
             }
 
             bool weak = false;
-            if ((current.Flags & HintPoint.Control) != 0)
-            {
-                weak = true;
-            }
-            else if (current.OutDir == current.InDir)
+            if (current.OutDir == current.InDir)
             {
                 if (current.OutDir != HintDirection.None)
                 {

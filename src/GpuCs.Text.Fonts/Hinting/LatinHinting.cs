@@ -2,6 +2,8 @@
 // grid fitting of edges and the tilde and accent adjustments, as light hinting runs them (FreeType License; David
 // Turner, Robert Wilhelm and Werner Lemberg).
 
+using System.Numerics;
+
 namespace GpuCs.Text.Fonts;
 
 internal sealed partial class LatinMetrics
@@ -630,9 +632,12 @@ internal sealed partial class LatinMetrics
                 continue;
             }
 
+            // The first's score and link are locals, written back after its seconds, as no second is a first.
             long position1 = segment1.Pos;
             long minCoord1 = segment1.MinCoord;
             long maxCoord1 = segment1.MaxCoord;
+            long score1 = segment1.Score;
+            int link1 = segment1.Link;
             foreach (int second in opposites)
             {
                 ref HintSegment segment2 = ref segments[second];
@@ -675,18 +680,19 @@ internal sealed partial class LatinMetrics
                 }
 
                 long score = distanceDemerit + (lengthScore / (int)length);
-                if (score < segment1.Score)
-                {
-                    segment1.Score = score;
-                    segment1.Link = second;
-                }
-
-                if (score < segment2.Score)
-                {
-                    segment2.Score = score;
-                    segment2.Link = first;
-                }
+                // Each better link is taken by a mask of the sign of the difference, all ones where the score is
+                // lower, as a branch on it mispredicted; the second's is written back either way.
+                long better1 = (score - score1) >> 63;
+                score1 ^= (score1 ^ score) & better1;
+                link1 ^= (link1 ^ second) & (int)better1;
+                long score2 = segment2.Score;
+                long better2 = (score - score2) >> 63;
+                segment2.Score = score2 ^ ((score2 ^ score) & better2);
+                segment2.Link ^= (segment2.Link ^ first) & (int)better2;
             }
+
+            segment1.Score = score1;
+            segment1.Link = link1;
         }
 
         for (int index = 0; index < count; index++)
@@ -849,14 +855,11 @@ internal sealed partial class LatinMetrics
             do
             {
                 ref HintSegment item = ref segments[segment];
-                if ((item.Flags & HintEdge.Round) != 0)
-                {
-                    round++;
-                }
-                else
-                {
-                    straight++;
-                }
+
+                // Counted without a branch, which mispredicted often: Round is the flags' lowest bit.
+                int isRound = item.Flags & HintEdge.Round;
+                round += isRound;
+                straight += 1 - isRound;
 
                 bool isSerif = item.Serif >= 0 && segments[item.Serif].Edge >= 0 && segments[item.Serif].Edge != edge;
                 if ((item.Link >= 0 && segments[item.Link].Edge >= 0) || isSerif)
@@ -916,7 +919,9 @@ internal sealed partial class LatinMetrics
     /// The edges and blues are spans of their counts, and what doesn't change from one blue to the next (the
     /// distance to beat at first and whether the edge goes the major direction) is worked out before the blues are
     /// walked: written through a reference, an edge's fields could, for all the compiler knows, be the counts, so
-    /// they were read again at every step.
+    /// they were read again at every step. The blues FreeType passes over for the edge's direction (inactive, or
+    /// a top zone for a major edge and a bottom one for the other, neither neutral) are left out by the bits
+    /// worked out where they were scaled; the rest are walked in order.
     /// </remarks>
     private void ComputeBlueEdges(GlyphHints hints)
     {
@@ -943,22 +948,15 @@ internal sealed partial class LatinMetrics
             bool bestIsNeutral = false;
             long bestDistance = initialDistance;
             long position = edge.Fpos;
-            bool isMajor = edge.Dir == majorDirection;
             bool isRound = (edge.Flags & HintEdge.Round) != 0;
-            for (int blueIndex = 0; blueIndex < blues.Length; blueIndex++)
+            uint eligible = edge.Dir == majorDirection ? latin.MajorEdgeBlues : latin.MinorEdgeBlues;
+            while (eligible != 0)
             {
+                int blueIndex = BitOperations.TrailingZeroCount(eligible);
+                eligible &= eligible - 1;
                 ref readonly LatinBlue blue = ref blues[blueIndex];
-                if ((blue.Flags & LatinBlue.Active) == 0)
-                {
-                    continue;
-                }
-
                 bool isTop = (blue.Flags & (LatinBlue.Top | LatinBlue.SubTop)) != 0;
                 bool isNeutral = (blue.Flags & LatinBlue.Neutral) != 0;
-                if (!((isTop ^ isMajor) || isNeutral))
-                {
-                    continue;
-                }
 
                 long distance = FixedMath.MulFix(FixedMath.Abs(position - blue.Reference.Org), scale);
                 if (distance < bestDistance)

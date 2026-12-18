@@ -44,6 +44,15 @@ internal sealed class LatinAxis
     public readonly LatinBlue[] Blues = new LatinBlue[MaxBlues];
     public long OriginalScale;
     public long OriginalDelta;
+
+    /// <summary>
+    /// A bit for each blue zone an edge going the major direction may snap to once scaled: active and a bottom
+    /// zone or neutral. Set where the blues are scaled.
+    /// </summary>
+    public uint MajorEdgeBlues;
+
+    /// <summary>The same for an edge going the other way: active and a top or neutral zone.</summary>
+    public uint MinorEdgeBlues;
 }
 
 /// <summary>AF_LatinMetricsRec: the Latin writing system's knowledge of a face in one style.</summary>
@@ -851,6 +860,29 @@ internal sealed partial class LatinMetrics(FaceGlobals globals, int style) : Sty
                     blue.Flags &= ~LatinBlue.Active;
                     break;
                 }
+            }
+        }
+
+        axis.MajorEdgeBlues = 0;
+        axis.MinorEdgeBlues = 0;
+        for (int index = 0; index < axis.BlueCount; index++)
+        {
+            uint flags = blues[index].Flags;
+            if ((flags & LatinBlue.Active) == 0)
+            {
+                continue;
+            }
+
+            bool isTop = (flags & (LatinBlue.Top | LatinBlue.SubTop)) != 0;
+            bool isNeutral = (flags & LatinBlue.Neutral) != 0;
+            if (!isTop || isNeutral)
+            {
+                axis.MajorEdgeBlues |= 1u << index;
+            }
+
+            if (isTop || isNeutral)
+            {
+                axis.MinorEdgeBlues |= 1u << index;
             }
         }
     }

@@ -168,19 +168,18 @@ internal sealed partial class CjkMetrics
                     continue;
                 }
 
-                if (IsBetterLink(distance, length, score1, length1))
-                {
-                    score1 = distance;
-                    length1 = length;
-                    link1 = second;
-                }
-
-                if (IsBetterLink(distance, length, segment2.Score, segment2.Len))
-                {
-                    segment2.Score = distance;
-                    segment2.Len = length;
-                    segment2.Link = first;
-                }
+                // Each better link is taken by a mask, all ones where it is better, as a branch on it
+                // mispredicted; the second's is written back either way.
+                long better1 = -(IsBetterLink(distance, length, score1, length1) ? 1L : 0L);
+                score1 ^= (score1 ^ distance) & better1;
+                length1 ^= (length1 ^ length) & better1;
+                link1 ^= (link1 ^ second) & (int)better1;
+                long score2 = segment2.Score;
+                long length2 = segment2.Len;
+                long better2 = -(IsBetterLink(distance, length, score2, length2) ? 1L : 0L);
+                segment2.Score = score2 ^ ((score2 ^ distance) & better2);
+                segment2.Len = length2 ^ ((length2 ^ length) & better2);
+                segment2.Link ^= (segment2.Link ^ first) & (int)better2;
             }
 
             segment1.Score = score1;
@@ -206,8 +205,9 @@ internal sealed partial class CjkMetrics
     }
 
     /// <summary>Whether a stem this far across and this long beats the one the segment has.</summary>
+    /// <remarks>The tests are put together without a branch, as the link searches take the answer so.</remarks>
     private static bool IsBetterLink(long distance, long length, long score, long linkLength) =>
-        distance * 8 < score * 9 && (distance * 8 < score * 7 || linkLength < length);
+        (distance * 8 < score * 9) & ((distance * 8 < score * 7) | (linkLength < length));
 
     /// <summary>
     /// The serif part of af_cjk_hints_link_segments: where a stem (seg1 to link1) lies within a wider one (seg2 to
@@ -484,14 +484,11 @@ internal sealed partial class CjkMetrics
             do
             {
                 ref HintSegment item = ref segments[segment];
-                if ((item.Flags & HintEdge.Round) != 0)
-                {
-                    roundCount++;
-                }
-                else
-                {
-                    straightCount++;
-                }
+
+                // Counted without a branch, which mispredicted often: Round is the flags' lowest bit.
+                int isRound = item.Flags & HintEdge.Round;
+                roundCount += isRound;
+                straightCount += 1 - isRound;
 
                 // Where the segment has a serif, its link is passed over.
                 bool isSerif = item.Serif >= 0 && segments[item.Serif].Edge != edge;
