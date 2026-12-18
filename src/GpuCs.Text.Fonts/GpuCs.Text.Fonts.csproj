@@ -8,6 +8,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\GpuCs.Imaging.Codecs\GpuCs.Imaging.Codecs.csproj" />
+    <ProjectReference Include="..\GpuCs.Text.Unicode\GpuCs.Text.Unicode.csproj" />
     <InternalsVisibleTo Include="GpuCs.Tests" />
   </ItemGroup>
 </Project>
