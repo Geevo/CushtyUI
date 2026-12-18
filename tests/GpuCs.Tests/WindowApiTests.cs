@@ -126,6 +126,23 @@ public class WindowApiTests
         await Assert.That(app.Heard.Contains(WindowChanges.Size | WindowChanges.Position)).IsTrue();
     }
 
+    private sealed class QuietApp : ComponentApp
+    {
+        protected override void Render()
+        {
+            Text("Nothing to save");
+        }
+    }
+
+    [Test]
+    public async Task OnlyAnAppThatCanActOnShutdownHoldsItUp()
+    {
+        await Assert.That(DesktopLoop.WatchesShutdown(new QuietApp(), new DesktopOptions())).IsFalse();
+        var asked = new DesktopOptions { WatchShutdown = true };
+        await Assert.That(DesktopLoop.WatchesShutdown(new QuietApp(), asked)).IsTrue();
+        await Assert.That(DesktopLoop.WatchesShutdown(new WatchingApp(), new DesktopOptions())).IsTrue();
+    }
+
     [Test]
     public async Task AResizeByTheFrameIsToldAsItStartsAndEnds()
     {

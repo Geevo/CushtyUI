@@ -54,7 +54,7 @@ internal sealed class DesktopLoop : IDisposable
         _preferences = preferences;
         _displayPending = main.Window.VideoDriver == "wayland";
         _displayShown = _displayPending ? 0 : main.Window.DisplayId;
-        _shutdown = ShutdownWatch.Start(title, windows.WakeAny);
+        _shutdown = WatchesShutdown(app, options) ? ShutdownWatch.Start(title, windows.WakeAny) : null;
         if (app.SemanticTree == null)
         {
             return;
@@ -242,6 +242,14 @@ internal sealed class DesktopLoop : IDisposable
             HandleFor(target, in platformEvent);
         }
     }
+
+    /// <summary>
+    /// Whether to watch the computer shutting down for <paramref name="app"/>: when it can act on it, its
+    /// <c>OnCloseRequested</c> its own or <see cref="DesktopOptions.WatchShutdown"/> set; otherwise no thread and no
+    /// bus connection are made for it.
+    /// </summary>
+    internal static bool WatchesShutdown(AppBase app, DesktopOptions options) =>
+        options.WatchShutdown || app.AnswersClose;
 
     // The window events for no window in particular go to: the main one, or the first still open once it has closed
     // (DesktopOptions.QuitWhenLastWindowCloses).

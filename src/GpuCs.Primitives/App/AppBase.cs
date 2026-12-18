@@ -8,6 +8,20 @@ namespace GpuCs.UI;
 /// </summary>
 public abstract class AppBase
 {
+    /// <summary>
+    /// The app has its own <see cref="OnCloseRequested"/>, so it can act on the computer shutting down (save, or ask
+    /// to wait): only then does a host hold up the shutdown for it.
+    /// </summary>
+    internal bool AnswersClose
+    {
+        get
+        {
+            // A delegate to a virtual method is to the override this app runs, which says whose it is.
+            Func<UiContext, CloseReason, bool> answer = OnCloseRequested;
+            return answer.Method.DeclaringType != typeof(AppBase);
+        }
+    }
+
     /// <summary>The window this app runs in: set as the host makes it, before <see cref="OnStart"/>.</summary>
     internal AppWindow? HostWindow;
 

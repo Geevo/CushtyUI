@@ -48,6 +48,13 @@ public sealed record DesktopOptions
     /// </summary>
     public bool QuitWhenLastWindowCloses { get; init; }
 
+    /// <summary>
+    /// Linux: holds up the computer shutting down for the app, as one whose <c>OnCloseRequested</c> is its own is
+    /// held up without asking, for an app that saves as it quits rather than when asked to close. It costs a thread
+    /// and a connection to the system bus, so an app with nothing to save leaves it off.
+    /// </summary>
+    public bool WatchShutdown { get; init; }
+
     /// <summary>GPUCS_PACING names a <see cref="PresentPacing"/>; FIFO without it.</summary>
     private static PresentPacing PacingFromEnvironment()
     {
