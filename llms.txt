@@ -273,8 +273,12 @@ means the dialog's element (`click "Refund" button`).
   `foreach (int row in list.RowsOnScreen) { ... }`, the rows on screen. A long column among other content of a
   scrolling page: `foreach (int row in column.RowsNearView(keys))`, a key a row, the rest standing as space.
 - A form field: `using (Field("Email address", error, "hint", id: "email")) { TextField(_email); }`: the label
-  names the control; a non-null error turns its border red, marks it invalid and shows under it, scrolled into view.
-  `Focus("email")` on the field's id focuses its control. Checked on save:
+  names the control, a text field or any other (`using (Field("Priority")) { Select(_priority, ["Low", "High"]); }`,
+  a `Segmented`, a `DateField`); a non-null error turns its border red, marks it invalid and shows under it, scrolled
+  into view. Fields side by side: `Row().Gap(12).ItemsStart()`, a button after them in `Field("")` (the label's line,
+  no name) so it lines up and an error moves nothing. A date that may be left out: `_due = new DateState(null)`,
+  `_due.Date` null until picked, a × clears it. `Focus("email")` on the field's id focuses its control (a page's
+  ids only, never a control's own parts). Checked on save:
 
   ```csharp
   [Command]
@@ -284,6 +288,24 @@ means the dialog's element (`click "Refund" button`).
       if (_emailError != null)
       {
           Focus("email");
+      }
+  }
+  ```
+- Pages under a header of tabs: each a `Page` (a `View`) with its own `Content`, placed by the app, which names the
+  window after it:
+
+  ```csharp
+  protected override void Render()   // the app's
+  {
+      using (Tabs(label: "Sections").PadX(16))
+      {
+          Tab("Orders", _tab == 0, ShowCommand(0));
+          Tab("Stock", _tab == 1, ShowCommand(1));
+      }
+
+      using (TabPanel())
+      {
+          Place(_tab == 0 ? _orders : _stock);   // fields: readonly OrdersPage _orders = new();
       }
   }
   ```
