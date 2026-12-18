@@ -198,7 +198,7 @@ public abstract partial class UiView<TMsg> : IUiHost<TMsg> where TMsg : struct
 
     /// <summary>Renders a child view into the current builder.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected void Show(UiView<TMsg> view) => view.Render(CurrentUi);
+    protected void Place(UiView<TMsg> view) => view.Render(CurrentUi);
 
     /// <inheritdoc cref="Ui{TMsg}.Below(float)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

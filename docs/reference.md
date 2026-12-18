@@ -45,14 +45,15 @@ the state changes, so none re-runs `Render`.
 
 ### How the API fits together
 
-- **Views, state, and commands (`ComponentApp` & `ComponentView`).** Every view follows one predictable shape: **State** (plain
+- **Views, state, and commands (`ComponentApp`, `View` and `Page`).** Every view follows one predictable shape: **State** (plain
   C# fields and control state objects) → **`Render()`** (pure description of UI from state) → **`[Command]`**
-  methods (the only place state mutates). Both `ComponentApp` (window root) and `ComponentView` (reusable widgets,
-  panels, pages) inherit `UiApp` / `UiView` and expose both the core primitives and the built-in widgets (`Row`,
+  methods (the only place state mutates). Both `ComponentApp` (window root) and `View` (reusable widgets,
+  panels; `Page` is a `View` that is one of the app's pages) inherit `UiApp` / `UiView` and expose both the core primitives and the built-in widgets (`Row`,
   `Column`, `Text`, `Button`, `Card`, `Table`, `Colors`, `Below`, `Shortcut`, `Divider`, ...) directly as `protected`
   methods with zero runtime overhead (`AggressiveInlining`) — no `ui.` prefix and no `Ui<Command>` parameter
   threading. Apps building a custom design system on `GpuCs.Primitives` alone can inherit `UiApp` / `UiView` directly.
-  Compose child views with `Show(_sidebar)`, share look presets via extension
+  Compose child views with `Place(_sidebar)`, which renders one where the call is (a `using` nests, a `Place`
+  puts a view there), share look presets via extension
   methods on `Element` (aliased to `Element<Command>` by `GpuCs.App.targets`, as `Container` is to
   `Container<Command>`), and wire clicks with `[Command]`
   methods on a `partial` class (`SwitchCommand`, `PickSizeCommand(size)` for one taking a value, `MoveCommand(card, -1)` for
@@ -241,8 +242,8 @@ the state changes, so none re-runs `Render`.
   - `.OnStep(StepState, command)`: arrows, Page keys, Home and End as steps, from screen readers too;
   - `.Value`, `.ValueText`, `.Checked`, `.Expanded`, `.Selected` and `.Role` for screen readers
     (`Role.Document` for a viewer's text or bytes, read as content rather than controls; the landmarks a screen
-    reader jumps between on a container, `Column(role: Role.Main)`, `Navigation`, `Region` and `Complementary`
-    named with `label:`, and `Article` for a message in a `Log`);
+    reader jumps between on a container, `Column(role: Role.Navigation)`, `Region` and `Complementary`
+    named with `label:` (the main one is `Content(title)`), and `Article` for a message in a `Log`);
   - `.Control(ControlState, command)`: a timer (`Due`, `OnTimer`), the pointer or the focus coming inside (`OnInside`)
     and a click on one of its parts (`.ClickPart(2)` on a button in it, `OnClick(2)`), for a control that keeps its own
     time, as the toasts do; and keys before its text has them (`OnKey`), the focus going (`OnFocus`), a part held down
@@ -894,8 +895,13 @@ private void Apply()
 }
 ```
 
-A window's title can follow the page: `WindowTitle(folder.Name)` in a render renames it, in its title bar, the task
-switcher and for a screen reader, and a render that doesn't call it gives it back its `Title`. A mouse's side buttons
+What the window shows is its content, one a window: `Content("Inbox")` is a column that fills the room it's given and
+takes the chain as any (`using (Content(folder.Name).Pad(24).Gap(12))`), the window's main landmark for a screen
+reader, named after it, and the window's title, in its title bar and the task switcher. An app that shows one page at
+a time places the page (`Place(_inbox)`, a `Page`) and each page has its own `Content`, so the title follows the
+page; a render with none gives the window back its `Title`. `WindowTitle(text)` alone renames the window without a
+landmark (a dirty marker on a document's name). A second `Content` in one render is GPUCS016, and one anywhere in
+the window `check`'s `two-content`. A mouse's side buttons
 come as the keys `Keys.BrowserBack` and `Keys.BrowserForward`, as a keyboard's Back and Forward keys do, so
 `Shortcut(Keys.BrowserBack, KeyModifiers.None, BackCommand)` takes both, a focused text field too.
 
@@ -1473,7 +1479,7 @@ src/GpuCs.Core             pure engine (zero dependencies): geometry, Motion (Sp
 src/GpuCs.Primitives       UI primitives (Ui/Element fluent builder, ElementTree reconciliation, flex/grid layout,
                            styles, semantics) and portable app runtime (AppBase, UiApp, UiView, UiContext)
 src/GpuCs.Components       built-in themed widgets (Button, Card, Table, TreeView, Tabs, Menus, Fields, RichText, ...)
-                           and ComponentApp / ComponentView bare-call shorthands, all on the primitives' public calls
+                           and ComponentApp / View bare-call shorthands, all on the primitives' public calls
 src/GpuCs.Hosting          what runs an app: DesktopHost in its windows, HeadlessHost in none, the loop and the render
                            thread, and the platform's screen-reader bridges, which read the UI:
   Platform/Uia             the accessibility tree over UI Automation (Windows)

@@ -9,7 +9,7 @@ using GpuCs.Text;
 
 namespace GpuCs.UI;
 
-public abstract partial class ComponentView
+public abstract partial class View
 {
     /// <inheritdoc cref="UiComponents.Card{TMsg}(Ui{TMsg}, Axis, ElementId?, Role?, string?, string, int, string)"/>
     [Opens]

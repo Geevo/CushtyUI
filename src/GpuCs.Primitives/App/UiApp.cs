@@ -113,7 +113,7 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
     protected Vector2 ContextPoint => _ui.ContextPoint;
 
     /// <summary>Renders a child view into the current builder.</summary>
-    protected void Show(UiView<TMsg> view) => view.Render(_ui);
+    protected void Place(UiView<TMsg> view) => view.Render(_ui);
 
     /// <inheritdoc cref="Ui{TMsg}.Below(float)"/>
     protected bool Below(float width) => _ui.Below(width);

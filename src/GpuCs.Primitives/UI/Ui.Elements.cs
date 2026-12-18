@@ -121,6 +121,20 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         return BoxCore().Direction(Axis.Column);
     }
 
+    /// <summary>
+    /// What the window is showing: a column that fills the room it is given and is the window's main landmark,
+    /// named <paramref name="title"/> for a screen reader, and the window's title (its title bar, the task switcher)
+    /// while it is rendered. One a window: a view that navigates gives each of its pages its own title in it.
+    /// </summary>
+    private Element<TMsg> ContentCore(
+        string title, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+    {
+        Source(callerFile, callerLine, callerMember);
+        WindowTitle(title);
+        return BoxCore().Direction(Axis.Column).Role(Role.Main).Label(title).Grow();
+    }
+
     /// <summary>A liquid group laid out as a row: see <see cref="Element{TMsg}.Liquid"/>.</summary>
     public Element<TMsg> Liquid(
         float blend = 24, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,

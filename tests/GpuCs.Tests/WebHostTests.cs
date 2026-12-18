@@ -113,7 +113,7 @@ internal sealed class FakeWebBridge : IWebBridge
     public void MoveSemantics(ReadOnlySpan<byte> moves) => SemanticMoves.Add(moves.ToArray());
 }
 
-internal sealed class CounterWebApp : ComponentView<int>, IWebApp<int>
+internal sealed class CounterWebApp : View<int>, IWebApp<int>
 {
     public int Clicks { get; private set; }
 

@@ -21,7 +21,7 @@ public sealed partial class RichToolbar(GalleryApp app, Func<RichTextState> docu
     private readonly TextEditor _address = new();
     private LinkView? _link;
 
-    /// <summary>Whether the link dialog is open; the page shows it with <c>Show(toolbar.Link)</c>.</summary>
+    /// <summary>Whether the link dialog is open; the page shows it with <c>Place(toolbar.Link)</c>.</summary>
     public bool LinkOpen { get; private set; }
 
     /// <summary>The link dialog, a view of its own: the page shows it where its dialogs go while
@@ -118,7 +118,7 @@ public sealed partial class RichToolbar(GalleryApp app, Func<RichTextState> docu
     }
 
     // The link dialog: the toolbar's address and commands, drawn where the page puts its dialogs.
-    private sealed class LinkView(RichToolbar toolbar) : ComponentView
+    private sealed class LinkView(RichToolbar toolbar) : View
     {
         protected override void Render()
         {

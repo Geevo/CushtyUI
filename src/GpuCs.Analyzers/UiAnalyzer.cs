@@ -97,6 +97,12 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
             + "command for its result",
         Category, DiagnosticSeverity.Warning, isEnabledByDefault: true, helpLinkUri: Help + "GPUCS015");
 
+    public static readonly DiagnosticDescriptor SecondContent = new(
+        "GPUCS016", "A second Content in one render",
+        "A second Content(...) in one render: a window shows one content, which it is named after; make this one a "
+            + "Column(), or place the page that has its own Content",
+        Category, DiagnosticSeverity.Warning, isEnabledByDefault: true, helpLinkUri: Help + "GPUCS016");
+
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } =
     [
         StringEachRender,
@@ -112,6 +118,7 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
         CommandTakesContext,
         WorkInConstructor,
         WaitsOnTask,
+        SecondContent,
     ];
 
     public override void Initialize(AnalysisContext context)
@@ -123,8 +130,8 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
             INamedTypeSymbol? ui = start.Compilation.GetTypeByMetadataName("GpuCs.UI.Ui`1");
             INamedTypeSymbol? uiView = start.Compilation.GetTypeByMetadataName("GpuCs.UI.UiView`1");
             INamedTypeSymbol? uiViewCommand = start.Compilation.GetTypeByMetadataName("GpuCs.UI.UiView");
-            INamedTypeSymbol? componentView = start.Compilation.GetTypeByMetadataName("GpuCs.UI.ComponentView`1");
-            INamedTypeSymbol? componentViewCommand = start.Compilation.GetTypeByMetadataName("GpuCs.UI.ComponentView");
+            INamedTypeSymbol? viewType = start.Compilation.GetTypeByMetadataName("GpuCs.UI.View`1");
+            INamedTypeSymbol? commandViewType = start.Compilation.GetTypeByMetadataName("GpuCs.UI.View");
             INamedTypeSymbol? uiApp = start.Compilation.GetTypeByMetadataName("GpuCs.UI.UiApp`1");
             INamedTypeSymbol? uiAppCommand = start.Compilation.GetTypeByMetadataName("GpuCs.UI.UiApp");
             INamedTypeSymbol? componentApp = start.Compilation.GetTypeByMetadataName("GpuCs.UI.ComponentApp`1");
@@ -139,7 +146,7 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
             }
 
             var types = new Types(
-                ui, uiView, uiViewCommand, componentView, componentViewCommand,
+                ui, uiView, uiViewCommand, viewType, commandViewType,
                 uiApp, uiAppCommand, componentApp, componentAppCommand, uiComponents, element, container, color);
             start.RegisterOperationAction(
                 context => InterpolatedString(context, types), OperationKind.InterpolatedString);
@@ -159,6 +166,8 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
             start.RegisterSymbolAction(context => HidesCall(context, types), SymbolKind.NamedType);
             start.RegisterOperationAction(context => KeptAsElement(context, types), OperationKind.Conversion);
             start.RegisterOperationAction(context => StartedInConstructor(context, types), OperationKind.Invocation);
+            start.RegisterSyntaxNodeAction(
+                context => TwoContents(context, types), SyntaxKind.MethodDeclaration);
             start.RegisterOperationAction(
                 Waits, OperationKind.Invocation, OperationKind.PropertyReference);
             INamedTypeSymbol? command = start.Compilation.GetTypeByMetadataName("GpuCs.UI.CommandAttribute");
@@ -175,8 +184,8 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
         INamedTypeSymbol ui,
         INamedTypeSymbol? uiView,
         INamedTypeSymbol? uiViewCommand,
-        INamedTypeSymbol? componentView,
-        INamedTypeSymbol? componentViewCommand,
+        INamedTypeSymbol? viewType,
+        INamedTypeSymbol? commandViewType,
         INamedTypeSymbol? uiApp,
         INamedTypeSymbol? uiAppCommand,
         INamedTypeSymbol? componentApp,
@@ -192,9 +201,9 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
             return SymbolEqualityComparer.Default.Equals(definition, ui)
                 || (uiView != null && SymbolEqualityComparer.Default.Equals(definition, uiView))
                 || (uiViewCommand != null && SymbolEqualityComparer.Default.Equals(definition, uiViewCommand))
-                || (componentView != null && SymbolEqualityComparer.Default.Equals(definition, componentView))
-                || (componentViewCommand != null
-                    && SymbolEqualityComparer.Default.Equals(definition, componentViewCommand))
+                || (viewType != null && SymbolEqualityComparer.Default.Equals(definition, viewType))
+                || (commandViewType != null
+                    && SymbolEqualityComparer.Default.Equals(definition, commandViewType))
                 || (uiApp != null && SymbolEqualityComparer.Default.Equals(definition, uiApp))
                 || (uiAppCommand != null && SymbolEqualityComparer.Default.Equals(definition, uiAppCommand))
                 || (componentApp != null && SymbolEqualityComparer.Default.Equals(definition, componentApp))
@@ -1094,6 +1103,36 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
         }
     }
 
+    // GPUCS016: two of gpu-cs's Content(...) calls in one method. A window has one content, its main landmark and
+    // the source of its title; a second in another view's render is the check rule two-content's to find.
+    private static void TwoContents(SyntaxNodeAnalysisContext context, Types types)
+    {
+        bool seen = false;
+        foreach (InvocationExpressionSyntax call in context.Node.DescendantNodes().OfType<InvocationExpressionSyntax>())
+        {
+            string? name = call.Expression switch
+            {
+                IdentifierNameSyntax identifier => identifier.Identifier.Text,
+                MemberAccessExpressionSyntax access => access.Name.Identifier.Text,
+                _ => null,
+            };
+            if (name != "Content"
+                || context.SemanticModel.GetSymbolInfo(call, context.CancellationToken).Symbol
+                    is not IMethodSymbol { ContainingType: { } owner }
+                || !types.IsUi(owner))
+            {
+                continue;
+            }
+
+            if (seen)
+            {
+                context.ReportDiagnostic(Diagnostic.Create(SecondContent, call.GetLocation()));
+            }
+
+            seen = true;
+        }
+    }
+
     // GPUCS015: waiting on a task, task.Result, task.Wait(), task.GetAwaiter().GetResult() or Task.WaitAll, anywhere
     // in an app, as a page's command reaches a helper class's code too (an app's trust command hung in a file write
     // its signer store waited on). The app thread is its synchronisation context, so an await in the task waits for
@@ -1218,7 +1257,7 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
         type is INamedTypeSymbol { Name: "Task" or "ValueTask" } named
             && named.ContainingNamespace?.ToDisplayString() == "System.Threading.Tasks";
 
-    // A page: a class deriving from one of gpu-cs's page classes (UiApp, UiView, ComponentApp, ComponentView).
+    // A page: a class deriving from one of gpu-cs's page classes (UiApp, UiView, ComponentApp, View).
     private static bool IsPage(INamedTypeSymbol type, Types types)
     {
         for (INamedTypeSymbol? baseType = type.BaseType; baseType != null; baseType = baseType.BaseType)

@@ -39,9 +39,9 @@ if (args.Length > 0 && args[0] is "--check" or "--shot")
     }
 }
 
-Page startPage = Environment.GetEnvironmentVariable("GALLERY_PAGE") is { } pageName
-    ? Enum.Parse<Page>(pageName)
-    : Page.Home;
+Screen startPage = Environment.GetEnvironmentVariable("GALLERY_PAGE") is { } pageName
+    ? Enum.Parse<Screen>(pageName)
+    : Screen.Home;
 var window = new WindowOptions
 {
     Title = "gpu-cs · Gallery",
@@ -64,7 +64,7 @@ public static class GalleryShot
         Directory.CreateDirectory(dir);
         using FontLibrary fonts = FontLibrary.CreateDefault(files) ?? throw new InvalidOperationException("No fonts.");
         GalleryFonts.Add(fonts);
-        foreach (Page page in Enum.GetValues<Page>())
+        foreach (Screen page in Enum.GetValues<Screen>())
         {
             for (int mode = 0; mode < 2; mode++)
             {
@@ -114,6 +114,6 @@ public static class GalleryShot
         host.Key(GpuCs.Platform.Keys.Escape);
         host.Settle();
         Console.WriteLine($"after second escape: focused '{host.Focused?.Name}', page {app.CurrentPage}");
-        return app.CurrentPage == Page.Drag ? 0 : 1;
+        return app.CurrentPage == Screen.Drag ? 0 : 1;
     }
 }

@@ -80,6 +80,9 @@ gpu-cs's own native libraries: in a worktree, link the checkout's `native/out`.
   `Now`, `Focus("email")`, `SetClipboard(text)`, `OpenWindow(...)`, `ShowFileDialog(...)`, `Context` for the rest.
   The page's own window is `Window`: `Window.State = WindowState.Maximized`, `Window.Bounds`, `Window.Scale`, and
   `OnWindowChanged` hears what changed.
+- What the window shows is `Content("Inbox")`, one a window: the column round a page that fills its room, names
+  the window and is its main landmark. A view is a `View` (a `Page` for one of the app's pages), put where it goes
+  with `Place(view)`; an app showing one page at a time places it, and the page has the `Content`.
 - A page reads as nested bodies: a container opens as it's made and closes at the end of its `using`. What an
   element is goes in the call (its content, id, role and label), how it's laid out and looks chains after it,
   `using (Card(Axis.Row).Gap(12).Pad(16)) { ... }`.

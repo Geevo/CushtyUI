@@ -6,7 +6,7 @@ namespace GpuCs.UI;
 /// A <see cref="UiView{TMsg}"/> with bare-call shorthands forwarded to <see cref="UiView{TMsg}.CurrentUi"/> for
 /// <c>GpuCs.Components</c> widgets.
 /// </summary>
-public abstract partial class ComponentView<TMsg> : UiView<TMsg> where TMsg : struct
+public abstract partial class View<TMsg> : UiView<TMsg> where TMsg : struct
 {
     /// <inheritdoc cref="UiComponents.WindowButtons{TMsg}"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -20,7 +20,7 @@ public abstract partial class ComponentView<TMsg> : UiView<TMsg> where TMsg : st
 /// <summary>
 /// A <see cref="UiView"/> using <see cref="Command"/> with bare-call shorthands for <c>GpuCs.Components</c> widgets.
 /// </summary>
-public abstract partial class ComponentView : UiView
+public abstract partial class View : UiView
 {
     /// <inheritdoc cref="UiComponents.WindowButtons{TMsg}"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -29,4 +29,13 @@ public abstract partial class ComponentView : UiView
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") =>
         CurrentUi.WindowButtons(side, minimize, maximize, callerFile, callerLine, callerMember);
+}
+
+/// <summary>
+/// A page of an app: a view the app places where it shows one page at a time, its <c>Render</c> usually one
+/// <c>Content("Title")</c> round what it shows, which names the window after it. A <see cref="View"/> in all but
+/// its name, which says what it is.
+/// </summary>
+public abstract class Page : View
+{
 }

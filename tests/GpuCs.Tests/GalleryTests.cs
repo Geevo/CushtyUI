@@ -13,9 +13,9 @@ namespace GpuCs.Tests;
 public class GalleryTests
 {
     // Pages that are live by design: prices tick, devices report, people type.
-    private static readonly Page[] Live = [Page.Stocks, Page.Rmm, Page.Chat];
+    private static readonly Screen[] Live = [Screen.Stocks, Screen.Rmm, Screen.Chat];
 
-    public static IEnumerable<Page> AllPages() => Enum.GetValues<Page>();
+    public static IEnumerable<Screen> AllPages() => Enum.GetValues<Screen>();
 
     // The Gallery's glow behind the sidebar is a wide blur, and lavapipe's sums come out up to 3 levels from NVIDIA's
     // at a few pixels of it: 2 levels, the default, failed every page on lavapipe by 2 to 7 pixels.
@@ -25,7 +25,8 @@ public class GalleryTests
         int width = GalleryApp.Width, int height = GalleryApp.Height) =>
         new(app, new HeadlessOptions { Width = width, Height = height, Scale = scale, Fonts = fonts });
 
-    private static GalleryApp App(Page page, bool dark = true) => new(page, dark ? 1 : 0) { LoadDictionaries = false };
+    private static GalleryApp App(Screen page, bool dark = true) =>
+        new(page, dark ? 1 : 0) { LoadDictionaries = false };
 
     private static string FocusedName(HeadlessHost host) => host.Focused?.Name ?? "(none)";
 
@@ -59,7 +60,7 @@ public class GalleryTests
 
     [Test]
     [MethodDataSource(nameof(AllPages))]
-    public async Task EveryPageOpensCleanAndIdles(Page page)
+    public async Task EveryPageOpensCleanAndIdles(Screen page)
     {
         using FontLibrary fonts = Headless.BundledFonts();
         foreach (bool dark in (bool[])[false, true])
@@ -81,7 +82,7 @@ public class GalleryTests
 
     [Test]
     [MethodDataSource(nameof(AllPages))]
-    public async Task EveryPageMatchesItsGolden(Page page)
+    public async Task EveryPageMatchesItsGolden(Screen page)
     {
         using FontLibrary fonts = Headless.BundledFonts();
         foreach (bool dark in (bool[])[false, true])
@@ -91,7 +92,7 @@ public class GalleryTests
             string theme = dark ? "dark" : "light";
             string golden = $"page-{page.ToString().ToLowerInvariant()}-{theme}@1x";
             ImageDiff diff = Headless.CheckGolden(host, golden, Tolerance);
-            bool fringe = page == Page.Glass
+            bool fringe = page == Screen.Glass
                 && diff.SameSize
                 && diff.PixelsOverTolerance <= GlassFringePixels
                 && diff.MaxDelta <= GlassFringeDelta;
@@ -113,7 +114,7 @@ public class GalleryTests
         }
 
         using FontLibrary fonts = Headless.BundledFonts();
-        using var host = new HeadlessHost(App(Page.Home), new HeadlessOptions
+        using var host = new HeadlessHost(App(Screen.Home), new HeadlessOptions
         {
             Width = GalleryApp.Width,
             Height = GalleryApp.Height,
@@ -140,7 +141,7 @@ public class GalleryTests
     public async Task ToolbarPressesKeepTheCaretInTheBody()
     {
         using FontLibrary fonts = Headless.BundledFonts();
-        GalleryApp app = App(Page.Mail);
+        GalleryApp app = App(Screen.Mail);
         using HeadlessHost host = OpenMail(app, fonts);
         host.Focus("Message", Role.TextField);
         host.Type("plain ");
@@ -163,7 +164,7 @@ public class GalleryTests
     public async Task AToolbarMenuTakesTheKeysQuietlyAndGivesThemBack()
     {
         using FontLibrary fonts = Headless.BundledFonts();
-        GalleryApp app = App(Page.Mail);
+        GalleryApp app = App(Screen.Mail);
         using HeadlessHost host = OpenMail(app, fonts);
         host.Focus("Message", Role.TextField);
         host.Type("Hello");
@@ -187,7 +188,7 @@ public class GalleryTests
     public async Task TheLinkDialogOpensOnItsFieldAndEnterSetsTheLink()
     {
         using FontLibrary fonts = Headless.BundledFonts();
-        GalleryApp app = App(Page.Mail);
+        GalleryApp app = App(Screen.Mail);
         using HeadlessHost host = OpenMail(app, fonts);
         host.Focus("Message", Role.TextField);
         host.Type("see the notes");
@@ -224,7 +225,7 @@ public class GalleryTests
     public async Task TheContextMenuCutsAndPastesRichText()
     {
         using FontLibrary fonts = Headless.BundledFonts();
-        GalleryApp app = App(Page.Mail);
+        GalleryApp app = App(Screen.Mail);
         using HeadlessHost host = OpenMail(app, fonts);
         host.Focus("Message", Role.TextField);
         host.Type("one ");
@@ -255,7 +256,7 @@ public class GalleryTests
     public async Task ASelectionStaysHighlightedWhileTheContextMenuIsOpen()
     {
         using FontLibrary fonts = Headless.BundledFonts();
-        GalleryApp app = App(Page.Mail);
+        GalleryApp app = App(Screen.Mail);
         using HeadlessHost host = OpenMail(app, fonts);
         // A field: its highlight is the window's one decoration.
         int subject = host.Focus("Subject", Role.TextField).VisualId;
@@ -330,7 +331,7 @@ public class GalleryTests
     public async Task SendShowsHtmlAndPlainTextAndUndoBringsTheDraftBack()
     {
         using FontLibrary fonts = Headless.BundledFonts();
-        GalleryApp app = App(Page.Mail);
+        GalleryApp app = App(Screen.Mail);
         using HeadlessHost host = OpenMail(app, fonts);
         // A contact from the suggestions, one outside the company: the banner warns.
         host.Focus("To", Role.TextField);
@@ -369,7 +370,7 @@ public class GalleryTests
     public async Task TheCustomPageIsIdleFocusedHoveredAndMidDrag()
     {
         using FontLibrary fonts = Headless.BundledFonts();
-        using HeadlessHost host = Open(App(Page.Custom), fonts);
+        using HeadlessHost host = Open(App(Screen.Custom), fonts);
         host.Settle();
         int Idle()
         {
@@ -404,7 +405,7 @@ public class GalleryTests
     public async Task TheKnobTurnsByDragWheelKeysAndScreenReader()
     {
         using FontLibrary fonts = Headless.BundledFonts();
-        GalleryApp app = App(Page.Custom);
+        GalleryApp app = App(Screen.Custom);
         using HeadlessHost host = Open(app, fonts);
         host.Settle();
         SemanticNode knob = Show(host, "Bass", Role.Slider);
@@ -434,7 +435,7 @@ public class GalleryTests
     public async Task TheStarsAreARadioGroupWithKeysAndHover()
     {
         using FontLibrary fonts = Headless.BundledFonts();
-        GalleryApp app = App(Page.Custom);
+        GalleryApp app = App(Screen.Custom);
         using HeadlessHost host = Open(app, fonts);
         host.Settle();
         SemanticNode group = Show(host, "Your rating", Role.RadioGroup);
@@ -470,7 +471,7 @@ public class GalleryTests
     public async Task LoadRunsOnThePoolAndPostsItsAnswer()
     {
         using FontLibrary fonts = Headless.BundledFonts();
-        GalleryApp app = App(Page.Custom);
+        GalleryApp app = App(Screen.Custom);
         app.Custom.LoadDelay = 300; // long enough that the click returns before the answer, even on a busy machine
         using HeadlessHost host = Open(app, fonts);
         host.Settle();
@@ -494,7 +495,7 @@ public class GalleryTests
     public async Task TheEventsTableReadsTheNextPageWhenScrolledNearItsEnd()
     {
         using FontLibrary fonts = Headless.BundledFonts();
-        GalleryApp app = App(Page.Lists);
+        GalleryApp app = App(Screen.Lists);
         app.Lists.EventDelay = 100;
         using HeadlessHost host = Open(app, fonts);
         host.Settle();
@@ -526,7 +527,7 @@ public class GalleryTests
         }
 
         using FontLibrary fonts = Headless.BundledFonts();
-        using var host = new HeadlessHost(App(Page.Custom), new HeadlessOptions
+        using var host = new HeadlessHost(App(Screen.Custom), new HeadlessOptions
         {
             Width = GalleryApp.Width,
             Height = GalleryApp.Height,
@@ -543,7 +544,7 @@ public class GalleryTests
     public async Task CustomControlsAllocateNothing()
     {
         using FontLibrary fonts = Headless.BundledFonts();
-        GalleryApp app = App(Page.Custom);
+        GalleryApp app = App(Screen.Custom);
         using HeadlessHost host = Open(app, fonts);
         host.Settle();
         var actions = (ISemanticActions)app;
@@ -602,7 +603,7 @@ public class GalleryTests
     public async Task EveryCardShowsTheCodeThatMadeIt()
     {
         using FontLibrary fonts = Headless.BundledFonts();
-        foreach (Page page in AllPages())
+        foreach (Screen page in AllPages())
         {
             using HeadlessHost host = Open(App(page), fonts);
             host.Settle();
@@ -636,7 +637,7 @@ public class GalleryTests
     public async Task ACardsCodeHasTheMembersItUses()
     {
         using FontLibrary fonts = Headless.BundledFonts();
-        using HeadlessHost host = Open(App(Page.Text), fonts);
+        using HeadlessHost host = Open(App(Screen.Text), fonts);
         host.Settle();
         host.Click("The code of Rich paragraphs", Role.Button);
         host.Settle();
@@ -663,7 +664,7 @@ public class GalleryTests
     public async Task AClickOnAGlassNotificationDismissesIt()
     {
         using FontLibrary fonts = Headless.BundledFonts();
-        using HeadlessHost host = Open(App(Page.Glass), fonts);
+        using HeadlessHost host = Open(App(Screen.Glass), fonts);
         host.Settle();
         host.Click("Notify", Role.Button);
         host.Settle();

@@ -51,7 +51,7 @@ public class WindowsUiaTests
             return;
         }
 
-        const string GalleryTitle = "gpu-cs · Gallery";
+        const string GalleryTitle = "Home"; // the page it opens on, whose Content names the window
         var start = new ProcessStartInfo(gallery)
         {
             UseShellExecute = false,
@@ -59,7 +59,7 @@ public class WindowsUiaTests
         };
         using Process app = Process.Start(start)!;
         string script = Path.Combine(Path.GetTempPath(), "gpucs-uia-" + Guid.NewGuid().ToString("N") + ".ps1");
-        // The title has a non-ASCII dot.
+        // A title may have a character past ASCII.
         var withBom = new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: true);
         File.WriteAllText(script, File.ReadAllText(ClientScript), withBom);
         try

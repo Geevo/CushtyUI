@@ -35,7 +35,7 @@ public sealed partial class NotesApp : ComponentApp
 
     protected override void Render()
     {
-        using (Column().Grow().Pad(24).Gap(12))
+        using (Content("Notes").Pad(24).Gap(12))    // what the window shows, and its title
         {
             Text("Notes").Title().Bold();
             Text($"{_notes.Count} to do").Muted();

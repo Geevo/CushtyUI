@@ -55,7 +55,7 @@ internal sealed class CommandApp : ComponentApp
 /// A view whose command reaches the window with bare calls, as a page's render does: the clock, the clipboard, the
 /// focus and whether it runs headless, with no <c>UiContext</c> handed to it.
 /// </summary>
-internal sealed class BareCommandView : ComponentView
+internal sealed class BareCommandView : View
 {
     public readonly TextEditor Name = new();
     public double CopiedAt = -1;
@@ -100,7 +100,7 @@ internal sealed class BareCommandApp : ComponentApp
     {
         RenderedAt = Now;
         Root.Pad(16).Gap(8);
-        Show(View);
+        Place(View);
         Button("Tick", TickCommand);
     }
 }

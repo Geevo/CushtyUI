@@ -23,7 +23,7 @@ public class RenderTimeBench
         using FontLibrary fonts = Headless.BundledFonts();
         var lines = new List<string>();
         double total = 0;
-        foreach (Page page in Enum.GetValues<Page>())
+        foreach (Screen page in Enum.GetValues<Screen>())
         {
             var app = new GalleryApp(page, 1) { LoadDictionaries = false };
             using HeadlessHost host = GalleryTests.Open(app, fonts);

@@ -48,7 +48,7 @@ public sealed partial class NotesApp : ComponentApp
     // The window follows the OS's light or dark and fills itself with the theme's background; sweep checks both.
     protected override void Render()
     {
-        using (Column().Grow().Pad(24).Gap(12))
+        using (Content("Notes").Pad(24).Gap(12))    // what the window shows, and its title
         {
             Text("Notes").Title().Bold();
             Text($"{_notes.Count} to do").Muted();
@@ -191,7 +191,8 @@ means the dialog's element (`click "Refund" button`).
   one-line field an unbound Escape leaves it; Tab is bound only on the focused element itself, an editor indenting,
   and then needs a key that unbinds it, `tabMoves ? null : IndentCommand`). Window-wide keys:
   `Shortcut(Keys.F, KeyModifiers.Ctrl, FindCommand)`; `Keys.Down Up Enter Escape Tab F1..` are the key codes, and `Keys.BrowserBack`/`BrowserForward` a mouse's
-  side buttons too. `WindowTitle(text)` in a render renames the window. Timers are asked for in a render too, each
+  side buttons too. `Content("Inbox")`, one a window, is what it shows: a column that fills its room, the
+  window's main landmark and its title, following the page placed in it. Timers are asked for in a render too, each
   render that still wants one: `At(_uploadNext, StepCommand)` runs a command when the clock (`Now`) reaches a time,
   once for that time, and an infinite time asks for nothing; `RenderAt(Math.Floor(Now) + 1)` renders at a time (a
   clock, "3 s ago"); `RenderNextFrame()` renders at the next frame (a game, live data). A page not shown asks for none,
@@ -213,7 +214,7 @@ means the dialog's element (`click "Refund" button`).
   `IsHeadless` is true under `--headless` and in tests (don't open a file manager then). `.Error("Wrong password")`
   on a field turns its border, and its focus ring, red and marks it invalid.
 - Landmarks a screen reader jumps between go on the container as its role: `Column(role: Role.Navigation, label:
-  "Sessions")`, `Role.Main`, `Role.Region` and `Role.Complementary` (name them), `Role.Log` round a chat's
+  "Sessions")`, `Role.Region` and `Role.Complementary` (name them), `Role.Log` round a chat's
   messages and `Role.Article` round each.
 - Markdown (a chat reply, a README): parse once and keep it, `_reply = MarkdownDocument.Parse(text)`, then
   `Markdown(_reply)` in Render draws headings, lists, quotes, tables and code blocks; `Markdown(_reply,
