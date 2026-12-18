@@ -564,10 +564,7 @@ public static class TextShaper
         GlyphPosition[] positions = buffer.Pos;
         if (ShapingBuffer.IsHorizontal(buffer.Direction))
         {
-            for (int i = 0; i < buffer.Length; i++)
-            {
-                positions[i].XAdvance = font.HorizontalAdvance(data, info[i].Codepoint);
-            }
+            font.HorizontalAdvances(data, info, positions, buffer.Length);
         }
 
         if ((buffer.Scratch & ScratchFlags.HasSpaceFallback) != 0)

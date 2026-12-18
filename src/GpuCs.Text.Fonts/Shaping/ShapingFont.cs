@@ -244,6 +244,42 @@ public sealed partial class ShapingFont
 
     internal bool HasGlyph(ReadOnlySpan<byte> data, uint unicode) => TryGetNominalGlyph(data, unicode, out _);
 
+    /// <summary>
+    /// The advances across of the first <paramref name="count"/> glyphs, hb_ot_get_glyph_h_advances over a run: one
+    /// pass, the long metrics read in place where the font has no variations to apply.
+    /// </summary>
+    internal void HorizontalAdvances(ReadOnlySpan<byte> data, GlyphInfo[] info, GlyphPosition[] positions, int count)
+    {
+        bool plain = _bearingCount != 0 && !(HasNonzeroCoordinates && Face.HarfBuzzVariations is not null);
+        if (!plain)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                positions[i].XAdvance = HorizontalAdvance(data, info[i].Codepoint);
+            }
+
+            return;
+        }
+
+        uint bearings = (uint)_bearingCount;
+        uint lastLong = (uint)_longMetricCount - 1;
+        for (int i = 0; i < count; i++)
+        {
+            uint glyph = info[i].Codepoint;
+            uint advance;
+            if (glyph < bearings)
+            {
+                advance = OpenType.U16(data, _metrics + (int)(Math.Min(glyph, lastLong) * 4));
+            }
+            else
+            {
+                advance = AdvanceWithoutVariations(data, glyph);
+            }
+
+            positions[i].XAdvance = EmScaleX((int)advance);
+        }
+    }
+
     /// <summary>A glyph's advance across at the scale, hb_ot_get_glyph_h_advances.</summary>
     internal int HorizontalAdvance(ReadOnlySpan<byte> data, uint glyph)
     {
