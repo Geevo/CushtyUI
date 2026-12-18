@@ -154,7 +154,7 @@ internal static class Vp8Tables
     ];
 
     /// <summary>The DC quantizer step for each of the 128 quantizer indices.</summary>
-    public static ReadOnlySpan<byte> DcQuantizers =>
+    public static ReadOnlySpan<byte> DCQuantizers =>
     [
         4, 5, 6, 7, 8, 9, 10, 10, 11, 12, 13, 14, 15, 16, 17, 17, 18, 19, 20, 20, 21, 21, 22, 22, 23, 23, 24, 25, 25,
         26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 46, 47, 48, 49, 50, 51,
@@ -164,7 +164,7 @@ internal static class Vp8Tables
     ];
 
     /// <summary>The AC quantizer step for each of the 128 quantizer indices.</summary>
-    public static ReadOnlySpan<ushort> AcQuantizers =>
+    public static ReadOnlySpan<ushort> ACQuantizers =>
     [
         4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32,
         33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 60, 62,

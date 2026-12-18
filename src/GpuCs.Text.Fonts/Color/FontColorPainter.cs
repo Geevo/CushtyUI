@@ -1158,14 +1158,14 @@ public sealed class FontColorPainter
         for (int i = 1; i < count; i++)
         {
             ColorStop key = _stops[i];
-            int j = i - 1;
-            while (j >= 0 && _stops[j].Offset > key.Offset)
+            int before = i - 1;
+            while (before >= 0 && _stops[before].Offset > key.Offset)
             {
-                _stops[j + 1] = _stops[j];
-                j--;
+                _stops[before + 1] = _stops[before];
+                before--;
             }
 
-            _stops[j + 1] = key;
+            _stops[before + 1] = key;
         }
 
         minOffset = _stops[0].Offset;
@@ -1307,14 +1307,14 @@ public sealed class FontColorPainter
         float q2y = y2 - y0;
         float q1x = x1 - x0;
         float q1y = y1 - y0;
-        float s = (q2x * q2x) + (q2y * q2y);
+        float lengthSquared = (q2x * q2x) + (q2y * q2y);
         float lx1 = x1;
         float ly1 = y1;
-        if (s >= 0.000001f)
+        if (lengthSquared >= 0.000001f)
         {
-            float k = ((q2x * q1x) + (q2y * q1y)) / s;
-            lx1 = x1 - (k * q2x);
-            ly1 = y1 - (k * q2y);
+            float along = ((q2x * q1x) + (q2y * q1y)) / lengthSquared;
+            lx1 = x1 - (along * q2x);
+            ly1 = y1 - (along * q2y);
         }
 
         float gx0 = x0 + (minOffset * (lx1 - x0));
@@ -1864,13 +1864,13 @@ public sealed class FontColorPainter
             float area2 = 0f;
             for (int i = 0; i < 4; i++)
             {
-                int j = (i + 1) & 3;
-                float edx = qx[j] - qx[i];
-                float edy = qy[j] - qy[i];
+                int following = (i + 1) & 3;
+                float edx = qx[following] - qx[i];
+                float edy = qy[following] - qy[i];
                 enx[i] = edy;
                 eny[i] = -edx;
                 ed[i] = (enx[i] * qx[i]) + (eny[i] * qy[i]);
-                area2 += (qx[i] * qy[j]) - (qx[j] * qy[i]);
+                area2 += (qx[i] * qy[following]) - (qx[following] * qy[i]);
             }
 
             bool ccw = area2 >= 0f;
@@ -1885,17 +1885,17 @@ public sealed class FontColorPainter
 
             for (int y = iy0; y < iy1; y++)
             {
-                float pyF = y + 0.5f;
+                float centreY = y + 0.5f;
                 int oldRow = y * oldClip.Stride;
                 int outRow = y * next.Stride;
                 for (int x = ix0; x < ix1; x++)
                 {
-                    float pxF = x + 0.5f;
+                    float centreX = x + 0.5f;
                     bool inside = true;
                     for (int i = 0; i < 4; i++)
                     {
-                        float d = (enx[i] * pxF) + (eny[i] * pyF);
-                        if (ccw ? d < ed[i] : d > ed[i])
+                        float distance = (enx[i] * centreX) + (eny[i] * centreY);
+                        if (ccw ? distance < ed[i] : distance > ed[i])
                         {
                             inside = false;
                             break;
@@ -2115,15 +2115,15 @@ public sealed class FontColorPainter
             y = ny;
         }
 
-        public static Affine2x3 Multiply(Affine2x3 a, Affine2x3 b)
+        public static Affine2x3 Multiply(Affine2x3 first, Affine2x3 second)
         {
             return new Affine2x3(
-                (a.Xx * b.Xx) + (a.Xy * b.Yx),
-                (a.Yx * b.Xx) + (a.Yy * b.Yx),
-                (a.Xx * b.Xy) + (a.Xy * b.Yy),
-                (a.Yx * b.Xy) + (a.Yy * b.Yy),
-                (a.Xx * b.X0) + (a.Xy * b.Y0) + a.X0,
-                (a.Yx * b.X0) + (a.Yy * b.Y0) + a.Y0);
+                (first.Xx * second.Xx) + (first.Xy * second.Yx),
+                (first.Yx * second.Xx) + (first.Yy * second.Yx),
+                (first.Xx * second.Xy) + (first.Xy * second.Yy),
+                (first.Yx * second.Xy) + (first.Yy * second.Yy),
+                (first.Xx * second.X0) + (first.Xy * second.Y0) + first.X0,
+                (first.Yx * second.X0) + (first.Yy * second.Y0) + first.Y0);
         }
 
         public static Affine2x3 Translation(float dx, float dy)

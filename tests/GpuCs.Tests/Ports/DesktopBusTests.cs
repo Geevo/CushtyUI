@@ -602,6 +602,7 @@ public class DesktopBusTests
     }
 
     [Test]
+    [NotInParallel] // the fuzzer limits what each input allocates, which a parallel test would skew
     public async Task BytesThatAreNotAMessageAreRefusedWithoutAnErrorOrALongWait()
     {
         var random = new Random(3);

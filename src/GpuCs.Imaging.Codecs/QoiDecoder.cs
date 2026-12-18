@@ -14,12 +14,12 @@ internal static class QoiDecoder
     private const int EndMarkerLength = 8;
     private const int SeenPixels = 64;
 
-    private const byte OpRgb = 0xFE;
-    private const byte OpRgba = 0xFF;
-    private const byte OpMask = 0xC0;
-    private const byte OpIndex = 0x00;
-    private const byte OpDifference = 0x40;
-    private const byte OpLuma = 0x80;
+    private const byte ChunkRgb = 0xFE;
+    private const byte ChunkRgba = 0xFF;
+    private const byte ChunkMask = 0xC0;
+    private const byte ChunkIndex = 0x00;
+    private const byte ChunkDifference = 0x40;
+    private const byte ChunkLuma = 0x80;
 
     public static bool Matches(ReadOnlySpan<byte> data)
     {
@@ -66,14 +66,14 @@ internal static class QoiDecoder
             else if (position < end)
             {
                 byte op = data[position++];
-                if (op == OpRgb && end - position >= 3)
+                if (op == ChunkRgb && end - position >= 3)
                 {
                     red = data[position];
                     green = data[position + 1];
                     blue = data[position + 2];
                     position += 3;
                 }
-                else if (op == OpRgba && end - position >= 4)
+                else if (op == ChunkRgba && end - position >= 4)
                 {
                     red = data[position];
                     green = data[position + 1];
@@ -81,15 +81,15 @@ internal static class QoiDecoder
                     alpha = data[position + 3];
                     position += 4;
                 }
-                else if (op is OpRgb or OpRgba)
+                else if (op is ChunkRgb or ChunkRgba)
                 {
                     throw new InvalidDataException("The QOI file is cut short.");
                 }
                 else
                 {
-                    switch (op & OpMask)
+                    switch (op & ChunkMask)
                     {
-                        case OpIndex:
+                        case ChunkIndex:
                             {
                                 uint packed = seen[op];
                                 red = (byte)packed;
@@ -99,13 +99,13 @@ internal static class QoiDecoder
                                 break;
                             }
 
-                        case OpDifference:
+                        case ChunkDifference:
                             red += (byte)(((op >> 4) & 3) - 2);
                             green += (byte)(((op >> 2) & 3) - 2);
                             blue += (byte)((op & 3) - 2);
                             break;
 
-                        case OpLuma:
+                        case ChunkLuma:
                             {
                                 if (position >= end)
                                 {

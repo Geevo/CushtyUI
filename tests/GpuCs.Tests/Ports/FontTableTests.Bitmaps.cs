@@ -918,11 +918,11 @@ public partial class FontTableTests
             raw.Add(0);
             for (int x = 0; x < width; x++)
             {
-                (byte r, byte g, byte b, byte a) = pixel(x, y);
-                raw.Add(r);
-                raw.Add(g);
-                raw.Add(b);
-                raw.Add(a);
+                (byte red, byte green, byte blue, byte alpha) = pixel(x, y);
+                raw.Add(red);
+                raw.Add(green);
+                raw.Add(blue);
+                raw.Add(alpha);
             }
         }
 
@@ -937,10 +937,10 @@ public partial class FontTableTests
             raw.Add(0);
             for (int x = 0; x < width; x++)
             {
-                (byte r, byte g, byte b) = pixel(x, y);
-                raw.Add(r);
-                raw.Add(g);
-                raw.Add(b);
+                (byte red, byte green, byte blue) = pixel(x, y);
+                raw.Add(red);
+                raw.Add(green);
+                raw.Add(blue);
             }
         }
 

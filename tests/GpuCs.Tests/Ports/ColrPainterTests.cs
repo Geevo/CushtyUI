@@ -422,10 +422,10 @@ public sealed class ColrPainterTests
                     if (portPx != oraclePx)
                     {
                         diffCount++;
-                        int d = MaxChannelDiff(portPx, oraclePx);
-                        if (d > maxDiff)
+                        int difference = MaxChannelDiff(portPx, oraclePx);
+                        if (difference > maxDiff)
                         {
-                            maxDiff = d;
+                            maxDiff = difference;
                         }
                     }
                 }
@@ -531,30 +531,30 @@ public sealed class ColrPainterTests
 
     private static byte[] MakeRectGlyph(short xMin, short yMin, short xMax, short yMax)
     {
-        var g = new List<byte>();
-        WriteI16(g, 1);
-        WriteI16(g, xMin);
-        WriteI16(g, yMin);
-        WriteI16(g, xMax);
-        WriteI16(g, yMax);
-        WriteU16(g, 3); // 4 points
-        WriteU16(g, 0); // 0 instructions
-        g.AddRange([1, 1, 1, 1]); // all on-curve, 16-bit deltas
+        var glyph = new List<byte>();
+        WriteI16(glyph, 1);
+        WriteI16(glyph, xMin);
+        WriteI16(glyph, yMin);
+        WriteI16(glyph, xMax);
+        WriteI16(glyph, yMax);
+        WriteU16(glyph, 3); // 4 points
+        WriteU16(glyph, 0); // 0 instructions
+        glyph.AddRange([1, 1, 1, 1]); // all on-curve, 16-bit deltas
         // Clockwise in y-up: (xMin,yMin) -> (xMin,yMax) -> (xMax,yMax) -> (xMax,yMin)
-        WriteI16(g, xMin);
-        WriteI16(g, 0);
-        WriteI16(g, (short)(xMax - xMin));
-        WriteI16(g, 0);
-        WriteI16(g, yMin);
-        WriteI16(g, (short)(yMax - yMin));
-        WriteI16(g, 0);
-        WriteI16(g, (short)(-(yMax - yMin)));
-        while ((g.Count & 3) != 0)
+        WriteI16(glyph, xMin);
+        WriteI16(glyph, 0);
+        WriteI16(glyph, (short)(xMax - xMin));
+        WriteI16(glyph, 0);
+        WriteI16(glyph, yMin);
+        WriteI16(glyph, (short)(yMax - yMin));
+        WriteI16(glyph, 0);
+        WriteI16(glyph, (short)(-(yMax - yMin)));
+        while ((glyph.Count & 3) != 0)
         {
-            g.Add(0);
+            glyph.Add(0);
         }
 
-        return [.. g];
+        return [.. glyph];
     }
 
     private static byte[] BuildSyntheticColrV0Font()

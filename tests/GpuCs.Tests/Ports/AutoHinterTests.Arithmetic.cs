@@ -19,16 +19,17 @@ public partial class AutoHinterTests
     public async Task DivisionsGiveWhatFreeTypesGive()
     {
         int compared = 0;
-        foreach (long a in Operands)
+        foreach (long first in Operands)
         {
-            foreach (long b in Operands)
+            foreach (long second in Operands)
             {
-                await Assert.That(FixedMath.DivFix(a, b)).IsEqualTo(FreeTypeDivFix(a, b));
-                foreach (long c in Operands)
+                await Assert.That(FixedMath.DivFix(first, second)).IsEqualTo(FreeTypeDivFix(first, second));
+                foreach (long third in Operands)
                 {
-                    await Assert.That(FixedMath.MulDiv(a, b, c)).IsEqualTo(FreeTypeMulDiv(a, b, c, round: true));
-                    long noRound = FreeTypeMulDiv(a, b, c, round: false);
-                    await Assert.That(FixedMath.MulDivNoRound(a, b, c)).IsEqualTo(noRound);
+                    long rounded = FreeTypeMulDiv(first, second, third, round: true);
+                    await Assert.That(FixedMath.MulDiv(first, second, third)).IsEqualTo(rounded);
+                    long noRound = FreeTypeMulDiv(first, second, third, round: false);
+                    await Assert.That(FixedMath.MulDivNoRound(first, second, third)).IsEqualTo(noRound);
                     compared++;
                 }
             }
@@ -80,22 +81,22 @@ public partial class AutoHinterTests
     }
 
     /// <summary>FT_DivFix with FT_MOVE_SIGN, as ftcalc.c has it.</summary>
-    private static long FreeTypeDivFix(long a, long b)
+    private static long FreeTypeDivFix(long dividend, long divisor)
     {
         int sign = 1;
-        ulong unsignedA = MoveSign(a, ref sign);
-        ulong unsignedB = MoveSign(b, ref sign);
+        ulong unsignedA = MoveSign(dividend, ref sign);
+        ulong unsignedB = MoveSign(divisor, ref sign);
         ulong quotient = unsignedB > 0 ? unchecked((unsignedA << 16) + (unsignedB >> 1)) / unsignedB : 0x7FFFFFFFUL;
         return sign < 0 ? unchecked(-(long)quotient) : unchecked((long)quotient);
     }
 
     /// <summary>FT_MulDiv, or FT_MulDiv_No_Round, with FT_MOVE_SIGN, as ftcalc.c has them.</summary>
-    private static long FreeTypeMulDiv(long a, long b, long c, bool round)
+    private static long FreeTypeMulDiv(long first, long second, long divisor, bool round)
     {
         int sign = 1;
-        ulong unsignedA = MoveSign(a, ref sign);
-        ulong unsignedB = MoveSign(b, ref sign);
-        ulong unsignedC = MoveSign(c, ref sign);
+        ulong unsignedA = MoveSign(first, ref sign);
+        ulong unsignedB = MoveSign(second, ref sign);
+        ulong unsignedC = MoveSign(divisor, ref sign);
         ulong product = unchecked(unsignedA * unsignedB);
         ulong rounding = round ? unsignedC >> 1 : 0;
         ulong quotient = unsignedC > 0 ? unchecked(product + rounding) / unsignedC : 0x7FFFFFFFUL;

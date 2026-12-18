@@ -193,12 +193,12 @@ internal sealed class BitmapStrikes
             return result;
         }
 
-        int emSize = headUnitsPerEm;
+        int unitsPerEm = headUnitsPerEm;
         int avgWidth = os2.AvgCharWidth;
-        if (emSize == 0 || !hasOs2)
+        if (unitsPerEm == 0 || !hasOs2)
         {
             avgWidth = 1;
-            emSize = 1;
+            unitsPerEm = 1;
         }
 
         var map = new int[rawStrikeCount];
@@ -219,7 +219,7 @@ internal sealed class BitmapStrikes
             }
 
             short height = unchecked((short)(metrics.Height >> 6));
-            short width = unchecked((short)(((avgWidth * metrics.XPpem) + (emSize / 2)) / emSize));
+            short width = unchecked((short)(((avgWidth * metrics.XPpem) + (unitsPerEm / 2)) / unitsPerEm));
             sizes[valid] = new FontBitmapSize(height, width, yPpem, xPpem, yPpem);
             map[valid] = i;
             valid++;

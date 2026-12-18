@@ -61,9 +61,9 @@ internal static class JpegDecoder
     private sealed class Workspace
     {
         public readonly Component[] Components = [new Component(), new Component(), new Component(), new Component()];
-        public readonly HuffmanTable[] DcTables =
+        public readonly HuffmanTable[] DCTables =
             [new HuffmanTable(), new HuffmanTable(), new HuffmanTable(), new HuffmanTable()];
-        public readonly HuffmanTable[] AcTables =
+        public readonly HuffmanTable[] ACTables =
             [new HuffmanTable(), new HuffmanTable(), new HuffmanTable(), new HuffmanTable()];
         public readonly ushort[][] Quantization =
             [new ushort[64], new ushort[64], new ushort[64], new ushort[64]];
@@ -74,8 +74,8 @@ internal static class JpegDecoder
             for (int index = 0; index < 4; index++)
             {
                 Components[index].Reset();
-                DcTables[index].Defined = false;
-                AcTables[index].Defined = false;
+                DCTables[index].Defined = false;
+                ACTables[index].Defined = false;
                 Array.Clear(Quantization[index]);
             }
 
@@ -104,9 +104,9 @@ internal static class JpegDecoder
         public int Horizontal;
         public int Vertical;
         public int QuantizationTable;
-        public int DcTable;
-        public int AcTable;
-        public int DcPrediction;
+        public int DCTable;
+        public int ACTable;
+        public int DCPrediction;
 
         // Its size in samples, and its plane: whole MCUs, from Start in Samples, rows Stride apart.
         public int Width;
@@ -127,9 +127,9 @@ internal static class JpegDecoder
             Horizontal = 0;
             Vertical = 0;
             QuantizationTable = 0;
-            DcTable = 0;
-            AcTable = 0;
-            DcPrediction = 0;
+            DCTable = 0;
+            ACTable = 0;
+            DCPrediction = 0;
             Width = 0;
             Height = 0;
             Start = 0;
@@ -286,8 +286,8 @@ internal static class JpegDecoder
         private bool _noMoreBits;
 
         private readonly Component[] _components;
-        private readonly HuffmanTable[] _dcTables;
-        private readonly HuffmanTable[] _acTables;
+        private readonly HuffmanTable[] _huffmanDC;
+        private readonly HuffmanTable[] _huffmanAC;
         private readonly ushort[][] _quantization;
         private int _componentCount;
         private int _width;
@@ -323,8 +323,8 @@ internal static class JpegDecoder
             _marker = NoMarker;
             _adobeTransform = -1;
             _components = workspace.Components;
-            _dcTables = workspace.DcTables;
-            _acTables = workspace.AcTables;
+            _huffmanDC = workspace.DCTables;
+            _huffmanAC = workspace.ACTables;
             _quantization = workspace.Quantization;
             _scanOrder = workspace.ScanOrder;
             _rgba = [];
@@ -628,7 +628,7 @@ internal static class JpegDecoder
                     values[index] = Get8();
                 }
 
-                (kind == 0 ? _dcTables : _acTables)[table].Build(counts, values, ac: kind == 1);
+                (kind == 0 ? _huffmanDC : _huffmanAC)[table].Build(counts, values, ac: kind == 1);
                 length -= 17 + symbols;
             }
 
@@ -764,8 +764,8 @@ internal static class JpegDecoder
                     throw new InvalidDataException("The JPEG's scan header is wrong.");
                 }
 
-                _components[which].DcTable = tables >> 4;
-                _components[which].AcTable = tables & 15;
+                _components[which].DCTable = tables >> 4;
+                _components[which].ACTable = tables & 15;
                 _scanOrder[index] = which;
             }
 
@@ -942,7 +942,7 @@ internal static class JpegDecoder
             _noMoreBits = false;
             foreach (Component component in _components)
             {
-                component.DcPrediction = 0;
+                component.DCPrediction = 0;
             }
 
             _marker = NoMarker;
@@ -1049,13 +1049,13 @@ internal static class JpegDecoder
         private void ReadBlock(Component component, scoped Span<short> block)
         {
             ushort[] quantization = _quantization[component.QuantizationTable];
-            HuffmanTable acTable = _acTables[component.AcTable];
+            HuffmanTable huffmanAC = _huffmanAC[component.ACTable];
             if (_bitCount < 16)
             {
                 FillBits();
             }
 
-            int size = DecodeSymbol(_dcTables[component.DcTable]);
+            int size = DecodeSymbol(_huffmanDC[component.DCTable]);
             if (size > 15)
             {
                 throw new InvalidDataException("The JPEG's image data is wrong.");
@@ -1063,16 +1063,16 @@ internal static class JpegDecoder
 
             block.Clear();
             int difference = size != 0 ? ReceiveExtended(size) : 0;
-            long dc = (long)component.DcPrediction + difference;
+            long dc = (long)component.DCPrediction + difference;
             if (dc is < int.MinValue or > int.MaxValue || !FitsShort(dc * quantization[0]))
             {
                 throw new InvalidDataException("The JPEG's image data is wrong.");
             }
 
-            component.DcPrediction = (int)dc;
+            component.DCPrediction = (int)dc;
             block[0] = (short)(dc * quantization[0]);
 
-            if (!acTable.Defined)
+            if (!huffmanAC.Defined)
             {
                 throw new InvalidDataException("The JPEG uses a Huffman table it never defines.");
             }
@@ -1085,7 +1085,7 @@ internal static class JpegDecoder
                     FillBits();
                 }
 
-                int fast = acTable.FastAc[(int)(_bits >> (64 - FastBits))];
+                int fast = huffmanAC.FastAc[(int)(_bits >> (64 - FastBits))];
                 if (fast != 0)
                 {
                     position += (fast >> 4) & 15;
@@ -1102,7 +1102,7 @@ internal static class JpegDecoder
                     continue;
                 }
 
-                int runAndSize = DecodeSymbol(acTable);
+                int runAndSize = DecodeSymbol(huffmanAC);
                 int magnitudeBits = runAndSize & 15;
                 int run = runAndSize >> 4;
                 if (magnitudeBits == 0)
@@ -1137,7 +1137,7 @@ internal static class JpegDecoder
             }
             else
             {
-                ReadProgressiveAc(_acTables[component.AcTable], coefficients);
+                ReadProgressiveAc(_huffmanAC[component.ACTable], coefficients);
             }
         }
 
@@ -1165,20 +1165,20 @@ internal static class JpegDecoder
             }
 
             coefficients.Clear();
-            int size = DecodeSymbol(_dcTables[component.DcTable]);
+            int size = DecodeSymbol(_huffmanDC[component.DCTable]);
             if (size > 15)
             {
                 throw new InvalidDataException("The JPEG's image data is wrong.");
             }
 
             int difference = size != 0 ? ReceiveExtended(size) : 0;
-            long dc = (long)component.DcPrediction + difference;
+            long dc = (long)component.DCPrediction + difference;
             if (dc is < int.MinValue or > int.MaxValue || !FitsShort(dc * (1 << _approximationLow)))
             {
                 throw new InvalidDataException("The JPEG's image data is wrong.");
             }
 
-            component.DcPrediction = (int)dc;
+            component.DCPrediction = (int)dc;
             coefficients[0] = (short)(dc * (1 << _approximationLow));
         }
 

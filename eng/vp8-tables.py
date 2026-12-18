@@ -82,8 +82,8 @@ internal static class Vp8Tables
 {table("SubblockModeProbabilities", "byte",
        "A key frame's 4 x 4 prediction mode probabilities: by the mode above (10), the mode to the\n"
        "    /// left (10) and tree node (9).", modes)}
-{table("DcQuantizers", "byte", "The DC quantizer step for each of the 128 quantizer indices.", dc)}
-{table("AcQuantizers", "ushort", "The AC quantizer step for each of the 128 quantizer indices.", ac)}}}
+{table("DCQuantizers", "byte", "The DC quantizer step for each of the 128 quantizer indices.", dc)}
+{table("ACQuantizers", "ushort", "The AC quantizer step for each of the 128 quantizer indices.", ac)}}}
 """
     with open(OUT, "w", encoding="utf-8", newline="\n") as out:
         out.write(text)

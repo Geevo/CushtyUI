@@ -815,9 +815,9 @@ internal static class PngDecoder
                 Vector128<short> pc = Sse2.Max(diffC, Sse2.Subtract(zeroShort, diffC));
 
                 Vector128<short> notA = Sse2.Or(Sse2.CompareGreaterThan(pa, pb), Sse2.CompareGreaterThan(pa, pc));
-                Vector128<short> pbGtPc = Sse2.CompareGreaterThan(pb, pc);
-                Vector128<short> useC = Sse2.And(notA, pbGtPc);
-                Vector128<short> useB = Sse2.AndNot(pbGtPc, notA);
+                Vector128<short> closerToC = Sse2.CompareGreaterThan(pb, pc);
+                Vector128<short> useC = Sse2.And(notA, closerToC);
+                Vector128<short> useB = Sse2.AndNot(closerToC, notA);
                 Vector128<short> pred = Sse2.Or(
                     Sse2.AndNot(notA, left),
                     Sse2.Or(Sse2.And(useB, up), Sse2.And(useC, upLeft)));

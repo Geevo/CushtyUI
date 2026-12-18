@@ -1323,10 +1323,10 @@ internal ref struct WebpLosslessDecoder
         if (Sse2.IsSupported)
         {
             Vector128<byte> zero = Vector128<byte>.Zero;
-            Vector128<short> l = Sse2.UnpackLow(Vector128.CreateScalar(left).AsByte(), zero).AsInt16();
-            Vector128<short> t = Sse2.UnpackLow(Vector128.CreateScalar(top).AsByte(), zero).AsInt16();
-            Vector128<short> c = Sse2.UnpackLow(Vector128.CreateScalar(topLeft).AsByte(), zero).AsInt16();
-            Vector128<short> sum = Sse2.Subtract(Sse2.Add(l, t), c);
+            Vector128<short> leftLanes = Sse2.UnpackLow(Vector128.CreateScalar(left).AsByte(), zero).AsInt16();
+            Vector128<short> topLanes = Sse2.UnpackLow(Vector128.CreateScalar(top).AsByte(), zero).AsInt16();
+            Vector128<short> cornerLanes = Sse2.UnpackLow(Vector128.CreateScalar(topLeft).AsByte(), zero).AsInt16();
+            Vector128<short> sum = Sse2.Subtract(Sse2.Add(leftLanes, topLanes), cornerLanes);
             return Sse2.PackUnsignedSaturate(sum, Vector128<short>.Zero).AsUInt32().ToScalar();
         }
 
@@ -1345,12 +1345,12 @@ internal ref struct WebpLosslessDecoder
         if (Sse2.IsSupported)
         {
             Vector128<byte> zero = Vector128<byte>.Zero;
-            Vector128<short> a = Sse2.UnpackLow(Vector128.CreateScalar(average).AsByte(), zero).AsInt16();
-            Vector128<short> c = Sse2.UnpackLow(Vector128.CreateScalar(topLeft).AsByte(), zero).AsInt16();
-            Vector128<short> diff = Sse2.Subtract(a, c);
+            Vector128<short> averageLanes = Sse2.UnpackLow(Vector128.CreateScalar(average).AsByte(), zero).AsInt16();
+            Vector128<short> cornerLanes = Sse2.UnpackLow(Vector128.CreateScalar(topLeft).AsByte(), zero).AsInt16();
+            Vector128<short> diff = Sse2.Subtract(averageLanes, cornerLanes);
             Vector128<short> half = Sse2.ShiftRightArithmetic(
                 Sse2.Add(diff, Sse2.ShiftRightLogical(diff.AsUInt16(), 15).AsInt16()), 1);
-            return Sse2.PackUnsignedSaturate(Sse2.Add(a, half), Vector128<short>.Zero).AsUInt32().ToScalar();
+            return Sse2.PackUnsignedSaturate(Sse2.Add(averageLanes, half), Vector128<short>.Zero).AsUInt32().ToScalar();
         }
 
         uint result = 0;

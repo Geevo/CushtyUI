@@ -66,7 +66,7 @@ internal ref struct WebpLossyDecoder
     private const int TokenNodes = 11;
 
     // The 4 x 4 prediction modes, in the order the tree gives them.
-    private const int DcMode = 0;
+    private const int DCMode = 0;
     private const int TrueMotionMode = 1;
     private const int VerticalMode = 2;
     private const int HorizontalMode = 3;
@@ -78,9 +78,9 @@ internal ref struct WebpLossyDecoder
     private const int HorizontalUpMode = 9;
 
     // DC prediction where a macroblock has no row above, no column to its left, or neither.
-    private const int DcNoTop = 4;
-    private const int DcNoLeft = 5;
-    private const int DcNoTopLeft = 6;
+    private const int DCNoTop = 4;
+    private const int DCNoLeft = 5;
+    private const int DCNoTopLeft = 6;
 
     // The working area a macroblock is predicted and rebuilt in: 32 bytes a row, luma with a row above and a
     // column to the left, then the two chroma blocks side by side with theirs.
@@ -93,7 +93,7 @@ internal ref struct WebpLossyDecoder
     // The key frame tree for 4 x 4 modes: a pair for each node, a mode negated or the next node.
     private static ReadOnlySpan<sbyte> SubblockModeTree =>
     [
-        -DcMode, 1, -TrueMotionMode, 2, -VerticalMode, 3, 4, 6, -HorizontalMode, 5, -DownRightMode,
+        -DCMode, 1, -TrueMotionMode, 2, -VerticalMode, 3, 4, 6, -HorizontalMode, 5, -DownRightMode,
         -VerticalRightMode, -DownLeftMode, 7, -VerticalLeftMode, 8, -HorizontalDownMode, -HorizontalUpMode,
     ];
 
@@ -477,14 +477,14 @@ internal ref struct WebpLossyDecoder
             }
 
             Span<int> steps = _quantizers.AsSpan(segment * 6, 6);
-            steps[0] = Vp8Tables.DcQuantizers[Math.Clamp(index + lumaDc, 0, 127)];
-            steps[1] = Vp8Tables.AcQuantizers[Math.Clamp(index, 0, 127)];
-            steps[2] = Vp8Tables.DcQuantizers[Math.Clamp(index + secondDc, 0, 127)] * 2;
+            steps[0] = Vp8Tables.DCQuantizers[Math.Clamp(index + lumaDc, 0, 127)];
+            steps[1] = Vp8Tables.ACQuantizers[Math.Clamp(index, 0, 127)];
+            steps[2] = Vp8Tables.DCQuantizers[Math.Clamp(index + secondDc, 0, 127)] * 2;
 
             // The second-order AC step is 155/100 of the table's, and never under 8.
-            steps[3] = Math.Max(8, (Vp8Tables.AcQuantizers[Math.Clamp(index + secondAc, 0, 127)] * 101581) >> 16);
-            steps[4] = Vp8Tables.DcQuantizers[Math.Clamp(index + chromaDc, 0, 117)];
-            steps[5] = Vp8Tables.AcQuantizers[Math.Clamp(index + chromaAc, 0, 127)];
+            steps[3] = Math.Max(8, (Vp8Tables.ACQuantizers[Math.Clamp(index + secondAc, 0, 127)] * 101581) >> 16);
+            steps[4] = Vp8Tables.DCQuantizers[Math.Clamp(index + chromaDc, 0, 117)];
+            steps[5] = Vp8Tables.ACQuantizers[Math.Clamp(index + chromaAc, 0, 127)];
         }
     }
 
@@ -528,8 +528,8 @@ internal ref struct WebpLossyDecoder
             }
 
             uint split = (range * updates[index]) >> 8;
-            uint v = (uint)(val >> bits);
-            if (v > split)
+            uint window = (uint)(val >> bits);
+            if (window > split)
             {
                 range -= split;
                 val -= (ulong)(split + 1) << bits;
@@ -833,7 +833,7 @@ internal ref struct WebpLossyDecoder
         {
             int mode = ReadBit(ref _header, 156) != 0
                 ? (ReadBit(ref _header, 128) != 0 ? TrueMotionMode : HorizontalMode)
-                : (ReadBit(ref _header, 163) != 0 ? VerticalMode : DcMode);
+                : (ReadBit(ref _header, 163) != 0 ? VerticalMode : DCMode);
             _modes[0] = (byte)mode;
             above.Fill((byte)mode);
             _leftModes.AsSpan().Fill((byte)mode);
@@ -866,7 +866,7 @@ internal ref struct WebpLossyDecoder
     {
         if (ReadBit(ref _header, 142) == 0)
         {
-            return DcMode;
+            return DCMode;
         }
 
         if (ReadBit(ref _header, 114) == 0)
@@ -882,7 +882,7 @@ internal ref struct WebpLossyDecoder
     // One block's coefficients from position first on, dequantized into zigzag order. Returns one past the last
     // position that held one.
     private readonly int ReadCoefficients(
-        ref BoolReader tokens, int type, int context, int dcStep, int acStep, int first, Span<short> block)
+        ref BoolReader tokens, int type, int context, int stepDC, int stepAC, int first, Span<short> block)
     {
         ulong val = tokens.Value;
         uint range = tokens.Range;
@@ -928,8 +928,8 @@ internal ref struct WebpLossyDecoder
             }
 
             uint split = (range * probs[nodes]) >> 8;
-            uint v = (uint)(val >> bits);
-            if (v <= split)
+            uint window = (uint)(val >> bits);
+            if (window <= split)
             {
                 range = split + 1;
                 int shift = 7 ^ BitOperations.Log2(range);
@@ -1100,7 +1100,7 @@ internal ref struct WebpLossyDecoder
             bits -= 1;
             range = (range + (uint)sMask) | 1;
             int signedValue = (value ^ sMask) - sMask;
-            block[zigzag[position]] = (short)(signedValue * (position > 0 ? acStep : dcStep));
+            block[zigzag[position]] = (short)(signedValue * (position > 0 ? stepAC : stepDC));
         }
 
         tokens.Value = val;
@@ -1155,9 +1155,9 @@ internal ref struct WebpLossyDecoder
     }
 
     // Two bits for a block: 0 for no coefficients, 1 for a DC only, 2 for the first three, 3 for more.
-    private static uint WithBlock(uint blocks, int count, bool dcNonZero)
+    private static uint WithBlock(uint blocks, int count, bool nonZeroDC)
     {
-        uint code = count > 3 ? 3u : (count > 1 ? 2u : (dcNonZero ? 1u : 0u));
+        uint code = count > 3 ? 3u : (count > 1 ? 2u : (nonZeroDC ? 1u : 0u));
         return (blocks << 2) | code;
     }
 
@@ -1384,17 +1384,17 @@ internal ref struct WebpLossyDecoder
 
     private static int EdgeMode(int blockX, int blockY, int mode)
     {
-        if (mode != DcMode)
+        if (mode != DCMode)
         {
             return mode;
         }
 
         if (blockX == 0)
         {
-            return blockY == 0 ? DcNoTopLeft : DcNoLeft;
+            return blockY == 0 ? DCNoTopLeft : DCNoLeft;
         }
 
-        return blockY == 0 ? DcNoTop : DcMode;
+        return blockY == 0 ? DCNoTop : DCMode;
     }
 
     // A 16 x 16 luma or 8 x 8 chroma block from the row above it and the column to its left.
@@ -1427,17 +1427,17 @@ internal ref struct WebpLossyDecoder
         int value;
         switch (mode)
         {
-            case DcNoTopLeft:
+            case DCNoTopLeft:
                 value = 0x80;
                 break;
 
-            case DcNoTop:
-            case DcNoLeft:
+            case DCNoTop:
+            case DCNoLeft:
                 {
                     int sum = size >> 1;
                     for (int index = 0; index < size; index++)
                     {
-                        sum += mode == DcNoTop ? work[start - 1 + (index * Stride)] : work[start + index - Stride];
+                        sum += mode == DCNoTop ? work[start - 1 + (index * Stride)] : work[start + index - Stride];
                     }
 
                     value = sum >> shift;
@@ -1524,29 +1524,29 @@ internal ref struct WebpLossyDecoder
     }
 
     // A 4 x 4 luma block by one of ten rules, from the pixels above (and above to the right), to the left, and
-    // the corner. The names are RFC 6386's: A to H along the top, I to L down the left, X the corner.
+    // the corner: RFC 6386's A to H are above0 to above7, I to L left0 to left3 and X the corner.
     private static void PredictSubblock(Span<byte> work, int start, int mode)
     {
         int top = start - Stride;
-        int x = work[top - 1];
-        int a = work[top];
-        int b = work[top + 1];
-        int c = work[top + 2];
-        int d = work[top + 3];
-        int e = work[top + 4];
-        int f = work[top + 5];
-        int g = work[top + 6];
-        int h = work[top + 7];
-        int i = work[start - 1];
-        int j = work[start - 1 + Stride];
-        int k = work[start - 1 + (2 * Stride)];
-        int l = work[start - 1 + (3 * Stride)];
+        int corner = work[top - 1];
+        int above0 = work[top];
+        int above1 = work[top + 1];
+        int above2 = work[top + 2];
+        int above3 = work[top + 3];
+        int above4 = work[top + 4];
+        int above5 = work[top + 5];
+        int above6 = work[top + 6];
+        int above7 = work[top + 7];
+        int left0 = work[start - 1];
+        int left1 = work[start - 1 + Stride];
+        int left2 = work[start - 1 + (2 * Stride)];
+        int left3 = work[start - 1 + (3 * Stride)];
         Span<byte> pixels = stackalloc byte[16];
         switch (mode)
         {
-            case DcMode:
+            case DCMode:
                 {
-                    int sum = 4 + a + b + c + d + i + j + k + l;
+                    int sum = 4 + above0 + above1 + above2 + above3 + left0 + left1 + left2 + left3;
                     pixels.Fill((byte)(sum >> 3));
                     break;
                 }
@@ -1558,88 +1558,88 @@ internal ref struct WebpLossyDecoder
             case VerticalMode:
                 for (int row = 0; row < 4; row++)
                 {
-                    pixels[row * 4] = Average3(x, a, b);
-                    pixels[(row * 4) + 1] = Average3(a, b, c);
-                    pixels[(row * 4) + 2] = Average3(b, c, d);
-                    pixels[(row * 4) + 3] = Average3(c, d, e);
+                    pixels[row * 4] = Average3(corner, above0, above1);
+                    pixels[(row * 4) + 1] = Average3(above0, above1, above2);
+                    pixels[(row * 4) + 2] = Average3(above1, above2, above3);
+                    pixels[(row * 4) + 3] = Average3(above2, above3, above4);
                 }
 
                 break;
 
             case HorizontalMode:
-                pixels[..4].Fill(Average3(x, i, j));
-                pixels.Slice(4, 4).Fill(Average3(i, j, k));
-                pixels.Slice(8, 4).Fill(Average3(j, k, l));
-                pixels.Slice(12, 4).Fill(Average3(k, l, l));
+                pixels[..4].Fill(Average3(corner, left0, left1));
+                pixels.Slice(4, 4).Fill(Average3(left0, left1, left2));
+                pixels.Slice(8, 4).Fill(Average3(left1, left2, left3));
+                pixels.Slice(12, 4).Fill(Average3(left2, left3, left3));
                 break;
 
             case DownRightMode:
-                pixels[12] = Average3(j, k, l);
-                pixels[13] = pixels[8] = Average3(i, j, k);
-                pixels[14] = pixels[9] = pixels[4] = Average3(x, i, j);
-                pixels[15] = pixels[10] = pixels[5] = pixels[0] = Average3(a, x, i);
-                pixels[11] = pixels[6] = pixels[1] = Average3(b, a, x);
-                pixels[7] = pixels[2] = Average3(c, b, a);
-                pixels[3] = Average3(d, c, b);
+                pixels[12] = Average3(left1, left2, left3);
+                pixels[13] = pixels[8] = Average3(left0, left1, left2);
+                pixels[14] = pixels[9] = pixels[4] = Average3(corner, left0, left1);
+                pixels[15] = pixels[10] = pixels[5] = pixels[0] = Average3(above0, corner, left0);
+                pixels[11] = pixels[6] = pixels[1] = Average3(above1, above0, corner);
+                pixels[7] = pixels[2] = Average3(above2, above1, above0);
+                pixels[3] = Average3(above3, above2, above1);
                 break;
 
             case DownLeftMode:
-                pixels[0] = Average3(a, b, c);
-                pixels[1] = pixels[4] = Average3(b, c, d);
-                pixels[2] = pixels[5] = pixels[8] = Average3(c, d, e);
-                pixels[3] = pixels[6] = pixels[9] = pixels[12] = Average3(d, e, f);
-                pixels[7] = pixels[10] = pixels[13] = Average3(e, f, g);
-                pixels[11] = pixels[14] = Average3(f, g, h);
-                pixels[15] = Average3(g, h, h);
+                pixels[0] = Average3(above0, above1, above2);
+                pixels[1] = pixels[4] = Average3(above1, above2, above3);
+                pixels[2] = pixels[5] = pixels[8] = Average3(above2, above3, above4);
+                pixels[3] = pixels[6] = pixels[9] = pixels[12] = Average3(above3, above4, above5);
+                pixels[7] = pixels[10] = pixels[13] = Average3(above4, above5, above6);
+                pixels[11] = pixels[14] = Average3(above5, above6, above7);
+                pixels[15] = Average3(above6, above7, above7);
                 break;
 
             case VerticalRightMode:
-                pixels[0] = pixels[9] = Average2(x, a);
-                pixels[1] = pixels[10] = Average2(a, b);
-                pixels[2] = pixels[11] = Average2(b, c);
-                pixels[3] = Average2(c, d);
-                pixels[12] = Average3(k, j, i);
-                pixels[8] = Average3(j, i, x);
-                pixels[4] = pixels[13] = Average3(i, x, a);
-                pixels[5] = pixels[14] = Average3(x, a, b);
-                pixels[6] = pixels[15] = Average3(a, b, c);
-                pixels[7] = Average3(b, c, d);
+                pixels[0] = pixels[9] = Average2(corner, above0);
+                pixels[1] = pixels[10] = Average2(above0, above1);
+                pixels[2] = pixels[11] = Average2(above1, above2);
+                pixels[3] = Average2(above2, above3);
+                pixels[12] = Average3(left2, left1, left0);
+                pixels[8] = Average3(left1, left0, corner);
+                pixels[4] = pixels[13] = Average3(left0, corner, above0);
+                pixels[5] = pixels[14] = Average3(corner, above0, above1);
+                pixels[6] = pixels[15] = Average3(above0, above1, above2);
+                pixels[7] = Average3(above1, above2, above3);
                 break;
 
             case VerticalLeftMode:
-                pixels[0] = Average2(a, b);
-                pixels[1] = pixels[8] = Average2(b, c);
-                pixels[2] = pixels[9] = Average2(c, d);
-                pixels[3] = pixels[10] = Average2(d, e);
-                pixels[4] = Average3(a, b, c);
-                pixels[5] = pixels[12] = Average3(b, c, d);
-                pixels[6] = pixels[13] = Average3(c, d, e);
-                pixels[7] = pixels[14] = Average3(d, e, f);
-                pixels[11] = Average3(e, f, g);
-                pixels[15] = Average3(f, g, h);
+                pixels[0] = Average2(above0, above1);
+                pixels[1] = pixels[8] = Average2(above1, above2);
+                pixels[2] = pixels[9] = Average2(above2, above3);
+                pixels[3] = pixels[10] = Average2(above3, above4);
+                pixels[4] = Average3(above0, above1, above2);
+                pixels[5] = pixels[12] = Average3(above1, above2, above3);
+                pixels[6] = pixels[13] = Average3(above2, above3, above4);
+                pixels[7] = pixels[14] = Average3(above3, above4, above5);
+                pixels[11] = Average3(above4, above5, above6);
+                pixels[15] = Average3(above5, above6, above7);
                 break;
 
             case HorizontalUpMode:
-                pixels[0] = Average2(i, j);
-                pixels[2] = pixels[4] = Average2(j, k);
-                pixels[6] = pixels[8] = Average2(k, l);
-                pixels[1] = Average3(i, j, k);
-                pixels[3] = pixels[5] = Average3(j, k, l);
-                pixels[7] = pixels[9] = Average3(k, l, l);
-                pixels[11] = pixels[10] = pixels[12] = pixels[13] = pixels[14] = pixels[15] = (byte)l;
+                pixels[0] = Average2(left0, left1);
+                pixels[2] = pixels[4] = Average2(left1, left2);
+                pixels[6] = pixels[8] = Average2(left2, left3);
+                pixels[1] = Average3(left0, left1, left2);
+                pixels[3] = pixels[5] = Average3(left1, left2, left3);
+                pixels[7] = pixels[9] = Average3(left2, left3, left3);
+                pixels[11] = pixels[10] = pixels[12] = pixels[13] = pixels[14] = pixels[15] = (byte)left3;
                 break;
 
             default:
-                pixels[0] = pixels[6] = Average2(i, x);
-                pixels[4] = pixels[10] = Average2(j, i);
-                pixels[8] = pixels[14] = Average2(k, j);
-                pixels[12] = Average2(l, k);
-                pixels[3] = Average3(a, b, c);
-                pixels[2] = Average3(x, a, b);
-                pixels[1] = pixels[7] = Average3(i, x, a);
-                pixels[5] = pixels[11] = Average3(j, i, x);
-                pixels[9] = pixels[15] = Average3(k, j, i);
-                pixels[13] = Average3(l, k, j);
+                pixels[0] = pixels[6] = Average2(left0, corner);
+                pixels[4] = pixels[10] = Average2(left1, left0);
+                pixels[8] = pixels[14] = Average2(left2, left1);
+                pixels[12] = Average2(left3, left2);
+                pixels[3] = Average3(above0, above1, above2);
+                pixels[2] = Average3(corner, above0, above1);
+                pixels[1] = pixels[7] = Average3(left0, corner, above0);
+                pixels[5] = pixels[11] = Average3(left1, left0, corner);
+                pixels[9] = pixels[15] = Average3(left2, left1, left0);
+                pixels[13] = Average3(left3, left2, left1);
                 break;
         }
 
