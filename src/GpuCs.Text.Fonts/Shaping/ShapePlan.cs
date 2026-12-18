@@ -387,7 +387,7 @@ internal sealed class ShapePlan
                 }
 
                 context.LookupIndex = entry.Index;
-                context.SetLookupMask(entry.Mask);
+                context.SetLookupMask(entry.Mask, initIterators: false);
                 context.AutoZwj = entry.AutoZwj;
                 context.AutoZwnj = entry.AutoZwnj;
                 context.Random = entry.Random;

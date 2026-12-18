@@ -287,12 +287,19 @@ internal ref struct ApplyContext
         Context.Init(ref this, true);
     }
 
-    public void SetLookupMask(uint mask)
+    /// <summary>
+    /// set_lookup_mask: the iterators made again unless <paramref name="initIterators"/> is false, as where the
+    /// lookup's props are set next, which makes them.
+    /// </summary>
+    public void SetLookupMask(uint mask, bool initIterators = true)
     {
         LookupMask = mask;
         LastBase = -1;
         LastBaseUntil = 0;
-        InitIterators();
+        if (initIterators)
+        {
+            InitIterators();
+        }
     }
 
     public void SetLookupProps(int props)
