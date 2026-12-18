@@ -21,6 +21,7 @@ public sealed partial class ShapingFont
     private readonly MapLookup _lookup;
 
     // The cmap's last answers, hb_cache_t<21, 16, 8>: by a character's low byte, its other bits over its glyph.
+    // Unlike HarfBuzz's, it keeps a character the cmap doesn't map too, as glyph 0, which no mapped one has.
     private readonly uint[] _characterCache = CreateCharacterCache();
     private readonly int _metrics;
     private readonly int _longMetricCount;
@@ -181,11 +182,11 @@ public sealed partial class ShapingFont
         if (entry >> 16 == unicode >> 8 && entry != uint.MaxValue)
         {
             glyph = entry & 0xFFFF;
-            return true;
+            return glyph != 0;
         }
 
         bool found = TryMapCharacter(data, unicode, out glyph);
-        if (found && unicode >> 21 == 0 && glyph >> 16 == 0)
+        if (unicode >> 21 == 0 && glyph >> 16 == 0)
         {
             _characterCache[(int)(unicode & 0xFF)] = ((unicode >> 8) << 16) | glyph;
         }
