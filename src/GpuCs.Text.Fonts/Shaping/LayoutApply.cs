@@ -119,7 +119,7 @@ internal static class LayoutApply
                 continue;
             }
 
-            context.Cache = lookup.Cache(i, context.IsPositioning);
+            context.Cache = lookup.Cache(i);
             context.Chain = lookup.Chains[i];
             int index = context.Cache is { } cache
                 ? cache.Covered(context.Data, lookup.Coverages[i], glyph)

@@ -469,7 +469,7 @@ internal struct GlyphDigest
 /// <summary>One lookup of GSUB or GPOS, its subtables found through any extension and its flags.</summary>
 internal sealed class LayoutLookup(
     int[] subtables, byte[] types, int props, bool reverse, GlyphDigest digest, GlyphDigest[] subtableDigests,
-    CoverageTable[] coverages, ChainCoverages?[] chains)
+    CoverageTable[] coverages, ChainCoverages?[] chains, bool isPositioning)
 {
     /// <summary>Where each subtable is, past any extension.</summary>
     public int[] Subtables { get; } = subtables;
@@ -502,20 +502,30 @@ internal sealed class LayoutLookup(
 
     private readonly ShapingCache?[] _caches = new ShapingCache?[Math.Min(subtables.Length, CachedSubtables)];
 
-    /// <summary>
-    /// The cache of subtable <paramref name="index"/> where it is a kind that keeps one, GPOS's pair adjustment and
-    /// GSUB's ligatures; null for others.
-    /// </summary>
-    public ShapingCache? Cache(int index, bool isPositioning)
+    // A bit for each of the first subtables that keeps a cache, GPOS's pair adjustment and GSUB's ligatures.
+    private readonly int _cached = CachedKinds(types, isPositioning);
+
+    /// <summary>The cache of subtable <paramref name="index"/> where its kind keeps one; null for others.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public ShapingCache? Cache(int index)
     {
-        if (index >= _caches.Length)
+        bool keepsOne = (uint)index < CachedSubtables && ((_cached >> index) & 1) != 0;
+        return keepsOne ? _caches[index] ??= new ShapingCache(3) : null;
+    }
+
+    private static int CachedKinds(byte[] types, bool isPositioning)
+    {
+        int cacheType = isPositioning ? 2 : 4;
+        int cached = 0;
+        for (int i = 0; i < Math.Min(types.Length, CachedSubtables); i++)
         {
-            return null;
+            if (types[i] == cacheType)
+            {
+                cached |= 1 << i;
+            }
         }
 
-        int type = Types[index];
-        bool caches = isPositioning ? type == 2 : type == 4;
-        return caches ? _caches[index] ??= new ShapingCache(3) : null;
+        return cached;
     }
 }
 
@@ -940,7 +950,7 @@ internal sealed class LayoutTable
         }
 
         bool reverse = !_isPositioning && count > 0 && types[0] == 8;
-        return new LayoutLookup(subtables, types, flag, reverse, digest, digests, coverages, chains);
+        return new LayoutLookup(subtables, types, flag, reverse, digest, digests, coverages, chains, _isPositioning);
     }
 
     // The coverage every subtable checks the current glyph against first, the one its digest is made from.
