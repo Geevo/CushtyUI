@@ -12,6 +12,9 @@ internal sealed partial class CjkMetrics
     private const long LightModeMaxVerticalGap = 15;
     private const long LightModeMaxDelta = 14;
 
+    // The lower ends of the linked pairs FindSerifs walks, kept so it allocates nothing once grown.
+    private int[] _lowerEnds = new int[32];
+
     /// <summary>
     /// af_cjk_hints_init in light mode: both dimensions are hinted, unlike Latin's light mode, and no stem is
     /// snapped or adjusted (no AF_LATIN_HINTS_* flag is set). AF_SCALER_FLAG_NO_ADVANCE is set, which nothing
@@ -212,13 +215,39 @@ internal sealed partial class CjkMetrics
     /// unlinked.
     /// </summary>
     /// <remarks>
+    /// <para>
+    /// Both segments of a pair FreeType looks at are the lower end of a linked pair (linked both ways, the link
+    /// above it): the first is so tested, and the second lies below the first, whose link lies at or below the
+    /// second's link. This pass only ever unlinks, so a segment that is such an end at any step was one at the
+    /// start: the ends found then, in order, are walked in place of every segment, each tested again as FreeType
+    /// tests it, which visits the same pairs in the same order.
+    /// </para>
+    /// <para>
     /// The segments are a span of the count, and the first segment's position, score and length and its link's
     /// position are locals while the second ones are walked: they change only where the walk ends, unlinking it.
+    /// </para>
     /// </remarks>
-    private static void FindSerifs(HintSegment[] segmentArray, int count, long distanceThreshold)
+    private void FindSerifs(HintSegment[] segmentArray, int count, long distanceThreshold)
     {
         Span<HintSegment> segments = segmentArray.AsSpan(0, count);
-        for (int first = 0; first < segments.Length; first++)
+        if (_lowerEnds.Length < count)
+        {
+            Array.Resize(ref _lowerEnds, Math.Max(count, _lowerEnds.Length * 2));
+        }
+
+        int endCount = 0;
+        for (int segment = 0; segment < segments.Length; segment++)
+        {
+            int link = segments[segment].Link;
+            if (link >= 0 && segments[link].Link == segment && segments[link].Pos > segments[segment].Pos)
+            {
+                _lowerEnds[endCount] = segment;
+                endCount++;
+            }
+        }
+
+        ReadOnlySpan<int> lowerEnds = _lowerEnds.AsSpan(0, endCount);
+        foreach (int first in lowerEnds)
         {
             int link1 = segments[first].Link;
             if (link1 < 0 || segments[link1].Link != first || segments[link1].Pos <= segments[first].Pos)
@@ -235,7 +264,7 @@ internal sealed partial class CjkMetrics
             int position1 = segments[first].Pos;
             int linkPosition1 = segments[link1].Pos;
             long length1 = segments[first].Len;
-            for (int second = 0; second < segments.Length; second++)
+            foreach (int second in lowerEnds)
             {
                 ref readonly HintSegment segment2 = ref segments[second];
                 if (segment2.Pos > position1 || first == second)
@@ -339,23 +368,50 @@ internal sealed partial class CjkMetrics
     /// The nearest edge of the segment's direction within the threshold all of whose segments' links are within
     /// it of the segment's link, if it has one; -1 for none.
     /// </summary>
+    /// <remarks>
+    /// The edges are in fpos order, as NewEdge keeps them, so those within the threshold are a run, found by a
+    /// binary search for the first above the segment less the threshold: the edges before it and after the run
+    /// FreeType passes over. The edges and segments are spans of their counts.
+    /// </remarks>
     private static int FindEdge(AxisHints axis, int index, long threshold)
     {
-        // Spans of the counts, so the loop over the edges has no bounds check and no count to read again.
         ReadOnlySpan<HintSegment> segments = axis.Segments.AsSpan(0, axis.SegmentCount);
         ReadOnlySpan<HintEdge> edges = axis.Edges.AsSpan(0, axis.EdgeCount);
         ref readonly HintSegment segment = ref segments[index];
+        long position = segment.Pos;
+        long lowest = position - threshold;
+        int start = 0;
+        int end = edges.Length;
+        while (start < end)
+        {
+            int middle = (start + end) >> 1;
+            if (edges[middle].Fpos <= lowest)
+            {
+                start = middle + 1;
+            }
+            else
+            {
+                end = middle;
+            }
+        }
+
         int found = -1;
         long best = 0xFFFF;
-        for (int edge = 0; edge < edges.Length; edge++)
+        for (int edge = start; edge < edges.Length; edge++)
         {
+            long distance = edges[edge].Fpos - position;
+            if (distance >= threshold)
+            {
+                break;
+            }
+
             if (edges[edge].Dir != segment.Dir)
             {
                 continue;
             }
 
-            long distance = FixedMath.Abs((long)segment.Pos - edges[edge].Fpos);
-            if (distance >= threshold || distance >= best)
+            distance = FixedMath.Abs(distance);
+            if (distance >= best)
             {
                 continue;
             }
