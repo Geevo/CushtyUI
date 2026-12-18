@@ -21,10 +21,10 @@ internal static class SyllableMachine
     /// syllable from position ts to te covers the buffer's glyphs from <paramref name="glyphAt"/>[ts] to
     /// <paramref name="glyphAt"/>[te], which has one entry more than the categories.
     /// </summary>
-    public static void Find(in Tables machine, ShapingBuffer buffer, ReadOnlySpan<byte> categories,
-        ReadOnlySpan<int> glyphAt)
+    public static void Find<TMachine>(ShapingBuffer buffer, ReadOnlySpan<byte> categories, ReadOnlySpan<int> glyphAt)
+        where TMachine : ITables
     {
-        int state = machine.Start;
+        int state = TMachine.Start;
         int tokenStart = 0;
         int tokenEnd = 0;
         int act = 0;
@@ -36,67 +36,68 @@ internal static class SyllableMachine
             int transition;
             if (p < end)
             {
-                if (machine.FromStateActions[state] == machine.FromStateAction)
+                if (TMachine.FromStateActions[state] == TMachine.FromStateAction)
                 {
                     tokenStart = p;
                 }
 
                 int keys = state * 2;
-                int span = machine.KeySpans[state];
+                int span = TMachine.KeySpans[state];
                 int category = categories[p];
-                int offset = span > 0 && machine.Keys[keys] <= category && category <= machine.Keys[keys + 1]
-                    ? category - machine.Keys[keys]
+                int offset = span > 0 && TMachine.Keys[keys] <= category && category <= TMachine.Keys[keys + 1]
+                    ? category - TMachine.Keys[keys]
                     : span;
-                transition = machine.Indices[machine.IndexOffsets[state] + offset];
+                transition = TMachine.Indices[TMachine.IndexOffsets[state] + offset];
             }
-            else if (p == end && machine.EofTransitions[state] > 0)
+            else if (p == end && TMachine.EofTransitions[state] > 0)
             {
-                transition = machine.EofTransitions[state] - 1;
+                transition = TMachine.EofTransitions[state] - 1;
             }
             else
             {
                 break;
             }
 
-            state = machine.Targets[transition];
-            int action = machine.Actions[transition];
+            state = TMachine.Targets[transition];
+            int action = TMachine.Actions[transition];
             if (action != 0)
             {
-                int kind = machine.ActionKinds[action];
-                int type = machine.ActionTypes[action];
+                int kind = TMachine.ActionKinds[action];
+                int type = TMachine.ActionTypes[action];
                 switch (kind)
                 {
                     case MarkEnd:
                         tokenEnd = p + 1;
-                        if (machine.ActionActs[action] != 0)
+                        if (TMachine.ActionActs[action] != 0)
                         {
-                            act = machine.ActionActs[action];
+                            act = TMachine.ActionActs[action];
                         }
 
                         break;
 
                     case FoundThrough:
                         tokenEnd = p + 1;
-                        Mark(machine, buffer, glyphAt, tokenStart, tokenEnd, type, ref serial);
+                        Mark(buffer, glyphAt, tokenStart, tokenEnd, type, TMachine.BrokenType, ref serial);
                         break;
 
                     case FoundBefore:
                         tokenEnd = p;
                         p--;
-                        Mark(machine, buffer, glyphAt, tokenStart, tokenEnd, type, ref serial);
+                        Mark(buffer, glyphAt, tokenStart, tokenEnd, type, TMachine.BrokenType, ref serial);
                         break;
 
                     case FoundToEnd:
                         p = tokenEnd - 1;
-                        Mark(machine, buffer, glyphAt, tokenStart, tokenEnd, type, ref serial);
+                        Mark(buffer, glyphAt, tokenStart, tokenEnd, type, TMachine.BrokenType, ref serial);
                         break;
 
                     case FoundByAct:
-                        int actType = act < machine.ActTypes.Length ? machine.ActTypes[act] : NoAct;
+                        int actType = act < TMachine.ActTypes.Length ? TMachine.ActTypes[act] : NoAct;
                         if (actType != NoAct)
                         {
                             p = tokenEnd - 1;
-                            Mark(machine, buffer, glyphAt, tokenStart, tokenEnd, actType, ref serial);
+                            Mark(buffer, glyphAt, tokenStart, tokenEnd, actType, TMachine.BrokenType,
+                                ref serial);
                         }
 
                         break;
@@ -106,7 +107,7 @@ internal static class SyllableMachine
                 }
             }
 
-            if (machine.ToStateActions[state] == machine.ToStateAction)
+            if (TMachine.ToStateActions[state] == TMachine.ToStateAction)
             {
                 tokenStart = 0;
             }
@@ -120,8 +121,8 @@ internal static class SyllableMachine
     }
 
     // found_syllable: the glyphs of the syllable numbered, the serial running 1 to 15.
-    private static void Mark(in Tables machine, ShapingBuffer buffer, ReadOnlySpan<int> glyphAt, int start, int end,
-        int type, ref int serial)
+    private static void Mark(ShapingBuffer buffer, ReadOnlySpan<int> glyphAt, int start, int end, int type,
+        int brokenType, ref int serial)
     {
         GlyphInfo[] info = buffer.Info;
         byte syllable = (byte)((serial << 4) | type);
@@ -136,36 +137,50 @@ internal static class SyllableMachine
             serial = 1;
         }
 
-        if (type == machine.BrokenType)
+        if (type == brokenType)
         {
             buffer.Scratch |= ScratchFlags.HasBrokenSyllable;
         }
     }
 
-    /// <summary>A machine's tables as Ragel writes them, and what its actions do.</summary>
-    internal readonly ref struct Tables(
-        ReadOnlySpan<byte> keys, ReadOnlySpan<byte> keySpans, ReadOnlySpan<ushort> indexOffsets,
-        ReadOnlySpan<ushort> indices, ReadOnlySpan<ushort> targets, ReadOnlySpan<byte> actions,
-        ReadOnlySpan<byte> toStateActions, ReadOnlySpan<byte> fromStateActions, ReadOnlySpan<ushort> eofTransitions,
-        ReadOnlySpan<byte> actionKinds, ReadOnlySpan<byte> actionTypes, ReadOnlySpan<byte> actionActs,
-        ReadOnlySpan<byte> actTypes, int start, int fromStateAction, int toStateAction, int brokenType)
+    /// <summary>
+    /// A machine's tables as Ragel writes them, and what its actions do: static, so the walk made for each machine
+    /// reads them at addresses it knows.
+    /// </summary>
+    internal interface ITables
     {
-        public readonly ReadOnlySpan<byte> Keys = keys;
-        public readonly ReadOnlySpan<byte> KeySpans = keySpans;
-        public readonly ReadOnlySpan<ushort> IndexOffsets = indexOffsets;
-        public readonly ReadOnlySpan<ushort> Indices = indices;
-        public readonly ReadOnlySpan<ushort> Targets = targets;
-        public readonly ReadOnlySpan<byte> Actions = actions;
-        public readonly ReadOnlySpan<byte> ToStateActions = toStateActions;
-        public readonly ReadOnlySpan<byte> FromStateActions = fromStateActions;
-        public readonly ReadOnlySpan<ushort> EofTransitions = eofTransitions;
-        public readonly ReadOnlySpan<byte> ActionKinds = actionKinds;
-        public readonly ReadOnlySpan<byte> ActionTypes = actionTypes;
-        public readonly ReadOnlySpan<byte> ActionActs = actionActs;
-        public readonly ReadOnlySpan<byte> ActTypes = actTypes;
-        public readonly int Start = start;
-        public readonly int FromStateAction = fromStateAction;
-        public readonly int ToStateAction = toStateAction;
-        public readonly int BrokenType = brokenType;
+        static abstract ReadOnlySpan<byte> Keys { get; }
+
+        static abstract ReadOnlySpan<byte> KeySpans { get; }
+
+        static abstract ReadOnlySpan<ushort> IndexOffsets { get; }
+
+        static abstract ReadOnlySpan<ushort> Indices { get; }
+
+        static abstract ReadOnlySpan<ushort> Targets { get; }
+
+        static abstract ReadOnlySpan<byte> Actions { get; }
+
+        static abstract ReadOnlySpan<byte> ToStateActions { get; }
+
+        static abstract ReadOnlySpan<byte> FromStateActions { get; }
+
+        static abstract ReadOnlySpan<ushort> EofTransitions { get; }
+
+        static abstract ReadOnlySpan<byte> ActionKinds { get; }
+
+        static abstract ReadOnlySpan<byte> ActionTypes { get; }
+
+        static abstract ReadOnlySpan<byte> ActionActs { get; }
+
+        static abstract ReadOnlySpan<byte> ActTypes { get; }
+
+        static abstract int Start { get; }
+
+        static abstract int FromStateAction { get; }
+
+        static abstract int ToStateAction { get; }
+
+        static abstract int BrokenType { get; }
     }
 }

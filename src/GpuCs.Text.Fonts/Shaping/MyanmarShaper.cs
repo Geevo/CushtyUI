@@ -84,7 +84,7 @@ internal sealed class MyanmarShaper : ComplexShaper
 
     private static bool SetupSyllables(ShapePlan plan, ShapingFont font, ShapingBuffer buffer)
     {
-        Syllables.Find(SyllableMachines.Myanmar, buffer);
+        Syllables.Find<SyllableMachines.Myanmar>(buffer);
         for (int start = 0; start < buffer.Length;)
         {
             int end = Syllables.NextSyllable(buffer, start);

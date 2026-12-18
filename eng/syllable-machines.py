@@ -91,12 +91,12 @@ def actions(text, prefix, types, broken):
     return kinds, kind_types, kind_acts, act_types
 
 
-def literal(numbers):
+def literal(numbers, width):
     lines = []
     line = "       "
     for number in numbers:
         item = f" {number},"
-        if len(line) + len(item) > 120:
+        if len(line) + len(item) > width:
             lines.append(line)
             line = "       "
         line += item
@@ -106,10 +106,11 @@ def literal(numbers):
 
 def span(name, kind, numbers, limit):
     assert all(0 <= number <= limit for number in numbers), name
-    return f"""    private static ReadOnlySpan<{kind}> {name} =>
-    [
-{literal(numbers)}
-    ];
+    body = literal(numbers, 116).replace("\n", "\n    ")
+    return f"""        public static ReadOnlySpan<{kind}> {name} =>
+        [
+    {body}
+        ];
 """
 
 
@@ -126,43 +127,36 @@ def machine(name, prefix):
     kinds, kind_types, kind_acts, act_types = actions(text, prefix, types, broken)
     names = "\n    /// ".join(f"{index} {kind}," for index, kind in enumerate(types))[:-1]
     parts = [
-        span(f"{name}Keys", "byte", tables["trans_keys"], 255),
-        span(f"{name}KeySpans", "byte", tables["key_spans"], 255),
-        span(f"{name}IndexOffsets", "ushort", tables["index_offsets"], 65535),
-        span(f"{name}Indices", "ushort", tables["indicies"], 65535),
-        span(f"{name}Targets", "ushort", tables["trans_targs"], 65535),
-        span(f"{name}Actions", "byte", tables["trans_actions"], 255),
-        span(f"{name}ToStateActions", "byte", tables["to_state_actions"], 255),
-        span(f"{name}FromStateActions", "byte", tables["from_state_actions"], 255),
-        span(f"{name}EofTransitions", "ushort", tables["eof_trans"], 65535),
-        span(f"{name}ActionKinds", "byte", kinds, 255),
-        span(f"{name}ActionTypes", "byte", kind_types, 255),
-        span(f"{name}ActionActs", "byte", kind_acts, 255),
-        span(f"{name}ActTypes", "byte", act_types, 255),
+        span("Keys", "byte", tables["trans_keys"], 255),
+        span("KeySpans", "byte", tables["key_spans"], 255),
+        span("IndexOffsets", "ushort", tables["index_offsets"], 65535),
+        span("Indices", "ushort", tables["indicies"], 65535),
+        span("Targets", "ushort", tables["trans_targs"], 65535),
+        span("Actions", "byte", tables["trans_actions"], 255),
+        span("ToStateActions", "byte", tables["to_state_actions"], 255),
+        span("FromStateActions", "byte", tables["from_state_actions"], 255),
+        span("EofTransitions", "ushort", tables["eof_trans"], 65535),
+        span("ActionKinds", "byte", kinds, 255),
+        span("ActionTypes", "byte", kind_types, 255),
+        span("ActionActs", "byte", kind_acts, 255),
+        span("ActTypes", "byte", act_types, 255),
     ]
-    arguments = [f"{name}{part}" for part in ("Keys", "KeySpans", "IndexOffsets", "Indices", "Targets", "Actions",
-                                               "ToStateActions", "FromStateActions", "EofTransitions",
-                                               "ActionKinds", "ActionTypes", "ActionActs", "ActTypes")]
-    arguments += [f"start: {start}", f"fromStateAction: {from_state}", f"toStateAction: {to_state}",
-                  f"brokenType: {types.index(broken)}"]
-    lines = []
-    line = "       "
-    for argument in arguments:
-        item = f" {argument},"
-        if len(line) + len(item) > 120:
-            lines.append(line)
-            line = "       "
-        line += item
-    lines.append(line[:-1] + ");")
-    call = "\n".join(lines)
-    tables_call = f"""    /// <summary>
+    constants = f"""        public static int Start => {start};
+
+        public static int FromStateAction => {from_state};
+
+        public static int ToStateAction => {to_state};
+
+        public static int BrokenType => {types.index(broken)};
+"""
+    return f"""    /// <summary>
     /// The {prefix} syllable machine of HarfBuzz's src/hb-ot-shaper-{prefix}-machine.hh. Its syllable types:
     /// {names}.
     /// </summary>
-    public static SyllableMachine.Tables {name} => new(
-{call}
-"""
-    return tables_call + "\n" + "\n".join(parts)
+    public readonly struct {name} : SyllableMachine.ITables
+    {{
+{constants}
+""" + "\n".join(parts) + "    }\n"
 
 
 def main():

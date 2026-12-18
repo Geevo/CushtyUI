@@ -29,7 +29,8 @@ internal static class Syllables
     }
 
     /// <summary>Finds the syllables of the buffer by the shaper category of each glyph.</summary>
-    public static void Find(in SyllableMachine.Tables machine, ShapingBuffer buffer)
+    public static void Find<TMachine>(ShapingBuffer buffer)
+        where TMachine : SyllableMachine.ITables
     {
         int count = buffer.Length;
         if (buffer.MachineCategories.Length < count)
@@ -48,14 +49,14 @@ internal static class Syllables
         }
 
         glyphs[count] = count;
-        SyllableMachine.Find(machine, buffer, categories.AsSpan(0, count), glyphs.AsSpan(0, count + 1));
+        SyllableMachine.Find<TMachine>(buffer, categories.AsSpan(0, count), glyphs.AsSpan(0, count + 1));
     }
 
     /// <summary>
     /// Finds the syllables of the buffer for the USE: its machine skips the default ignorables that are CGJ and
     /// a ZWNJ that a mark follows, which go into the syllable around them.
     /// </summary>
-    public static void FindUse(in SyllableMachine.Tables machine, ShapingBuffer buffer, byte ignorable, byte zwnj)
+    public static void FindUse(ShapingBuffer buffer, byte ignorable, byte zwnj)
     {
         int count = buffer.Length;
         if (buffer.MachineCategories.Length < count)
@@ -82,7 +83,7 @@ internal static class Syllables
         }
 
         glyphs[kept] = count;
-        SyllableMachine.Find(machine, buffer, categories.AsSpan(0, kept), glyphs.AsSpan(0, kept + 1));
+        SyllableMachine.Find<SyllableMachines.Use>(buffer, categories.AsSpan(0, kept), glyphs.AsSpan(0, kept + 1));
     }
 
     // Whether the first glyph after this one that isn't an ignorable is a mark.

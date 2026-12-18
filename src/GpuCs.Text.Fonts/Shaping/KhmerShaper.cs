@@ -124,7 +124,7 @@ internal sealed class KhmerShaper : ComplexShaper
 
     private static bool SetupSyllables(ShapePlan plan, ShapingFont font, ShapingBuffer buffer)
     {
-        Syllables.Find(SyllableMachines.Khmer, buffer);
+        Syllables.Find<SyllableMachines.Khmer>(buffer);
         for (int start = 0; start < buffer.Length;)
         {
             int end = Syllables.NextSyllable(buffer, start);

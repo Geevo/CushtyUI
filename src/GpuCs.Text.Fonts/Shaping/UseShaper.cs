@@ -166,7 +166,7 @@ internal sealed class UseShaper : ComplexShaper
     private static bool SetupSyllables(ShapePlan plan, ShapingFont font, ShapingBuffer buffer)
     {
         var use = (UsePlan)plan.ShaperData!;
-        Syllables.FindUse(SyllableMachines.Use, buffer, CGJ, Zwnj);
+        Syllables.FindUse(buffer, CGJ, Zwnj);
         for (int start = 0; start < buffer.Length;)
         {
             int end = Syllables.NextSyllable(buffer, start);
