@@ -1355,7 +1355,8 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
     private readonly List<(byte Kind, string Id, int Row)> _requests = [];
 
     /// <summary>Focuses the element with the id <paramref name="id"/> (the first one) once this update's render is laid
-    /// out, so it can be an element the render adds: "/" focusing the search box, a dialog's first field.</summary>
+    /// out, so it can be an element the render adds: "/" focusing the search box, a dialog's first field. One that
+    /// doesn't take the focus (a <c>Field</c>, a card) hands it to the first thing inside it that does.</summary>
     public void Focus(string id)
     {
         _requests.Add((0, id, 0));

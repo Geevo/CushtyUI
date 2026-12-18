@@ -267,8 +267,21 @@ means the dialog's element (`click "Refund" button`).
   `using (Container<Command> list = ListBox().Scrollbars().Virtualize(count, 48))`, then in it
   `foreach (int row in list.RowsOnScreen) { ... }`, the rows on screen. A long column among other content of a
   scrolling page: `foreach (int row in column.RowsNearView(keys))`, a key a row, the rest standing as space.
-- A form field: `using (Field("Email address", error, "hint", id: "email")) TextField(...)`: the label
+- A form field: `using (Field("Email address", error, "hint", id: "email")) { TextField(_email); }`: the label
   names the control; a non-null error turns its border red, marks it invalid and shows under it, scrolled into view.
+  `Focus("email")` on the field's id focuses its control. Checked on save:
+
+  ```csharp
+  [Command]
+  private void Save()
+  {
+      _emailError = _email.Value.Contains('@') ? null : "Enter an email address";
+      if (_emailError != null)
+      {
+          Focus("email");
+      }
+  }
+  ```
 - A table on a page: `new TableState(new TableColumn("Member", 160, Share: 1), new TableColumn("Role", 100)) {
   RowHeight = 48, FitRows = true, Selectable = false }`, then `using (Container<Command> list = Table(table, n,
   ChangedCommand))` with `foreach (int row in list.RowsOnScreen)` in it, and per row

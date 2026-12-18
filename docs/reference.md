@@ -154,6 +154,7 @@ the state changes, so none re-runs `Render`.
   - a loop's rows that can be added, removed or moved, so each keeps its focus, typed text and motion
     (`id: order.Id`; GPUCS004 and `check` ask for it);
   - anything found by name: `id: "label"` with `LabelledBy("label")`, `Focus("email")`, `ScrollTo("list", y)`;
+    `Focus` on what doesn't take the focus (a `Field`, a card) focuses the first thing inside it that does;
   - one element made on two lines (an `if` and its `else`) that should stay one rather than be made again;
   - what a helper makes when it's called more than once in one parent and an earlier call comes and goes.
   Ids are per parent, so `id: 1` in two different rows doesn't clash.
