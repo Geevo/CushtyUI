@@ -46,8 +46,11 @@ public sealed unsafe partial class GlesRenderer
 
         if (!IsOffscreen)
         {
-            // Mailbox and immediate both mean not waiting for the display's refresh: EGL has no mailbox of its own.
-            _ = Egl.SwapInterval(_display, _pacing == PresentPacing.Fifo ? 1 : 0);
+            // Mailbox and immediate both mean not waiting for the display's refresh: EGL has no mailbox of its own. On
+            // Wayland a swap never tears, and waiting there holds the frame until the compositor's frame callback: the
+            // host already paces frames to the compositor's presentation times, so the swap doesn't wait.
+            bool waits = _pacing == PresentPacing.Fifo && _native.Kind != NativeSurfaceKind.Wayland;
+            _ = Egl.SwapInterval(_display, waits ? 1 : 0);
         }
     }
 
