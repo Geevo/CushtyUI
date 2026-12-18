@@ -372,6 +372,7 @@ internal readonly struct CoverageTable(int format, int count, int array)
     /// <summary>
     /// The coverage index of <paramref name="glyph"/>, <see cref="OpenType.NotCovered"/> where it has none.
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public int Index(ReadOnlySpan<byte> data, uint glyph)
     {
         switch (format)
