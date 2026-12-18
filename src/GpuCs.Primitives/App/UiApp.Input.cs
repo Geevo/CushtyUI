@@ -57,7 +57,6 @@ public abstract partial class UiApp<TMsg>
             case PlatformEventKind.SystemThemeChanged:
                 _invalid |= _theme.FollowsSystem;
                 break;
-            case PlatformEventKind.WindowStateChanged: // maximized, restored, activated: a title bar shows it
             case PlatformEventKind.SystemPreferencesChanged: // text sizes are the render's, times the OS's
             case PlatformEventKind.FontsChanged: // characters drawn as boxes may have a font now
                 _invalid = true;

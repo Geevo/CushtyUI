@@ -107,8 +107,15 @@ public sealed class WebAppHost : IWebHost
         _compositor.Apply(CompositorCommand.Viewport(pixelW, pixelH, dpr, _clock.Current));
 
         _textInput = new WebTextInput(_bridge);
+        // The page's canvas is the window: it reads as one, normal and active, and a request of it does nothing.
+        var window = new AppWindow(app, new WindowOptions { Width = (int)width, Height = (int)height }, null, null)
+        {
+            IsOpen = true,
+            IsActive = true,
+        };
         _ui = new UiContext(_queue, _snapshot, _clock)
         {
+            Window = window,
             Width = width,
             Height = height,
             Scale = dpr,
@@ -116,6 +123,7 @@ public sealed class WebAppHost : IWebHost
             TextInput = _textInput,
             SystemTheme = darkMode ? SystemTheme.Dark : SystemTheme.Light,
         };
+        window.Ui = _ui;
 
         _renderer = new WebGpuRenderer(_bridge, pixelW, pixelH);
         ScheduleFrame();

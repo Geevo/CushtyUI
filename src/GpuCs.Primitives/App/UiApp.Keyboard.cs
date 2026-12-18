@@ -58,7 +58,7 @@ public abstract partial class UiApp<TMsg>
         if (platformEvent.Key != Keys.Space
             || platformEvent.Modifiers != KeyModifiers.Alt
             || platformEvent.Repeat
-            || ui.Frame != WindowFrame.Custom)
+            || ui.Frame == WindowFrame.System)
         {
             return false;
         }

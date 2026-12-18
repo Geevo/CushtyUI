@@ -27,6 +27,10 @@ internal sealed class LiveScript
           thumb "name" <seconds> [hz=1000]  hold a scroller's vertical thumb (at the top) and drag it to the end and
                                             back once a second; counts presented frames with a gap of over 3 px where
                                             no row was hit
+          window [state|bounds x y w h|top on|off|attention|close]
+                                            ask the window for a state (normal, minimized, maximized, fullscreen),
+                                            bounds, to be kept on top, the user's attention or to close (asking the
+                                            app); with nothing, print what it is: state, bounds, scale and screen
           measure                           start the summary's frame times and counts over, and this script's own
           report                            what the app's thread allocated since measure, keystrokes that allocated,
                                             gaps, and the slowest command and Render, named
@@ -351,6 +355,9 @@ internal sealed class LiveScript
                     Timed(now, 2, Option(words, "hz", 1000));
                     return true;
                 }
+            case "window":
+                AskWindow(ui, words);
+                return false;
             case "measure":
                 _resetStats();
                 _measuring = true;
@@ -614,6 +621,45 @@ internal sealed class LiveScript
         _due = now + 0.02;
         _command = "";
         return true;
+    }
+
+    // What the app's Window does, asked from the script: a real window's platform answers.
+    private void AskWindow(UiContext ui, List<string> words)
+    {
+        AppWindow window = ui.Window ?? throw new InvalidOperationException("no window");
+        int first = 1; // the word after "window"
+        string what = words.Count > first ? words[first].ToLowerInvariant() : "";
+        switch (what)
+        {
+            case "":
+                ScreenInfo screen = window.Screen;
+                Output.WriteLine(
+                    $"[live] window {window.State} {window.Bounds} restored {window.RestoredBounds} "
+                    + $"scale {window.Scale} top {window.TopMost} active {window.IsActive} "
+                    + $"can {window.Capabilities} screen {screen.Name} {screen.Bounds} work {screen.WorkArea}");
+                break;
+            case "normal" or "minimized" or "maximized" or "fullscreen":
+                window.State = Enum.Parse<WindowState>(what, ignoreCase: true);
+                break;
+            case "bounds":
+                int x = (int)HeadlessScript.Num(words[first + 1]);
+                int y = (int)HeadlessScript.Num(words[first + 2]);
+                int width = (int)HeadlessScript.Num(words[first + 3]);
+                int height = (int)HeadlessScript.Num(words[first + 4]);
+                window.Bounds = new WindowBounds(x, y, width, height);
+                break;
+            case "top":
+                window.TopMost = words.Count > first + 1 && words[first + 1] == "on";
+                break;
+            case "attention":
+                window.RequestAttention();
+                break;
+            case "close":
+                window.RequestClose();
+                break;
+            default:
+                throw new ArgumentException($"window: \"{what}\" is no state or request (try --live help)");
+        }
     }
 
     private static float Option(List<string> words, string name, float fallback)

@@ -137,8 +137,9 @@ public sealed class UiContext : ICompositorSink
 
     internal IWindowSystem? Windows { get; set; }
 
-    /// <summary>This context's window (null for a host with no window system).</summary>
-    public AppWindow? Window { get; internal set; }
+    // This context's window (null for a host with no window system). Internal: only an app and its views reach their
+    // window, as their bare Window.
+    internal AppWindow? Window { get; set; }
 
     /// <summary>
     /// Opens another window for <paramref name="app"/>, owned by this one (kept above it, closed with it). It
@@ -214,8 +215,8 @@ public sealed class UiContext : ICompositorSink
         WindowControls?.SetTitle(wanted);
     }
 
-    /// <summary>Who draws this window's frame: the system, or the app (<see cref="WindowFrame.Custom"/>).</summary>
-    public WindowFrame Frame { get; internal set; }
+    /// <summary>Who draws this window's frame: the system, the app, or nobody.</summary>
+    internal WindowFrame Frame { get; set; }
 
     /// <summary>
     /// How the desktop draws a window's frame and caption buttons, which a custom frame follows
@@ -229,34 +230,26 @@ public sealed class UiContext : ICompositorSink
     /// </summary>
     public Imaging.ImageSource? AppIcon { get; internal set; }
 
-    /// <summary>The window is maximized.</summary>
-    public bool IsMaximized => WindowControls?.IsMaximized ?? false;
-
-    /// <summary>
-    /// Where the window goes back to when restored, to save as the app closes and give to
-    /// <see cref="DesktopOptions.X"/>, <see cref="DesktopOptions.Width"/> and the rest next time, with
-    /// <see cref="IsMaximized"/> as <see cref="DesktopOptions.Maximized"/>: while it is maximized, the bounds it had
-    /// before; otherwise the bounds it has. Its position is null on Wayland.
-    /// </summary>
-    public WindowBounds RestoredBounds => WindowControls?.RestoredBounds ?? default;
+    /// <summary>The window is maximized (what a title bar shows).</summary>
+    internal bool IsMaximized => Window?.State == WindowState.Maximized;
 
     /// <summary>The window is the active one (true where the host can't tell).</summary>
-    public bool IsActive => Window?.IsActive ?? true;
-
-    /// <summary>Minimizes the window, as its caption button does.</summary>
-    public void Minimize() => WindowControls?.Minimize();
-
-    /// <summary>Maximizes the window, or restores it when maximized.</summary>
-    public void ToggleMaximize() => WindowControls?.ToggleMaximize();
+    internal bool IsActive => Window?.IsActive ?? true;
 
     /// <summary>
     /// Hands the pointer, held down on the app's title bar, to the system to move the window. The system keeps it
     /// until the button is released, and the release doesn't reach the app. False where the platform can't.
     /// </summary>
-    public bool BeginWindowMove() => WindowControls?.BeginMove() ?? false;
+    internal bool BeginWindowMove() => WindowControls?.BeginMove() ?? false;
+
+    /// <summary>
+    /// Hands the pointer, held down on an edge the app draws, to the system to resize the window from
+    /// <paramref name="edge"/>. False where the platform can't (<see cref="WindowCapabilities.Resize"/>).
+    /// </summary>
+    internal bool BeginWindowResize(FrameEdge edge) => WindowControls?.BeginResize(edge) ?? false;
 
     /// <summary>Opens the system's window menu (move, size, minimize, close) at (x, y) in logical px.</summary>
-    public bool ShowWindowMenu(float x, float y) => WindowControls?.ShowWindowMenu(x, y) ?? false;
+    internal bool ShowWindowMenu(float x, float y) => WindowControls?.ShowWindowMenu(x, y) ?? false;
 
     /// <summary>
     /// Hands the pointer, held down after a left press in the window, to the system to drag <paramref name="data"/>
@@ -285,11 +278,9 @@ public sealed class UiContext : ICompositorSink
     /// </summary>
     public bool CanDragOut => WindowControls?.CanDragOut ?? false;
 
-    /// <summary>
-    /// What the system lets this window do, as a Wayland compositor says (<c>wm_capabilities</c>); all of it where the
-    /// system doesn't say. <c>ui.WindowButtons()</c> follows it.
-    /// </summary>
-    public WindowCapabilities WindowCapabilities => WindowControls?.Capabilities ?? WindowCapabilities.All;
+    /// <summary>What the system lets this window do; all of it where the host has no window.</summary>
+    internal WindowCapabilities WindowCapabilities =>
+        Window?.Capabilities ?? WindowControls?.Capabilities ?? WindowCapabilities.All;
 
     /// <summary>A drag out began in this pass: the app ends its press before the next event.</summary>
     internal bool DragOutBegun { get; set; }

@@ -311,6 +311,9 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
     public const int RootVisualId = 1;
 
     private readonly ElementLayout _layout;
+
+    /// <summary>How big the window's content is, as last laid out (<see cref="ElementLayout.ContentSize"/>).</summary>
+    internal System.Numerics.Vector2 ContentSize => _layout.ContentSize();
     private readonly StickyElements _stickies;
     private readonly ListPlace _listPlace;
 
@@ -2793,7 +2796,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
     /// <summary>
     /// <see cref="WindowPart.TitleBar"/> when a press at <paramref name="hitVisualId"/> belongs to the window's title
     /// bar: the nearest element at or above it marked <c>WindowDrag()</c>, with nothing between that takes the press
-    /// itself (a click, focus, a drag, a context menu, text). None otherwise.
+    /// itself (a click, focus, a drag, a context menu, text); a resize part for one marked <c>WindowResize(edge)</c>.
+    /// None otherwise.
     /// </summary>
     public WindowPart WindowPartAt(int hitVisualId) => WindowPartOf(_nodes.OfVisual(hitVisualId));
 
@@ -2804,7 +2808,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
             ref Node node = ref _nodes[index];
             if (node.WindowPart != WindowPart.None)
             {
-                return node.WindowPart == WindowPart.TitleBar ? WindowPart.TitleBar : WindowPart.None;
+                bool movesOrResizes = node.WindowPart is WindowPart.TitleBar or >= WindowPart.ResizeTopLeft;
+                return movesOrResizes ? node.WindowPart : WindowPart.None;
             }
 
             if (node.HasClick

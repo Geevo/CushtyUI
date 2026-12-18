@@ -111,7 +111,7 @@ public sealed partial class GalleryApp : ComponentApp
     {
         Shortcut('k', KeyModifiers.Ctrl, FocusSearchCommand);
         Glow();
-        if (CustomFrame)
+        if (Window.Frame != WindowFrame.System)
         {
             RenderTitleBar();
         }

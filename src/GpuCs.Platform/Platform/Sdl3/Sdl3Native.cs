@@ -235,6 +235,7 @@ internal static unsafe partial class Sdl
     public const ulong WindowMaximized = 0x80;
     public const ulong WindowFullscreen = 0x1;
     public const ulong WindowHighPixelDensity = 0x2000;
+    public const ulong WindowAlwaysOnTop = 0x10000;
 
     static Sdl()
     {
@@ -326,6 +327,18 @@ internal static unsafe partial class Sdl
 
     [LibraryImport(Lib)]
     public static partial ulong SDL_GetWindowFlags(nint window);
+
+    [LibraryImport(Lib)]
+    public static partial byte SDL_SetWindowMaximumSize(nint window, int width, int height);
+
+    [LibraryImport(Lib)]
+    public static partial byte SDL_SetWindowFullscreen(nint window, byte fullscreen);
+
+    [LibraryImport(Lib)]
+    public static partial byte SDL_SetWindowAlwaysOnTop(nint window, byte onTop);
+
+    [LibraryImport(Lib)]
+    public static partial byte SDL_FlashWindow(nint window, int operation);
 
     [LibraryImport(Lib)]
     public static partial byte SDL_MinimizeWindow(nint window);

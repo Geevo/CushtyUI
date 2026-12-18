@@ -86,6 +86,9 @@ public static partial class HeadlessScript
           theme light | dark            change the system's light or dark setting (an error if the app keeps a
                                         theme of its own, which it would not follow)
           textscale <n>                 change the system's text size, as a multiple (1.25 makes 14 px 17.5)
+          scale <n>                     move the window to a screen of another scale (physical px per logical px,
+                                        1.5 or 2 as laptops have): it renders again there at the same logical size,
+                                        and the app's OnWindowChanged hears Scale
           motion reduced | full         change the system's reduced motion setting
           capture | shot <file.png> ["name" [role]] [pad=N]
                                         render the window and save it (needs a GPU; not with GPUCS_HEADLESS_GPU=0);
@@ -99,8 +102,9 @@ public static partial class HeadlessScript
                                         check at each size and theme (by default the smallest the window
                                         allows, each side of each width the layout changes at, the window's
                                         or a container's, and its own size, light and dark), a shot of each in <dir>,
-                                        then go back; fails as check does, each problem with its size and theme;
-                                        an app with a theme of its own is checked in it alone, and says so
+                                        then go back; then each size at the scales 1, 1.5 and 2 (but its own), in
+                                        the first theme; fails as check does, each problem with its size, theme and
+                                        scale (light@2x); an app with a theme of its own is checked in it alone
           diff <a.png> [b.png] [out=<diff.png>] [tolerance=N]
                                         where two images differ (one: against the window now), as a box in
                                         logical px, with the difference in red in out=
@@ -170,7 +174,7 @@ public static partial class HeadlessScript
         return true;
     }
 
-    public static int Run(AppBase app, DesktopOptions options, string source, bool inline = false)
+    public static int Run(AppBase app, WindowOptions window, DesktopOptions options, string source, bool inline = false)
     {
         bool interactive = source == "-" && !inline;
         TextReader input;
@@ -200,24 +204,16 @@ public static partial class HeadlessScript
             : 1;
         using var host = new HeadlessHost(app, new HeadlessOptions
         {
-            Title = options.Title,
-            Width = options.Width,
-            Height = options.Height,
+            Window = window,
             Scale = scale,
             Fonts = fonts,
             Render = gpu,
-            MinWidth = options.MinWidth,
-            MinHeight = options.MinHeight,
-            Frame = options.Frame,
             Icon = options.Icon,
             IconSize = options.IconSize,
-            Maximized = options.Maximized,
-            X = options.X,
-            Y = options.Y,
         });
         string prompt = interactive ? " | type help" : "";
         Console.WriteLine(
-            $"[gpu-cs] headless {options.Width}x{options.Height} at {scale:0.##}x, {host.ThemeDescription} | "
+            $"[gpu-cs] headless {window.Width}x{window.Height} at {scale:0.##}x, {host.ThemeDescription} | "
                 + $"{host.RendererDescription}{prompt}");
         // Piped in (tail -f cmds.txt | app --headless, a session kept open), each command is echoed as a script's is,
         // so the log reads as one, and a failed line doesn't end it, as at a terminal.
@@ -674,6 +670,7 @@ public static partial class HeadlessScript
         SweepRequest request = ReadSweep(words);
         float nowWidth = host.Ui.Width;
         float nowHeight = host.Ui.Height;
+        float nowScale = host.Ui.Scale;
         SystemTheme nowTheme = host.Ui.SystemTheme;
         List<(float W, float H)> sizes = request.Sizes;
         if (sizes.Count == 0)
@@ -716,9 +713,30 @@ public static partial class HeadlessScript
                     SweepOne(root, host, request, (width, height), theme, follows, found, order, output);
                 }
             }
+
+            // Each size again at the other device scales a screen has, in the first theme: text and edges round to
+            // other pixels there, which is where a label that just fits stops fitting.
+            foreach (float scale in SweepScales)
+            {
+                if (scale == nowScale)
+                {
+                    continue;
+                }
+
+                host.SetScale(scale);
+                foreach ((float width, float height) in sizes)
+                {
+                    SweepOne(root, host, request, (width, height), themes[0], follows, found, order, output);
+                }
+            }
         }
         finally
         {
+            if (host.Ui.Scale != nowScale)
+            {
+                host.SetScale(nowScale);
+            }
+
             host.Resize(nowWidth, nowHeight);
             root.SetSystemTheme(nowTheme);
             root.Settle();
@@ -731,6 +749,9 @@ public static partial class HeadlessScript
             throw new ProblemsFound($"{order.Count} problem(s):\n" + string.Join('\n', each));
         }
     }
+
+    // The device scales sweep checks at: a plain screen's, and the two most laptops and 4K screens are set to.
+    private static readonly float[] SweepScales = [1, 1.5f, 2];
 
     // sweep's words: sizes as 800x600, light or dark, shots=folder, -name to leave out, a name to check alone.
     private static SweepRequest ReadSweep(List<string> words)
@@ -825,7 +846,11 @@ public static partial class HeadlessScript
         root.SetSystemTheme(theme);
         root.Settle();
         string themeName = theme == SystemTheme.Dark ? "dark" : "light";
-        string label = follows ? $"{width:0}x{height:0} {themeName}" : $"{width:0}x{height:0} own theme";
+        float scale = host.Ui.Scale;
+        string scaled = scale == 1 ? "" : string.Create(CultureInfo.InvariantCulture, $"@{scale:0.##}x");
+        string label = follows
+            ? $"{width:0}x{height:0} {themeName}{scaled}"
+            : $"{width:0}x{height:0} own theme{scaled}";
         List<(string Key, string Line, int Alike)> lines = Problems(host, request.Only, request.Skip);
         foreach ((string key, string line, int alike) in lines)
         {
@@ -842,7 +867,7 @@ public static partial class HeadlessScript
         string shot = "";
         if (request.Shots != null)
         {
-            string path = Path.Combine(request.Shots, $"{width:0}x{height:0}-{themeName}.png");
+            string path = Path.Combine(request.Shots, $"{width:0}x{height:0}-{themeName}{scaled}.png");
             Png.Save(host.Capture(), path);
             shot = $", {path}";
         }
@@ -851,7 +876,8 @@ public static partial class HeadlessScript
         output.WriteLine($"{label}: {problems}{shot}");
     }
 
-    // "380x560 light+dark, 899x820 dark": where a problem was found, each size once.
+    // "380x560 light+dark, 899x820 dark@2x": where a problem was found, each size once; the scales only where it was
+    // found at some of them, not all.
     private static string Places(List<string> labels)
     {
         var sizes = new List<string>();
@@ -868,6 +894,16 @@ public static partial class HeadlessScript
             }
 
             list.Add(theme);
+        }
+
+        foreach (List<string> list in themes.Values)
+        {
+            int scaled = list.Count(theme => theme.Contains('@', StringComparison.Ordinal));
+            bool everyScale = scaled == SweepScales.Length - 1 && scaled < list.Count;
+            if (everyScale)
+            {
+                list.RemoveAll(theme => theme.Contains('@', StringComparison.Ordinal));
+            }
         }
 
         return string.Join(", ", sizes.ConvertAll(size => $"{size} {string.Join('+', themes[size])}"));

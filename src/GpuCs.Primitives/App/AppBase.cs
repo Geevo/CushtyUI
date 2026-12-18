@@ -8,6 +8,34 @@ namespace GpuCs.UI;
 /// </summary>
 public abstract class AppBase
 {
+    /// <summary>The window this app runs in: set as the host makes it, before <see cref="OnStart"/>.</summary>
+    internal AppWindow? HostWindow;
+
+    /// <summary>
+    /// This app's window: its state, bounds and screen, and what it can be asked to do
+    /// (<c>Window.State = WindowState.Maximized</c>). Only the app and its views reach it.
+    /// </summary>
+    protected AppWindow Window =>
+        HostWindow ?? throw new InvalidOperationException("The app has no window until its host makes one.");
+
+    /// <summary>
+    /// The window changed: <paramref name="changes"/> says what (its state, size, position, activation, screen or
+    /// scale). Called once per change, after the events that made it; the views render again for any but a move or
+    /// a resize, which lay them out again anyway. This is for acting once, as saving the size or pausing a video
+    /// while minimised. A scale change is the moment to reload images drawn for the old one.
+    /// </summary>
+    public virtual void OnWindowChanged(UiContext ui, WindowChanges changes)
+    {
+    }
+
+    /// <summary>
+    /// How big the window's content is, laid out at the window's size now; null for an app with no views.
+    /// </summary>
+    internal virtual System.Numerics.Vector2? ContentSize(UiContext ui) => null;
+
+    // The host's word of a change: an app with views renders them again before it calls OnWindowChanged.
+    internal virtual void HearWindowChanged(UiContext ui, WindowChanges changes) => OnWindowChanged(ui, changes);
+
     /// <summary>Called once, after the window and renderer exist, before the window is shown.</summary>
     public virtual void OnStart(UiContext ui)
     {
@@ -60,10 +88,12 @@ public abstract class AppBase
     }
 
     /// <summary>
-    /// The user asked to close the window (its close button, Alt+F4). Return false to keep it open (to ask about
-    /// unsaved changes first, say); true closes it, which for the main window quits.
+    /// The window is asked to close: by the user (its close button, Alt+F4), the app (<c>Window.RequestClose()</c>)
+    /// or the computer shutting down or the user signing out, which <paramref name="reason"/> says. Return false to
+    /// keep it open (to ask about unsaved changes first, say); true closes it, which for the main window quits. As the
+    /// session ends there is little time: save what can't wait, as the system waits on the answer only briefly.
     /// </summary>
-    public virtual bool OnCloseRequested(UiContext ui) => true;
+    public virtual bool OnCloseRequested(UiContext ui, CloseReason reason) => true;
 
     /// <summary>
     /// The window closed (by the app, the user, its parent closing or quitting). Its context still works, but nothing

@@ -30,23 +30,24 @@ public class WindowPlacementTests
         {
             Width = 800,
             Height = 600,
-            Maximized = true,
+            State = WindowState.Maximized,
             X = 120,
             Y = 80,
             Render = false,
         });
         host.Settle();
-        UiContext ui = host.Ui;
-        await Assert.That(ui.IsMaximized).IsTrue();
-        await Assert.That(ui.RestoredBounds).IsEqualTo(new WindowBounds(120, 80, 800, 600));
+        AppWindow window = host.Window;
+        await Assert.That(window.State).IsEqualTo(WindowState.Maximized);
+        await Assert.That(window.RestoredBounds).IsEqualTo(new WindowBounds(120, 80, 800, 600));
 
         host.Resize(1000, 700); // what a maximized window is given doesn't change where it restores to
-        await Assert.That(ui.RestoredBounds).IsEqualTo(new WindowBounds(120, 80, 800, 600));
+        await Assert.That(window.RestoredBounds).IsEqualTo(new WindowBounds(120, 80, 800, 600));
 
-        ui.ToggleMaximize();
+        window.ToggleMaximize();
+        host.Settle();
         host.Resize(640, 480);
-        await Assert.That(ui.IsMaximized).IsFalse();
-        await Assert.That(ui.RestoredBounds).IsEqualTo(new WindowBounds(120, 80, 640, 480));
+        await Assert.That(window.State).IsEqualTo(WindowState.Normal);
+        await Assert.That(window.RestoredBounds).IsEqualTo(new WindowBounds(120, 80, 640, 480));
     }
 
     [Test]

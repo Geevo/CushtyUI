@@ -220,6 +220,16 @@ internal static unsafe partial class WindowsFrame
 
     // The sizing border an ordinary window has at a DPI, on each side and below: unseen on Windows 10 and 11, but
     // where the pointer resizes it.
+    /// <summary>
+    /// The unseen sizing border a framed window of the app's own keeps left, right and below its client area, in
+    /// physical px; none for a window that can't be resized or has no frame of the app's own.
+    /// </summary>
+    public static (int Side, int Bottom) Border(nint window)
+    {
+        bool edges = WindowStates.TryGetValue(window, out State? state) && state.Edges;
+        return edges ? SizingBorder(GetDpiForWindow(window)) : (0, 0);
+    }
+
     private static (int Side, int Bottom) SizingBorder(uint dpi)
     {
         int padded = GetSystemMetricsForDpi(MetricPaddedBorder, dpi);
@@ -358,6 +368,8 @@ internal static unsafe partial class WindowsFrame
                     (int side, int bottom) = SizingBorder(GetDpiForWindow(window));
                     info->MinTrackSize.X += 2 * side;
                     info->MinTrackSize.Y += bottom;
+                    info->MaxTrackSize.X += 2 * side;
+                    info->MaxTrackSize.Y += bottom;
                     return result;
                 }
 
@@ -444,7 +456,9 @@ internal static unsafe partial class WindowsFrame
     {
         if (!IsZoomed(window))
         {
-            if (state.Edges)
+            // Full screen takes the frame off (no sizing border in the style): the client area is all of it.
+            bool sizingBorder = ((uint)GetWindowLongPtrW(window, GwlStyle) & StyleThickFrame) != 0;
+            if (state.Edges && sizingBorder)
             {
                 (int side, int bottom) = SizingBorder(GetDpiForWindow(window));
                 proposed->Left += side;

@@ -24,8 +24,11 @@ public sealed unsafe class X11Window : IPlatformWindow
     private int _width, _height; // the X window, margin included, physical px
     private float _margin; // the shadow's margin round the window, logical px; 0 while maximized or full screen
     private float _scale;
-    private bool _maximized, _fullscreen, _modal, _closed, _mapped;
+    private bool _maximized, _fullscreen, _hidden, _above, _modal, _closed, _mapped;
     private int _minWidth, _minHeight; // logical px, 0 for none
+    private int _maxWidth, _maxHeight; // logical px, 0 for none
+    private bool _minimizeButton = true, _maximizeButton = true;
+    private WindowBounds _restored; // logical size, physical position: where it goes back to
     private int _x, _y;
     private bool _positionKnown, _positionGiven;
     private uint _display;
@@ -50,9 +53,24 @@ public sealed unsafe class X11Window : IPlatformWindow
     /// <summary>The file dialogs over this window (the desktop portal's, set by the host).</summary>
     public IFileDialogHost FileDialogs { get; set; } = NoFileDialogs.Instance;
 
-    public WindowCapabilities Capabilities => X11Connection.Supports(X11Atoms.GtkShowWindowMenu)
-        ? WindowCapabilities.All
-        : WindowCapabilities.All & ~WindowCapabilities.WindowMenu;
+    public WindowCapabilities Capabilities
+    {
+        get
+        {
+            WindowCapabilities capabilities = WindowCapabilities.All;
+            if (!X11Connection.Supports(X11Atoms.GtkShowWindowMenu))
+            {
+                capabilities &= ~WindowCapabilities.WindowMenu;
+            }
+
+            if (!X11Connection.Supports(X11Atoms.NetWmMoveResize))
+            {
+                capabilities &= ~WindowCapabilities.Resize;
+            }
+
+            return capabilities;
+        }
+    }
 
     /// <summary>
     /// Whether a window has a margin for the app's shadow: its own frame, and both a visual with alpha and a
@@ -61,8 +79,13 @@ public sealed unsafe class X11Window : IPlatformWindow
     public static bool HasShadowMargin(WindowFrame frame, bool shadowOff, bool alphaVisual, bool compositing) =>
         frame == WindowFrame.Custom && !shadowOff && alphaVisual && compositing;
 
-    /// <summary>Opens a window, hidden until <see cref="Show"/>.</summary>
-    public X11Window(string title, WindowBounds placement, bool resizable, WindowFrame frame, bool maximized)
+    /// <summary>
+    /// Opens a window, hidden until <see cref="Show"/>: where it was asked to be, else centred on the monitor the
+    /// pointer is on, or where the window manager puts it with <paramref name="systemPlaces"/>.
+    /// </summary>
+    public X11Window(
+        string title, WindowBounds placement, bool resizable, WindowFrame frame, bool maximized,
+        bool systemPlaces = false)
     {
         if (!X11Connection.Connect())
         {
@@ -82,7 +105,19 @@ public sealed unsafe class X11Window : IPlatformWindow
         _height = Physical(Math.Max(1, placement.Height)) + (2 * Inset);
         if (placement.X is int x && placement.Y is int y)
         {
-            (_x, _y, _positionKnown, _positionGiven) = (Physical(x), Physical(y), true, true);
+            // Screen coordinates, as Bounds gives them back: the window's own top-left, inside its margin.
+            (_x, _y, _positionKnown, _positionGiven) = (x - Inset, y - Inset, true, true);
+        }
+        else if (!systemPlaces && X11Connection.PointerOnScreen() is (int pointerX, int pointerY))
+        {
+            // Centred on the pointer's monitor, in the part the panels leave: where the user is looking.
+            X11Connection.MonitorArea monitor = X11Connection.MonitorBoundsAt(pointerX, pointerY);
+            if (monitor.WorkWidth > 0)
+            {
+                _x = monitor.WorkX + ((monitor.WorkWidth - _width) / 2);
+                _y = monitor.WorkY + ((monitor.WorkHeight - _height) / 2);
+                (_positionKnown, _positionGiven) = (true, true);
+            }
         }
 
         Handle = Xcb.xcb_generate_id(connection);
@@ -117,13 +152,7 @@ public sealed unsafe class X11Window : IPlatformWindow
         X11Connection.AddWindow(this);
         SetIdentity();
         SetTitle(title);
-        if (frame != WindowFrame.System)
-        {
-            // _MOTIF_WM_HINTS: flags (decorations given), functions, decorations (none), input mode, status.
-            const uint DecorationsGiven = 2;
-            uint[] hints = [DecorationsGiven, 0, 0, 0, 0];
-            X11Connection.SetProperty(Handle, X11Atoms.MotifWmHints, X11Atoms.MotifWmHints, hints);
-        }
+        SetMotifHints();
 
         X11Connection.SetProperty(Handle, X11Atoms.NetWmWindowType, X11Atoms.Atom, [X11Atoms.NetWmWindowTypeNormal]);
         if (!resizable)
@@ -134,6 +163,35 @@ public sealed unsafe class X11Window : IPlatformWindow
         _maximized = maximized;
         SetSizeHints();
         SetFrameExtents();
+        _restored = new WindowBounds(null, null, placement.Width, placement.Height);
+    }
+
+    /// <summary>
+    /// _MOTIF_WM_HINTS (flags, functions, decorations, input mode, status): no decorations for a frame of the app's
+    /// own or none, and without the functions of a caption button the window leaves out.
+    /// </summary>
+    public static uint[] MotifHints(bool systemFrame, bool minimize, bool maximize)
+    {
+        const uint FunctionsGiven = 1, DecorationsGiven = 2;
+        const uint Resize = 2, Move = 4, Minimize = 8, Maximize = 16, Close = 32;
+        uint flags = systemFrame ? 0 : DecorationsGiven;
+        uint functions = 0;
+        if (!minimize || !maximize)
+        {
+            flags |= FunctionsGiven;
+            functions = Resize | Move | Close | (minimize ? Minimize : 0) | (maximize ? Maximize : 0);
+        }
+
+        return [flags, functions, 0, 0, 0];
+    }
+
+    private void SetMotifHints()
+    {
+        uint[] hints = MotifHints(Frame == WindowFrame.System, _minimizeButton, _maximizeButton && _resizable);
+        if (hints[0] != 0)
+        {
+            X11Connection.SetProperty(Handle, X11Atoms.MotifWmHints, X11Atoms.MotifWmHints, hints);
+        }
     }
 
     private int Physical(float logical) => (int)MathF.Round(logical * _scale);
@@ -180,7 +238,20 @@ public sealed unsafe class X11Window : IPlatformWindow
         int extra = 2 * Inset;
         int least = _minWidth > 0 ? Physical(_minWidth) + extra : 0;
         int leastHeight = _minHeight > 0 ? Physical(_minHeight) + extra : 0;
-        (int most, int mostHeight) = _resizable ? (0, 0) : (least, leastHeight);
+        int most = _maxWidth > 0 ? Physical(_maxWidth) + extra : 0;
+        int mostHeight = _maxHeight > 0 ? Physical(_maxHeight) + extra : 0;
+        if (_maxWidth > 0 != _maxHeight > 0)
+        {
+            // XSizeHints bounds both sides or neither: the other as large as a window can be.
+            const int Unbounded = short.MaxValue;
+            (most, mostHeight) = (most > 0 ? most : Unbounded, mostHeight > 0 ? mostHeight : Unbounded);
+        }
+
+        if (!_resizable)
+        {
+            (most, mostHeight) = (least, leastHeight);
+        }
+
         uint[] hints = SizeHints(_positionGiven, least, leastHeight, most, mostHeight);
         X11Connection.SetProperty(Handle, X11Atoms.WmNormalHints, X11Atoms.WmSizeHints, hints);
     }
@@ -249,10 +320,13 @@ public sealed unsafe class X11Window : IPlatformWindow
     {
         const int XField = 16, YField = 18, WidthField = 20, HeightField = 22;
         bool sentByWindowManager = (xEvent[0] & 0x80) != 0;
+        bool movedOnScreen = false;
         if (sentByWindowManager)
         {
             // ICCCM: a window manager's own configure says where the window is on the root.
-            (_x, _y, _positionKnown) = (Xcb.I16(xEvent, XField), Xcb.I16(xEvent, YField), true);
+            (int x, int y) = (Xcb.I16(xEvent, XField), Xcb.I16(xEvent, YField));
+            movedOnScreen = (x, y) != (_x, _y);
+            (_x, _y, _positionKnown) = (x, y, true);
         }
         else
         {
@@ -268,6 +342,15 @@ public sealed unsafe class X11Window : IPlatformWindow
             {
                 QueueSizeChange(force: false);
             }
+        }
+        else if (movedOnScreen && IsShown)
+        {
+            X11Connection.Enqueue(new PlatformEvent { Kind = PlatformEventKind.WindowStateChanged, WindowId = Id });
+        }
+
+        if (IsRestored)
+        {
+            _restored = CurrentBounds();
         }
 
         (int windowX, int windowY) = Position;
@@ -311,12 +394,14 @@ public sealed unsafe class X11Window : IPlatformWindow
         bool maximized = states.Contains(X11Atoms.NetWmStateMaximizedVert)
             && states.Contains(X11Atoms.NetWmStateMaximizedHorz);
         bool fullscreen = states.Contains(X11Atoms.NetWmStateFullscreen);
-        if (maximized == _maximized && fullscreen == _fullscreen)
+        bool hidden = states.Contains(X11Atoms.NetWmStateHidden);
+        bool above = states.Contains(X11Atoms.NetWmStateAbove);
+        if (maximized == _maximized && fullscreen == _fullscreen && hidden == _hidden && above == _above)
         {
             return;
         }
 
-        (_maximized, _fullscreen) = (maximized, fullscreen);
+        (_maximized, _fullscreen, _hidden, _above) = (maximized, fullscreen, hidden, above);
         float margin = _ownShadow && !maximized && !fullscreen ? Style.Margin : 0;
         if (margin != _margin)
         {
@@ -545,6 +630,12 @@ public sealed unsafe class X11Window : IPlatformWindow
             states.Add(X11Atoms.NetWmStateModal);
         }
 
+        if (_above)
+        {
+            states.Add(X11Atoms.NetWmStateAbove);
+            _above = false; // known once the window manager says so
+        }
+
         if (states.Count > 0)
         {
             X11Connection.SetProperty(Handle, X11Atoms.NetWmState, X11Atoms.Atom, [.. states]);
@@ -661,15 +752,181 @@ public sealed unsafe class X11Window : IPlatformWindow
 
     // Controls of a frame of the app's own ------------------------------------------------------------------------
 
-    public bool IsMaximized => _maximized;
+    public bool IsMaximized => _maximized && !_fullscreen;
 
-    public WindowBounds RestoredBounds
+    private bool IsRestored => !_maximized && !_fullscreen && !_hidden;
+
+    public WindowBounds RestoredBounds => IsRestored ? CurrentBounds() : _restored;
+
+    public WindowBounds Bounds => CurrentBounds();
+
+    // Where the window is: its top-left on the screen, physical px, and its size, logical px.
+    private WindowBounds CurrentBounds()
+    {
+        (int width, int height) = PixelSize;
+        (int x, int y) = Position;
+        return new(x, y, (int)MathF.Round(width / _scale), (int)MathF.Round(height / _scale));
+    }
+
+    public WindowState State
     {
         get
         {
-            (int width, int height) = PixelSize;
-            return new(null, null, (int)MathF.Round(width / _scale), (int)MathF.Round(height / _scale));
+            if (_hidden)
+            {
+                return WindowState.Minimized;
+            }
+
+            if (_fullscreen)
+            {
+                return WindowState.FullScreen;
+            }
+
+            return _maximized ? WindowState.Maximized : WindowState.Normal;
         }
+    }
+
+    public void SetState(WindowState state)
+    {
+        const uint Remove = 0, Add = 1, FromApplication = 1;
+        if (state == WindowState.Minimized)
+        {
+            Minimize();
+            return;
+        }
+
+        if (_hidden)
+        {
+            Raise(); // a minimised window comes back as it is activated
+        }
+
+        if (_fullscreen != (state == WindowState.FullScreen))
+        {
+            X11Connection.SendToWindowManager(
+                Handle, X11Atoms.NetWmState, _fullscreen ? Remove : Add, X11Atoms.NetWmStateFullscreen, 0,
+                FromApplication);
+        }
+
+        bool maximize = state == WindowState.Maximized;
+        if (_maximized != maximize && state != WindowState.FullScreen)
+        {
+            X11Connection.SendToWindowManager(
+                Handle, X11Atoms.NetWmState, maximize ? Add : Remove, X11Atoms.NetWmStateMaximizedVert,
+                X11Atoms.NetWmStateMaximizedHorz, FromApplication);
+        }
+    }
+
+    public void SetBounds(WindowBounds bounds)
+    {
+        if (!IsRestored)
+        {
+            _restored = bounds with { X = bounds.X ?? _restored.X, Y = bounds.Y ?? _restored.Y };
+            return;
+        }
+
+        const ushort Left = 0x1, Top = 0x2, Width = 0x4, Height = 0x8; // XCB_CONFIG_WINDOW_X, _Y, _WIDTH, _HEIGHT
+        uint* values = stackalloc uint[4];
+        int count = 0;
+        ushort mask = 0;
+        if (bounds.X is int x && bounds.Y is int y)
+        {
+            mask |= Left | Top;
+            values[count++] = (uint)(x - Inset);
+            values[count++] = (uint)(y - Inset);
+            (_x, _y) = (x - Inset, y - Inset);
+            _positionGiven = true;
+        }
+
+        int width = Physical(Math.Max(1, bounds.Width)) + (2 * Inset);
+        int height = Physical(Math.Max(1, bounds.Height)) + (2 * Inset);
+        mask |= Width | Height;
+        values[count++] = (uint)width;
+        values[count] = (uint)height;
+        Xcb.xcb_configure_window(X11Connection.Connection, Handle, mask, values);
+        if (!IsShown)
+        {
+            // Before it is mapped, the size it opens at: no configure comes back for it yet.
+            (_width, _height) = (width, height);
+            SetSizeHints();
+        }
+
+        Xcb.xcb_flush(X11Connection.Connection);
+    }
+
+    public bool TopMost => _above;
+
+    public void SetTopMost(bool topMost)
+    {
+        const uint Remove = 0, Add = 1, FromApplication = 1;
+        if (!IsShown)
+        {
+            _above = topMost; // set as the window is mapped
+            return;
+        }
+
+        X11Connection.SendToWindowManager(
+            Handle, X11Atoms.NetWmState, topMost ? Add : Remove, X11Atoms.NetWmStateAbove, 0, FromApplication);
+    }
+
+    public bool BeginResize(FrameEdge edge)
+    {
+        // _NET_WM_MOVERESIZE's directions, clockwise from the top-left.
+        uint direction = edge switch
+        {
+            FrameEdge.TopLeft => 0,
+            FrameEdge.Top => 1,
+            FrameEdge.TopRight => 2,
+            FrameEdge.Right => 3,
+            FrameEdge.BottomRight => 4,
+            FrameEdge.Bottom => 5,
+            FrameEdge.BottomLeft => 6,
+            FrameEdge.Left => 7,
+            _ => uint.MaxValue,
+        };
+        if (direction == uint.MaxValue || !_resizable || !IsRestored || !X11Connection.LeftHeld)
+        {
+            return false;
+        }
+
+        X11Connection.EndPress();
+        return MoveResize(direction);
+    }
+
+    public ScreenInfo Screen
+    {
+        get
+        {
+            X11Connection.MonitorArea monitor = X11Connection.MonitorBoundsAt(_x + (_width / 2), _y + (_height / 2));
+            if (monitor.Width == 0)
+            {
+                return new ScreenInfo(DisplayName, _scale, RefreshRate, null, null);
+            }
+
+            WindowBounds Logical(int x, int y, int width, int height) =>
+                new(x, y, (int)MathF.Round(width / _scale), (int)MathF.Round(height / _scale));
+            return new ScreenInfo(
+                DisplayName, _scale, RefreshRate, Logical(monitor.X, monitor.Y, monitor.Width, monitor.Height),
+                Logical(monitor.WorkX, monitor.WorkY, monitor.WorkWidth, monitor.WorkHeight));
+        }
+    }
+
+    public void RequestAttention()
+    {
+        const uint Add = 1, FromApplication = 1;
+        X11Connection.SendToWindowManager(
+            Handle, X11Atoms.NetWmState, Add, X11Atoms.NetWmStateDemandsAttention, 0, FromApplication);
+    }
+
+    public void SetButtons(bool minimize, bool maximize)
+    {
+        (_minimizeButton, _maximizeButton) = (minimize, maximize);
+        SetMotifHints();
+    }
+
+    public void SetMaximumSize(int width, int height)
+    {
+        (_maxWidth, _maxHeight) = (width, height);
+        SetSizeHints();
     }
 
     public void Minimize()

@@ -42,7 +42,7 @@ if (args.Length > 0 && args[0] is "--check" or "--shot")
 Page startPage = Environment.GetEnvironmentVariable("GALLERY_PAGE") is { } pageName
     ? Enum.Parse<Page>(pageName)
     : Page.Home;
-return DesktopHost.Run(new GalleryApp(startPage), new DesktopOptions
+var window = new WindowOptions
 {
     Title = "gpu-cs · Gallery",
     Width = GalleryApp.Width,
@@ -50,6 +50,9 @@ return DesktopHost.Run(new GalleryApp(startPage), new DesktopOptions
     MinWidth = 1000,
     MinHeight = 640,
     Frame = WindowFrame.Custom,
+};
+return DesktopHost.Run(new GalleryApp(startPage), window, new DesktopOptions
+{
     Fonts = fonts,
     AddFonts = GalleryFonts.Add,
 });

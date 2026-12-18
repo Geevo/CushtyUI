@@ -11,7 +11,48 @@ public enum WindowFrame : byte
     /// window menu on a right click, as one with a system frame does.
     /// </summary>
     Custom,
+    /// <summary>
+    /// A bare rectangle: no frame, no shadow, no rounded corners, no resizing from the edges and no snapping. What the
+    /// app draws is all there is; it moves the window with <c>.WindowDrag()</c>, resizes it with
+    /// <c>.WindowResize(edge)</c> and opens the window menu with <c>ShowWindowMenu()</c>, where it wants them.
+    /// </summary>
+    None,
 }
+
+/// <summary>
+/// Whether a window is shown at the size it was given, minimised, maximised or over the whole screen.
+/// </summary>
+public enum WindowState : byte
+{
+    Normal,
+    Minimized,
+    Maximized,
+    /// <summary>
+    /// Over the whole of its screen, with no frame: a borderless window, not the display's exclusive mode.
+    /// </summary>
+    FullScreen,
+}
+
+/// <summary>Where a window opened with no position goes.</summary>
+public enum WindowStart : byte
+{
+    /// <summary>
+    /// Centred on a screen: on Windows the primary one, on Linux the one the pointer is on. The compositor places
+    /// every window on Wayland, where this is a wish.
+    /// </summary>
+    CenterScreen,
+    /// <summary>Centred over the window that opened it (the main window: as <see cref="CenterScreen"/>).</summary>
+    CenterOwner,
+    /// <summary>Where the system puts a new window (Windows cascades them).</summary>
+    System,
+}
+
+/// <summary>
+/// The display a window is on: its name, scale and refresh rate, and where it is in the units of
+/// <see cref="WindowBounds"/>, null where the platform doesn't say where screens are (Wayland).
+/// </summary>
+public readonly record struct ScreenInfo(
+    string Name, float Scale, float RefreshRate, WindowBounds? Bounds, WindowBounds? WorkArea);
 
 /// <summary>
 /// Where a window is and how big, in the units a window is opened with: its size in logical px, without a frame the
@@ -36,6 +77,72 @@ public interface IWindowControls
     void Minimize();
     /// <summary>Maximises the window, or restores it when it is maximised.</summary>
     void ToggleMaximize();
+
+    /// <summary>
+    /// Whether it is normal, minimised, maximised or full screen, as the system last said (where it never says a
+    /// window is minimised, Wayland, it reads <see cref="WindowState.Normal"/> then).
+    /// </summary>
+    WindowState State => IsMaximized ? WindowState.Maximized : WindowState.Normal;
+
+    /// <summary>Asks for another state; nothing where the platform can't (see <see cref="Capabilities"/>).</summary>
+    void SetState(WindowState state)
+    {
+        switch (state)
+        {
+            case WindowState.Minimized:
+                Minimize();
+                break;
+            case WindowState.Maximized when !IsMaximized:
+            case WindowState.Normal when IsMaximized:
+                ToggleMaximize();
+                break;
+        }
+    }
+
+    /// <summary>Where the window is and how big now; its position null where the platform doesn't say.</summary>
+    WindowBounds Bounds => RestoredBounds;
+
+    /// <summary>
+    /// Moves or resizes the window (a null X or Y keeps the position); on a maximised or full-screen window, the
+    /// bounds it restores to. A position is ignored where windows can't be placed (Wayland).
+    /// </summary>
+    void SetBounds(WindowBounds bounds) { }
+
+    /// <summary>Kept above other apps' windows (false where it can't be).</summary>
+    bool TopMost => false;
+
+    /// <summary>Asks to be kept above other apps' windows, or not; nothing where it can't.</summary>
+    void SetTopMost(bool topMost) { }
+
+    /// <summary>
+    /// Hands the pointer, held after a left press in the window, to the system to resize the window from
+    /// <paramref name="edge"/>, as a press on the frame's edge does. False where it can't.
+    /// </summary>
+    bool BeginResize(FrameEdge edge) => false;
+
+    /// <summary>The display the window is mostly on.</summary>
+    ScreenInfo Screen => default;
+
+    /// <summary>
+    /// Asks the user to look at the window without taking the keyboard from what they are doing: its task bar button
+    /// flashes or its entry is marked, until it is activated. Nothing where it can't.
+    /// </summary>
+    void RequestAttention() { }
+
+    /// <summary>The user is resizing the window by its frame now (false where the platform doesn't say).</summary>
+    bool IsResizing => false;
+
+    /// <summary>
+    /// What the app answered to the last close request: <paramref name="closing"/> false when it kept the window
+    /// open. The session ending waits on the answer where the platform lets it.
+    /// </summary>
+    void AnswerClose(bool closing) { }
+
+    /// <summary>
+    /// Which caption buttons the window has, where the system draws them: without a minimise or maximise button the
+    /// system offers neither, in its menu too. Nothing where it can't.
+    /// </summary>
+    void SetButtons(bool minimize, bool maximize) { }
     /// <summary>
     /// Hands the pointer to the system to move the window, while the left button is held after a press in the window.
     /// The system moves the window until the button is released (snapping to edges where it does); the app gets no
@@ -77,7 +184,10 @@ public interface IWindowControls
     WindowCapabilities Capabilities => WindowCapabilities.All;
 }
 
-/// <summary>What the system lets a window do (a Wayland compositor's <c>xdg_toplevel.wm_capabilities</c>).</summary>
+/// <summary>
+/// What the system lets a window do (on Wayland, the compositor's <c>xdg_toplevel.wm_capabilities</c> too). A page
+/// offers a control only where its flag is set: a request without one does nothing.
+/// </summary>
 [Flags]
 public enum WindowCapabilities : byte
 {
@@ -85,7 +195,59 @@ public enum WindowCapabilities : byte
     /// <summary>The system's window menu on a right click of the title bar.</summary>
     WindowMenu = 1,
     Maximize = 2,
-    Fullscreen = 4,
+    FullScreen = 4,
     Minimize = 8,
-    All = WindowMenu | Maximize | Fullscreen | Minimize,
+    /// <summary>The window can be placed, and says where it is (not on Wayland).</summary>
+    Position = 16,
+    /// <summary>The window can be kept above other apps' windows.</summary>
+    TopMost = 32,
+    /// <summary>A resize from an edge the app draws can be handed to the system (<c>BeginWindowResize</c>).</summary>
+    Resize = 64,
+    /// <summary>The window can ask for the user's attention (<c>RequestAttention</c>).</summary>
+    Attention = 128,
+    All = WindowMenu | Maximize | FullScreen | Minimize | Position | TopMost | Resize | Attention,
+}
+
+/// <summary>What changed about a window since the app last heard (<c>OnWindowChanged</c>).</summary>
+[Flags]
+public enum WindowChanges : ushort
+{
+    None = 0,
+    /// <summary>Normal, minimised, maximised or full screen.</summary>
+    State = 1,
+    /// <summary>Its size in logical px.</summary>
+    Size = 2,
+    /// <summary>Where it is on the screen (never on Wayland).</summary>
+    Position = 4,
+    /// <summary>It got or lost the keyboard.</summary>
+    Active = 8,
+    /// <summary>It moved to another screen.</summary>
+    Screen = 16,
+    /// <summary>
+    /// Its scale (physical px per logical px) changed: it moved to a screen with another, or the user changed it. The
+    /// views render again at the new scale and the logical size is kept; an app reloads images drawn for the old one.
+    /// </summary>
+    Scale = 32,
+    /// <summary>Kept above other apps' windows, or no longer.</summary>
+    TopMost = 64,
+    /// <summary>What the platform lets it do.</summary>
+    Capabilities = 128,
+    /// <summary>
+    /// The user started or stopped resizing it by its frame (<c>Window.IsResizing</c> says which): an app can hold
+    /// off costly work until the size settles.
+    /// </summary>
+    Resizing = 256,
+}
+
+/// <summary>Why a window is being asked to close (<c>OnCloseRequested</c>).</summary>
+public enum CloseReason : byte
+{
+    /// <summary>The user: its close button, Alt+F4, the task bar's or the window menu's Close.</summary>
+    User,
+    /// <summary>The app, with <c>Window.RequestClose()</c>: asked as the user would be.</summary>
+    App,
+    /// <summary>The computer is shutting down or restarting: save now, as the system waits only a little.</summary>
+    Shutdown,
+    /// <summary>The user is signing out (Windows).</summary>
+    LogOff,
 }

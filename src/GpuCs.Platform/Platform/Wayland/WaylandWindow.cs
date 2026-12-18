@@ -24,7 +24,8 @@ public sealed unsafe class WaylandWindow : IPlatformWindow
     private int _width, _height; // the window, logical px, from the last configure
     private float _margin; // the shadow's margin round it, logical px; 0 while maximized, tiled or full screen
     private float _scale = 1;
-    private bool _maximized, _fullscreen, _maximizeAfterFirstFrame, _closed;
+    private bool _maximized, _fullscreen, _resizing, _maximizeAfterFirstFrame, _closed;
+    private int _maxWidth, _maxHeight; // logical px, 0 for none
     private nint _output;
     private int _wakes; // WakePresentation | WakePlain, set from any thread
     private const int WakePresentation = 1, WakePlainBit = 2;
@@ -60,7 +61,24 @@ public sealed unsafe class WaylandWindow : IPlatformWindow
     /// <summary>The file dialogs over this window (the desktop portal's, set by the host).</summary>
     public IFileDialogHost FileDialogs { get; set; } = NoFileDialogs.Instance;
 
-    public WindowCapabilities Capabilities { get; private set; } = WindowCapabilities.All;
+    /// <summary>
+    /// What the compositor lets the window do (wm_capabilities): never placed nor kept on top, as Wayland leaves both
+    /// to the compositor; a resize from an edge the app draws where there is a seat; attention where xdg-activation is.
+    /// </summary>
+    public WindowCapabilities Capabilities
+    {
+        get
+        {
+            WindowCapabilities capabilities = _compositorCapabilities;
+            capabilities |= WaylandConnection.Seat != 0 ? WindowCapabilities.Resize : WindowCapabilities.None;
+            capabilities |= WaylandConnection.Activation != 0 ? WindowCapabilities.Attention : WindowCapabilities.None;
+            return capabilities;
+        }
+    }
+
+    private WindowCapabilities _compositorCapabilities =
+        WindowCapabilities.WindowMenu | WindowCapabilities.Maximize | WindowCapabilities.FullScreen
+        | WindowCapabilities.Minimize;
 
     /// <summary>Opens a window, hidden until <see cref="Show"/>; needs <see cref="WaylandConnection.Connect"/>.
     /// </summary>
@@ -168,15 +186,16 @@ public sealed unsafe class WaylandWindow : IPlatformWindow
                 (_configureWidth, _configureHeight) = (args[0].Int, args[1].Int);
                 var states = (WlArray*)args[2].Pointer;
                 var values = new ReadOnlySpan<uint>(states->Data, (int)(states->Size / sizeof(uint)));
-                const uint Maximized = 1, Fullscreen = 2, TiledLeft = 5, TiledBottom = 8;
+                const uint Maximized = 1, Fullscreen = 2, Resizing = 3, TiledLeft = 5, TiledBottom = 8;
                 bool maximized = values.Contains(Maximized), fullscreen = values.Contains(Fullscreen), tiled = false;
+                bool resizing = values.Contains(Resizing);
                 foreach (uint state in values)
                 {
                     tiled |= state is >= TiledLeft and <= TiledBottom;
                 }
 
-                bool changed = maximized != _maximized || fullscreen != _fullscreen;
-                (_maximized, _fullscreen) = (maximized, fullscreen);
+                bool changed = maximized != _maximized || fullscreen != _fullscreen || resizing != _resizing;
+                (_maximized, _fullscreen, _resizing) = (maximized, fullscreen, resizing);
                 _configureFloating = !maximized && !fullscreen && !tiled;
                 if (changed && IsShown)
                 {
@@ -196,7 +215,7 @@ public sealed unsafe class WaylandWindow : IPlatformWindow
                 break;
             case 3: // wm_capabilities(array)
                 var capabilities = (WlArray*)args[0].Pointer;
-                Capabilities = ParseCapabilities(
+                _compositorCapabilities = ParseCapabilities(
                     new ReadOnlySpan<uint>(capabilities->Data, (int)(capabilities->Size / sizeof(uint))));
                 break;
             default:
@@ -213,7 +232,7 @@ public sealed unsafe class WaylandWindow : IPlatformWindow
             {
                 1 => WindowCapabilities.WindowMenu,
                 2 => WindowCapabilities.Maximize,
-                3 => WindowCapabilities.Fullscreen,
+                3 => WindowCapabilities.FullScreen,
                 4 => WindowCapabilities.Minimize,
                 _ => WindowCapabilities.None,
             };
@@ -230,6 +249,11 @@ public sealed unsafe class WaylandWindow : IPlatformWindow
         if (_configureWidth > 0 && _configureHeight > 0)
         {
             (_width, _height) = (_configureWidth, _configureHeight);
+        }
+
+        if (_configureFloating)
+        {
+            _floating = new WindowBounds(null, null, _width, _height);
         }
         else if (first && _resizable && _configureFloating)
         {
@@ -416,9 +440,16 @@ public sealed unsafe class WaylandWindow : IPlatformWindow
     }
 
     /// <summary>A press at the frame's edge: the compositor resizes the window from it. False anywhere else.</summary>
-    internal bool BeginResizeAt(float x, float y)
+    internal bool BeginResizeAt(float x, float y) => ResizeFrom(EdgeAt(x, y));
+
+    /// <inheritdoc/>
+    public bool BeginResize(FrameEdge edge) =>
+        _resizable && !_maximized && !_fullscreen && WaylandConnection.LeftHeld && ResizeFrom(edge);
+
+    // Hands the held pointer to the compositor to resize the window from an edge.
+    private bool ResizeFrom(FrameEdge edge)
     {
-        uint edges = EdgeAt(x, y) switch
+        uint edges = edge switch
         {
             FrameEdge.Top => 1,
             FrameEdge.Bottom => 2,
@@ -476,14 +507,15 @@ public sealed unsafe class WaylandWindow : IPlatformWindow
     /// </summary>
     public void Raise()
     {
-        if (ActivationToken() is { } token)
+        if (ActivationToken(withInput: true) is { } token)
         {
             Activate(token);
         }
     }
 
-    // A token for the app's last input (its serial on the seat) in the window that has the keyboard, or this one.
-    private string? ActivationToken()
+    // A token for the app's last input (its serial on the seat) in the window that has the keyboard, or this one;
+    // without the input, a token that can only ask for attention.
+    private string? ActivationToken(bool withInput)
     {
         if (WaylandConnection.Activation == 0 || _closed)
         {
@@ -494,7 +526,7 @@ public sealed unsafe class WaylandWindow : IPlatformWindow
         _activationToken = null;
         nint token = Wl.Create(WaylandConnection.Activation, GetToken, WaylandProtocols.ActivationToken, [default]);
         WaylandConnection.Listen(token, WaylandObject.ActivationToken, Id);
-        if (WaylandConnection.InputSerial != 0 && WaylandConnection.Seat != 0)
+        if (withInput && WaylandConnection.InputSerial != 0 && WaylandConnection.Seat != 0)
         {
             WlArgument[] serial = [WlArgument.Of(WaylandConnection.InputSerial), WlArgument.Of(WaylandConnection.Seat)];
             Wl.Request(token, SetSerial, serial);
@@ -567,7 +599,16 @@ public sealed unsafe class WaylandWindow : IPlatformWindow
         if (_resizable)
         {
             (_minWidth, _minHeight) = (width, height);
-            SetSizeLimits(width, height, 0, 0);
+            SetSizeLimits(width, height, _maxWidth, _maxHeight);
+        }
+    }
+
+    public void SetMaximumSize(int width, int height)
+    {
+        if (_resizable)
+        {
+            (_maxWidth, _maxHeight) = (width, height);
+            SetSizeLimits(_minWidth, _minHeight, width, height);
         }
     }
 
@@ -738,9 +779,92 @@ public sealed unsafe class WaylandWindow : IPlatformWindow
 
     // Controls of a frame of the app's own ------------------------------------------------------------------------
 
-    public bool IsMaximized => _maximized;
+    public bool IsMaximized => _maximized && !_fullscreen;
 
-    public WindowBounds RestoredBounds => new(null, null, _width, _height);
+    public WindowBounds RestoredBounds => _maximized || _fullscreen ? _floating : new(null, null, _width, _height);
+
+    // The size the window had last while floating, which it goes back to.
+    private WindowBounds _floating;
+
+    public WindowBounds Bounds => new(null, null, _width, _height);
+
+    public bool IsResizing => _resizing;
+
+    /// <summary>Normal, maximised or full screen: a compositor never says a window is minimised.</summary>
+    public WindowState State => _fullscreen ? WindowState.FullScreen
+        : _maximized ? WindowState.Maximized : WindowState.Normal;
+
+    public void SetState(WindowState state)
+    {
+        const uint SetMaximized = 9, UnsetMaximized = 10, SetFullscreen = 11, UnsetFullscreen = 12;
+        switch (state)
+        {
+            case WindowState.Minimized:
+                Minimize();
+                break;
+            case WindowState.FullScreen when !_fullscreen:
+                Wl.Request(_toplevel, SetFullscreen, [WlArgument.Of(0)]); // the output the compositor picks
+                break;
+            case WindowState.Maximized:
+                Unfullscreen();
+                Wl.Request(_toplevel, SetMaximized);
+                break;
+            case WindowState.Normal:
+                Unfullscreen();
+                if (_maximized)
+                {
+                    Wl.Request(_toplevel, UnsetMaximized);
+                }
+
+                break;
+        }
+
+        Wl.wl_display_flush(WaylandConnection.Display);
+
+        void Unfullscreen()
+        {
+            if (_fullscreen)
+            {
+                Wl.Request(_toplevel, UnsetFullscreen);
+            }
+        }
+    }
+
+    /// <summary>
+    /// The window's size, logical px: taken at once while it floats (the compositor places it, so a position is
+    /// ignored), else the size it goes back to.
+    /// </summary>
+    public void SetBounds(WindowBounds bounds)
+    {
+        int width = Math.Max(1, bounds.Width), height = Math.Max(1, bounds.Height);
+        if (_maximized || _fullscreen)
+        {
+            _floating = new WindowBounds(null, null, width, height);
+            return;
+        }
+
+        (_width, _height) = (width, height);
+        _floating = new WindowBounds(null, null, width, height);
+        if (!IsShown)
+        {
+            return; // the size the first configure is answered with
+        }
+
+        // A floating window picks its own size: the next frame is drawn at it and its geometry sent with it.
+        QueueSizeChange(force: false);
+    }
+
+    /// <summary>
+    /// Asks the compositor to mark the window as wanting attention: an activation request with no recent input,
+    /// which a compositor takes as a request for attention rather than for the keyboard.
+    /// </summary>
+    public void RequestAttention()
+    {
+        if (ActivationToken(withInput: false) is { } token)
+        {
+            Activate(token);
+        }
+    }
 
     public void Minimize() => Wl.Request(_toplevel, 13);
 

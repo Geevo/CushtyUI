@@ -83,7 +83,7 @@ public partial class EveryFrameTests
             {
                 Renders = 0;
                 _quitAt = Now + 1;
-                Context.Minimize();
+                Window.Minimize();
             }
 
             if (_quitAt >= 0)
@@ -104,14 +104,8 @@ public partial class EveryFrameTests
         {
             try
             {
-                var options = new DesktopOptions
-                {
-                    Title = "pacing test",
-                    Width = 320,
-                    Height = 200,
-                    LiveStats = false,
-                };
-                exit = DesktopHost.Run(app, options);
+                var window = new WindowOptions { Title = "pacing test", Width = 320, Height = 200 };
+                exit = DesktopHost.Run(app, window, new DesktopOptions { LiveStats = false });
             }
             catch (InvalidOperationException)
             {

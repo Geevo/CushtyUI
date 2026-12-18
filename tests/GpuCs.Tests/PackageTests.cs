@@ -8,7 +8,7 @@ namespace GpuCs.Tests;
 public class PackageTests
 {
     private const string PrimitivesApp = """
-        return DesktopHost.Run(new HelloApp(), new DesktopOptions { Title = "Hello", Width = 480, Height = 320 });
+        return DesktopHost.Run(new HelloApp(), new WindowOptions { Title = "Hello", Width = 480, Height = 320 });
 
         public sealed partial class HelloApp : UiApp
         {

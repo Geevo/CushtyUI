@@ -41,14 +41,8 @@ public class WindowsLoopTests
         {
             try
             {
-                var options = new DesktopOptions
-                {
-                    Title = "apartment test",
-                    Width = 320,
-                    Height = 200,
-                    LiveStats = false,
-                };
-                exit = DesktopHost.Run(app, options);
+                var window = new WindowOptions { Title = "apartment test", Width = 320, Height = 200 };
+                exit = DesktopHost.Run(app, window, new DesktopOptions { LiveStats = false });
             }
             catch (InvalidOperationException) // no window to be had here
             {

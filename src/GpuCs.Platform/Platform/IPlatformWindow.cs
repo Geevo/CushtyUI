@@ -67,6 +67,14 @@ public interface IPlatformWindow : IDisposable, ITextInputHost, IWindowControls
     /// <summary>The smallest size the window may be given, in logical px.</summary>
     void SetMinimumSize(int width, int height);
 
+    /// <summary>The largest size the user may resize the window to, in logical px (0 for no limit on a side).</summary>
+    void SetMaximumSize(int width, int height)
+    {
+    }
+
+    /// <summary>The display the window is on: its name, scale and refresh rate; bounds where the system says.</summary>
+    ScreenInfo IWindowControls.Screen => new(DisplayName, Scale, RefreshRate, null, null);
+
     /// <summary>The window's icon, straight-alpha RGBA rows top to bottom: false where it can't be set.</summary>
     bool SetIcon(int width, int height, ReadOnlySpan<byte> rgba);
 

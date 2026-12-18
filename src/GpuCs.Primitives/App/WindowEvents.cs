@@ -11,6 +11,18 @@ namespace GpuCs.UI;
 /// </summary>
 internal static class WindowEvents
 {
+    /// <summary>
+    /// After a batch of events: tells <paramref name="app"/> what changed about its window since it last heard (its
+    /// state, size, screen, scale...), once, and has its views render again for it.
+    /// </summary>
+    internal static void TellChanges(AppBase app, UiContext ui)
+    {
+        if (ui.Window is { } window && window.Changes() is var changes && changes != WindowChanges.None)
+        {
+            app.HearWindowChanged(ui, changes);
+        }
+    }
+
     /// <summary>Has <paramref name="app"/> handle one event of its window.</summary>
     internal static void Deliver(AppBase app, UiContext ui, in PlatformEvent platformEvent)
     {
@@ -34,7 +46,7 @@ internal static class WindowEvents
                 ui.Quit();
                 return;
             case PlatformEventKind.CloseRequested:
-                CloseRequested(app, ui);
+                CloseRequested(app, ui, platformEvent.CloseReason);
                 return;
             case PlatformEventKind.Resized:
                 Resized(app, ui, in platformEvent);
@@ -95,16 +107,19 @@ internal static class WindowEvents
         }
     }
 
-    private static void CloseRequested(AppBase app, UiContext ui)
+    private static void CloseRequested(AppBase app, UiContext ui, CloseReason reason)
     {
-        if (ui.Blocked)
+        bool sessionEnding = reason is CloseReason.Shutdown or CloseReason.LogOff;
+        if (ui.Blocked && !sessionEnding)
         {
             // A dialog is open over it.
             ui.Window!.ModalChild?.Raise();
             return;
         }
 
-        if (app.OnCloseRequested(ui))
+        bool closing = app.OnCloseRequested(ui, reason);
+        ui.WindowControls?.AnswerClose(closing);
+        if (closing)
         {
             ui.CloseWindow();
         }

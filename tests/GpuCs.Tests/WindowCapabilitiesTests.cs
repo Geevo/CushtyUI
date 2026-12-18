@@ -65,11 +65,37 @@ public class WindowCapabilitiesTests
         await Assert.That((Has(host, "Minimize"), Has(host, "Maximize"))).IsEqualTo((true, true));
     }
 
+    // A window asked for without a minimise or maximise button draws neither in its own title bar.
+    [Test]
+    public async Task AButtonTheWindowLeavesOutIsNotDrawn()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var window = new WindowOptions
+        {
+            Width = 600,
+            Height = 200,
+            Frame = WindowFrame.Custom,
+            MinimizeButton = false,
+            MaximizeButton = false,
+        };
+        using var host = new HeadlessHost(new FramedApp(), new HeadlessOptions
+        {
+            Window = window,
+            Fonts = fonts,
+            FrameStyle = FrameStyle.Breeze([]),
+        });
+        host.Settle();
+        await Assert.That((Has(host, "Minimize"), Has(host, "Maximize"), Has(host, "Close")))
+            .IsEqualTo((false, false, true));
+    }
+
     // The protocol's values: window_menu 1, maximize 2, fullscreen 3, minimize 4; one it doesn't know is passed over.
     [Test]
     public async Task TheCompositorsValuesReadAsFlags()
     {
-        await Assert.That(WindowMove.ParseCapabilities([1, 2, 3, 4])).IsEqualTo(WindowCapabilities.All);
+        WindowCapabilities everyButton = WindowCapabilities.WindowMenu | WindowCapabilities.Maximize
+            | WindowCapabilities.FullScreen | WindowCapabilities.Minimize;
+        await Assert.That(WindowMove.ParseCapabilities([1, 2, 3, 4])).IsEqualTo(everyButton);
         await Assert.That(WindowMove.ParseCapabilities([2, 1, 9])).IsEqualTo(
             WindowCapabilities.Maximize | WindowCapabilities.WindowMenu);
         await Assert.That(WindowMove.ParseCapabilities([4])).IsEqualTo(WindowCapabilities.Minimize);

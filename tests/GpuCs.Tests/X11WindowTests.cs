@@ -20,6 +20,20 @@ public class X11WindowTests
         await Assert.That(X11Window.HasShadowMargin(WindowFrame.System, false, true, true)).IsFalse();
     }
 
+    // _MOTIF_WM_HINTS: flags (1 functions given, 2 decorations given), functions (2 resize, 4 move, 8 minimise,
+    // 16 maximise, 32 close), decorations (none). A window with every button and the system's frame sets none.
+    private static string Hints(bool systemFrame, bool minimize, bool maximize) =>
+        string.Join(',', X11Window.MotifHints(systemFrame, minimize, maximize));
+
+    [Test]
+    public async Task AButtonLeftOutIsAFunctionTheWindowManagerIsNotGiven()
+    {
+        await Assert.That(Hints(true, true, true)).IsEqualTo("0,0,0,0,0");
+        await Assert.That(Hints(false, true, true)).IsEqualTo("2,0,0,0,0");
+        await Assert.That(Hints(true, false, true)).IsEqualTo("1,54,0,0,0");
+        await Assert.That(Hints(false, true, false)).IsEqualTo("3,46,0,0,0");
+    }
+
     [Test]
     [Arguments("Xft.dpi:\t120\nXft.antialias:\t1\n", 1.25f)]
     [Arguments("Xcursor.size:\t24\nXft.dpi: 144", 1.5f)]

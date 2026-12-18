@@ -899,7 +899,8 @@ switcher and for a screen reader, and a render that doesn't call it gives it bac
 come as the keys `Keys.BrowserBack` and `Keys.BrowserForward`, as a keyboard's Back and Forward keys do, so
 `Shortcut(Keys.BrowserBack, KeyModifiers.None, BackCommand)` takes both, a focused text field too.
 
-Closing a window asks its app (`OnCloseRequested`) and closes its children; closing the main window quits.
+Closing a window asks its app (`OnCloseRequested(ui, reason)`) and closes the windows it owns; closing the main
+window quits, or with `DesktopOptions.QuitWhenLastWindowCloses` closing the last one does.
 
 Shadows, gradients and icons:
 
@@ -996,9 +997,8 @@ child without `.Cell` takes the next free cell row by row, and `.CellSpan(column
 ## The app's id and icon
 
 ```csharp
-DesktopHost.Run(new Viewer(), new DesktopOptions
+DesktopHost.Run(new Viewer(), new WindowOptions { Title = "Viewer" }, new DesktopOptions
 {
-    Title = "Viewer",
     AppId = "org.example.Viewer",                    // matches org.example.Viewer.desktop
     Icon = File.ReadAllBytes("viewer.svg"),          // PNG, SVG or any image the decoder reads
 });
@@ -1013,36 +1013,103 @@ A custom frame shows it too: under Breeze, `WindowButtons(TitleBarSide.Start)` p
 menu button (ButtonsOnLeft's `M`, first by default), and a click on it opens the window menu below it. libadwaita
 and Windows 11 title bars show no icon, and nor does a custom frame under them.
 
-## Where the window opens, and opening it where it was
+## The window
+
+The window is asked for in one `WindowOptions`, the main one's given to `DesktopHost.Run` and another's to
+`OpenWindow`; what the app is and how it runs (fonts, its id and icon, the renderer) is `DesktopOptions`, after it:
 
 ```csharp
-WindowBounds saved = settings.Bounds;                // what the app kept from last time
-DesktopHost.Run(new Viewer(), new DesktopOptions
+DesktopHost.Run(new Viewer(), new WindowOptions
 {
-    Width = saved.Width,
+    Title = "Viewer",
+    Width = saved.Width,                             // the size it opens at (logical px), 0 for the host's own
     Height = saved.Height,
-    X = saved.X,                                     // null: where the system puts it
+    X = saved.X,                                     // null: centred on the screen (Start), or where the system puts it
     Y = saved.Y,
-    Maximized = settings.Maximized,
+    State = settings.State,                          // Normal, Minimized, Maximized or FullScreen
+    MinWidth = 640, MinHeight = 400,                 // and MaxWidth, MaxHeight
+    SizeToContent = SizeToContent.None,              // or Width, Height, WidthAndHeight: as big as what it lays out
+    MinimizeButton = true, MaximizeButton = true,    // false leaves a button out, and takes that state away
+    TopMost = false,                                 // kept above other windows
+    Frame = WindowFrame.System,                      // System, Custom (the page draws the title bar) or None
 });
+```
 
-public override void OnClosed(UiContext ui)
+A view or the app reaches its own window, in a command or a render, as `Window`, and nothing else does: no static
+or ambient path leads to it, so a window is changed only by what it shows.
+
+```csharp
+[Command]
+private void Present()
 {
-    settings.Bounds = ui.RestoredBounds;             // the bounds it restores to, maximized or not
-    settings.Maximized = ui.IsMaximized;
+    Window.State = WindowState.FullScreen;           // asked now, done after the batch; State reads what it is
+}
+
+[Command]
+private void Remember()
+{
+    settings.Bounds = Window.RestoredBounds;         // the bounds it restores to, maximized or not
+    settings.State = Window.State;
+}
+
+public override void OnWindowChanged(UiContext ui, WindowChanges changes)
+{
+    if (changes.HasFlag(WindowChanges.Scale))        // moved to a screen of another scale
+    {
+        ReloadIcons(Window.Scale);
+    }
 }
 ```
 
-`Maximized` opens the window maximized, `Width` and `Height` then the size it goes back to when restored. `X` and
-`Y` place its top-left in screen coordinates; Wayland places every window itself, so there they're ignored and
-`RestoredBounds` gives no position. `RestoredBounds` is the window's own bounds, size in logical px, while it is
-neither maximized, minimized nor full screen, and the last of those it had otherwise. `WindowOptions` takes the
-same for another window, and `HeadlessOptions` for a headless one.
+`Window.State` is the state the platform says the window is in; setting it asks for another, as do `Minimize()` and
+`ToggleMaximize()`, and reading it again after the batch gives what was done. `Bounds` (its top-left in screen
+coordinates, its size in logical px) and `TopMost` are the same: asked now, done after the batch, read back as they are. `RestoredBounds` is
+the window's own bounds while it is neither maximized, minimized nor full screen, and the last of those it had
+otherwise. `Window.Screen` is the screen it's on (name, scale, refresh rate, its bounds and work area where the
+system says), `Window.Scale` its pixels to a logical px, `Window.IsActive` whether it has the keyboard, and
+`Window.Native` the platform's handle (an HWND, a wl_surface, an X11 window id) for what gpu-cs doesn't do.
+`Window.RequestAttention()` flashes its task bar button or marks it urgent, when it isn't the active window;
+`Window.RequestClose()` asks the app (`OnCloseRequested(ui, CloseReason.App)`), as the close button would, where
+`CloseWindow()` closes it without asking.
+
+What changed is told once after each batch, to `OnWindowChanged(ui, changes)`, whose flags are `State`, `Size`,
+`Position`, `Active`, `Screen`, `Scale`, `TopMost`, `Capabilities` and `Resizing` (a resize by the frame began or
+ended: `Window.IsResizing`). The page renders again after any change but a move or a resize, which lay it out again
+anyway. A window moved to a screen of another scale renders at the new scale at the same logical size, its text and
+images sharp there; headless, `scale 2` plays it (`host.SetScale(2)`).
+
+A request the platform can't honour does nothing: `Window.Can(WindowCapabilities.Position)` says before asking.
+
+| | Windows | Wayland | X11 | SDL |
+|---|---|---|---|---|
+| `State` (min, max, full screen) | yes | yes (minimised can't be read back) | yes | yes |
+| `Bounds` position | yes | no, the compositor places | yes | yes, not on Wayland |
+| `Bounds` size, min and max size | yes | yes | yes | yes |
+| `TopMost` | yes | no | yes (`_NET_WM_STATE_ABOVE`) | yes, not on Wayland |
+| `Start` centring | primary screen | the compositor places | screen with the pointer | the system's |
+| `SizeToContent` | yes | yes | yes | yes |
+| `MinimizeButton`, `MaximizeButton` | style bits | custom frame only | `_MOTIF_WM_HINTS` | no |
+| `RequestAttention` | flashes the task bar | xdg-activation | `_NET_WM_STATE_DEMANDS_ATTENTION` | yes |
+| `CloseReason.Shutdown`, `LogOff` | `WM_QUERYENDSESSION` | logind (delay inhibitor) | logind (delay inhibitor) | no |
+| `Resizing` | `WM_ENTERSIZEMOVE` | the resizing state | no | no |
+| `.WindowResize(edge)`, `BeginWindowResize` | yes | yes | with `_NET_WM_MOVERESIZE` | no |
+| `WindowFrame.None` | yes | yes | yes | yes |
+
+On Wayland and X11, the window opens on the screen with the pointer, centred where the system lets the app place
+it; on Windows on the primary screen. `Start = WindowStart.CenterOwner` centres another window on the one that opened
+it, `WindowStart.System` leaves it to the system. A window opened by another is owned by it (`Owned`): it closes with
+it and stays above it. `SizeToContent` lays the page out before the window shows and opens it as big as that, kept
+within its minimum and maximum and the screen's work area; what scrolls asks for no room of its own.
+
+As the computer shuts down or the user signs out, each window's app is asked as the user's close is, with
+`CloseReason.Shutdown` or `LogOff`: it can save, and answering false asks the system to wait (Windows shows the
+app's window in its list of apps keeping the session open; logind waits up to its delay, 5 s by default). The
+app's own `Window.Close()` asks nothing. Headless, `host.RequestClose(CloseReason.Shutdown)` plays it.
 
 ## A title bar of the app's own
 
-`Frame = WindowFrame.Custom` in `DesktopOptions` (or `WindowOptions` for another window) opens the window with
-no frame from the system, and the page draws its title bar:
+`Frame = WindowFrame.Custom` in `WindowOptions` opens the window with no frame from the system, and the page draws
+its title bar (`WindowFrame.None` opens it with no title bar either: a splash screen, a panel):
 
 ```csharp
 using (TitleBar())                             // drags, double click maximises, right click opens the window menu
@@ -1054,8 +1121,9 @@ using (TitleBar())                             // drags, double click maximises,
 }
 ```
 
-Alt+Space opens the window menu. `ui.CustomFrame`, `ui.WindowMaximized` and `ui.WindowActive` say how the window
-stands; with the system's frame the bar is an ordinary row and `WindowButtons` draws nothing. A dialog open over
+Alt+Space opens the window menu. `Window.Frame`, `Window.State` and `Window.IsActive` say how the window stands;
+`.WindowResize(FrameEdge.Right)` on an element makes it a handle that resizes the window from that edge, and
+`BeginWindowResize(edge)` in a command starts one; with the system's frame the bar is an ordinary row and `WindowButtons` draws nothing. A dialog open over
 the page leaves the window's own parts working, as a system frame does: what's marked `WindowDrag()` still moves
 and maximizes the window, and the caption buttons still minimize, maximize and close it (close asks
 `OnCloseRequested` first). Anything else in the bar, a button or a field of the app's, is behind the dialog with
@@ -1069,7 +1137,7 @@ and `ButtonsOnRight` give, or libadwaita's round buttons that fade in over GTK's
 `button-layout` (read from the settings portal) or GTK's `gtk-decoration-layout`; close asks `OnCloseRequested`.
 Under libadwaita the bar fades to half while the window is inactive, as a header bar does. `GPUCS_FRAME_STYLE=breeze`,
 `adwaita` or `windows` picks one. A compositor that can't minimise or maximise a window (a tiling one) says so, and
-`WindowButtons` leaves those buttons out (`ui.WindowCapabilities`). On X11 it resizes from 6 px inside and has no
+`WindowButtons` leaves those buttons out (`Window.Capabilities`), as it does those `WindowOptions` leaves out. On X11 it resizes from 6 px inside and has no
 shadow; macOS isn't done.
 
 On Windows the window is an ordinary overlapped window whose client area is all of it but the system's unseen sizing
@@ -1239,7 +1307,9 @@ actions "Invoice" listitem          # what it does: "click, Space or Enter → I
                                     # then the keys of what it's in, "Escape inside → EditDialog.Close  Edit.cs:88"
 find "Notes" full                   # a value past 200 characters is cut, with its length, unless full (dump, actions too)
 check                               # what a person would trip on, each with file:line and a fix (see below)
-sweep shots=out                     # check at the smallest size, each side of each breakpoint and its own size, light and dark
+sweep shots=out                     # check at the smallest size, each side of each breakpoint and its own size, light and dark,
+                                    # then at scales 1.5 and 2
+scale 2                             # the window on a screen of another scale: same logical size, twice the pixels
 diff before.png after.png out=d.png # where two pictures differ, as a box in logical px (one picture: against now)
 alloc scroll "Inbox" 600            # what the app's frames allocated while the command ran (run it once before)
 gpu 600                             # redraw unchanged 600 times: GPU time a frame (p50, p95, p99, max) and the layers and passes drawn
@@ -1288,9 +1358,11 @@ child with a fixed width narrower than its cell (`cell-fill`), text at the very 
 tint)` give a colour that passes. `check text-fit cut-off` checks only those; `check -contrast` leaves one
 out. Decorations, disabled text and content inside a scroller are left alone. A problem the same line causes
 many times (a list's rows) is reported once with how many. `sweep` runs `check` at the smallest size the
-window allows (`DesktopOptions.MinWidth`, `MinHeight`), just under and at each width the layout changes at, and
-at its own, in light and dark, or at the sizes and themes given (`sweep 800x600 1400x900 dark`), labels each
-problem `[800x600 dark]` and goes back to where it was. A layout that changes with the window says where with
+window allows (`WindowOptions.MinWidth`, `MinHeight`), just under and at each width the layout changes at, and
+at its own, in light and dark, then each of those sizes at scales 1.5 and 2 (as laptops' screens have) in the
+first theme, or at the sizes and themes given (`sweep 800x600 1400x900 dark`), labels each problem
+`[800x600 dark]` or `[800x600 light@2x]` (`light+dark` where it's found in each; a problem at every scale says
+none) and goes back to where it was. A layout that changes with the window says where with
 `Below(1200)`, `ByWidth(1200, narrow, wide)` or `ByWidth(900, small, 1300, medium, large)`, and `Ui`
 remembers each width asked (`Ui.Breakpoints`), so `sweep` finds them with nothing to keep in step: the tightest
 a wide layout gets, at the breakpoint itself, is where it most often breaks. A part of a page that lays out by the

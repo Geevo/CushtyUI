@@ -53,8 +53,10 @@ public sealed unsafe class Sdl3Window : IPlatformWindow, IWindowsFrameOwner
         WindowBounds placement,
         bool resizable = true,
         WindowFrame frame = WindowFrame.System,
-        bool maximized = false)
+        bool maximized = false,
+        bool systemPlaces = false)
     {
+        _ = systemPlaces; // SDL places a window it isn't given a position for itself
         int width = placement.Width;
         int height = placement.Height;
         Frame = frame;
@@ -79,7 +81,7 @@ public sealed unsafe class Sdl3Window : IPlatformWindow, IWindowsFrameOwner
             flags |= 0x20000000; // SDL_WINDOW_METAL
         }
 
-        if (frame == WindowFrame.Custom)
+        if (frame != WindowFrame.System)
         {
             flags |= Sdl.WindowBorderless;
         }
@@ -778,12 +780,140 @@ public sealed unsafe class Sdl3Window : IPlatformWindow, IWindowsFrameOwner
     }
 
     /// <inheritdoc/>
-    public WindowCapabilities Capabilities { get; private set; } = WindowCapabilities.All;
+    public WindowState State
+    {
+        get
+        {
+            ulong flags = Sdl.SDL_GetWindowFlags(Handle);
+            if ((flags & Sdl.WindowMinimized) != 0)
+            {
+                return WindowState.Minimized;
+            }
+
+            if ((flags & Sdl.WindowFullscreen) != 0)
+            {
+                return WindowState.FullScreen;
+            }
+
+            return IsMaximized ? WindowState.Maximized : WindowState.Normal;
+        }
+    }
+
+    /// <inheritdoc/>
+    public void SetState(WindowState state)
+    {
+        WindowState now = State;
+        WindowBounds restored = now == WindowState.FullScreen ? _beforeFullScreen : RestoredBounds;
+        if (now == WindowState.FullScreen && state != WindowState.FullScreen)
+        {
+            Sdl.SDL_SetWindowFullscreen(Handle, 0);
+            now = State; // back to what it was before, maximised perhaps
+        }
+
+        switch (state)
+        {
+            case WindowState.Minimized:
+                Minimize();
+                break;
+            case WindowState.Maximized when !IsMaximized:
+                ToggleMaximize();
+                break;
+            case WindowState.Normal when now != WindowState.Normal: // from full screen, SDL may yet go back maximised
+                Sdl.SDL_RestoreWindow(Handle);
+                if (now == WindowState.Minimized && IsMaximized)
+                {
+                    Sdl.SDL_RestoreWindow(Handle); // it was maximised before it was minimised
+                }
+
+                break;
+            case WindowState.FullScreen when now != WindowState.FullScreen:
+                _beforeFullScreen = restored;
+                Sdl.SDL_SetWindowFullscreen(Handle, 1);
+                break;
+        }
+
+        if (state == WindowState.Normal && _hwnd != 0 && State == WindowState.Normal)
+        {
+            SetBounds(restored); // SDL's own idea of the size it restores to leaves out a custom frame's border
+        }
+    }
+
+    private WindowBounds _beforeFullScreen;
+
+    /// <inheritdoc/>
+    public WindowBounds Bounds => CurrentBounds();
+
+    /// <inheritdoc/>
+    public void SetBounds(WindowBounds bounds)
+    {
+        if (!IsRestored)
+        {
+            return; // SDL has no bounds to restore to that can be set
+        }
+
+        int margin = (int)_margin;
+        int width = bounds.Width + (2 * margin), height = bounds.Height + (2 * margin);
+        float scale = Scale;
+        bool inPixels = scale != 1 && MathF.Abs(Sdl.SDL_GetWindowPixelDensity(Handle) - 1) < 0.01f;
+        if (inPixels)
+        {
+            (width, height) = ((int)MathF.Round(width * scale), (int)MathF.Round(height * scale));
+        }
+
+        // A frame of the app's own on Windows keeps the system's sizing border round its client area, which SDL
+        // counts as the client's: the size asked for is the border's too, and the window starts that far left.
+        (int side, int bottom) = _hwnd != 0 && OperatingSystem.IsWindows() ? WindowsFrame.Border(_hwnd) : (0, 0);
+        float unit = inPixels ? 1 : scale;
+        width += (int)MathF.Round(2 * side / unit);
+        height += (int)MathF.Round(bottom / unit);
+        Sdl.SDL_SetWindowSize(Handle, width, height);
+        if (VideoDriver != "wayland" && bounds.X is int x && bounds.Y is int y)
+        {
+            Sdl.SDL_SetWindowPosition(Handle, x - (int)MathF.Round(side / unit), y);
+        }
+    }
+
+    /// <inheritdoc/>
+    public bool TopMost => (Sdl.SDL_GetWindowFlags(Handle) & Sdl.WindowAlwaysOnTop) != 0;
+
+    /// <inheritdoc/>
+    public void SetTopMost(bool topMost) => Sdl.SDL_SetWindowAlwaysOnTop(Handle, topMost ? (byte)1 : (byte)0);
+
+    /// <inheritdoc/>
+    public void SetMaximumSize(int width, int height) => Sdl.SDL_SetWindowMaximumSize(Handle, width, height);
+
+    /// <inheritdoc/>
+    public void RequestAttention()
+    {
+        const int UntilFocused = 2; // SDL_FLASH_UNTIL_FOCUSED
+        Sdl.SDL_FlashWindow(Handle, UntilFocused);
+    }
+
+    /// <summary>
+    /// What the window can do: not resized from an edge the app draws (SDL hands no resize over), not placed on
+    /// Wayland, and what the compositor allows there.
+    /// </summary>
+    public WindowCapabilities Capabilities
+    {
+        get
+        {
+            WindowCapabilities capabilities = _capabilities & ~WindowCapabilities.Resize;
+            if (VideoDriver == "wayland")
+            {
+                capabilities &= ~(WindowCapabilities.Position | WindowCapabilities.TopMost);
+            }
+
+            return capabilities;
+        }
+        private set => _capabilities = value;
+    }
+
+    private WindowCapabilities _capabilities = WindowCapabilities.All;
 
     /// <summary>The compositor changed what the window may do: the app hears it at the next event.</summary>
     internal void OnCapabilities(WindowCapabilities capabilities)
     {
-        if (capabilities != Capabilities)
+        if (capabilities != _capabilities)
         {
             Capabilities = capabilities;
             WakePlain();

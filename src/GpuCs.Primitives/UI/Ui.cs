@@ -482,7 +482,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// <summary>
     /// Names the window, in its title bar, the task switcher and the window list, and for screen readers: the folder
     /// in view, the document open. Call it each render, with a string kept while it doesn't change; a render that
-    /// doesn't call it gives the window back its own title (<c>DesktopOptions.Title</c>). Set only when it changes.
+    /// doesn't call it gives the window back its own title (<c>WindowOptions.Title</c>). Set only when it changes.
     /// </summary>
     public void WindowTitle(string title)
     {

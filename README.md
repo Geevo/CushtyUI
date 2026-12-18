@@ -66,7 +66,7 @@ public sealed partial class NotesApp : ComponentApp
 
 ```csharp
 // Program.cs
-return DesktopHost.Run(new NotesApp(), new DesktopOptions { Title = "Notes", Width = 900, Height = 600 });
+return DesktopHost.Run(new NotesApp(), new WindowOptions { Title = "Notes", Width = 900, Height = 600 });
 ```
 
 `Text($"{_notes.Count} to do")` allocates nothing, as no render does. Light and dark themes, keyboard focus,

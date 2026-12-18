@@ -194,6 +194,10 @@ internal static unsafe partial class X11Connection
 
     // Monitors --------------------------------------------------------------------------------------------------
 
+    /// <summary>A monitor's place on the screen and the part of it the panels leave, physical px.</summary>
+    public readonly record struct MonitorArea(
+        int X, int Y, int Width, int Height, int WorkX, int WorkY, int WorkWidth, int WorkHeight);
+
     private readonly record struct Monitor(uint Id, string Name, int X, int Y, int Width, int Height, float Refresh);
 
     private static Monitor[] s_monitors = [];
@@ -279,6 +283,54 @@ internal static unsafe partial class X11Connection
         }
 
         return 0;
+    }
+
+    /// <summary>
+    /// Where the monitor a point of the screen is on is (the first where none is), physical px, and the part of it
+    /// the desktop's panels leave (_NET_WORKAREA, the whole desktop's, cut to the monitor): empty where RandR says
+    /// nothing.
+    /// </summary>
+    public static MonitorArea MonitorBoundsAt(int x, int y)
+    {
+        Monitor found = s_monitors.Length > 0 ? s_monitors[0] : default;
+        foreach (Monitor monitor in s_monitors)
+        {
+            if (x >= monitor.X && y >= monitor.Y && x < monitor.X + monitor.Width && y < monitor.Y + monitor.Height)
+            {
+                found = monitor;
+                break;
+            }
+        }
+
+        (int workX, int workY, int workRight, int workBottom) =
+            (found.X, found.Y, found.X + found.Width, found.Y + found.Height);
+        byte[] area = ReadProperty(Root, X11Atoms.NetWorkarea, X11Atoms.Cardinal);
+        if (area.Length >= 16)
+        {
+            ReadOnlySpan<int> work = System.Runtime.InteropServices.MemoryMarshal.Cast<byte, int>(area);
+            workX = Math.Max(workX, work[0]);
+            workY = Math.Max(workY, work[1]);
+            workRight = Math.Min(workRight, work[0] + work[2]);
+            workBottom = Math.Min(workBottom, work[1] + work[3]);
+        }
+
+        return new MonitorArea(found.X, found.Y, found.Width, found.Height, workX, workY,
+            Math.Max(0, workRight - workX), Math.Max(0, workBottom - workY));
+    }
+
+    /// <summary>Where the pointer is on the screen, physical px; null where the server doesn't say.</summary>
+    public static (int X, int Y)? PointerOnScreen()
+    {
+        byte* reply = Xcb.xcb_query_pointer_reply(Connection, Xcb.xcb_query_pointer(Connection, Root), null);
+        if (reply == null)
+        {
+            return null;
+        }
+
+        const int RootXField = 16, RootYField = 18;
+        (int X, int Y) at = (Xcb.I16(reply, RootXField), Xcb.I16(reply, RootYField));
+        Libc.free(reply);
+        return at;
     }
 
     /// <summary>The monitor a point of the screen is on (the first where none is), as id, name and refresh rate.

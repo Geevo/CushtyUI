@@ -22,6 +22,11 @@ public static class DBusType
     public const int Array = 'a';
     public const int Variant = 'v';
 
+    /// <summary>
+    /// A file descriptor passed with the message: in the body, its index among those the message came with.
+    /// </summary>
+    public const int UnixFd = 'h';
+
     /// <summary>A struct, which a signature writes as its members in brackets.</summary>
     public const int Struct = 'r';
 
@@ -35,7 +40,7 @@ public static class DBusType
         {
             Byte or Signature or Variant => 1,
             Int16 or UInt16 => 2,
-            Boolean or Int32 or UInt32 or String or ObjectPath or Array => 4,
+            Boolean or Int32 or UInt32 or String or ObjectPath or Array or UnixFd => 4,
             Int64 or UInt64 or Double or Struct or DictEntry or '(' or '{' => 8,
             _ => 0,
         };

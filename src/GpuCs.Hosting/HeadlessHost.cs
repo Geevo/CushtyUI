@@ -59,7 +59,7 @@ public sealed record HeadlessOptions
     public bool SystemReducedMotion { get; init; }
 
     /// <summary>
-    /// The smallest the app lets its window be (its <see cref="DesktopOptions.MinWidth"/>): <c>sweep</c> checks there.
+    /// The smallest the app lets its window be (its <see cref="WindowOptions.MinWidth"/>): <c>sweep</c> checks there.
     /// </summary>
     public int MinWidth { get; init; }
     public int MinHeight { get; init; }
@@ -71,10 +71,16 @@ public sealed record HeadlessOptions
     public WindowFrame Frame { get; init; }
 
     /// <summary>
-    /// Opens the main window maximized, as <see cref="DesktopOptions.Maximized"/>: <c>ui.IsMaximized</c> is true and
-    /// <see cref="Width"/> and <see cref="Height"/> are the size it restores to. The viewport stays that size.
+    /// Opens the main window maximised (or another state), as <see cref="WindowOptions.State"/>: <see cref="Width"/>
+    /// and <see cref="Height"/> are the size it restores to. The viewport stays that size.
     /// </summary>
-    public bool Maximized { get; init; }
+    public WindowState State { get; init; }
+
+    /// <summary>
+    /// The main window's options in full (its size to content, buttons, max size and the rest), in place of
+    /// <see cref="Title"/>, <see cref="Width"/>, <see cref="Height"/> and the other window settings here.
+    /// </summary>
+    public WindowOptions? Window { get; init; }
 
     /// <summary>Where the main window's top-left is, as <see cref="DesktopOptions.X"/>; null for unknown.</summary>
     public int? X { get; init; }
@@ -103,33 +109,114 @@ public sealed record HeadlessOptions
 }
 
 /// <summary>
-/// A headless window's own controls: maximizing and restoring change its state (and tell the app, as the desktop
-/// does); minimizing, moves and window menus are counted and recorded.
+/// A headless window's own controls, which behave as a window on Windows does: every request is carried out and
+/// recorded (its state, bounds, kept on top), and tells the app, as the desktop does; moves, resizes from an edge and
+/// window menus handed to the system are counted and recorded.
 /// </summary>
 public sealed class HeadlessWindowControls : IWindowControls
 {
     internal Action? StateChanged;
 
-    public bool IsMaximized { get; internal set; }
+    /// <summary>Normal, minimised, maximised or full screen: what the app asked for last.</summary>
+    public WindowState State
+    {
+        get;
+        set
+        {
+            field = value;
+            StateChanged?.Invoke();
+        }
+    }
+
+    public bool IsMaximized => State == WindowState.Maximized;
+
+    /// <summary>Times the app minimised the window.</summary>
     public int Minimized { get; private set; }
 
     /// <summary>
-    /// The bounds the window was opened with, its size following <see cref="HeadlessHost.Resize"/> while it isn't
-    /// maximized.
+    /// The bounds the window was opened with, its size following <see cref="HeadlessHost.Resize"/> and its position
+    /// what the app set, while it is normal.
     /// </summary>
     public WindowBounds RestoredBounds { get; internal set; }
+
+    /// <summary>Where it is now: <see cref="RestoredBounds"/> while normal; its viewport's size otherwise.</summary>
+    public WindowBounds Bounds => State == WindowState.Normal ? RestoredBounds : RestoredBounds with
+    {
+        Width = (int)MathF.Round(Size().Width),
+        Height = (int)MathF.Round(Size().Height),
+    };
+
+    // The viewport's size in logical px, from the host.
+    internal Func<(float Width, float Height)> Size = () => (0, 0);
+
+    /// <summary>Kept above other apps' windows: what the app asked for last.</summary>
+    public bool TopMost { get; private set; }
+
+    /// <summary>Times the app asked for the user's attention.</summary>
+    public int AttentionRequests { get; private set; }
+
+    /// <summary>What the app answered each close request, in order (false: it kept the window open).</summary>
+    public List<bool> CloseAnswers { get; } = [];
+
+    /// <summary>Whether the window has its minimise and maximise buttons, as its WindowOptions set them.</summary>
+    public (bool Minimize, bool Maximize) Buttons { get; private set; } = (true, true);
+
+    /// <summary>
+    /// The user is resizing the window by its frame: set by <see cref="HeadlessHost.SetResizing"/>, as a drag of its
+    /// edge starts and ends.
+    /// </summary>
+    public bool IsResizing { get; internal set; }
+
+    public void RequestAttention() => AttentionRequests++;
+
+    public void AnswerClose(bool closing) => CloseAnswers.Add(closing);
+
+    public void SetButtons(bool minimize, bool maximize) => Buttons = (minimize, maximize);
 
     /// <summary>Times the app handed the pointer to the system to move the window.</summary>
     public int Moves { get; private set; }
 
+    /// <summary>Each edge the app handed the pointer to the system to resize the window from, in order.</summary>
+    public List<FrameEdge> Resizes { get; } = [];
+
     /// <summary>Where the app opened the window menu, in logical px, each time.</summary>
     public List<System.Numerics.Vector2> Menus { get; } = [];
 
-    public void Minimize() => Minimized++;
+    /// <summary>The screen the window is on: a made-up one of the window's scale, at the origin.</summary>
+    public ScreenInfo Screen { get; internal set; } = new("headless", 1, 60, null, null);
 
-    public void ToggleMaximize()
+    public void Minimize()
     {
-        IsMaximized = !IsMaximized;
+        Minimized++;
+        State = WindowState.Minimized;
+    }
+
+    public void ToggleMaximize() => State = IsMaximized ? WindowState.Normal : WindowState.Maximized;
+
+    public void SetState(WindowState state)
+    {
+        if (state == WindowState.Minimized)
+        {
+            Minimize();
+            return;
+        }
+
+        State = state;
+    }
+
+    public void SetBounds(WindowBounds bounds)
+    {
+        WindowBounds restored = RestoredBounds;
+        RestoredBounds = new WindowBounds(bounds.X ?? restored.X, bounds.Y ?? restored.Y, bounds.Width, bounds.Height);
+        BoundsSet?.Invoke(RestoredBounds);
+    }
+
+    // A size the app set, which the viewport takes while the window is normal.
+    internal Action<WindowBounds>? BoundsSet;
+
+    public void SetTopMost(bool topMost)
+    {
+        TopMost = topMost;
         StateChanged?.Invoke();
     }
 
@@ -139,8 +226,24 @@ public sealed class HeadlessWindowControls : IWindowControls
         return true;
     }
 
+    public bool BeginResize(FrameEdge edge)
+    {
+        if ((Capabilities & WindowCapabilities.Resize) == 0)
+        {
+            return false;
+        }
+
+        Resizes.Add(edge);
+        return true;
+    }
+
     public bool ShowWindowMenu(float x, float y)
     {
+        if ((Capabilities & WindowCapabilities.WindowMenu) == 0)
+        {
+            return false;
+        }
+
         Menus.Add(new System.Numerics.Vector2(x, y));
         return true;
     }
@@ -357,7 +460,7 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
     private readonly HeadlessOptions _options;
     // Root only: every open window (the main one first), what the batch asked to open and close, answered dialogs.
     private readonly List<HeadlessHost> _windows = [];
-    private readonly List<AppWindow> _toOpen = [], _toClose = [];
+    private readonly List<AppWindow> _toOpen = [], _toClose = [], _toApply = [];
     private readonly Queue<(UiContext Ui, FileDialogResult Result)> _dialogResults = new();
     private readonly WindowSemantics _semantics = new();
     private bool _wake;
@@ -419,26 +522,51 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
 
     private HeadlessHost(AppBase app, HeadlessOptions options, HeadlessHost? root, AppWindow? handle)
     {
+        if (options.Window is { } window)
+        {
+            const int MainWidth = 960, MainHeight = 640;
+            (int width, int height) = window.SizeOr(MainWidth, MainHeight);
+            window = window with { Width = width, Height = height };
+            options = options with
+            {
+                Window = window,
+                Title = window.Title,
+                Width = width,
+                Height = height,
+                MinWidth = window.MinWidth,
+                MinHeight = window.MinHeight,
+                Frame = window.Frame,
+                State = window.State,
+                X = window.X,
+                Y = window.Y,
+            };
+        }
+
         _app = app;
         _root = root ?? this;
         _options = options;
         Clock = root?.Clock ?? new ManualAnimationClock(options.StartTime);
         Snapshot = new PresentationSnapshot();
         FileDialogs = root?.FileDialogs ?? new HeadlessFileDialogs();
-        var mainOptions = new WindowOptions
+        WindowOptions mainOptions = options.Window ?? new WindowOptions
         {
             Title = options.Title,
             Width = options.Width,
             Height = options.Height,
+            MinWidth = options.MinWidth,
+            MinHeight = options.MinHeight,
             Frame = options.Frame,
-            Maximized = options.Maximized,
+            State = options.State,
             X = options.X,
             Y = options.Y,
         };
         handle ??= new AppWindow(app, mainOptions, null, this) { IsOpen = true };
         WindowOptions opened = handle.Options;
-        WindowControls.IsMaximized = opened.Maximized;
+        WindowControls.State = opened.State;
         WindowControls.RestoredBounds = new WindowBounds(opened.X, opened.Y, opened.Width, opened.Height);
+        WindowControls.Screen = WindowControls.Screen with { Scale = options.Scale };
+        handle.Controls = WindowControls;
+        WindowControls.SetButtons(opened.MinimizeButton, opened.MaximizeButton);
         Ui = new UiContext(_queue, Snapshot, Clock)
         {
             TextInput = TextInput,
@@ -465,6 +593,14 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
 
         WindowControls.StateChanged = () =>
             Ui.PostEvent(new PlatformEvent { Kind = PlatformEventKind.WindowStateChanged });
+        WindowControls.Size = () => (Ui.Width, Ui.Height);
+        WindowControls.BoundsSet = bounds =>
+        {
+            if (WindowControls.State == WindowState.Normal)
+            {
+                ResizeViewport(bounds.Width, bounds.Height);
+            }
+        };
         handle.Ui = Ui;
         _root._windows.Add(this);
         _root._semantics.Add(handle);
@@ -501,6 +637,13 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
         Ui.TextScale = root != null ? root.Ui.TextScale : options.TextScale;
         Ui.SystemReducedMotion = root != null ? root.Ui.SystemReducedMotion : options.SystemReducedMotion;
         _app.OnStart(Ui);
+        if (WindowFit.Fit(handle, Ui, WindowControls.Screen, (width, height) => ResizeViewport(width, height))
+            is (int fitWidth, int fitHeight))
+        {
+            ResizeViewport(fitWidth, fitHeight);
+            WindowControls.RestoredBounds = WindowControls.RestoredBounds with { Width = fitWidth, Height = fitHeight };
+        }
+
         if (root == null)
         {
             ShuffleSeed = options.ShuffleSeed ?? SeedFromEnvironment();
@@ -830,6 +973,7 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
         AccessibilityBridge?.Pump();
         if (!Ui.QuitRequested)
         {
+            WindowEvents.TellChanges(_app, Ui);
             _app.OnEventsHandled(Ui);
         }
 
@@ -850,10 +994,8 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
     /// </summary>
     public void Resize(float width, float height)
     {
-        int pixelWidth = (int)MathF.Round(width * Ui.Scale);
-        int pixelHeight = (int)MathF.Round(height * Ui.Scale);
-        WindowEvents.Resize(Ui, pixelWidth, pixelHeight, Ui.Scale);
-        if (!WindowControls.IsMaximized)
+        ResizeViewport(width, height);
+        if (WindowControls.State == WindowState.Normal)
         {
             WindowControls.RestoredBounds = WindowControls.RestoredBounds with
             {
@@ -862,7 +1004,28 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
             };
         }
 
+        Pump();
+    }
+
+    private void ResizeViewport(float width, float height, float scale = 0)
+    {
+        scale = scale > 0 ? scale : Ui.Scale;
+        int pixelWidth = (int)MathF.Round(width * scale);
+        int pixelHeight = (int)MathF.Round(height * scale);
+        WindowEvents.Resize(Ui, pixelWidth, pixelHeight, scale);
         _app.OnResize(Ui);
+    }
+
+    /// <summary>
+    /// The window's scale (physical px per logical px) becomes <paramref name="scale"/>, as when it moves to a screen
+    /// with another: its logical size stays, its pixels follow, the views render again at the new scale and the app's
+    /// <c>OnWindowChanged</c> hears <see cref="WindowChanges.Scale"/>.
+    /// </summary>
+    public void SetScale(float scale)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(scale);
+        WindowControls.Screen = WindowControls.Screen with { Scale = scale };
+        ResizeViewport(Ui.Width, Ui.Height, scale);
         Pump();
     }
 
@@ -1003,6 +1166,14 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
 
     void IWindowSystem.Wake() => _wake = true;
 
+    void IWindowSystem.Apply(AppWindow window)
+    {
+        if (!_root._toApply.Contains(window))
+        {
+            _root._toApply.Add(window);
+        }
+    }
+
     void IWindowSystem.Raise(AppWindow window)
     {
         if (HostOf(window) is { } host)
@@ -1030,6 +1201,12 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
     private bool ApplyPending()
     {
         bool changed = _toClose.Count > 0 || _toOpen.Count > 0;
+        for (int i = 0; i < _toApply.Count; i++)
+        {
+            _toApply[i].ApplyRequests();
+        }
+
+        _toApply.Clear();
         for (int i = 0; i < _toClose.Count; i++)
         {
             CloseTree(_toClose[i]);
@@ -1052,11 +1229,14 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
             }
 
             WindowOptions options = handle.Options;
+            const int OtherWidth = 480, OtherHeight = 360;
+            (int width, int height) = options.SizeOr(OtherWidth, OtherHeight);
             _ = new HeadlessHost(handle.App, _options with
             {
                 Title = options.Title,
-                Width = options.Width,
-                Height = options.Height,
+                Width = width,
+                Height = height,
+                Window = null,
                 Accessibility = false,
             }, this, handle);
             if (options.Modal)
@@ -1081,7 +1261,7 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
 
         for (int i = _windows.Count - 1; i >= 0; i--)
         {
-            if (i < _windows.Count && _windows[i].Window.Parent == handle)
+            if (i < _windows.Count && _windows[i].Window.Parent == handle && _windows[i].Window.IsOwned)
             {
                 CloseTree(_windows[i].Window);
             }
@@ -1089,7 +1269,7 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
 
         foreach (AppWindow pending in _toOpen)
         {
-            if (pending.Parent == handle)
+            if (pending.Parent == handle && pending.IsOwned)
             {
                 pending.IsOpen = false;
             }
@@ -1136,10 +1316,21 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
         Pump();
     }
 
-    /// <summary>Asks to close this window as its close button would (the app may refuse), and pumps.</summary>
-    public void RequestClose()
+    /// <summary>
+    /// Asks to close this window as its close button would, or as the session ending does with
+    /// <paramref name="reason"/> (the app may refuse), and pumps.
+    /// </summary>
+    public void RequestClose(CloseReason reason = CloseReason.User)
     {
-        Post(new PlatformEvent { Kind = PlatformEventKind.CloseRequested });
+        Post(new PlatformEvent { Kind = PlatformEventKind.CloseRequested, CloseReason = reason });
+        Pump();
+    }
+
+    /// <summary>The user starts or stops resizing the window by its frame, and pumps.</summary>
+    public void SetResizing(bool resizing)
+    {
+        WindowControls.IsResizing = resizing;
+        Ui.PostEvent(new PlatformEvent { Kind = PlatformEventKind.WindowStateChanged });
         Pump();
     }
 
