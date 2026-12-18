@@ -49,15 +49,99 @@ internal static class PngDecoder
         return present;
     }
 
+    /// <summary>
+    /// Validates the PNG signature, IHDR chunk (CRC and fields) and any chunks before the first IDAT, matching
+    /// libpng's png_read_info, without inflating image data or allocating.
+    /// </summary>
+    public static bool TryReadHeader(ReadOnlySpan<byte> data, out long width, out long height)
+    {
+        width = 0;
+        height = 0;
+        if (!Matches(data))
+        {
+            return false;
+        }
+
+        try
+        {
+            bool headerSeen = false;
+            int position = FileSignature.Length;
+            while (position < data.Length)
+            {
+                uint type = ReadChunk(data, ref position, out int chunkStart, out int chunkLength, verify: true);
+                ReadOnlySpan<byte> chunk = data.Slice(chunkStart, chunkLength);
+                if (!headerSeen && type != Header)
+                {
+                    return false;
+                }
+
+                switch (type)
+                {
+                    case Header:
+                        if (headerSeen || chunk.Length != 13)
+                        {
+                            return false;
+                        }
+
+                        headerSeen = true;
+                        uint statedWidth = BinaryPrimitives.ReadUInt32BigEndian(chunk);
+                        uint statedHeight = BinaryPrimitives.ReadUInt32BigEndian(chunk[4..]);
+                        CheckHeader(
+                            statedWidth, statedHeight, chunk[8], chunk[9], chunk[10], chunk[11], chunk[12]);
+                        width = statedWidth;
+                        height = statedHeight;
+                        break;
+
+                    case Palette:
+                        if (chunk.Length == 0 || chunk.Length % 3 != 0 || chunk.Length > 256 * 3)
+                        {
+                            return false;
+                        }
+
+                        break;
+
+                    case Data:
+                        return true;
+
+                    case End:
+                        return false;
+
+                    default:
+                        bool critical = (type & 0x20000000) == 0;
+                        if (critical)
+                        {
+                            return false;
+                        }
+
+                        break;
+                }
+            }
+
+            return false;
+        }
+        catch (InvalidDataException)
+        {
+            return false;
+        }
+    }
+
     public static DecodedImage Decode(ReadOnlySpan<byte> data, long maxPixels)
     {
+        byte[] rgba = [];
+        DecodeInto(data, maxPixels, ref rgba, out int width, out int height);
+        return new DecodedImage(width, height, rgba);
+    }
+
+    public static void DecodeInto(
+        ReadOnlySpan<byte> data, long maxPixels, ref byte[] rgba, out int width, out int height)
+    {
+        width = 0;
+        height = 0;
         if (!Matches(data))
         {
             throw new InvalidDataException("Not a PNG file.");
         }
 
-        int width = 0;
-        int height = 0;
         int bitDepth = 0;
         int colourType = 0;
         bool interlaced = false;
@@ -188,11 +272,15 @@ internal static class PngDecoder
 
         var samples = new SampleReader(colourType, bitDepth, palette, transparency);
         long pixelBytes = (long)width * height * 4;
-        if (!interlaced && filteredLength - pixelBytes <= pixelBytes / 8)
+        // An image that needs a new array is inflated into it; one decoded into an array kept from before reuses
+        // the scratch, which allocates nothing once warm.
+        bool newArray = rgba is null || rgba.Length < pixelBytes;
+        if (newArray && !interlaced && filteredLength - pixelBytes <= pixelBytes / 8)
         {
             ReadOnlySpan<byte> onlyData = dataChunks == 1 ? data.Slice(firstDataStart, firstDataLength) : default;
             var stream = new FilteredStream(new byte[pixelBytes], (int)filteredLength);
-            return DecodeInPixels(data, onlyData, compressedLength, stream, width, height, bitDepth, samples);
+            rgba = DecodeInPixels(data, onlyData, compressedLength, stream, width, height, bitDepth, samples).Rgba;
+            return;
         }
 
         byte[]? rentedCompressed = null;
@@ -217,7 +305,12 @@ internal static class PngDecoder
                 throw new InvalidDataException("The PNG has less image data than its size needs.");
             }
 
-            byte[] rgba = new byte[width * height * 4];
+            int needed = checked(width * height * 4);
+            if (rgba is null || rgba.Length < needed)
+            {
+                rgba = new byte[needed];
+            }
+
             bool wholeRows = !interlaced && bitDepth == 8;
             if (wholeRows && colourType == RgbAlpha)
             {
@@ -233,7 +326,7 @@ internal static class PngDecoder
                     rowStart += rowBytes + 1;
                 }
 
-                return new DecodedImage(width, height, rgba);
+                return;
             }
 
             int offset = 0;
@@ -275,7 +368,7 @@ internal static class PngDecoder
                 }
             }
 
-            return new DecodedImage(width, height, rgba);
+            return;
         }
         finally
         {

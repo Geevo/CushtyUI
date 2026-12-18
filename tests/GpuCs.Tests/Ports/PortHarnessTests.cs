@@ -179,6 +179,7 @@ public partial class PortHarnessTests
     }
 
     [Test]
+    [NotInParallel]
     public async Task TheFuzzerFailsAnInputThatAllocatesTooMuch()
     {
         var limits = new Fuzz.Limits(TimeSpan.FromSeconds(2), AllocatedBytes: 1 << 20);
