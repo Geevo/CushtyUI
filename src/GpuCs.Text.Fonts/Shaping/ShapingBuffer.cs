@@ -62,6 +62,9 @@ public sealed class ShapingBuffer
     internal byte[] MachineCategories = new byte[32];
     internal int[] MachineGlyphs = new int[33];
 
+    // The glyphs an AAT table has seen in the buffer, made the first time one is applied to a long enough run.
+    internal AatBufferGlyphs? AatGlyphs;
+
     internal readonly uint[] PreContext = new uint[ContextLength];
     internal readonly uint[] PostContext = new uint[ContextLength];
     internal int PreContextLength;
@@ -461,7 +464,7 @@ public sealed class ShapingBuffer
         }
 
         MergeClusters(Index, Index + numberIn);
-        GlyphInfo original = Index < Length ? Info[Index] : OutInfo[OutLength - 1];
+        GlyphInfo original = Index < Length ? Info[Index] : OutInfo[Math.Max(OutLength - 1, 0)];
         for (int i = 0; i < numberOut; i++)
         {
             GlyphInfo glyph = original;
@@ -481,7 +484,7 @@ public sealed class ShapingBuffer
             return false;
         }
 
-        GlyphInfo info = Index < Length ? Info[Index] : OutInfo[OutLength - 1];
+        GlyphInfo info = Index < Length ? Info[Index] : OutInfo[Math.Max(OutLength - 1, 0)];
         info.Codepoint = glyph;
         OutInfo[OutLength] = info;
         Index++;
@@ -496,7 +499,7 @@ public sealed class ShapingBuffer
             return false;
         }
 
-        GlyphInfo info = Index < Length ? Info[Index] : OutInfo[OutLength - 1];
+        GlyphInfo info = Index < Length ? Info[Index] : OutInfo[Math.Max(OutLength - 1, 0)];
         info.Codepoint = glyph;
         OutInfo[OutLength] = info;
         OutLength++;
@@ -695,13 +698,19 @@ public sealed class ShapingBuffer
     }
 
     // delete_glyphs_inplace with _hb_glyph_info_is_default_ignorable as the filter.
-    internal void DeleteDefaultIgnorablesInPlace()
+    internal void DeleteDefaultIgnorablesInPlace() => DeleteGlyphsInPlace(aatDeleted: false);
+
+    /// <summary>
+    /// delete_glyphs_inplace: removes the default ignorables, or with <paramref name="aatDeleted"/> the glyphs morx
+    /// deleted, merging their clusters into their neighbours'.
+    /// </summary>
+    internal void DeleteGlyphsInPlace(bool aatDeleted)
     {
         int kept = 0;
         int count = Length;
         for (int i = 0; i < count; i++)
         {
-            if (Info[i].IsDefaultIgnorable)
+            if (aatDeleted ? Info[i].IsAatDeleted : Info[i].IsDefaultIgnorable)
             {
                 uint cluster = Info[i].Cluster;
                 if (i + 1 < count && cluster == Info[i + 1].Cluster)

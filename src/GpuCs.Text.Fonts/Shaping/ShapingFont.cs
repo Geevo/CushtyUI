@@ -59,6 +59,7 @@ public sealed partial class ShapingFont
         Definitions = GlyphDefinitions.Load(face.FileMemory, directory, axisCount, Substitution.TableLength,
             Positioning.TableLength);
         Kerning = KerningTable.Load(data, directory);
+        Aat = AatLayout.Load(face.FileMemory, directory, GlyphCount, Substitution.TableLength);
         SetScale(UnitsPerEm, UnitsPerEm);
     }
 
@@ -82,6 +83,11 @@ public sealed partial class ShapingFont
     /// <summary>The vertical pixels per em that hinting device tables are read at.</summary>
     public int YPpem { get; set; }
 
+    /// <summary>
+    /// The size in points that trak's tracking is read at, as hb_font_set_ptem; 0, the default, for 12.
+    /// </summary>
+    public float PointSize { get; set; }
+
     internal int GlyphCount { get; }
 
     internal LayoutTable Substitution { get; }
@@ -91,6 +97,8 @@ public sealed partial class ShapingFont
     internal GlyphDefinitions Definitions { get; }
 
     internal KerningTable Kerning { get; }
+
+    internal AatLayout Aat { get; }
 
     internal ReadOnlySpan<int> Coordinates => _coordinates;
 
@@ -131,6 +139,17 @@ public sealed partial class ShapingFont
     internal int EmScaleFloatX(float value) => (int)MathF.Floor((value * _xMultiplierFloat) + 0.5f);
 
     internal int EmScaleFloatY(float value) => (int)MathF.Floor((value * _yMultiplierFloat) + 0.5f);
+
+    // em_multf: rounded as roundf does, halves away from zero.
+    internal int EmScaleRoundX(float value)
+    {
+        return (int)MathF.Round(value * _xMultiplierFloat, MidpointRounding.AwayFromZero);
+    }
+
+    internal int EmScaleRoundY(float value)
+    {
+        return (int)MathF.Round(value * _yMultiplierFloat, MidpointRounding.AwayFromZero);
+    }
 
     internal float EmFloatScaleX(int value) => (short)value * _xMultiplierFloat;
 

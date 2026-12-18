@@ -185,7 +185,8 @@ public partial class ShapingTests
 
     /// <summary>
     /// Shaping the texts of each script again, with the plan made and the buffer grown by the first time, allocates
-    /// nothing: on fonts with GSUB and GPOS, with kern alone, without either, and varied.
+    /// nothing: on fonts with GSUB and GPOS, with kern alone, without either, varied, and with AAT's morx, kerx,
+    /// ankr and trak, with features and without.
     /// </summary>
     [Test]
     [NotInParallel] // allocation counters: a GC triggered by a parallel test skews the per-thread count
@@ -210,6 +211,7 @@ public partial class ShapingTests
             ports.Add(port);
         }
 
+        ports.AddRange(AatPorts());
         var buffer = new ShapingBuffer();
         FontFeature[] features = [new(0x6C696761, 0, 2, 5), new(0x736D6370, 1)];
         string[] texts =
@@ -245,9 +247,46 @@ public partial class ShapingTests
                 buffer.GuessSegmentProperties();
                 TextShaper.Shape(port, buffer, features);
                 glyphs += buffer.Count;
+                if (port.Aat.Morph.HasData)
+                {
+                    buffer.Clear();
+                    buffer.AddUtf16(text);
+                    buffer.GuessSegmentProperties();
+                    TextShaper.Shape(port, buffer);
+                    glyphs += buffer.Count;
+                }
             }
         }
 
         return glyphs;
+    }
+
+    // Fonts with AAT tables: kerx of every format on Noto Sans, and HarfBuzz's morx and trak test fonts.
+    private static List<ShapingFont> AatPorts()
+    {
+        KerningFont kerning = KerningFont.Load();
+        List<byte[]> files = [kerning.With(kerning.Tables().Last().Kerx, true)];
+        if (InHouseFolder() is { } inHouse)
+        {
+            string tests = Path.GetFullPath(Path.Combine(inHouse, "..", "..", ".."));
+            foreach (string pattern in (string[])["TestMORX*.ttf", "TRAK.ttf", "aat-trak.ttf"])
+            {
+                files.AddRange(Directory.GetFiles(tests, pattern, SearchOption.AllDirectories)
+                    .Order(StringComparer.Ordinal).Select(File.ReadAllBytes));
+            }
+        }
+
+        var ports = new List<ShapingFont>();
+        foreach (byte[] file in files)
+        {
+            if (FontFace.Open(file, 0, out _) is { } face)
+            {
+                var port = new ShapingFont(face) { PointSize = 9 };
+                port.SetScale(13 * 64, 13 * 64);
+                ports.Add(port);
+            }
+        }
+
+        return ports;
     }
 }

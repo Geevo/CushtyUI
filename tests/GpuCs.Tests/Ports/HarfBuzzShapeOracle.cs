@@ -83,6 +83,18 @@ internal static partial class Oracle
         [LibraryImport(HarfBuzzLibrary, EntryPoint = "hb_font_set_ppem")]
         private static partial void SetPpem(nint font, uint xPpem, uint yPpem);
 
+        [LibraryImport(HarfBuzzLibrary, EntryPoint = "hb_aat_layout_has_substitution")]
+        private static partial int HasMorph(nint face);
+
+        [LibraryImport(HarfBuzzLibrary, EntryPoint = "hb_aat_layout_has_positioning")]
+        private static partial int HasExtendedKerning(nint face);
+
+        [LibraryImport(HarfBuzzLibrary, EntryPoint = "hb_aat_layout_has_tracking")]
+        private static partial int HasTracking(nint face);
+
+        [LibraryImport(HarfBuzzLibrary, EntryPoint = "hb_font_set_ptem")]
+        private static partial void SetPtem(nint font, float ptem);
+
         [LibraryImport(HarfBuzzLibrary, EntryPoint = "hb_font_set_variations")]
         private static partial void SetVariations(nint font, Variation* variations, uint count);
 
@@ -141,6 +153,19 @@ internal static partial class Oracle
         public void SetScale(int scale)
         {
             SetScale(_font, scale, scale);
+        }
+
+        /// <summary>Whether HarfBuzz reads the face's morx (or mort), kerx and trak, each as a bit from 1.</summary>
+        public int AatTables()
+        {
+            return (HasMorph(_face) != 0 ? 1 : 0) | (HasExtendedKerning(_face) != 0 ? 2 : 0) |
+                (HasTracking(_face) != 0 ? 4 : 0);
+        }
+
+        /// <summary>The point size trak reads its tracking at, as hb_font_set_ptem; 0 for none.</summary>
+        public void SetPointSize(float points)
+        {
+            SetPtem(_font, points);
         }
 
         public void SetPpem(int ppem)

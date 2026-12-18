@@ -97,6 +97,9 @@ internal struct GlyphInfo
         get => (UnicodeProps & UnicodeProperties.Ignorable) != 0 && !Substituted;
     }
 
+    /// <summary>Whether morx deleted the glyph, _hb_glyph_info_is_aat_deleted.</summary>
+    public readonly bool IsAatDeleted => IsUnicodeFormat && (UnicodeProps & UnicodeProperties.AatDeleted) != 0;
+
     public readonly bool IsVariationSelector =>
         IsUnicodeFormat && (UnicodeProps & UnicodeProperties.VariationSelector) != 0;
 
@@ -188,6 +191,7 @@ internal static class UnicodeProperties
     public const ushort Zwj = 0x0100;
     public const ushort Zwnj = 0x0200;
     public const ushort VariationSelector = 0x0400;
+    public const ushort AatDeleted = 0x0800;
 }
 
 /// <summary>The flags of <see cref="GlyphInfo.GlyphProps"/>, HarfBuzz's hb_ot_layout_glyph_props_flags_t.</summary>

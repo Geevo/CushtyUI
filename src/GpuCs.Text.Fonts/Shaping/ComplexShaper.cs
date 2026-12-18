@@ -34,6 +34,9 @@ internal enum ShaperKind
     Myanmar,
     MyanmarZawgyi,
     UniversalShapingEngine,
+
+    /// <summary>The shaper a script's own gives way to where morx shapes the text: no hooks, no mark zeroing.</summary>
+    Dumber,
 }
 
 /// <summary>
@@ -47,6 +50,11 @@ internal class ComplexShaper
     /// The shaper of the scripts that need nothing of their own: Latin, Greek, Cyrillic, CJK and more.
     /// </summary>
     public static readonly ComplexShaper Default = new();
+
+    /// <summary>
+    /// The shaper of a font that morx shapes, _hb_ot_shaper_dumber: a script's own shaper would undo what morx does.
+    /// </summary>
+    public static readonly ComplexShaper Dumber = new DumberShaper();
 
     /// <summary>Whether <see cref="CollectFeatures"/> adds features, which makes the map sort them.</summary>
     public virtual bool CollectsFeatures => false;
@@ -181,4 +189,14 @@ internal class ComplexShaper
     {
         return UnicodeCharacter.TryCompose(first, second, out composite);
     }
+}
+
+/// <summary>_hb_ot_shaper_dumber (Follows HarfBuzz 14.1.0's src/hb-ot-shaper-default.cc, Old MIT License).</summary>
+internal sealed class DumberShaper : ComplexShaper
+{
+    public override ZeroWidthMarks ZeroWidthMarks => ZeroWidthMarks.None;
+
+    public override bool FallbackPosition => false;
+
+    public override ShaperKind Kind => ShaperKind.Dumber;
 }

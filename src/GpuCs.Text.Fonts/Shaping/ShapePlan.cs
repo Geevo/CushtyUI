@@ -67,6 +67,9 @@ internal sealed class ShapePlan
     private readonly LookupMap[][] _lookups;
     private readonly StageMap[][] _stages;
     private readonly FontFeature[] _userFeatures;
+    private readonly ComplexShaper _scriptShaper;
+    private FontFeature[] _aatFeatures = [];
+    private AatRangeFlags[][]? _aatMap;
 
     private ShapePlan(PlanBuilder builder, in ShapePlanKey key, FontFeature[] userFeatures)
     {
@@ -74,6 +77,8 @@ internal sealed class ShapePlan
         _userFeatures = userFeatures;
         Shaper = builder.Shaper;
         WantedShaper = builder.WantedShaper;
+        _scriptShaper = builder.ScriptShaper;
+        ApplyMorx = builder.ApplyMorx;
         ChosenScript = builder.ChosenScript;
         FoundScript = builder.FoundScript;
         (_features, _lookups, _stages, GlobalMask) = builder.Compile(key);
@@ -118,6 +123,15 @@ internal sealed class ShapePlan
 
     public bool ApplyGpos { get; private set; }
 
+    /// <summary>Whether morx substitutes in place of GSUB.</summary>
+    public bool ApplyMorx { get; }
+
+    /// <summary>Whether kerx positions, in place of GPOS where GPOS is not applied.</summary>
+    public bool ApplyKerx { get; private set; }
+
+    /// <summary>Whether trak adds its tracking after positioning.</summary>
+    public bool ApplyTrak { get; private set; }
+
     public bool ApplyKern { get; private set; }
 
     public bool ZeroMarks { get; private set; }
@@ -137,6 +151,16 @@ internal sealed class ShapePlan
         var builder = new PlanBuilder(font, key);
         builder.Shaper = ComplexShaper.Categorize(key.Script, key.Direction, builder.ChosenScript[0]);
         builder.WantedShaper = ComplexShaper.KindOf(key.Script, key.Direction, builder.ChosenScript[0]);
+        builder.ScriptShaper = builder.Shaper;
+        builder.ApplyMorx = font.Aat.Morph.HasData &&
+            (ShapingBuffer.IsHorizontal(key.Direction) || !font.Substitution.HasData);
+        if (builder.ApplyMorx && builder.WantedShaper != ShaperKind.Default)
+        {
+            // A script's shaper would reorder and mask what morx shapes itself.
+            builder.Shaper = ComplexShaper.Dumber;
+            builder.WantedShaper = ShaperKind.Dumber;
+        }
+
         CollectFeatures(builder, key.Direction, features);
         var plan = new ShapePlan(builder, key, features.ToArray());
         plan.Finish(font);
@@ -260,18 +284,43 @@ internal sealed class ShapePlan
         bool disableGpos = Shaper.GposTag != 0 && Shaper.GposTag != ChosenScript[1];
         FallbackGlyphClasses = !font.Definitions.HasGlyphClasses;
         bool hasGpos = !disableGpos && font.Positioning.HasData;
-        ApplyGpos = hasGpos;
-        bool scriptFallbackPosition = Shaper.FallbackPosition;
-        if ((!hasGposKern || !ApplyGpos) && font.Kerning.HasData)
+        AatLayout aat = font.Aat;
+        bool hasKerx = aat.Kerning.HasData;
+        bool hasGsub = !ApplyMorx && font.Substitution.HasData;
+
+        // GPOS is preferred to kerx where GSUB is there too.
+        if (hasKerx && !(hasGsub && hasGpos))
         {
-            ApplyKern = scriptFallbackPosition;
+            ApplyKerx = true;
+        }
+        else
+        {
+            ApplyGpos = hasGpos;
         }
 
-        bool scriptZeroMarks = Shaper.ZeroWidthMarks != ZeroWidthMarks.None;
-        ZeroMarks = scriptZeroMarks && (!ApplyKern || !font.Kerning.HasStateMachine);
+        bool scriptFallbackPosition = _scriptShaper.FallbackPosition;
+        if (!ApplyKerx && (!hasGposKern || !ApplyGpos))
+        {
+            if (hasKerx)
+            {
+                ApplyKerx = true;
+            }
+            else if (font.Kerning.HasData)
+            {
+                ApplyKern = scriptFallbackPosition;
+            }
+        }
+
+        bool scriptZeroMarks = _scriptShaper.ZeroWidthMarks != ZeroWidthMarks.None;
+        ZeroMarks = scriptZeroMarks && !ApplyKerx && (!ApplyKern || !font.Kerning.HasStateMachine);
         HasGposMark = Get1Mask(0x6D61726B) != 0;
-        AdjustMarkPositioningWhenZeroing = !ApplyGpos && (!ApplyKern || !font.Kerning.HasCrossStream);
+        AdjustMarkPositioningWhenZeroing = !ApplyGpos && !ApplyKerx &&
+            (!ApplyKern || !font.Kerning.HasCrossStream);
         FallbackMarkPositioning = AdjustMarkPositioningWhenZeroing && scriptFallbackPosition;
+
+        // Apple Color Emoji's sequences come out wrong where marks are moved after morx has shaped them.
+        AdjustMarkPositioningWhenZeroing &= !ApplyMorx;
+        ApplyTrak = aat.Tracking.HasData && aat.HasStyleAttributes;
     }
 
     // hb_ot_shape_collect_features.
@@ -353,17 +402,48 @@ internal sealed class ShapePlan
         Apply(0, font, buffer);
     }
 
-    /// <summary>Applies the plan's GPOS lookups, or the kern table where it takes their place.</summary>
+    /// <summary>
+    /// Applies morx with the user's features, hb_aat_layout_substitute: their map is compiled once for each set of
+    /// features and ranges and kept.
+    /// </summary>
+    public void SubstituteMorph(ShapingFont font, ShapingBuffer buffer, ReadOnlySpan<FontFeature> features)
+    {
+        AatLayout aat = font.Aat;
+        AatRangeFlags[][] map = aat.DefaultMap;
+        if (features.Length > 0)
+        {
+            if (_aatMap is null || !features.SequenceEqual(_aatFeatures))
+            {
+                _aatFeatures = features.ToArray();
+                _aatMap = AatMap.Compile(aat.Morph, aat.Names, features);
+            }
+
+            map = _aatMap;
+        }
+
+        aat.Morph.Apply(font, buffer, map);
+    }
+
+    /// <summary>Applies the plan's GPOS lookups, or kerx or the kern table where they take their place.</summary>
     public void Position(ShapingFont font, ShapingBuffer buffer)
     {
         if (ApplyGpos)
         {
             Apply(1, font, buffer);
         }
+        else if (ApplyKerx)
+        {
+            font.Aat.Kerning.Apply(this, font, buffer, font.Aat.Anchors);
+        }
 
         if (ApplyKern)
         {
             font.Kerning.Apply(font.Face.FileSpan, font, buffer, KernMask, RequestedKerning);
+        }
+
+        if (ApplyTrak)
+        {
+            font.Aat.Tracking.Apply(font, buffer);
         }
     }
 
@@ -460,6 +540,11 @@ internal sealed class ShapePlan
         public uint Script { get; }
 
         public ShaperKind WantedShaper { get; set; }
+
+        /// <summary>The script's own shaper, whose mark zeroing and fallback stand where morx dumbs it down.</summary>
+        public ComplexShaper ScriptShaper { get; set; } = ComplexShaper.Default;
+
+        public bool ApplyMorx { get; set; }
 
         public bool IsSimple { get; set; }
 
