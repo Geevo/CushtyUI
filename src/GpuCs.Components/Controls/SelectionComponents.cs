@@ -174,7 +174,7 @@ public static partial class UiComponents
                     .HoverFill(theme.Hover)
                     .OnClick(close)
                     .Role(Role.Button);
-                button.Label($"Close {label}");
+                button.Label(GpuCsWords.CloseTab(label));
                 if (!selected || unsaved)
                 {
                     button.ShowOnHover();

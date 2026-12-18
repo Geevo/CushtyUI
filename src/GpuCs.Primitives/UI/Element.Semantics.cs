@@ -104,6 +104,16 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     }
 
     /// <summary>
+    /// Marks words that are the same in every language, the person's own (a note's body, a name, a file's path) or
+    /// a brand's, so <c>check untranslated</c> passes them and what is in it. It changes nothing on screen.
+    /// </summary>
+    public Element<TMsg> Untranslated()
+    {
+        SemanticsPart.Untranslated = true;
+        return this;
+    }
+
+    /// <summary>
     /// The accessible name from a phrase of the app's, in the language shown: <c>.Label(Strings.RemoveNote(name))</c>.
     /// </summary>
     public Element<TMsg> Label(Phrase label)

@@ -234,7 +234,7 @@ public static partial class UiComponents
                 {
                     button.PressedFill(theme.Pressed)
                         .OnClick(remove)
-                        .Label(ui.Format($"Remove {label}"));
+                        .Label(GpuCsWords.RemoveItem(label));
                 }
 
                 using (ui.Open(button))
@@ -423,7 +423,7 @@ public static partial class UiComponents
         float? fieldHeight = fieldSized ? style.FieldHeight : null;
         float? fieldLeast = fieldSized ? null : PaletteFieldHeight;
         Container<TMsg> dialog = ui.Dialog(
-                label: words.Name ?? "Commands",
+                label: words.Name ?? GpuCsWords.Commands,
                 callerFile: callerFile,
                 callerLine: callerLine,
                 callerMember: callerMember)
@@ -437,7 +437,7 @@ public static partial class UiComponents
             .Control(combo, default);
         using (dialog)
         {
-            using (ui.Row(id: PaletteSearchKey, role: Role.ComboBox, label: words.Search ?? "Search commands")
+            using (ui.Row(id: PaletteSearchKey, role: Role.ComboBox, label: words.Search ?? GpuCsWords.SearchCommands)
                 .MinHeight(fieldLeast)
                 .Height(fieldHeight)
                 .PadX(10)
@@ -449,7 +449,7 @@ public static partial class UiComponents
                 .Expanded(combo.ListShows))
             {
                 ui.Icon(Icons.Search, id: 1).Size(16, 16).TextColor(ui.Theme.MutedText).Role(Role.Decoration);
-                Element<TMsg> field = FieldText(ui, state.Query, placeholder ?? "Type a command")
+                Element<TMsg> field = FieldText(ui, state.Query, placeholder ?? GpuCsWords.TypeACommand)
                     .MainPart()
                     .Id(2);
                 if (fieldSized)
@@ -479,12 +479,14 @@ public static partial class UiComponents
         float rowHeight = style.RowHeight > 0 ? style.RowHeight : PaletteRowHeight;
         ComboState combo = state.ComboState;
         ReadOnlySpan<int> shownCommands = state.ShownCommands;
-        using (ui.Column(id: PaletteListKey, role: Role.ListBox, label: words.Name ?? "Commands")
+        using (ui.Column(id: PaletteListKey, role: Role.ListBox, label: words.Name ?? GpuCsWords.Commands)
             .FillWidth())
         {
             if (shownCommands.IsEmpty)
             {
-                ui.Text(words.NoMatches ?? "No commands match", id: 2).PadX(10).PadY(8).TextColor(ui.Theme.MutedText);
+                ui.Text(words.NoMatches ?? GpuCsWords.NoCommandsMatch, id: 2)
+                    .PadX(10).PadY(8)
+                    .TextColor(ui.Theme.MutedText);
                 return;
             }
 

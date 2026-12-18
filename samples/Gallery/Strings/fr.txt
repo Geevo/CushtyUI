@@ -66,3 +66,12 @@ NewMessages =
     one   {count} nouveau message
     many  {count} de nouveaux messages
     other {count} nouveaux messages
+
+# La carte de date de la page Fields
+DateTitle = Date
+DateIntro = Entrée ou Alt+Bas ouvre le calendrier ; les flèches avancent d'un jour ou d'une semaine.
+Arrival = Arrivée
+ArrivingIn =
+    one   {date:dddd d MMMM}, dans {nights} jour.
+    many  {date:dddd d MMMM}, dans {nights:N0} de jours.
+    other {date:dddd d MMMM}, dans {nights:N0} jours.

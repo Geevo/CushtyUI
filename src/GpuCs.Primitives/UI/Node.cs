@@ -162,6 +162,7 @@ internal struct Node
     public bool IsDefault;          // the button Enter presses in its dialog
     public bool Invalid;            // a field whose value is wrong (Error, Field)
     public bool Busy;               // what it holds is still loading
+    public bool Untranslated;       // its words are the same in every language: check untranslated passes them
     public bool Scrim;              // a dialog's scrim: placed over the whole window
     public bool Modal;              // a dialog: centred in the window; holds the keyboard and the pointer
     public bool ControlPopup;       // a popup the control round it opens and closes

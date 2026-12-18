@@ -402,6 +402,20 @@ public static partial class HeadlessScript
         }
 
         List<string> lines = Report(host, only, skip);
+        if (only.Contains("untranslated"))
+        {
+            if (!AppLanguage.IsPseudo(AppLanguage.Shown))
+            {
+                throw new ArgumentException(
+                    "check untranslated looks for words with no pseudo language's brackets: lang pseudo first"
+                    + (AppLanguage.HasPseudo
+                        ? ""
+                        : " (in a debug build, or one built with -p:GpuCsPseudoLanguages=true)"));
+            }
+
+            lines.AddRange(Untranslated(host));
+        }
+
         if (lines.Count > 0)
         {
             throw new ProblemsFound($"{lines.Count} problem(s):\n" + string.Join('\n', lines));
@@ -556,6 +570,13 @@ public static partial class HeadlessScript
             string list = string.Join(", ", shipped);
             output.WriteLine($"lang={AppLanguage.Current}; ships {(list.Length > 0 ? list : "no Strings folder")}");
             return;
+        }
+
+        if (AppLanguage.IsPseudo(words[1]) && !AppLanguage.HasPseudo)
+        {
+            throw new ArgumentException(
+                $"this build has no {words[1]}: the pseudo languages are in a debug build of an app with a Strings "
+                    + "folder, or one built with -p:GpuCsPseudoLanguages=true");
         }
 
         AppLanguage.Set(words[1]);

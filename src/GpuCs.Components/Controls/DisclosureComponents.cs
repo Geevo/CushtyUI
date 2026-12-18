@@ -276,7 +276,7 @@ public static partial class UiComponents
     private static Element<TMsg> CloseButton<TMsg>(Ui<TMsg> ui, TMsg close) where TMsg : struct
     {
         Theme theme = ui.Theme;
-        Element<TMsg> button = ui.Box(role: Role.Button, label: "Dismiss")
+        Element<TMsg> button = ui.Box(role: Role.Button, label: GpuCsWords.Dismiss)
             .Size(28, 28)
             .Center()
             .Radius(theme.Radius)
@@ -308,7 +308,7 @@ public static partial class UiComponents
         float width = MathF.Min(ToastWidth, MathF.Max(0, ui.Width - 32)) + (2 * ToastShadowRoom);
         Element<TMsg> stack = ui.Box(
                 role: Role.Group,
-                label: "Notifications",
+                label: GpuCsWords.Notifications,
                 callerFile: callerFile,
                 callerLine: callerLine,
                 callerMember: callerMember)

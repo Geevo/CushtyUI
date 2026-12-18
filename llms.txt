@@ -322,7 +322,9 @@ means the dialog's element (`click "Refund" button`).
   plural's forms on indented lines (`one {count} file`, `other {count} files`); `Strings/fr.txt` translates them
   (`RemoveNote = Supprimer {name}`). The build makes `Strings.Save`, a string, and `Strings.RemoveNote(name)`, a
   `Phrase` that goes where a text does, 0 B a frame: `Button(Strings.Remove, ...).Label(Strings.RemoveNote(text))`.
-  `Language = "fr"` in a command shows every window in French; headless `lang fr`. docs/reference.md has the rest.
+  `Language = "fr"` in a command shows every window in French, its numbers and dates as French writes them;
+  headless `lang fr`, and in a debug build `lang pseudo` (longer, bracketed words) then `check untranslated`.
+  The person's own words (a note's body) are marked `.Untranslated()`. docs/reference.md has the rest.
 - A heading a screen reader moves between: `.HeadingLevel(2)`. A footnote's number: `Span("1").Superscript()`;
   `.Subscript()` for H₂O. A value shown, not changed (a ticked task in a document): `.ReadOnly()`, not dimmed as
   `.Disabled()` is.

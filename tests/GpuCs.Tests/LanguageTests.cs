@@ -23,6 +23,8 @@ public class LanguageTests
         await Assert.That(host.Find("1 new message", Role.Text)).IsNotNull();
         await Assert.That(host.Find("Discard, 3 new messages", Role.Button)).IsNotNull();
         await Assert.That(host.Find("2 new messages · Chat", Role.Text)).IsNotNull();
+        await Assert.That(host.Find("Sunday 8 March, in 12 days.", Role.Text)).IsNotNull();
+        await Assert.That(host.Find("Total 1,234.50", Role.Text)).IsNotNull();
 
         host.Click("Discard, 3 new messages", Role.Button); // it sets the language: the page renders again in it
         await Assert.That(app.Language).IsEqualTo("fr");
@@ -30,7 +32,35 @@ public class LanguageTests
         await Assert.That(host.Find("1 nouveau message", Role.Text)).IsNotNull();
         await Assert.That(host.Find("Annuler, 3 nouveaux messages", Role.Button)).IsNotNull();
         await Assert.That(host.Find("2 nouveaux messages · Chat", Role.Text)).IsNotNull();
+
+        // Its dates and numbers as French writes them, in a phrase and in a hole of the page's own.
+        await Assert.That(host.Find("dimanche 8 mars, dans 12 jours.", Role.Text)).IsNotNull();
+        await Assert.That(host.Find("Total 1\u202F234,50", Role.Text)).IsNotNull();
         AppLanguage.Set("en");
+    }
+
+    // The pseudo language: every key's words longer and bracketed, so check untranslated finds the words that came
+    // from no key, and passes those marked as the person's own.
+    [Test]
+    public async Task CheckUntranslatedFindsWordsFromNoKey()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        AppLanguage.Set("en");
+        using HeadlessHost host = CommandTests.Open(new TranslatedApp { HasOwnWords = true }, fonts);
+        host.Settle();
+        var before = new StringWriter();
+        HeadlessScript.Execute(host, new StringReader("check untranslated\n"), before, interactive: false);
+        await Assert.That(before.ToString()).Contains("lang pseudo first"); // in English the check can't tell
+
+        var output = new StringWriter();
+        int code = HeadlessScript.Execute(
+            host, new StringReader("lang pseudo\ncheck untranslated\nlang en\n"), output, interactive: false);
+        string said = output.ToString();
+        await Assert.That(code).IsNotEqualTo(0).Because(said);
+        await Assert.That(said).Contains("shows \"Words from no key\"");
+        await Assert.That(said).DoesNotContain("A note of the person's own");
+        await Assert.That(said).DoesNotContain("Réglages");
+        await Assert.That(host.Find("Settings", Role.Text)).IsNotNull();
     }
 
     [Test]
@@ -70,14 +100,16 @@ public class LanguageTests
     }
 
     [Test, NotInParallel] // allocation counters, in a no-GC region
-    public async Task APageOfPhrasesAllocatesNothing()
+    [Arguments("fr")]
+    [Arguments("pseudo")]
+    public async Task APageOfPhrasesAllocatesNothing(string language)
     {
         using FontLibrary fonts = Headless.BundledFonts();
-        AppLanguage.Set("fr");
+        AppLanguage.Set(language);
         var app = new TranslatedApp { CountsUp = true };
         using HeadlessHost host = CommandTests.Open(app, fonts);
         host.Settle();
-        SemanticNode discard = host.Find("Annuler, 3 nouveaux messages", Role.Button);
+        SemanticNode discard = host.Find(Strings.Discard + ", " + Strings.NewMessages(3).ToString(), Role.Button);
         var centre = new Vector2(
             discard.Bounds.X + (discard.Bounds.Width / 2), discard.Bounds.Y + (discard.Bounds.Height / 2));
         void Round()
@@ -103,7 +135,6 @@ public class LanguageTests
             bytes = GC.GetAllocatedBytesForCurrentThread() - before;
         }
 
-        await Assert.That(host.Find("1 nouveau message", Role.Text)).IsNotNull();
         AppLanguage.Set("en");
         await Allocations.AssertNone(bytes);
     }
@@ -115,6 +146,7 @@ internal sealed partial class TranslatedApp : App
 {
     public bool OpensWindow;
     public bool CountsUp;
+    public bool HasOwnWords;
     private int _messages = 1;
 
     public new string Language => base.Language;
@@ -126,6 +158,13 @@ internal sealed partial class TranslatedApp : App
         Text(Strings.NewMessages(_messages));
         Text($"{Strings.NewMessages(2)} · Chat");
         Button(Strings.Discard, DiscardCommand).Label($"{Strings.Discard}, {Strings.NewMessages(3)}");
+        Text(Strings.ArrivingIn(new DateOnly(2026, 3, 8), 12));
+        Text($"Total {1234.5m:N2}").Untranslated();
+        if (HasOwnWords)
+        {
+            Text("Words from no key");
+            Text("A note of the person's own").Untranslated();
+        }
     }
 
     [Command]

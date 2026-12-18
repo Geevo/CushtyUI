@@ -66,3 +66,11 @@ Weekly = Weekly
 NewMessages(int count) =
     one   {count} new message
     other {count} new messages
+
+# The Fields page's date card: a date and a count, each as the language writes them
+DateTitle = Date
+DateIntro = Enter or Alt+Down opens the calendar; arrows move by day and week.
+Arrival = Arrival
+ArrivingIn(DateOnly date, int nights) =
+    one   {date:dddd d MMMM}, in {nights} day.
+    other {date:dddd d MMMM}, in {nights:N0} days.

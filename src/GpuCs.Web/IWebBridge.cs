@@ -79,6 +79,18 @@ public interface IWebBridge
     /// <summary>Sets the browser document title.</summary>
     void SetTitle(string title);
 
+    /// <summary>
+    /// The languages the person reads, most wanted first, as the browser says (<c>navigator.languages</c>), joined by
+    /// commas: <c>fr-CA,fr,en</c>.
+    /// </summary>
+    string PreferredLanguages();
+
+    /// <summary>
+    /// Sets the page's language and direction (<c>lang</c> and <c>dir</c> on the document): a screen reader speaks
+    /// it in that language, and the browser's own text runs that way.
+    /// </summary>
+    void SetLanguage(string tag, bool rightToLeft);
+
     /// <summary>Copies text to the browser clipboard (best-effort).</summary>
     void SetClipboardText(string text);
 

@@ -75,8 +75,13 @@ public readonly ref struct Phrase
             return true;
         }
 
-        long count = _book.PluralHole(_key) is int counted and >= 0 && counted < _count ? Hole(counted).Count : 0;
+        PluralNumber count = _book.PluralHole(_key) is int counted and >= 0 && counted < _count
+            ? Hole(counted).Count
+            : default;
         ReadOnlySpan<char> template = _book.Template(_key, count);
+
+        // Its numbers and dates as the language its words are in writes them; English's are the invariant culture's.
+        provider ??= _book.Culture ?? CultureInfo.InvariantCulture;
         int at = 0;
         while (at < template.Length)
         {
@@ -150,7 +155,7 @@ public readonly unsafe ref struct PhraseArg
     private PhraseArg(
         PhraseValue value,
         delegate*<in PhraseValue, Span<char>, out int, ReadOnlySpan<char>, IFormatProvider?, bool> format,
-        long count)
+        PluralNumber count)
     {
         _value = value;
         _format = format;
@@ -159,49 +164,65 @@ public readonly unsafe ref struct PhraseArg
 
     private PhraseArg(ReadOnlySpan<char> text) => _text = text;
 
-    // The number a plural form is chosen by: whole numbers as they are; others by their whole part, until the forms
-    // of fractions (CLDR's v and f) come.
-    internal long Count { get; }
+    private PhraseArg(ReadOnlySpan<char> text, int choice)
+    {
+        _text = text;
+        Choice = choice;
+    }
+
+    // An enum's member, by its place among the enum's names: the line of a select key it picks; -1 for none.
+    internal int Choice { get; } = -1;
+
+    /// <summary>
+    /// An enum hole's value (written by the generator): the member's place among the enum's names, and its name,
+    /// written where the hole is.
+    /// </summary>
+    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+    public static PhraseArg Choose(int member, string name) => new(name.AsSpan(), member);
+
+    // The number a plural form is chosen by: its whole part and the fraction digits it has (CLDR's i, v and f).
+    internal PluralNumber Count { get; }
 
     public static implicit operator PhraseArg(string? text) => new(text.AsSpan());
 
     public static implicit operator PhraseArg(ReadOnlySpan<char> text) => new(text);
 
     public static implicit operator PhraseArg(int value) =>
-        new(new PhraseValue { Integer = value }, &FormatInt32, value);
+        new(new PhraseValue { Integer = value }, &FormatInt32, new PluralNumber(value));
 
     public static implicit operator PhraseArg(long value) =>
-        new(new PhraseValue { Integer = value }, &FormatInt64, value);
+        new(new PhraseValue { Integer = value }, &FormatInt64, new PluralNumber(value));
 
     public static implicit operator PhraseArg(uint value) =>
-        new(new PhraseValue { Integer = value }, &FormatInt64, value);
+        new(new PhraseValue { Integer = value }, &FormatInt64, new PluralNumber(value));
 
     public static implicit operator PhraseArg(ulong value) =>
-        new(new PhraseValue { Unsigned = value }, &FormatUInt64, value > long.MaxValue ? long.MaxValue : (long)value);
+        new(new PhraseValue { Unsigned = value }, &FormatUInt64,
+            new PluralNumber(value > long.MaxValue ? long.MaxValue : (long)value));
 
     public static implicit operator PhraseArg(float value) =>
-        new(new PhraseValue { Single = value }, &FormatSingle, (long)value);
+        new(new PhraseValue { Single = value }, &FormatSingle, PluralNumber.Of(value));
 
     public static implicit operator PhraseArg(double value) =>
-        new(new PhraseValue { Real = value }, &FormatDouble, (long)value);
+        new(new PhraseValue { Real = value }, &FormatDouble, PluralNumber.Of(value));
 
     public static implicit operator PhraseArg(decimal value) =>
-        new(new PhraseValue { Decimal = value }, &FormatDecimal, (long)decimal.Truncate(value));
+        new(new PhraseValue { Decimal = value }, &FormatDecimal, new PluralNumber(value));
 
     public static implicit operator PhraseArg(DateTime value) =>
-        new(new PhraseValue { DateTime = value }, &FormatDateTime, 0);
+        new(new PhraseValue { DateTime = value }, &FormatDateTime, default);
 
     public static implicit operator PhraseArg(DateTimeOffset value) =>
-        new(new PhraseValue { DateTime = value.DateTime, Offset = value.Offset }, &FormatDateTimeOffset, 0);
+        new(new PhraseValue { DateTime = value.DateTime, Offset = value.Offset }, &FormatDateTimeOffset, default);
 
     public static implicit operator PhraseArg(DateOnly value) =>
-        new(new PhraseValue { DateTime = value.ToDateTime(TimeOnly.MinValue) }, &FormatDateOnly, 0);
+        new(new PhraseValue { DateTime = value.ToDateTime(TimeOnly.MinValue) }, &FormatDateOnly, default);
 
     public static implicit operator PhraseArg(TimeOnly value) =>
-        new(new PhraseValue { Span = value.ToTimeSpan() }, &FormatTimeOnly, 0);
+        new(new PhraseValue { Span = value.ToTimeSpan() }, &FormatTimeOnly, default);
 
     public static implicit operator PhraseArg(TimeSpan value) =>
-        new(new PhraseValue { Span = value }, &FormatTimeSpan, 0);
+        new(new PhraseValue { Span = value }, &FormatTimeSpan, default);
 
     internal bool TryFormat(Span<char> into, out int written, ReadOnlySpan<char> format, IFormatProvider? provider)
     {
@@ -211,7 +232,7 @@ public readonly unsafe ref struct PhraseArg
             return _text.TryCopyTo(into);
         }
 
-        return _format(in _value, into, out written, format, provider ?? CultureInfo.CurrentCulture);
+        return _format(in _value, into, out written, format, provider ?? CultureInfo.InvariantCulture);
     }
 
     private static bool FormatInt32(

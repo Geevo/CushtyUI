@@ -23,7 +23,7 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
     private bool _fileDragIn; // a drag from another app is in the window: its OnFileDrag leave is owed
     private ElementTree<TMsg>? _tree;
     private bool _invalid = true;
-    private int _language;             // AppLanguage.Version when last checked
+    private int _language = AppLanguage.Version; // AppLanguage.Version when last checked
     // Windows: where the snap layouts show (IWindowControls.SetMaximizeButton), at _maximizeScale
     private RectF _maximizeButton;
     private float _maximizeScale;

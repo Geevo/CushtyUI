@@ -100,6 +100,13 @@ internal sealed class FakeWebBridge : IWebBridge
     {
     }
 
+    // None: the language is the process's, and a test that sets it runs alone.
+    public string PreferredLanguages() => "";
+
+    public (string Tag, bool RightToLeft) LastLanguage { get; private set; }
+
+    public void SetLanguage(string tag, bool rightToLeft) => LastLanguage = (tag, rightToLeft);
+
     public void SetClipboardText(string text) => LastClipboard = text;
 
     public void SetTextInputActive(bool active) => TextInputActive = active;

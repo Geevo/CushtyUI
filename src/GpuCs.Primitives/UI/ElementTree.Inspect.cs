@@ -35,6 +35,8 @@ public enum ElementFlags
     Modal = 1 << 18,
     /// <summary>The pointer goes through it to what's under (<c>HitTest(false)</c>, or a box round it).</summary>
     NoHit = 1 << 19,
+    /// <summary>Its words, and those in it, are the same in every language (<c>Untranslated()</c>).</summary>
+    Untranslated = 1 << 20,
 }
 
 /// <summary>
@@ -618,6 +620,7 @@ public sealed partial class ElementTree<TMsg> : IElementInspector
             | When(node.Inert, ElementFlags.Inert)
             | When(node.Modal, ElementFlags.Modal)
             | When(node.NoHit, ElementFlags.NoHit)
+            | When(node.Untranslated, ElementFlags.Untranslated)
             | When(FocusedVisualId == id + 1, ElementFlags.Focused)
             | When(HoveredVisualId == id + 1, ElementFlags.Hovered);
     }

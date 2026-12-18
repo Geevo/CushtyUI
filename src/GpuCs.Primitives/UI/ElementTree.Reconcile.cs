@@ -372,6 +372,7 @@ public sealed partial class ElementTree<TMsg>
         node.NamedByParent = semantics.NamedByParent;
         node.Invalid = semantics.Invalid;
         node.Busy = semantics.Busy;
+        node.Untranslated = semantics.Untranslated;
     }
 
     // How it takes the focus, its shortcut and a press.

@@ -9,19 +9,23 @@ public sealed class StringBook
 {
     private const int Forms = 6;
 
-    private readonly LanguageInfo[] _languages;
     private readonly sbyte[] _pluralHoles;
     private readonly int[] _starts;
-    private readonly Func<int, StringPack> _load;
-    private readonly StringPack?[] _packs;
+    private LanguageInfo[] _languages;
+    private (Func<int, StringPack> Load, int Index)[] _loads;
+    private StringPack?[] _packs;
+    private int _shipped;
     private StringPack _pack;
 
-    /// <param name="languages">The languages the folder has, the source first.</param>
+    /// <param name="languages">The languages the folder has, the source first (the pseudo languages last).</param>
     /// <param name="pluralHoles">
     /// For each key with holes, in order, the hole whose number picks its plural form, or -1 for a key with one form.
     /// </param>
     /// <param name="load">A language's words, by its place in <paramref name="languages"/>.</param>
-    public StringBook(LanguageInfo[] languages, sbyte[] pluralHoles, Func<int, StringPack> load)
+    /// <param name="framework">
+    /// gpu-cs's own words: shown in the language the app's own words are, and given their languages by the app.
+    /// </param>
+    public StringBook(LanguageInfo[] languages, sbyte[] pluralHoles, Func<int, StringPack> load, bool framework = false)
     {
         _languages = languages;
         _pluralHoles = pluralHoles;
@@ -33,35 +37,96 @@ public sealed class StringBook
             slot += pluralHoles[key] < 0 ? 1 : Forms;
         }
 
-        _load = load;
+        _loads = new (Func<int, StringPack>, int)[languages.Length];
+        for (int i = 0; i < languages.Length; i++)
+        {
+            _loads[i] = (load, i);
+        }
+
         _packs = new StringPack?[languages.Length];
+        _shipped = Shipped(languages);
+        IsFramework = framework;
         _pack = Pack(0);
         AppLanguage.Register(this);
     }
 
     /// <summary>The languages the app ships, the source first, each named in itself.</summary>
-    public ReadOnlySpan<LanguageInfo> Languages => _languages;
+    public ReadOnlySpan<LanguageInfo> Languages => _languages.AsSpan(0, _shipped);
 
-    /// <summary>The language shown, one of <see cref="Languages"/>.</summary>
+    // Every language, the pseudo ones too.
+    internal ReadOnlySpan<LanguageInfo> AllLanguages => _languages;
+
+    /// <summary>The language shown, one of <see cref="Languages"/> (or a pseudo language).</summary>
     public LanguageInfo Language { get; private set; }
 
     /// <summary>
     /// The plain keys' words in the language shown, in the generator's order; null in the source language.
     /// </summary>
-    public string[]? Words => _pack.Words;
+    public string[]? Words
+    {
+        get
+        {
+            if (!IsFramework)
+            {
+                s_keysRead++;
+            }
+
+            return _pack.Words;
+        }
+    }
+
+    // How many of an app's keys this thread has read: the script's sweep renders once and sees whether the page
+    // shows words from keys at all, before it checks the page in the pseudo languages.
+    [ThreadStatic]
+    private static int s_keysRead;
+
+    internal static int KeysRead => s_keysRead;
+
+    /// <summary>gpu-cs's own words, which follow the language the app's are shown in.</summary>
+    public bool IsFramework { get; }
+
+    // How the language shown writes numbers and dates; null for English's (the invariant culture's).
+    internal System.Globalization.CultureInfo? Culture => _pack.Culture;
+
+    /// <summary>
+    /// More languages for gpu-cs's own words, from the app that ships them (written by the generator): one the book
+    /// has already is replaced, the source too, so an app can word the framework its own way.
+    /// </summary>
+    public void Add(LanguageInfo[] languages, Func<int, StringPack> load)
+    {
+        for (int i = 0; i < languages.Length; i++)
+        {
+            int at = Array.FindIndex(_languages, known => string.Equals(known.Tag, languages[i].Tag,
+                StringComparison.OrdinalIgnoreCase));
+            if (at < 0)
+            {
+                at = _languages.Length;
+                Array.Resize(ref _languages, at + 1);
+                Array.Resize(ref _loads, at + 1);
+                Array.Resize(ref _packs, at + 1);
+            }
+
+            _languages[at] = languages[i];
+            _loads[at] = (load, i);
+            _packs[at] = null;
+        }
+
+        _shipped = Shipped(_languages);
+        AppLanguage.Reapply();
+    }
 
     internal int PluralHole(int key) => _pluralHoles[key];
 
-    internal ReadOnlySpan<char> Template(int key, long count)
+    internal ReadOnlySpan<char> Template(int key, in PluralNumber count)
     {
+        s_keysRead++;
         int start = _starts[key];
         if (_pluralHoles[key] < 0)
         {
             return _pack.Phrases[start];
         }
 
-        long number = count == long.MinValue ? long.MaxValue : Math.Abs(count);
-        PluralForm form = _pack.Plural(number);
+        PluralForm form = _pack.Plural(count);
         return _pack.Phrases[start + (int)form] ?? _pack.Phrases[start + (int)PluralForm.Other];
     }
 
@@ -75,7 +140,25 @@ public sealed class StringBook
     private StringPack Pack(int language)
     {
         Language = _languages[language];
-        return _packs[language] ??= _load(language);
+        if (_packs[language] is { } made)
+        {
+            return made;
+        }
+
+        (Func<int, StringPack> load, int index) = _loads[language];
+        return _packs[language] = load(index);
+    }
+
+    // The languages before the pseudo ones, which a picker doesn't list.
+    private static int Shipped(LanguageInfo[] languages)
+    {
+        int count = languages.Length;
+        while (count > 1 && AppLanguage.IsPseudo(languages[count - 1].Tag))
+        {
+            count--;
+        }
+
+        return count;
     }
 }
 
@@ -86,13 +169,89 @@ public sealed class StringBook
 /// language doesn't use null. A hole is its place in the key's list, <c>{0}</c>, with a format after a colon.
 /// </param>
 /// <param name="plural">Which form a number takes in the language.</param>
-public sealed class StringPack(string[]? words, string?[] phrases, Func<long, PluralForm> plural)
+/// <param name="culture">
+/// How the language writes numbers and dates (separators, month and day names, date patterns), or null for the
+/// invariant culture's, as English writes them.
+/// </param>
+public sealed class StringPack(
+    string[]? words, string?[] phrases, PluralRule plural, System.Globalization.CultureInfo? culture = null)
 {
     internal string[]? Words { get; } = words;
 
     internal string?[] Phrases { get; } = phrases;
 
-    internal Func<long, PluralForm> Plural { get; } = plural;
+    internal PluralRule Plural { get; } = plural;
+
+    internal System.Globalization.CultureInfo? Culture { get; } = culture;
+}
+
+/// <summary>Which plural form a number takes in a language (written by the generator from CLDR's rules).</summary>
+public delegate PluralForm PluralRule(in PluralNumber number);
+
+/// <summary>
+/// A number as CLDR's plural rules see it: its whole part and the fraction digits it is written with, so 1 and 1.5
+/// can take different forms (<c>1 hour</c>, <c>1.5 hours</c>). Negative numbers count as their size.
+/// </summary>
+public readonly struct PluralNumber
+{
+    private const int MaxDigits = 18;
+
+    /// <summary>A whole number.</summary>
+    public PluralNumber(long whole)
+    {
+        Whole = whole == long.MinValue ? long.MaxValue : Math.Abs(whole);
+    }
+
+    /// <summary>A number with fraction digits: as many as it is written with, trailing zeros left out.</summary>
+    public PluralNumber(decimal value)
+    {
+        decimal size = Math.Abs(value);
+        decimal whole = decimal.Truncate(size);
+        Whole = whole >= long.MaxValue ? long.MaxValue : (long)whole;
+        decimal fraction = size - whole;
+        if (fraction == 0)
+        {
+            return;
+        }
+
+        // Dividing by 1.000... drops trailing zeros: 1.50 is written 1.5.
+        fraction /= 1.000000000000000000000000000000000m;
+        int digits = Math.Min((int)fraction.Scale, MaxDigits);
+        Digits = digits;
+        Fraction = (long)decimal.Round(fraction * Pow10(digits));
+    }
+
+    /// <summary>CLDR's <c>i</c>: the whole part.</summary>
+    public long Whole { get; }
+
+    /// <summary>CLDR's <c>v</c>: how many fraction digits are shown (CLDR's <c>t</c> is the same as
+    /// <see cref="Fraction"/>, trailing zeros being left out).</summary>
+    public int Digits { get; }
+
+    /// <summary>CLDR's <c>f</c>: the fraction digits shown, as a whole number (5 for 1.5, 25 for 1.25).</summary>
+    public long Fraction { get; }
+
+    /// <summary>CLDR's <c>n = value</c>: the number is exactly this whole number.</summary>
+    public bool Is(long whole) => Fraction == 0 && Whole == whole;
+
+    /// <summary>A double's digits as the shortest decimal that gives it back: 0.1, not 0.10000000000000001.</summary>
+    public static PluralNumber Of(double value) =>
+        double.IsFinite(value) && Math.Abs(value) < 7.9e27 ? new((decimal)value) : new(long.MaxValue);
+
+    /// <summary>A float's digits to its own precision, seven (1.1, not 1.10000002384).</summary>
+    public static PluralNumber Of(float value) =>
+        float.IsFinite(value) && Math.Abs(value) < 7.9e27f ? new((decimal)value) : new(long.MaxValue);
+
+    private static decimal Pow10(int digits)
+    {
+        decimal power = 1;
+        for (int i = 0; i < digits; i++)
+        {
+            power *= 10;
+        }
+
+        return power;
+    }
 }
 
 /// <summary>A language an app ships: its tag (<c>fr</c>, <c>pt-BR</c>) and its name in itself.</summary>

@@ -353,12 +353,12 @@ public static partial class UiComponents
                 .AlignItems(Align.Center)
                 .HitTest(false))
             {
-                ui.Icon(LoadingSpinnerArc, id: 1, label: "Loading more rows")
+                ui.Icon(LoadingSpinnerArc, id: 1, label: GpuCsWords.LoadingMoreRows)
                     .Size(16, 16)
                     .TextColor(ui.Theme.Accent)
                     .Loop(Compositing.LoopKind.Spin, 0.9f)
                     .ProgressValue(-1);
-                ui.Text("Loading more rows", id: 2, role: Role.Decoration).TextColor(ui.Theme.MutedText);
+                ui.Text(GpuCsWords.LoadingMoreRows, id: 2, role: Role.Decoration).TextColor(ui.Theme.MutedText);
             }
         }
     }

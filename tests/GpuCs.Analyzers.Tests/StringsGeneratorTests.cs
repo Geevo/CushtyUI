@@ -74,7 +74,7 @@ public class StringsGeneratorTests
         await Assert.That(Call("Messages", 0)).IsEqualTo("0 nouveau message"); // French says 0 as 1
         await Assert.That(Call("Messages", 2)).IsEqualTo("2 nouveaux messages");
         await Assert.That(Call("Messages", 1000000)).IsEqualTo("1000000 de nouveaux messages");
-        await Assert.That(Call("Due")).IsEqualTo("Report : à rendre le 9 Mar");
+        await Assert.That(Call("Due")).IsEqualTo("Report : à rendre le 9 mars");
 
         AppLanguage.Set("de"); // not shipped: the source
         await Assert.That(Call("Save")).IsEqualTo("Save");
@@ -123,6 +123,168 @@ public class StringsGeneratorTests
         }
 
         AppLanguage.Set("en");
+    }
+
+    // Each language's numbers and dates, from the data the generator writes for it (CLDR's, by hand): a hole with no
+    // culture follows the language its words are in. 8 March 2026 is a Sunday.
+    [Test]
+    public async Task EachLanguageWritesNumbersAndDatesItsOwnWay()
+    {
+        const string Source = "Report(decimal amount, DateOnly date) = {amount:N2} {date:dddd d MMMM} {date:d}";
+        const string Probe = """
+            namespace App;
+            public static class Probe
+            {
+                public static string Report() => Strings.Report(1234.5m, new System.DateOnly(2026, 3, 8)).ToString();
+            }
+            """;
+        string other = Source.Replace("Report(decimal amount, DateOnly date) =", "Report =");
+        (Compilation compiled, ImmutableArray<Diagnostic> found) = Run(
+            Probe, ("Strings/en.txt", Source), ("Strings/fr.txt", other), ("Strings/de.txt", other),
+            ("Strings/es.txt", other), ("Strings/ar.txt", other), ("Strings/he.txt", other));
+        await Assert.That(found).IsEmpty().Because(string.Join("\n", found));
+        System.Reflection.MethodInfo report = Load(compiled).GetType("App.Probe")!.GetMethod("Report")!;
+        (string Language, string Written)[] cases =
+        [
+            ("en", "1,234.50 Sunday 8 March 03/08/2026"),
+            ("fr", "1\u202F234,50 dimanche 8 mars 08/03/2026"),
+            ("de", "1.234,50 Sonntag 8 März 08.03.2026"),
+            ("es", "1.234,50 domingo 8 marzo 08/03/2026"),
+            ("ar", "1,234.50 الأحد 8 مارس 8\u200F/3\u200F/2026"),
+            ("he", "1,234.50 יום ראשון 8 מרץ 8.3.2026"),
+        ];
+        foreach ((string language, string written) in cases)
+        {
+            AppLanguage.Set(language);
+            await Assert.That((string)report.Invoke(null, null)!).IsEqualTo(written).Because(language);
+        }
+
+        AppLanguage.Set("en");
+    }
+
+    // CLDR's fraction operands: 1.5 is 'other' in English, 'one' in French (i = 0,1), 'many' in Czech, 'other' in
+    // Polish, Russian and Arabic; 1.0 is 1, its trailing zero left out.
+    [Test]
+    public async Task FractionsTakeTheirLanguagesForms()
+    {
+        const string Source = """
+            Hours(double count) =
+                zero  zero
+                one   one
+                two   two
+                few   few
+                many  many
+                other other
+            """;
+        const string Probe = """
+            namespace App;
+            public static class Probe
+            {
+                public static string Hours(double count) => Strings.Hours(count).ToString();
+            }
+            """;
+        string all = Source.Replace("Hours(double count) =", "Hours =");
+        (Compilation compiled, ImmutableArray<Diagnostic> found) = Run(
+            Probe, ("Strings/en.txt", Source), ("Strings/fr.txt", all), ("Strings/cs.txt", all),
+            ("Strings/pl.txt", all), ("Strings/ru.txt", all), ("Strings/ar.txt", all), ("Strings/he.txt", all));
+        await Assert.That(found).IsEmpty().Because(string.Join("\n", found));
+        System.Reflection.MethodInfo hours = Load(compiled).GetType("App.Probe")!.GetMethod("Hours")!;
+        (string Language, double Count, string Form)[] cases =
+        [
+            ("en", 1.5, "other"), ("en", 1.0, "one"), ("en", 0.5, "other"),
+            ("fr", 1.5, "one"), ("fr", 0.5, "one"), ("fr", 2.5, "other"),
+            ("cs", 1.5, "many"), ("cs", 2, "few"),
+            ("pl", 1.5, "other"), ("ru", 2.5, "other"),
+            ("ar", 1.5, "other"), ("ar", 2.0, "two"),
+            ("he", 0.5, "one"), ("he", 1.5, "other"),
+        ];
+        foreach ((string language, double count, string form) in cases)
+        {
+            AppLanguage.Set(language);
+            await Assert.That((string)hours.Invoke(null, [count])!).IsEqualTo(form).Because($"{language} {count}");
+        }
+
+        AppLanguage.Set("en");
+    }
+
+    // An enum in a hole is written as its member's name, with nothing boxed.
+    [Test]
+    public async Task AnEnumInAHoleIsWrittenByName()
+    {
+        const string Probe = """
+            namespace App;
+            public enum Sort { Name, Date }
+            public static class Probe
+            {
+                public static string Sorted(Sort sort) => Strings.SortedBy(sort).ToString();
+            }
+            """;
+        (Compilation compiled, ImmutableArray<Diagnostic> found) =
+            Run(Probe, ("Strings/en.txt", "SortedBy(Sort sort) = Sorted by {sort}"));
+        await Assert.That(found).IsEmpty().Because(string.Join("\n", found));
+        System.Reflection.MethodInfo sorted = Load(compiled).GetType("App.Probe")!.GetMethod("Sorted")!;
+        Type sort = sorted.GetParameters()[0].ParameterType;
+        AppLanguage.Set("en");
+        await Assert.That((string)sorted.Invoke(null, [Enum.ToObject(sort, 1)])!).IsEqualTo("Sorted by Date");
+    }
+
+    // A debug build's pseudo languages: the source's words longer, accented and bracketed, its holes kept; pseudo-rtl
+    // the same right to left. A release build has neither.
+    [Test]
+    public async Task ADebugBuildHasThePseudoLanguages()
+    {
+        (Compilation compiled, ImmutableArray<Diagnostic> found) =
+            Run(Probe, pseudo: true, ("Strings/en.txt", English));
+        await Assert.That(found).IsEmpty().Because(string.Join("\n", found));
+        Type probe = Load(compiled).GetType("App.Probe")!;
+        string Call(string name, params object[] values) => (string)probe.GetMethod(name)!.Invoke(null, values)!;
+
+        await Assert.That((int)probe.GetMethod("Languages")!.Invoke(null, null)!).IsEqualTo(1); // shipped: en
+        AppLanguage.Set(AppLanguage.Pseudo);
+        string save = Call("Save");
+        await Assert.That(save).StartsWith("⟦").And.EndsWith("⟧").And.Contains("·");
+        await Assert.That(save.Length).IsGreaterThanOrEqualTo("Save".Length * 13 / 10);
+        await Assert.That(Call("Remove", "Milk")).Contains("Milk");
+        AppLanguage.Set(AppLanguage.PseudoRightToLeft);
+        await Assert.That(AppLanguage.IsRightToLeft).IsTrue();
+        await Assert.That(Call("Save")).Contains("\u202E");
+        AppLanguage.Set("en");
+
+        (Compilation release, _) = Run(Probe, ("Strings/en.txt", English));
+        await Assert.That(release.SyntaxTrees.Any(tree => tree.ToString().Contains("pseudo"))).IsFalse();
+    }
+
+    // GPUCS021: a format that doesn't suit its hole: a number's on a string, a date's letters on a number.
+    [Test]
+    public async Task AFormatThatDoesntSuitItsHoleIsFound()
+    {
+        (_, ImmutableArray<Diagnostic> found) = Run(
+            "public class Page { }",
+            ("Strings/en.txt", "Hello(string name, int count, DateOnly day) = {name:N0} {count:dddd} {day:d MMM}"));
+        string[] ids = [.. found.Select(diagnostic => diagnostic.Id)];
+        await Assert.That(string.Join(",", ids)).IsEqualTo("GPUCS021,GPUCS021").Because(string.Join("\n", found));
+    }
+
+    // gpu-cs's own words ship in the languages the app does, and only those: an English app carries none of French's.
+    [Test]
+    public async Task GpuCsWordsComeInTheLanguagesTheAppShips()
+    {
+        (Compilation french, ImmutableArray<Diagnostic> found) =
+            Run(Probe, components: true, ("Strings/en.txt", English), ("Strings/fr.txt", French));
+        await Assert.That(found).IsEmpty().Because(string.Join("\n", found));
+        string written = string.Join("\n", french.SyntaxTrees.Select(tree => tree.ToString()));
+        await Assert.That(written).Contains("GpuCsWords.Book.Add").And.Contains("\"Annuler\"");
+
+        (Compilation english, _) = Run(Probe, components: true, ("Strings/en.txt", English));
+        written = string.Join("\n", english.SyntaxTrees.Select(tree => tree.ToString()));
+        await Assert.That(written).DoesNotContain("Annuler").And.DoesNotContain("LanguageCulture");
+
+        // The app's own word for one of gpu-cs's, in its source language.
+        (Compilation changed, found) = Run(
+            Probe, components: true, ("Strings/en.txt", English + "\nGpuCs.Cancel = Leave it"));
+        await Assert.That(found).IsEmpty().Because(string.Join("\n", found));
+        written = string.Join("\n", changed.SyntaxTrees.Select(tree => tree.ToString()));
+        await Assert.That(written).Contains("\"Leave it\"");
     }
 
     [Test]
@@ -197,7 +359,24 @@ public class StringsGeneratorTests
     }
 
     private static (Compilation Compiled, ImmutableArray<Diagnostic> Found) Run(
-        string source, params (string Path, string Content)[] files)
+        string source, params (string Path, string Content)[] files) =>
+        Run(source, pseudo: false, components: false, files);
+
+    private static (Compilation Compiled, ImmutableArray<Diagnostic> Found) Run(
+        string source, bool pseudo, params (string Path, string Content)[] files) =>
+        Run(source, pseudo, components: false, files);
+
+    private static (Compilation Compiled, ImmutableArray<Diagnostic> Found) Run(
+        string source,
+        bool components,
+        (string Path, string Content) first,
+        params (string Path, string Content)[] files) =>
+        Run(source, pseudo: false, components, [first, .. files]);
+
+    // The app's source and Strings files through the generator: with pseudo, as a debug build; with components,
+    // referencing GpuCs.Components, whose GpuCsWords the app's languages add to.
+    private static (Compilation Compiled, ImmutableArray<Diagnostic> Found) Run(
+        string source, bool pseudo, bool components, (string Path, string Content)[] files)
     {
         string[] platform = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator);
         List<MetadataReference> references =
@@ -208,6 +387,12 @@ public class StringsGeneratorTests
                 .Select(path => MetadataReference.CreateFromFile(path)),
             MetadataReference.CreateFromFile(typeof(Ui<>).Assembly.Location),
         ];
+        if (components)
+        {
+            references.Add(MetadataReference.CreateFromFile(typeof(UiComponents).Assembly.Location));
+            references.Add(MetadataReference.CreateFromFile(typeof(ColorF).Assembly.Location));
+        }
+
         var options = new CSharpParseOptions(LanguageVersion.Preview);
         var compilation = CSharpCompilation.Create(
             "App",
@@ -220,7 +405,7 @@ public class StringsGeneratorTests
             [new StringsGenerator().AsSourceGenerator()],
             texts,
             options,
-            new Options(texts));
+            new Options(texts, pseudo));
         driver.RunGeneratorsAndUpdateCompilation(
             compilation, out Compilation compiled, out ImmutableArray<Diagnostic> found);
         ImmutableArray<Diagnostic> errors =
@@ -238,10 +423,10 @@ public class StringsGeneratorTests
     }
 
     // The build's: each Strings file marked as one.
-    private sealed class Options(AdditionalText[] texts) : AnalyzerConfigOptionsProvider
+    private sealed class Options(AdditionalText[] texts, bool pseudo) : AnalyzerConfigOptionsProvider
     {
         public override AnalyzerConfigOptions GlobalOptions { get; } =
-            new Values([]);
+            new Values(pseudo ? new() { ["build_property.GpuCsPseudoLanguages"] = "true" } : []);
 
         public override AnalyzerConfigOptions GetOptions(SyntaxTree tree) => new Values([]);
 

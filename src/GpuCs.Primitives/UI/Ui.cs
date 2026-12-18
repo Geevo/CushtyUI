@@ -1026,6 +1026,7 @@ public readonly ref struct UiTextHandler<TMsg> where TMsg : struct
     public UiTextHandler(int literalLength, int formattedCount, Ui<TMsg> ui)
     {
         _ui = ui;
+        _provider = AppLanguage.Culture; // a hole with no culture of its own: the language shown's numbers and dates
         Start = ui.CharCount;
         ui.EnsureChars(literalLength + (formattedCount * 8));
     }
@@ -1033,7 +1034,7 @@ public readonly ref struct UiTextHandler<TMsg> where TMsg : struct
     public UiTextHandler(int literalLength, int formattedCount, Ui<TMsg> ui, IFormatProvider? provider)
         : this(literalLength, formattedCount, ui)
     {
-        _provider = provider;
+        _provider = provider ?? AppLanguage.Culture;
     }
 
     public UiTextHandler(int literalLength, int formattedCount, Element<TMsg> element)

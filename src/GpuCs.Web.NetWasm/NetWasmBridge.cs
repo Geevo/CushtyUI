@@ -149,6 +149,10 @@ public sealed class NetWasmBridge : IWebBridge
 
     public void SetTitle(string title) => HostSetTitle(title);
 
+    public string PreferredLanguages() => HostPreferredLanguages();
+
+    public void SetLanguage(string tag, bool rightToLeft) => HostSetLanguage(tag, rightToLeft);
+
     public void SetClipboardText(string text) => HostSetClipboardText(text);
 
     public void SetTextInputActive(bool active) => HostSetTextInputActive(active);
@@ -253,6 +257,12 @@ public sealed class NetWasmBridge : IWebBridge
 
     [JSImport("setCursor", ModuleName)]
     private static extern void HostSetCursor(string cursor);
+
+    [JSImport("preferredLanguages", ModuleName)]
+    private static extern string HostPreferredLanguages();
+
+    [JSImport("setLanguage", ModuleName)]
+    private static extern void HostSetLanguage(string tag, bool rightToLeft);
 
     [JSImport("setTitle", ModuleName)]
     private static extern void HostSetTitle(string title);

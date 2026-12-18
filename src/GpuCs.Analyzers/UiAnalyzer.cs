@@ -1,5 +1,7 @@
+using System;
 using System.Collections.Immutable;
 using System.Linq;
+using System.Text;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -103,8 +105,21 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
             + "Column(), or place the page that has its own Content",
         Category, DiagnosticSeverity.Warning, isEnabledByDefault: true, helpLinkUri: Help + "GPUCS016");
 
+    public static readonly DiagnosticDescriptor NotTranslated = new(
+        "GPUCS022", "Words a person reads that aren't translated",
+        "\"{0}\" is shown as written in every language: add it to {1}/{2}.txt as a key and pass {1}.{3}",
+        Category, DiagnosticSeverity.Info, isEnabledByDefault: true, helpLinkUri: Help + "GPUCS022");
+
+    public static readonly DiagnosticDescriptor SentenceOfKeys = new(
+        "GPUCS023", "A sentence made of two keys",
+        "A sentence made of {0} and {1}: another language may need its words in another order; make the sentence " +
+            "one key with holes",
+        Category, DiagnosticSeverity.Info, isEnabledByDefault: true, helpLinkUri: Help + "GPUCS023");
+
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } =
     [
+        NotTranslated,
+        SentenceOfKeys,
         StringEachRender,
         LiteralColour,
         GrowFromOne,
@@ -150,6 +165,13 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
                 uiApp, uiAppCommand, componentApp, componentAppCommand, uiComponents, element, container, color);
             start.RegisterOperationAction(
                 context => InterpolatedString(context, types), OperationKind.InterpolatedString);
+            start.RegisterOperationAction(SentenceOfTwoKeys, OperationKind.InterpolatedString);
+            if (StringsFolder(start.Options) is (string folder, string source))
+            {
+                start.RegisterOperationAction(
+                    context => Untranslated(context, types, folder, source), OperationKind.Literal);
+            }
+
             start.RegisterOperationAction(context => Invocation(context, types), OperationKind.Invocation);
             start.RegisterOperationAction(context => Concatenation(context, types), OperationKind.Binary);
             if (color != null)
@@ -223,6 +245,131 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
             color != null && SymbolEqualityComparer.Default.Equals(type, color);
 
         public bool IsUiCall(IMethodSymbol method) => IsUi(method.ContainingType) || IsElement(method.ContainingType);
+    }
+
+    // The app's Strings folder and source language, when it has one: GPUCS022 only speaks in an app that translates.
+    private static (string Folder, string Source)? StringsFolder(AnalyzerOptions options)
+    {
+        foreach (AdditionalText file in options.AdditionalFiles)
+        {
+            if (options.AnalyzerConfigOptionsProvider.GetOptions(file)
+                    .TryGetValue("build_metadata.AdditionalFiles.GpuCsStrings", out string? folder)
+                && !string.IsNullOrWhiteSpace(folder))
+            {
+                bool named = options.AnalyzerConfigOptionsProvider.GlobalOptions
+                    .TryGetValue("build_property.GpuCsSourceLanguage", out string? tag);
+                string source = named && !string.IsNullOrWhiteSpace(tag) ? tag!.Trim() : "en";
+                return (folder.Trim(), source);
+            }
+        }
+
+        return null;
+    }
+
+    // What a parameter that takes words a person reads is called.
+    private static readonly ImmutableHashSet<string> ShownWords = ImmutableHashSet.Create(
+        StringComparer.Ordinal, "text", "label", "title", "placeholder", "tooltip", "hint", "description", "heading");
+
+    // GPUCS022: a literal with letters passed as visible text, Text("Save"), Button("Add", ...), label: "Close", in an
+    // app with a Strings folder.
+    private static void Untranslated(OperationAnalysisContext context, Types types, string folder, string source)
+    {
+        var literal = (ILiteralOperation)context.Operation;
+        if (literal.ConstantValue.Value is not string words || !words.Any(char.IsLetter)
+            || UiArgument(types, literal, out _) is not { Parameter: { } parameter }
+            || !ShownWords.Contains(parameter.Name))
+        {
+            return;
+        }
+
+        context.ReportDiagnostic(Diagnostic.Create(
+            NotTranslated, literal.Syntax.GetLocation(), words, folder, source, KeyFor(words)));
+    }
+
+    // "Add note" as a key: AddNote.
+    private static string KeyFor(string words)
+    {
+        var key = new StringBuilder();
+        bool upper = true;
+        foreach (char letter in words)
+        {
+            if (!char.IsLetterOrDigit(letter))
+            {
+                upper = true;
+                continue;
+            }
+
+            if (key.Length == 0 && char.IsDigit(letter))
+            {
+                key.Append('_');
+            }
+
+            key.Append(upper ? char.ToUpperInvariant(letter) : letter);
+            upper = false;
+            if (key.Length >= 32)
+            {
+                break;
+            }
+        }
+
+        return key.ToString();
+    }
+
+    // GPUCS023: $"{Strings.New} {Strings.Messages}", one sentence from two keys.
+    private static void SentenceOfTwoKeys(OperationAnalysisContext context)
+    {
+        var interpolated = (IInterpolatedStringOperation)context.Operation;
+        string? first = null;
+        foreach (IInterpolatedStringContentOperation part in interpolated.Parts)
+        {
+            // A hole is an interpolation, or, where a handler takes the string, its AppendFormatted call.
+            IOperation? value = part switch
+            {
+                IInterpolationOperation hole => hole.Expression,
+                IInterpolatedStringAppendOperation { AppendCall: IInvocationOperation { Arguments.Length: > 0 } call }
+                    => call.Arguments[0].Value,
+                _ => null,
+            };
+            if (value == null || KeyOf(value) is not string key)
+            {
+                continue;
+            }
+
+            if (first == null)
+            {
+                first = key;
+                continue;
+            }
+
+            context.ReportDiagnostic(Diagnostic.Create(SentenceOfKeys, interpolated.Syntax.GetLocation(), first, key));
+            return;
+        }
+    }
+
+    // Strings.Save or Strings.RemoveNote(name): a member of a class the Strings generator wrote (one holding a
+    // StringBook).
+    private static string? KeyOf(IOperation value)
+    {
+        while (value is IConversionOperation conversion)
+        {
+            value = conversion.Operand;
+        }
+
+        ISymbol? member = value switch
+        {
+            IPropertyReferenceOperation property => property.Property,
+            IInvocationOperation call => call.TargetMethod,
+            _ => null,
+        };
+        INamedTypeSymbol? type = member?.ContainingType;
+        if (type == null || !member!.IsStatic)
+        {
+            return null;
+        }
+
+        bool generated = type.GetMembers("_book").OfType<IFieldSymbol>()
+            .Any(field => field.Type.Name == "StringBook");
+        return generated ? $"{type.Name}.{member.Name}" : null;
     }
 
     // The argument of a ui call that a value is, itself or one branch of a ? : or a ??. Null if it's none.

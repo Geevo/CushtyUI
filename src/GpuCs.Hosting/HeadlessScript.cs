@@ -86,7 +86,9 @@ public static partial class HeadlessScript
           theme light | dark            change the system's light or dark setting (an error if the app keeps a
                                         theme of its own, which it would not follow)
           lang [tag]                    show the app in a language (fr, pt-BR), as a page setting Language does:
-                                        every window renders again; alone, the language and those it ships
+                                        every window renders again; alone, the language and those it ships;
+                                        pseudo (words longer, accented, bracketed) and pseudo-rtl (and right to
+                                        left) in a debug build, where check untranslated finds words from no key
           textscale <n>                 change the system's text size, as a multiple (1.25 makes 14 px 17.5)
           scale <n>                     move the window to a screen of another scale (physical px per logical px,
                                         1.5 or 2 as laptops have): it renders again there at the same logical size,
@@ -100,13 +102,15 @@ public static partial class HeadlessScript
                                         render every frame of the next seconds into one sheet, left to right then
                                         down, cut to the element and 24 px (or N) around it; after click or key
                                         ... nosettle it shows a transition as it runs
-          sweep [WxH...] [light|dark...] [shots=<dir>] [code... -code...]
+          sweep [WxH...] [light|dark...] [lang...] [shots=<dir>] [code... -code...]
                                         check at each size and theme (by default the smallest the window
                                         allows, each side of each width the layout changes at, the window's
                                         or a container's, and its own size, light and dark), a shot of each in <dir>,
                                         then go back; then each size at the scales 1, 1.5 and 2 (but its own), in
                                         the first theme; fails as check does, each problem with its size, theme and
-                                        scale (light@2x); an app with a theme of its own is checked in it alone
+                                        scale (light@2x); an app with a theme of its own is checked in it alone;
+                                        then each size in pseudo and pseudo-rtl (a debug build), or in the
+                                        languages named (sweep fr ar pseudo-rtl)
           diff <a.png> [b.png] [out=<diff.png>] [tolerance=N]
                                         where two images differ (one: against the window now), as a box in
                                         logical px, with the difference in red in out=
@@ -560,6 +564,27 @@ public static partial class HeadlessScript
     private static List<string> Report(HeadlessHost host, HashSet<string> only, HashSet<string> skip) =>
         Problems(host, only, skip).ConvertAll(problem => problem.Line + Alike(problem.Alike));
 
+    // The words from no key, each line once with how many alike (a loop's rows).
+    private static List<string> Untranslated(HeadlessHost host)
+    {
+        var counts = new Dictionary<string, (string Line, int Count)>();
+        var order = new List<string>();
+        foreach (ElementProblem problem in ElementChecks.Untranslated(host.Elements))
+        {
+            string key = problem.SourceFile != null ? problem.Where : problem.ToString();
+            if (counts.TryGetValue(key, out (string Line, int Count) seen))
+            {
+                counts[key] = (seen.Line, seen.Count + 1);
+                continue;
+            }
+
+            counts[key] = (problem.ToString(), 1);
+            order.Add(key);
+        }
+
+        return order.ConvertAll(key => counts[key].Line + Alike(counts[key].Count));
+    }
+
     // " (8 alike)" after a problem a loop's rows repeat.
     private static string Alike(int alike) => alike > 1 ? $" ({alike} alike)" : "";
 
@@ -663,7 +688,8 @@ public static partial class HeadlessScript
         List<SystemTheme> Themes,
         HashSet<string> Only,
         HashSet<string> Skip,
-        string? Shots);
+        string? Shots,
+        List<string> Languages);
 
     // check at each size and theme, a shot of each when asked, then back to where it was.
     private static void Sweep(HeadlessHost root, List<string> words, TextWriter output)
@@ -674,6 +700,7 @@ public static partial class HeadlessScript
         float nowHeight = host.Ui.Height;
         float nowScale = host.Ui.Scale;
         SystemTheme nowTheme = host.Ui.SystemTheme;
+        string nowLanguage = AppLanguage.Current;
         List<(float W, float H)> sizes = request.Sizes;
         if (sizes.Count == 0)
         {
@@ -700,6 +727,21 @@ public static partial class HeadlessScript
         if (request.Shots != null)
         {
             Directory.CreateDirectory(request.Shots);
+        }
+
+        // Each size again in the pseudo languages, when the build has them: words a third longer find what is cut
+        // off in German or Finnish, and pseudo-rtl what doesn't turn round for Arabic or Hebrew.
+        // A page that shows no words from keys looks the same in them: it's rendered once, a pixel wider, to see.
+        List<string> languages = request.Languages;
+        if (languages.Count == 0 && AppLanguage.HasPseudo)
+        {
+            int keysRead = StringBook.KeysRead;
+            host.Resize(nowWidth + 1, nowHeight);
+            root.Settle();
+            if (StringBook.KeysRead != keysRead)
+            {
+                languages.AddRange([AppLanguage.Pseudo, AppLanguage.PseudoRightToLeft]);
+            }
         }
 
         // A problem found at several sizes and themes is one problem: printed once with where it was found, as
@@ -731,9 +773,28 @@ public static partial class HeadlessScript
                     SweepOne(root, host, request, (width, height), themes[0], follows, found, order, output);
                 }
             }
+
+            if (host.Ui.Scale != nowScale)
+            {
+                host.SetScale(nowScale);
+            }
+
+            // A language pass says what the language broke: a problem the passes before found too keeps their places.
+            HashSet<string> foundBefore = [.. found.Keys];
+            foreach (string language in languages)
+            {
+                AppLanguage.Set(language);
+                foreach ((float width, float height) in sizes)
+                {
+                    SweepOne(
+                        root, host, request, (width, height), themes[0], follows, found, order, output,
+                        foundBefore);
+                }
+            }
         }
         finally
         {
+            AppLanguage.Set(nowLanguage);
             if (host.Ui.Scale != nowScale)
             {
                 host.SetScale(nowScale);
@@ -758,13 +819,17 @@ public static partial class HeadlessScript
     // sweep's words: sizes as 800x600, light or dark, shots=folder, -name to leave out, a name to check alone.
     private static SweepRequest ReadSweep(List<string> words)
     {
-        var request = new SweepRequest([], [], [], [], null);
+        var request = new SweepRequest([], [], [], [], null, []);
         foreach (string word in words.GetRange(1, words.Count - 1))
         {
             int x = word.IndexOf('x');
             if (word.StartsWith("shots=", StringComparison.Ordinal))
             {
                 request = request with { Shots = Path.GetFullPath(word[6..]) };
+            }
+            else if (IsLanguage(word))
+            {
+                request.Languages.Add(word);
             }
             else if (word is "light" or "dark")
             {
@@ -786,6 +851,11 @@ public static partial class HeadlessScript
 
         return request;
     }
+
+    // A word of sweep's that names a language: one the app ships, or a pseudo language.
+    private static bool IsLanguage(string word) =>
+        AppLanguage.IsPseudo(word)
+        || AppLanguage.Shipped.Any(language => string.Equals(language.Tag, word, StringComparison.OrdinalIgnoreCase));
 
     // The sizes a sweep takes when given none: the smallest the window allows, each side of each breakpoint, the
     // window's own and the container's found by resizing, and the size it starts at.
@@ -841,8 +911,10 @@ public static partial class HeadlessScript
         bool follows,
         Dictionary<string, (List<string> Where, int Alike, string Line)> found,
         List<string> order,
-        TextWriter output)
+        TextWriter output,
+        HashSet<string>? foundBefore = null)
     {
+        bool languagePass = foundBefore != null;
         (float width, float height) = size;
         host.Resize(width, height);
         root.SetSystemTheme(theme);
@@ -850,12 +922,18 @@ public static partial class HeadlessScript
         string themeName = theme == SystemTheme.Dark ? "dark" : "light";
         float scale = host.Ui.Scale;
         string scaled = scale == 1 ? "" : string.Create(CultureInfo.InvariantCulture, $"@{scale:0.##}x");
+        string language = languagePass ? " " + AppLanguage.Current : "";
         string label = follows
-            ? $"{width:0}x{height:0} {themeName}{scaled}"
-            : $"{width:0}x{height:0} own theme{scaled}";
+            ? $"{width:0}x{height:0} {themeName}{scaled}{language}"
+            : $"{width:0}x{height:0} own theme{scaled}{language}";
         List<(string Key, string Line, int Alike)> lines = Problems(host, request.Only, request.Skip);
         foreach ((string key, string line, int alike) in lines)
         {
+            if (foundBefore != null && foundBefore.Contains(key))
+            {
+                continue;
+            }
+
             if (!found.TryGetValue(key, out (List<string> Where, int Alike, string Line) entry))
             {
                 entry = ([], 0, line);
@@ -869,7 +947,8 @@ public static partial class HeadlessScript
         string shot = "";
         if (request.Shots != null)
         {
-            string path = Path.Combine(request.Shots, $"{width:0}x{height:0}-{themeName}{scaled}.png");
+            string path = Path.Combine(
+                request.Shots, $"{width:0}x{height:0}-{themeName}{scaled}{language.Replace(' ', '-')}.png");
             Png.Save(host.Capture(), path);
             shot = $", {path}";
         }

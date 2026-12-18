@@ -1194,12 +1194,25 @@ A key with no holes is a `string`, `Strings.AddNote`; one with holes a method re
 `Strings.RemoveNote(text)`. A phrase goes wherever a text does, `Text`, `Span`, `Button`, `MenuItem`, `Tab`, a
 `.Label(...)` and every call that takes one text, and into a sentence of the page's, `Text($"{Strings.Due(date)} ·
 {project}")`; `Format(phrase)` gives the span for the rest and `phrase.ToString()` a string to keep (a toast).
-It is written into the render's text as `Text($"...")` is: 0 B a frame. A hole is a string, a number or a
-`DateTime`, `DateTimeOffset`, `DateOnly`, `TimeOnly` or `TimeSpan`, with a format after a colon; a key takes up to
-four. `{{` and `}}` are braces. A key whose forms follow on indented lines is a plural, its form picked by its
-first whole-number hole (or the one named after the `=`, `Pages(int count, int of) = plural of`) by CLDR's rules for
-the language: `zero one two few many other`, `other` always needed. Whole numbers so far; numbers and dates are
-formatted as English is in every language until the languages' own data comes.
+It is written into the render's text as `Text($"...")` is: 0 B a frame. A hole is a string, a number, an enum of the
+app's (written as its member's name), or a `DateTime`, `DateTimeOffset`, `DateOnly`, `TimeOnly` or `TimeSpan`, with
+a format after a colon; a key takes up to four. `{{` and `}}` are braces. A key whose forms follow on indented lines
+is a plural, its form picked by its first number hole (or the one named after the `=`, `Pages(int count, int of) =
+plural of`) by CLDR's rules for the language: `zero one two few many other`, `other` always needed. A fraction
+counts too, `Hours(double count)`: 1.5 is `other` in English and `one` in French, by the digits the value has after
+its point (1.0 as a `double` is 1; a `decimal` 1.50 is 1.5).
+
+Numbers and dates are written as the language writes them: `{amount:N2}` is `1 234,50` in French and `1.234,50` in
+German, `{date:dddd d MMMM}` `dimanche 8 mars`, and a date field's calendar names its days and starts its week as
+the language does. The data is CLDR's, written by the generator into the app for each language it ships, and for
+no other; English is .NET's invariant culture. gpu-cs has it for French, German, Spanish, Arabic (Latin digits) and
+Hebrew; another language is written as English is. A hole with no culture in a render's text
+(`Text($"{total:N2}")`, `Format(...)`, a label) follows the language shown too, read as `AppLanguage.Culture`; the
+process's own culture doesn't change, so what the app writes to a log or a file stays as it was.
+
+gpu-cs's own words, a dialog's OK and Cancel, a date field's month buttons, a chip's remove button, are English, and
+in each language the app ships that gpu-cs has them in (French so far): an app shipping `fr.txt` shows `Annuler`,
+one that doesn't carries none of it. A line `GpuCs.Cancel = Laisser` in the app's file changes one, in any language.
 
 ```csharp
 using (Content(Strings.Notes).Pad(24).Gap(12))
@@ -1225,11 +1238,26 @@ renders again. `Strings.Languages` lists what ships, each named in itself (`Fran
 (`samples/Gallery/Pages/SettingsPage.cs` has one). At start the language is the system's preferred one (Windows'
 first UI language, `LANGUAGE`, `LC_ALL`, `LC_MESSAGES` or `LANG` elsewhere), or `DesktopOptions.Language`; a
 headless script shows the source language until `lang fr`, and `lang` alone says which it is and what ships.
+`GPUCS_LANG=fr` in the environment starts any build in that language. A web app starts in the browser's first
+language (`navigator.languages`), and the page's `lang` and `dir` follow what it shows.
+
+A debug build has two pseudo languages more, made from the source file: `lang pseudo` shows every key's words a
+third longer, accented and bracketed, `⟦Àdd ñöţé···⟧`, so text cut off in a longer language shows at once and text
+with no brackets came from no key; `lang pseudo-rtl` the same, right to left. `check untranslated`, in either, lists
+the words shown and the names a screen reader says that came from no key, each at its line; the person's own words
+(a note's body, a name) are marked `.Untranslated()`, which changes nothing on screen. On a page showing words from
+keys, `sweep` checks each size in both after the usual passes, and says what they found that the others didn't
+(`[800x600 light pseudo]`); `sweep fr ar` checks in the languages named. A release build has neither
+(`-p:GpuCsPseudoLanguages=true` adds them).
 
 The build checks the files at their lines: GPUCS017 a translated key the source lacks (with the nearest key),
 GPUCS018 a line it can't use (a hole the key doesn't take, a type it can't hold, a translation redeclaring holes, a
 plural with no `other`), GPUCS019 the keys a translation lacks, shown in the source language until translated, and
-GPUCS020 a plural form the language uses that a key lacks, or a language gpu-cs has no plural rule for yet. The
+GPUCS020 a plural form the language uses that a key lacks, or a language gpu-cs has no plural rule for yet, and
+GPUCS021 a format that doesn't suit its hole (`{name:N0}` on a string, `{count:dddd}` on a number). In the pages of
+an app with a `Strings` folder, GPUCS022 (info) points at words passed as they are written, `Text("Save")`,
+`label: "Close"`, with the key to add, and GPUCS023 (info) at a sentence made of two keys, `$"{Strings.New}
+{Strings.Messages}"`, which another language may need in another order. The
 rules it has: English, German, Dutch, the Nordic languages, Finnish, Estonian, Greek, Hungarian, Turkish,
 Bulgarian, Spanish, Italian, Portuguese, French, Polish, Russian, Ukrainian, Czech, Slovak, Arabic, Hebrew,
 Japanese, Chinese, Korean, Vietnamese, Thai, Indonesian and Malay.
@@ -1388,6 +1416,8 @@ dialog /tmp/a.png /tmp/b.png        # answer the pending file dialog (dialog can
 size 900 640                        # lay the window out at another size
 theme light                         # as if the system switched to light
 lang fr                             # the app's Strings in French, every window rendered again (lang alone: which, and what ships)
+lang pseudo                         # a debug build's words longer, accented, bracketed; pseudo-rtl right to left too
+check untranslated                  # in a pseudo language: words shown that came from no key, at their lines
 tree "Settings" depth=2             # elements with bounds, flags and the app's line: Button "Save" [..]  #3 · Toolbar · Pages/Edit.cs:212
 find "Save"                         # one element, then "at Pages/Edit.cs:212 in Toolbar"
 actions "Invoice" listitem          # what it does: "click, Space or Enter → InboxPage.Open  Pages/Inbox.cs:320",
@@ -1493,6 +1523,9 @@ compiler and the editor report these at the line:
 | GPUCS018 | error | a line of a `Strings` file it can't use: no `=`, a hole the key doesn't take (`{nmae}`), a hole of a type a phrase can't hold, more than four holes, a translation declaring holes, a plural with no `other` form, a key twice |
 | GPUCS019 | warning | a translation lacking keys the source has, counted and named once a file: they show in the source language until translated |
 | GPUCS020 | warning | a plural key lacking a form its language uses for whole numbers (French `one many other`, Polish `one few many other`), or a language gpu-cs has no plural rule for yet |
+| GPUCS021 | warning | a hole's format that doesn't suit its type: a number's (`{name:N0}`) on a string or an enum, a date's letters (`{count:dddd}`) on a number, a number's (`{day:N0}`) on a date, a format .NET can't read |
+| GPUCS022 | info | in an app with a `Strings` folder, words a person reads passed as written, `Text("Save changes")`, `label: "Close"`: shown in English in every language; the message names the file and the key to add (`Strings.SaveChanges`) |
+| GPUCS023 | info | one sentence made of two keys, `$"{Strings.New} {Strings.Messages}"`: another language may need the words in another order, so make it one key with holes |
 | GPUCS100 | warning (build) | an app built without gpu-cs's own native build (`native/out`), so on the system's SDL; `-p:GpuCsSystemLibraries=true` if that's meant |
 
 `<GpuCsAnalyzers>false</GpuCsAnalyzers>` in the project turns GPUCS001 to 005, 007 and 009 to 015 off (the commands are still made), and `<NoWarn>GPUCS002</NoWarn>` or a

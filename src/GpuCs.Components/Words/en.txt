@@ -1,0 +1,42 @@
+# gpu-cs's own words: what its controls show and name for a screen reader. An app gives them in another language by
+# shipping it (the generator writes gpu-cs's words for each language the app has a Strings file for, from the files
+# beside this one), and words any of them its own way with a GpuCs. line in its own file: GpuCs.Cancel = Dismiss.
+
+# Dialogs
+Ok = OK
+Cancel = Cancel
+
+# Notices and toasts
+Dismiss = Dismiss
+Notifications = Notifications
+
+# Fields
+ShowPassword = Show password
+HidePassword = Hide password
+Calendar = Calendar
+PreviousMonth = Previous month
+NextMonth = Next month
+Days = Days
+Colour = Colour
+SaturationAndBrightness = Saturation and brightness
+Hue = Hue
+Opacity = Opacity
+Hex = Hex
+
+# Lists, chips and tabs
+LoadingMoreRows = Loading more rows
+RemoveItem(string name) = Remove {name}
+CloseTab(string name) = Close {name}
+
+# The command palette
+Commands = Commands
+SearchCommands = Search commands
+TypeACommand = Type a command
+NoCommandsMatch = No commands match
+
+# The window's own buttons
+Minimize = Minimize
+Maximize = Maximize
+Restore = Restore
+WindowMenu = Window menu
+Close = Close
