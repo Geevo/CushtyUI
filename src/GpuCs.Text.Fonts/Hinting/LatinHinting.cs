@@ -602,9 +602,13 @@ internal sealed partial class LatinMetrics
         // The two divisions in the loop are done in 32 bits, which take a third less time than 64: a distance is
         // a difference of shorts, so it times 1024 fits, as does the length score of a ushort units per em
         // divided by a length, a difference of shorts too. A width past an int's range gives a quotient of 0 for
-        // any such distance, as the clamped one does.
+        // any such distance, as the clamped one does. The distance is over 0 and under 2^16, so it times 1024 is
+        // under 2^26, and as the width is the same for every pair, the first division is by its magnitude as an
+        // InvariantDivisor, the quotient negated for a negative width, as C's truncated division gives it.
         ArgumentOutOfRangeException.ThrowIfGreaterThan((uint)unitsPerEm, ushort.MaxValue, nameof(unitsPerEm));
         int maxWidth32 = (int)Math.Clamp(maxWidth, -int.MaxValue, int.MaxValue);
+        var widthDivisor = new InvariantDivisor(maxWidth32 == 0 ? 1 : (uint)Math.Abs(maxWidth32));
+        long widthSign = maxWidth32 >> 31;
         long lengthThreshold = 8L * unitsPerEm / 2048;
         if (lengthThreshold == 0)
         {
@@ -650,7 +654,8 @@ internal sealed partial class LatinMetrics
                 long distanceDemerit;
                 if (maxWidth != 0)
                 {
-                    long delta = (((int)distance << 10) / maxWidth32) - (1 << 10);
+                    long quotient = widthDivisor.Divide((uint)distance << 10);
+                    long delta = ((quotient ^ widthSign) - widthSign) - (1 << 10);
                     if (delta > 10000)
                     {
                         distanceDemerit = 32000;
@@ -807,32 +812,40 @@ internal sealed partial class LatinMetrics
     /// <summary>
     /// The second half of compute_edges: each segment's edge, then each edge's flags, link and serif.
     /// </summary>
+    /// <remarks>
+    /// Each loop's count and first segment are kept in locals: read through the arrays, they would be read again
+    /// after every store to a segment or an edge.
+    /// </remarks>
     private static void SetEdgeProperties(AxisHints axis)
     {
         HintSegment[] segments = axis.Segments;
         HintEdge[] edges = axis.Edges;
-        for (int edge = 0; edge < axis.EdgeCount; edge++)
+        int edgeCount = axis.EdgeCount;
+        for (int edge = 0; edge < edgeCount; edge++)
         {
-            int segment = edges[edge].First;
-            if (segment < 0)
+            int first = edges[edge].First;
+            if (first < 0)
             {
                 continue;
             }
 
+            int segment = first;
             do
             {
-                segments[segment].Edge = edge;
-                segment = segments[segment].EdgeNext;
+                ref HintSegment item = ref segments[segment];
+                item.Edge = edge;
+                segment = item.EdgeNext;
             }
-            while (segment != edges[edge].First);
+            while (segment != first);
         }
 
-        for (int edge = 0; edge < axis.EdgeCount; edge++)
+        for (int edge = 0; edge < edgeCount; edge++)
         {
             ref HintEdge current = ref edges[edge];
             int round = 0;
             int straight = 0;
-            int segment = current.First;
+            int first = current.First;
+            int segment = first;
             do
             {
                 ref HintSegment item = ref segments[segment];
@@ -883,7 +896,7 @@ internal sealed partial class LatinMetrics
 
                 segment = item.EdgeNext;
             }
-            while (segment != current.First);
+            while (segment != first);
 
             current.Flags = HintEdge.Normal;
             if (round > 0 && round >= straight)
@@ -899,16 +912,28 @@ internal sealed partial class LatinMetrics
     }
 
     /// <summary>af_latin_hints_compute_blue_edges: the blue zone width each horizontal edge snaps to, if any.</summary>
+    /// <remarks>
+    /// The edges and blues are spans of their counts, and what doesn't change from one blue to the next (the
+    /// distance to beat at first and whether the edge goes the major direction) is worked out before the blues are
+    /// walked: written through a reference, an edge's fields could, for all the compiler knows, be the counts, so
+    /// they were read again at every step.
+    /// </remarks>
     private void ComputeBlueEdges(GlyphHints hints)
     {
         AxisHints axis = hints.Axis[GlyphHints.Vertical];
-        HintEdge[] edges = axis.Edges;
         LatinAxis latin = Axis[GlyphHints.Vertical];
-        LatinBlue[] blues = latin.Blues;
+        Span<HintEdge> edges = axis.Edges.AsSpan(0, axis.EdgeCount);
+        ReadOnlySpan<LatinBlue> blues = latin.Blues.AsSpan(0, latin.BlueCount);
         long scale = latin.Scale;
-        for (int index = 0; index < axis.EdgeCount; index++)
+        sbyte majorDirection = axis.MajorDir;
+        long initialDistance = FixedMath.MulFix(UnitsPerEm / 40, scale);
+        if (initialDistance > 64 / 2)
         {
-            ref HintEdge edge = ref edges[index];
+            initialDistance = 64 / 2;
+        }
+
+        foreach (ref HintEdge edge in edges)
+        {
             if ((edge.Flags & HintEdge.NoBlue) != 0)
             {
                 continue;
@@ -916,15 +941,13 @@ internal sealed partial class LatinMetrics
 
             int bestBlue = -1;
             bool bestIsNeutral = false;
-            long bestDistance = FixedMath.MulFix(UnitsPerEm / 40, scale);
-            if (bestDistance > 64 / 2)
+            long bestDistance = initialDistance;
+            long position = edge.Fpos;
+            bool isMajor = edge.Dir == majorDirection;
+            bool isRound = (edge.Flags & HintEdge.Round) != 0;
+            for (int blueIndex = 0; blueIndex < blues.Length; blueIndex++)
             {
-                bestDistance = 64 / 2;
-            }
-
-            for (int blueIndex = 0; blueIndex < latin.BlueCount; blueIndex++)
-            {
-                ref LatinBlue blue = ref blues[blueIndex];
+                ref readonly LatinBlue blue = ref blues[blueIndex];
                 if ((blue.Flags & LatinBlue.Active) == 0)
                 {
                     continue;
@@ -932,13 +955,12 @@ internal sealed partial class LatinMetrics
 
                 bool isTop = (blue.Flags & (LatinBlue.Top | LatinBlue.SubTop)) != 0;
                 bool isNeutral = (blue.Flags & LatinBlue.Neutral) != 0;
-                bool isMajor = edge.Dir == axis.MajorDir;
                 if (!((isTop ^ isMajor) || isNeutral))
                 {
                     continue;
                 }
 
-                long distance = FixedMath.MulFix(FixedMath.Abs(edge.Fpos - blue.Reference.Org), scale);
+                long distance = FixedMath.MulFix(FixedMath.Abs(position - blue.Reference.Org), scale);
                 if (distance < bestDistance)
                 {
                     bestDistance = distance;
@@ -946,12 +968,12 @@ internal sealed partial class LatinMetrics
                     bestIsNeutral = isNeutral;
                 }
 
-                if ((edge.Flags & HintEdge.Round) != 0 && distance != 0 && !isNeutral)
+                if (isRound && distance != 0 && !isNeutral)
                 {
-                    bool isUnderReference = edge.Fpos < blue.Reference.Org;
+                    bool isUnderReference = position < blue.Reference.Org;
                     if (isTop ^ isUnderReference)
                     {
-                        distance = FixedMath.MulFix(FixedMath.Abs(edge.Fpos - blue.Overshoot.Org), scale);
+                        distance = FixedMath.MulFix(FixedMath.Abs(position - blue.Overshoot.Org), scale);
                         if (distance < bestDistance)
                         {
                             bestDistance = distance;

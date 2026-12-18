@@ -57,7 +57,7 @@ internal abstract class StyleMetrics(FaceGlobals globals, int style)
     /// <summary>An index into AutoHinterTables.Styles.</summary>
     public int Style { get; } = style;
 
-    public AutoHinterScript Script => AutoHinterTables.Scripts[AutoHinterTables.Styles[Style].Script];
+    public AutoHinterScript Script { get; } = AutoHinterTables.Scripts[AutoHinterTables.Styles[style].Script];
 
     public HintScaler Scaler;
 
@@ -210,6 +210,9 @@ internal sealed class FaceGlobals
     // up in the database twice each time it hints the glyph.
     private Dictionary<uint, uint>? _adjustments;
 
+    // A bit for each glyph in that map, so the glyphs of no such character, nearly all, are told apart without it.
+    private ulong[]? _adjusted;
+
     public FaceGlobals(IHintingFont font)
     {
         Font = font;
@@ -231,7 +234,22 @@ internal sealed class FaceGlobals
     /// </summary>
     public uint AdjustmentOf(uint glyph)
     {
-        _adjustments ??= MapAdjustments();
+        if (_adjustments is null || _adjusted is null)
+        {
+            _adjustments = MapAdjustments();
+            _adjusted = new ulong[(GlyphCount + 63) / 64];
+            foreach (uint adjusted in _adjustments.Keys)
+            {
+                _adjusted[adjusted / 64] |= 1UL << (int)(adjusted % 64);
+            }
+        }
+
+        uint word = glyph / 64;
+        if (word >= (uint)_adjusted.Length || (_adjusted[word] & (1UL << (int)(glyph % 64))) == 0)
+        {
+            return 0;
+        }
+
         return _adjustments.GetValueOrDefault(glyph);
     }
 

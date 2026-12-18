@@ -24,17 +24,20 @@ internal static class FixedMath
     }
 
     /// <summary>FT_MulDiv: value times multiplier over divisor, rounded; 0x7FFFFFFF signed for divisor 0.</summary>
+    /// <remarks>
+    /// FreeType's FT_MOVE_SIGN flips a sign for each negative operand; the result is negative where an odd number
+    /// are, which is where their exclusive or is. Taken so, and the magnitudes by FT_ABS without a branch, nothing
+    /// here is a call or branches on a sign.
+    /// </remarks>
     public static long MulDiv(long value, long multiplier, long divisor)
     {
         unchecked
         {
-            int sign = 1;
-            ulong unsignedA = MoveSign(value, ref sign);
-            ulong unsignedB = MoveSign(multiplier, ref sign);
-            ulong unsignedC = MoveSign(divisor, ref sign);
-            ulong quotient = unsignedC > 0 ? ((unsignedA * unsignedB) + (unsignedC >> 1)) / unsignedC : 0x7FFFFFFFUL;
-            long result = (long)quotient;
-            return sign < 0 ? -result : result;
+            ulong unsignedC = Magnitude(divisor);
+            ulong quotient = unsignedC > 0
+                ? Divide((Magnitude(value) * Magnitude(multiplier)) + (unsignedC >> 1), unsignedC)
+                : 0x7FFFFFFFUL;
+            return WithSign((long)quotient, value ^ multiplier ^ divisor);
         }
     }
 
@@ -43,13 +46,9 @@ internal static class FixedMath
     {
         unchecked
         {
-            int sign = 1;
-            ulong unsignedA = MoveSign(value, ref sign);
-            ulong unsignedB = MoveSign(multiplier, ref sign);
-            ulong unsignedC = MoveSign(divisor, ref sign);
-            ulong quotient = unsignedC > 0 ? unsignedA * unsignedB / unsignedC : 0x7FFFFFFFUL;
-            long result = (long)quotient;
-            return sign < 0 ? -result : result;
+            ulong unsignedC = Magnitude(divisor);
+            ulong quotient = unsignedC > 0 ? Divide(Magnitude(value) * Magnitude(multiplier), unsignedC) : 0x7FFFFFFFUL;
+            return WithSign((long)quotient, value ^ multiplier ^ divisor);
         }
     }
 
@@ -58,27 +57,30 @@ internal static class FixedMath
     {
         unchecked
         {
-            int sign = 1;
-            ulong unsignedA = MoveSign(value, ref sign);
-            ulong unsignedB = MoveSign(divisor, ref sign);
-            ulong quotient = unsignedB > 0 ? ((unsignedA << 16) + (unsignedB >> 1)) / unsignedB : 0x7FFFFFFFUL;
-            long result = (long)quotient;
-            return sign < 0 ? -result : result;
+            ulong unsignedB = Magnitude(divisor);
+            ulong quotient = unsignedB > 0
+                ? Divide((Magnitude(value) << 16) + (unsignedB >> 1), unsignedB)
+                : 0x7FFFFFFFUL;
+            return WithSign((long)quotient, value ^ divisor);
         }
     }
 
-    private static ulong MoveSign(long value, ref int sign)
-    {
-        unchecked
-        {
-            if (value < 0)
-            {
-                sign = -sign;
-                return 0UL - (ulong)value;
-            }
+    /// <summary>
+    /// The quotient of two unsigned 64-bit values, by a 32-bit division where both fit in 32 bits, as the hinter's
+    /// nearly always do: on many Intel processors a 64-bit division takes twice as long or more, and Clang compiles
+    /// FreeType's divisions so.
+    /// </summary>
+    private static ulong Divide(ulong dividend, ulong divisor) =>
+        ((dividend | divisor) >> 32) == 0 ? (uint)dividend / (uint)divisor : dividend / divisor;
 
-            return (ulong)value;
-        }
+    /// <summary>A value made positive as an unsigned one, the least long as 2^63, as FT_MOVE_SIGN does.</summary>
+    private static ulong Magnitude(long value) => unchecked((ulong)Abs(value));
+
+    /// <summary><paramref name="magnitude"/>, negated where <paramref name="sign"/> is negative.</summary>
+    private static long WithSign(long magnitude, long sign)
+    {
+        long mask = sign >> 63;
+        return unchecked((magnitude ^ mask) - mask);
     }
 
     /// <summary>FT_MSB: the index of the highest set bit of a 32-bit value, which must not be 0.</summary>
@@ -116,4 +118,30 @@ internal static class FixedMath
         long delta = unchecked((inX * outY) - (inY * outX));
         return (delta > 0 ? 1 : 0) - (delta < 0 ? 1 : 0);
     }
+}
+
+/// <summary>
+/// A divisor that stays the same for many divisions of values under 2^26, each done by a multiply and a shift
+/// (Granlund and Montgomery's method): with l the bits of the divisor, rounded up, the multiplier 2^(26 + l) over
+/// the divisor, rounded up, gives the truncated quotient of any such value exactly, and their product fits in 53
+/// bits. A 32-bit division takes 26 cycles on many Intel processors; this takes four.
+/// </summary>
+internal readonly struct InvariantDivisor
+{
+    /// <summary>How many bits a dividend may have.</summary>
+    public const int DividendBits = 26;
+
+    private readonly ulong _multiplier;
+    private readonly int _shift;
+
+    public InvariantDivisor(uint divisor)
+    {
+        ArgumentOutOfRangeException.ThrowIfZero(divisor);
+        int bits = 32 - BitOperations.LeadingZeroCount(divisor - 1);
+        _shift = DividendBits + bits;
+        _multiplier = ((1UL << _shift) + divisor - 1) / divisor;
+    }
+
+    /// <summary><paramref name="dividend"/>, which must be under 2^26, over the divisor, truncated.</summary>
+    public uint Divide(uint dividend) => (uint)((dividend * _multiplier) >> _shift);
 }

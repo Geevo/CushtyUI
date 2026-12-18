@@ -127,7 +127,8 @@ internal sealed partial class CjkMetrics
         // seg2->dir == 0); the second ones are visited in the same order, those going any other way left out.
         ReadOnlySpan<int> opposites = axis.SegmentsGoing(unchecked((sbyte)-majorDirection));
 
-        // The first's position and extent are locals, as writing the second's link can't change them.
+        // The first's position, extent and best link so far are locals, as writing the second's link can't change
+        // them (the second is never the first); its link is written back once all the seconds are seen.
         for (int first = 0; first < used.Length; first++)
         {
             ref HintSegment segment1 = ref used[first];
@@ -139,6 +140,9 @@ internal sealed partial class CjkMetrics
             long position1 = segment1.Pos;
             long minCoord1 = segment1.MinCoord;
             long maxCoord1 = segment1.MaxCoord;
+            long score1 = segment1.Score;
+            long length1 = segment1.Len;
+            int link1 = segment1.Link;
             foreach (int second in opposites)
             {
                 ref HintSegment segment2 = ref used[second];
@@ -161,20 +165,24 @@ internal sealed partial class CjkMetrics
                     continue;
                 }
 
-                if (IsBetterLink(distance, length, segment1))
+                if (IsBetterLink(distance, length, score1, length1))
                 {
-                    segment1.Score = distance;
-                    segment1.Len = length;
-                    segment1.Link = second;
+                    score1 = distance;
+                    length1 = length;
+                    link1 = second;
                 }
 
-                if (IsBetterLink(distance, length, segment2))
+                if (IsBetterLink(distance, length, segment2.Score, segment2.Len))
                 {
                     segment2.Score = distance;
                     segment2.Len = length;
                     segment2.Link = first;
                 }
             }
+
+            segment1.Score = score1;
+            segment1.Len = length1;
+            segment1.Link = link1;
         }
 
         FindSerifs(segments, count, distanceThreshold);
@@ -195,17 +203,22 @@ internal sealed partial class CjkMetrics
     }
 
     /// <summary>Whether a stem this far across and this long beats the one the segment has.</summary>
-    private static bool IsBetterLink(long distance, long length, in HintSegment segment) =>
-        distance * 8 < segment.Score * 9 && (distance * 8 < segment.Score * 7 || segment.Len < length);
+    private static bool IsBetterLink(long distance, long length, long score, long linkLength) =>
+        distance * 8 < score * 9 && (distance * 8 < score * 7 || linkLength < length);
 
     /// <summary>
     /// The serif part of af_cjk_hints_link_segments: where a stem (seg1 to link1) lies within a wider one (seg2 to
     /// link2), the wider one's ends become serifs of the stem if the stem is long enough, or else the stem is
     /// unlinked.
     /// </summary>
-    private static void FindSerifs(HintSegment[] segments, int count, long distanceThreshold)
+    /// <remarks>
+    /// The segments are a span of the count, and the first segment's position, score and length and its link's
+    /// position are locals while the second ones are walked: they change only where the walk ends, unlinking it.
+    /// </remarks>
+    private static void FindSerifs(HintSegment[] segmentArray, int count, long distanceThreshold)
     {
-        for (int first = 0; first < count; first++)
+        Span<HintSegment> segments = segmentArray.AsSpan(0, count);
+        for (int first = 0; first < segments.Length; first++)
         {
             int link1 = segments[first].Link;
             if (link1 < 0 || segments[link1].Link != first || segments[link1].Pos <= segments[first].Pos)
@@ -213,50 +226,54 @@ internal sealed partial class CjkMetrics
                 continue;
             }
 
-            if (segments[first].Score >= distanceThreshold)
+            long score1 = segments[first].Score;
+            if (score1 >= distanceThreshold)
             {
                 continue;
             }
 
-            for (int second = 0; second < count; second++)
+            int position1 = segments[first].Pos;
+            int linkPosition1 = segments[link1].Pos;
+            long length1 = segments[first].Len;
+            for (int second = 0; second < segments.Length; second++)
             {
-                if (segments[second].Pos > segments[first].Pos || first == second)
+                ref readonly HintSegment segment2 = ref segments[second];
+                if (segment2.Pos > position1 || first == second)
                 {
                     continue;
                 }
 
-                int link2 = segments[second].Link;
-                if (link2 < 0 || segments[link2].Link != second || segments[link2].Pos < segments[link1].Pos)
+                int link2 = segment2.Link;
+                if (link2 < 0 || segments[link2].Link != second || segments[link2].Pos < linkPosition1)
                 {
                     continue;
                 }
 
-                if (segments[first].Pos == segments[second].Pos && segments[link1].Pos == segments[link2].Pos)
+                if (position1 == segment2.Pos && linkPosition1 == segments[link2].Pos)
                 {
                     continue;
                 }
 
-                long score1 = segments[first].Score;
-                long score2 = segments[second].Score;
+                long score2 = segment2.Score;
                 if (score2 <= score1 || score1 * 4 <= score2)
                 {
                     continue;
                 }
 
-                if (segments[first].Len >= segments[second].Len * 3)
+                if (length1 >= segment2.Len * 3)
                 {
-                    for (int segment = 0; segment < count; segment++)
+                    foreach (ref HintSegment segment in segments)
                     {
-                        int link = segments[segment].Link;
+                        int link = segment.Link;
                         if (link == second)
                         {
-                            segments[segment].Link = -1;
-                            segments[segment].Serif = link1;
+                            segment.Link = -1;
+                            segment.Serif = link1;
                         }
                         else if (link == link2)
                         {
-                            segments[segment].Link = -1;
-                            segments[segment].Serif = first;
+                            segment.Link = -1;
+                            segment.Serif = first;
                         }
                     }
                 }
@@ -379,27 +396,35 @@ internal sealed partial class CjkMetrics
     /// <summary>
     /// The second half of af_cjk_hints_compute_edges: each segment's edge, then each edge's flags, link and serif.
     /// </summary>
+    /// <remarks>
+    /// Each loop's count and first segment are kept in locals: read through the arrays, they would be read again
+    /// after every store to a segment or an edge.
+    /// </remarks>
     private static void SetEdgeProperties(AxisHints axis)
     {
         HintSegment[] segments = axis.Segments;
         HintEdge[] edges = axis.Edges;
-        for (int edge = 0; edge < axis.EdgeCount; edge++)
+        int edgeCount = axis.EdgeCount;
+        for (int edge = 0; edge < edgeCount; edge++)
         {
-            int segment = edges[edge].First;
+            int first = edges[edge].First;
+            int segment = first;
             do
             {
-                segments[segment].Edge = edge;
-                segment = segments[segment].EdgeNext;
+                ref HintSegment item = ref segments[segment];
+                item.Edge = edge;
+                segment = item.EdgeNext;
             }
-            while (segment != edges[edge].First);
+            while (segment != first);
         }
 
-        for (int edge = 0; edge < axis.EdgeCount; edge++)
+        for (int edge = 0; edge < edgeCount; edge++)
         {
             ref HintEdge current = ref edges[edge];
             int roundCount = 0;
             int straightCount = 0;
-            int segment = current.First;
+            int first = current.First;
+            int segment = first;
             do
             {
                 ref HintSegment item = ref segments[segment];
@@ -445,7 +470,7 @@ internal sealed partial class CjkMetrics
 
                 segment = item.EdgeNext;
             }
-            while (segment != current.First);
+            while (segment != first);
 
             current.Flags = HintEdge.Normal;
             if (roundCount > 0 && roundCount >= straightCount)

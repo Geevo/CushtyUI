@@ -201,10 +201,11 @@ internal sealed class AxisHints
     /// edges after it moved up one. Its fields are left as the moved edge's.
     /// </summary>
     /// <remarks>
-    /// The place is found first, then the edges after it are moved up one, a 16-byte quarter at a time from the
-    /// end: assigned, each 64-byte edge went through a copy on the stack, as the compiler can't tell that two edges
-    /// of one array don't overlap, and a single copy of them all by Span.CopyTo cost more in its call than it saved.
-    /// An edge is four quarters; were it not, they would be assigned.
+    /// The place is found first, then the edges after it are moved up one from the end, each as four 16-byte
+    /// quarters of a slice of the edge and the one after it, checked once: assigned, each 64-byte edge went through
+    /// a copy on the stack, as the compiler can't tell that two edges of one array don't overlap, and a single copy
+    /// of them all by Span.CopyTo cost more in its call than it saved. An edge is four quarters; were it not, they
+    /// would be assigned.
     /// </remarks>
     public int NewEdge(int fpos, sbyte direction, bool topToBottom)
     {
@@ -246,9 +247,13 @@ internal sealed class AxisHints
         Span<Vector128<byte>> quarters = MemoryMarshal.Cast<HintEdge, Vector128<byte>>(edges);
         if (quarters.Length == 4 * edges.Length)
         {
-            for (int quarter = quarters.Length - 1; quarter >= 4 * (edge + 1); quarter--)
+            for (int moved = EdgeCount; moved > edge; moved--)
             {
-                quarters[quarter] = quarters[quarter - 4];
+                Span<Vector128<byte>> pair = quarters.Slice(4 * (moved - 1), 8);
+                pair[7] = pair[3];
+                pair[6] = pair[2];
+                pair[5] = pair[1];
+                pair[4] = pair[0];
             }
         }
         else
@@ -306,9 +311,14 @@ internal sealed class GlyphHints
     public bool DoVertical => (ScalerFlags & NoVertical) == 0;
 
     /// <summary>af_glyph_hints_rescale.</summary>
+    /// <remarks>The metrics are written only where they change, which leaves out a write barrier a glyph.</remarks>
     public void Rescale(StyleMetrics metrics)
     {
-        Metrics = metrics;
+        if (!ReferenceEquals(Metrics, metrics))
+        {
+            Metrics = metrics;
+        }
+
         ScalerFlags = metrics.Scaler.Flags;
     }
 
