@@ -118,6 +118,28 @@ public class OwnRendererTests
         }
     }
 
+    // OpenGL ES 3.1 reads the quads' data from storage buffers; 3.0, and WebGL 2, from textures
+    // (GPUCS_TEST_GLES_DATA=textures).
+    [Test]
+    [NotInParallel("gles")]
+    public async Task OpenGlEsDrawsTheSameFromBuffersAsFromTextures()
+    {
+        SkipWithout(RendererBackend.Gles);
+        using FontLibrary fonts = Headless.BundledFonts();
+        using HeadlessHost buffers = Open(Scene(), fonts, RendererBackend.Gles);
+        Environment.SetEnvironmentVariable("GPUCS_TEST_GLES_DATA", "textures");
+        try
+        {
+            using HeadlessHost textures = Open(Scene(), fonts, RendererBackend.Gles);
+            await Assert.That(textures.LastBackdropSegments).IsEqualTo(1);
+            await Assert.That(LargestDifference(buffers.Capture(), textures.Capture())).IsEqualTo(0);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("GPUCS_TEST_GLES_DATA", null);
+        }
+    }
+
     [Test]
     [NotInParallel("gles")]
     [Arguments(RendererBackend.D3D11)]

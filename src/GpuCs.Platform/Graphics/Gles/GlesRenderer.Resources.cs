@@ -24,8 +24,9 @@ public sealed unsafe partial class GlesRenderer
     private BlurUniforms _blurUniforms;
     private uint _nearestSampler, _linearSampler;
     private uint _vertexArray;
-    private DataTexture _quadData, _transformData, _glassData, _liquidData;
+    private ShaderData _quadData, _transformData, _glassData, _liquidData;
     private bool _halfFloatTargets;
+    private bool _dataBuffers;
 
     private void CreateDeviceResources()
     {
@@ -39,7 +40,8 @@ public sealed unsafe partial class GlesRenderer
         _halfFloatTargets = extensions.Contains("GL_EXT_color_buffer_float", StringComparison.Ordinal)
             || extensions.Contains("GL_EXT_color_buffer_half_float", StringComparison.Ordinal);
 
-        _quadProgram = MakeProgram("quad");
+        _dataBuffers = HasDataBuffers();
+        _quadProgram = MakeProgram("quad", _dataBuffers);
         _quadUniforms = new QuadUniforms
         {
             Viewport = Uniform(_quadProgram, "globals.viewport"u8),
@@ -54,12 +56,15 @@ public sealed unsafe partial class GlesRenderer
         Gl.Uniform1i(Uniform(_quadProgram, "image_atlas"u8), ImageAtlasUnit);
         Gl.Uniform1i(Uniform(_quadProgram, "backdrop"u8), BackdropUnit);
         Gl.Uniform1i(Uniform(_quadProgram, "layer_tex"u8), LayerUnit);
-        Gl.Uniform1i(Uniform(_quadProgram, "quads"u8), QuadUnit);
-        Gl.Uniform1i(Uniform(_quadProgram, "transforms"u8), TransformUnit);
-        Gl.Uniform1i(Uniform(_quadProgram, "glasses"u8), GlassUnit);
-        Gl.Uniform1i(Uniform(_quadProgram, "liquids"u8), LiquidUnit);
+        if (!_dataBuffers)
+        {
+            Gl.Uniform1i(Uniform(_quadProgram, "quads"u8), QuadUnit);
+            Gl.Uniform1i(Uniform(_quadProgram, "transforms"u8), TransformUnit);
+            Gl.Uniform1i(Uniform(_quadProgram, "glasses"u8), GlassUnit);
+            Gl.Uniform1i(Uniform(_quadProgram, "liquids"u8), LiquidUnit);
+        }
 
-        _blurProgram = MakeProgram("blur");
+        _blurProgram = MakeProgram("blur", dataBuffers: false);
         _blurUniforms = new BlurUniforms
         {
             InverseSource = Uniform(_blurProgram, "pass_data.inv_src"u8),
@@ -90,6 +95,23 @@ public sealed unsafe partial class GlesRenderer
         EnsureData(ref _quadData, 256, 256, QuadPrimitive.SizeInBytes);
         EnsureData(ref _glassData, 4, 4, GlassPrimitive.SizeInBytes);
         EnsureData(ref _liquidData, 8, 8, LiquidShape.SizeInBytes);
+    }
+
+    // The quads' data in shader storage buffers, as the other renderers have it, where OpenGL ES 3.1 lets both stages
+    // read four. From a texture each pixel fetched its quad's texels into registers of its own, where a buffer's read
+    // is one for all a quad's pixels: Intel's compiler ran out of registers for 16 pixels at a time and drew 8, and
+    // typing on a UHD 620 took 14.4 ms of GPU a frame against 10.3, its frames reaching KWin's screen a refresh later.
+    private static bool HasDataBuffers()
+    {
+        if (Environment.GetEnvironmentVariable("GPUCS_TEST_GLES_DATA") == "textures")
+        {
+            return false;
+        }
+
+        int version = (Gl.Integer(Gl.MajorVersion) * 10) + Gl.Integer(Gl.MinorVersion);
+        return version >= 31
+            && Gl.Integer(Gl.MaxVertexShaderStorageBlocks) >= DataBindings
+            && Gl.Integer(Gl.MaxFragmentShaderStorageBlocks) >= DataBindings;
     }
 
     // Mesa's drivers on the CPU, by the names GL_RENDERER gives them.
@@ -179,10 +201,10 @@ public sealed unsafe partial class GlesRenderer
         return text;
     }
 
-    private static uint MakeProgram(string name)
+    private static uint MakeProgram(string name, bool dataBuffers)
     {
-        uint vertex = CompileShader(Gl.VertexShader, name + ".vert");
-        uint fragment = CompileShader(Gl.FragmentShader, name + ".frag");
+        uint vertex = CompileShader(Gl.VertexShader, name + ".vert", dataBuffers);
+        uint fragment = CompileShader(Gl.FragmentShader, name + ".frag", dataBuffers);
         uint program = Gl.CreateProgram();
         Gl.AttachShader(program, vertex);
         Gl.AttachShader(program, fragment);
@@ -201,9 +223,9 @@ public sealed unsafe partial class GlesRenderer
         return program;
     }
 
-    private static uint CompileShader(uint stage, string name)
+    private static uint CompileShader(uint stage, string name, bool dataBuffers)
     {
-        byte[] source = ShaderSource(name);
+        byte[] source = dataBuffers ? WithDataBuffers(ShaderSource(name)) : ShaderSource(name);
         uint shader = Gl.CreateShader(stage);
         fixed (byte* text = source)
         {
@@ -222,6 +244,22 @@ public sealed unsafe partial class GlesRenderer
         }
 
         return shader;
+    }
+
+    // The source for OpenGL ES 3.1, its structured buffers storage buffers: its #version line, then the define.
+    internal static byte[] WithDataBuffers(byte[] source)
+    {
+        ReadOnlySpan<byte> version = "#version 300 es\n"u8;
+        ReadOnlySpan<byte> replacement = "#version 310 es\n#define GPUCS_DATA_BUFFERS 1\n"u8;
+        if (!source.AsSpan().StartsWith(version))
+        {
+            throw new InvalidOperationException("A shader doesn't begin with #version 300 es.");
+        }
+
+        byte[] made = new byte[source.Length - version.Length + replacement.Length];
+        replacement.CopyTo(made);
+        source.AsSpan(version.Length).CopyTo(made.AsSpan(replacement.Length));
+        return made;
     }
 
     private static string Log(
@@ -328,7 +366,7 @@ public sealed unsafe partial class GlesRenderer
 
     // ---- What the shaders read as buffers elsewhere ---
 
-    private void EnsureData(ref DataTexture data, int count, uint least, int bytesPerItem)
+    private void EnsureData(ref ShaderData data, int count, uint least, int bytesPerItem)
     {
         if ((uint)count <= data.Capacity)
         {
@@ -347,6 +385,20 @@ public sealed unsafe partial class GlesRenderer
         }
 
         int texelsPerItem = bytesPerItem / 16;
+        if (_dataBuffers)
+        {
+            data.Release();
+            uint buffer;
+            Gl.GenBuffers(1, &buffer);
+            Gl.BindBuffer(Gl.ShaderStorageBuffer, buffer);
+            Gl.BufferData(Gl.ShaderStorageBuffer, (nint)(capacity * bytesPerItem), null, Gl.DynamicDraw);
+            data.Name = buffer;
+            data.Capacity = capacity;
+            data.TexelsPerItem = texelsPerItem;
+            data.IsBuffer = true;
+            return;
+        }
+
         long texels = capacity * texelsPerItem;
         int rows = (int)((texels + DataWidth - 1) / DataWidth);
         if (rows > MaxTextureSide)
@@ -366,10 +418,21 @@ public sealed unsafe partial class GlesRenderer
     }
 
     // Whole rows in one upload and what is left of the last in another.
-    private static void UploadData<T>(in DataTexture data, ReadOnlySpan<T> items) where T : unmanaged
+    private static void UploadData<T>(in ShaderData data, ReadOnlySpan<T> items) where T : unmanaged
     {
         if (items.IsEmpty)
         {
+            return;
+        }
+
+        if (data.IsBuffer)
+        {
+            Gl.BindBuffer(Gl.ShaderStorageBuffer, data.Name);
+            fixed (T* first = items)
+            {
+                Gl.BufferSubData(Gl.ShaderStorageBuffer, 0, (nint)((long)items.Length * sizeof(T)), first);
+            }
+
             return;
         }
 

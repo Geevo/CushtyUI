@@ -86,6 +86,15 @@ uniform highp sampler2DArray backdrop;
 
 uniform highp sampler2D layer_tex;
 
+#ifdef GPUCS_DATA_BUFFERS
+layout(std430, binding = 0) readonly buffer quads_buffer {
+    Quad quads_items[];
+};
+
+Quad quads_at(uint index) {
+    return quads_items[index];
+}
+#else
 uniform highp sampler2D quads;
 
 Quad quads_at(uint index) {
@@ -101,6 +110,16 @@ Quad quads_at(uint index) {
     item.clip_radii = texelFetch(quads, data_texel(base + 7u), 0);
     return item;
 }
+#endif
+#ifdef GPUCS_DATA_BUFFERS
+layout(std430, binding = 1) readonly buffer transforms_buffer {
+    Transform transforms_items[];
+};
+
+Transform transforms_at(uint index) {
+    return transforms_items[index];
+}
+#else
 uniform highp sampler2D transforms;
 
 Transform transforms_at(uint index) {
@@ -111,6 +130,16 @@ Transform transforms_at(uint index) {
     item.screen_clip = texelFetch(transforms, data_texel(base + 2u), 0);
     return item;
 }
+#endif
+#ifdef GPUCS_DATA_BUFFERS
+layout(std430, binding = 2) readonly buffer glasses_buffer {
+    Glass glasses_items[];
+};
+
+Glass glasses_at(uint index) {
+    return glasses_items[index];
+}
+#else
 uniform highp sampler2D glasses;
 
 Glass glasses_at(uint index) {
@@ -123,6 +152,16 @@ Glass glasses_at(uint index) {
     item.surface = texelFetch(glasses, data_texel(base + 4u), 0);
     return item;
 }
+#endif
+#ifdef GPUCS_DATA_BUFFERS
+layout(std430, binding = 3) readonly buffer liquids_buffer {
+    Liquid liquids_items[];
+};
+
+Liquid liquids_at(uint index) {
+    return liquids_items[index];
+}
+#else
 uniform highp sampler2D liquids;
 
 Liquid liquids_at(uint index) {
@@ -133,6 +172,7 @@ Liquid liquids_at(uint index) {
     item.params = texelFetch(liquids, data_texel(base + 2u), 0);
     return item;
 }
+#endif
 
 float rounded_box_sdf(vec2 p, vec2 half_size, float radius) {
     vec2 d = abs(p) - half_size + vec2(radius, radius);

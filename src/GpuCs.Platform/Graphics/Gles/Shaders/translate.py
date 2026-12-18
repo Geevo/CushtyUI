@@ -161,8 +161,15 @@ def struct_fields(text):
     return structs
 
 
+# Each structured buffer's binding as a shader storage buffer, the same in every stage.
+BINDINGS = {"quads": 0, "transforms": 1, "glasses": 2, "liquids": 3}
+
+
 def buffers(text, structs):
-    """StructuredBuffer<T> name as a texture, with a function that reads element i."""
+    """
+    StructuredBuffer<T> name as a shader storage buffer where OpenGL ES 3.1 has them (GPUCS_DATA_BUFFERS, defined by
+    the renderer), else as a texture, each with a function that reads element i.
+    """
     found = []
 
     def declare(m):
@@ -172,8 +179,14 @@ def buffers(text, structs):
         reads = "\n".join(
             f"    item.{field} = texelFetch({name}, data_texel(base + {i}u), 0);"
             for i, (_, field, _) in enumerate(fields))
-        return (f"uniform highp sampler2D {name};\n\n{kind} {name}_at(uint index) {{\n    {kind} item;\n"
-                f"    uint base = index * {len(fields)}u;\n{reads}\n    return item;\n}}")
+        return (f"#ifdef GPUCS_DATA_BUFFERS\n"
+                f"layout(std430, binding = {BINDINGS[name]}) readonly buffer {name}_buffer {{\n"
+                f"    {kind} {name}_items[];\n}};\n\n"
+                f"{kind} {name}_at(uint index) {{\n    return {name}_items[index];\n}}\n"
+                f"#else\n"
+                f"uniform highp sampler2D {name};\n\n{kind} {name}_at(uint index) {{\n    {kind} item;\n"
+                f"    uint base = index * {len(fields)}u;\n{reads}\n    return item;\n}}\n"
+                f"#endif")
 
     text = re.sub(r"StructuredBuffer<(\w+)>\s+(\w+)\s*;", declare, text)
     for name in found:

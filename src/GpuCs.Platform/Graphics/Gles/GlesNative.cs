@@ -27,6 +27,9 @@ internal static unsafe class Gl
     public const uint SyncGpuCommandsComplete = 0x9117, SyncFlushCommands = 1;
     public const uint AlreadySignaled = 0x911A, ConditionSatisfied = 0x911C, WaitFailed = 0x911D;
     public const uint Back = 0x0405;
+    public const uint MajorVersion = 0x821B, MinorVersion = 0x821C;
+    public const uint ShaderStorageBuffer = 0x90D2, DynamicDraw = 0x88E8;
+    public const uint MaxVertexShaderStorageBlocks = 0x90D6, MaxFragmentShaderStorageBlocks = 0x90DA;
 
     public static delegate* unmanaged<uint, byte*> GetString;
     public static delegate* unmanaged<uint, int*, void> GetIntegerv;
@@ -86,6 +89,12 @@ internal static unsafe class Gl
     public static delegate* unmanaged<nint, uint, ulong, uint> ClientWaitSync;
     public static delegate* unmanaged<nint, void> DeleteSync;
     public static delegate* unmanaged<void> Flush;
+    public static delegate* unmanaged<int, uint*, void> GenBuffers;
+    public static delegate* unmanaged<int, uint*, void> DeleteBuffers;
+    public static delegate* unmanaged<uint, uint, void> BindBuffer;
+    public static delegate* unmanaged<uint, uint, uint, void> BindBufferBase;
+    public static delegate* unmanaged<uint, nint, void*, uint, void> BufferData;
+    public static delegate* unmanaged<uint, nint, nint, void*, void> BufferSubData;
 
     private static bool s_loaded;
 
@@ -160,6 +169,12 @@ internal static unsafe class Gl
         ClientWaitSync = (delegate* unmanaged<nint, uint, ulong, uint>)Find(library, "glClientWaitSync");
         DeleteSync = (delegate* unmanaged<nint, void>)Find(library, "glDeleteSync");
         Flush = (delegate* unmanaged<void>)Find(library, "glFlush");
+        GenBuffers = (delegate* unmanaged<int, uint*, void>)Find(library, "glGenBuffers");
+        DeleteBuffers = (delegate* unmanaged<int, uint*, void>)Find(library, "glDeleteBuffers");
+        BindBuffer = (delegate* unmanaged<uint, uint, void>)Find(library, "glBindBuffer");
+        BindBufferBase = (delegate* unmanaged<uint, uint, uint, void>)Find(library, "glBindBufferBase");
+        BufferData = (delegate* unmanaged<uint, nint, void*, uint, void>)Find(library, "glBufferData");
+        BufferSubData = (delegate* unmanaged<uint, nint, nint, void*, void>)Find(library, "glBufferSubData");
         s_loaded = true;
     }
 

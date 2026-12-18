@@ -24,6 +24,9 @@ public sealed unsafe partial class GlesRenderer : IRenderer
     private const int AtlasUnit = 0, ColorAtlasUnit = 1, ImageAtlasUnit = 2, BackdropUnit = 3, LayerUnit = 4;
     private const int QuadUnit = 5, TransformUnit = 6, GlassUnit = 7, LiquidUnit = 8;
 
+    // The storage buffers' bindings, as translate.py gives them: quads, transforms, glasses, liquids.
+    private const int DataBindings = 4;
+
     private readonly NativeSurface _native;
     private readonly PresentPacing _pacing;
     private readonly FramePlan _plan = new();
@@ -365,11 +368,23 @@ public sealed unsafe partial class GlesRenderer : IRenderer
         BindTexture(ImageAtlasUnit, _imageAtlasTexture!.Name, _nearestSampler);
         BindTexture(BackdropUnit, _backdropTexture!.Name, _linearSampler, Gl.Texture2DArray);
         BindTexture(LayerUnit, LayerSource(pass.Target).Name, _nearestSampler);
-        BindTexture(QuadUnit, _quadData.Name, _nearestSampler);
-        BindTexture(TransformUnit, _transformData.Name, _nearestSampler);
-        BindTexture(GlassUnit, _glassData.Name, _nearestSampler);
-        BindTexture(LiquidUnit, _liquidData.Name, _nearestSampler);
+        BindData(QuadUnit, 0, _quadData);
+        BindData(TransformUnit, 1, _transformData);
+        BindData(GlassUnit, 2, _glassData);
+        BindData(LiquidUnit, 3, _liquidData);
         Gl.DrawArraysInstanced(Gl.TriangleStrip, 0, 4, pass.End - pass.Start);
+    }
+
+    private void BindData(int unit, uint binding, in ShaderData data)
+    {
+        if (data.IsBuffer)
+        {
+            Gl.BindBufferBase(Gl.ShaderStorageBuffer, binding, data.Name);
+        }
+        else
+        {
+            BindTexture(unit, data.Name, _nearestSampler);
+        }
     }
 
     private static void BindTexture(int unit, uint texture, uint sampler, uint kind = Gl.Texture2D)

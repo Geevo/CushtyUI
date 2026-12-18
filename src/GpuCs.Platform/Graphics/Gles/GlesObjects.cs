@@ -34,21 +34,31 @@ internal sealed unsafe class GlesTexture
 }
 
 /// <summary>
-/// What a structured buffer of the other renderers is here: an RGBA32F texture <see cref="GlesRenderer.DataWidth"/>
-/// texels a row, each element's float4 fields one texel each, read in the shaders with texelFetch.
+/// What a structured buffer of the other renderers is here: a shader storage buffer where OpenGL ES 3.1 has them,
+/// else an RGBA32F texture <see cref="GlesRenderer.DataWidth"/> texels a row, each element's float4 fields one texel
+/// each, read in the shaders with texelFetch.
 /// </summary>
-internal struct DataTexture
+internal struct ShaderData
 {
     public uint Name;
     public uint Capacity; // elements
     public int TexelsPerItem;
+    public bool IsBuffer;
 
     public unsafe void Release()
     {
         if (Name != 0)
         {
             uint name = Name;
-            Gl.DeleteTextures(1, &name);
+            if (IsBuffer)
+            {
+                Gl.DeleteBuffers(1, &name);
+            }
+            else
+            {
+                Gl.DeleteTextures(1, &name);
+            }
+
             Name = 0;
         }
 

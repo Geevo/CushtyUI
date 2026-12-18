@@ -9,7 +9,7 @@ namespace GpuCs.Tests;
 // The OpenGL ES renderer's shaders are made from the HLSL the others compile (Gles/Shaders/translate.py), and the
 // browser's WebGL 2 copy with them: each names the HLSL it was made from, so a change there fails here until the
 // script is run again. What the shaders read from a buffer's texture is a struct's fields a texel each, so each
-// struct has as many as the C# one has float4s.
+// struct has as many as the C# one has float4s; under OpenGL ES 3.1 they read storage buffers instead.
 public partial class GlesShaderTests
 {
     private static readonly string[] Programs = ["quad", "blur"];
@@ -93,5 +93,29 @@ public partial class GlesShaderTests
         int reads = Regex.Count(fragment, $@"texelFetch\({buffer}, data_texel\(base \+ \d+u\)");
         await Assert.That(reads).IsEqualTo(bytes / 16);
         await Assert.That(fragment).Contains($"index % {GlesRenderer.DataWidth}u");
+    }
+
+    // Under OpenGL ES 3.1 the same buffers are storage buffers, bound where the renderer binds them.
+    [Test]
+    [Arguments("quads", 0)]
+    [Arguments("transforms", 1)]
+    [Arguments("glasses", 2)]
+    [Arguments("liquids", 3)]
+    public async Task EachBufferIsAStorageBufferAtItsBindingUnderOpenGlEs31(string buffer, int binding)
+    {
+        string fragment = Glsl("quad.frag");
+        await Assert.That(fragment).Contains($"layout(std430, binding = {binding}) readonly buffer {buffer}_buffer");
+    }
+
+    [Test]
+    public async Task TheSourceFor31DefinesItsBuffersAfterItsVersion()
+    {
+        byte[] source = GlesRenderer.ShaderSource("quad.vert");
+        string made = Encoding.UTF8.GetString(GlesRenderer.WithDataBuffers(source));
+        string was = Encoding.UTF8.GetString(source);
+        const string Version31 = "#version 310 es\n#define GPUCS_DATA_BUFFERS 1\n";
+        const string Version30 = "#version 300 es\n";
+        await Assert.That(made).StartsWith(Version31);
+        await Assert.That(made[Version31.Length..]).IsEqualTo(was[Version30.Length..]);
     }
 }
