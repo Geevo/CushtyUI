@@ -1509,6 +1509,10 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
             {
                 NoteMissed(kind, id, row);
             }
+            else if (kind is 0 or 1 or 4)
+            {
+                NoteShared(kind, id, row);
+            }
         }
 
         _requests.Clear();
@@ -1528,6 +1532,26 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
         {
             Invalidate();
         }
+    }
+
+    // An id is unique only among an element's siblings: a Focus(1) or ScrollIntoView("name") that more than one
+    // element answers to took the first, which may not be the one meant (a card 1 and a picker's segment 1).
+    private void NoteShared(byte kind, string id, int row)
+    {
+        string lines = kind == 4 ? Tree.SharedIdLines(row) : Tree.SharedIdLines(id);
+        if (lines.Length == 0)
+        {
+            return;
+        }
+
+        string call = kind switch
+        {
+            0 => $"Focus(\"{id}\")",
+            4 => $"Focus({row})",
+            _ => $"ScrollIntoView(\"{id}\")",
+        };
+        RequestMissed($"{call}: more than one element has that id ({lines}), and it took the first; "
+            + "give the one meant an id no other has (a string, \"card-1\")");
     }
 
     private void NoteMissed(byte kind, string id, int row)

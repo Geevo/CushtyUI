@@ -145,9 +145,9 @@ public abstract class AppBase
     }
 
     /// <summary>
-    /// What a request from the app missed: a ScrollIntoView, Focus or ScrollToRow whose key matched nothing, written
-    /// to the debug output and printed by the headless script after the command that caused it, rather than
-    /// silently doing nothing.
+    /// What a request from the app missed: a ScrollIntoView, Focus or ScrollToRow whose key matched nothing, or more
+    /// than one element and took the first, written to the debug output and printed by the headless script after the
+    /// command that caused it, rather than silently doing nothing.
     /// </summary>
     internal readonly List<string> RequestMisses = [];
 

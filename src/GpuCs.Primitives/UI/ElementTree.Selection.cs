@@ -322,7 +322,7 @@ public sealed partial class ElementTree<TMsg>
     /// inside) a <c>Selectable()</c> element: a menu's Select all. False when there is no such text.</summary>
     public bool SelectAllById(string key)
     {
-        int node = _nodes.WithKey(ElementIds.Of(key));
+        int node = WithKey(ElementIds.Of(key));
         if (node < 0 || !_nodes[node].Alive)
         {
             return false;
