@@ -518,8 +518,7 @@ public partial class ShapingTests
             var key = new ShapePlanKey(buffer.Direction, buffer.Script, buffer.Language, port.SubstitutionVariations,
                 port.PositioningVariations);
             ShapePlan plan = port.Plan(key, features);
-            if (plan.WantedShaper != plan.Shaper.Kind || !ShapingBuffer.IsHorizontal(buffer.Direction) ||
-                ArabicShaper.WantsFallback(plan))
+            if (plan.WantedShaper != plan.Shaper.Kind || !ShapingBuffer.IsHorizontal(buffer.Direction))
             {
                 return false;
             }

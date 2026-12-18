@@ -682,6 +682,12 @@ internal sealed class LayoutTable
         return new LayoutTable(ReadOnlyMemory<byte>.Empty, OpenType.Null, 0, tag == OpenType.GposTag);
     }
 
+    /// <summary>A table made in memory, as the Arabic fallback's lookups are.</summary>
+    public static LayoutTable FromData(ReadOnlyMemory<byte> table, bool isPositioning)
+    {
+        return new LayoutTable(table, 0, table.Length, isPositioning);
+    }
+
     /// <summary>The table's bytes, which its positions are offsets into.</summary>
     public ReadOnlySpan<byte> Data => _table.Span;
 

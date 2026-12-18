@@ -5,8 +5,8 @@ namespace GpuCs.Text.Fonts;
 /// <summary>
 /// The shaper of Arabic and Syriac: each letter's joining form picked from its neighbours, the forms' features
 /// applied in the order the spec gives, stretching by 'stch' and the reordering of modifier combining marks
-/// (Follows HarfBuzz 14.1.0's src/hb-ot-shaper-arabic.cc, Old MIT License). HarfBuzz's fallback shaping, for a
-/// font with no joining forms in GSUB, is not ported: such a font is shaped without it.
+/// (Follows HarfBuzz 14.1.0's src/hb-ot-shaper-arabic.cc, Old MIT License). A font with no joining forms in GSUB
+/// is shaped by <see cref="ArabicFallback"/>.
 /// </summary>
 internal sealed class ArabicShaper : ComplexShaper
 {
@@ -86,9 +86,6 @@ internal sealed class ArabicShaper : ComplexShaper
 
     public override ShaperKind Kind => ShaperKind.Arabic;
 
-    /// <summary>Whether HarfBuzz would shape this plan's text by its fallback, which this port leaves out.</summary>
-    public static bool WantsFallback(ShapePlan plan) => plan.ShaperData is ArabicPlan { DoFallback: true };
-
     public override void CollectFeatures(ShapePlan.PlanBuilder builder)
     {
         builder.EnableFeature(StretchTag);
@@ -107,7 +104,7 @@ internal sealed class ArabicShaper : ComplexShaper
         builder.EnableFeature(0x726C6967, FeatureFlags.ManualZwj | FeatureFlags.HasFallback);
         if (builder.Script == ArabicScript)
         {
-            builder.AddGsubPause(null);
+            builder.AddGsubPause(ArabicFallback.Shape);
         }
 
         builder.EnableFeature(0x63616C74, FeatureFlags.ManualZwj);
@@ -121,7 +118,11 @@ internal sealed class ArabicShaper : ComplexShaper
         builder.EnableFeature(0x6D736574, FeatureFlags.ManualZwj);
     }
 
-    public override object? CreateData(ShapePlan plan, ShapingFont font) => CreatePlan(plan);
+    public override object? CreateData(ShapePlan plan, ShapingFont font)
+    {
+        ArabicPlan arabic = CreatePlan(plan);
+        return arabic.DoFallback ? arabic with { Fallback = ArabicFallback.Create(plan, font) } : arabic;
+    }
 
     /// <summary>data_create_arabic: the masks of the joining forms, for this shaper and the USE's.</summary>
     public static ArabicPlan CreatePlan(ShapePlan plan)
@@ -522,6 +523,9 @@ internal sealed class ArabicShaper : ComplexShaper
     }
 
     /// <summary>What the Arabic shaper keeps for a plan, arabic_shape_plan_t.</summary>
-    /// <summary>What the Arabic shaper keeps for a plan, arabic_shape_plan_t.</summary>
-    internal sealed record ArabicPlan(uint[] Masks, bool DoFallback, bool HasStretch);
+    internal sealed record ArabicPlan(uint[] Masks, bool DoFallback, bool HasStretch)
+    {
+        /// <summary>The lookups the fallback applies, made where the plan wants it and the font gives any.</summary>
+        public ArabicFallbackPlan? Fallback { get; init; }
+    }
 }
