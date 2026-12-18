@@ -283,8 +283,9 @@ means the dialog's element (`click "Refund" button`).
   }
   ```
 - A table on a page: `new TableState(new TableColumn("Member", 160, Share: 1), new TableColumn("Role", 100)) {
-  RowHeight = 48, FitRows = true, Selectable = false }`, then `using (Container<Command> list = Table(table, n,
-  ChangedCommand))` with `foreach (int row in list.RowsOnScreen)` in it, and per row
+  RowHeight = 48, FitRows = true, Selectable = false }`, then `using (Container<Command> list = Table(table, n))`
+  (it keeps its own sort and selection; `Table(table, n, ChangedCommand)` to hear them change) with
+  `foreach (int row in list.RowsOnScreen)` in it, and per row
   `using (TableRow(table, row))` with one element per column (a Column for name over email).
   Without FitRows it fills its parent and scrolls, for a long list in a pane. `MovableColumns = true` lets titles
   be dragged to move their columns (`table.ColumnOrder`); a double click on a title's edge fits its column, or

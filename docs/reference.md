@@ -520,7 +520,7 @@ readonly TableState _table = new(new TableColumn("Name", 280), new TableColumn("
 using (Split(_split, SplitMovedCommand))                              // a divider between the two panes
 {
     TreeView(_folders, _rows, _rowCount, TreeChangedCommand);         // _rows: the open folders, flattened
-    using (Container table = Table(_table, _files.Length, TableChangedCommand))
+    using (Container table = Table(_table, _files.Length, TableChangedCommand))  // or none: no sort or selection to hear
     {
         foreach (int r in table.RowsOnScreen)                         // only the rows near the viewport
         {
