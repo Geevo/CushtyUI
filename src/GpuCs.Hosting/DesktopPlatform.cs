@@ -102,7 +102,36 @@ internal static class DesktopPlatform
     }
 
     /// <summary>Opens a window, hidden (<see cref="IPlatformWindow.Show"/>).</summary>
+    /// <exception cref="DisplayUnavailableException">On Linux, no display server answers.</exception>
     public static IPlatformWindow Open(
+        string title, WindowBounds placement, bool resizable, WindowFrame frame, bool maximized)
+    {
+        try
+        {
+            return OpenOn(title, placement, resizable, frame, maximized);
+        }
+        catch (Exception error) when (OperatingSystem.IsLinux() && NoDisplay())
+        {
+            throw new DisplayUnavailableException(NoDisplayMessage, error);
+        }
+    }
+
+    internal const string NoDisplayMessage = "gpu-cs found no display to open its window on: WAYLAND_DISPLAY and "
+        + "DISPLAY are unset, or no server answers them. Run the app inside a desktop session, or with --headless "
+        + "for a script.";
+
+    // Neither server answers: ours are asked where they're in the app, the variables read where they aren't.
+    [System.Runtime.Versioning.SupportedOSPlatform("linux")]
+    private static bool NoDisplay()
+    {
+        bool wayland = WaylandChosen ? WaylandWindow.Available : IsSet("WAYLAND_DISPLAY");
+        bool x11 = X11Chosen ? X11Window.Available : IsSet("DISPLAY");
+        return !wayland && !x11;
+    }
+
+    private static bool IsSet(string variable) => Environment.GetEnvironmentVariable(variable) is { Length: > 0 };
+
+    private static IPlatformWindow OpenOn(
         string title, WindowBounds placement, bool resizable, WindowFrame frame, bool maximized)
     {
         if (UsesWin32)
@@ -283,3 +312,9 @@ internal static class DesktopPlatform
         return $"SDL {version / 1000000}.{version / 1000 % 1000}.{version % 1000} ({window.VideoDriver}, {surface})";
     }
 }
+
+/// <summary>
+/// No display server answers, so the app has nowhere to open its window: the message says how to run it.
+/// </summary>
+public sealed class DisplayUnavailableException(string message, Exception inner)
+    : InvalidOperationException(message, inner);

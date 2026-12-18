@@ -20,7 +20,7 @@ public class DefaultRendererTests
 
     private static async Task<(int ExitCode, string Printed)> RunGallery(
         string renderer, string fails, bool headless, string failsVariable = "GPUCS_TEST_D3D11_FAILS",
-        string? platform = null)
+        string? platform = null, bool noDisplay = false)
     {
         if (GalleryExe() is not { } gallery)
         {
@@ -47,6 +47,12 @@ public class DefaultRendererTests
         if (platform != null)
         {
             start.Environment["GPUCS_PLATFORM"] = platform;
+        }
+
+        if (noDisplay)
+        {
+            start.Environment.Remove("WAYLAND_DISPLAY");
+            start.Environment.Remove("DISPLAY");
         }
 
         using Process app = Process.Start(start)!;
@@ -175,6 +181,21 @@ public class DefaultRendererTests
         await Assert.That(printed)
             .Contains("couldn't start Vulkan to draw its window (GPUCS_TEST_VULKAN_FAILS=device)");
         await Assert.That(printed).Contains("mesa-vulkan-drivers");
+        await Assert.That(printed).DoesNotContain("Unhandled exception");
+    }
+
+    // With no display server to open a window on, the app says how to run it and exits, rather than crash: our own
+    // windows by default, and SDL's when asked for.
+    [Test]
+    [Arguments(null)]
+    [Arguments("sdl")]
+    public async Task WithNoDisplayALinuxAppSaysHowToRunIt(string? platform)
+    {
+        LinuxOnly();
+        (int exitCode, string printed) = await RunGallery(
+            renderer: "", fails: "", headless: false, platform: platform, noDisplay: true);
+        await Assert.That(exitCode).IsEqualTo(1).Because(printed);
+        await Assert.That(printed).Contains("[gpu-cs] " + GpuCs.Hosting.DesktopPlatform.NoDisplayMessage);
         await Assert.That(printed).DoesNotContain("Unhandled exception");
     }
 

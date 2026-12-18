@@ -57,8 +57,8 @@ public static class DesktopHost
         return exit;
     }
 
-    // The exit code of an app no renderer could draw for: 1, as any failure to start.
-    private const int NoRendererExit = 1;
+    // The exit code of an app with no display to open its window on, or no renderer to draw it: 1, as any failure.
+    private const int CannotStartExit = 1;
 
     private static int RunApp(AppBase app, DesktopOptions? options)
     {
@@ -100,10 +100,10 @@ public static class DesktopHost
         {
             main = windows.Create(mainHandle, show: false);
         }
-        catch (RendererUnavailableException error)
+        catch (Exception error) when (error is RendererUnavailableException or DisplayUnavailableException)
         {
             Console.Error.WriteLine("[gpu-cs] " + error.Message);
-            return NoRendererExit;
+            return CannotStartExit;
         }
 
         LaunchTimeline.Mark("window");
