@@ -1110,7 +1110,9 @@ within its minimum and maximum and the screen's work area; what scrolls asks for
 As the computer shuts down or the user signs out, each window's app is asked as the user's close is, with
 `CloseReason.Shutdown` or `LogOff`: it can save, and answering false asks the system to wait (Windows shows the
 app's window in its list of apps keeping the session open; logind waits up to its delay, 5 s by default). The
-app's own `Window.Close()` asks nothing. Headless, `host.RequestClose(CloseReason.Shutdown)` plays it.
+app's own `Window.Close()` asks nothing. On Linux the app holds up a shutdown only when it can act on it, its
+`OnCloseRequested` its own or `DesktopOptions.WatchShutdown` set (an app that saves as it quits), as the watch costs a
+thread and a system bus connection. Headless, `host.RequestClose(CloseReason.Shutdown)` plays it.
 
 ## A title bar of the app's own
 
