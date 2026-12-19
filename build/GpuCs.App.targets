@@ -96,12 +96,13 @@
   <!-- The window system, fixed at build time: GpuCsPlatform=win32 makes the windows gpu-cs's own on user32, wayland
        gpu-cs's own on Wayland, x11 on X11, linux either (Wayland in a Wayland session, else X11), the Linux ones with
        no fallback to SDL, and leaves SDL's windows (and SDL_GPU, which draws only into them) out of a trimmed
-       executable, and SDL3.dll out of a Windows app's folder; sdl the other way round. Unset, a Windows app is win32,
-       with no SDL in it unless it asks with sdl. any keeps them all and GPUCS_PLATFORM picks as the app starts
-       (win32, wayland, x11, linux or sdl), as unset does elsewhere: Linux is linux (SDL only where no server
-       answers), Windows win32, and the rest SDL. -->
+       executable, and SDL3.dll out of a Windows app's folder; cocoa gpu-cs's own on AppKit, with no SDL; sdl the other
+       way round. Unset, a Windows app is win32 and a Mac app cocoa, with no SDL in it unless it asks with sdl. any
+       keeps them all and GPUCS_PLATFORM picks as the app starts (win32, cocoa, wayland, x11, linux or sdl), as unset
+       does elsewhere: Linux is linux (SDL only where no server answers), Windows win32, macOS cocoa. -->
   <PropertyGroup Condition="'$(GpuCsPlatform)' == ''">
     <GpuCsPlatform Condition="$(RuntimeIdentifier.StartsWith('win')) or ('$(RuntimeIdentifier)' == '' and $([MSBuild]::IsOSPlatform('Windows')))">win32</GpuCsPlatform>
+    <GpuCsPlatform Condition="$(RuntimeIdentifier.StartsWith('osx')) or ('$(RuntimeIdentifier)' == '' and $([MSBuild]::IsOSPlatform('OSX')))">cocoa</GpuCsPlatform>
   </PropertyGroup>
   <PropertyGroup>
     <_GpuCsOwnLinux Condition="'$(GpuCsPlatform)' == 'wayland' or '$(GpuCsPlatform)' == 'x11' or '$(GpuCsPlatform)' == 'linux'">true</_GpuCsOwnLinux>
@@ -125,7 +126,15 @@
     <RuntimeHostConfigurationOption Include="GpuCs.Platform.Wayland" Value="true" Trim="true" />
     <RuntimeHostConfigurationOption Include="GpuCs.Platform.X11" Value="true" Trim="true" />
   </ItemGroup>
+  <ItemGroup Condition="'$(GpuCsPlatform)' == 'cocoa'">
+    <RuntimeHostConfigurationOption Include="GpuCs.Platform.Win32" Value="false" Trim="true" />
+    <RuntimeHostConfigurationOption Include="GpuCs.Platform.Wayland" Value="false" Trim="true" />
+    <RuntimeHostConfigurationOption Include="GpuCs.Platform.X11" Value="false" Trim="true" />
+    <RuntimeHostConfigurationOption Include="GpuCs.Platform.Cocoa" Value="true" Trim="true" />
+    <RuntimeHostConfigurationOption Include="GpuCs.Platform.OwnWindowsOnly" Value="true" Trim="true" />
+  </ItemGroup>
   <ItemGroup Condition="'$(GpuCsPlatform)' == 'sdl'">
+    <RuntimeHostConfigurationOption Include="GpuCs.Platform.Cocoa" Value="false" Trim="true" />
     <RuntimeHostConfigurationOption Include="GpuCs.Platform.Win32" Value="false" Trim="true" />
     <RuntimeHostConfigurationOption Include="GpuCs.Platform.Wayland" Value="false" Trim="true" />
     <RuntimeHostConfigurationOption Include="GpuCs.Platform.X11" Value="false" Trim="true" />

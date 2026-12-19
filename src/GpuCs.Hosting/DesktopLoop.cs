@@ -101,6 +101,11 @@ internal sealed class DesktopLoop : IDisposable
         {
             FollowSizeLoop();
         }
+        else if (DesktopPlatform.UsesCocoa)
+        {
+            // AppKit holds the thread while a window's edge is dragged, as Windows does, but resizes it itself.
+            WindowHooks.ModalPump = PumpInSizeLoop;
+        }
 
         _live = DevTools.IsEnabled ? LiveScript.FromCommandLine()?.Bind(_main.App, _main.Render) : null;
         UiContext ui = _main.Ui;
@@ -285,6 +290,10 @@ internal sealed class DesktopLoop : IDisposable
         if (platformEvent.Kind == PlatformEventKind.Activated)
         {
             _preferences.Refresh(); // Windows: no message says its settings changed
+            if (OperatingSystem.IsMacOS())
+            {
+                _preferences.ReadMac(); // nor a Mac's Reduce motion
+            }
         }
     }
 

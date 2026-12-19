@@ -5,7 +5,8 @@ namespace GpuCs.Tests;
 
 // An app draws with its OS's own API, D3D11 on Windows and Vulkan on Linux, and one that can't start gets the
 // fallback instead of no window: SDL_GPU in SDL's windows, Vulkan in gpu-cs's own (the Gallery's on Windows, built
-// with them as an app is, and Linux's by default, so a Linux test of SDL_GPU asks for SDL's windows).
+// with them as an app is, and Linux's by default, so a Linux test of SDL_GPU asks for SDL's windows). A Mac app draws
+// with Metal, which alone draws into its windows.
 // The Gallery runs in a process of its own, as the choice is kept for the life of one. GPUCS_TEST_D3D11_FAILS has
 // D3D11 fail making its device, or once its swapchain is on the window, which SDL_GPU can't draw to until that is let
 // go of; GPUCS_TEST_VULKAN_FAILS=device has Vulkan fail making its device, and GPUCS_TEST_GLES_FAILS=device OpenGL ES
@@ -154,30 +155,30 @@ public class DefaultRendererTests
         await Assert.That(printed).DoesNotContain(GaveWay);
     }
 
+    // A Mac app in gpu-cs's own windows, as one is built, draws with Metal whatever it names: nothing else draws there.
     [Test]
     [Arguments(false), Arguments(true)]
-    public async Task AMacAppDrawsWithMetalUnlessItNamesAnother(bool headless)
+    public async Task AMacAppDrawsWithMetal(bool headless)
     {
         MacOnly();
         (int exitCode, string printed) = await RunGallery(renderer: "", fails: "", headless, MetalFails);
         await Assert.That(exitCode).IsEqualTo(0).Because(printed);
         await Assert.That(printed).Contains("via gpu-cs/metal");
-        await Assert.That(printed).DoesNotContain("Metal can't start");
 
         (exitCode, printed) = await RunGallery(renderer: "sdl", fails: "", headless, MetalFails);
         await Assert.That(exitCode).IsEqualTo(0).Because(printed);
-        await Assert.That(printed).Contains("via SDL_GPU/");
+        await Assert.That(printed).Contains("via gpu-cs/metal");
     }
 
     [Test]
     [Arguments(false), Arguments(true)]
-    public async Task WhereMetalCannotStartOnAMacSdlGpuDraws(bool headless)
+    public async Task WhereMetalCannotStartAMacAppSaysWhy(bool headless)
     {
         MacOnly();
         (int exitCode, string printed) = await RunGallery(renderer: "", fails: "device", headless, MetalFails);
-        await Assert.That(exitCode).IsEqualTo(0).Because(printed);
-        await Assert.That(printed).Contains("Metal can't start");
-        await Assert.That(printed).Contains("via SDL_GPU/");
+        await Assert.That(exitCode).IsNotEqualTo(0).Because(printed);
+        await Assert.That(printed).Contains("GPUCS_TEST_METAL_FAILS=device");
+        await Assert.That(printed).DoesNotContain("SDL_GPU/");
     }
 
     [Test]

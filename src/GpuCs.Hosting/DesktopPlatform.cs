@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using GpuCs.Platform;
 using GpuCs.Platform.AtSpi;
+using GpuCs.Platform.Cocoa;
 using GpuCs.Platform.Portal;
 using GpuCs.Platform.Sdl3;
 using GpuCs.Platform.Wayland;
@@ -11,11 +12,12 @@ namespace GpuCs.Hosting;
 
 /// <summary>
 /// Which window system the desktop's windows are made with: SDL, or gpu-cs's own on user32 (<see cref="Win32Window"/>),
-/// Wayland (<see cref="WaylandWindow"/>) or X11 (<see cref="X11Window"/>). The windows are gpu-cs's own unless asked
-/// otherwise: on Windows user32's, on Linux Wayland's in a Wayland session, else X11's, and SDL's only where neither
-/// server answers (if SDL is in the app). <c>GPUCS_PLATFORM=win32</c>, <c>wayland</c>, <c>x11</c>, <c>linux</c> or
-/// <c>sdl</c> picks at startup in an app built with <c>-p:GpuCsPlatform=any</c>; one built with another has it fixed
-/// and the others left out of the executable, a Windows app win32 unless it names one.
+/// Wayland (<see cref="WaylandWindow"/>), X11 (<see cref="X11Window"/>) or AppKit (<see cref="CocoaWindow"/>). The
+/// windows are gpu-cs's own unless asked otherwise: on Windows user32's, on macOS AppKit's, on Linux Wayland's in a
+/// Wayland session, else X11's, and SDL's only where neither server answers (if SDL is in the app).
+/// <c>GPUCS_PLATFORM=win32</c>, <c>cocoa</c>, <c>wayland</c>, <c>x11</c>, <c>linux</c> or <c>sdl</c> picks at startup
+/// in an app built with <c>-p:GpuCsPlatform=any</c>; one built with another has it fixed and the others left out of
+/// the executable, a Windows app win32 and a Mac app cocoa unless it names one.
 /// </summary>
 internal static class DesktopPlatform
 {
@@ -23,6 +25,7 @@ internal static class DesktopPlatform
     private const string WaylandSwitch = "GpuCs.Platform.Wayland";
     private const string X11Switch = "GpuCs.Platform.X11";
     private const string OwnOnlySwitch = "GpuCs.Platform.OwnWindowsOnly";
+    private const string CocoaSwitch = "GpuCs.Platform.Cocoa";
 
     /// <summary>Whether the windows are gpu-cs's own on user32.</summary>
     [System.Runtime.Versioning.SupportedOSPlatformGuard("windows")]
@@ -57,8 +60,19 @@ internal static class DesktopPlatform
     [System.Runtime.Versioning.SupportedOSPlatformGuard("linux")]
     public static bool UsesX11 => OperatingSystem.IsLinux() && X11Chosen && Linux == LinuxWindows.X11;
 
+    /// <summary>Whether the windows are gpu-cs's own on AppKit.</summary>
+    [System.Runtime.Versioning.SupportedOSPlatformGuard("macos")]
+    public static bool UsesCocoa => OperatingSystem.IsMacOS() && CocoaChosen;
+
+    [FeatureSwitchDefinition(CocoaSwitch)]
+    private static bool CocoaChosen => AppContext.TryGetSwitch(CocoaSwitch, out bool on) ? on : CocoaAsked;
+
+    // Read when asked, on a Mac alone: a field would be set up, and its names kept, in every app.
+    private static bool CocoaAsked => Asked is null or "" or "cocoa" or "macos";
+
     /// <summary>SDL is in the app: it can open SDL's window (not when published with only gpu-cs's own).</summary>
-    public static bool SdlLinked => !OwnOnly && !(OperatingSystem.IsWindows() && Win32Chosen);
+    public static bool SdlLinked =>
+        !OwnOnly && !(OperatingSystem.IsWindows() && Win32Chosen) && !(OperatingSystem.IsMacOS() && CocoaChosen);
 
     // Published with GpuCsPlatform=wayland, x11 or linux: no SDL to fall back to.
     [FeatureSwitchDefinition(OwnOnlySwitch)]
@@ -142,6 +156,11 @@ internal static class DesktopPlatform
             return new Win32Window(title, placement, resizable, frame, maximized, systemPlaces);
         }
 
+        if (UsesCocoa)
+        {
+            return new CocoaWindow(title, placement, resizable, frame, maximized, systemPlaces);
+        }
+
         if (UsesWayland)
         {
             var wayland = new WaylandWindow(title, placement, resizable, frame, maximized);
@@ -175,6 +194,11 @@ internal static class DesktopPlatform
             return X11Window.WaitAny(out platformEvent, timeoutMs);
         }
 
+        if (UsesCocoa)
+        {
+            return CocoaWindow.WaitAny(out platformEvent, timeoutMs);
+        }
+
         return UsesWayland
             ? WaylandWindow.WaitAny(out platformEvent, timeoutMs)
             : Sdl3Window.WaitAny(out platformEvent, timeoutMs);
@@ -193,6 +217,11 @@ internal static class DesktopPlatform
             return X11Window.PollAny(out platformEvent);
         }
 
+        if (UsesCocoa)
+        {
+            return CocoaWindow.PollAny(out platformEvent);
+        }
+
         return UsesWayland ? WaylandWindow.PollAny(out platformEvent) : Sdl3Window.PollAny(out platformEvent);
     }
 
@@ -205,7 +234,7 @@ internal static class DesktopPlatform
         {
             Win32Window.MoveToSizing(id);
         }
-        else if (!UsesWayland && !UsesX11)
+        else if (!UsesWayland && !UsesX11 && !UsesCocoa)
         {
             Sdl3Window.MoveToSizing(id);
         }
@@ -228,6 +257,10 @@ internal static class DesktopPlatform
         {
             X11Window.AppId = appId;
         }
+        else if (UsesCocoa)
+        {
+            CocoaWindow.AppId = appId;
+        }
         else
         {
             Sdl3Window.AppId = appId;
@@ -242,6 +275,11 @@ internal static class DesktopPlatform
             if (UsesWin32)
             {
                 return Win32Window.SystemTheme;
+            }
+
+            if (UsesCocoa)
+            {
+                return CocoaWindow.SystemTheme;
             }
 
             return UsesWayland || UsesX11 ? PortalTheme() : Sdl3Window.SystemTheme;
@@ -265,6 +303,11 @@ internal static class DesktopPlatform
             if (UsesWin32)
             {
                 return Win32Urls.Open;
+            }
+
+            if (UsesCocoa)
+            {
+                return CocoaWindow.OpenUrl;
             }
 
             return UsesWayland || UsesX11 ? OpenWithDesktop : SdlUrls.Open;
@@ -308,6 +351,11 @@ internal static class DesktopPlatform
         if (UsesX11)
         {
             return $"gpu-cs X11 ({surface})";
+        }
+
+        if (UsesCocoa)
+        {
+            return $"gpu-cs Cocoa ({surface})";
         }
 
         // SDL packs its version as major * 1000000 + minor * 1000 + micro.

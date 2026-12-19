@@ -14,6 +14,7 @@ namespace GpuCs.Hosting;
 /// in SDL's windows and Vulkan in gpu-cs's own (SDL_GPU draws only into SDL's). On Linux, in gpu-cs's own windows
 /// and headless, a GPU comes before the CPU whichever API reaches it: Vulkan on a GPU, then OpenGL ES on one, then
 /// Vulkan on the CPU (lavapipe), then OpenGL ES on it (llvmpipe), and the other API where the one picked can't start.
+/// On a Mac, in gpu-cs's own windows and headless, Metal alone draws.
 /// </summary>
 internal static class RendererFactory
 {
@@ -50,7 +51,8 @@ internal static class RendererFactory
         DesktopPlatform.OwnOnLinux(Environment.GetEnvironmentVariable("GPUCS_PLATFORM")) != (false, false);
 
     private static bool OwnWindows =>
-        DesktopPlatform.UsesWin32 || DesktopPlatform.UsesWayland || DesktopPlatform.UsesX11;
+        DesktopPlatform.UsesWin32 || DesktopPlatform.UsesWayland || DesktopPlatform.UsesX11
+        || DesktopPlatform.UsesCocoa;
 
     // The renderer an app gets when it names none: its OS's own API, where it has one gpu-cs draws with.
     private static RendererBackend Default
@@ -122,6 +124,12 @@ internal static class RendererFactory
     private static RendererBackend Choose(RendererBackend requested, out bool isDefault)
     {
         isDefault = false;
+        if (DesktopPlatform.UsesCocoa)
+        {
+            // Metal alone draws into gpu-cs's own windows on a Mac, whatever is asked for.
+            return RendererBackend.Metal;
+        }
+
         if (requested == RendererBackend.Auto)
         {
             switch (Environment.GetEnvironmentVariable("GPUCS_RENDERER"))
@@ -222,6 +230,12 @@ internal static class RendererFactory
     /// </summary>
     internal static string CannotDraw(string reason, bool linux, bool sdlLinked, bool glesTried = false)
     {
+        if (OperatingSystem.IsMacOS())
+        {
+            return $"gpu-cs couldn't start Metal to draw its window ({reason}). This Mac's GPU or macOS may be too "
+                + "old for it.";
+        }
+
         if (!linux)
         {
             return $"gpu-cs couldn't start Direct3D 11 or Vulkan to draw its window ({reason}). Install or update "
