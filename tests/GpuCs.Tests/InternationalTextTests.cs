@@ -640,20 +640,18 @@ public class InternationalTextTests
         layout.Layout(shaper, Word, Style(wrap: true), layout.MaxContentWidth * 0.5f);
         await Assert.That(layout.LineCount).IsGreaterThan(1);
         // The paragraph is shaped whole and then broken (CSS Text: shaping is kept across a soft wrap), so
-        // every glyph keeps the medial/final form it has in the unbroken word.
+        // every glyph keeps the medial/final form it has in the unbroken word. A font may draw a letter as more than
+        // one glyph (a Mac's Arabic does), each of them the word's.
         for (int i = 0; i < layout.GlyphCount; i++)
         {
             LayoutGlyph glyph = layout.Glyphs[i];
-            uint expected = 0;
+            bool inWord = false;
             for (int j = 0; j < count; j++)
             {
-                if (whole[j].Cluster == glyph.Cluster)
-                {
-                    expected = whole[j].Glyph;
-                }
+                inWord |= whole[j].Cluster == glyph.Cluster && whole[j].Glyph == glyph.Glyph;
             }
 
-            await Assert.That(glyph.Glyph).IsEqualTo(expected);
+            await Assert.That(inWord).IsTrue().Because($"glyph {glyph.Glyph} of letter {glyph.Cluster}");
         }
     }
 

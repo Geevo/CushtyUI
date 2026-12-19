@@ -770,7 +770,10 @@ public sealed unsafe partial class CocoaWindow : IPlatformWindow
     /// <summary>A Mac has no window menu; the app's own title bar shows none.</summary>
     public bool ShowWindowMenu(float x, float y) => false;
 
-    public WindowCapabilities Capabilities => WindowCapabilities.All & ~WindowCapabilities.WindowMenu;
+    // No window menu, and no resize handed over from an edge the app draws: AppKit resizes a window from its own
+    // edges, the app's frame or not, and has no call to start one.
+    public WindowCapabilities Capabilities =>
+        WindowCapabilities.All & ~WindowCapabilities.WindowMenu & ~WindowCapabilities.Resize;
 
     // ---- Text, the clipboard and the cursor ------------------------------------------------------------------------
 

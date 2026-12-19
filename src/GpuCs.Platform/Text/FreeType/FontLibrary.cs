@@ -528,7 +528,12 @@ public sealed class FontLibrary : IDisposable
         }
 
         bool emoji = IsEmoji(codepoint);
-        int faceIndex = FaceNamed(path!, postScriptName);
+        int faceIndex = FaceWith(path!, postScriptName, codepoint);
+        if (faceIndex < 0)
+        {
+            return false;
+        }
+
         // Apple Color Emoji is colour bitmaps alone: with colour off it has nothing to draw.
         if (emoji && !HasDrawableColor(path!, faceIndex))
         {
@@ -538,17 +543,19 @@ public sealed class FontLibrary : IDisposable
         return AddCore(path!, faceIndex, fallback: true, emoji) >= 0;
     }
 
-    // Which face of a collection (.ttc) is the one named; the first where none is, or the file is one face.
-    private static int FaceNamed(string path, string? postScriptName)
+    // Which face of a file (a .ttc holds several) has the character: the one named where it does, else the first
+    // that does; -1 where none does or the file can't be read, and the well-known fonts are asked instead.
+    private static int FaceWith(string path, string? postScriptName, uint codepoint)
     {
         const int MostFaces = 64;
-        if (postScriptName is null || MappedFontFile.Open(path) is not { } file)
+        if (MappedFontFile.Open(path) is not { } file)
         {
-            return 0;
+            return -1;
         }
 
         try
         {
+            int first = -1;
             for (int index = 0; index < MostFaces; index++)
             {
                 if (FontFace.Open(file.Memory, index, out _) is not { } face)
@@ -556,13 +563,23 @@ public sealed class FontLibrary : IDisposable
                     break;
                 }
 
+                if (face.GlyphIndex(codepoint) == 0)
+                {
+                    continue;
+                }
+
                 if (face.PostScriptName == postScriptName)
                 {
                     return index;
                 }
+
+                if (first < 0)
+                {
+                    first = index;
+                }
             }
 
-            return 0;
+            return first;
         }
         finally
         {

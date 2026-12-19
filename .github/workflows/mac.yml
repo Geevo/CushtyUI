@@ -136,7 +136,7 @@ jobs:
           input click Gallery 85 343 right; sleep 1
           shot 8-right-click
           input key escape
-          input drag Gallery 997 637 -260 -140; sleep 1.5
+          input drag Gallery 1002 642 -260 -140; sleep 1.5
           shot 9-resized
           wait $app
           status=$?

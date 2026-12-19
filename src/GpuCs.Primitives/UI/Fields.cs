@@ -564,7 +564,7 @@ internal sealed class Fields(Nodes nodes, Sender sender, Marks marks, Scrollers 
         int textVersion = editor.TextVersion;
         bool vertical = false;
         leaves = false;
-        if (OperatingSystem.IsMacOS() && MacKey(index, field, input.Key, input.Modifiers))
+        if (KeyChord.MacStyle && MacKey(index, field, input.Key, input.Modifiers))
         {
             _stickyX = float.NaN;
             return editor.TextVersion != textVersion ? EditResult.TextChanged : EditResult.Handled;
