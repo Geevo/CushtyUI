@@ -37,7 +37,7 @@ public class PackageTests
     // The first app is the one in the package's README, so that what it shows builds. [Command] methods need the
     // generator, and the usings and the native libraries come from the package's build file: an app that runs has had
     // all three.
-    [Test]
+    [Test, NotInParallel("package")] // both pack packaging/ into its obj folder
     public async Task AnAppRunsOnThePackageWithTheComponentsAndWithout()
     {
         string? root = Root();
@@ -67,6 +67,55 @@ public class PackageTests
 
             string bare = await BuildAndClick(folder, "Bare", app, PrimitivesApp);
             await Assert.That(bare).Contains("Clicked 1 times");
+        }
+        finally
+        {
+            await DeleteWhenLetGo(folder);
+        }
+    }
+
+    // `dotnet new gpucs` as an agent starting an app runs it: the app it makes builds with warnings as errors and
+    // passes check and sweep, and the quick start comes with it. The template is installed in a hive of the test's,
+    // not the user's.
+    [Test, NotInParallel("package")]
+    public async Task TheTemplatesAppBuildsAndChecksClean()
+    {
+        string? root = Root();
+        if (root == null || !OperatingSystem.IsWindows() || !File.Exists(Native(root, "win-x64", "SDL3.dll")))
+        {
+            Skip.Test("not run from the repository with its Windows native build");
+        }
+
+        string folder = Path.Combine(Path.GetTempPath(), $"gpucs-template-{Environment.ProcessId}");
+        string packages = Path.Combine(folder, "packages");
+        string hive = Path.Combine(folder, "hive");
+        Directory.CreateDirectory(packages);
+        try
+        {
+            string output = $"-p:PackageOutputPath={packages}";
+            await Run("dotnet", folder, "pack", Path.Combine(root, "packaging"), "-c", "Release", output, "-v:q");
+            await Run("dotnet", folder, "pack", Path.Combine(root, "templates"), "-c", "Release", output, "-v:q");
+            await File.WriteAllTextAsync(Path.Combine(folder, "nuget.config"), $"""
+                <configuration>
+                  <packageSources><clear /><add key="local" value="{packages}" /></packageSources>
+                </configuration>
+                """);
+            string template = Path.Combine(packages, "GpuCs.Templates.0.1.0-dev.nupkg");
+            await Run("dotnet", folder, "new", "install", template, "--debug:custom-hive", hive);
+            await Run("dotnet", folder, "new", "gpucs", "-n", "Shop", "-o", "Shop", "--debug:custom-hive", hive);
+
+            string app = Path.Combine(folder, "Shop");
+            await Assert.That(File.Exists(Path.Combine(app, "gpucs.md"))).IsTrue();
+            string project = Path.Combine(app, "Shop.csproj");
+            // Without PublishAot, whose compiler is a package this restore has no source for.
+            string text = await File.ReadAllTextAsync(project);
+            text = text.Replace("<PublishAot>true</PublishAot>", "", StringComparison.Ordinal);
+            await File.WriteAllTextAsync(project, text);
+            await Run("dotnet", app, "build", "-warnaserror", "-v:q", "-nologo");
+
+            string printed = await Run(Output(folder, "Shop", "Shop.exe"), app, "--headless", "-c", "check; sweep");
+            await Assert.That(printed).DoesNotContain("problem(s)").And.DoesNotContain("error:");
+            await Assert.That(printed).Contains("no problems");
         }
         finally
         {

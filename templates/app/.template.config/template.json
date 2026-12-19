@@ -1,0 +1,12 @@
+{
+  "$schema": "http://json.schemastore.org/template",
+  "author": "gpu-cs",
+  "classifications": [ "Desktop", "GPU", "NativeAOT" ],
+  "identity": "GpuCs.App",
+  "name": "gpu-cs desktop app",
+  "shortName": "gpucs",
+  "description": "A desktop app drawn on the GPU, published with NativeAOT as one executable.",
+  "sourceName": "GpuCsApp",
+  "preferNameDirectory": true,
+  "tags": { "language": "C#", "type": "project" }
+}

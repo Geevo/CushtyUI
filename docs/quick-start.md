@@ -11,8 +11,10 @@ drive them, check a page for problems with file and line, and look at screenshot
 
 ## A new app
 
-A folder with three files. `GpuCs.App.targets` brings the analyzers, the native libraries, NativeAOT and the
-usings (`GpuCs.UI`, `GpuCs.Text`, `GpuCs.Text.FreeType`, `GpuCs.Hosting`), so no file needs a `using` line.
+`dotnet new gpucs -n Notes` makes one that builds and passes `check`: the project, `Program.cs`, a page and an
+`AGENTS.md`. By hand it is a folder with three files. The package brings the analyzers, the native libraries,
+NativeAOT and the usings (`GpuCs.UI`, `GpuCs.Text`, `GpuCs.Text.FreeType`, `GpuCs.Hosting`) by itself, so no file
+needs a `using` line and the project no `<Import>`.
 
 ```xml
 <!-- Notes.csproj -->
@@ -26,12 +28,14 @@ usings (`GpuCs.UI`, `GpuCs.Text`, `GpuCs.Text.FreeType`, `GpuCs.Hosting`), so no
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../gpu-cs/src/GpuCs.Hosting/GpuCs.Hosting.csproj" />
-    <ProjectReference Include="../gpu-cs/src/GpuCs.Components/GpuCs.Components.csproj" />
+    <PackageReference Include="GpuCs" Version="0.1.0-dev" />
   </ItemGroup>
-  <Import Project="../gpu-cs/build/GpuCs.App.targets" />
 </Project>
 ```
+
+Beside a checkout of gpu-cs instead, the two projects and the build file: `<ProjectReference
+Include="../gpu-cs/src/GpuCs.Hosting/GpuCs.Hosting.csproj" />`, the same for `GpuCs.Components`, and `<Import
+Project="../gpu-cs/build/GpuCs.App.targets" />`.
 
 ```csharp
 // Program.cs. Fonts: the system's (Noto, DejaVu) unless given, as the Gallery gives Inter:
@@ -365,14 +369,14 @@ means the dialog's element (`click "Refund" button`).
 
 ## Docs
 
-- [Reference](docs/reference.md): the element API, controls, text, layout, the headless script, analyzers, accessibility, building
-- [AGENTS.md](AGENTS.md): how to build and check a page without seeing it, and how to change the framework
-- [Architecture](docs/architecture.md): how it is built: threads, motion, rendering, layout and text
+- [Reference](reference.md): the element API, controls, text, layout, the headless script, analyzers, accessibility, building
+- [AGENTS.md](../AGENTS.md): how to build and check a page without seeing it, and how to change the framework
+- [Architecture](architecture.md): how it is built: threads, motion, rendering, layout and text
 
 ## Examples
 
-- [Gallery](samples/Gallery/GalleryApp.cs): 24 pages, one per area of the framework (`samples/Gallery/Pages/`)
-- [Inbox page](samples/Gallery/Pages/Inbox.cs): text, scrolling, a virtualised list, text fields
-- [Buttons and choices](samples/Gallery/Pages/Buttons.cs): checkboxes, switches, sliders, popups, tooltips
-- [Mail page](samples/Gallery/Pages/Mail.cs): a message being written, with a rich-text editor and spellchecking
+- [Gallery](../samples/Gallery/GalleryApp.cs): 24 pages, one per area of the framework (`samples/Gallery/Pages/`)
+- [Inbox page](../samples/Gallery/Pages/Inbox.cs): text, scrolling, a virtualised list, text fields
+- [Buttons and choices](../samples/Gallery/Pages/Buttons.cs): checkboxes, switches, sliders, popups, tooltips
+- [Mail page](../samples/Gallery/Pages/Mail.cs): a message being written, with a rich-text editor and spellchecking
 

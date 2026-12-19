@@ -17,6 +17,7 @@ inherits one of:
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <PublishAot>true</PublishAot>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="GpuCs" Version="0.1.0-dev" />
@@ -33,7 +34,7 @@ public sealed partial class HelloApp : App
 
     protected override void Render()
     {
-        using (Column().Grow().Pad(24).Gap(12))
+        using (Content("Hello").Pad(24).Gap(12))
         {
             Text($"Clicked {_count} times").Title();
             Button("Click", ClickCommand, ButtonKind.Primary);

@@ -1,0 +1,50 @@
+public sealed partial class MainApp : App
+{
+    private readonly TextEditor _name = new();
+    private readonly List<(int Id, string Name)> _items = [(1, "First item")];
+    private int _nextId = 2;
+
+    protected override void Render()
+    {
+        using (Content("GpuCsApp").Pad(24).Gap(12))
+        {
+            Text("GpuCsApp").Title().Bold();
+            Text($"{_items.Count} items").Muted();
+            using (Row().Gap(8).ItemsEnd())
+            {
+                using (Field("Name").Grow())
+                {
+                    TextField(_name, "What to add").OnKey(Keys.Enter, AddCommand);
+                }
+
+                Button("Add", AddCommand, ButtonKind.Primary);
+            }
+
+            foreach ((int id, string name) in _items)
+            {
+                using (Row(id: id).PadX(12).PadY(8).Gap(8).ItemsCenter().Fill(Colors.Surface).Radius(8))
+                {
+                    Text(name).Grow();
+                    Button("Remove", RemoveCommand(id), ButtonKind.Link).Label($"Remove {name}");
+                }
+            }
+        }
+    }
+
+    [Command]
+    private void Add()
+    {
+        string name = _name.Value.Trim();
+        if (name.Length == 0)
+        {
+            return;
+        }
+
+        _items.Add((_nextId, name));
+        _nextId++;
+        _name.Value = "";
+    }
+
+    [Command]
+    private void Remove(int id) => _items.RemoveAll(item => item.Id == id);
+}

@@ -4,8 +4,8 @@ using GpuCs.UI;
 
 namespace GpuCs.Tests;
 
-// llms.txt's theme toggle: the window follows the system until the switch is used, and the switch shows the theme in
-// use by reading Colors.IsDark, the resolved theme, whether it was followed or picked.
+// The quick start's theme toggle: the window follows the system until the switch is used, and the switch shows the
+// theme in use by reading Colors.IsDark, the resolved theme, whether it was followed or picked.
 public partial class ThemeToggleTests
 {
     private sealed partial class ToggleApp : App

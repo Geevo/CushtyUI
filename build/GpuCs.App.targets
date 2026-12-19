@@ -14,7 +14,7 @@
        newer version is not supported"). -->
   <PropertyGroup>
     <!-- Imported: gpu-cs's own Directory.Build.targets skips it then, for an app in this repository that imports it
-         itself, as one made from llms.txt does, rather than import it twice (MSB4011, an error with warnings as
+         itself, as one made from the quick start does, rather than import it twice (MSB4011, an error with warnings as
          errors). -->
     <GpuCsAppTargetsImported>true</GpuCsAppTargetsImported>
     <!-- From the package, not the repository: NuGet brings the analyzers, and there is nothing here to build. -->

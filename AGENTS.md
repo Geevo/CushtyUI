@@ -5,7 +5,7 @@ Each command here exists in the tree; if one doesn't work, that's a bug to repor
 
 ## A new app
 
-llms.txt has a whole app in three files (csproj, Program.cs, a page) and a one-screen list of the layout calls,
+docs/quick-start.md has a whole app in three files (csproj, Program.cs, a page) and a one-screen list of the layout calls,
 controls and theme colours. Start from it rather than from the reference or a sample.
 
 ## You can't see the window, so ask the app
