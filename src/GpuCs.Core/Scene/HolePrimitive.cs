@@ -48,6 +48,7 @@ public sealed class SceneHoles
 
         _holes[count] = hole;
         _holes[count].Quad = scene.QuadCount;
+        scene.LastHole = scene.QuadCount;
         scene.HoleCount = count + 1;
     }
 }

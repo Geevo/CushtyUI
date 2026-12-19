@@ -61,6 +61,8 @@ public sealed class Scene
     /// <summary>How many of <see cref="Holes"/> are this frame's.</summary>
     public int HoleCount { get; internal set; }
 
+    internal int LastHole; // the quad the last of this frame's holes is drawn under
+
     /// <summary>Stamped on every quad <see cref="AddQuad"/> returns (an index into <see cref="Transforms"/>).</summary>
     public int CurrentTransform { get; set; }
 
@@ -147,7 +149,10 @@ public sealed class Scene
         // Layers already ended inside this one draw as one part each, their composite quad. They are the last ones
         // recorded; those not inside another of them, in start order, are what this group skips over.
         int outer = OutermostSince(start);
-        if (opacity < 1 && _openLayers < MaxLayerDepth && _layerCount < MaxLayers
+        // A hole in the group (a web page) is drawn between the window's layers, which a layer of its own can't be
+        // split across: what's drawn after it, over the page, would go under it. Its parts are each faded instead.
+        bool holed = HoleCount > 0 && LastHole >= start;
+        if (opacity < 1 && _openLayers < MaxLayerDepth && _layerCount < MaxLayers && !holed
             && Bounds(start, outer, out RectF box, out bool overlap) && overlap)
         {
             int composite = QuadCount;

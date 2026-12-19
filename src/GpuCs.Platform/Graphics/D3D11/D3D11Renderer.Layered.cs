@@ -21,6 +21,9 @@ public sealed unsafe partial class D3D11Renderer
     private uint _overWidth, _overHeight;
     private bool _overShown; // something was drawn over the views last frame
     private OverLayer? _overDrawn; // what the layer over the views shows, to leave it be while that's unchanged
+    private StructuredBuffer _eraseBuffer; // the views after the first, cleared out of the layer over them
+    private uint _eraseCapacity;
+    private nint _eraseBlend;
 
     /// <summary>
     /// From now on a renderer whose window has layers (<see cref="WindowLayers.Of"/>) draws into them, the first frame
@@ -196,6 +199,9 @@ public sealed unsafe partial class D3D11Renderer
         {
             Native.Release(ref renderer._overBuffer);
             Native.Release(ref renderer._overChain);
+            Native.Release(ref renderer._eraseBlend);
+            renderer._eraseBuffer.Release();
+            renderer._eraseCapacity = 0;
             renderer._overDrawn?.Forget(); // a new layer over the views starts empty
             renderer.ReleaseSwapChain();
             renderer._windowLayers?.Detach();
@@ -235,7 +241,9 @@ public sealed unsafe partial class D3D11Renderer
         int split = SplitAt(scene);
         _overDrawn ??= new OverLayer();
         ReadOnlySpan<QuadPrimitive> overQuads = split < quads.Length ? quads[split..] : default;
-        bool keep = _overDrawn.Same(overQuads, transforms, scale, Versions());
+        ReadOnlySpan<HolePrimitive> holes = scene.Holes!.Of(scene);
+        int erases = UploadErases(holes, split);
+        bool keep = erases == 0 && _overDrawn.Same(overQuads, transforms, scale, Versions());
         bool over = false;
         for (int index = 0; index < _plan.PassCount; index++)
         {
@@ -264,7 +272,7 @@ public sealed unsafe partial class D3D11Renderer
                 FramePlan.Pass above = pass;
                 above.Start = under.End;
                 above.Clear = false;
-                DrawPass(above, quads, _overBuffer, clear, scale);
+                DrawOver(above, quads, holes, split, clear, scale);
             }
 
             if (pass.Backdrop >= 0 && !_plan.SegmentAt(pass.Backdrop).Reused)
@@ -297,6 +305,121 @@ public sealed unsafe partial class D3D11Renderer
     }
 
     private (int Gray, int Color, int Image) Versions() => (_atlasVersion, _colorAtlasVersion, _imageAtlasVersion);
+
+    // One layer is over all the views: a view after the first is drawn under it, so what the layer has from before that
+    // view is cleared out of it where the view is (the page covers that) before what comes after is drawn over it.
+    // Each such view's shape, ready to clear with; how many.
+    private int UploadErases(ReadOnlySpan<HolePrimitive> holes, int split)
+    {
+        int count = 0;
+        foreach (HolePrimitive hole in holes)
+        {
+            count += hole.Quad > split ? 1 : 0;
+        }
+
+        if (count == 0)
+        {
+            return 0;
+        }
+
+        if (_eraseCapacity < count)
+        {
+            _eraseBuffer.Release();
+            _eraseCapacity = (uint)Math.Max(4, count);
+            _eraseBuffer = CreateStructuredBuffer(_eraseCapacity, QuadPrimitive.SizeInBytes);
+        }
+
+        if (_eraseBlend == 0)
+        {
+            const int Zero = 1, OneMinusSourceAlpha = 6, Add = 1;
+            var blend = new Native.BlendDesc
+            {
+                Enable = 1,
+                Source = Zero,
+                Destination = OneMinusSourceAlpha,
+                Op = Add,
+                SourceAlpha = Zero,
+                DestinationAlpha = OneMinusSourceAlpha,
+                AlphaOp = Add,
+                WriteMask = 0xF,
+            };
+            nint device = _gpu!.Device;
+            nint made;
+            Native.Check(
+                ((delegate* unmanaged[Stdcall]<nint, Native.BlendDesc*, nint*, int>)Native.Table(device)[20])(
+                    device, &blend, &made),
+                "CreateBlendState");
+            _eraseBlend = made;
+        }
+
+        Span<QuadPrimitive> shapes = stackalloc QuadPrimitive[count];
+        int at = 0;
+        foreach (HolePrimitive hole in holes)
+        {
+            if (hole.Quad > split)
+            {
+                shapes[at++] = new QuadPrimitive
+                {
+                    Bounds = hole.Bounds,
+                    CornerRadii = hole.CornerRadii,
+                    Clip = hole.Clip,
+                    ClipRadii = hole.ClipRadii,
+                    Transform = hole.Transform,
+                    Background = new System.Numerics.Vector4(0, 0, 0, 1),
+                    Opacity = 1,
+                    Kind = QuadPrimitive.KindRect,
+                };
+            }
+        }
+
+        UploadBuffer<QuadPrimitive>(_eraseBuffer, shapes);
+        return count;
+    }
+
+    // What's over the views, the views after the first cleared out of it as they come.
+    private void DrawOver(
+        FramePlan.Pass above, ReadOnlySpan<QuadPrimitive> quads, ReadOnlySpan<HolePrimitive> holes, int split,
+        ColorF clear, float scale)
+    {
+        int erase = 0;
+        foreach (HolePrimitive hole in holes)
+        {
+            if (hole.Quad <= split)
+            {
+                continue;
+            }
+
+            int shape = erase++;
+            if (hole.Quad <= above.Start || hole.Quad > above.End)
+            {
+                continue;
+            }
+
+            FramePlan.Pass before = above;
+            before.End = hole.Quad;
+            DrawPass(before, quads, _overBuffer, clear, scale);
+            Erase(shape, scale);
+            above.Start = hole.Quad;
+        }
+
+        DrawPass(above, quads, _overBuffer, clear, scale);
+    }
+
+    // Shape `index` of the views cleared out of the layer drawn into: its colour and alpha times one less its coverage.
+    // Its quad is drawn as any other (none drawn first: only bound), with the blend that clears.
+    private void Erase(int index, float scale)
+    {
+        FramePlan.Pass bind = new() { Target = 0, Start = index, End = index, Area = -1, Backdrop = -1 };
+        StructuredBuffer quads = _quadBuffer;
+        _quadBuffer = _eraseBuffer;
+        DrawQuads(bind, scale);
+        _quadBuffer = quads;
+        nint context = Context;
+        ((delegate* unmanaged[Stdcall]<nint, nint, float*, uint, void>)Native.Table(context)[35])(
+            context, _eraseBlend, null, 0xFFFFFFFF);
+        Draw(4, 1);
+        SetProgram(_quadVertex, _quadPixel, blend: true, Native.TriangleStrip);
+    }
 
     // What was drawn over the views: a frame whose quads after the split, transforms, scale and atlases are the same
     // leaves the layer as it is, neither drawn nor presented again. A page moving under still bars and buttons

@@ -309,6 +309,27 @@ public class WebViewTests
     }
 
     [Test]
+    public async Task AFadingGroupWithAPageInItFadesEachPartRatherThanSplittingALayerAcrossThePage()
+    {
+        static bool Faded(bool page)
+        {
+            var scene = new GpuCs.Scene.Scene();
+            int group = scene.BeginLayer();
+            scene.AddQuad() = Quad(0, 0, 200, 200, 0) with { Clip = new(0, 0, 800, 600) };
+            if (page)
+            {
+                (scene.Holes ??= new SceneHoles()).Add(scene, new HolePrimitive { Id = 1, Opacity = 1 });
+            }
+
+            scene.AddQuad() = Quad(20, 20, 100, 30, 0) with { Clip = new(0, 0, 800, 600) }; // a bar over the page
+            return scene.EndLayer(group, 0.5f) || scene.Quads[1].Opacity != 0.5f;
+        }
+
+        await Assert.That(Faded(page: false)).IsTrue().Because("overlapping parts fade as one layer");
+        await Assert.That(Faded(page: true)).IsFalse().Because("the bar over the page stays over it, faded");
+    }
+
+    [Test]
     public async Task TheLayerOverThePageIsLeftAsItIsWhileWhatsDrawnInItStaysTheSame()
     {
         var layer = new GpuCs.Graphics.D3D11.D3D11Renderer.OverLayer();
