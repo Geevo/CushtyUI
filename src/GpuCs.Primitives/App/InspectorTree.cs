@@ -116,9 +116,9 @@ internal sealed class InspectorTree : RowsState
         return true;
     }
 
-    public Element<InspectorMsg> Render(Ui<InspectorMsg> ui, InspectorMsg changed)
+    public Element<Command> Render(Ui<Command> ui, Command changed)
     {
-        Element<InspectorMsg> list = ui.Box(id: "elements", role: Role.Tree, label: "Elements")
+        Element<Command> list = ui.Box(id: "elements", role: Role.Tree, label: "Elements")
             .Direction(Axis.Column)
             .FillWidth()
             .Grow()
@@ -128,7 +128,7 @@ internal sealed class InspectorTree : RowsState
             .Control(this, changed)
             .RovingFocus(Roving.List)
             .Animate(ui.Theme.Spring);
-        using (Container<InspectorMsg> open = ui.Open(list))
+        using (Container<Command> open = ui.Open(list))
         {
             foreach (int row in open.RowsOnScreen)
             {
@@ -139,11 +139,11 @@ internal sealed class InspectorTree : RowsState
         return list;
     }
 
-    private void RenderRow(Ui<InspectorMsg> ui, in InspectorRow row, int index, InspectorMsg changed)
+    private void RenderRow(Ui<Command> ui, in InspectorRow row, int index, Command changed)
     {
         Theme theme = ui.Theme;
         bool selected = index == Selected;
-        Element<InspectorMsg> item = ui.Box(id: row.Id)
+        Element<Command> item = ui.Box(id: row.Id)
             .Direction(Axis.Row)
             .PadEnd(8)
             .Gap(4)
