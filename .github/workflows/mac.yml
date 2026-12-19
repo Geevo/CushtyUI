@@ -18,6 +18,10 @@ on:
       aot-tests:
         description: "Test filter to run again published with NativeAOT, where 0 B checks count (blank: none)"
         default: ""
+      web-only:
+        description: "Of the Gallery's runs, only the web view's"
+        type: boolean
+        default: false
 
 # A new run of a branch stops that branch's run still going: only its latest code's results are worth the minutes.
 concurrency:
@@ -71,7 +75,7 @@ jobs:
         run: ls /System/Library/Fonts /System/Library/Fonts/Supplemental /Library/Fonts > "$OUT/fonts.txt" 2>&1
 
       - name: Gallery, headless
-        if: always()
+        if: always() && !inputs.web-only
         continue-on-error: true
         timeout-minutes: 5
         run: |
@@ -84,7 +88,7 @@ jobs:
           exit $status
 
       - name: Gallery, every page
-        if: always()
+        if: always() && !inputs.web-only
         continue-on-error: true
         timeout-minutes: 8
         run: |
@@ -95,7 +99,7 @@ jobs:
           exit $status
 
       - name: Gallery, in a window
-        if: always()
+        if: always() && !inputs.web-only
         continue-on-error: true
         timeout-minutes: 7
         run: |
@@ -199,6 +203,56 @@ jobs:
           echo "style: $(defaults read -g AppleInterfaceStyle 2>&1)" >> "$OUT/window-theme.txt"
           appearance false; sleep 2; shot t3-light
           wait $app
+          exit $status
+
+      - name: Web view
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 6
+        run: |
+          # WebKit's page in the Gallery's window: pages served from this runner only (127.0.0.1), the system's own
+          # mouse and keys for what a person does, the app's script for its buttons, the screen taken after each.
+          if [ ! -x "$RUNNER_TEMP/macinput" ]; then
+            swiftc -O .github/scripts/macinput.swift -o "$RUNNER_TEMP/macinput" 2>&1 | tail -5
+          fi
+          input() { "$RUNNER_TEMP/macinput" "$@" || true; }
+          shot() { screencapture -x "$OUT/web-$1.png" || true; }
+          python3 .github/scripts/webpages.py 8765 "$OUT/web-server.txt" &
+          server=$!
+          sleep 1
+          curl -s -o /dev/null -w "server: %{http_code}\n" http://127.0.0.1:8765/
+          dotnet run --project samples/Gallery -c Release --no-build -- --live 'wait 1; window bounds 12 40 1000 640;
+            wait 1; click "Web view" tab; wait 6; click "Address" textfield; wait 6; click "Save to Downloads" button;
+            wait 3; click "Places" button; wait 2; click "A page from the app'"'"'s own address" menuitem; wait 3;
+            click "Address" textfield; wait 6; click "Find in the page" textfield; wait 3; click "Zoom in" button;
+            wait 0.5; click "Zoom in" button; wait 5.5; key escape; wait 1; click "About the page" button; wait 2;
+            key escape; wait 1; click "Print" button; wait 5; quit' \
+            > "$OUT/web.txt" 2>&1 &
+          app=$!
+          for second in $(seq 40); do grep -q "\[gpu-cs\] display" "$OUT/web.txt" && break; sleep 1; done
+          start=$(date +%s.%N)
+          at() { sleep "$(echo "$1 - ($(date +%s.%N) - $start)" | bc | sed 's/^-.*/0/')"; }
+          at 7.5; shot 1-talk
+          at 9; input key cmd+a; input type "http://127.0.0.1:8765/?download"; input key return
+          at 13.5; shot 2-download
+          at 16.5; shot 3-saved
+          at 18.5; shot 4-places
+          at 21.5; shot 5-app-page
+          at 22.5; input key cmd+a; input type "http://127.0.0.1:8765/"; input key return
+          at 26; input scroll Gallery 600 200 0 -900
+          at 28.5; input type needle
+          at 30.5; shot 6-find
+          at 33.5; shot 7-zoom
+          at 34.5; input click Gallery 450 150 right
+          at 36; shot 8-menu
+          at 39.5; shot 9-dialog
+          at 44; shot 10-print
+          at 44.5; input key escape
+          wait $app
+          status=$?
+          kill $server 2>/dev/null || true
+          { ls -l ~/Downloads; } >> "$OUT/web.txt" 2>&1
+          cat "$OUT/web.txt" "$OUT/web-server.txt"
           exit $status
 
       - name: Gallery, NativeAOT

@@ -41,7 +41,7 @@ internal struct NSRange(nuint location, nuint length)
 /// </summary>
 internal static unsafe class Objc
 {
-    private static nint s_send, s_sendLarge;
+    private static nint s_send, s_sendLarge, s_sendSuper;
     private static delegate* unmanaged<byte*, nint> s_selector;
     private static delegate* unmanaged<byte*, nint> s_class;
     private static delegate* unmanaged<byte*, nint> s_protocol;
@@ -76,6 +76,7 @@ internal static unsafe class Objc
         AppKit = NativeLibrary.Load("/System/Library/Frameworks/AppKit.framework/AppKit");
         QuartzCore = NativeLibrary.Load("/System/Library/Frameworks/QuartzCore.framework/QuartzCore");
         s_send = NativeLibrary.GetExport(objc, "objc_msgSend");
+        s_sendSuper = NativeLibrary.GetExport(objc, "objc_msgSendSuper");
         // On x86-64 a struct of more than 16 bytes comes back through objc_msgSend_stret; arm64 has one entry.
         s_sendLarge = RuntimeInformation.ProcessArchitecture == Architecture.X64
             ? NativeLibrary.GetExport(objc, "objc_msgSend_stret")
@@ -158,6 +159,26 @@ internal static unsafe class Objc
     public static nint SendAddress => s_send;
 
     public static void PoolPop(nint pool) => s_poolPop(pool);
+
+    // objc_msgSendSuper: the message to a class of gpu-cs's own, answered by its superclass's method (objc_super is
+    // the receiver and the class to start looking in).
+    public static nint SendSuper(nint target, nint superclass, nint selector)
+    {
+        nint* receiver = stackalloc nint[] { target, superclass };
+        return ((delegate* unmanaged<nint*, nint, nint>)s_sendSuper)(receiver, selector);
+    }
+
+    public static void CallSuper(nint target, nint superclass, nint selector, nint first, nint second)
+    {
+        nint* receiver = stackalloc nint[] { target, superclass };
+        ((delegate* unmanaged<nint*, nint, nint, nint, void>)s_sendSuper)(receiver, selector, first, second);
+    }
+
+    public static nint SendSuper(nint target, nint superclass, nint selector, NSPoint point)
+    {
+        nint* receiver = stackalloc nint[] { target, superclass };
+        return ((delegate* unmanaged<nint*, nint, NSPoint, nint>)s_sendSuper)(receiver, selector, point);
+    }
 
     // ---- Messages, by signature: Send for those that answer, Call for those that don't
 

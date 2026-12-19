@@ -13,6 +13,9 @@ namespace GpuCs.Platform.Cocoa;
 [System.Runtime.Versioning.SupportedOSPlatform("macos")]
 public sealed unsafe partial class CocoaWindow : IPlatformWindow
 {
+    /// <inheritdoc/>
+    IWebViewHost? IWindowControls.WebViews => CocoaWebViews.Of(this);
+
     private const nuint Titled = 1, Closable = 2, Miniaturizable = 4, Resizable = 8;
     private const nuint FullScreenMask = 1 << 14, FullSizeContentView = 1 << 15;
 

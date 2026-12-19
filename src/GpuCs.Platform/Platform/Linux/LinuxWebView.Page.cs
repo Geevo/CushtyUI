@@ -10,7 +10,7 @@ internal sealed unsafe partial class LinuxWebView
 {
     // The page's side of the message bridge: gpucs.postMessage(text) and gpucs's message events, over WebKit's script
     // message handler named gpucs. What the app sends is delivered by __gpucs, which the page can't replace.
-    private const string Bridge = """
+    internal const string Bridge = """
         (() => {
           const handlers = window.webkit && window.webkit.messageHandlers;
           const host = handlers && handlers.gpucs;
