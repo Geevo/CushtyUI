@@ -15,7 +15,7 @@ namespace GpuCs.Platform.Win32;
 /// the whole element. Input, the focus, the input method and drag and drop are the system's there.</para>
 /// </summary>
 [System.Runtime.Versioning.SupportedOSPlatform("windows")]
-internal sealed unsafe partial class WebView2View : IWebView, IComposedView
+internal sealed unsafe partial class WebView2View : IWebView, IComposedView, IChildView
 {
     public NativeViewPresentation Presentation =>
         _layers != null ? NativeViewPresentation.Layered : NativeViewPresentation.Window;
@@ -534,9 +534,11 @@ internal sealed unsafe partial class WebView2View : IWebView, IComposedView
         LeaveLayers(); // the window drawn by its renderer alone again
     }
 
+    // On the app thread, in the window's message loop: the window asks for the news as it goes round.
     private void Tell(NativeViewNews news)
     {
         _news |= news;
+        _site?.HasNews();
         _window.WakePlain();
     }
 
@@ -793,6 +795,7 @@ internal sealed unsafe partial class WebView2View : IWebView, IComposedView
         Close();
         if (_container != 0)
         {
+            _window.RemoveChild(this);
             _ = Win32.DestroyWindow(_container);
         }
     }
@@ -819,6 +822,7 @@ internal sealed unsafe partial class WebView2View : IWebView, IComposedView
     {
         _container = MakeContainer(_window.NativeHandle);
         Containers[_container] = this;
+        _window.AddChild(this); // the keyboard in it, back to it with the window's activation, and the window moving
     }
 
     private static nint MakeContainer(nint parent)

@@ -1,26 +1,14 @@
 namespace GpuCs.Platform.Win32;
 
-/// <summary>
-/// What a window does for the views of the system's in it (a web page): the keyboard while one has it, and the
-/// pointer, the cursor and drags over those drawn into the window's own layers, which have no window to take them.
-/// Each member is asked from the window's procedure; false leaves the message to the window.
-/// </summary>
-[System.Runtime.Versioning.SupportedOSPlatform("windows")]
-internal abstract class Win32Children
+/// <summary>A view of the system's in a window (a web page).</summary>
+internal interface IChildView
 {
-    /// <summary>
-    /// A message to the window, seen first: true if it went to a view (the focus moving into one, a pointer over one,
-    /// the cursor shown over one), with what the procedure returns.
-    /// </summary>
-    public abstract bool Handle(uint message, nint wParam, nint lParam, out nint result);
-
-    /// <summary>The cursor, set if the pointer is over such a view.</summary>
-    public abstract bool ShowCursor();
-
+    /// <summary>The window moved on the screen.</summary>
+    void WindowMoved();
 }
 
 /// <summary>A view drawn into the window's layers, given the input that falls on it.</summary>
-internal interface IComposedView
+internal interface IComposedView : IChildView
 {
     /// <summary>Whether the window's pixel at <paramref name="x"/>, <paramref name="y"/> shows the view.</summary>
     bool Shows(int x, int y);

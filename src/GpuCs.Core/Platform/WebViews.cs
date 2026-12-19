@@ -57,14 +57,12 @@ public interface INativeView
     /// <summary>The focus went from the element to another of the window's: the view gives up the keyboard.</summary>
     void GiveUpFocus();
 
-    /// <summary>The window moved on the screen: what the view puts beside itself (a list it drops) follows.</summary>
-    void WindowMoved();
-
     /// <summary>What the view asks of the window it's in, given as it's first placed.</summary>
     void UseSite(INativeViewSite site);
 
     /// <summary>
-    /// What happened in the view since it was last asked, on the app thread: the window renders again for any of it.
+    /// What happened in the view since it was last asked, on the app thread, after it told its site it
+    /// <see cref="INativeViewSite.HasNews"/> (or as it's first placed): the window renders again for any of it.
     /// </summary>
     NativeViewNews TakeNews();
 }
@@ -77,6 +75,9 @@ public interface INativeViewSite
     /// key pressed in the view that is goes to the window instead.
     /// </summary>
     bool IsShortcut(int key, KeyModifiers modifiers);
+
+    /// <summary>The view has news (<see cref="INativeView.TakeNews"/>): the window asks for it soon.</summary>
+    void HasNews();
 }
 
 /// <summary>What a native view has to tell the window, since it was last asked.</summary>

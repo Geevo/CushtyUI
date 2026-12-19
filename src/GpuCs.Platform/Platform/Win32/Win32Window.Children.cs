@@ -12,18 +12,79 @@ public sealed unsafe partial class Win32Window
     /// </summary>
     internal void TakeKey(nint virtualKey, nint lParam) => OnKey(MessageKeyDown, virtualKey, lParam);
 
+    // The window the pointer is over a view of the system's in, drawn into its layers: the view sets the cursor there.
+    private static nint s_pointerInView;
+
+    /// <summary>
+    /// A view of the system's in a child window of this one: the keyboard goes to it and comes back with the window's
+    /// activation, and it hears the window move.
+    /// </summary>
+    internal void AddChild(IChildView view) => ChildViews.Of(this).Children.Add(view);
+
+    /// <summary>The view in a child window is gone.</summary>
+    internal void RemoveChild(IChildView view) => ChildViews.Of(this).Children.Remove(view);
+
     /// <summary>A view drawn into the window's layers from now on, given the input that falls on it.</summary>
     internal void AddComposed(IComposedView view)
     {
-        ((ChildViews)Children).Composed.Add(view);
+        ChildViews.Of(this).Composed.Add(view);
         ChildViews.TakeDrops(this);
     }
 
     /// <summary>The view is gone: input that would have gone to it goes to the window.</summary>
-    internal void RemoveComposed(IComposedView view) => ((ChildViews)Children).Forget(view);
+    internal void RemoveComposed(IComposedView view) => ChildViews.Of(this).Forget(view);
 
-    private sealed class ChildViews(Win32Window window) : Win32Children
+    /// <summary>
+    /// What a window does for the views of the system's in it (a web page), made by its first: the keyboard while one
+    /// has it, the window moving, and the pointer, the cursor and drags over those drawn into the window's own layers,
+    /// which have no window to take them. It takes them from the window's procedure and drop target, put in front of
+    /// the window's own, so a window that never shows one runs none of it.
+    /// </summary>
+
+    private sealed class ChildViews(Win32Window window)
     {
+        private static readonly Dictionary<nint, ChildViews> OfWindow = [];
+        private nint _procedure; // the window's own, which what the views don't take goes on to
+        public readonly List<IChildView> Children = [];
+
+        // The window's, made by its first view: its procedure hands each message to them first.
+        public static ChildViews Of(Win32Window window)
+        {
+            if (OfWindow.TryGetValue(window._hwnd, out ChildViews? views))
+            {
+                return views;
+            }
+
+            const int Procedure = -4; // GWLP_WNDPROC
+            views = new ChildViews(window);
+            OfWindow[window._hwnd] = views;
+            nint own = (nint)(delegate* unmanaged<nint, uint, nint, nint, nint>)&ViewsFirst;
+            views._procedure = Win32.SetWindowLongPtrW(window._hwnd, Procedure, own);
+            return views;
+        }
+
+        [UnmanagedCallersOnly]
+        private static nint ViewsFirst(nint hwnd, uint message, nint wParam, nint lParam)
+        {
+            const uint Destroyed = 0x0082; // WM_NCDESTROY, the window's last
+            ChildViews views = OfWindow[hwnd];
+            if (views.Handle(message, wParam, lParam, out nint taken))
+            {
+                return taken;
+            }
+
+            if (message == Destroyed)
+            {
+                OfWindow.Remove(hwnd);
+                if (s_pointerInView == hwnd)
+                {
+                    s_pointerInView = 0;
+                }
+            }
+
+            return CallWindowProcW(views._procedure, hwnd, message, wParam, lParam);
+        }
+
         private const int MouseLeaveKind = 0x02A3; // COREWEBVIEW2_MOUSE_EVENT_KIND_LEAVE, WM_MOUSELEAVE's number
         private const int AnyButton = 0x1 | 0x2 | 0x10 | 0x20 | 0x40; // MK_LBUTTON, RBUTTON, MBUTTON, XBUTTON1, 2
         private const uint TouchDown = 2, TouchUp = 4; // TOUCHEVENTF_
@@ -31,7 +92,7 @@ public sealed unsafe partial class Win32Window
         private const uint MessageActivate = 0x0006;
 
         private nint _keyboard; // the view's window with the keyboard, or 0
-        private IComposedView? _hover;   // the view the pointer is over
+        private IComposedView? _hover; // the view the pointer is over
         private IComposedView? _held;    // the view a press began in, which has the pointer till the last button's up
         private IComposedView? _touched; // the view a touch began in, till the last finger's up
         private int _fingers;
@@ -43,13 +104,31 @@ public sealed unsafe partial class Win32Window
 
         public readonly List<IComposedView> Composed = [];
 
+        // The view the pointer is over: the window leaves the cursor to it.
+        private IComposedView? Hover
+        {
+            get => _hover;
+            set
+            {
+                _hover = value;
+                if (value != null)
+                {
+                    s_pointerInView = window._hwnd;
+                }
+                else if (s_pointerInView == window._hwnd)
+                {
+                    s_pointerInView = 0;
+                }
+            }
+        }
+
 
         public void Forget(IComposedView view)
         {
             Composed.Remove(view);
-            if (ReferenceEquals(_hover, view))
+            if (ReferenceEquals(Hover, view))
             {
-                _hover = null;
+                Hover = null;
             }
 
             if (ReferenceEquals(_held, view))
@@ -69,13 +148,18 @@ public sealed unsafe partial class Win32Window
             }
         }
 
-        public override bool Handle(uint message, nint wParam, nint lParam, out nint result)
+        // A message to the window, seen first: true if it went to a view (the focus moving into one, a pointer over
+        // one, the cursor shown over one), with what the procedure returns.
+        private bool Handle(uint message, nint wParam, nint lParam, out nint result)
         {
             result = 0;
             switch (message)
             {
                 case MessageSetFocus:
                     _keyboard = 0; // the window has it itself
+                    return false;
+                case MessageMove:
+                    Moved();
                     return false;
                 case MessageKillFocus:
                     return KeyboardWentTo(wParam);
@@ -87,6 +171,21 @@ public sealed unsafe partial class Win32Window
                     return ShowCursor();
                 default:
                     return TakeInput(message, wParam, lParam);
+            }
+        }
+
+        // The window moved on the screen: each view hears it, so what it shows outside the window (a select's list,
+        // the IME's window) comes up at the right place.
+        private void Moved()
+        {
+            foreach (IChildView view in Children)
+            {
+                view.WindowMoved();
+            }
+
+            foreach (IComposedView view in Composed)
+            {
+                view.WindowMoved();
             }
         }
 
@@ -198,10 +297,10 @@ public sealed unsafe partial class Win32Window
                 return false;
             }
 
-            if (!ReferenceEquals(view, _hover))
+            if (!ReferenceEquals(view, Hover))
             {
                 LeaveView();
-                _hover = view;
+                Hover = view;
                 // The window's content no longer has the pointer: what was under it stops being hovered.
                 Enqueue(new PlatformEvent { Kind = PlatformEventKind.PointerLeave, WindowId = window.Id });
             }
@@ -260,10 +359,10 @@ public sealed unsafe partial class Win32Window
 
         private void LeaveView()
         {
-            if (_hover != null && _held == null)
+            if (Hover != null && _held == null)
             {
-                _hover.SendMouse(MouseLeaveKind, 0, 0, 0, 0);
-                _hover = null;
+                Hover.SendMouse(MouseLeaveKind, 0, 0, 0, 0);
+                Hover = null;
             }
         }
 
@@ -330,7 +429,7 @@ public sealed unsafe partial class Win32Window
         }
 
         // Asked before the move that brings the pointer is heard, so the view is the one where it is now.
-        public override bool ShowCursor()
+        public bool ShowCursor()
         {
             if (Composed.Count == 0)
             {
@@ -379,7 +478,8 @@ public sealed unsafe partial class Win32Window
             window._dropTarget->Methods = s_viewDrops;
         }
 
-        private static ChildViews? ViewsOf(DropTarget* target) => DropWindow(target)?._children as ChildViews;
+        private static ChildViews? ViewsOf(DropTarget* target) =>
+            DropWindow(target) is { } window ? OfWindow.GetValueOrDefault(window._hwnd) : null;
 
         [UnmanagedCallersOnly]
         private static int ViewDragEnter(DropTarget* target, nint data, uint keys, long point, uint* effect) =>
@@ -525,4 +625,7 @@ public sealed unsafe partial class Win32Window
                 ((delegate* unmanaged[Stdcall]<nint, uint>)Slot(instance, 2))(instance);
         }
     }
+
+    [LibraryImport("user32.dll")]
+    private static partial nint CallWindowProcW(nint procedure, nint window, uint message, nint wParam, nint lParam);
 }

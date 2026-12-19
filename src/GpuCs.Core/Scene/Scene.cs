@@ -58,6 +58,9 @@ public sealed class Scene
     /// </summary>
     public SceneHoles? Holes { get; set; }
 
+    /// <summary>How many of <see cref="Holes"/> are this frame's.</summary>
+    public int HoleCount { get; internal set; }
+
     /// <summary>Stamped on every quad <see cref="AddQuad"/> returns (an index into <see cref="Transforms"/>).</summary>
     public int CurrentTransform { get; set; }
 
@@ -72,7 +75,7 @@ public sealed class Scene
         _liquidCount = 0;
         _layerCount = 0;
         _openLayers = 0;
-        Holes?.Clear();
+        HoleCount = 0;
         CurrentTransform = 0;
         CurrentClipRadii = default;
     }

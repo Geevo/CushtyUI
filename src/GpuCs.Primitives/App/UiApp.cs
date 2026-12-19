@@ -979,8 +979,6 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
         // A resize renders as it comes and a move shows nothing; anything else (state, focus, scale) a view may read.
         const WindowChanges Rendered = WindowChanges.Size | WindowChanges.Position;
         _invalid |= (changes & ~Rendered) != 0;
-        _tree?.NativeViews?.WindowChanged(changes);
-
         CommandScope.Saved scope = CommandScope.Enter(ui, this, inCommand: true);
         try
         {
@@ -1003,13 +1001,6 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
     public sealed override void OnEventsHandled(UiContext ui)
     {
         ElementTree<TMsg> tree = Tree;
-        // A web view's page changed, or the keyboard went into it or left it: its message, and the page again.
-        if (tree.NativeViews?.TakeNews(ui.Now) == true)
-        {
-            TakeTreeMessages(ui);
-            _invalid = true;
-        }
-
         // The app's language changed, from this window's command or another's: its words are in the new one.
         if (_language != AppLanguage.Version)
         {
@@ -2011,7 +2002,6 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
     // What the page is described against: the theme, the text size and the window's frame and state.
     private void TakeWindowState(UiContext ui)
     {
-        _ui.Context = ui;
         Theme theme = _theme.Resolve(ui.SystemTheme);
         if (!ReferenceEquals(theme, _ui.Theme) || _ui.ReducedTransparency != ui.ReducedTransparency)
         {

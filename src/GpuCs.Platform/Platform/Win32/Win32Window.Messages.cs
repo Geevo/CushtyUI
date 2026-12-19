@@ -103,11 +103,6 @@ public sealed unsafe partial class Win32Window
     private nint Handle(uint message, nint wParam, nint lParam, out bool handled)
     {
         handled = true;
-        if (_children != null && _children.Handle(message, wParam, lParam, out nint taken))
-        {
-            return taken; // a view of the system's in the window (a web page) took it
-        }
-
         switch (message)
         {
             case MessageClose:

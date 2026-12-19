@@ -308,7 +308,7 @@ public sealed unsafe partial class D3D11Renderer
         Native.Release(ref _constants);
         Native.Release(ref _nearestSampler);
         Native.Release(ref _linearSampler);
-        s_layerDrawing?.Released(this);
+        LayerHook.Drawing?.Released(this);
         ReleaseSwapChain();
         Flush(); // a window takes one swapchain: the old one goes now, not when the driver gets to it
         if (IsOffscreen && _lossReason == null && !_gpu.IsSoftware)

@@ -9,6 +9,11 @@ namespace GpuCs.Platform.Win32;
 [System.Runtime.Versioning.SupportedOSPlatform("windows")]
 public sealed class Win32WebViews(Win32Window window) : IWebViewHost
 {
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Win32Window, Win32WebViews> Made = [];
+
+    /// <summary>The window's, made the first time a page asks for them.</summary>
+    internal static Win32WebViews Of(Win32Window window) => Made.GetValue(window, static made => new(made));
+
     public IWebView? CreateWebView(IWebViewEvents events, WebViewSettings settings, out string? unavailable)
     {
         ArgumentNullException.ThrowIfNull(events);

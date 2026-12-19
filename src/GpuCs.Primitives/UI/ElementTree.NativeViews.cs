@@ -3,10 +3,11 @@ using GpuCs.Platform;
 
 namespace GpuCs.UI;
 
-// Windows of the system's own drawn in an element's place (a web page): each update says which elements show one, and
-// each layout and scroll after places them, cut where the clips above leave them and where popups are drawn over them.
-// The focus going to such an element hands the view the keyboard, and the view hands it back at its ends. All of it is
-// made by the first element to show one: an app that never does keeps none of it.
+// Windows of the system's own drawn in an element's place (a web page). Each such element is a control whose state is
+// the view's: the tree tells it of each update and of the focus coming and going, and runs its timer when the view
+// has news, as for any control. Each layout and scroll after places the views, cut where the clips above leave them
+// and where popups are drawn over them. All of it is made by the first element to show one: an app that never does
+// keeps none of it.
 public sealed partial class ElementTree<TMsg>
 {
     private bool _focusBackward; // the last Tab went backward: a view the focus comes to starts at its end
@@ -17,125 +18,117 @@ public sealed partial class ElementTree<TMsg>
     /// <summary>What the tree does for its native views, for <see cref="Ui{TMsg}.NativeView"/> to make.</summary>
     internal static NativeViewWork<TMsg> MakeNativeViewWork() => new NativeViewPlaces();
 
-    private sealed class NativeViewPlaces : NativeViewWork<TMsg>, INativeViewSite
+    private sealed class NativeViewPlaces : NativeViewWork<TMsg>
     {
-        private readonly List<(int Item, INativeView View, TMsg Changed, bool HasChanged)> _described = [];
-        private readonly List<(int Node, INativeView View, TMsg Changed, bool HasChanged)> _views = [];
-        private readonly List<INativeView> _placedViews = [];
-        private readonly List<INativeView> _stillPlaced = [];
+        private readonly List<NativeViewControl> _shown = []; // each view an element shows, or showed till now
         private readonly List<RectF> _covers = [];
-        private List<int> _holes = [], _holesNow = []; // the visuals the system draws: as of the last update, and this
-        private bool _updated; // an update noted its views, and the holes it no longer has aren't dropped yet
-        private INativeView? _focusedView;
-        private ElementTree<TMsg> _tree = null!;
+        private ElementTree<TMsg>? _tree;
 
-        public override void UseTree(ElementTree<TMsg> tree) => _tree = tree;
+        public override bool HasViews => _shown.Count > 0;
 
-        /// <summary>Whether any element shows a native view, as of the last update.</summary>
-        public override bool HasViews => _views.Count > 0 || _placedViews.Count > 0 || _holes.Count > 0;
-
-        // The element made of the render's item shows a view: kept with its node.
-        public override void Describe(int item, INativeView view, TMsg changed, bool hasChanged) =>
-            _described.Add((item, view, changed, hasChanged));
-
-        public override void BeginPass() => _described.Clear();
-
-        public override void BeginUpdate()
+        public override ControlState ControlOf(INativeView view, bool sends)
         {
-            _views.Clear();
-            _holesNow.Clear();
-            _updated = true;
+            foreach (NativeViewControl shown in _shown)
+            {
+                if (ReferenceEquals(shown.View, view))
+                {
+                    shown.Sends = sends;
+                    return shown;
+                }
+            }
+
+            var made = new NativeViewControl(this, view) { Sends = sends };
+            _shown.Add(made);
+            return made;
         }
 
-        public override void Note(int item, int index)
+        // An update shows the view in the element at node: a view drawn between the window's layers is a hole in the
+        // frame there, and one that no longer is (its engine failed, or it moved to another node) isn't.
+        public void Rendered(NativeViewControl control, ElementTree<TMsg> tree, int node)
         {
-            foreach ((int described, INativeView view, TMsg changed, bool hasChanged) in _described)
+            _tree = tree;
+            control.Seen = tree._generation;
+            control.At = node;
+            int hole = control.View.Presentation == NativeViewPresentation.Layered ? node + 1 : 0;
+            if (control.Hole != 0 && control.Hole != hole)
             {
-                if (described == item)
-                {
-                    _views.Add((index, view, changed, hasChanged));
-                    if (view.Presentation == NativeViewPresentation.Layered)
-                    {
-                        // Drawn by the system between the window's layers: the scene says where.
-                        Compositor.DrawHoles();
-                        _tree.Send(CompositorCommand.Hole(index + 1, true, _tree.Now));
-                        _holesNow.Add(index + 1);
-                    }
-                }
+                tree.Send(CompositorCommand.Hole(control.Hole, false, tree.Now));
+            }
+
+            control.Hole = hole;
+            if (hole != 0)
+            {
+                Compositor.DrawHoles();
+                tree.Send(CompositorCommand.Hole(hole, true, tree.Now));
             }
         }
 
         public override void Place(UiContext window)
         {
-            if (!HasViews)
+            if (_tree is not { } tree)
             {
                 return;
             }
 
-            DropHoles();
-            Place(window.Window?.State != WindowState.Minimized);
-            SyncFocus();
-        }
-
-        // An element that showed a view the system draws and shows none now (its engine failed, or it's another
-        // element) is drawn as any other again.
-        private void DropHoles()
-        {
-            if (!_updated)
+            bool shown = window.Window?.State != WindowState.Minimized;
+            for (int i = _shown.Count - 1; i >= 0; i--)
             {
-                return;
-            }
-
-            _updated = false;
-            foreach (int visual in _holes)
-            {
-                if (!_holesNow.Contains(visual))
+                NativeViewControl control = _shown[i];
+                if (control.Seen != tree._generation)
                 {
-                    _tree.Send(CompositorCommand.Hole(visual, false, _tree.Now));
+                    Gone(control); // the last update didn't show it: its element went, or shows the view no more
+                    _shown.RemoveAt(i);
+                    continue;
                 }
-            }
 
-            (_holes, _holesNow) = (_holesNow, _holes);
-        }
-
-        // Each where its element is, hidden while the window is minimized (not shown).
-        private void Place(bool shown)
-        {
-            _stillPlaced.Clear();
-            foreach ((int node, INativeView view, _, _) in _views)
-            {
-                if (!_tree._nodes[node].Alive || !_tree._nodes[node].HasRect)
+                int node = control.At;
+                if (!tree._nodes[node].Alive || !tree._nodes[node].HasRect)
                 {
                     continue;
                 }
 
-                RectF visible = _tree._onScreen.ShownOf(node, out RectF bounds);
+                RectF visible = tree._onScreen.ShownOf(node, out RectF bounds);
                 CoversOver(node, visible);
                 bool showing = shown && visible.Width >= 1 && visible.Height >= 1;
-                if (!_placedViews.Contains(view))
+                if (!control.Placed)
                 {
-                    view.UseSite(this);
+                    control.Placed = true;
+                    control.View.UseSite(control);
+                    control.HasNews(); // what it had to say before it was placed
                 }
 
                 ReadOnlySpan<RectF> covers = System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_covers);
-                view.Place(node + 1, bounds, visible, covers, showing);
-                _stillPlaced.Add(view);
+                control.View.Place(node + 1, bounds, visible, covers, showing);
             }
 
-            foreach (INativeView placed in _placedViews)
+            SyncFocus();
+        }
+
+        private void Gone(NativeViewControl control)
+        {
+            if (control.Hole != 0 && !HoledByAnother(control))
             {
-                if (!_stillPlaced.Contains(placed))
+                _tree!.Send(CompositorCommand.Hole(control.Hole, false, _tree.Now));
+            }
+
+            if (control.Placed)
+            {
+                control.View.Place(0, default, default, default, visible: false);
+            }
+        }
+
+        // Whether a view shown now has its hole in the same visual (another view in the same element).
+        private bool HoledByAnother(NativeViewControl gone)
+        {
+            foreach (NativeViewControl control in _shown)
+            {
+                if (control != gone && control.Hole == gone.Hole && control.Seen == _tree!._generation)
                 {
-                    placed.Place(0, default, default, default, visible: false);
-                    if (ReferenceEquals(placed, _focusedView))
-                    {
-                        _focusedView = null;
-                    }
+                    return true;
                 }
             }
 
-            _placedViews.Clear();
-            _placedViews.AddRange(_stillPlaced);
+            return false;
         }
 
         // The popups drawn over the element, and the elements pinned over it from outside it, where they meet what's
@@ -143,28 +136,29 @@ public sealed partial class ElementTree<TMsg>
         // it, undimmed.
         private void CoversOver(int node, RectF visible)
         {
+            ElementTree<TMsg> tree = _tree!;
             _covers.Clear();
             int own = -1; // the popup the element is in: those after it are over it
-            for (int i = 0; i < _tree._popups.Open.Count; i++)
+            for (int i = 0; i < tree._popups.Open.Count; i++)
             {
-                if (_tree._nodes.IsInside(node, _tree._popups.Open[i]))
+                if (tree._nodes.IsInside(node, tree._popups.Open[i]))
                 {
                     own = i;
                 }
             }
 
-            for (int i = own + 1; i < _tree._popups.Open.Count; i++)
+            for (int i = own + 1; i < tree._popups.Open.Count; i++)
             {
-                int popup = _tree._popups.Open[i];
-                ref Node over = ref _tree._nodes[popup];
-                if (!over.Alive || !over.HasRect || _tree._nodes.IsInside(node, popup))
+                int popup = tree._popups.Open[i];
+                ref Node over = ref tree._nodes[popup];
+                if (!over.Alive || !over.HasRect || tree._nodes.IsInside(node, popup))
                 {
                     continue;
                 }
 
                 if (over.Scrim)
                 {
-                    for (int child = over.FirstChild; child >= 0; child = _tree._nodes[child].NextSibling)
+                    for (int child = over.FirstChild; child >= 0; child = tree._nodes[child].NextSibling)
                     {
                         AddCover(child, visible);
                     }
@@ -186,9 +180,10 @@ public sealed partial class ElementTree<TMsg>
         // draws: those before it are under it.
         private void AddPinnedCovers(int root, int node, RectF visible, ref bool passed)
         {
-            for (int child = _tree._nodes[root].FirstChild; child >= 0; child = _tree._nodes[child].NextSibling)
+            ElementTree<TMsg> tree = _tree!;
+            for (int child = tree._nodes[root].FirstChild; child >= 0; child = tree._nodes[child].NextSibling)
             {
-                ref Node at = ref _tree._nodes[child];
+                ref Node at = ref tree._nodes[child];
                 if (child == node)
                 {
                     passed = true;
@@ -200,7 +195,7 @@ public sealed partial class ElementTree<TMsg>
                     continue;
                 }
 
-                bool holdsView = _tree._nodes.IsInside(node, child);
+                bool holdsView = tree._nodes.IsInside(node, child);
                 if (at.Layout.Absolute && !holdsView)
                 {
                     if (passed)
@@ -217,115 +212,124 @@ public sealed partial class ElementTree<TMsg>
 
         private void AddCover(int over, RectF visible)
         {
-            if (!_tree._nodes[over].HasRect)
+            ref Node node = ref _tree!._nodes[over];
+            if (!node.HasRect)
             {
                 return;
             }
 
-            RectF meets = _tree._nodes[over].Rect.Intersect(visible);
+            RectF meets = node.Rect.Intersect(visible);
             if (meets.Width > 0 && meets.Height > 0)
             {
                 _covers.Add(meets);
             }
         }
 
-        bool INativeViewSite.IsShortcut(int key, KeyModifiers modifiers) =>
-            _tree.TryShortcut(key, modifiers, out _, out _) || _tree._render.TryShortcut(key, modifiers, out _);
-
-        public override void WindowChanged(WindowChanges changes)
-        {
-            if ((changes & WindowChanges.Position) == 0)
-            {
-                return;
-            }
-
-            foreach (INativeView placed in _placedViews)
-            {
-                placed.WindowMoved();
-            }
-        }
+        public bool IsShortcut(int key, KeyModifiers modifiers) =>
+            _tree is { } tree
+            && (tree.TryShortcut(key, modifiers, out _, out _) || tree._render.TryShortcut(key, modifiers, out _));
 
         /// <summary>
-        /// Hands the keyboard to the native view the focus is on, or takes it back from the one it left. Call after the
-        /// focus may have moved.
+        /// Hands the keyboard to the native view the focus is on, and takes it back from the one it left: after the
+        /// focus moved, and as the views are placed.
         /// </summary>
-        public override void SyncFocus()
+        public void SyncFocus()
         {
-            if (!HasViews && _focusedView == null)
+            if (_tree is not { } tree)
             {
                 return;
             }
 
-            INativeView? focused = null;
-            int at = _tree._focus.Node;
-            if (at >= 0 && _tree._nodes[at].Alive)
+            int at = tree._focus.Node;
+            foreach (NativeViewControl control in _shown)
             {
-                foreach ((int node, INativeView view, _, _) in _views)
-                {
-                    if (node == at)
-                    {
-                        focused = view;
-                        break;
-                    }
-                }
-            }
-
-            if (ReferenceEquals(focused, _focusedView))
-            {
-                return;
-            }
-
-            _focusedView?.GiveUpFocus();
-            _focusedView = focused;
-            focused?.TakeFocus(!_tree._focusBackward);
-            _tree._focusBackward = false;
-        }
-
-        /// <summary>
-        /// Takes what each native view has to say: focus that went into one (a click in it) or left it at an end
-        /// (Tab), and the messages owed for what changed in them, queued as the tree's own. True if the page should
-        /// render again.
-        /// </summary>
-        public override bool TakeNews(double now)
-        {
-            bool changed = false;
-            foreach ((int node, INativeView view, TMsg message, bool hasMessage) in _views)
-            {
-                NativeViewNews news = view.TakeNews();
-                if (news == NativeViewNews.None)
+                bool focused = control.Placed && at >= 0 && at == control.At && control.Seen == tree._generation;
+                if (focused == control.HasKeyboard)
                 {
                     continue;
                 }
 
-                if ((news & NativeViewNews.Changed) != 0)
+                control.HasKeyboard = focused;
+                if (focused)
                 {
-                    changed = true;
-                    if (hasMessage)
-                    {
-                        _tree.QueueMessage(message);
-                    }
+                    control.View.TakeFocus(!tree._focusBackward);
+                    tree._focusBackward = false;
                 }
-
-                if ((news & NativeViewNews.Focused) != 0 && _tree._focus.Node != node && _tree._nodes[node].Alive)
+                else
                 {
-                    _tree.Now = now;
-                    _focusedView = view; // it has the keyboard already
-                    _tree.QuietFocus(node);
-                    changed = true;
-                }
-
-                bool left = (news & (NativeViewNews.LeftForward | NativeViewNews.LeftBackward)) != 0;
-                if (left && _tree._focus.Node == node)
-                {
-                    bool backward = (news & NativeViewNews.LeftBackward) != 0;
-                    _focusedView = null; // it gave the keyboard up itself
-                    _tree.PointerLed = false;
-                    _tree.FocusNext(backward, now);
-                    changed = true;
+                    control.View.GiveUpFocus();
                 }
             }
-
-            return changed;
         }
+
+        /// <summary>
+        /// What the view had to say, as its timer runs: focus that went into it (a click in it) or left it at an end
+        /// (Tab), and its message for what changed in it.
+        /// </summary>
+        public NativeViewNews TakeNews(NativeViewControl control, double now)
+        {
+            NativeViewNews news = control.View.TakeNews();
+            if (_tree is not { } tree || news == NativeViewNews.None || control.Seen != tree._generation)
+            {
+                return NativeViewNews.None;
+            }
+
+            int node = control.At;
+            bool here = tree._nodes[node].Alive && tree._focus.Node == node;
+            if ((news & NativeViewNews.Focused) != 0 && !here && tree._nodes[node].Alive)
+            {
+                control.HasKeyboard = true; // it has the keyboard already
+                tree.Now = now;
+                tree.QuietFocus(node);
+            }
+
+            bool left = (news & (NativeViewNews.LeftForward | NativeViewNews.LeftBackward)) != 0;
+            if (left && here)
+            {
+                control.HasKeyboard = false; // it gave the keyboard up itself
+                tree.PointerLed = false;
+                tree.FocusNext((news & NativeViewNews.LeftBackward) != 0, now);
+            }
+
+            return news;
+        }
+    }
+
+    // The state of an element showing a native view: the tree's hooks for it, and the view's own site in the window.
+    private sealed class NativeViewControl(NativeViewPlaces places, INativeView view) : ControlState, INativeViewSite
+    {
+        public readonly INativeView View = view;
+        public bool Sends;       // the element delivers a message when the view changes
+        public bool Placed;      // given its site and placed at least once
+        public bool HasKeyboard; // the view was handed the keyboard and hasn't given it back
+        public uint Seen;        // the tree's update that last showed it (0: none yet)
+        public int At;           // the node it's shown in, as of that update
+        public int Hole;         // the visual its hole was asked for in, or 0
+
+        protected override void OnRendered() => places.Rendered(this, (ElementTree<TMsg>)Host!, Node);
+
+        protected override void OnFocus() => places.SyncFocus();
+
+        protected override void OnTimer()
+        {
+            Due = double.PositiveInfinity;
+            NativeViewNews news = places.TakeNews(this, Now);
+            if (Sends && (news & NativeViewNews.Changed) != 0)
+            {
+                Send();
+            }
+
+            if (news != NativeViewNews.None)
+            {
+                Redraw();
+            }
+        }
+
+        // The view has news: its timer runs at once, on the app thread.
+        public void HasNews() => Due = 0;
+
+        bool INativeViewSite.IsShortcut(int key, KeyModifiers modifiers) => places.IsShortcut(key, modifiers);
+
+        void INativeViewSite.HasNews() => HasNews();
     }
 }

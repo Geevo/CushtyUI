@@ -103,9 +103,15 @@ public class WebViewTests
 
         public void GiveUpFocus() => Calls.Add("give up");
 
-        public void WindowMoved() => Calls.Add("moved");
 
         public void UseSite(INativeViewSite site) => Site = site;
+
+        // What the engine says happened, as it would on the app thread.
+        public void Tell(NativeViewNews news)
+        {
+            News |= news;
+            Site?.HasNews();
+        }
 
         public NativeViewNews TakeNews()
         {
@@ -218,7 +224,7 @@ public class WebViewTests
     {
         var scene = new GpuCs.Scene.Scene();
         host.Compositor.BuildScene(scene, host.Now);
-        return scene.Holes?.All.ToArray() ?? [];
+        return scene.Holes?.Of(scene).ToArray() ?? [];
     }
 
     [Test]
@@ -323,7 +329,7 @@ public class WebViewTests
         await Assert.That(string.Join(", ", view.Calls)).IsEqualTo("focus forward");
 
         // Tab past the page's last link: the view says so, and the focus goes on to the next control.
-        view.News = NativeViewNews.LeftForward;
+        view.Tell(NativeViewNews.LeftForward);
         host.Pump();
         host.Settle();
         await Assert.That(host.Focused?.Name).IsEqualTo("After");
@@ -344,7 +350,7 @@ public class WebViewTests
         var app = new BrowserApp();
         var engine = new FakeHost();
         using HeadlessHost host = WithEngine(app, engine, fonts);
-        engine.View.News = NativeViewNews.Focused | NativeViewNews.Changed;
+        engine.View.Tell(NativeViewNews.Focused | NativeViewNews.Changed);
         host.Pump();
         host.Settle();
         await Assert.That(host.Focused?.Name).IsEqualTo("Web page");

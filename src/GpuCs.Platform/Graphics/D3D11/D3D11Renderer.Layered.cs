@@ -11,7 +11,11 @@ namespace GpuCs.Graphics.D3D11;
 // that never shows one keeps none of it.
 public sealed unsafe partial class D3D11Renderer
 {
-    private static LayerDrawing? s_layerDrawing;
+    // Its own class, with no static constructor to run first, so the frame asks for it at the cost of a load.
+    private static class LayerHook
+    {
+        public static LayerDrawing? Drawing;
+    }
     private WindowLayers? _windowLayers; // the window's layers, while it's drawn into them
     private nint _overChain, _overBuffer;
     private uint _overWidth, _overHeight;
@@ -21,13 +25,13 @@ public sealed unsafe partial class D3D11Renderer
     /// From now on a renderer whose window has layers (<see cref="WindowLayers.Of"/>) draws into them, the first frame
     /// it has something drawn in by the system.
     /// </summary>
-    internal static void DrawIntoLayers() => s_layerDrawing ??= new Layered();
+    internal static void DrawIntoLayers() => LayerHook.Drawing ??= new Layered();
 
     private abstract class LayerDrawing
     {
         /// <summary>Draws and presents the frame into the window's layers: false to draw it as ever.</summary>
         public abstract bool EndFrame(
-            D3D11Renderer renderer, Scene.Scene scene, ColorF clear, float scale, GlyphCache? glyphs,
+            D3D11Renderer renderer, Scene.Scene scene, in ColorF clear, float scale, GlyphCache? glyphs,
             ImageCache? images, Action? beforePresent);
 
         /// <summary>The device is going: the layers with it.</summary>
@@ -37,14 +41,23 @@ public sealed unsafe partial class D3D11Renderer
     private sealed class Layered : LayerDrawing
     {
         public override bool EndFrame(
-            D3D11Renderer renderer, Scene.Scene scene, ColorF clear, float scale, GlyphCache? glyphs,
+            D3D11Renderer renderer, Scene.Scene scene, in ColorF clear, float scale, GlyphCache? glyphs,
             ImageCache? images, Action? beforePresent)
         {
-            if (renderer.IsOffscreen)
+            if (!renderer._inFrame || renderer.IsOffscreen || !InLayers(renderer, scene))
             {
                 return false;
             }
 
+            renderer._inFrame = false;
+            renderer.DrawLayered(scene, clear, scale, glyphs, images, beforePresent);
+            return true;
+        }
+
+        // Whether the frame goes into the window's layers: it does from the first frame with a view in them till the
+        // window has none.
+        private static bool InLayers(D3D11Renderer renderer, Scene.Scene scene)
+        {
             if (renderer._windowLayers is { IsOpen: false })
             {
                 Leave(renderer);
@@ -52,7 +65,7 @@ public sealed unsafe partial class D3D11Renderer
 
             if (renderer._windowLayers == null)
             {
-                bool holes = scene.Holes is { } sceneHoles && !sceneHoles.All.IsEmpty;
+                bool holes = scene.HoleCount > 0;
                 WindowLayers? layers = holes ? WindowLayers.Of(renderer._native.Window) : null;
                 if (layers == null || !Enter(renderer, layers))
                 {
@@ -65,7 +78,6 @@ public sealed unsafe partial class D3D11Renderer
                 ResizeOver(renderer); // the window's buffers were resized: the layer over the views too
             }
 
-            renderer.DrawLayered(scene, clear, scale, glyphs, images, beforePresent);
             return true;
         }
 
@@ -242,7 +254,7 @@ public sealed unsafe partial class D3D11Renderer
         }
 
         _overShown = over;
-        _windowLayers!.Show(scene.Holes!.All, transforms, scale, Origin);
+        _windowLayers!.Show(scene.Holes!.Of(scene), transforms, scale, Origin);
         beforePresent?.Invoke();
         Present();
         if (presentOver)
@@ -256,12 +268,12 @@ public sealed unsafe partial class D3D11Renderer
     // The first quad drawn over the first view: after the whole of a group it's in, which is drawn as one.
     private static int SplitAt(Scene.Scene scene)
     {
-        if (scene.Holes is not { } holes || holes.All.IsEmpty)
+        if (scene.HoleCount == 0)
         {
             return int.MaxValue;
         }
 
-        int split = holes.All[0].Quad;
+        int split = scene.Holes!.Of(scene)[0].Quad;
         bool moved = true;
         while (moved)
         {

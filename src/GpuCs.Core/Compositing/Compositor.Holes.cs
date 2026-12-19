@@ -8,6 +8,7 @@ namespace GpuCs.Compositing;
 public sealed partial class Compositor
 {
     private static HoleDrawing? s_holes;
+    private HashSet<int>? _holeIds; // the visuals the system draws in, made by the first
 
     /// <summary>Visuals marked <see cref="CommandKind.SetHole"/> are drawn as holes from now on.</summary>
     public static void DrawHoles() => s_holes ??= new Holes();
@@ -16,30 +17,35 @@ public sealed partial class Compositor
     {
         public abstract void Set(Compositor compositor, in CompositorCommand command);
 
-        public abstract void Emit(
-            Compositor compositor, Scene.Scene scene, ref Visual visual, ref Frame frame, float width, float height,
-            double time);
+        /// <summary>The hole of visual <paramref name="index"/>, if it's one, as the scene is built.</summary>
+        public abstract void Emit(Compositor compositor, Scene.Scene scene, int index);
     }
 
     private sealed class Holes : HoleDrawing
     {
         public override void Set(Compositor compositor, in CompositorCommand command)
         {
-            bool hole = command.Value.X != 0;
-            if (compositor._indexById.TryGetValue(command.VisualId, out int index)
-                && compositor._visuals[index].Hole != hole)
+            HashSet<int> ids = compositor._holeIds ??= [];
+            bool changed = command.Value.X != 0 ? ids.Add(command.VisualId) : ids.Remove(command.VisualId);
+            if (changed)
             {
-                compositor._visuals[index].Hole = hole;
                 compositor.NeedsRedraw = true;
             }
         }
 
         // Over the element's own box, under what it holds and what comes after.
-        public override void Emit(
-            Compositor compositor, Scene.Scene scene, ref Visual visual, ref Frame frame, float width, float height,
-            double time)
+        public override void Emit(Compositor compositor, Scene.Scene scene, int index)
         {
-            double radius = compositor._tracks[visual.TrackSlot][Radius].Value(time);
+            ref Visual visual = ref compositor._visuals[index];
+            if (!compositor._holeIds!.Contains(visual.Id))
+            {
+                return;
+            }
+
+            ref Frame frame = ref compositor._frame[index];
+            float width = MathF.Max(0, frame.Rect.Width);
+            float height = MathF.Max(0, frame.Rect.Height);
+            double radius = compositor._tracks[visual.TrackSlot][Radius].Value(compositor._sceneTime);
             float corner = Math.Clamp((float)radius, 0, MathF.Min(width, height) / 2);
             SceneHoles holes = scene.Holes ??= new SceneHoles();
             holes.Add(scene, new HolePrimitive

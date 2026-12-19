@@ -288,7 +288,6 @@ public sealed partial class Compositor(GlyphCache? glyphCache = null, ImageCache
         // An opacity group: visuals placed under it inherit its opacity but are not clipped to it.
         public bool PassThrough;
         public bool NoHit;          // the pointer goes through it to what's under (HitTest(false))
-        public bool Hole;           // the system draws in its place (a web page): see HolePrimitive
         // != 0: visual id of a scroller whose sideways offset this one's children also follow, or, by ScrollXMode,
         // that it is held still against (a table's pinned column) or clipped short of the pinned columns under.
         public int ScrollXId;

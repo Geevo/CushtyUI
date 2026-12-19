@@ -8,14 +8,12 @@ public sealed partial class Ui<TMsg>
     /// <summary>What the tree does for the native views, made by the first; null in an app that shows none.</summary>
     internal NativeViewWork<TMsg>? NativeViewWork { get; private set; }
 
-    /// <summary>The window the page is described for, whose web views these are; set by the host.</summary>
-    internal UiContext? Context { get; set; }
-
     /// <summary>
     /// The window's web views, made over it by the system's engine as the first is asked for; null where there are
     /// none (headless, the web host).
     /// </summary>
-    public IWebViewHost? WebViews => Context is { } window ? window.WebViews ?? window.WindowControls?.WebViews : null;
+    public IWebViewHost? WebViews =>
+        CommandScope.Context is { } window ? window.WebViews ?? window.WindowControls?.WebViews : null;
 
     /// <summary>
     /// Shows <paramref name="view"/> in <paramref name="element"/>'s place, placed after layout and moved by its
@@ -26,6 +24,6 @@ public sealed partial class Ui<TMsg>
     {
         ArgumentNullException.ThrowIfNull(view);
         NativeViewWork ??= ElementTree<TMsg>.MakeNativeViewWork();
-        NativeViewWork.Describe(element.Index, view, changed.GetValueOrDefault(), changed.HasValue);
+        element.Control(NativeViewWork.ControlOf(view, changed.HasValue), changed.GetValueOrDefault());
     }
 }

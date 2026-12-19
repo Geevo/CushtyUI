@@ -135,9 +135,9 @@ public sealed partial class Compositor
         float width = MathF.Max(0, frame.Rect.Width);
         float height = MathF.Max(0, frame.Rect.Height);
         EmitBox(scene, index, ref visual, ref frame, width, height, opacity, time);
-        if (visual.Hole && s_holes != null)
+        if (_holeIds != null)
         {
-            s_holes.Emit(this, scene, ref visual, ref frame, width, height, time);
+            s_holes!.Emit(this, scene, index);
         }
 
         EmitPictures(scene, ref visual, ref frame, width > 0 && height > 0, opacity, scale, time, ref counts);
