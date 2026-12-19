@@ -86,10 +86,16 @@ jobs:
         run: |
           # SDL's window, drawn by the default renderer into its CAMetalLayer, and the screen taken while it shows.
           dotnet run --project samples/Gallery -c Release --no-build -- \
-            --live 'wait 3; click "Glass" tab; wait 1; measure; wait 3; quit' > "$OUT/window.txt" 2>&1 &
+            --live 'wait 6; click "Glass" tab; wait 2; measure; wait 3; quit' > "$OUT/window.txt" 2>&1 &
           app=$!
-          sleep 12
+          for second in $(seq 30); do
+            grep -q "\[gpu-cs\] display" "$OUT/window.txt" && break
+            sleep 1
+          done
+          sleep 3
           screencapture -x "$OUT/window.png" || true
+          sleep 3
+          screencapture -x "$OUT/window-glass.png" || true
           wait $app
           status=$?
           cat "$OUT/window.txt"
