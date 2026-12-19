@@ -123,7 +123,10 @@ public sealed record WebViewSettings
     /// </summary>
     public IReadOnlyList<string> Schemes { get; init; } = [];
 
-    /// <summary>Downloads go to the user's downloads folder; without it a download is refused.</summary>
+    /// <summary>
+    /// Downloads go to the user's downloads folder; without it, or <see cref="WebAsks.Downloads"/> for the app to say
+    /// where, a download is refused.
+    /// </summary>
     public bool Downloads { get; init; }
 
     /// <summary>The engine's developer tools, opened from its context menu or F12.</summary>
@@ -140,12 +143,57 @@ public sealed record WebViewSettings
     public string? DataFolder { get; init; }
 
     /// <summary>
+    /// What the app answers itself, its requests coming to the view's state; the rest the defaults do.
+    /// </summary>
+    public WebAsks Asks { get; init; }
+
+    /// <summary>
+    /// The permissions a page may ask for, each asked of the app with <see cref="WebAsks.Permissions"/> and given
+    /// without it; any other is refused. None by default: a page's content is untrusted.
+    /// </summary>
+    public WebPermission Permissions { get; init; }
+
+    /// <summary>
+    /// The app's own pages, answered from C# on the app thread: a request under <see cref="AppOrigin"/> comes here,
+    /// with its path, and null is a 404. The pages are a secure context, as https is.
+    /// </summary>
+    public Func<WebResourceRequest, WebResource?>? AppPages { get; init; }
+
+    /// <summary>
+    /// A script run in each page before the page's own, in the top frame only (not in the frames it holds), after
+    /// the <c>gpucs</c> bridge is there.
+    /// </summary>
+    public string? StartScript { get; init; }
+
+    /// <summary>What the view says it is to sites in place of the engine's own (its User-Agent), or null.</summary>
+    public string? UserAgent { get; init; }
+
+    /// <summary>
+    /// Where the app's own pages are (<see cref="AppPages"/>), a path after it: https://app.gpucs.localhost/ on
+    /// Windows, whose engine serves an app's pages only under an http or https address, gpucs-app://app/ on macOS and
+    /// Linux.
+    /// </summary>
+    public static string AppOrigin => OperatingSystem.IsWindows() ? "https://app.gpucs.localhost/" : "gpucs-app://app/";
+
+    /// <summary>The address of the app's own page at <paramref name="path"/> (index.html, css/site.css).</summary>
+    public static string AppAddress(string path)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        return AppOrigin + path.TrimStart('/');
+    }
+
+    /// <summary>
     /// Whether <paramref name="address"/> may be shown in the view: http, https, about and data, and a <c>file:</c>
     /// address if <see cref="Files"/>. Any other scheme would start the program registered for it.
     /// </summary>
     public bool Allows(string address)
     {
         ReadOnlySpan<char> scheme = SchemeOf(address);
+        if (IsAppPage(address))
+        {
+            return true;
+        }
+
         if (scheme.Equals("http", StringComparison.OrdinalIgnoreCase)
             || scheme.Equals("https", StringComparison.OrdinalIgnoreCase)
             || scheme.Equals("about", StringComparison.OrdinalIgnoreCase)
@@ -156,6 +204,12 @@ public sealed record WebViewSettings
 
         return Files && scheme.Equals("file", StringComparison.OrdinalIgnoreCase);
     }
+
+    /// <summary>
+    /// Whether <paramref name="address"/> is one of the app's own pages, under <see cref="AppOrigin"/>.
+    /// </summary>
+    public bool IsAppPage(string address) =>
+        AppPages != null && address.StartsWith(AppOrigin, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Whether <paramref name="address"/> is of one of the app's own <see cref="Schemes"/>.</summary>
     public bool IsOwnScheme(string address)
@@ -219,6 +273,47 @@ public interface IWebView : INativeView, IDisposable
 
     /// <summary>The page shown dark or light from now on (prefers-color-scheme); null for the system's.</summary>
     void SetDark(bool? dark);
+
+    /// <summary>What this engine can do beyond showing pages: a call for what it can't does nothing.</summary>
+    WebViewFeatures Features { get; }
+
+    /// <summary>
+    /// Finds <paramref name="text"/> in the page, every match marked and the first shown; empty stops finding. The
+    /// engine says how many it found (<see cref="IWebViewEvents.FindChanged"/>).
+    /// </summary>
+    void Find(string text, bool matchCase);
+
+    /// <summary>Shows the next match of what's found, or the one before.</summary>
+    void FindNext(bool forward);
+
+    /// <summary>The page drawn this much larger (1 as it is), its text and boxes alike.</summary>
+    void SetZoom(double zoom);
+
+    /// <summary>The system's print dialog for the page.</summary>
+    void Print();
+
+    /// <summary>
+    /// Saves the page as a PDF at <paramref name="path"/>: <see cref="IWebViewEvents.PdfSaved"/> after.
+    /// </summary>
+    void SaveAsPdf(string path);
+
+    /// <summary>The page's sound off, or on again.</summary>
+    void SetMuted(bool muted);
+
+    /// <summary>The cookies sent to <paramref name="address"/> (all of them for null), told by
+    /// <see cref="IWebViewEvents.CookiesRead"/>.</summary>
+    void ReadCookies(string? address);
+
+    /// <summary>Sets <paramref name="cookie"/>, adding it or changing the one of its name, domain and path.</summary>
+    void SetCookie(WebCookie cookie);
+
+    /// <summary>Deletes the cookie <paramref name="name"/> sent to <paramref name="address"/>; every cookie for
+    /// null.</summary>
+    void DeleteCookies(string? name, string? address);
+
+    /// <summary>Clears what the engine keeps of <paramref name="data"/>: <see cref="IWebViewEvents.DataCleared"/>
+    /// after.</summary>
+    void ClearData(WebData data);
 }
 
 /// <summary>What a web view hears from its engine, on the app thread.</summary>
@@ -234,7 +329,7 @@ public interface IWebViewEvents
     /// A page is about to be opened, in the view or by a link: false stops it. <paramref name="byUser"/> is a click
     /// or typing rather than the page's own script.
     /// </summary>
-    bool NavigationStarting(string address, bool byUser);
+    bool NavigationStarting(string address, bool byUser, WebNavigationKind kind);
 
     /// <summary>
     /// The page asked for a new window at <paramref name="address"/>, which isn't opened in the view: true when the
@@ -259,4 +354,57 @@ public interface IWebViewEvents
 
     /// <summary>The page sent <paramref name="text"/> with <c>gpucs.postMessage</c>.</summary>
     void MessageReceived(string text);
+
+    /// <summary>A download began: <see cref="WebDownloadStatus.Asking"/> with <see cref="WebAsks.Downloads"/>,
+    /// running otherwise.</summary>
+    void DownloadStarted(WebDownload download);
+
+    /// <summary>A download got further, finished or failed: its state says which.</summary>
+    void DownloadChanged(WebDownload download);
+
+    /// <summary>A page asks for a permission the app answers (<see cref="WebAsks.Permissions"/>).</summary>
+    void PermissionRequested(WebPermissionRequest request);
+
+    /// <summary>A site's certificate isn't valid, which the app answers (<see cref="WebAsks.CertificateErrors"/>).
+    /// </summary>
+    void CertificateError(WebCertificateError error);
+
+    /// <summary>A site asks to sign in, which the app answers (<see cref="WebAsks.SignIn"/>).</summary>
+    void SignInRequested(WebSignInRequest request);
+
+    /// <summary>A right click, for the app's own menu (<see cref="WebAsks.ContextMenu"/>).</summary>
+    void ContextMenuRequested(WebContextMenu menu);
+
+    /// <summary>What's found in the page: how many matches, and which is shown (from 1; 0 for none).</summary>
+    void FindChanged(int matches, int active);
+
+    /// <summary>The page's zoom changed (Ctrl and the wheel, or the app).</summary>
+    void ZoomChanged(double zoom);
+
+    /// <summary>The page's sound was turned off or on, or it began or stopped playing some.</summary>
+    void AudioChanged(bool muted, bool playing);
+
+    /// <summary>
+    /// An element of the page asks to fill the screen (a video), or no longer: the app makes the view and its window
+    /// fill it, or leaves them.
+    /// </summary>
+    void FullScreenChanged(bool fullScreen);
+
+    /// <summary>The page's icon changed: its address, and the image as PNG, or null for none.</summary>
+    void FaviconChanged(string? address, byte[]? png);
+
+    /// <summary>A PDF asked for with <see cref="IWebView.SaveAsPdf"/> was saved, or not.</summary>
+    void PdfSaved(string path, bool saved);
+
+    /// <summary>The cookies asked for with <see cref="IWebView.ReadCookies"/>.</summary>
+    void CookiesRead(IReadOnlyList<WebCookie> cookies);
+
+    /// <summary>What <see cref="IWebView.ClearData"/> was asked to clear is gone.</summary>
+    void DataCleared();
+
+    /// <summary>
+    /// The page's content process ended (it crashed, or ran out of memory) and the engine is still there: the page
+    /// shows nothing until it's reloaded.
+    /// </summary>
+    void PageCrashed();
 }

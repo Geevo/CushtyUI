@@ -16,6 +16,15 @@ public enum WebViewStatus : byte
     Unavailable,
 }
 
+/// <summary>Where a PDF asked for with <see cref="WebViewState.SaveAsPdf"/> is.</summary>
+public enum WebPdfStatus : byte
+{
+    None,
+    Saving,
+    Saved,
+    Failed,
+}
+
 /// <summary>
 /// A web page for <c>WebView</c>, drawn by the browser engine the system has (WebView2 on Windows, WebKitGTK on
 /// Linux): keep one per page shown and pass it on every render. Opening an address, going back and forward and
@@ -26,6 +35,12 @@ public enum WebViewStatus : byte
 /// <para>What the page shows is untrusted: a link it opens in a new window goes to the system's browser (an http,
 /// https or mailto address only), <c>file:</c> and other schemes aren't opened unless the settings allow them, and a
 /// download is refused. Dispose it when the page is gone for good: its engine's processes end.</para>
+/// <para>What the page asks of the app comes to the state to answer as the app likes, each named in the settings'
+/// <see cref="WebViewSettings.Asks"/>: <see cref="Downloads"/> waiting for a place, <see cref="PermissionRequests"/>,
+/// a <see cref="CertificateError"/>, a <see cref="SignIn"/> and a <see cref="ContextMenu"/>. What the app asks of
+/// the page are calls: <see cref="Find"/>, <see cref="SetZoom"/>, <see cref="Print"/>, <see cref="SaveAsPdf"/>,
+/// <see cref="SetMuted"/>, the cookies and <see cref="ClearData"/>. The same on every system; what the engine there
+/// can't do is missing from <see cref="Features"/> and does nothing.</para>
 /// </summary>
 public sealed class WebViewState : IWebViewEvents, IDisposable
 {
@@ -33,6 +48,13 @@ public sealed class WebViewState : IWebViewEvents, IDisposable
     private const int MaxMessages = 256;
 
     private readonly Queue<string> _messages = new();
+    private readonly List<WebDownload> _downloads = [];
+    private readonly List<WebPermissionRequest> _permissions = [];
+    private readonly List<WebHistoryEntry> _history = [];
+    private IReadOnlyList<WebCookie> _cookies = [];
+    private int _historyIndex = -1;
+    private WebNavigationKind? _starting; // how the page now opening came to be, till its address shows
+    private int _goingBy; // the steps through the history the app asked for, till the page shows
     private IWebView? _engine;
     private (Kind What, string? Text) _asked; // what to show once the engine is up
     private bool? _dark;
@@ -98,6 +120,84 @@ public sealed class WebViewState : IWebViewEvents, IDisposable
     /// <summary>The engine drawing the page, once one was made; null headless and where there's none.</summary>
     internal IWebView? Engine => _engine;
 
+    /// <summary>What the engine here can do beyond showing pages; none till it's running.</summary>
+    public WebViewFeatures Features => Running()?.Features ?? WebViewFeatures.None;
+
+    /// <summary>The pages visited, oldest first, the one shown at <see cref="HistoryIndex"/>.</summary>
+    public IReadOnlyList<WebHistoryEntry> History => _history;
+
+    /// <summary>Where the page shown is in <see cref="History"/>; -1 before the first.</summary>
+    public int HistoryIndex => _historyIndex;
+
+    /// <summary>The page's content process ended: it shows nothing till <see cref="Reload"/>.</summary>
+    public bool IsCrashed { get; private set; }
+
+    /// <summary>The downloads of this view, oldest first, done ones too till <see cref="ForgetDownload"/>.</summary>
+    public IReadOnlyList<WebDownload> Downloads => _downloads;
+
+    /// <summary>The permissions pages ask for, waiting for the app (<see cref="WebAsks.Permissions"/>).</summary>
+    public IReadOnlyList<WebPermissionRequest> PermissionRequests
+    {
+        get
+        {
+            _permissions.RemoveAll(static request => request.IsAnswered);
+            return _permissions;
+        }
+    }
+
+    /// <summary>A site whose certificate isn't valid, waiting for the app (<see cref="WebAsks.CertificateErrors"/>).
+    /// </summary>
+    public WebCertificateError? CertificateError => _certificateError is { IsAnswered: false } error ? error : null;
+
+    /// <summary>A site asking to sign in, waiting for the app (<see cref="WebAsks.SignIn"/>).</summary>
+    public WebSignInRequest? SignIn => _signIn is { IsAnswered: false } request ? request : null;
+
+    /// <summary>A right click waiting for the app's own menu (<see cref="WebAsks.ContextMenu"/>), at its
+    /// <see cref="WebContextMenu.X"/> and <see cref="WebContextMenu.Y"/> in the view.</summary>
+    public WebContextMenu? ContextMenu => _contextMenu is { IsAnswered: false } menu ? menu : null;
+
+    private WebCertificateError? _certificateError;
+    private WebSignInRequest? _signIn;
+    private WebContextMenu? _contextMenu;
+
+    /// <summary>What's being found in the page, empty for nothing.</summary>
+    public string FindText { get; private set; } = "";
+
+    /// <summary>How many matches of <see cref="FindText"/> the page has.</summary>
+    public int FindMatches { get; private set; }
+
+    /// <summary>Which match is shown, from 1; 0 for none.</summary>
+    public int FindActive { get; private set; }
+
+    /// <summary>How much larger the page is drawn: 1 as it is.</summary>
+    public double Zoom { get; private set; } = 1;
+
+    public bool IsMuted { get; private set; }
+
+    /// <summary>The page is playing sound.</summary>
+    public bool IsPlayingAudio { get; private set; }
+
+    /// <summary>
+    /// An element of the page asks to fill the screen (a video playing full screen): the app makes the view fill
+    /// its window, and the window the screen, till it's false again.
+    /// </summary>
+    public bool IsFullScreen { get; private set; }
+
+    /// <summary>The page's icon's address, or null.</summary>
+    public string? FaviconAddress { get; private set; }
+
+    /// <summary>The page's icon as PNG, or null.</summary>
+    public byte[]? Favicon { get; private set; }
+
+    /// <summary>Where the last PDF asked for is.</summary>
+    public WebPdfStatus PdfStatus { get; private set; }
+
+    /// <summary>The cookies <see cref="ReadCookies"/> last read.</summary>
+    public IReadOnlyList<WebCookie> Cookies => _cookies;
+
+    /// <summary>Data asked to be cleared isn't gone yet.</summary>
+    public bool IsClearingData { get; private set; }
+
     /// <summary>Opens <paramref name="address"/>.</summary>
     public void Navigate(string address)
     {
@@ -128,11 +228,186 @@ public sealed class WebViewState : IWebViewEvents, IDisposable
         _asked = (Kind.Html, html);
     }
 
-    public void GoBack() => Running()?.GoBack();
+    public void GoBack()
+    {
+        if (Running() is { } engine)
+        {
+            _goingBy = -1;
+            engine.GoBack();
+        }
+    }
 
-    public void GoForward() => Running()?.GoForward();
+    public void GoForward()
+    {
+        if (Running() is { } engine)
+        {
+            _goingBy = 1;
+            engine.GoForward();
+        }
+    }
 
-    public void Reload() => Running()?.Reload();
+    /// <summary>Goes to the page at <paramref name="index"/> in <see cref="History"/>.</summary>
+    public void GoTo(int index)
+    {
+        if (Running() is not { } engine || index < 0 || index >= _history.Count || index == _historyIndex)
+        {
+            return;
+        }
+
+        _goingBy = index - _historyIndex;
+        engine.RunScript(string.Create(
+            System.Globalization.CultureInfo.InvariantCulture, $"history.go({_goingBy})"));
+    }
+
+    /// <summary>Loads the page again; after a crash, brings it back.</summary>
+    public void Reload()
+    {
+        IsCrashed = false;
+        Running()?.Reload();
+    }
+
+    /// <summary>
+    /// Starts the engine again after its process went (<see cref="WebViewStatus.Unavailable"/>), at the address it
+    /// showed: the next render makes it.
+    /// </summary>
+    public void Restart()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        DropRequests();
+        _engine?.Dispose();
+        _engine = null;
+        Status = WebViewStatus.NotStarted;
+        Problem = null;
+        IsCrashed = false;
+        if (Address.Length > 0 && _asked.What == Kind.None)
+        {
+            _asked = (Kind.Address, Address);
+        }
+    }
+
+    /// <summary>Finds <paramref name="text"/> in the page, every match marked and the first shown.</summary>
+    public void Find(string text, bool matchCase = false)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        FindText = text;
+        if (text.Length == 0)
+        {
+            FindMatches = 0;
+            FindActive = 0;
+        }
+
+        Running()?.Find(text, matchCase);
+    }
+
+    public void FindNext() => FindStep(true);
+
+    public void FindPrevious() => FindStep(false);
+
+    private void FindStep(bool forward)
+    {
+        if (FindText.Length > 0)
+        {
+            Running()?.FindNext(forward);
+        }
+    }
+
+    /// <summary>Stops finding: the marks go.</summary>
+    public void StopFinding() => Find("");
+
+    /// <summary>Draws the page <paramref name="zoom"/> times as large, from a quarter to five times.</summary>
+    public void SetZoom(double zoom)
+    {
+        Zoom = Math.Clamp(zoom, 0.25, 5);
+        Running()?.SetZoom(Zoom);
+    }
+
+    /// <summary>The system's print dialog for the page.</summary>
+    public void Print() => Running()?.Print();
+
+    /// <summary>
+    /// Saves the page as a PDF at <paramref name="path"/>: <see cref="PdfStatus"/> says when it's done.
+    /// </summary>
+    public void SaveAsPdf(string path)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(path);
+        if (Running() is { } engine && (engine.Features & WebViewFeatures.SaveAsPdf) != 0)
+        {
+            PdfStatus = WebPdfStatus.Saving;
+            engine.SaveAsPdf(path);
+        }
+    }
+
+    public void SetMuted(bool muted)
+    {
+        if (Running() is { } engine)
+        {
+            IsMuted = muted;
+            engine.SetMuted(muted);
+        }
+    }
+
+    /// <summary>Reads the cookies sent to <paramref name="address"/>, all of them for null, into
+    /// <see cref="Cookies"/>.</summary>
+    public void ReadCookies(string? address = null) => Running()?.ReadCookies(address);
+
+    public void SetCookie(WebCookie cookie)
+    {
+        ArgumentNullException.ThrowIfNull(cookie);
+        Running()?.SetCookie(cookie);
+    }
+
+    /// <summary>Deletes the cookie <paramref name="name"/> sent to <paramref name="address"/>.</summary>
+    public void DeleteCookie(string name, string address)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(address);
+        Running()?.DeleteCookies(name, address);
+    }
+
+    public void DeleteAllCookies() => Running()?.DeleteCookies(null, null);
+
+    /// <summary>Clears what the engine keeps of <paramref name="data"/>, for every page of the app's data folder.
+    /// </summary>
+    public void ClearData(WebData data = WebData.All)
+    {
+        if (Running() is { } engine)
+        {
+            IsClearingData = true;
+            engine.ClearData(data);
+        }
+    }
+
+    /// <summary>Takes a download done, failed or cancelled off <see cref="Downloads"/>.</summary>
+    public void ForgetDownload(WebDownload download)
+    {
+        ArgumentNullException.ThrowIfNull(download);
+        if (download.Status is not (WebDownloadStatus.Asking or WebDownloadStatus.Running))
+        {
+            _downloads.Remove(download);
+        }
+    }
+
+    // The engine goes: what waits for the app is answered as if it said no.
+    private void DropRequests()
+    {
+        foreach (WebPermissionRequest request in _permissions)
+        {
+            request.Refuse();
+        }
+
+        _permissions.Clear();
+        _certificateError?.Refuse();
+        _signIn?.Cancel();
+        _contextMenu?.Close();
+        foreach (WebDownload download in _downloads)
+        {
+            download.Cancel();
+        }
+    }
 
     /// <summary>Stops the page loading.</summary>
     public void Stop() => Running()?.Stop();
@@ -219,16 +494,89 @@ public sealed class WebViewState : IWebViewEvents, IDisposable
         Status = WebViewStatus.Unavailable;
         Problem = reason;
         IsLoading = false;
+        DropRequests();
     }
 
-    bool IWebViewEvents.NavigationStarting(string address, bool byUser) =>
-        AllowNavigation?.Invoke(address) ?? true;
+    bool IWebViewEvents.NavigationStarting(string address, bool byUser, WebNavigationKind kind)
+    {
+        bool allowed = AllowNavigation?.Invoke(address) ?? true;
+        if (allowed)
+        {
+            _starting = kind;
+            IsCrashed = false;
+        }
+
+        return allowed;
+    }
 
     bool IWebViewEvents.NewWindowRequested(string address) => NewWindow?.Invoke(address) ?? false;
 
-    void IWebViewEvents.AddressChanged(string address) => Address = address;
+    void IWebViewEvents.AddressChanged(string address)
+    {
+        Address = address;
+        WebNavigationKind kind = _starting ?? (_goingBy != 0 ? WebNavigationKind.BackOrForward : WebNavigationKind.New);
+        _starting = null;
+        int by = _goingBy;
+        _goingBy = 0;
+        Visited(address, kind, by);
+    }
 
-    void IWebViewEvents.TitleChanged(string title) => Title = title;
+    // The history as the engine goes through it: a new page drops those after the one shown, back and forward move
+    // along it. An engine that keeps no list of its own (WebView2) is followed the same way as one that does.
+    private void Visited(string address, WebNavigationKind kind, int by)
+    {
+        bool same = _historyIndex >= 0 && _history[_historyIndex].Address == address;
+        if (kind == WebNavigationKind.Reload || same)
+        {
+            return;
+        }
+
+        if (kind == WebNavigationKind.BackOrForward)
+        {
+            int to = StepTo(address, by);
+            if (to >= 0)
+            {
+                _historyIndex = to;
+                return;
+            }
+        }
+
+        _history.RemoveRange(_historyIndex + 1, _history.Count - _historyIndex - 1);
+        _history.Add(new WebHistoryEntry(address, ""));
+        _historyIndex = _history.Count - 1;
+    }
+
+    // Where a step back or forward went: as far as the app asked, else the nearest entry of that address.
+    private int StepTo(string address, int by)
+    {
+        int asked = _historyIndex + by;
+        if (by != 0 && asked >= 0 && asked < _history.Count && _history[asked].Address == address)
+        {
+            return asked;
+        }
+
+        for (int distance = 1; distance < _history.Count; distance++)
+        {
+            foreach (int at in (ReadOnlySpan<int>)[_historyIndex - distance, _historyIndex + distance])
+            {
+                if (at >= 0 && at < _history.Count && _history[at].Address == address)
+                {
+                    return at;
+                }
+            }
+        }
+
+        return -1;
+    }
+
+    void IWebViewEvents.TitleChanged(string title)
+    {
+        Title = title;
+        if (_historyIndex >= 0)
+        {
+            _history[_historyIndex] = _history[_historyIndex] with { Title = title };
+        }
+    }
 
     void IWebViewEvents.LoadingChanged(bool loading, string? error)
     {
@@ -252,10 +600,77 @@ public sealed class WebViewState : IWebViewEvents, IDisposable
         _messages.Enqueue(text);
     }
 
+    void IWebViewEvents.DownloadStarted(WebDownload download) => _downloads.Add(download);
+
+    void IWebViewEvents.DownloadChanged(WebDownload download)
+    {
+    }
+
+    void IWebViewEvents.PermissionRequested(WebPermissionRequest request)
+    {
+        _permissions.RemoveAll(static waiting => waiting.IsAnswered);
+        _permissions.Add(request);
+    }
+
+    void IWebViewEvents.CertificateError(WebCertificateError error)
+    {
+        _certificateError?.Refuse();
+        _certificateError = error;
+    }
+
+    void IWebViewEvents.SignInRequested(WebSignInRequest request)
+    {
+        _signIn?.Cancel();
+        _signIn = request;
+    }
+
+    void IWebViewEvents.ContextMenuRequested(WebContextMenu menu)
+    {
+        _contextMenu?.Close();
+        _contextMenu = menu;
+    }
+
+    void IWebViewEvents.FindChanged(int matches, int active)
+    {
+        FindMatches = matches;
+        FindActive = active;
+    }
+
+    void IWebViewEvents.ZoomChanged(double zoom) => Zoom = zoom;
+
+    void IWebViewEvents.AudioChanged(bool muted, bool playing)
+    {
+        IsMuted = muted;
+        IsPlayingAudio = playing;
+    }
+
+    void IWebViewEvents.FullScreenChanged(bool fullScreen) => IsFullScreen = fullScreen;
+
+    void IWebViewEvents.FaviconChanged(string? address, byte[]? png)
+    {
+        FaviconAddress = address;
+        Favicon = png;
+    }
+
+    void IWebViewEvents.PdfSaved(string path, bool saved) =>
+        PdfStatus = saved ? WebPdfStatus.Saved : WebPdfStatus.Failed;
+
+    void IWebViewEvents.CookiesRead(IReadOnlyList<WebCookie> cookies) => _cookies = cookies;
+
+    void IWebViewEvents.DataCleared() => IsClearingData = false;
+
+    void IWebViewEvents.PageCrashed()
+    {
+        IsCrashed = true;
+        IsLoading = false;
+        Error = GpuCsWords.PageCrashed;
+    }
+
     /// <summary>Closes the engine: its page and processes go. The state shows nothing after.</summary>
     public void Dispose()
     {
         _disposed = true;
+        DropRequests();
         _engine?.Dispose();
         _engine = null;
         Status = WebViewStatus.NotStarted;

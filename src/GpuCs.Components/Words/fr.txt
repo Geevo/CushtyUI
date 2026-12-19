@@ -37,3 +37,4 @@ Close = Fermer
 # Web views
 WebPage = Page web
 NoWebEngine = Les pages web ne peuvent pas être affichées ici
+PageCrashed = La page a cessé de fonctionner. Rechargez-la pour réessayer.

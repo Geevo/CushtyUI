@@ -44,3 +44,4 @@ Close = Close
 # Web views
 WebPage = Web page
 NoWebEngine = Web pages can't be shown here
+PageCrashed = The page stopped working. Reload it to try again.

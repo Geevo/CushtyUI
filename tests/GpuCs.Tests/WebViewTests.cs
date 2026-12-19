@@ -138,6 +138,28 @@ public class WebViewTests
 
         public void SetDark(bool? dark) => Calls.Add("dark " + dark);
 
+        public WebViewFeatures Features { get; set; } = (WebViewFeatures)ushort.MaxValue;
+
+        public void Find(string text, bool matchCase) => Calls.Add("find " + text);
+
+        public void FindNext(bool forward) => Calls.Add(forward ? "find next" : "find previous");
+
+        public void SetZoom(double zoom) => Calls.Add(FormattableString.Invariant($"zoom {zoom}"));
+
+        public void Print() => Calls.Add("print");
+
+        public void SaveAsPdf(string path) => Calls.Add("pdf " + path);
+
+        public void SetMuted(bool muted) => Calls.Add("muted " + muted);
+
+        public void ReadCookies(string? address) => Calls.Add("read cookies " + address);
+
+        public void SetCookie(WebCookie cookie) => Calls.Add("set cookie " + cookie.Name);
+
+        public void DeleteCookies(string? name, string? address) => Calls.Add("delete cookies " + name);
+
+        public void ClearData(WebData data) => Calls.Add("clear " + data);
+
         public void Dispose() => Calls.Add("dispose");
     }
 
@@ -430,8 +452,9 @@ public class WebViewTests
             AllowNavigation = address => !address.Contains("blocked", StringComparison.Ordinal),
         };
         IWebViewEvents events = state;
-        await Assert.That(events.NavigationStarting("https://gpucs.test/fine", byUser: true)).IsTrue();
-        await Assert.That(events.NavigationStarting("https://gpucs.test/blocked", byUser: true)).IsFalse();
+        await Assert.That(events.NavigationStarting("https://gpucs.test/fine", true, WebNavigationKind.New)).IsTrue();
+        await Assert.That(events.NavigationStarting("https://gpucs.test/blocked", true, WebNavigationKind.New))
+            .IsFalse();
         await Assert.That(events.NewWindowRequested("https://gpucs.test/popup")).IsFalse();
         state.NewWindow = address => true;
         await Assert.That(events.NewWindowRequested("https://gpucs.test/popup")).IsTrue();
@@ -456,6 +479,197 @@ public class WebViewTests
         await Assert.That(opened.Allows("myapp://open")).IsFalse();
         await Assert.That(opened.IsOwnScheme("MyApp://open")).IsTrue();
         await Assert.That(opened.IsOwnScheme("https://gpucs.test/")).IsFalse();
+    }
+
+    // A state with a running stand-in engine, and the engine's side of it.
+    private static (WebViewState State, IWebViewEvents Events, FakeView View) Running(WebViewSettings? settings = null)
+    {
+        var state = new WebViewState("https://gpucs.test/start", settings);
+        var engine = new FakeHost();
+        state.Start(engine, dark: false);
+        ((IWebViewEvents)state).Started();
+        return (state, state, engine.View);
+    }
+
+    // A page opening as the engine says it: starting, then its address and title.
+    private static void Opens(IWebViewEvents events, string address, WebNavigationKind kind, string title)
+    {
+        _ = events.NavigationStarting(address, false, kind);
+        events.AddressChanged(address);
+        events.TitleChanged(title);
+    }
+
+    [Test]
+    public async Task TheHistoryFollowsThePagesOpenedAndTheStepsThroughThem()
+    {
+        (WebViewState state, IWebViewEvents events, FakeView view) = Running();
+        Opens(events, "https://gpucs.test/one", WebNavigationKind.New, "One");
+        Opens(events, "https://gpucs.test/two", WebNavigationKind.New, "Two");
+        Opens(events, "https://gpucs.test/three", WebNavigationKind.New, "Three");
+        await Assert.That(state.History.Count).IsEqualTo(3);
+        await Assert.That(state.HistoryIndex).IsEqualTo(2);
+        await Assert.That(state.History[1]).IsEqualTo(new WebHistoryEntry("https://gpucs.test/two", "Two"));
+
+        state.GoBack();
+        Opens(events, "https://gpucs.test/two", WebNavigationKind.BackOrForward, "Two");
+        await Assert.That(state.HistoryIndex).IsEqualTo(1);
+        Opens(events, "https://gpucs.test/two", WebNavigationKind.Reload, "Two");
+        await Assert.That(state.History.Count).IsEqualTo(3);
+
+        state.GoTo(0);
+        await Assert.That(view.Calls).Contains("script");
+        Opens(events, "https://gpucs.test/one", WebNavigationKind.BackOrForward, "One");
+        await Assert.That(state.HistoryIndex).IsEqualTo(0);
+
+        // A new page from the middle drops those after it, as a browser does.
+        Opens(events, "https://gpucs.test/four", WebNavigationKind.New, "Four");
+        await Assert.That(string.Join(", ", state.History.Select(entry => entry.Title))).IsEqualTo("One, Four");
+        await Assert.That(state.HistoryIndex).IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task ADownloadWaitsForTheAppToSayWhereItGoes()
+    {
+        (WebViewState state, IWebViewEvents events, _) = Running(new WebViewSettings { Asks = WebAsks.Downloads });
+        string? answered = "none yet";
+        var download = new WebDownload("https://gpucs.test/report.csv", "report.csv", "text/csv", 120, "")
+        {
+            Status = WebDownloadStatus.Asking,
+            Answer = (_, path) => answered = path,
+        };
+        events.DownloadStarted(download);
+        await Assert.That(state.Downloads.Count).IsEqualTo(1);
+        await Assert.That(state.Downloads[0].Name).IsEqualTo("report.csv");
+
+        download.SaveTo("C:/saved/report.csv");
+        await Assert.That(answered).IsEqualTo("C:/saved/report.csv");
+        await Assert.That(download.Status).IsEqualTo(WebDownloadStatus.Running);
+
+        state.ForgetDownload(download); // still running: kept
+        await Assert.That(state.Downloads.Count).IsEqualTo(1);
+        download.Status = WebDownloadStatus.Done;
+        events.DownloadChanged(download);
+        state.ForgetDownload(download);
+        await Assert.That(state.Downloads.Count).IsEqualTo(0);
+    }
+
+    [Test]
+    public async Task WhatThePageAsksWaitsForTheAppAndIsRefusedWhenTheViewGoes()
+    {
+        (WebViewState state, IWebViewEvents events, _) = Running();
+        var answers = new List<string>();
+        var camera = new WebPermissionRequest(
+            "https://gpucs.test/", WebPermission.Camera, true, allow => answers.Add("camera " + allow));
+        var location = new WebPermissionRequest(
+            "https://gpucs.test/", WebPermission.Location, false, allow => answers.Add("location " + allow));
+        events.PermissionRequested(camera);
+        events.PermissionRequested(location);
+        await Assert.That(state.PermissionRequests.Count).IsEqualTo(2);
+        state.PermissionRequests[0].Allow();
+        await Assert.That(state.PermissionRequests.Count).IsEqualTo(1);
+        await Assert.That(state.PermissionRequests[0].Kind).IsEqualTo(WebPermission.Location);
+
+        events.CertificateError(new WebCertificateError(
+            "https://self-signed.gpucs.test/", "The certificate isn't trusted.", null, null,
+            goOn => answers.Add("certificate " + goOn)));
+        events.SignInRequested(new WebSignInRequest(
+            "https://gpucs.test/private", "Staff", (name, _) => answers.Add("sign in " + name)));
+        var menu = new WebContextMenu(
+            10, 20, WebMenuTarget.Link, "https://gpucs.test/a", null, null,
+            [new WebMenuCommand(7, "copyLinkLocation", "Copy link", true, false, false)],
+            command => answers.Add("menu " + command));
+        events.ContextMenuRequested(menu);
+        await Assert.That(state.SignIn!.Realm).IsEqualTo("Staff");
+        state.SignIn!.SignIn("ada", "secret");
+        await Assert.That(state.SignIn).IsNull();
+        state.ContextMenu!.Run(state.ContextMenu.Commands[0]);
+        await Assert.That(state.ContextMenu).IsNull();
+
+        state.Dispose(); // what still waits is refused, not left hanging in the engine
+        await Assert.That(string.Join("; ", answers))
+            .IsEqualTo("camera True; sign in ada; menu 7; location False; certificate False");
+    }
+
+    [Test]
+    public async Task TheAppsCallsReachTheEngineAndWhatItSaysBackIsKept()
+    {
+        (WebViewState state, IWebViewEvents events, FakeView view) = Running();
+        state.Find("gpu");
+        state.FindNext();
+        state.FindPrevious();
+        events.FindChanged(4, 2);
+        await Assert.That(state.FindMatches).IsEqualTo(4);
+        await Assert.That(state.FindActive).IsEqualTo(2);
+        state.StopFinding();
+        await Assert.That(state.FindMatches).IsEqualTo(0);
+        state.FindNext(); // nothing found: nothing asked
+
+        state.SetZoom(9);
+        await Assert.That(state.Zoom).IsEqualTo(5);
+        state.SaveAsPdf("C:/out/page.pdf");
+        await Assert.That(state.PdfStatus).IsEqualTo(WebPdfStatus.Saving);
+        events.PdfSaved("C:/out/page.pdf", true);
+        await Assert.That(state.PdfStatus).IsEqualTo(WebPdfStatus.Saved);
+        state.SetMuted(true);
+        state.Print();
+        state.ReadCookies("https://gpucs.test/");
+        events.CookiesRead([new WebCookie("theme", "dark", "gpucs.test")]);
+        await Assert.That(state.Cookies[0].Value).IsEqualTo("dark");
+        state.SetCookie(new WebCookie("lang", "en", "gpucs.test"));
+        state.DeleteCookie("lang", "https://gpucs.test/");
+        state.ClearData(WebData.Cache | WebData.Cookies);
+        await Assert.That(state.IsClearingData).IsTrue();
+        events.DataCleared();
+        await Assert.That(state.IsClearingData).IsFalse();
+        await Assert.That(string.Join("; ", view.Calls)).IsEqualTo(
+            "go https://gpucs.test/start; find gpu; find next; find previous; find ; zoom 5; pdf C:/out/page.pdf; "
+            + "muted True; print; read cookies https://gpucs.test/; set cookie lang; delete cookies lang; "
+            + "clear Cookies, Cache");
+
+        events.AudioChanged(true, true);
+        events.FullScreenChanged(true);
+        events.FaviconChanged("https://gpucs.test/icon.png", [1, 2]);
+        await Assert.That(state.IsPlayingAudio).IsTrue();
+        await Assert.That(state.IsFullScreen).IsTrue();
+        await Assert.That(state.FaviconAddress).IsEqualTo("https://gpucs.test/icon.png");
+    }
+
+    [Test]
+    public async Task ACrashedPageReloadsAndAGoneEngineStartsAgain()
+    {
+        (WebViewState state, IWebViewEvents events, FakeView view) = Running();
+        events.AddressChanged("https://gpucs.test/work");
+        events.PageCrashed();
+        await Assert.That(state.IsCrashed).IsTrue();
+        await Assert.That(state.Error).IsNotNull();
+        state.Reload();
+        await Assert.That(state.IsCrashed).IsFalse();
+        await Assert.That(view.Calls).Contains("reload");
+
+        events.Failed("The web view's engine stopped.");
+        await Assert.That(state.Status).IsEqualTo(WebViewStatus.Unavailable);
+        state.Restart();
+        await Assert.That(view.Calls).Contains("dispose");
+        await Assert.That(state.Status).IsEqualTo(WebViewStatus.NotStarted);
+        var again = new FakeHost();
+        state.Start(again, dark: false);
+        events.Started();
+        await Assert.That(again.View.Calls).Contains("go https://gpucs.test/work");
+    }
+
+    [Test]
+    public async Task TheAppsOwnPagesHaveAnAddressOfTheirOwn()
+    {
+        string page = WebViewSettings.AppAddress("/docs/index.html");
+        await Assert.That(page).IsEqualTo(WebViewSettings.AppOrigin + "docs/index.html");
+        var served = new WebViewSettings { AppPages = request => WebResource.FromText(request.Path) };
+        await Assert.That(served.IsAppPage(page)).IsTrue();
+        await Assert.That(served.Allows(page)).IsTrue();
+        await Assert.That(new WebViewSettings().IsAppPage(page)).IsFalse();
+        await Assert.That(served.IsAppPage("https://gpucs.test/")).IsFalse();
+        byte[] bytes = WebResource.FromStream(new MemoryStream([1, 2, 3]), "application/octet-stream").ReadAll();
+        await Assert.That(bytes.Length).IsEqualTo(3);
+        await Assert.That(WebResource.NotFound().Status).IsEqualTo(404);
     }
 
     [Test]

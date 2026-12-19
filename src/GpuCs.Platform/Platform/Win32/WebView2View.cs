@@ -1,3 +1,4 @@
+using System.Numerics;
 using System.Runtime.InteropServices;
 using static GpuCs.Platform.Win32.WebView2Com;
 
@@ -208,12 +209,14 @@ internal sealed unsafe partial class WebView2View : IWebView, IComposedView, ICh
             _ = CallInt(settings, PutDevToolsSlot, _settings.DevTools ? 1 : 0);
             _ = CallInt(settings, PutContextMenusSlot, _settings.ContextMenu ? 1 : 0);
             _ = CallInt(settings, PutHostObjectsSlot, 0);
+            UseUserAgent(settings);
             Release(settings);
         }
 
         nint added = NewHandler(ScriptAddedHandler, static (_, _) => Ok);
         _ = CallTextHandler(_webView, AddScriptSlot, Bridge, added);
         Release(added);
+        AddStartScript();
         UseColorScheme();
     }
 
@@ -268,6 +271,8 @@ internal sealed unsafe partial class WebView2View : IWebView, IComposedView, ICh
             AddHandler(webView18, AddExternalSchemeSlot, ExternalSchemeHandler, ExternalSchemeLaunching);
             Release(webView18);
         }
+
+        ListenForRequests();
     }
 
     // What the page does -------------------------------------------------------------------------------------------
@@ -279,7 +284,7 @@ internal sealed unsafe partial class WebView2View : IWebView, IComposedView, ICh
         bool byUser = GetInt(args, ByUserSlot) != 0;
         bool allowed = _settings.Allows(address);
         bool asked = allowed || _settings.IsOwnScheme(address);
-        if (!asked || !_events.NavigationStarting(address, byUser) || !allowed)
+        if (!asked || !_events.NavigationStarting(address, byUser, NavigationKindOf(args)) || !allowed)
         {
             _ = CallInt(args, CancelSlot, 1);
             if (!asked && byUser && address.StartsWith("mailto:", StringComparison.OrdinalIgnoreCase))
@@ -290,6 +295,7 @@ internal sealed unsafe partial class WebView2View : IWebView, IComposedView, ICh
             return Ok;
         }
 
+        _downloaded = false;
         _events.LoadingChanged(true, null);
         Tell(NativeViewNews.Changed);
         return Ok;
@@ -302,7 +308,8 @@ internal sealed unsafe partial class WebView2View : IWebView, IComposedView, ICh
         bool success = GetInt(args, SuccessSlot) != 0;
         int status = GetInt(args, StatusSlot);
         string? address = GetText(_webView, GetSourceSlot);
-        string? error = success ? null : ErrorText(status);
+        string? error = success || _downloaded ? null : ErrorText(status); // a link to a file ends as a download
+        _downloaded = false;
 
         // The engine's error page tries a site it couldn't reach again by itself, each try cut short: what went
         // wrong is still what the first try said.
@@ -388,17 +395,6 @@ internal sealed unsafe partial class WebView2View : IWebView, IComposedView, ICh
         return Ok;
     }
 
-    private int DownloadStarting(nint sender, nint args)
-    {
-        const int CancelSlot = 5;
-        if (!_settings.Downloads)
-        {
-            _ = CallInt(args, CancelSlot, 1);
-        }
-
-        return Ok;
-    }
-
     // A scheme the system would hand to another program (an iframe's or a script's): never, unless the app named it.
     private int ExternalSchemeLaunching(nint sender, nint args)
     {
@@ -407,7 +403,7 @@ internal sealed unsafe partial class WebView2View : IWebView, IComposedView, ICh
         _ = CallInt(args, CancelSlot, 1);
         if (_settings.IsOwnScheme(address))
         {
-            _ = _events.NavigationStarting(address, byUser: true);
+            _ = _events.NavigationStarting(address, byUser: true, WebNavigationKind.New);
             Tell(NativeViewNews.Changed);
         }
 
@@ -424,8 +420,13 @@ internal sealed unsafe partial class WebView2View : IWebView, IComposedView, ICh
             return Ok;
         }
 
-        _events.LoadingChanged(false, "The page stopped working. Reload it to try again.");
-        Tell(NativeViewNews.Changed);
+        const int RenderExited = 1, RenderUnresponsive = 2;
+        if (GetInt(args, KindSlot) is RenderExited or RenderUnresponsive)
+        {
+            _events.PageCrashed();
+            Tell(NativeViewNews.Changed);
+        }
+
         return Ok;
     }
 
@@ -618,6 +619,7 @@ internal sealed unsafe partial class WebView2View : IWebView, IComposedView, ICh
 
     public void Place(int visual, RectF bounds, RectF shown, ReadOnlySpan<RectF> covers, bool visible)
     {
+        _placedAt = new Vector2(bounds.X, bounds.Y);
         if (_layers != null)
         {
             PlaceComposed(visual, bounds, shown, covers, visible);
@@ -809,6 +811,7 @@ internal sealed unsafe partial class WebView2View : IWebView, IComposedView, ICh
             _ = Call(_controller, CloseSlot);
         }
 
+        ReleaseRequests();
         Release(_webView);
         Release(_controller);
         _webView = _controller = 0;
