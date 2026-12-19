@@ -1,6 +1,7 @@
 using GpuCs.Diagnostics;
 using GpuCs.Hosting;
 using GpuCs.Text;
+using GpuCs.Text.Fonts;
 using GpuCs.Text.FreeType;
 using GpuCs.UI;
 
@@ -45,10 +46,17 @@ public class InternationalTextTests
         int count = shaper.Shape("Hi 日本 ✓", FontId.Regular, 16, ref glyphs);
         await Assert.That(count).IsEqualTo(7);
         await Assert.That(GlyphIds.Font(glyphs[0].Glyph, FontId.Regular)).IsEqualTo(FontId.Regular);
+        // Only what the UI font lacks needs another: a UI font may have a ✓ of its own.
+        FontFace ui = FontFace.Open(File.ReadAllBytes(fonts.Paths.First()), 0, out _)!;
         foreach (int index in new[] { 3, 4, 6 }) // 日, 本, ✓
         {
             FontId font = GlyphIds.Font(glyphs[index].Glyph, FontId.Regular);
-            await Assert.That(font).IsNotEqualTo(FontId.Regular);
+            char character = "Hi 日本 ✓"[index];
+            if (ui.GlyphIndex(character) == 0)
+            {
+                await Assert.That(font).IsNotEqualTo(FontId.Regular).Because($"'{character}'");
+            }
+
             await Assert.That(GlyphIds.Glyph(glyphs[index].Glyph)).IsNotEqualTo(0u); // not .notdef
             await Assert.That(RasterWidth(raster, font, GlyphIds.Glyph(glyphs[index].Glyph))).IsGreaterThan(4);
         }

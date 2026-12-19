@@ -121,6 +121,8 @@ jobs:
           input click Gallery 120 150; sleep 0.5
           input type fiel; sleep 1
           shot 2-typed
+          input key cmd+a; input key cmd+c; input key backspace; input key cmd+v; input type ds; sleep 1
+          shot 2-pasted
           input key cmd+a; input key backspace; input key escape; sleep 0.5
           input key cmd+k; sleep 0.3; input type layo; sleep 1
           shot 3-cmd-k
@@ -136,8 +138,10 @@ jobs:
           input click Gallery 85 343 right; sleep 1
           shot 8-right-click
           input key escape
-          input drag Gallery 1002 642 -260 -140; sleep 1.5
-          shot 9-resized
+          input drag Gallery 1002 320 -200 0; sleep 1.5
+          shot 9-resized-edge
+          input drag Gallery 997 637 -100 -100; sleep 1.5
+          shot 9-resized-corner
           wait $app
           status=$?
           cat "$OUT/window.txt"
@@ -154,6 +158,19 @@ jobs:
           sleep 6; shot s3-minimized
           wait $app
           cat "$OUT/window-states.txt"
+
+          # ⌘Q from the app's menu asks its window to close, as its close button does: the app ends long before 30 s.
+          dotnet run --project samples/Gallery -c Release --no-build -- --live 'wait 30; quit' \
+            > "$OUT/window-quit.txt" 2>&1 &
+          app=$!
+          ready "$OUT/window-quit.txt"
+          sleep 3
+          started=$(date +%s)
+          input key cmd+q
+          wait $app
+          quit_status=$?
+          echo "⌘Q: the app ended $(( $(date +%s) - started )) s after, status $quit_status" \
+            | tee -a "$OUT/window-quit.txt"
           exit $status
 
       - name: Gallery, NativeAOT
