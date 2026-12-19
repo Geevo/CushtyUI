@@ -18,6 +18,8 @@ public class DefaultRendererTests
 
     private const string GaveWay = "drawing with Vulkan instead";
 
+    private const string MetalFails = "GPUCS_TEST_METAL_FAILS";
+
     private static async Task<(int ExitCode, string Printed)> RunGallery(
         string renderer, string fails, bool headless, string failsVariable = "GPUCS_TEST_D3D11_FAILS",
         string? platform = null, bool noDisplay = false, bool glesFails = false)
@@ -101,6 +103,14 @@ public class DefaultRendererTests
         }
     }
 
+    private static void MacOnly()
+    {
+        if (!OperatingSystem.IsMacOS())
+        {
+            Skip.Test("Metal is the default on macOS only");
+        }
+    }
+
     private static void LinuxOnly()
     {
         if (!OperatingSystem.IsLinux())
@@ -142,6 +152,32 @@ public class DefaultRendererTests
         (int exitCode, string printed) = await RunGallery(renderer: "d3d11", fails: "device", headless: false);
         await Assert.That(exitCode).IsNotEqualTo(0);
         await Assert.That(printed).DoesNotContain(GaveWay);
+    }
+
+    [Test]
+    [Arguments(false), Arguments(true)]
+    public async Task AMacAppDrawsWithMetalUnlessItNamesAnother(bool headless)
+    {
+        MacOnly();
+        (int exitCode, string printed) = await RunGallery(renderer: "", fails: "", headless, MetalFails);
+        await Assert.That(exitCode).IsEqualTo(0).Because(printed);
+        await Assert.That(printed).Contains("via gpu-cs/metal");
+        await Assert.That(printed).DoesNotContain("Metal can't start");
+
+        (exitCode, printed) = await RunGallery(renderer: "sdl", fails: "", headless, MetalFails);
+        await Assert.That(exitCode).IsEqualTo(0).Because(printed);
+        await Assert.That(printed).Contains("via SDL_GPU/");
+    }
+
+    [Test]
+    [Arguments(false), Arguments(true)]
+    public async Task WhereMetalCannotStartOnAMacSdlGpuDraws(bool headless)
+    {
+        MacOnly();
+        (int exitCode, string printed) = await RunGallery(renderer: "", fails: "device", headless, MetalFails);
+        await Assert.That(exitCode).IsEqualTo(0).Because(printed);
+        await Assert.That(printed).Contains("Metal can't start");
+        await Assert.That(printed).Contains("via SDL_GPU/");
     }
 
     [Test]

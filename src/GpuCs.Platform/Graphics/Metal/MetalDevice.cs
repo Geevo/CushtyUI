@@ -48,6 +48,11 @@ internal sealed unsafe class Gpu
 
     private static Gpu Make()
     {
+        if (Environment.GetEnvironmentVariable("GPUCS_TEST_METAL_FAILS") == "device")
+        {
+            throw new InvalidOperationException("GPUCS_TEST_METAL_FAILS=device");
+        }
+
         ObjC.Load();
         nint device = ObjC.CreateSystemDefaultDevice();
         if (device == 0)
