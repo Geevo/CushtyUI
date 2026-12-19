@@ -235,6 +235,21 @@ public sealed partial class OutlineRasterizer
         Integrate(ref cells[cell], Fract(toY) - fy, fx + Fract(toX));
     }
 
+    // Whether a cubic piece's four points are all above the band and its top edge, or all below it.
+    private bool OutsideBand(ReadOnlySpan<Vec> piece)
+    {
+        bool above = true;
+        bool below = true;
+        for (int point = 0; point < 4; point++)
+        {
+            int row = Trunc(piece[point].Y);
+            above &= row > _maxEy;
+            below &= row < _minEy;
+        }
+
+        return above || below;
+    }
+
     // 1 for a positive extent, -1 for a negative one.
     private static int Direction(int extent) => (extent >> 31) | 1;
 
@@ -341,26 +356,26 @@ public sealed partial class OutlineRasterizer
         stack[2] = new Vec(Upscale(control1.X), Upscale(control1.Y));
         stack[3] = new Vec(_x, _y);
 
-        // Short-cut the arc that is wholly above or below the band.
-        bool above = true;
-        bool below = true;
-        for (int point = 0; point < 4; point++)
-        {
-            above &= Trunc(stack[point].Y) > _maxEy;
-            below &= Trunc(stack[point].Y) < _minEy;
-        }
-
-        if (above || below)
-        {
-            _x = stack[0].X;
-            _y = stack[0].Y;
-            return;
-        }
-
         int arc = 0;
         while (true)
         {
             Span<Vec> current = stack[arc..];
+
+            // A piece wholly above or below the band, as its control points are, leaves nothing in it: its lines
+            // would only move the current point to its end. Splitting it further would find the same.
+            if (OutsideBand(current))
+            {
+                _x = current[0].X;
+                _y = current[0].Y;
+                if (arc == 0)
+                {
+                    return;
+                }
+
+                arc -= 3;
+                continue;
+            }
+
             bool flat = Math.Abs((2 * current[0].X) - (3 * current[1].X) + current[3].X) <= (OnePixel / 2)
                 && Math.Abs((2 * current[0].Y) - (3 * current[1].Y) + current[3].Y) <= (OnePixel / 2)
                 && Math.Abs(current[0].X - (3 * current[2].X) + (2 * current[3].X)) <= (OnePixel / 2)

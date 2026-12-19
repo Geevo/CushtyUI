@@ -48,6 +48,12 @@ public sealed partial class OutlineRasterizer
     // cells, 8 bytes each, grow to the largest glyph's, and past these only where one row is wider.
     private const int BandCells = 16384;
 
+    // A band is at least this many rows where the cells for them fit in MaxBandCells (4 MB). Each band walks the whole
+    // outline again, a curve in up to 65,536 steps, so a glyph thousands of pixels wide in bands of one row each walked
+    // it thousands of times. Cells past BandCells are let go once the glyph is done.
+    private const int MinBandRows = 32;
+    private const int MaxBandCells = 1 << 19;
+
     // The cells are swept in blocks of this many, two vectors of them, whose coverage is a uint.
     private const int BlockCells = 4;
     private const byte Marked = 1;
@@ -319,7 +325,8 @@ public sealed partial class OutlineRasterizer
     private RasterError Convert(in OutlineSpans outline, Span<byte> target, int pitch)
     {
         _rowCells = (_width + WordCells) / WordCells * WordCells;
-        int bandRows = Math.Min(Math.Max(BandCells / _rowCells, 1), _rows);
+        int leastRows = Math.Clamp(MaxBandCells / _rowCells, 1, MinBandRows);
+        int bandRows = Math.Min(Math.Max(BandCells / _rowCells, leastRows), _rows);
         _leftCells = (bandRows + 1) * _rowCells;
         int cellCount = _leftCells + bandRows + 1;
         if (_cells.Length < cellCount)
@@ -338,13 +345,25 @@ public sealed partial class OutlineRasterizer
             {
                 Array.Clear(_cells);
                 Array.Clear(_marks);
+                LetGoOfLargeCells();
                 return error;
             }
 
             Sweep(target, pitch, outline.EvenOddFill);
         }
 
+        LetGoOfLargeCells();
         return RasterError.None;
+    }
+
+    // A glyph far wider than text's leaves cells that no other needs; the next such glyph makes its own.
+    private void LetGoOfLargeCells()
+    {
+        if (_cells.Length > BandCells * 16)
+        {
+            _cells = [];
+            _marks = [];
+        }
     }
 
     // gray_sweep and gray_sweep_direct: each row's cells, left to right, into coverage.
