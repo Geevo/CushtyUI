@@ -108,6 +108,17 @@ public sealed class FontLibrary : IDisposable
         => AddCore(path, faceIndex, fallback: true, emoji) >= 0;
 
     /// <summary>
+    /// How TrueType glyphs are fitted to the pixel grid: <c>GPUCS_HINTING=light</c> or <c>instructions</c>, else
+    /// by the font's own instructions on Windows, whose faces are hinted for small sizes by hand (Segoe UI's strokes
+    /// come out darker and crisper at 9 to 12 px than light hinting makes them), and light elsewhere, as the desktops
+    /// there set it.
+    /// Set it before the first glyph is drawn: a face keeps the hinting it was first drawn with.
+    /// </summary>
+    public GlyphHinting Hinting { get; set; } = DefaultHinting;
+
+    private static readonly GlyphHinting DefaultHinting = HintingFromEnvironment();
+
+    /// <summary>
     /// Whether colour bitmap glyphs (CBDT/CBLC as in Noto Color Emoji on many distributions, sbix as in Apple
     /// Color Emoji) are drawn in colour; <c>GPUCS_COLOR_EMOJI=0</c> turns them off along with COLR painting.
     /// </summary>
@@ -279,6 +290,17 @@ public sealed class FontLibrary : IDisposable
     /// then come from a monochrome emoji font.
     /// </summary>
     public static bool ColorGlyphsSupported { get; } = Environment.GetEnvironmentVariable("GPUCS_COLOR_EMOJI") != "0";
+
+    private static GlyphHinting HintingFromEnvironment()
+    {
+        string? named = Environment.GetEnvironmentVariable("GPUCS_HINTING");
+        if (Enum.TryParse(named, ignoreCase: true, out GlyphHinting hinting))
+        {
+            return hinting;
+        }
+
+        return OperatingSystem.IsWindows() ? GlyphHinting.Instructions : GlyphHinting.Light;
+    }
 
     /// <summary>Whether <see cref="TryDiscover"/> may look for system fonts. Off for libraries built by hand.</summary>
     public bool DiscoverFallbacks { get; set; }

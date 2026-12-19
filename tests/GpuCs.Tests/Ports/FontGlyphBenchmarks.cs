@@ -63,6 +63,68 @@ public class FontGlyphBenchmarks
         await Assert.That(measured).IsGreaterThan(0);
     }
 
+    /// <summary>
+    /// The same page rendered by the font's instructions against light hinting, at whole sizes as the instructions
+    /// are run at: a new renderer filled, one filled again (each size's control program run again), and one size
+    /// filled again (the glyph programs alone).
+    /// </summary>
+    [Test]
+    public async Task MeasureInstructionsAgainstLightHinting()
+    {
+        string[] faces = OperatingSystem.IsWindows()
+            ?
+            [
+                @"C:\Windows\Fonts\segoeui.ttf", @"C:\Windows\Fonts\arial.ttf", @"C:\Windows\Fonts\consola.ttf",
+                @"C:\Windows\Fonts\calibri.ttf", @"C:\Windows\Fonts\times.ttf",
+            ]
+            : [Path.Combine(AppContext.BaseDirectory, "Fonts", "NotoSans-Regular.ttf")];
+        float[] sizes = [9, 11, 13, 14, 16, 20];
+        Console.WriteLine($"{"Face",-14} {"What",-8} {"Glyphs",7} {"Light us",9} {"Instructions us",16} {"Ratio",7}");
+        var rasterizer = new OutlineRasterizer();
+        int measured = 0;
+        foreach (string path in faces.Where(File.Exists))
+        {
+            byte[] data = File.ReadAllBytes(path);
+            uint[] glyphs = GlyphsOfThePage(data);
+            string name = Path.GetFileName(path);
+            FontFace face = FontFace.Open(data, 0, out _)!;
+            int renders = glyphs.Length * sizes.Length;
+            Compare(name, "filled", renders, hinting => Fill(new FontGlyphRenderer(face, hinting), sizes));
+            var light = new FontGlyphRenderer(face, GlyphHinting.Light);
+            var instructions = new FontGlyphRenderer(face, GlyphHinting.Instructions);
+            FontGlyphRenderer Warm(GlyphHinting hinting) => hinting == GlyphHinting.Light ? light : instructions;
+            Compare(name, "again", renders, hinting => Fill(Warm(hinting), sizes));
+            Compare(name, "one size", glyphs.Length, hinting => Fill(Warm(hinting), [13]));
+            measured++;
+
+            void Fill(FontGlyphRenderer renderer, float[] each)
+            {
+                foreach (float size in each)
+                {
+                    foreach (uint glyph in glyphs)
+                    {
+                        renderer.TryRender(glyph, size, 0, 0, rasterizer, out _);
+                    }
+                }
+            }
+        }
+
+        if (measured == 0)
+        {
+            Skip.Test("none of the faces is installed");
+        }
+
+        await Assert.That(measured).IsGreaterThan(0);
+
+        static void Compare(string name, string what, int renders, Action<GlyphHinting> fill)
+        {
+            double light = MedianMicroseconds(() => fill(GlyphHinting.Light));
+            double instructions = MedianMicroseconds(() => fill(GlyphHinting.Instructions));
+            Console.WriteLine(
+                $"{name,-14} {what,-8} {renders,7} {light,9:F0} {instructions,16:F0} {instructions / light,6:F2}x");
+        }
+    }
+
     private static uint[] GlyphsOfThePage(byte[] data)
     {
         FontFace face = FontFace.Open(data, 0, out _) ?? throw new InvalidDataException("the face didn't open");

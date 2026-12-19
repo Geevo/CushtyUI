@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Runtime.CompilerServices;
 using GpuCs.Diagnostics;
 using GpuCs.Hosting;
+using GpuCs.Text.Fonts;
 using GpuCs.Text.FreeType;
 using GpuCs.UI;
 
@@ -60,6 +61,9 @@ internal static class Headless
         fonts.AddFallback(Path.Combine(FontDir, "NotoSansHebrew.ttf"));
         fonts.AddFallback(Path.Combine(FontDir, "NotoEmoji-Regular.ttf"), emoji: true); // ✔ and monochrome emoji
         fonts.DiscoverFallbacks = false;
+
+        // Light on every system, as the goldens are one set for all of them.
+        fonts.Hinting = GlyphHinting.Light;
         return fonts;
     }
 

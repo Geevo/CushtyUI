@@ -171,7 +171,7 @@ dotnet_diagnostic.IDE0130.severity = none
 [src/GpuCs.Hosting/Platform/**.cs]
 dotnet_diagnostic.IDE0130.severity = none
 
-# The auto-hinter, rasteriser and shaper keep the namespace of the fonts they work on, GpuCs.Text.Fonts, not their
-# folders'.
-[src/GpuCs.Text.Fonts/{Hinting,Rasterizing,Shaping}/**.cs]
+# The auto-hinter, instruction interpreter, rasteriser and shaper keep the namespace of the fonts they work on,
+# GpuCs.Text.Fonts, not their folders'.
+[src/GpuCs.Text.Fonts/{Hinting,Instructions,Rasterizing,Shaping}/**.cs]
 dotnet_diagnostic.IDE0130.severity = none

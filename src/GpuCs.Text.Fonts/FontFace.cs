@@ -158,6 +158,10 @@ public sealed class FontFace
 
     internal SfntDirectory? Directory { get; }
 
+    internal GlyphLocations Locations => _locations;
+
+    internal MetricsTable HorizontalMetrics => _metrics;
+
     internal CharacterMap[] CharacterMapTables => _maps;
 
     internal FaceVariations? HarfBuzzVariations =>
