@@ -4,8 +4,8 @@ using GpuCs.Rendering;
 namespace GpuCs.Tests;
 
 // An app draws with its OS's own API, D3D11 on Windows and Vulkan on Linux, and one that can't start gets the
-// fallback instead of no window: SDL_GPU in SDL's windows, Vulkan in gpu-cs's own (Win32 with GPUCS_PLATFORM=win32,
-// and Linux's by default, so a Linux test of SDL_GPU asks for SDL's windows).
+// fallback instead of no window: SDL_GPU in SDL's windows, Vulkan in gpu-cs's own (the Gallery's on Windows, built
+// with them as an app is, and Linux's by default, so a Linux test of SDL_GPU asks for SDL's windows).
 // The Gallery runs in a process of its own, as the choice is kept for the life of one. GPUCS_TEST_D3D11_FAILS has
 // D3D11 fail making its device, or once its swapchain is on the window, which SDL_GPU can't draw to until that is let
 // go of; GPUCS_TEST_VULKAN_FAILS=device has Vulkan fail making its device, and GPUCS_TEST_GLES_FAILS=device OpenGL ES
@@ -13,12 +13,10 @@ namespace GpuCs.Tests;
 [NotInParallel("windows")]
 public class DefaultRendererTests
 {
-    private static bool OwnWindows => Environment.GetEnvironmentVariable("GPUCS_PLATFORM") is "win32" or "windows";
+    // What a Windows app falls back to in its own windows, as the start line names it.
+    private const string FallbackDrawn = "via gpu-cs/vulkan";
 
-    // What a Windows app falls back to, as the start line names it.
-    private static string FallbackDrawn => OwnWindows ? "via gpu-cs/vulkan" : "via SDL_GPU/";
-
-    private static string GaveWay => OwnWindows ? "drawing with Vulkan instead" : "drawing with SDL_GPU instead";
+    private const string GaveWay = "drawing with Vulkan instead";
 
     private static async Task<(int ExitCode, string Printed)> RunGallery(
         string renderer, string fails, bool headless, string failsVariable = "GPUCS_TEST_D3D11_FAILS",

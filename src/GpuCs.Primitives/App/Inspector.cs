@@ -51,7 +51,7 @@ internal readonly record struct WorkTimes(
 /// <see cref="UiApp{TMsg}"/> (and closes it). Pick, then point at the app: what's under the pointer is outlined and
 /// shown here, and a click keeps it. Picking a row here outlines its element there.
 /// </summary>
-public sealed class Inspector : UiApp<InspectorMsg>
+public sealed class Inspector : UiApp
 {
     /// <summary>Rows deeper than this start closed.</summary>
     public const int OpenDepth = 4;
@@ -660,15 +660,15 @@ public sealed class Inspector : UiApp<InspectorMsg>
             using (Row().Id(1).FillWidth().Pad(8).Gap(8).AlignItems(Align.Center))
             {
                 string pickLabel = Picking ? "Picking…" : "Pick";
-                InspectorButton(CurrentUi, pickLabel, new InspectorMsg(InspectorAct.Pick), primary: Picking, id: 1)
+                InspectorButton(CurrentUi, pickLabel, Act(InspectorAct.Pick), primary: Picking, id: 1)
                     .Tooltip("Point at the window to pick what's under the pointer (Esc stops)");
                 TextField(_filter, "Filter: a name, kind, method or File.cs:12", id: 3, label: "Filter elements")
                     .Width(300)
                     .Shrink()
-                    .OnChange(new InspectorMsg(InspectorAct.Filter))
-                    .OnKey(Keys.Enter, new InspectorMsg(InspectorAct.FirstMatch))
-                    .OnKey(Keys.Escape, new InspectorMsg(InspectorAct.ClearFilter));
-                InspectorButton(CurrentUi, "Parts", new InspectorMsg(InspectorAct.Parts), primary: _showParts, id: 4)
+                    .OnChange(Act(InspectorAct.Filter))
+                    .OnKey(Keys.Enter, Act(InspectorAct.FirstMatch))
+                    .OnKey(Keys.Escape, Act(InspectorAct.ClearFilter));
+                InspectorButton(CurrentUi, "Parts", Act(InspectorAct.Parts), primary: _showParts, id: 4)
                     .Tooltip("Show each control's own parts: a button's icon, a slider's track")
                     .Role(Role.Checkbox, _showParts);
                 string count = _query.Length > 0 ? $"{_matches} of {_elements} match" : $"{_elements} elements";
@@ -679,8 +679,8 @@ public sealed class Inspector : UiApp<InspectorMsg>
             {
                 using (Column().Id(1))
                 {
-                    _tree.Render(CurrentUi, new InspectorMsg(InspectorAct.Tree))
-                        .OnPointerMove(_hover, new InspectorMsg(InspectorAct.Hover));
+                    _tree.Render(CurrentUi, Act(InspectorAct.Tree))
+                        .OnPointerMove(_hover, Act(InspectorAct.Hover));
                 }
 
                 if (_panes.Divider.Held)
@@ -688,14 +688,14 @@ public sealed class Inspector : UiApp<InspectorMsg>
                     CurrentUi.PlaceAtOnce();
                 }
 
-                Element<InspectorMsg> divider = Box(id: 3, role: Role.Separator, label: "Elements and details")
+                Element<Command> divider = Box(id: 3, role: Role.Separator, label: "Elements and details")
                     .Direction(Axis.Row)
                     .AlignItems(Align.Stretch)
                     .Justify(Justify.Center)
                     .HoverFill(theme.Hover)
                     .PressedFill(theme.Pressed)
                     .Cursor(PointerCursor.ResizeHorizontal)
-                    .OnDrag(_panes.Divider, new InspectorMsg(InspectorAct.Split));
+                    .OnDrag(_panes.Divider, Act(InspectorAct.Split));
                 using (Within(divider))
                 {
                     Box(role: Role.Decoration).Width(1).Fill(theme.Border);
@@ -710,10 +710,10 @@ public sealed class Inspector : UiApp<InspectorMsg>
                         using (Row().Id(2).Gap(8).AlignItems(Align.Center))
                         {
                             InspectorButton(
-                                CurrentUi, "Open in editor", new InspectorMsg(InspectorAct.OpenSource), false, 2)
+                                CurrentUi, "Open in editor", Act(InspectorAct.OpenSource), false, 2)
                                 .Tooltip("GPUCS_EDITOR, a command with {file} and {line}, or VS Code, or the system's");
                             InspectorButton(
-                                CurrentUi, "Copy source line", new InspectorMsg(InspectorAct.CopySource), false, 1);
+                                CurrentUi, "Copy source line", Act(InspectorAct.CopySource), false, 1);
                             if (_status != null)
                             {
                                 Text(_status, id: 3).TextColor(theme.MutedText).Small();
@@ -724,17 +724,17 @@ public sealed class Inspector : UiApp<InspectorMsg>
                     for (int i = 0; i < _details.Count; i++)
                     {
                         // The pointer over a line shows its copy button at the end.
-                        Container<InspectorMsg> line = Row().Id(10 + i).Gap(12).FillWidth()
+                        Container<Command> line = Row().Id(10 + i).Gap(12).FillWidth()
                             .PadX(6).PadEnd(30)
                             .Radius(4).HoverFill(theme.Hover);
                         using (line)
                         {
                             Text(_details[i].Name).Id(1).Width(150).Ellipsis().TextColor(theme.MutedText);
                             Text(_details[i].Value).Id(2).Grow().Wrap().Selectable();
-                            Element<InspectorMsg> copy = Box(id: 3, role: Role.Button)
+                            Element<Command> copy = Box(id: 3, role: Role.Button)
                                 .Size(24).Pin(Align.End, Align.Center, 27).Center()
                                 .Radius(4).HoverFill(theme.Hover).ShowOnHover()
-                                .OnClick(new InspectorMsg(InspectorAct.CopyDetail, i))
+                                .OnClick(Act(InspectorAct.CopyDetail, i))
                                 .Label($"Copy {_details[i].Name}");
                             using (Within(copy))
                             {
@@ -772,12 +772,19 @@ public sealed class Inspector : UiApp<InspectorMsg>
                     .MaxWidth(220)
                     .Ellipsis()
                     .Role(Role.Link)
-                    .OnClick(new InspectorMsg(InspectorAct.Go, id));
+                    .OnClick(Act(InspectorAct.Go, id));
             }
         }
     }
 
-    protected override void Update(UiContext ui, InspectorMsg message)
+    // The inspector's commands carry what was asked, so it makes no copy of the UI's generic code for a message type
+    // of its own (about 190 KB of every executable with the dev tools in it).
+    private static readonly Action<Inspector, UiContext, InspectorMsg> Asked =
+        static (inspector, ui, message) => inspector.Handle(ui, message);
+
+    private Command Act(InspectorAct act, int id = -1) => Command.Of(this, Asked, new InspectorMsg(act, id));
+
+    private void Handle(UiContext ui, InspectorMsg message)
     {
         switch (message.Act)
         {
@@ -940,12 +947,12 @@ public sealed class Inspector : UiApp<InspectorMsg>
 
     public override void OnClosed(UiContext ui) => _target.InspectorClosed(this);
 
-    private static Element<InspectorMsg> InspectorButton(
-        Ui<InspectorMsg> ui, string label, InspectorMsg click, bool primary, int id)
+    private static Element<Command> InspectorButton(
+        Ui<Command> ui, string label, Command click, bool primary, int id)
     {
         Theme theme = ui.Theme;
         ColorF fill = primary ? theme.AccentFill : theme.RaisedSurface;
-        Element<InspectorMsg> button = ui.Text(label, id: id)
+        Element<Command> button = ui.Text(label, id: id)
             .PadX(12).PadY(6)
             .Radius(theme.Radius)
             .Fill(fill)

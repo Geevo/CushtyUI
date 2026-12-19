@@ -4,9 +4,11 @@ namespace GpuCs.Imaging;
 
 /// <summary>
 /// gpu-cs's own image decoder, in C# with no native library: PNG, JPEG, WebP, GIF (the first frame), BMP, QOI and
-/// TGA through <see cref="ImageCodec"/>, and SVG drawn by <see cref="SvgDecoder"/>. Each file is bounds checked as
-/// it is read, and a size past <see cref="ImageHeader.MaxPixels"/> is refused before anything is allocated for it.
-/// Thread-safe: a decode keeps nothing between calls.
+/// TGA through <see cref="ImageCodec"/>, unless the app's project keeps only some
+/// (<c>&lt;GpuCsImageFormats&gt;png;jpeg&lt;/GpuCsImageFormats&gt;</c>), and SVG drawn by
+/// <see cref="SvgDecoder"/>. Each file is bounds
+/// checked as it is read, and a size past <see cref="ImageHeader.MaxPixels"/> is refused before anything is
+/// allocated for it. Thread-safe: a decode keeps nothing between calls.
 /// </summary>
 public sealed class BuiltInDecoder : IImageDecoder
 {
@@ -17,7 +19,28 @@ public sealed class BuiltInDecoder : IImageDecoder
     /// <summary>The one decoder; it holds no state.</summary>
     public static BuiltInDecoder Instance { get; } = new();
 
-    public string Name => "gpu-cs (PNG, JPEG, WebP, GIF, BMP, QOI, TGA, SVG)";
+    public string Name => Describe();
+
+    // The formats as the app was built with them: "gpu-cs (PNG, JPEG, SVG)".
+    private static string Describe()
+    {
+        (ImageFormat Format, string Name)[] formats =
+        [
+            (ImageFormat.Png, "PNG"), (ImageFormat.Jpeg, "JPEG"), (ImageFormat.WebP, "WebP"),
+            (ImageFormat.Gif, "GIF"), (ImageFormat.Bmp, "BMP"), (ImageFormat.Qoi, "QOI"), (ImageFormat.Tga, "TGA"),
+        ];
+        var names = new List<string>();
+        foreach ((ImageFormat format, string name) in formats)
+        {
+            if (ImageCodec.Decodes(format))
+            {
+                names.Add(name);
+            }
+        }
+
+        names.Add("SVG");
+        return $"gpu-cs ({string.Join(", ", names)})";
+    }
 
     public bool TryDecode(ReadOnlySpan<byte> data, out int width, out int height, out byte[] rgba, out string? error)
     {
@@ -52,6 +75,14 @@ public sealed class BuiltInDecoder : IImageDecoder
 
         if (!ImageCodec.TryDecode(data, ImageHeader.MaxPixels, out DecodedImage image, out error))
         {
+            ImageFormat format = ImageCodec.Identify(data);
+            if (format != ImageFormat.Unknown && !ImageCodec.Decodes(format))
+            {
+                string name = format.ToString().ToLowerInvariant();
+                error = $"{format} images aren't decoded in this app: add {name} to its project's formats, "
+                    + $"<GpuCsImageFormats>png;{name}</GpuCsImageFormats>, or all.";
+            }
+
             return false;
         }
 

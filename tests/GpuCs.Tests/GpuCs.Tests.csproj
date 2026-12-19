@@ -14,6 +14,8 @@
     <GpuCsNativeOracle>true</GpuCsNativeOracle>
     <!-- The pseudo languages in its Release build too, for the tests of lang pseudo and check untranslated. -->
     <GpuCsPseudoLanguages>true</GpuCsPseudoLanguages>
+    <!-- Every window system in, SDL's too: the tests ask for each with GPUCS_PLATFORM. -->
+    <GpuCsPlatform>any</GpuCsPlatform>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\GpuCs.Components\GpuCs.Components.csproj" />

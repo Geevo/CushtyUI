@@ -1,5 +1,5 @@
 using System.Buffers.Binary;
-using System.IO.Compression;
+using GpuCs.Imaging.Codecs;
 
 namespace GpuCs.Diagnostics;
 
@@ -23,9 +23,8 @@ public sealed class RgbaImage
 }
 
 /// <summary>
-/// Minimal PNG encoder and decoder for test images (8-bit RGBA and RGB, non-interlaced), built on the
-/// runtime's zlib: no native dependency. Not for arbitrary PNGs: palette, 16-bit and interlaced images
-/// are rejected.
+/// PNG for the headless tools and the tests: written as 8-bit RGBA with gpu-cs's own compressor
+/// (<see cref="Deflate"/>), read with its PNG decoder, so neither brings the runtime's zlib into an executable.
 /// </summary>
 public static class Png
 {
@@ -48,26 +47,21 @@ public static class Png
         ihdr[10] = ihdr[11] = ihdr[12] = 0;
         WriteChunk(output, "IHDR"u8, ihdr);
 
-        var raw = new MemoryStream();
-        using (var deflate = new ZLibStream(raw, CompressionLevel.SmallestSize, leaveOpen: true))
+        int stride = image.Width * 4;
+        byte[] filtered = new byte[(stride + 1) * image.Height];
+        for (int y = 0; y < image.Height; y++)
         {
-            int stride = image.Width * 4;
-            byte[] row = new byte[stride + 1];
-            for (int y = 0; y < image.Height; y++)
+            // Filter 1 (Sub): small and deterministic.
+            Span<byte> row = filtered.AsSpan(y * (stride + 1), stride + 1);
+            row[0] = 1;
+            ReadOnlySpan<byte> source = image.Pixels.AsSpan(y * stride, stride);
+            for (int i = 0; i < stride; i++)
             {
-                // Filter 1 (Sub): small and deterministic.
-                row[0] = 1;
-                ReadOnlySpan<byte> source = image.Pixels.AsSpan(y * stride, stride);
-                for (int i = 0; i < stride; i++)
-                {
-                    row[i + 1] = (byte)(source[i] - (i >= 4 ? source[i - 4] : 0));
-                }
-
-                deflate.Write(row);
+                row[i + 1] = (byte)(source[i] - (i >= 4 ? source[i - 4] : 0));
             }
         }
 
-        WriteChunk(output, "IDAT"u8, raw.GetBuffer().AsSpan(0, (int)raw.Length));
+        WriteChunk(output, "IDAT"u8, Deflate.Compress(filtered));
         WriteChunk(output, "IEND"u8, default);
     }
 
@@ -77,108 +71,24 @@ public static class Png
         return Read(file);
     }
 
+    /// <summary>Reads any PNG the decoder reads (<see cref="ImageCodec.TryDecodePng"/>), as 8-bit RGBA.</summary>
+    /// <exception cref="InvalidDataException">It isn't a PNG, or is damaged.</exception>
     public static RgbaImage Read(Stream input)
     {
-        Span<byte> signature = stackalloc byte[8];
-        input.ReadExactly(signature);
-        if (!signature.SequenceEqual(Signature))
+        // RgbaImage keeps its pixels in one array, four bytes each.
+        const long MostPixels = int.MaxValue / 4;
+        var file = new MemoryStream();
+        input.CopyTo(file);
+        byte[] rgba = [];
+        ReadOnlySpan<byte> data = file.GetBuffer().AsSpan(0, (int)file.Length);
+        if (!ImageCodec.TryDecodePng(data, MostPixels, ref rgba, out int width, out int height, out string? error))
         {
-            throw new InvalidDataException("Not a PNG file.");
-        }
-
-        int width = 0, height = 0, channels = 0;
-        var idat = new MemoryStream();
-        Span<byte> header = stackalloc byte[8];
-        while (true)
-        {
-            input.ReadExactly(header);
-            int length = BinaryPrimitives.ReadInt32BigEndian(header);
-            uint type = BinaryPrimitives.ReadUInt32BigEndian(header[4..]);
-            byte[] data = new byte[length];
-            input.ReadExactly(data);
-            input.ReadExactly(header[..4]); // CRC (not checked)
-            if (type == 0x49484452) // IHDR
-            {
-                width = BinaryPrimitives.ReadInt32BigEndian(data);
-                height = BinaryPrimitives.ReadInt32BigEndian(data.AsSpan(4));
-                if (data[8] != 8 || data[12] != 0 || data[9] is not (2 or 6))
-                {
-                    throw new InvalidDataException("Only 8-bit, non-interlaced RGB or RGBA PNGs are supported.");
-                }
-
-                channels = data[9] == 6 ? 4 : 3;
-            }
-            else if (type == 0x49444154)
-            {
-                idat.Write(data); // IDAT
-            }
-            else if (type == 0x49454E44)
-            {
-                break;            // IEND
-            }
-        }
-
-        if (channels == 0)
-        {
-            throw new InvalidDataException("PNG has no IHDR.");
+            throw new InvalidDataException(error);
         }
 
         var image = new RgbaImage(width, height);
-        int stride = width * channels;
-        byte[] prev = new byte[stride], cur = new byte[stride];
-        idat.Position = 0;
-        using var inflate = new ZLibStream(idat, CompressionMode.Decompress);
-        for (int y = 0; y < height; y++)
-        {
-            int filter = inflate.ReadByte();
-            inflate.ReadExactly(cur);
-            Unfilter(filter, cur, prev, channels);
-            Span<byte> target = image.Pixels.AsSpan(y * width * 4, width * 4);
-            for (int x = 0; x < width; x++)
-            {
-                target[x * 4] = cur[x * channels];
-                target[(x * 4) + 1] = cur[(x * channels) + 1];
-                target[(x * 4) + 2] = cur[(x * channels) + 2];
-                target[(x * 4) + 3] = channels == 4 ? cur[(x * channels) + 3] : (byte)255;
-            }
-
-            (prev, cur) = (cur, prev);
-        }
-
+        rgba.AsSpan(0, image.Pixels.Length).CopyTo(image.Pixels);
         return image;
-    }
-
-    private static void Unfilter(int filter, Span<byte> current, ReadOnlySpan<byte> previous, int bytesPerPixel)
-    {
-        for (int i = 0; i < current.Length; i++)
-        {
-            int left = i >= bytesPerPixel ? current[i - bytesPerPixel] : 0;
-            int above = previous[i];
-            int aboveLeft = i >= bytesPerPixel ? previous[i - bytesPerPixel] : 0;
-            current[i] = filter switch
-            {
-                0 => current[i],
-                1 => (byte)(current[i] + left),
-                2 => (byte)(current[i] + above),
-                3 => (byte)(current[i] + ((left + above) >> 1)),
-                4 => (byte)(current[i] + Paeth(left, above, aboveLeft)),
-                _ => throw new InvalidDataException($"Bad PNG filter {filter}."),
-            };
-        }
-    }
-
-    private static int Paeth(int left, int above, int aboveLeft)
-    {
-        int estimate = left + above - aboveLeft;
-        int toLeft = Math.Abs(estimate - left);
-        int toAbove = Math.Abs(estimate - above);
-        int toAboveLeft = Math.Abs(estimate - aboveLeft);
-        if (toLeft <= toAbove && toLeft <= toAboveLeft)
-        {
-            return left;
-        }
-
-        return toAbove <= toAboveLeft ? above : aboveLeft;
     }
 
     private static void WriteChunk(Stream output, ReadOnlySpan<byte> type, ReadOnlySpan<byte> data)

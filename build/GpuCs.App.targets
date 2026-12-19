@@ -96,8 +96,13 @@
   <!-- The window system, fixed at build time: GpuCsPlatform=win32 makes the windows gpu-cs's own on user32, wayland
        gpu-cs's own on Wayland, x11 on X11, linux either (Wayland in a Wayland session, else X11), the Linux ones with
        no fallback to SDL, and leaves SDL's windows (and SDL_GPU, which draws only into them) out of a trimmed
-       executable; sdl the other way round. Unset, GPUCS_PLATFORM picks as the app starts (win32, wayland, x11, linux
-       or sdl); with neither, Linux is linux (SDL only where no server answers) and the rest SDL. -->
+       executable, and SDL3.dll out of a Windows app's folder; sdl the other way round. Unset, a Windows app is win32,
+       with no SDL in it unless it asks with sdl. any keeps them all and GPUCS_PLATFORM picks as the app starts
+       (win32, wayland, x11, linux or sdl), as unset does elsewhere: Linux is linux (SDL only where no server
+       answers), Windows win32, and the rest SDL. -->
+  <PropertyGroup Condition="'$(GpuCsPlatform)' == ''">
+    <GpuCsPlatform Condition="$(RuntimeIdentifier.StartsWith('win')) or ('$(RuntimeIdentifier)' == '' and $([MSBuild]::IsOSPlatform('Windows')))">win32</GpuCsPlatform>
+  </PropertyGroup>
   <PropertyGroup>
     <_GpuCsOwnLinux Condition="'$(GpuCsPlatform)' == 'wayland' or '$(GpuCsPlatform)' == 'x11' or '$(GpuCsPlatform)' == 'linux'">true</_GpuCsOwnLinux>
   </PropertyGroup>
@@ -124,6 +129,22 @@
     <RuntimeHostConfigurationOption Include="GpuCs.Platform.Win32" Value="false" Trim="true" />
     <RuntimeHostConfigurationOption Include="GpuCs.Platform.Wayland" Value="false" Trim="true" />
     <RuntimeHostConfigurationOption Include="GpuCs.Platform.X11" Value="false" Trim="true" />
+  </ItemGroup>
+
+  <!-- An app decodes every image format unless its project lists the ones it wants: GpuCsImageFormats (png, jpeg,
+       webp, gif, bmp, qoi, tga) keeps those, PNG and SVG always, and leaves the other decoders out of a trimmed
+       executable. Unset, or all, keeps every one. -->
+  <PropertyGroup>
+    <_GpuCsImageFormats>;$(GpuCsImageFormats.ToLowerInvariant().Replace(',', ';').Replace(' ', ''));</_GpuCsImageFormats>
+    <_GpuCsAllImageFormats Condition="'$(GpuCsImageFormats)' == '' or $(_GpuCsImageFormats.Contains(';all;'))">true</_GpuCsAllImageFormats>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(_GpuCsAllImageFormats)' != 'true'">
+    <RuntimeHostConfigurationOption Include="GpuCs.Imaging.Codecs.Jpeg" Value="false" Trim="true" Condition="!$(_GpuCsImageFormats.Contains(';jpeg;')) and !$(_GpuCsImageFormats.Contains(';jpg;'))" />
+    <RuntimeHostConfigurationOption Include="GpuCs.Imaging.Codecs.WebP" Value="false" Trim="true" Condition="!$(_GpuCsImageFormats.Contains(';webp;'))" />
+    <RuntimeHostConfigurationOption Include="GpuCs.Imaging.Codecs.Gif" Value="false" Trim="true" Condition="!$(_GpuCsImageFormats.Contains(';gif;'))" />
+    <RuntimeHostConfigurationOption Include="GpuCs.Imaging.Codecs.Bmp" Value="false" Trim="true" Condition="!$(_GpuCsImageFormats.Contains(';bmp;'))" />
+    <RuntimeHostConfigurationOption Include="GpuCs.Imaging.Codecs.Qoi" Value="false" Trim="true" Condition="!$(_GpuCsImageFormats.Contains(';qoi;'))" />
+    <RuntimeHostConfigurationOption Include="GpuCs.Imaging.Codecs.Tga" Value="false" Trim="true" Condition="!$(_GpuCsImageFormats.Contains(';tga;'))" />
   </ItemGroup>
 
   <!-- The shaders an OS never draws with, left out of its trimmed executable (GpuCs.Platform's
@@ -206,13 +227,13 @@
   </Target>
 
   <Target Name="GpuCsSayMissingWindowsNative" BeforeTargets="CoreCompile"
-          Condition="'$(GpuCsInPackage)' != 'true' and '$(GpuCsSystemLibraries)' != 'true' and '$(GpuCsIsExecutable)' == 'true' and $(GpuCsNativeRid.StartsWith('win-')) and '$(GpuCsNativeSharedWin)' != 'true' and '$(GpuCsStaticNative)' != 'true'">
+          Condition="'$(GpuCsInPackage)' != 'true' and '$(GpuCsSystemLibraries)' != 'true' and '$(GpuCsIsExecutable)' == 'true' and $(GpuCsNativeRid.StartsWith('win-')) and '$(GpuCsPlatform)' != 'win32' and '$(GpuCsNativeSharedWin)' != 'true' and '$(GpuCsStaticNative)' != 'true'">
     <Warning Code="GPUCS100"
              Text="gpu-cs's Windows native DLL (SDL3.dll) wasn't found in $([System.IO.Path]::GetFullPath('$(GpuCsNativeDir)')), so $(MSBuildProjectName) will fail with DllNotFoundException unless they are on PATH. Populate or link native/out/win-x64 (see native/README.md), build with -p:GpuCsStaticNative=true, or pass -p:GpuCsSystemLibraries=true if provided externally." />
   </Target>
 
   <Target Name="GpuCsSayNotInPackage" BeforeTargets="CoreCompile"
-          Condition="'$(GpuCsInPackage)' == 'true' and '$(GpuCsSystemLibraries)' != 'true' and '$(GpuCsIsExecutable)' == 'true' and '$(GpuCsNativeShared)' != 'true' and '$(GpuCsNativeSharedWin)' != 'true' and '$(GpuCsStaticNative)' != 'true'">
+          Condition="'$(GpuCsInPackage)' == 'true' and '$(GpuCsSystemLibraries)' != 'true' and '$(GpuCsIsExecutable)' == 'true' and '$(GpuCsPlatform)' != 'win32' and '$(GpuCsNativeShared)' != 'true' and '$(GpuCsNativeSharedWin)' != 'true' and '$(GpuCsStaticNative)' != 'true'">
     <Warning Code="GPUCS100"
              Text="This GpuCs package has no native libraries for $(GpuCsNativeRid), so $(MSBuildProjectName) won't start there unless the system has SDL3. Build for one it has with -r, such as win-x64; -p:GpuCsSystemLibraries=true if the system's are meant." />
   </Target>

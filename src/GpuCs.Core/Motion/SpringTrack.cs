@@ -34,10 +34,16 @@ public struct SpringTrack(double value)
         value = Target + x;
     }
 
+    /// <summary>The position at absolute time <paramref name="time"/> (seconds).</summary>
     public readonly double Value(double time)
     {
-        Sample(time, out double value, out _);
-        return value;
+        if (!IsActive)
+        {
+            return Target;
+        }
+
+        Spring.Evaluate(_spec, _x0, _v0, time - _startTime, out double x, out _);
+        return Target + x;
     }
 
     /// <summary>Jumps to <paramref name="value"/> with no motion.</summary>
