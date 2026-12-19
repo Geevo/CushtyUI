@@ -155,6 +155,29 @@ static float luminance(float3 lin) {
     return dot(lin, float3(0.2126, 0.7152, 0.0722));
 }
 
+// A glyph's coverage made into its alpha, as quad.hlsl's text_coverage: partly covered pixels strengthened, and more
+// for light text.
+constant float TextContrast = 0.5;
+constant float TextGamma = 1.6;
+
+static float text_coverage(float a, float3 color) {
+    a = a * (TextContrast + 1.0) / (a * TextContrast + 1.0);
+    float light = luminance(to_linear(color));
+    return pow(a, 1.0 / mix(1.0, TextGamma, light));
+}
+
+// A glyph's alpha between atlas texels, each texel's coverage corrected before they are blended.
+static float glyph_coverage_bilinear(texture2d<float> t, int2 base_coord, int2 size, float2 uv, float3 color) {
+    float2 p = uv - float2(0.5, 0.5);
+    int2 i = int2(floor(p));
+    float2 f = p - floor(p);
+    float a00 = text_coverage(glyph_texel(t, base_coord, size, i).r, color);
+    float a10 = text_coverage(glyph_texel(t, base_coord, size, i + int2(1, 0)).r, color);
+    float a01 = text_coverage(glyph_texel(t, base_coord, size, i + int2(0, 1)).r, color);
+    float a11 = text_coverage(glyph_texel(t, base_coord, size, i + int2(1, 1)).r, color);
+    return mix(mix(a00, a10, f.x), mix(a01, a11, f.x), f.y);
+}
+
 static float4 sample_backdrop(
     constant Globals& globals,
     texture2d_array<float> backdrop,
@@ -463,6 +486,60 @@ static float4 shade_arc(Quad q, float2 at, float aa, float s, float2 pixel) {
     return c * (coverage * q.params.y);
 }
 
+// How far along a dashed or dotted border round a box with even round corners a point is, and how much of its pattern
+// covers it, as quad.hlsl's round_pattern: the pattern follows the line down the middle of the border, round each
+// corner as along each side, with a dash or a dot centred on every corner.
+static float round_pattern(float2 p, float2 half_size, float r, float width, float line_kind) {
+    float rc = max(r - width * 0.5, 0.0);
+    float2 straight = max(half_size - float2(r, r), float2(0.0, 0.0));
+    float2 centre = sign(p) * straight;
+    float2 v = p - centre;
+    bool in_corner = abs(p.x) > straight.x && abs(p.y) > straight.y;
+    float quarter = 1.5707963 * rc;
+    int side;
+    float along;
+    if (in_corner) {
+        float angle = atan2(abs(v.y), abs(v.x));
+        bool upper = angle > 0.78539816;
+        float into = upper ? (angle - 0.78539816) : (0.78539816 - angle);
+        bool starts_here;
+        float run;
+        if (upper) {
+            side = (p.y < 0.0) ? 0 : 2;
+            starts_here = (side == 0) ? (p.x < 0.0) : (p.x > 0.0);
+            run = quarter + 2.0 * straight.x;
+        } else {
+            side = (p.x > 0.0) ? 1 : 3;
+            starts_here = (side == 1) ? (p.y < 0.0) : (p.y > 0.0);
+            run = quarter + 2.0 * straight.y;
+        }
+
+        along = starts_here ? into * rc : run - into * rc;
+    } else if (half_size.y - abs(p.y) < half_size.x - abs(p.x)) {
+        side = (p.y < 0.0) ? 0 : 2;
+        float from = (side == 0) ? (p.x + straight.x) : (straight.x - p.x);
+        along = quarter * 0.5 + clamp(from, 0.0, 2.0 * straight.x);
+    } else {
+        side = (p.x > 0.0) ? 1 : 3;
+        float from = (side == 1) ? (p.y + straight.y) : (straight.y - p.y);
+        along = quarter * 0.5 + clamp(from, 0.0, 2.0 * straight.y);
+    }
+
+    float span = quarter + 2.0 * ((side == 0 || side == 2) ? straight.x : straight.y);
+    float dash = (line_kind < 2.5) ? (3.0 * width) : width;
+    float n = max(1.0, rint(span / (2.0 * dash)));
+    float period = span / n;
+    float f = fract(along / period) * period;
+    float off_centre = min(f, period - f);
+    if (line_kind < 2.5) {
+        return clamp(period * 0.25 - off_centre + 0.5, 0.0, 1.0);
+    }
+
+    float across = abs(rounded_box_sdf(p, half_size - float2(width, width) * 0.5, rc));
+    float dist = length(float2(off_centre, across));
+    return clamp(min(period * 0.5, width) * 0.5 - dist + 0.5, 0.0, 1.0);
+}
+
 static float sided_border(Quad q, float2 p, float2 half_size, float r, float s, float aa) {
     float4 w = float4(q.params.x, q.extra.y, q.extra.z, q.extra.w) * s;
     float4 e = float4(
@@ -478,6 +555,12 @@ static float sided_border(Quad q, float2 p, float2 half_size, float r, float s, 
     float line_kind = q.params.w;
     if (line_kind < 1.5 || t <= 0.0) {
         return t;
+    }
+
+    bool even_widths = all(w == w.xxxx);
+    bool even_corners = all(q.radii == q.radii.xxxx);
+    if (even_widths && even_corners && r > 0.0) {
+        return t * round_pattern(p, half_size, r, w.x, line_kind);
     }
 
     float4 d = float4(p.y + half_size.y, half_size.x - p.x, half_size.y - p.y, p.x + half_size.x);
@@ -498,7 +581,7 @@ static float sided_border(Quad q, float2 p, float2 half_size, float r, float s, 
     float along = horizontal ? (p.x + half_size.x) : (p.y + half_size.y);
     float span = horizontal ? (2.0 * half_size.x) : (2.0 * half_size.y);
     float dash = (line_kind < 2.5) ? (3.0 * width) : width;
-    float n = max(1.0, round((span / dash + 1.0) * 0.5));
+    float n = max(1.0, rint((span / dash + 1.0) * 0.5));
     float period = 2.0 * span / (2.0 * n - 1.0);
     float f = fract(along / period) * period;
     float half_period = period * 0.5;
@@ -658,7 +741,7 @@ static float4 shade(
             return c;
         }
 
-        float a = glyph_bilinear(atlas, base_coord, size, uv).r * q.background.a * q.params.y;
+        float a = glyph_coverage_bilinear(atlas, base_coord, size, uv, q.background.rgb) * q.background.a * q.params.y;
         if (a <= 0.0) {
             discard_fragment();
         }
@@ -668,7 +751,7 @@ static float4 shade(
 
     if (q.params.z > 0.5) {
         int2 local_coord = clamp(
-            int2(input.position.xy) - int2(round(globals.origin)) - int2(round(q.bounds.xy * s)),
+            int2(input.position.xy) - int2(rint(globals.origin)) - int2(rint(q.bounds.xy * s)),
             int2(0, 0),
             int2(q.radii.zw) - int2(1, 1));
         if (q.params.z > 1.5) {
@@ -680,7 +763,8 @@ static float4 shade(
             return c;
         }
 
-        float a = atlas.read(uint2(int2(q.radii.xy) + local_coord), 0).r * q.background.a * q.params.y;
+        float texel = atlas.read(uint2(int2(q.radii.xy) + local_coord), 0).r;
+        float a = text_coverage(texel, q.background.rgb) * q.background.a * q.params.y;
         if (a <= 0.0) {
             discard_fragment();
         }
