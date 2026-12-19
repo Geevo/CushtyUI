@@ -273,6 +273,51 @@ public class WebViewTests
     }
 
     [Test]
+    public async Task TheLayerOverThePageIsLeftAsItIsWhileWhatsDrawnInItStaysTheSame()
+    {
+        var layer = new GpuCs.Graphics.D3D11.D3D11Renderer.OverLayer();
+        QuadPrimitive[] bar = [Quad(0, 0, 200, 40, 0), Quad(10, 10, 60, 20, 1)];
+        TransformPrimitive[] transforms = [default, Moved(0), Moved(0)];
+        (int, int, int) atlases = (1, 1, 1);
+
+        bool first = layer.Same(bar, transforms, 1, atlases);
+        bool again = layer.Same(bar, transforms, 1, atlases);
+        transforms[2] = Moved(30); // the page's own transform moves under the bar: not one the bar is drawn in
+        bool pageMoved = layer.Same(bar, transforms, 1, atlases);
+        transforms[1] = Moved(5);
+        bool barMoved = layer.Same(bar, transforms, 1, atlases);
+        bar[0].Background = new System.Numerics.Vector4(1, 0, 0, 1);
+        bool recoloured = layer.Same(bar, transforms, 1, atlases);
+        bool rescaled = layer.Same(bar, transforms, 2, atlases);
+        bool newGlyphs = layer.Same(bar, transforms, 2, (2, 1, 1));
+        layer.Forget();
+        bool forgotten = layer.Same(bar, transforms, 2, (2, 1, 1));
+        bar[1].Glass = 1;
+        bool glass = layer.Same(bar, transforms, 2, (2, 1, 1)) || layer.Same(bar, transforms, 2, (2, 1, 1));
+
+        await Assert.That(first).IsFalse();
+        await Assert.That(again).IsTrue();
+        await Assert.That(pageMoved).IsTrue();
+        await Assert.That(barMoved).IsFalse();
+        await Assert.That(recoloured).IsFalse();
+        await Assert.That(rescaled).IsFalse();
+        await Assert.That(newGlyphs).IsFalse();
+        await Assert.That(forgotten).IsFalse();
+        await Assert.That(glass).IsFalse(); // glass blurs the page changing under it: drawn every frame
+    }
+
+    private static QuadPrimitive Quad(float x, float y, float width, float height, int transform) => new()
+    {
+        Bounds = new System.Numerics.Vector4(x, y, width, height),
+        Background = new System.Numerics.Vector4(0, 0, 0, 1),
+        Opacity = 1,
+        Transform = transform,
+    };
+
+    private static TransformPrimitive Moved(float y) =>
+        TransformPrimitive.From(System.Numerics.Matrix3x2.CreateTranslation(0, y), new RectF(0, 0, 800, 600));
+
+    [Test]
     public async Task APageInAWindowOfItsOwnLeavesNoHole()
     {
         using FontLibrary fonts = Headless.BundledFonts();

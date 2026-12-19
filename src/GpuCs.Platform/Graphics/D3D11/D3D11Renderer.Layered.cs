@@ -20,6 +20,7 @@ public sealed unsafe partial class D3D11Renderer
     private nint _overChain, _overBuffer;
     private uint _overWidth, _overHeight;
     private bool _overShown; // something was drawn over the views last frame
+    private OverLayer? _overDrawn; // what the layer over the views shows, to leave it be while that's unchanged
 
     /// <summary>
     /// From now on a renderer whose window has layers (<see cref="WindowLayers.Of"/>) draws into them, the first frame
@@ -160,6 +161,7 @@ public sealed unsafe partial class D3D11Renderer
             renderer._overBuffer = TargetOf(renderer, chain);
             renderer._overWidth = renderer._width;
             renderer._overHeight = renderer._height;
+            renderer._overDrawn?.Forget();
         }
 
         // The views went: the window has its own swapchain again.
@@ -175,6 +177,7 @@ public sealed unsafe partial class D3D11Renderer
         {
             Native.Release(ref renderer._overBuffer);
             Native.Release(ref renderer._overChain);
+            renderer._overDrawn?.Forget(); // a new layer over the views starts empty
             renderer.ReleaseSwapChain();
             renderer._windowLayers?.Detach();
             renderer._windowLayers = null;
@@ -211,6 +214,9 @@ public sealed unsafe partial class D3D11Renderer
         nint mainTarget = mainTexture?.Targets[0] ?? _backBuffer;
         LastLayers = scene.Layers.Length;
         int split = SplitAt(scene);
+        _overDrawn ??= new OverLayer();
+        ReadOnlySpan<QuadPrimitive> overQuads = split < quads.Length ? quads[split..] : default;
+        bool keep = _overDrawn.Same(overQuads, transforms, scale, Versions());
         bool over = false;
         for (int index = 0; index < _plan.PassCount; index++)
         {
@@ -224,6 +230,12 @@ public sealed unsafe partial class D3D11Renderer
                 FramePlan.Pass under = pass;
                 under.End = Math.Max(pass.Start, split);
                 DrawPass(under, quads, mainTarget, clear, scale);
+                if (keep)
+                {
+                    over = true; // shown as it was
+                    continue;
+                }
+
                 if (!over)
                 {
                     over = true;
@@ -247,7 +259,7 @@ public sealed unsafe partial class D3D11Renderer
             CopySceneToWindow();
         }
 
-        bool presentOver = over || _overShown;
+        bool presentOver = !keep && (over || _overShown);
         if (!over && _overShown)
         {
             ClearTarget(_overBuffer, default);
@@ -262,6 +274,80 @@ public sealed unsafe partial class D3D11Renderer
             uint interval = _pacing == PresentPacing.Fifo ? 1u : 0u;
             _ = ((delegate* unmanaged[Stdcall]<nint, uint, uint, int>)Native.Table(_overChain)[8])(
                 _overChain, interval, 0);
+        }
+    }
+
+    private (int Gray, int Color, int Image) Versions() => (_atlasVersion, _colorAtlasVersion, _imageAtlasVersion);
+
+    // What was drawn over the views: a frame whose quads after the split, transforms, scale and atlases are the same
+    // leaves the layer as it is, neither drawn nor presented again. A page moving under still bars and buttons
+    // costs one present a frame rather than two, the second of which waits for the system's composition.
+    internal sealed class OverLayer
+    {
+        private QuadPrimitive[] _quads = [];
+        private TransformPrimitive[] _transforms = [];
+        private int _quadCount = -1, _transformCount;
+        private float _scale;
+        private (int, int, int) _versions;
+
+        public void Forget() => _quadCount = -1;
+
+        /// <summary>
+        /// Whether the quads drawn over the views, in their transforms, at this scale and with these atlases, are
+        /// what the layer shows: false keeps them as what it will show once drawn.
+        /// </summary>
+        public bool Same(
+            ReadOnlySpan<QuadPrimitive> quads, ReadOnlySpan<TransformPrimitive> transforms, float scale,
+            (int, int, int) versions)
+        {
+            bool same = quads.Length > 0 && quads.Length == _quadCount && scale == _scale
+                && versions == _versions
+                && MemoryMarshal.AsBytes(quads).SequenceEqual(MemoryMarshal.AsBytes(_quads.AsSpan(0, _quadCount)))
+                && SameTransforms(quads, transforms);
+            if (same)
+            {
+                return true;
+            }
+
+            Keep(ref _quads, quads);
+            Keep(ref _transforms, transforms);
+            _quadCount = quads.Length;
+            _transformCount = transforms.Length;
+            _scale = scale;
+            _versions = versions;
+            return false;
+        }
+
+        // The transforms the quads over the views are drawn in, as they were: the page's own may move under them.
+        private bool SameTransforms(ReadOnlySpan<QuadPrimitive> quads, ReadOnlySpan<TransformPrimitive> transforms)
+        {
+            foreach (ref readonly QuadPrimitive quad in quads)
+            {
+                int at = (int)quad.Transform;
+                if (quad.LiquidCount > 0 || quad.Glass > 0)
+                {
+                    return false; // shapes of their own, or glass blurring what changes under it
+                }
+
+                if (at > 0 && (at >= transforms.Length || at >= _transformCount
+                    || !MemoryMarshal.AsBytes(transforms.Slice(at, 1))
+                        .SequenceEqual(MemoryMarshal.AsBytes(_transforms.AsSpan(at, 1)))))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        private static void Keep<T>(ref T[] kept, ReadOnlySpan<T> now)
+        {
+            if (kept.Length < now.Length)
+            {
+                kept = new T[Math.Max(now.Length, kept.Length * 2)];
+            }
+
+            now.CopyTo(kept);
         }
     }
 
