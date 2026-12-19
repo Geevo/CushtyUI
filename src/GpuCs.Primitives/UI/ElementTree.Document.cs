@@ -95,7 +95,7 @@ public sealed partial class ElementTree<TMsg>
     /// </summary>
     public bool ScrollToBlock(string key, int block, double now)
     {
-        int root = _nodes.WithKey(ElementIds.Of(key));
+        int root = WithKey(ElementIds.Of(key));
         if (root < 0 || _nodes[root].Part != DocumentPart.Document)
         {
             return false;

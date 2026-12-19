@@ -477,7 +477,8 @@ public sealed partial class ElementTree<TMsg>
             }
         }
 
-        int? key = (ulong)node.Key >> 62 == 1 ? (int)(uint)node.Key : null;
+        // A control's part numbers itself: its id isn't one a page gave, so it isn't shown or read as one.
+        int? key = (ulong)node.Key >> 62 == 1 && !IsControlPart(index) ? (int)(uint)node.Key : null;
         return new SemanticNode(
             index + 1,
             parent,
@@ -852,12 +853,25 @@ public sealed partial class ElementTree<TMsg>
     }
 
     // The element a relation names, the nearest with that id: inside the element, then among its parent's other
-    // children, and so on up; never the element itself.
+    // children, and so on up; never the element itself. A control's part means the nearest of any. The page's own
+    // element means one the page described before a control's part with the id (a page's LabelledBy(1) isn't a
+    // badge's dot), and a part only where none has it (a dialog the page made, named by the title it holds).
     private int FindRelated(int node, long key)
+    {
+        if (IsControlPart(node))
+        {
+            return FindRelated(node, key, parts: true);
+        }
+
+        int found = FindRelated(node, key, parts: false);
+        return found >= 0 ? found : FindRelated(node, key, parts: true);
+    }
+
+    private int FindRelated(int node, long key, bool parts)
     {
         for (int child = _nodes[node].FirstChild; child >= 0; child = _nodes[child].NextSibling)
         {
-            if (FindKeyed(child, key, node) is var inside and >= 0)
+            if (FindKeyed(child, key, node, parts) is var inside and >= 0)
             {
                 return inside;
             }
@@ -868,7 +882,7 @@ public sealed partial class ElementTree<TMsg>
         {
             for (int child = _nodes[ancestor].FirstChild; child >= 0; child = _nodes[child].NextSibling)
             {
-                if (child != searched && FindKeyed(child, key, node) is var found and >= 0)
+                if (child != searched && FindKeyed(child, key, node, parts) is var found and >= 0)
                 {
                     return found;
                 }
@@ -878,16 +892,16 @@ public sealed partial class ElementTree<TMsg>
         return -1;
     }
 
-    private int FindKeyed(int node, long key, int except)
+    private int FindKeyed(int node, long key, int except, bool parts)
     {
-        if (node != except && _nodes[node].Key == key)
+        if (node != except && _nodes[node].Key == key && (parts || !IsControlPart(node)))
         {
             return node;
         }
 
         for (int child = _nodes[node].FirstChild; child >= 0; child = _nodes[child].NextSibling)
         {
-            if (FindKeyed(child, key, except) is var found and >= 0)
+            if (FindKeyed(child, key, except, parts) is var found and >= 0)
             {
                 return found;
             }

@@ -83,10 +83,12 @@ the state changes, so none re-runs `Render`.
   `.Decorative()`, `Divider()`, `VDivider()`, and the theme's type scale, `.Caption()`, `.Small()`, `.Body()`,
   `.Lead()`, `.Heading()`, `.Title()` and `.Display()`, whose sizes a theme sets as `CaptionSize` to `DisplaySize`);
   a value worked out from state takes the long form
-  (`.AlignItems(align)`). A setting that may be absent can stay in the chain, or go in an `if` if that reads better: each setter takes
+  (`.AlignItems(align)`, `.TextSize(compact ? TextSize.Small : TextSize.Body)`). A setting that may be absent can
+  stay in the chain, or go in an `if` if that reads better: each setter takes
   its value as nullable too and does nothing for null (`.TextColor(invalid ? Colors.Error : null)`,
-  `.OnClick(row.Open)` with a `Command?`), and each that takes nothing takes a bool too (`.Center(centred)`,
-  `.Scrollbars(overflows)`). A virtual list walks the rows on screen in its using,
+  `.OnClick(row.Open)` with a `Command?`), and one that turns something on takes a bool too (`.Center(centred)`,
+  `.Scrollbars(overflows)`, `.Muted(done)`, `.Bold(unread)`). A shorthand for one value of several (`.Small()`,
+  `.ItemsCenter()`) takes none: its long form takes the value. A virtual list walks the rows on screen in its using,
   `foreach (int row in list.RowsOnScreen)`.
 - **Controls that keep their own value need no command**: `Slider(_volume)`, `Select(_role, options)`,
   `Split(_split)`, `NumberField(_count)`, `DateField(_from)`, `ColorField(_tint)` and the text fields
@@ -94,6 +96,9 @@ the state changes, so none re-runs `Render`.
   `SearchField(_search, "Search mail")` is a text field with a search icon in one box that takes its layout,
   `OnChange` and `OnKey` (`.Width(240).OnChange(FilterCommand).OnKey(Keys.Down, NextCommand)`); Escape clears what
   it holds, and with nothing to clear leaves it, unless the page binds Escape.
+  A date that may be left out (a due date) is `_due = new DateState(null)`: the field shows "No date"
+  (`Placeholder`) while it has none and a × that clears it while it has one (Delete on it too), and `_due.Date` is
+  null while empty; `new DateState(day) { Optional = true }` starts with one.
 - **People and sidebars.** `Avatar("Ada Lovelace", color, size: 36)` is a person's initials in a circle of their
   colour, readable at 4.5:1 whatever the colour, `AvatarLook.Soft` a pale tint for lists; it is an image named for
   the person, so beside the name written out make it `.Decorative()`. A sidebar is `Tabs(TabLook.Sidebar)` with a
@@ -157,7 +162,9 @@ the state changes, so none re-runs `Render`.
     `Focus` on what doesn't take the focus (a `Field`, a card) focuses the first thing inside it that does;
   - one element made on two lines (an `if` and its `else`) that should stay one rather than be made again;
   - what a helper makes when it's called more than once in one parent and an earlier call comes and goes.
-  Ids are per parent, so `id: 1` in two different rows doesn't clash.
+  Ids are per parent, so `id: 1` in two different rows doesn't clash; a lookup by one (`Focus(1)`) takes the first,
+  and says so as a `note:` when more than one has it. A control's own parts, numbered inside it, never answer a page's
+  lookup.
 - **Visible text, accessible names, and ids.** A text button gets its accessible name from its text. Give an
   icon-only button a `label:`. Add an `id:` when code needs to find an element or a dynamic row needs a stable
   identity. A `Field` can supply both the visible label and the name of the input inside it.
@@ -169,6 +176,18 @@ the state changes, so none re-runs `Render`.
   using (Field("Email address"))
   {
       TextField(_email, "name@example.com", id: "email");  // Focus("email") uses this id
+  }
+  ```
+
+  Fields side by side align to their tops, so an error under one grows it and moves none of the others; a button
+  after them goes in a field with no label, which keeps the label's line and names nothing:
+
+  ```csharp
+  using (Row().Gap(12).ItemsStart())
+  {
+      using (Field("Title", _titleError)) { TextField(_title); }
+      using (Field("Priority")) { Select(_priority, Priorities); }
+      using (Field("")) { Button("Add", AddCommand, ButtonKind.Primary); }
   }
   ```
 

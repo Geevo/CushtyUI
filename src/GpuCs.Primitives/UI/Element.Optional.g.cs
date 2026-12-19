@@ -333,4 +333,19 @@ public readonly partial struct Element<TMsg>
     /// as it is.</summary>
     [SetsNothingForNone]
     public Element<TMsg> Italic(bool on) => on ? Italic() : this;
+
+    /// <summary>As <see cref="Muted()"/> when <paramref name="on"/> is true; false leaves the element
+    /// as it is.</summary>
+    [SetsNothingForNone]
+    public Element<TMsg> Muted(bool on) => on ? Muted() : this;
+
+    /// <summary>As <see cref="Snap()"/> when <paramref name="on"/> is true; false leaves the element
+    /// as it is.</summary>
+    [SetsNothingForNone]
+    public Element<TMsg> Snap(bool on) => on ? Snap() : this;
+
+    /// <summary>As <see cref="NaturalWidth()"/> when <paramref name="on"/> is true; false leaves the element
+    /// as it is.</summary>
+    [SetsNothingForNone]
+    public Element<TMsg> NaturalWidth(bool on) => on ? NaturalWidth() : this;
 }

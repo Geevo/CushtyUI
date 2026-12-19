@@ -50,11 +50,12 @@ OPTIONAL = [
     ("OnFileDrop", "TMsg", "value"), ("Cursor", "PointerCursor", "value"), ("HitTest", "bool", "value"),
 ]
 
-# The setters that take nothing: each gets an overload taking a bool that does nothing for false,
-# `.Center(centred)`.
+# The setters that take nothing and turn something on: each gets an overload taking a bool that does nothing for
+# false, `.Center(centred)`. A shorthand for one value of several (`.Small()`, `.ItemsCenter()`) has none: a value
+# worked out from state takes the long form, `.TextSize(size)`, `.AlignItems(align)`.
 SWITCHES = [
     "FillWidth", "FillHeight", "Grow", "Share", "Center", "Clip", "ShowOnHover", "HideOnHover", "Scrollbars",
-    "WindowDrag", "Italic",
+    "WindowDrag", "Italic", "Muted", "Snap", "NaturalWidth",
 ]
 
 # Component calls live in GpuCs.Components (extension methods on Ui<TMsg> + View/App forwarders).

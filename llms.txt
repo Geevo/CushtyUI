@@ -84,7 +84,8 @@ its own content (a text, a command and a label) and its
 `id:`, `role:` and `label:`; how it's laid out, looks and acts chains after it, layout first, then look, then
 input: `Row(id: note.Id).Gap(8).PadX(12).PadY(8).Fill(Colors.Surface).Border(1, Colors.Border).Radius(8).OnClick(OpenCommand)`.
 A value that may be absent can stay in the chain: a setter given null does nothing (`.TextColor(bad ? Colors.Danger : null)`),
-and one that takes nothing takes a bool (`.Center(centred)`). A `[Command]` method in a partial
+and one that turns something on takes a bool (`.Center(centred)`, `.Muted(done)`); one value of several worked
+out from state takes the long form, `.TextSize(compact ? TextSize.Small : TextSize.Body)`, not `.Small()`. A `[Command]` method in a partial
 class becomes `AddCommand`, `RemoveCommand(id)` for one taking a value and `MoveCommand(card, -1)` for one taking
 two; the window renders again after each.
 A field given no command (`DateField(_from, label: "From")`) keeps its own value and re-renders as it changes;
@@ -272,8 +273,12 @@ means the dialog's element (`click "Refund" button`).
   `foreach (int row in list.RowsOnScreen) { ... }`, the rows on screen. A long column among other content of a
   scrolling page: `foreach (int row in column.RowsNearView(keys))`, a key a row, the rest standing as space.
 - A form field: `using (Field("Email address", error, "hint", id: "email")) { TextField(_email); }`: the label
-  names the control; a non-null error turns its border red, marks it invalid and shows under it, scrolled into view.
-  `Focus("email")` on the field's id focuses its control. Checked on save:
+  names the control, a text field or any other (`using (Field("Priority")) { Select(_priority, ["Low", "High"]); }`,
+  a `Segmented`, a `DateField`); a non-null error turns its border red, marks it invalid and shows under it, scrolled
+  into view. Fields side by side: `Row().Gap(12).ItemsStart()`, a button after them in `Field("")` (the label's line,
+  no name) so it lines up and an error moves nothing. A date that may be left out: `_due = new DateState(null)`,
+  `_due.Date` null until picked, a × clears it. `Focus("email")` on the field's id focuses its control (a page's
+  ids only, never a control's own parts). Checked on save:
 
   ```csharp
   [Command]
@@ -283,6 +288,24 @@ means the dialog's element (`click "Refund" button`).
       if (_emailError != null)
       {
           Focus("email");
+      }
+  }
+  ```
+- Pages under a header of tabs: each a `Page` (a `View`) with its own `Content`, placed by the app, which names the
+  window after it:
+
+  ```csharp
+  protected override void Render()   // the app's
+  {
+      using (Tabs(label: "Sections").PadX(16))
+      {
+          Tab("Orders", _tab == 0, ShowCommand(0));
+          Tab("Stock", _tab == 1, ShowCommand(1));
+      }
+
+      using (TabPanel())
+      {
+          Place(_tab == 0 ? _orders : _stock);   // fields: readonly OrdersPage _orders = new();
       }
   }
   ```
@@ -326,7 +349,8 @@ means the dialog's element (`click "Refund" button`).
 - A heading a screen reader moves between: `.HeadingLevel(2)`. A footnote's number: `Span("1").Superscript()`;
   `.Subscript()` for H₂O. A value shown, not changed (a ticked task in a document): `.ReadOnly()`, not dimmed as
   `.Disabled()` is.
-- Text sizes from the theme's scale: `.Caption() .Small() .Body() .Lead() .Heading() .Title() .Display()`, 12 to 32
+- Text sizes from the theme's scale: `.Caption() .Small() .Body() .Lead() .Heading() .Title() .Display()`
+  (`.TextSize(size)` for one worked out from state), 12 to 32
   px unless the theme sets `CaptionSize` to `DisplaySize` (`Theme.Dark with { TitleSize = 28 }`); `.FontSize(n)` for
   a size off the scale. A scrollbar easier to grab:
   `Theme.Dark with { ScrollbarHoverThickness = 10, ScrollbarHover = ... }` widens and lights it under the pointer;

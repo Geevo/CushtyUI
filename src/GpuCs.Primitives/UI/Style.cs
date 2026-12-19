@@ -10,6 +10,34 @@ public enum Axis : byte { Column, Row }
 /// </summary>
 public enum Align : byte { Stretch, Start, Center, End }
 
+/// <summary>
+/// A step of the theme's type scale, smallest first, for <c>.TextSize(size)</c>: the theme's <c>CaptionSize</c> to
+/// <c>DisplaySize</c>, <see cref="Body"/> its <c>FontSize</c>.
+/// </summary>
+public enum TextSize : byte
+{
+    /// <summary>A caption, a timestamp or a hint.</summary>
+    Caption,
+
+    /// <summary>Secondary text.</summary>
+    Small,
+
+    /// <summary>Body text, the theme's <c>FontSize</c>.</summary>
+    Body,
+
+    /// <summary>A lead paragraph or a card's title.</summary>
+    Lead,
+
+    /// <summary>A section's heading.</summary>
+    Heading,
+
+    /// <summary>A page's title.</summary>
+    Title,
+
+    /// <summary>A hero's headline or a big number.</summary>
+    Display,
+}
+
 /// <summary>How a tab list (<c>Tabs</c>) looks. Its tabs can have icons in every look.</summary>
 public enum TabLook : byte
 {

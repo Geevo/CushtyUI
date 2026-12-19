@@ -112,20 +112,6 @@ internal sealed class Nodes
         return node >= 0 && node < HighWater && _nodes[node].Alive ? node : -1;
     }
 
-    /// <summary>The first element with a key, whatever it's in; -1 for none.</summary>
-    public int WithKey(long key)
-    {
-        for (int node = 0; node < HighWater; node++)
-        {
-            if (_nodes[node].Alive && _nodes[node].Key == key)
-            {
-                return node;
-            }
-        }
-
-        return -1;
-    }
-
     /// <summary>The first element with this identity path, or -1.</summary>
     public int WithPath(long path)
     {

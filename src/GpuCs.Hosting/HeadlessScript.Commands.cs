@@ -272,7 +272,58 @@ public static partial class HeadlessScript
     private static void Dump(HeadlessHost host, List<string> words, TextWriter output)
     {
         int longest = Full(words) ? int.MaxValue : Semantics.LineLength;
-        output.Write(words.Contains("all") ? host.Dump(longest) : host.DumpFolded(longest));
+        bool all = false, focus = false;
+        foreach (string word in words.GetRange(1, words.Count - 1))
+        {
+            switch (word)
+            {
+                case "all":
+                    all = true;
+                    break;
+                case "focus":
+                    focus = true;
+                    break;
+                default:
+                    throw new ArgumentException(
+                        $"dump takes all, focus and full, not \"{word}\": dump [all] [focus] [full]; "
+                            + "find \"name\" or tree \"name\" for one element");
+            }
+        }
+
+        IReadOnlyList<SemanticNode> nodes = host.Semantics();
+        if (focus)
+        {
+            nodes = FocusedSubtree(host, nodes);
+        }
+
+        output.Write(all ? Semantics.Dump(nodes, longest) : Semantics.DumpFolded(nodes, longest));
+    }
+
+    // The focused element and everything below it, in the tree's order.
+    private static List<SemanticNode> FocusedSubtree(HeadlessHost host, IReadOnlyList<SemanticNode> nodes)
+    {
+        int focused = host.Focused?.VisualId
+            ?? throw new InvalidOperationException("Nothing has focus: click or focus an element first.");
+        var subtree = new List<SemanticNode>();
+        int depth = -1;
+        foreach (SemanticNode node in nodes)
+        {
+            if (depth < 0 && node.VisualId == focused)
+            {
+                depth = node.Depth;
+            }
+            else if (depth >= 0 && node.Depth <= depth)
+            {
+                break;
+            }
+
+            if (depth >= 0)
+            {
+                subtree.Add(node);
+            }
+        }
+
+        return subtree;
     }
 
     // An element, with the line that made it.

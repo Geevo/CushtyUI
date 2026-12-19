@@ -218,7 +218,10 @@ public static partial class UiComponents
             .Fill(theme.Field)
             .Border(1, theme.FieldBorder);
 
-    /// <summary>A date field showing the date and opening a calendar popup.</summary>
+    /// <summary>
+    /// A date field showing the date and opening a calendar popup. An optional one (<c>new DateState(null)</c>) shows
+    /// its placeholder while empty and a button that clears it while set.
+    /// </summary>
     private static Element<TMsg> DateFieldCore<TMsg>(
         Ui<TMsg> ui,
         DateState state,
@@ -244,7 +247,16 @@ public static partial class UiComponents
         using (ui.Open(button))
         {
             Span<char> text = stackalloc char[64];
-            ui.Text(text[..state.FormatValue(text)], id: 1).Grow().Ellipsis();
+            bool empty = state.Date is null;
+            Element<TMsg> shown = empty
+                ? ui.Text(state.Placeholder, id: 1).TextColor(theme.MutedText)
+                : ui.Text(text[..state.FormatValue(text)], id: 1);
+            shown.Grow().Ellipsis();
+            if (state.Optional && !empty)
+            {
+                ClearDateButton(ui, theme);
+            }
+
             ui.Icon(CalendarIcon, id: 2).Size(16, 16).TextColor(theme.MutedText).Role(Role.Decoration);
             if (state.IsOpen)
             {
@@ -253,6 +265,25 @@ public static partial class UiComponents
         }
 
         return button;
+    }
+
+    // An optional date's ×, which empties it; Delete on the field does as much from the keyboard.
+    private static void ClearDateButton<TMsg>(Ui<TMsg> ui, Theme theme) where TMsg : struct
+    {
+        Element<TMsg> clear = ui.Box(id: 4, role: Role.Button, label: "Clear date")
+            .Size(24, 24)
+            .Center()
+            .Radius(theme.Radius)
+            .HoverFill(theme.Hover)
+            .PressedFill(theme.Pressed)
+            .OnClick()
+            .FocusOnPress(false)
+            .TabIndex(-1)
+            .ClickPart(DateState.ClearPart);
+        using (ui.Open(clear))
+        {
+            ui.Icon(CloseIcon).Size(14, 14).TextColor(theme.MutedText);
+        }
     }
 
     private static void Calendar<TMsg>(Ui<TMsg> ui, DateState state) where TMsg : struct
@@ -294,7 +325,7 @@ public static partial class UiComponents
                 }
 
                 DateOnly today = state.EffectiveToday;
-                DateOnly value = state.Value;
+                DateOnly? value = state.Date;
                 int start = state.CalendarGridStart.DayNumber;
                 int end = Math.Min(start + 42, state.MaxCalendarDate.DayNumber + 1);
                 for (int dayOffset = 0; start + dayOffset < end; dayOffset++)
@@ -545,7 +576,9 @@ public static partial class UiComponents
     /// <summary>
     /// Opens a labelled form field (<c>using (Field("Email", error, hint)) { ... }</c>). Describe the input control
     /// (such as <c>TextField</c>, <c>Select</c>, or <c>NumberField</c>) inside its <c>using</c> block; the label,
-    /// error styling, and hint are wired automatically when it closes.
+    /// error styling, and hint are wired automatically when it closes. An empty label keeps the label's line and names
+    /// nothing: in a row of fields aligned to their tops, <c>using (Field("")) { Button(...); }</c> lines a button up
+    /// with the controls, and an error under one field moves none of them.
     /// </summary>
     private static Element<TMsg> FieldCore<TMsg>(
         Ui<TMsg> ui,
@@ -563,7 +596,11 @@ public static partial class UiComponents
             .AlignItems(Align.Stretch);
         using (ui.Open(field))
         {
-            ui.Text(label, id: "gpu-cs.field.label").FontSize(ui.Theme.FontSize - 1).Bold();
+            // No label: a space as tall as one, which no one reads, so what's in it lines up with its neighbours.
+            Element<TMsg> shown = label.Length > 0
+                ? ui.Text(label, id: "gpu-cs.field.label")
+                : ui.Text(NoLabel, id: "gpu-cs.field.label").Role(Role.Decoration);
+            shown.FontSize(ui.Theme.FontSize - 1).Bold();
         }
 
         return DescribeField(field, label, error, hint, hasLabel: true);
@@ -591,6 +628,8 @@ public static partial class UiComponents
             return field;
         }
     }
+
+    private const string NoLabel = "\u00a0";
 
     // What a field says, kept from where it opens to where it closes, then used for the next.
     private sealed class FieldWords
@@ -636,7 +675,7 @@ public static partial class UiComponents
         Element<TMsg>? control = words.HasLabel ? first?.NextSibling : first;
         if (control is { } described)
         {
-            if (!described.HasLabel)
+            if (!described.HasLabel && words.Label.Length > 0)
             {
                 described.Label(words.Label);
             }

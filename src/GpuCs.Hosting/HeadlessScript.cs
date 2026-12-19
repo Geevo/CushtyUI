@@ -20,9 +20,10 @@ public static partial class HeadlessScript
 {
     public static readonly string Help = ("""
         Commands (names are matched exactly; quote them; a role narrows the match):
-          dump [all] [full]             print the semantic tree (role "name" value state key #id [x,y wxh]);
-                                        three or more hidden siblings fold to one line unless all; a name,
-                                        description or value past 200 characters is cut, with its length, unless full
+          dump [all] [focus] [full]     print the semantic tree (role "name" value state key #id [x,y wxh]);
+                                        three or more hidden siblings fold to one line unless all; focus prints
+                                        the focused element and what's in it; a name, description or value past
+                                        200 characters is cut, with its length, unless full
           find "name" [role] [full]     print one element and the app's line that described it
           actions "name" [role] [full]  what the element does when used: each click, key, menu, drop or drag and
                                         the command it runs, with the file and line that set it up; keys bound by
@@ -419,11 +420,21 @@ public static partial class HeadlessScript
         return true;
     }
 
+    private const string CheckWords = "checked unchecked on off focused visible hidden selected unselected disabled "
+        + "enabled invalid valid present gone value=<text>";
+
     private static void Expect(HeadlessHost host, List<string> words)
     {
         Role role = RoleAt(words, 2);
         int checkAt = role == Role.None ? 2 : 3;
-        string check = words[Arg(words, checkAt)];
+        if (words.Count <= checkAt)
+        {
+            throw new ArgumentException(
+                $"expect needs what to check after the name (and a role, if any): expect \"{NameOr(words)}\" "
+                    + $"[role] <check>, the check one of {CheckWords}; a role is one of {RoleWords()}");
+        }
+
+        string check = words[checkAt];
         // gone: no element of that name (and role) at all, as after a dialog shuts or a row is removed.
         if (check is "gone")
         {
@@ -452,9 +463,7 @@ public static partial class HeadlessScript
             "visible" => node.Is(SemanticState.Visible),
             "hidden" => !node.Is(SemanticState.Visible),
             _ when check.StartsWith("value=", StringComparison.Ordinal) => node.Value == check[6..],
-            _ => throw new ArgumentException(
-                $"unknown check \"{check}\": checked unchecked on off focused visible hidden selected unselected "
-                    + "disabled enabled invalid valid present gone value=<text>"),
+            _ => throw new ArgumentException($"unknown check \"{check}\": {CheckWords}"),
         };
         if (!pass)
         {
@@ -1097,6 +1106,23 @@ public static partial class HeadlessScript
 
     internal static int Arg(List<string> words, int index) =>
         index < words.Count ? index : throw new ArgumentException($"\"{words[0]}\" needs more arguments (try help)");
+
+    private static string NameOr(List<string> words) => words.Count > 1 ? words[1] : "name";
+
+    // The roles a script names, as it writes them: button, textfield, combobox and the rest.
+    private static string RoleWords()
+    {
+        var names = new SortedSet<string>(StringComparer.Ordinal);
+        foreach (Role role in Enum.GetValues<Role>())
+        {
+            if (role != Role.None)
+            {
+                names.Add(Semantics.RoleName(role));
+            }
+        }
+
+        return string.Join(' ', names);
+    }
 
     internal static Role RoleAt(List<string> words, int index) =>
         index < words.Count && Semantics.TryParseRole(words[index], out Role role) ? role : Role.None;

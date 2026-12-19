@@ -391,6 +391,46 @@ public class FieldsTests
         await Assert.That(app.Date.Value).IsEqualTo(start);
     }
 
+    // A date that may be left out (a due date): made with none, it shows its placeholder and no day is selected; a
+    // day picked fills it, and its clear button, or Delete on it, empties it again. A required one can't be emptied.
+    [Test]
+    public async Task AnOptionalDateStartsEmptyAndIsClearedByItsButtonOrDelete()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var today = new DateOnly(2026, 11, 10);
+        var app = new CalendarApp(new DateState(null, culture: CultureInfo.InvariantCulture) { Today = today });
+        using HeadlessHost host = new(app, new HeadlessOptions { Width = 480, Height = 480, Fonts = fonts });
+        host.Settle();
+        await Assert.That(app.Date.Date).IsNull();
+        await Assert.That(app.Date.Optional).IsTrue();
+        await Assert.That(host.ElementDump(0, int.MaxValue, true)).Contains("No date");
+        await Assert.That(Semantics.FindAll(host.Semantics(), "Clear date", Role.Button).Count).IsEqualTo(0);
+
+        host.Click("Day", Role.ComboBox);
+        host.Settle();
+        await Assert.That(host.Find("Tuesday, 10 November 2026").Is(SemanticState.Selected)).IsFalse();
+        host.Click("Friday, 13 November 2026");
+        host.Settle();
+        await Assert.That(app.Date.Date).IsEqualTo(new DateOnly(2026, 11, 13));
+
+        host.Click("Clear date", Role.Button);
+        host.Settle();
+        await Assert.That(app.Date.Date).IsNull();
+        await Assert.That(host.Find("Day", Role.ComboBox).Value).IsEqualTo("");
+
+        host.Focus("Day", Role.ComboBox);
+        host.Key(Keys.Up);
+        host.Settle();
+        await Assert.That(app.Date.Date).IsEqualTo(today);
+        host.Key(Keys.Delete);
+        host.Settle();
+        await Assert.That(app.Date.Date).IsNull();
+
+        var required = new DateState(today);
+        await Assert.That(required.Optional).IsFalse();
+        await Assert.That(() => required.Date = null).Throws<InvalidOperationException>();
+    }
+
     // With a dialog open a press on the form did nothing, but a screen reader's actions still focused, opened, typed
     // into and set the fields behind it.
     [Test]

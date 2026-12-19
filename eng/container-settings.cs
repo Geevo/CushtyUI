@@ -12,9 +12,18 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
+// Element's settings, a file an area, in the order the container's are written.
 string[] sources =
 [
-    "src/GpuCs.Primitives/UI/Ui.cs",
+    "src/GpuCs.Primitives/UI/Element.cs",
+    "src/GpuCs.Primitives/UI/Element.Layout.cs",
+    "src/GpuCs.Primitives/UI/Element.Paint.cs",
+    "src/GpuCs.Primitives/UI/Element.Text.cs",
+    "src/GpuCs.Primitives/UI/Element.Motion.cs",
+    "src/GpuCs.Primitives/UI/Element.Input.cs",
+    "src/GpuCs.Primitives/UI/Element.Scrolling.cs",
+    "src/GpuCs.Primitives/UI/Element.Semantics.cs",
+    "src/GpuCs.Primitives/UI/Element.Controls.cs",
     "src/GpuCs.Primitives/UI/Element.Shorthands.cs",
     "src/GpuCs.Primitives/UI/Element.Optional.g.cs",
 ];

@@ -77,7 +77,7 @@ public class TableBoxTests
         return (bounds.X + (bounds.Width / 2), bounds.Y + (bounds.Height / 2));
     }
 
-    private static bool BoxShown(BoxApp app) => app.Tree.TryGetBounds("gpu-cs.table.box", out _);
+    private static bool BoxShown(BoxApp app) => app.Tree.TryGetPartBounds("gpu-cs.table.box", out _);
 
     [Test]
     public async Task ADragFromARowSelectsTheRowsTheBoxSpans()
@@ -94,7 +94,7 @@ public class TableBoxTests
         await Assert.That(app.TableState.IsSelected(0) || app.TableState.IsSelected(6)).IsFalse();
         await Assert.That(app.TableState.FocusRow).IsEqualTo(5);
         await Assert.That(BoxShown(app)).IsTrue();
-        await Assert.That(app.Tree.TryGetBounds("gpu-cs.table.box", out RectF box)).IsTrue();
+        await Assert.That(app.Tree.TryGetPartBounds("gpu-cs.table.box", out RectF box)).IsTrue();
         await Assert.That(box.Width).IsEqualTo(60).Within(1);
         await Assert.That(box.Height).IsEqualTo(y1 - y0).Within(1);
 

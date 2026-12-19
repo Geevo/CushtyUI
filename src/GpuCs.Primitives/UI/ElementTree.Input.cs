@@ -394,12 +394,12 @@ public sealed partial class ElementTree<TMsg>
     /// <inheritdoc cref="FocusIsIn(string)"/>
     public bool FocusIsIn(int key) => HoldsKeyed(_focus.Node, ElementIds.Of(key));
 
-    // Whether node is an element with this key or below one.
+    // Whether node is an element with this key (the page's, not a control's part) or below one.
     private bool HoldsKeyed(int node, long key)
     {
         for (; node >= 0 && _nodes[node].Alive; node = _nodes[node].Parent)
         {
-            if (_nodes[node].Key == key)
+            if (_nodes[node].Key == key && !IsControlPart(node))
             {
                 return true;
             }
@@ -422,14 +422,14 @@ public sealed partial class ElementTree<TMsg>
 
     private bool TryGetLaidOutBoundsOfKey(long key, out RectF bounds)
     {
-        int node = _nodes.WithKey(key);
+        int node = WithKey(key);
         bounds = node >= 0 ? _nodes[node].Rect : default;
         return node >= 0;
     }
 
     private bool TryGetBoundsOfKey(long key, out RectF bounds)
     {
-        int node = _nodes.WithKey(key);
+        int node = WithKey(key);
         bounds = node >= 0 ? _onScreen.BoundsOf(node) : default;
         return node >= 0;
     }
@@ -467,7 +467,7 @@ public sealed partial class ElementTree<TMsg>
 
     private bool FocusNodeOfKey(long elementKey, double now)
     {
-        int node = InnerPart(_nodes.WithKey(elementKey));
+        int node = InnerPart(WithKey(elementKey));
         if (node >= 0 && !IsFocusable(node) && !IsListContainer(node))
         {
             // What doesn't take the focus itself (a form's Field round its text field, a card) hands it to the first
@@ -536,7 +536,7 @@ public sealed partial class ElementTree<TMsg>
     /// <summary>Scrolls the nearest scroller around the first element with this key so the element shows.</summary>
     public bool RevealById(string key, double now)
     {
-        int node = _nodes.WithKey(ElementIds.Of(key));
+        int node = WithKey(ElementIds.Of(key));
         if (node < 0)
         {
             return false;
@@ -550,7 +550,7 @@ public sealed partial class ElementTree<TMsg>
     // The scroller an app means by a key: the element itself, or a table's rows.
     private int ScrollerOfKey(string key)
     {
-        int node = InnerPart(_nodes.WithKey(ElementIds.Of(key)));
+        int node = InnerPart(WithKey(ElementIds.Of(key)));
         return node >= 0 && (_nodes[node].Virtual || _nodes[node].Layout.Scroll != ScrollMode.None) ? node : -1;
     }
 
@@ -643,7 +643,7 @@ public sealed partial class ElementTree<TMsg>
     /// <paramref name="centred"/>.</summary>
     public bool RevealRow(string listKey, int row, double now, bool centred = false)
     {
-        int node = InnerPart(_nodes.WithKey(ElementIds.Of(listKey)));
+        int node = InnerPart(WithKey(ElementIds.Of(listKey)));
         if (node < 0 || !_nodes[node].Virtual || row < 0 || row >= _nodes[node].VCount)
         {
             return false;

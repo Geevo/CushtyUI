@@ -394,7 +394,7 @@ public readonly record struct TextAttributeRun(int Start, int End, Text.RichMark
 /// <summary>Formatting and lookup over a semantic tree.</summary>
 public static class Semantics
 {
-    private static string RoleName(Role role) => role switch
+    internal static string RoleName(Role role) => role switch
     {
         Role.TextField => "textfield",
         Role.ScrollView => "scrollview",
