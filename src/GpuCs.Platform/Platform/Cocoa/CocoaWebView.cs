@@ -247,22 +247,67 @@ internal sealed unsafe partial class CocoaWebView : IWebView
         nint pool = Objc.PoolPush();
         nint path = Graphics.CreatePath();
         var whole = new NSRect(0, 0, shown.Width, shown.Height);
-        Graphics.AddRect(path, null, whole);
-        // A mask has no superlayer to take the view's flip from: its path goes up from the bottom, as Core
-        // Animation's does.
-        foreach (RectF cover in _covers)
+        bool flipped = Objc.SendBool(layer, Sel("isGeometryFlipped"));
+        foreach (RectF cell in Uncovered(shown))
         {
-            double y = shown.Height - (cover.Y - shown.Y) - cover.Height;
-            Graphics.AddRect(path, null, new NSRect(cover.X - shown.X, y, cover.Width, cover.Height));
+            // The mask is laid out as the clip's sublayers are: from the top where the clip's geometry is flipped.
+            double top = cell.Y - shown.Y;
+            double y = flipped ? top : shown.Height - top - cell.Height;
+            Graphics.AddRect(path, null, new NSRect(cell.X - shown.X, y, cell.Width, cell.Height));
         }
 
         nint mask = Objc.Send(Objc.Class("CAShapeLayer"), Sel("layer"));
         _ = Objc.Send(mask, Sel("setFrame:"), whole);
         Objc.Call(mask, Sel("setPath:"), path);
-        Objc.Call(mask, Sel("setFillRule:"), Objc.Constant(Objc.QuartzCore, "kCAFillRuleEvenOdd"));
         Objc.Call(layer, Sel("setMask:"), mask);
         Graphics.Release(path);
         Objc.PoolPop(pool);
+    }
+
+    // The part shown less every cover, as cells of a grid on the covers' edges: covers overlap (a menu and its
+    // list, a dialog and its card), so cut one by one an even-odd path would fill their overlap back in.
+    private List<RectF> Uncovered(RectF shown)
+    {
+        var xs = new SortedSet<float> { shown.X, shown.Right };
+        var ys = new SortedSet<float> { shown.Y, shown.Bottom };
+        foreach (RectF cover in _covers)
+        {
+            xs.Add(Math.Clamp(cover.X, shown.X, shown.Right));
+            xs.Add(Math.Clamp(cover.Right, shown.X, shown.Right));
+            ys.Add(Math.Clamp(cover.Y, shown.Y, shown.Bottom));
+            ys.Add(Math.Clamp(cover.Bottom, shown.Y, shown.Bottom));
+        }
+
+        float[] columns = [.. xs];
+        float[] rows = [.. ys];
+        var cells = new List<RectF>();
+        for (int row = 0; row + 1 < rows.Length; row++)
+        {
+            for (int column = 0; column + 1 < columns.Length; column++)
+            {
+                var cell = new RectF(columns[column], rows[row], columns[column + 1] - columns[column],
+                    rows[row + 1] - rows[row]);
+                if (cell.Width > 0 && cell.Height > 0 && !CoveredAt(cell.Center))
+                {
+                    cells.Add(cell);
+                }
+            }
+        }
+
+        return cells;
+    }
+
+    private bool CoveredAt(Vector2 point)
+    {
+        foreach (RectF cover in _covers)
+        {
+            if (point.X > cover.X && point.X < cover.Right && point.Y > cover.Y && point.Y < cover.Bottom)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static int HashOf(ReadOnlySpan<RectF> covers)
