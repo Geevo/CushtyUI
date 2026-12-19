@@ -204,64 +204,9 @@ public partial class FontTableTests
             "color-bitmaps",
             input =>
             {
-                byte[] copy = input.ToArray();
-                using FreeType.Face? oracle = FreeType.Face.Open(copy, 0, out _);
-                FontFace? port = FontFace.Open(copy, 0, out _);
-                if (oracle is null || port is null)
-                {
-                    if (oracle is null && port is null)
-                    {
-                        refusedByBoth++;
-                    }
-
-                    return;
-                }
-
-                if (port.FixedSizeCount != oracle.FixedSizeCount)
-                {
-                    throw new InvalidOperationException(
-                        $"FixedSizeCount mismatch: port {port.FixedSizeCount}, FreeType {oracle.FixedSizeCount}");
-                }
-
-                int strikes = Math.Min(port.FixedSizeCount, 4);
-                int glyphs = Math.Min(port.GlyphCount, 8);
-                bool scalable = (port.FaceFlags & FontFaceFlags.Scalable) != 0;
-                int flags = scalable ? FreeType.LoadSbitsColorRender : FreeType.LoadColorRender;
-                for (int strike = 0; strike < strikes; strike++)
-                {
-                    int oracleSel = oracle.SelectSize(strike, out _);
-                    FontError portSel = port.SelectSize(strike, out _);
-                    if ((oracleSel == 0) != (portSel == FontError.None))
-                    {
-                        throw new InvalidOperationException(
-                            $"SelectSize({strike}) mismatch: port {portSel}, FreeType {oracleSel}");
-                    }
-
-                    if (oracleSel != 0)
-                    {
-                        continue;
-                    }
-
-                    for (uint glyph = 0; glyph < glyphs; glyph++)
-                    {
-                        int oracleErr = oracle.LoadBitmap(glyph, flags, out FreeType.LoadedBitmap? oracleBmp);
-                        FontError portErr = port.LoadBitmapGlyph(strike, glyph, bitmap);
-                        bool oracleOk = oracleErr == 0 && oracleBmp is not null
-                            && oracleBmp.Format == FreeType.FormatBitmap;
-                        bool portOk = portErr == FontError.None;
-                        compared++;
-                        if (!oracleOk && !portOk)
-                        {
-                            refusedByBoth++;
-                        }
-                        else if (!oracleOk && portOk)
-                        {
-                            throw new InvalidOperationException(
-                                $"LoadBitmap(strike {strike}, glyph {glyph}) accepted where FreeType refused: "
-                                + $"FreeType {oracleErr}");
-                        }
-                    }
-                }
+                (int loads, int refusals) = CompareBitmapLoads(input.ToArray(), bitmap);
+                compared += loads;
+                refusedByBoth += refusals;
             },
             seeds,
             TimeSpan.FromSeconds(1.5));
@@ -271,6 +216,99 @@ public partial class FontTableTests
             $"Color bitmap fuzz: {result.Inputs} inputs, {compared} glyph loads compared, "
             + $"{refusedByBoth} refused by both");
         await Assert.That(result.Inputs).IsGreaterThan(50);
+    }
+
+    /// <summary>
+    /// Fonts with damaged bitmap tables from long fuzz runs, each once read where FreeType refuses it: an EBDT
+    /// compound glyph whose own bitmap is empty takes its first component's size, as in FreeType.
+    /// </summary>
+    [Test]
+    public async Task BitmapFontsTheFuzzerFoundMatchFreeType()
+    {
+        Oracle.Require();
+        var bitmap = new FontGlyphBitmap();
+        (int compared, _) = CompareBitmapLoads(Convert.FromHexString(
+            "00010000000800800003000045424454B88BEA8D0000008C0000002945424C43321F2316000000B80000009C4F532F32"
+                + "09950911000001540000006068656164671F49C9000001B400000036686865610E68066C000001EC00000024686D7478"
+                + "1900014000000210000000146D617870000550000000022400000006706F7374000300000000022C0000002000020000"
+                + "0505010507A850F850A80505000506DC7F1D800000000901080A00000200010000000203020000000002000000000001"
+                + "000000380000006400000004000000000CFD100100000000000000000CFD100100000000000000000001000410100101"
+                + "00010001000000200002000200000020000300030000004000040004000000540001000100000004000000000000000A"
+                + "000100020000000E00000000000000090002000500000017000000020403000404000005000100080000001900000000"
+                + "000000100004040001900005000000000000000000000000000000000000000000000000000000000000000000000000"
+                + "0000000000000000000000000000000000000040000000000666FE6600000666019A0000000000000000000000000000"
+                + "000000000001000000010000000000005F0F3CF5000B0800000000000000000000000000000000000000FE6608000666"
+                + "000000080002000000000000000100000666FE6600000800000000000800000100000000000000000000000000000005"
+                + "040000000480002005000040058000600600008000005000000500000003000000000000000000000000000000000000"
+                + "0000000000007F0000000000"), bitmap);
+        await Assert.That(compared).IsGreaterThan(0);
+    }
+
+    // Each of the first glyphs of the first strikes loaded by the port and by FreeType: the loads compared, and
+    // those both refused. Throws where the two differ.
+    private static (int Compared, int RefusedByBoth) CompareBitmapLoads(byte[] copy, FontGlyphBitmap bitmap)
+    {
+        int compared = 0;
+        int refusedByBoth = 0;
+        using FreeType.Face? oracle = FreeType.Face.Open(copy, 0, out _);
+        FontFace? port = FontFace.Open(copy, 0, out _);
+        if (oracle is null || port is null)
+        {
+            if (oracle is null && port is null)
+            {
+                refusedByBoth++;
+            }
+
+            return (compared, refusedByBoth);
+        }
+
+        if (port.FixedSizeCount != oracle.FixedSizeCount)
+        {
+            throw new InvalidOperationException(
+                $"FixedSizeCount mismatch: port {port.FixedSizeCount}, FreeType {oracle.FixedSizeCount}");
+        }
+
+        int strikes = Math.Min(port.FixedSizeCount, 4);
+        int glyphs = Math.Min(port.GlyphCount, 8);
+        bool scalable = (port.FaceFlags & FontFaceFlags.Scalable) != 0;
+        int flags = scalable ? FreeType.LoadSbitsColorRender : FreeType.LoadColorRender;
+        for (int strike = 0; strike < strikes; strike++)
+        {
+            int oracleSel = oracle.SelectSize(strike, out _);
+            FontError portSel = port.SelectSize(strike, out _);
+            if ((oracleSel == 0) != (portSel == FontError.None))
+            {
+                throw new InvalidOperationException(
+                    $"SelectSize({strike}) mismatch: port {portSel}, FreeType {oracleSel}");
+            }
+
+            if (oracleSel != 0)
+            {
+                continue;
+            }
+
+            for (uint glyph = 0; glyph < glyphs; glyph++)
+            {
+                int oracleErr = oracle.LoadBitmap(glyph, flags, out FreeType.LoadedBitmap? oracleBmp);
+                FontError portErr = port.LoadBitmapGlyph(strike, glyph, bitmap);
+                bool oracleOk = oracleErr == 0 && oracleBmp is not null
+                    && oracleBmp.Format == FreeType.FormatBitmap;
+                bool portOk = portErr == FontError.None;
+                compared++;
+                if (!oracleOk && !portOk)
+                {
+                    refusedByBoth++;
+                }
+                else if (!oracleOk && portOk)
+                {
+                    throw new InvalidOperationException(
+                        $"LoadBitmap(strike {strike}, glyph {glyph}) accepted where FreeType refused: "
+                        + $"FreeType {oracleErr}");
+                }
+            }
+        }
+
+        return (compared, refusedByBoth);
     }
 
     private static List<Font> LoadBitmapFonts()

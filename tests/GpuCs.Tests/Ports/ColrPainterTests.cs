@@ -220,6 +220,43 @@ public sealed class ColrPainterTests
         }
     }
 
+    /// <summary>
+    /// A COLR v0 font from a long fuzz run, its em 32 units and its layer glyph tens of thousands of pixels across
+    /// at 24 px: only the part of a clip glyph on the surface is rasterised, so it paints in little memory.
+    /// </summary>
+    [Test]
+    public async Task AClipGlyphFarLargerThanTheSurfacePaintsInLittleMemory()
+    {
+        byte[] font = Convert.FromHexString(
+        "000100000009008000030010434F4C52000000000000009C0000002A4350414C00000000000000C800000030676C7966"
+            + "00000000000000F80000006C6865616400000000000001640000003668686561000000000000019C00000024686D7478"
+            + "00000000000001C0000000106C6F636100000000000001D0000000146D61787000000000000001E400000006706F7374"
+            + "00000000000001EC00000020000000020000000E0000001A000400010000000200020002000200020000000300020002"
+            + "FFFF000300030000000000040002000800000010000000040000FFFF00FF00FFFF0000A000FFFFB4FFFF00FFFF00FFFF"
+            + "FFFFFF800080FFFF0001008000800380038000030000010101010002000080000003000000008003000000FD00000000"
+            + "0000000000000001008000800280028000030000010101010080000002000000008002000000FE000000000101800180"
+            + "0380038000030000010101010180000002000000018002000000FE0000000001000000010000002000005F0F3CF5000B"
+            + "0400000000000000000000000000000000000000FF8004000380000000080002000100000000000100000380FF800000"
+            + "040000000000040000010000000000000000000000000000000404000000040000000400000004000000000000000000"
+            + "FF0000000024000000480000006C00005000000400000003000000000000000000000000000000000000000000000000"
+            + "000000000000");
+        FontFace face = FontFace.Open(font, 0, out _)!;
+        var painter = new FontColorPainter();
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        int painted = 0;
+        for (uint glyph = 0; glyph < face.GlyphCount; glyph++)
+        {
+            if (face.HasColorPaint(glyph) && painter.TryPaint(face, glyph, 24f, 0f, out _))
+            {
+                painted++;
+            }
+        }
+
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        await Assert.That(painted).IsGreaterThan(0);
+        await Assert.That(allocated).IsLessThan(1L << 20);
+    }
+
     [Test]
     public async Task DamagedColrAndCpalTablesNeverCrash()
     {

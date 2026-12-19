@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using GpuCs.Text.Fonts;
+using HarfBuzz = GpuCs.Tests.Ports.Oracle.HarfBuzzShaper;
 
 namespace GpuCs.Tests.Ports;
 
@@ -57,6 +58,82 @@ public partial class ShapingTests
         Console.WriteLine($"{result.Inputs} damaged layout tables shaped with");
         result.AssertPassed();
         await Assert.That(result.Inputs).IsGreaterThan(200);
+    }
+
+    /// <summary>
+    /// A GPOS whose lookups claim far more subtables than the table holds, found by a long fuzz run: such a lookup
+    /// is no lookup, as HarfBuzz's sanitizer makes it, and lookups that share their subtables read no more of them
+    /// than a few for each byte of the table. Each font shapes as HarfBuzz shapes it, in little memory.
+    /// </summary>
+    [Test]
+    [Arguments(32, 0xFFFF, 0, 8L << 20)]
+    [Arguments(1000, 1000, 1000, 24L << 20)]
+    public async Task LookupsClaimingMoreSubtablesThanTheTableHoldsShapeAsHarfBuzzDoes(
+        int lookups, int subtables, int written, long mostAllocated)
+    {
+        Oracle.Require();
+        byte[] noto = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fonts", "NotoSans-Regular.ttf"));
+        Dictionary<uint, byte[]> tables = ReadTables(noto);
+        tables.Remove(GsubTag);
+        tables.Remove(KernTag);
+        tables[GposTag] = SharedKernLookups(lookups, subtables, written);
+        byte[] file = WriteTables(tables);
+
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        var port = new ShapingFont(FontFace.Open(file, 0, out _)!);
+        var buffer = new ShapingBuffer();
+        buffer.AddUtf16("AVATAR office");
+        buffer.GuessSegmentProperties();
+        TextShaper.Shape(port, buffer);
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        var differences = new Differences("lookups past the table's end, the port against HarfBuzz", shown: 10);
+        using var oracle = new HarfBuzz(file, 0);
+        CompareAatText(differences, $"{lookups} lookups", port, buffer, oracle, "AVATAR office",
+            ShapingDirection.Invalid, []);
+        differences.AssertNone();
+        await Assert.That(allocated).IsLessThan(mostAllocated);
+    }
+
+    // A GPOS with one kern feature in the default script, of lookups that are all the same pair adjustment
+    // claiming subtableCount subtables, of which only written offsets (each 0, no subtable) are in the table.
+    private static byte[] SharedKernLookups(int lookups, int subtableCount, int written)
+    {
+        const int ScriptList = 10;
+        const int FeatureList = 30;
+        const int Feature = FeatureList + 8;
+        int lookupList = Feature + 4 + (lookups * 2);
+        int lookup = lookupList + 2 + (lookups * 2);
+        var gpos = new byte[lookup + 6 + (written * 2)];
+        Span<byte> table = gpos;
+        BinaryPrimitives.WriteUInt16BigEndian(table, 1);
+        BinaryPrimitives.WriteUInt16BigEndian(table[4..], ScriptList);
+        BinaryPrimitives.WriteUInt16BigEndian(table[6..], FeatureList);
+        BinaryPrimitives.WriteUInt16BigEndian(table[8..], (ushort)lookupList);
+
+        // One script, DFLT, whose default language has feature 0 and no required one.
+        BinaryPrimitives.WriteUInt16BigEndian(table[ScriptList..], 1);
+        BinaryPrimitives.WriteUInt32BigEndian(table[(ScriptList + 2)..], Tag("DFLT"));
+        BinaryPrimitives.WriteUInt16BigEndian(table[(ScriptList + 6)..], 8);
+        BinaryPrimitives.WriteUInt16BigEndian(table[(ScriptList + 8)..], 4);
+        BinaryPrimitives.WriteUInt16BigEndian(table[(ScriptList + 14)..], 0xFFFF);
+        BinaryPrimitives.WriteUInt16BigEndian(table[(ScriptList + 16)..], 1);
+
+        BinaryPrimitives.WriteUInt16BigEndian(table[FeatureList..], 1);
+        BinaryPrimitives.WriteUInt32BigEndian(table[(FeatureList + 2)..], Tag("kern"));
+        BinaryPrimitives.WriteUInt16BigEndian(table[(FeatureList + 6)..], Feature - FeatureList);
+        BinaryPrimitives.WriteUInt16BigEndian(table[(Feature + 2)..], (ushort)lookups);
+        BinaryPrimitives.WriteUInt16BigEndian(table[lookupList..], (ushort)lookups);
+        for (int i = 0; i < lookups; i++)
+        {
+            BinaryPrimitives.WriteUInt16BigEndian(table[(Feature + 4 + (i * 2))..], (ushort)i);
+            BinaryPrimitives.WriteUInt16BigEndian(table[(lookupList + 2 + (i * 2))..], (ushort)(lookup - lookupList));
+        }
+
+        const int PairAdjustment = 2;
+        BinaryPrimitives.WriteUInt16BigEndian(table[lookup..], PairAdjustment);
+        BinaryPrimitives.WriteUInt16BigEndian(table[(lookup + 4)..], (ushort)subtableCount);
+        return gpos;
     }
 
     // The seed: which base font, then each layout table's length and bytes.

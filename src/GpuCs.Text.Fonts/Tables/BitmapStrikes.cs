@@ -949,8 +949,10 @@ internal sealed class BitmapStrikes
                 return FontError.InvalidFileFormat;
         }
 
+        // An empty bitmap has no buffer in FreeType, and so isn't allocated: a compound's first component then
+        // allocates one of its own size, which a later component may not fit.
         bitmap.ReservePixels(height * bitmap.Pitch, clear: true);
-        decoder.BitmapAllocated = true;
+        decoder.BitmapAllocated = height * bitmap.Pitch > 0;
         return FontError.None;
     }
 
