@@ -11,11 +11,11 @@ namespace GpuCs.Hosting;
 
 /// <summary>
 /// Which window system the desktop's windows are made with: SDL, or gpu-cs's own on user32 (<see cref="Win32Window"/>),
-/// Wayland (<see cref="WaylandWindow"/>) or X11 (<see cref="X11Window"/>). On Linux the windows are gpu-cs's own unless
-/// asked otherwise: Wayland in a Wayland session, else X11, and SDL's only where neither server answers (if SDL is in
-/// the app). <c>GPUCS_PLATFORM=win32</c>, <c>wayland</c>, <c>x11</c>, <c>linux</c> (the default) or <c>sdl</c> picks at
-/// startup; an app published with <c>-p:GpuCsPlatform=</c> one of them has it fixed and the others left out of the
-/// executable.
+/// Wayland (<see cref="WaylandWindow"/>) or X11 (<see cref="X11Window"/>). The windows are gpu-cs's own unless asked
+/// otherwise: on Windows user32's, on Linux Wayland's in a Wayland session, else X11's, and SDL's only where neither
+/// server answers (if SDL is in the app). <c>GPUCS_PLATFORM=win32</c>, <c>wayland</c>, <c>x11</c>, <c>linux</c> or
+/// <c>sdl</c> picks at startup in an app built with <c>-p:GpuCsPlatform=any</c>; one built with another has it fixed
+/// and the others left out of the executable, a Windows app win32 unless it names one.
 /// </summary>
 internal static class DesktopPlatform
 {
@@ -33,7 +33,7 @@ internal static class DesktopPlatform
 
     // Read once: the loop asks each time it waits.
     private static readonly string? Asked = Environment.GetEnvironmentVariable("GPUCS_PLATFORM");
-    private static readonly bool Win32Asked = Asked is "win32" or "windows";
+    private static readonly bool Win32Asked = Asked is null or "" or "win32" or "windows";
 
     private static readonly (bool Wayland, bool X11) LinuxAsked = OwnOnLinux(Asked);
 
