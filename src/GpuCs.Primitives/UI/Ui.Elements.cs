@@ -61,12 +61,15 @@ public sealed partial class Ui<TMsg> where TMsg : struct
             }
 
             int cap = 0;
-            foreach (KeyModifiers modifier in (ReadOnlySpan<KeyModifiers>)
-                [KeyModifiers.Ctrl, KeyModifiers.Alt, KeyModifiers.Shift, KeyModifiers.Meta])
+            ReadOnlySpan<KeyModifiers> order = KeyChord.MacStyle
+                ? KeyChord.MacOrder
+                : [KeyModifiers.Ctrl, KeyModifiers.Alt, KeyModifiers.Shift, KeyModifiers.Meta];
+            foreach (KeyModifiers modifier in order)
             {
                 if ((chord.Modifiers & modifier) != 0)
                 {
-                    KeyCap(ModifierName(modifier), cap++, text, capFill);
+                    string sign = KeyChord.MacStyle ? KeyChord.MacModifierName(modifier) : ModifierName(modifier);
+                    KeyCap(sign, cap++, text, capFill);
                 }
             }
 

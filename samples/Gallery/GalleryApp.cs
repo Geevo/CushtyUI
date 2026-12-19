@@ -50,6 +50,9 @@ public sealed partial class GalleryApp : App
         new(Screen.Springs, "Springs", "Showcase", Look.Spring),
     ];
 
+    // The search's shortcut as the hint shows it: ⌘K on a Mac, Ctrl K elsewhere.
+    private static readonly string SearchKeys = KeyChord.MacStyle ? "⌘K" : "Ctrl K";
+
     private static readonly string[] Modes = ["Light", "Dark", "System"];
     private static readonly string[] Motions = ["Fade", "Slide", "Push", "Zoom"];
 
@@ -379,7 +382,7 @@ public sealed partial class GalleryApp : App
                     .OnKey(Keys.Enter, OpenFirstMatchCommand).OnKey(Keys.Escape, clear);
                 if (_search.Text.Length == 0)
                 {
-                    Text("Ctrl K").Decorative()
+                    Text(SearchKeys).Decorative()
                         .PadX(6).PadY(2)
                         .Radius(6).Border(1, Colors.Border).FontSize(Look.Caption - 1).Muted();
                 }

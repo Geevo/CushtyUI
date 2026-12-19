@@ -564,6 +564,12 @@ internal sealed class Fields(Nodes nodes, Sender sender, Marks marks, Scrollers 
         int textVersion = editor.TextVersion;
         bool vertical = false;
         leaves = false;
+        if (OperatingSystem.IsMacOS() && MacKey(index, field, input.Key, input.Modifiers))
+        {
+            _stickyX = float.NaN;
+            return editor.TextVersion != textVersion ? EditResult.TextChanged : EditResult.Handled;
+        }
+
         switch (input.Key)
         {
             case Keys.Left:
@@ -656,6 +662,41 @@ internal sealed class Fields(Nodes nodes, Sender sender, Marks marks, Scrollers 
         }
 
         return editor.TextVersion != textVersion ? EditResult.TextChanged : EditResult.Handled;
+    }
+
+    // A Mac's own text keys, where they aren't a PC's: ⌥ moves and deletes by a word, ⌘ (Ctrl as the window reports
+    // it) goes to the line's ends with ← and →, everything's with ↑ and ↓, and deletes to the line's start with ⌫.
+    // False for a key that is the same on both.
+    private bool MacKey(int index, Field field, int key, KeyModifiers modifiers)
+    {
+        TextEditor editor = field.Editor;
+        bool shift = (modifiers & KeyModifiers.Shift) != 0;
+        bool command = (modifiers & KeyModifiers.Ctrl) != 0;
+        bool option = (modifiers & KeyModifiers.Alt) != 0 && !command;
+        switch (key)
+        {
+            case Keys.Left or Keys.Right when command:
+                LineEnd(index, editor, home: key == Keys.Left, all: false, shift);
+                return true;
+            case Keys.Up or Keys.Down when command:
+                LineEnd(index, editor, home: key == Keys.Up, all: true, shift);
+                return true;
+            case Keys.Left or Keys.Right when option:
+                Across(index, field, forward: key == Keys.Right, word: true, shift);
+                return true;
+            case Keys.Backspace when command && !editor.HasSelection:
+                LineEnd(index, editor, home: true, all: false, extend: true);
+                editor.DeleteBackward();
+                return true;
+            case Keys.Backspace when option:
+                editor.DeleteBackward(word: !field.Masked);
+                return true;
+            case Keys.Delete when option:
+                editor.DeleteForward(word: !field.Masked);
+                return true;
+            default:
+                return false;
+        }
     }
 
     // What is selected goes to the clipboard, but a password's. False with nothing to copy.
