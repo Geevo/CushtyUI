@@ -141,7 +141,9 @@ public partial class InstructionHinterTests
             TimeSpan.FromSeconds(5));
         Console.WriteLine($"{result.Inputs} sets of mutated glyph programs run, {regions.Length} glyphs each");
         result.AssertPassed();
-        await Assert.That(result.Inputs).IsGreaterThan(100);
+
+        // Each set hints 115 glyphs: about 1,000 sets fit the time alone, but only some 50 beside other tests.
+        await Assert.That(result.Inputs).IsGreaterThan(20);
     }
 
     [Test]
