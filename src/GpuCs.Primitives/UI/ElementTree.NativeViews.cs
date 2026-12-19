@@ -215,13 +215,15 @@ public sealed partial class ElementTree<TMsg>
 
         private void AddCover(int over, RectF visible)
         {
-            ref Node node = ref _tree!._nodes[over];
-            if (!node.HasRect)
+            ElementTree<TMsg> tree = _tree!;
+            if (!tree._nodes[over].HasRect)
             {
                 return;
             }
 
-            RectF meets = node.Rect.Intersect(visible);
+            // Where it's drawn: a popup anchored in a scroller moves as it scrolls.
+            tree._onScreen.ShownOf(over, out RectF drawn);
+            RectF meets = drawn.Intersect(visible);
             if (meets.Width > 0 && meets.Height > 0)
             {
                 _covers.Add(meets);

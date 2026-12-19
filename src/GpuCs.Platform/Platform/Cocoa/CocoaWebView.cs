@@ -247,10 +247,11 @@ internal sealed unsafe partial class CocoaWebView : IWebView
         nint pool = Objc.PoolPush();
         nint path = Graphics.CreatePath();
         var whole = new NSRect(0, 0, shown.Width, shown.Height);
-        bool flipped = Objc.SendBool(layer, Sel("isGeometryFlipped"));
+        // The clip's layer draws flipped, as its view is (measured: a hole at y 0 shows at the top), and its mask
+        // with it.
+        bool flipped = Objc.SendBool(layer, Sel("contentsAreFlipped"));
         foreach (RectF cell in Uncovered(shown))
         {
-            // The mask is laid out as the clip's sublayers are: from the top where the clip's geometry is flipped.
             double top = cell.Y - shown.Y;
             double y = flipped ? top : shown.Height - top - cell.Height;
             Graphics.AddRect(path, null, new NSRect(cell.X - shown.X, y, cell.Width, cell.Height));
@@ -264,8 +265,8 @@ internal sealed unsafe partial class CocoaWebView : IWebView
         Objc.PoolPop(pool);
     }
 
-    // The part shown less every cover, as cells of a grid on the covers' edges: covers overlap (a menu and its
-    // list, a dialog and its card), so cut one by one an even-odd path would fill their overlap back in.
+    // The part shown less every cover, as cells of a grid on the covers' edges: where covers overlap, an even-odd
+    // path of them would fill the overlap back in.
     private List<RectF> Uncovered(RectF shown)
     {
         var xs = new SortedSet<float> { shown.X, shown.Right };

@@ -24,11 +24,19 @@ public class WebViewTests
         public bool Shown = true;
         public bool MenuOpen;
         public bool Badges;
+        public bool Scrolled; // all of it in a scroller, a screen down
         public int Changes;
 
         protected override void Render()
         {
             Root.Pad(16).Gap(8);
+            using var page = Column(id: "page").Gap(8).Grow();
+            if (Scrolled)
+            {
+                page.ScrollY();
+                Box(role: Role.Decoration).Height(500);
+            }
+
             if (Badges)
             {
                 Box(role: Role.Image, label: "Glow under").Absolute(20, 60).Size(40, 40); // drawn before: under it
@@ -56,6 +64,11 @@ public class WebViewTests
             }
 
             Button("After", Act.Pick, id: 3);
+            if (Scrolled)
+            {
+                Box(role: Role.Decoration).Height(500);
+            }
+
             if (Badges)
             {
                 Box(role: Role.Image, label: "Badge over").Absolute(100, 80).Size(30, 30); // drawn after: over it
@@ -483,6 +496,26 @@ public class WebViewTests
         host.Key(Keys.Escape);
         host.Settle();
         await Assert.That(engine.View.Covers.Length).IsEqualTo(0);
+    }
+
+    // A menu in a scrolled page is cut where it's drawn, scrolled as the page is, not where its layout put it.
+    [Test]
+    public async Task AMenuInAScrolledPageIsCutWhereItIsDrawn()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new BrowserApp { Scrolled = true };
+        var engine = new FakeHost();
+        using HeadlessHost host = WithEngine(app, engine, fonts);
+        host.Wheel(100, 300, 0, 450);
+        host.Settle();
+        host.Click("Places", Role.Button);
+        host.Settle();
+        RectF item = host.Find("Away", Role.MenuItem).Bounds;
+        await Assert.That(engine.View.Covers.Length).IsEqualTo(1);
+        RectF cover = engine.View.Covers[0];
+        bool coversItem = cover.X <= item.X && cover.Right >= item.Right && cover.Bottom >= item.Bottom
+            && cover.Y <= item.Bottom;
+        await Assert.That(coversItem).IsTrue().Because($"{cover} round {item}");
     }
 
     [Test]
