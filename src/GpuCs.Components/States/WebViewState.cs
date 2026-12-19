@@ -598,6 +598,11 @@ public sealed class WebViewState : IWebViewEvents, IDisposable
         return -1;
     }
 
+    /// <summary>The pointer the page shows, where its engine says (one drawn from frames); null where not.</summary>
+    internal PointerCursor? PageCursor { get; private set; }
+
+    void IWebViewEvents.CursorChanged(PointerCursor cursor) => PageCursor = cursor;
+
     void IWebViewEvents.TitleChanged(string title)
     {
         Title = title;

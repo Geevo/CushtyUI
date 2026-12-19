@@ -46,7 +46,11 @@ public abstract partial class UiApp<TMsg>
             return;
         }
 
-        Handle(ui, tree, in platformEvent);
+        if (tree.NativeViews?.Input(ui, in platformEvent) != true)
+        {
+            Handle(ui, tree, in platformEvent); // a web page drawn in the window took what it didn't pass on
+        }
+
         AfterEvent(ui, tree, in platformEvent);
     }
 

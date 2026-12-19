@@ -9,7 +9,7 @@ namespace GpuCs.Platform.Linux;
 /// the renderer draws (<see cref="NativeViewPresentation.Frames"/>). Called on the app thread; the toolkit's calls are
 /// made on its thread, and what the engine says comes back to the app's.
 /// </summary>
-internal sealed unsafe class LinuxWebView : IWebView
+internal sealed unsafe partial class LinuxWebView : IWebView, INativeViewInput
 {
     private static int s_count;
 
@@ -17,6 +17,7 @@ internal sealed unsafe class LinuxWebView : IWebView
     private readonly IWebViewEvents _events;
     private readonly WebViewSettings _settings;
     private readonly SynchronizationContext? _app;
+    private readonly WebCompositor _compositor;
     private readonly WebSurface _surface;
     private readonly nint _windowKey;
     private readonly nint _self;
@@ -39,7 +40,12 @@ internal sealed unsafe class LinuxWebView : IWebView
         _windowKey = window.GetNativeSurface().Window;
         _self = (nint)GCHandle.Alloc(this, GCHandleType.Weak);
         string token = $"gpu-cs page {Interlocked.Increment(ref s_count)}";
-        _surface = new WebSurface(compositor, token, FrameArrived);
+        _compositor = compositor;
+        _surface = new WebSurface(compositor, token, FrameArrived)
+        {
+            CursorAsked = AskedForCursor,
+            TextAsked = AskedForText,
+        };
         _surface.Size = (300, 150, Math.Max(1, (int)MathF.Ceiling(window.Scale)));
         WebKitGtk.Start(compositor);
         WebKitGtk.Invoke(() => Make(compositor));
@@ -90,6 +96,7 @@ internal sealed unsafe class LinuxWebView : IWebView
             ((delegate* unmanaged<nint, void>)WebKitGtk.Export(gtk, "gtk_widget_show_all"))(_gtkWindow);
         }
 
+        WebKitGtk.Focus(_view);
         Connect("load-changed", (nint)(delegate* unmanaged<nint, int, nint, void>)&LoadChanged);
         Connect("notify::title", (nint)(delegate* unmanaged<nint, nint, nint, void>)&TitleChanged);
         Connect("notify::uri", (nint)(delegate* unmanaged<nint, nint, nint, void>)&AddressChanged);
@@ -179,6 +186,7 @@ internal sealed unsafe class LinuxWebView : IWebView
             if (!_disposed)
             {
                 work(this);
+                Tell(NativeViewNews.Changed); // the element's message, and a render
             }
         };
         _app.Post(static state => ((Action)state!)(), run);
@@ -231,12 +239,12 @@ internal sealed unsafe class LinuxWebView : IWebView
         }
     }
 
-    public void TakeFocus(bool forward)
-    {
-    }
+    public void TakeFocus(bool forward) => _compositor.Input(_surface, new PageInput(PageInputKind.Focus, Down: true));
 
     public void GiveUpFocus()
     {
+        ReleaseKeys();
+        _compositor.Input(_surface, new PageInput(PageInputKind.Focus, Down: false));
     }
 
     // ---- What the app asks ---------------------------------------------------

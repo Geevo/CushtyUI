@@ -165,14 +165,40 @@ public class WebViewTests
         public void Dispose() => Calls.Add("dispose");
     }
 
-    private sealed class FakeHost(string? unavailable = null) : IWebViewHost
+    // A view drawn from its frames, which the window hands its input.
+    private sealed class FramesView : FakeView, INativeViewInput
     {
-        public readonly FakeView View = new();
+        public readonly List<string> Input = [];
+        public bool Takes;
+        public RectF CaretAt;
+
+        public FramesView() => Presentation = NativeViewPresentation.Frames;
+
+        // Where in the page, to the px: the semantics' bounds the test aims by are rounded, the layout isn't.
+        public void Pointer(in PlatformEvent input, float x, float y) =>
+            Input.Add(FormattableString.Invariant($"{input.Kind} {MathF.Round(x)} {MathF.Round(y)} {input.DeltaY}"));
+
+        public void Key(in PlatformEvent input) => Input.Add($"{input.Kind} {input.Key}");
+
+        public void Text(in PlatformEvent input) => Input.Add($"{input.Kind} {PlatformEvent.GetText(in input)}");
+
+        public bool TakesText(out RectF caret)
+        {
+            caret = CaretAt;
+            return Takes;
+        }
+    }
+
+    private sealed class FakeHost(string? unavailable = null, FakeView? view = null) : IWebViewHost
+    {
+        public readonly FakeView View = view ?? new FakeView();
+        public IWebViewEvents? Events;
         public int Made;
 
         public IWebView? CreateWebView(IWebViewEvents events, WebViewSettings settings, out string? why)
         {
             Made++;
+            Events = events;
             why = unavailable;
             return unavailable == null ? View : null;
         }
@@ -274,6 +300,49 @@ public class WebViewTests
         host.Click("Places", Role.Button);
         host.Settle();
         await Assert.That(Holes(host).Length).IsEqualTo(0);
+    }
+
+    [Test]
+    public async Task APageDrawnFromFramesIsHandedThePointerTheKeysAndTheTypingAndSaysWhatItShows()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new BrowserApp();
+        var view = new FramesView();
+        var engine = new FakeHost(view: view);
+        using HeadlessHost host = WithEngine(app, engine, fonts);
+        RectF element = host.Find("Web page", Role.Group).Bounds;
+        engine.Events!.CursorChanged(PointerCursor.Text); // over a field in the page
+        view.Tell(NativeViewNews.Changed);
+        host.Settle();
+
+        // A click in it: the page has it where it is in the page, and the element the focus, so the keyboard.
+        host.Click(element.X + 30, element.Y + 40);
+        await Assert.That(view.Input).Contains("PointerDown 30 40 0").And.Contains("PointerUp 30 40 0");
+        await Assert.That(view.Calls).Contains("focus forward");
+        await Assert.That(host.TextInput.Cursor).IsEqualTo(PointerCursor.Text).Because("the page's own pointer");
+
+        // The wheel is the page's, and so are keys and typing while it has the keyboard.
+        host.Wheel(element.X + 30, element.Y + 40, 0, 120);
+        host.Key('a');
+        host.Type("hi");
+        await Assert.That(view.Input).Contains("Wheel 30 40 120");
+        await Assert.That(view.Input).Contains("KeyDown 97").And.Contains("KeyUp 97").And.Contains("TextInput hi");
+
+        // A field in the page takes text: the window's input method is turned on, at the page's caret.
+        view.Takes = true;
+        view.CaretAt = new RectF(10, 20, 2, 18);
+        view.Site!.HasNews();
+        host.Settle();
+        await Assert.That(host.TextInput.Active).IsTrue();
+        await Assert.That(Near(host.TextInput.Area, new RectF(element.X + 10, element.Y + 20, 2, 18))).IsTrue()
+            .Because($"{host.TextInput.Area}");
+
+        // The focus elsewhere: the keys are the window's again, and the pointer leaving the page is told so.
+        host.Click("After", Role.Button);
+        view.Input.Clear();
+        host.Key('b');
+        await Assert.That(view.Input).DoesNotContain("KeyDown 98");
+        await Assert.That(view.Calls).Contains("give up");
     }
 
     [Test]

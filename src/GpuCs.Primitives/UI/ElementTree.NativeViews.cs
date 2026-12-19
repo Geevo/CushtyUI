@@ -66,6 +66,7 @@ public sealed partial class ElementTree<TMsg>
 
         public override void Place(UiContext window)
         {
+            _window = window;
             if (_tree is not { } tree)
             {
                 return;
@@ -89,6 +90,7 @@ public sealed partial class ElementTree<TMsg>
                 }
 
                 RectF visible = tree._onScreen.ShownOf(node, out RectF bounds);
+                control.Bounds = bounds;
                 CoversOver(node, visible);
                 bool showing = shown && visible.Width >= 1 && visible.Height >= 1;
                 if (!control.Placed)
@@ -226,6 +228,205 @@ public sealed partial class ElementTree<TMsg>
             }
         }
 
+        private NativeViewControl? _under; // the view the pointer is over
+        private NativeViewControl? _held;  // the view a button went down in, which has the pointer till all are up
+        private NativeViewControl? _dropOver; // the view something from another app is dragged over
+        private int _buttons;
+
+        public override bool Input(UiContext window, in PlatformEvent input)
+        {
+            switch (input.Kind)
+            {
+                case PlatformEventKind.PointerMove or PlatformEventKind.PointerDown or PlatformEventKind.PointerUp
+                    or PlatformEventKind.Wheel:
+                    return Pointer(window, in input);
+                case PlatformEventKind.PointerLeave or PlatformEventKind.Deactivated:
+                    Leave(in input);
+                    return false;
+                case PlatformEventKind.KeyDown or PlatformEventKind.KeyUp or PlatformEventKind.TextInput
+                    or PlatformEventKind.TextEditing:
+                    return Keyboard(in input);
+                case PlatformEventKind.DropPosition:
+                    return DropOver(window, in input);
+                case PlatformEventKind.DropFile or PlatformEventKind.DropText or PlatformEventKind.DropComplete:
+                    return Dropped(in input);
+                default:
+                    return false;
+            }
+        }
+
+        private bool Pointer(UiContext window, in PlatformEvent input)
+        {
+            NativeViewControl? over = _held ?? Over(window.HitTest(input.X, input.Y));
+            if (over != _under)
+            {
+                Leave(in input);
+                _under = over;
+            }
+
+            if (over?.View is not INativeViewInput taker)
+            {
+                return false;
+            }
+
+            int button = 1 << (int)input.Button;
+            if (input.Kind == PlatformEventKind.PointerDown)
+            {
+                _held = over;
+                _buttons |= button;
+            }
+            else if (input.Kind == PlatformEventKind.PointerUp)
+            {
+                _buttons &= ~button;
+                _held = _buttons == 0 ? null : _held;
+            }
+
+            taker.Pointer(in input, input.X - over.Bounds.X, input.Y - over.Bounds.Y);
+            return input.Kind == PlatformEventKind.Wheel;
+        }
+
+        // The pointer left the view it was over (or the window, or the window lost the focus, which ends a press).
+        private void Leave(in PlatformEvent input)
+        {
+            if (input.Kind == PlatformEventKind.Deactivated)
+            {
+                _held = null;
+                _buttons = 0;
+            }
+
+            if (_under?.View is INativeViewInput taker && _held == null)
+            {
+                PlatformEvent left = input;
+                left.Kind = PlatformEventKind.PointerLeave;
+                taker.Pointer(in left, 0, 0);
+                _under = null;
+            }
+        }
+
+        private bool Keyboard(in PlatformEvent input)
+        {
+            foreach (NativeViewControl control in _shown)
+            {
+                if (!control.HasKeyboard || control.View is not INativeViewInput taker)
+                {
+                    continue;
+                }
+
+                if (input.Kind == PlatformEventKind.KeyDown && IsShortcut(input.Key, input.Modifiers))
+                {
+                    return false; // the window's own, as over any element
+                }
+
+                if (input.Kind is PlatformEventKind.KeyDown or PlatformEventKind.KeyUp)
+                {
+                    taker.Key(in input);
+                }
+                else
+                {
+                    taker.Text(in input);
+                }
+
+                return true;
+            }
+
+            return false;
+        }
+
+        // Files or text from another app dragged over a view are the page's to take, not the tree's.
+        private bool DropOver(UiContext window, in PlatformEvent input)
+        {
+            NativeViewControl? over = Over(window.HitTest(input.X, input.Y));
+            if (over != _dropOver && _dropOver?.View is INativeViewInput left)
+            {
+                PlatformEvent leave = input;
+                leave.Kind = PlatformEventKind.PointerLeave;
+                left.Pointer(in leave, 0, 0);
+            }
+
+            _dropOver = over;
+            if (over?.View is not INativeViewInput taker)
+            {
+                return false;
+            }
+
+            taker.Pointer(in input, input.X - over.Bounds.X, input.Y - over.Bounds.Y);
+            return true;
+        }
+
+        private bool Dropped(in PlatformEvent input)
+        {
+            if (_dropOver?.View is not INativeViewInput taker)
+            {
+                return false;
+            }
+
+            taker.Pointer(in input, 0, 0);
+            if (input.Kind == PlatformEventKind.DropComplete)
+            {
+                _dropOver = null;
+            }
+
+            return true;
+        }
+
+        // The view drawn in the element hit, if it's one drawn from frames that takes input.
+        private NativeViewControl? Over(int hit)
+        {
+            if (_tree is not { } tree || hit < 0)
+            {
+                return null;
+            }
+
+            int node = tree._nodes.OfVisual(hit);
+            foreach (NativeViewControl control in _shown)
+            {
+                if (control.At == node && control.Placed && control.Seen == tree._generation
+                    && control.View is INativeViewInput)
+                {
+                    return control;
+                }
+            }
+
+            return null;
+        }
+
+        // The window's input method, on while a field in the page with the keyboard takes text: turned on as the
+        // view's timer runs (after the event that moved the focus, which turns it off for an element that isn't a
+        // field), off as it loses the keyboard.
+        private UiContext? _window;
+        private bool _textOn;
+        private RectF _caret;
+
+        private void SyncText(NativeViewControl control)
+        {
+            if (_window?.TextInput is not { } input || control.View is not INativeViewInput taker)
+            {
+                return;
+            }
+
+            bool takes = taker.TakesText(out RectF caret) && control.HasKeyboard;
+            if (takes != _textOn)
+            {
+                _textOn = takes;
+                _caret = default;
+                if (takes)
+                {
+                    input.StartTextInput();
+                }
+                else
+                {
+                    input.StopTextInput();
+                }
+            }
+
+            caret = new RectF(caret.X + control.Bounds.X, caret.Y + control.Bounds.Y, caret.Width, caret.Height);
+            if (takes && caret != _caret)
+            {
+                _caret = caret;
+                input.SetTextInputArea(caret, 0);
+            }
+        }
+
         public bool IsShortcut(int key, KeyModifiers modifiers) =>
             _tree is { } tree
             && (tree.TryShortcut(key, modifiers, out _, out _) || tree._render.TryShortcut(key, modifiers, out _));
@@ -255,10 +456,12 @@ public sealed partial class ElementTree<TMsg>
                 {
                     control.View.TakeFocus(!tree._focusBackward);
                     tree._focusBackward = false;
+                    control.HasNews(); // its fields' text input, once this event is done
                 }
                 else
                 {
                     control.View.GiveUpFocus();
+                    SyncText(control);
                 }
             }
         }
@@ -269,6 +472,7 @@ public sealed partial class ElementTree<TMsg>
         /// </summary>
         public NativeViewNews TakeNews(NativeViewControl control, double now)
         {
+            SyncText(control);
             NativeViewNews news = control.View.TakeNews();
             if (_tree is not { } tree || news == NativeViewNews.None || control.Seen != tree._generation)
             {
@@ -311,6 +515,7 @@ public sealed partial class ElementTree<TMsg>
         public uint Seen;        // the tree's update that last showed it (0: none yet)
         public int At;           // the node it's shown in, as of that update
         public int Hole;         // the visual its hole was asked for in, or 0
+        public RectF Bounds;     // its element's box as last placed, logical px
 
         protected override void OnRendered() => places.Rendered(this, (ElementTree<TMsg>)Host!, Node);
 

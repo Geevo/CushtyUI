@@ -90,6 +90,7 @@ internal static unsafe partial class X11Connection
 
         s_keymap = keymap;
         s_xkbState = Xcb.xkb_x11_state_new_from_device(keymap, Connection, s_keyboardDevice);
+        Xkb.Use(keymap);
     }
 
     // XInput 2.1 or later: smooth scrolling. Its events are selected on each window (SelectXInput).
@@ -289,6 +290,9 @@ internal static unsafe partial class X11Connection
 
     private static void Key(X11Window window, uint keycode, uint state, bool down, bool repeat)
     {
+        const uint ModifierBits = 0xFF;
+        Xkb.Depressed = state & ModifierBits; // X's modifiers are the keymap's first eight
+        Xkb.Group = (state >> 13) & 3;
         int key = keycode >= 8 ? LinuxKeys.Fixed(keycode - 8) : 0; // X's keycodes are Linux's plus 8
         if (key == 0 && s_keymap != 0)
         {
@@ -302,6 +306,7 @@ internal static unsafe partial class X11Connection
         {
             PlatformEvent keyEvent = Event(down ? PlatformEventKind.KeyDown : PlatformEventKind.KeyUp, window);
             keyEvent.Key = key;
+            keyEvent.ScanCode = keycode >= 8 ? keycode - 8 : 0;
             keyEvent.Repeat = repeat;
             Enqueue(keyEvent);
         }

@@ -25,4 +25,12 @@ internal abstract class NativeViewWork<TMsg>
     /// is on.
     /// </summary>
     public abstract void Place(UiContext window);
+
+    /// <summary>
+    /// Hands <paramref name="input"/> to the view drawn from frames it's for: the pointer's to the one under it or
+    /// pressed in, the keyboard's to the one with the keyboard. Returns whether the view took it whole (the wheel, a
+    /// key or typing); a press or move goes on to the tree too, which focuses and hovers the element.
+    /// </summary>
+    public abstract bool Input(UiContext window, in PlatformEvent input);
+
 }

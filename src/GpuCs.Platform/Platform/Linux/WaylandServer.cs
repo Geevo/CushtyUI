@@ -125,6 +125,7 @@ internal static unsafe partial class WaylandServer
         public static readonly WlInterface* DataDeviceManager, DataDevice, DataSource, DataOffer;
         public static readonly WlInterface* WmBase, Positioner, XdgSurface, XdgToplevel, XdgPopup;
         public static readonly WlInterface* Dmabuf, DmabufParams, DmabufFeedback;
+        public static readonly WlInterface* TextInputManager, TextInput;
 
         static Interfaces()
         {
@@ -181,6 +182,16 @@ internal static unsafe partial class WaylandServer
                     "tranche_formats:a", "tranche_flags:u",
                 ]);
             Wl.EventMakes(DmabufParams, 0, Buffer);
+            TextInputManager = Wl.Interface("zwp_text_input_manager_v3", 1, ["destroy:", "get_text_input:no"], []);
+            TextInput = Wl.Interface("zwp_text_input_v3", 1,
+                [
+                    "destroy:", "enable:", "disable:", "set_surrounding_text:sii", "set_text_change_cause:u",
+                    "set_content_type:uu", "set_cursor_rectangle:iiii", "commit:",
+                ],
+                [
+                    "enter:o", "leave:o", "preedit_string:?sii", "commit_string:?s", "delete_surrounding_text:uu",
+                    "done:u",
+                ]);
         }
 
         private static WlInterface* Core(nint library, string name) =>

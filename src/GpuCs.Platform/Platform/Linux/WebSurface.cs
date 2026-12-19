@@ -19,6 +19,18 @@ internal sealed unsafe class WebSurface(WebCompositor compositor, string token, 
     /// <summary>The title the engine's window is given, by which the compositor knows it as this page's.</summary>
     public string Token { get; } = token;
 
+    /// <summary>The page asked for another pointer; on the compositor's thread.</summary>
+    public Action? CursorAsked { get; set; }
+
+    /// <summary>A field in the page started or stopped taking text, or its caret moved; on the compositor's
+    /// thread.</summary>
+    public Action<bool, (int X, int Y, int Width, int Height)>? TextAsked { get; set; }
+
+    internal void CursorChanged() => CursorAsked?.Invoke();
+
+    internal void TextChanged(bool takes, (int X, int Y, int Width, int Height) caret) =>
+        TextAsked?.Invoke(takes, caret);
+
     /// <summary>The page's window in the compositor; on the compositor's thread.</summary>
     internal WebCompositor.Surface? Surface { get; set; }
 

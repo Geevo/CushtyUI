@@ -67,6 +67,35 @@ public interface INativeView
     NativeViewNews TakeNews();
 }
 
+/// <summary>
+/// A native view drawn from its frames (<see cref="NativeViewPresentation.Frames"/>): its pixels are the window's own,
+/// so the system sends it no input, and the window hands it the pointer while it's over the view (or was pressed in
+/// it), and the keys and typing while it has the keyboard. On the app thread.
+/// </summary>
+public interface INativeViewInput
+{
+    /// <summary>
+    /// The pointer moved, went down or up, or the wheel turned, at (<paramref name="x"/>, <paramref name="y"/>) in
+    /// the view, logical px; or it left the view (<see cref="PlatformEventKind.PointerLeave"/>). Files or text from
+    /// another app dragged over it come the same way, as the window has them: each position, then the pieces and
+    /// the drop; a drag that leaves it, as the pointer leaving.
+    /// </summary>
+    void Pointer(in PlatformEvent input, float x, float y);
+
+    /// <summary>A key went down or up, one the window has no shortcut for.</summary>
+    void Key(in PlatformEvent input);
+
+    /// <summary>Text typed (<see cref="PlatformEventKind.TextInput"/>) or the IME's composition so far.</summary>
+    void Text(in PlatformEvent input);
+
+    /// <summary>
+    /// Whether a field in the page takes text now, so the window turns the system's input method on; and its caret,
+    /// in the view, logical px, where the input method shows what's being composed. Asked as the view tells its site
+    /// it has news.
+    /// </summary>
+    bool TakesText(out RectF caret);
+}
+
 /// <summary>What a native view asks of the window it's in, on the app thread.</summary>
 public interface INativeViewSite
 {
@@ -347,6 +376,12 @@ public interface IWebViewEvents
 
     /// <summary>The page's title changed.</summary>
     void TitleChanged(string title);
+
+    /// <summary>
+    /// The page shows another pointer, for an engine drawn from its frames: the element shows it (an engine in a
+    /// window of its own sets its own).
+    /// </summary>
+    void CursorChanged(PointerCursor cursor);
 
     /// <summary>
     /// A page began loading (<paramref name="loading"/>), or finished; <paramref name="error"/> says why it failed,

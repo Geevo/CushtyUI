@@ -140,6 +140,11 @@ public struct PlatformEvent
     /// <summary>Platform key code (SDL keycode for the SDL backend; letters are lower-case ASCII).</summary>
     public int Key;
     public KeyModifiers Modifiers;
+    /// <summary>
+    /// KeyDown and KeyUp: where the key is on the keyboard, as the system numbers it (an evdev code on Linux), whatever
+    /// the layout makes of it; 0 where not known.
+    /// </summary>
+    public uint ScanCode;
     public float DeltaX;
     public float DeltaY;
     /// <summary>When the OS produced the event, as a <see cref="System.Diagnostics.Stopwatch"/> timestamp.</summary>

@@ -52,6 +52,7 @@ internal sealed unsafe partial class WebCompositor
         Global(Interfaces.Seat, 5, Kind.Seat);
         Global(Interfaces.DataDeviceManager, 3, Kind.DataDeviceManager);
         Global(Interfaces.WmBase, 3, Kind.WmBase);
+        Global(Interfaces.TextInputManager, 1, Kind.TextInputManager);
         if (Formats.Length > 0)
         {
             Global(Interfaces.Dmabuf, 4, Kind.Dmabuf); // without it the engine draws in shared memory
@@ -124,9 +125,10 @@ internal sealed unsafe partial class WebCompositor
         Release,
         FrameDone,
         Configure,
+        Input,
     }
 
-    private readonly record struct Posted(Work Work, WebSurface? Page, HoleFrame? Frame);
+    private readonly record struct Posted(Work Work, WebSurface? Page, HoleFrame? Frame, PageInput Input = default);
 
     private void Post(in Posted posted)
     {
@@ -177,6 +179,9 @@ internal sealed unsafe partial class WebCompositor
                     break;
                 case Work.Configure:
                     Configure(posted.Page!);
+                    break;
+                case Work.Input:
+                    Deliver(posted.Page!, posted.Input);
                     break;
             }
         }
@@ -266,6 +271,9 @@ internal sealed unsafe partial class WebCompositor
         Feedback,
         Buffer,
         Callback,
+        TextInputManager,
+        TextInput,
+        DataOffer,
     }
 
     [UnmanagedCallersOnly]
@@ -291,6 +299,7 @@ internal sealed unsafe partial class WebCompositor
             Kind.Seat => Interfaces.Seat,
             Kind.DataDeviceManager => Interfaces.DataDeviceManager,
             Kind.WmBase => Interfaces.WmBase,
+            Kind.TextInputManager => Interfaces.TextInputManager,
             _ => Interfaces.Dmabuf,
         };
         nint resource = Make(client, made, version, id, kind);
@@ -301,7 +310,8 @@ internal sealed unsafe partial class WebCompositor
                 SendOutput(resource);
                 break;
             case Kind.Seat:
-                Post(resource, 0, [WlArgument.Of(0u)]); // no pointer or keyboard yet
+                const uint PointerAndKeyboard = 3;
+                Post(resource, 0, [WlArgument.Of(PointerAndKeyboard)]);
                 if (version >= 2)
                 {
                     PostText(resource, 1, "seat0");
@@ -387,6 +397,18 @@ internal sealed unsafe partial class WebCompositor
             case Kind.DataDeviceManager:
                 OnDataDeviceManager(resource, opcode, args);
                 break;
+            case Kind.Pointer:
+                OnPointer(resource, opcode, args);
+                break;
+            case Kind.TextInputManager:
+                OnTextInputManager(resource, opcode, args);
+                break;
+            case Kind.TextInput:
+                OnTextInput(resource, opcode, args);
+                break;
+            case Kind.DataOffer:
+                OnDataOffer(resource, opcode, args);
+                break;
             case Kind.WmBase:
                 OnWmBase(resource, opcode, args);
                 break;
@@ -437,6 +459,25 @@ internal sealed unsafe partial class WebCompositor
 
         _positioners.Remove(resource);
         _outputs.Remove(resource);
+        _pointers.Remove(resource);
+        _keyboards.Remove(resource);
+        _dataDevices.Remove(resource);
+        _textInputs.Remove(resource);
+        if (_pointerOn?.Resource == resource)
+        {
+            _pointerOn = null;
+        }
+
+        if (_keyboardOn?.Resource == resource)
+        {
+            _keyboardOn = null;
+        }
+
+        if (_dropOn?.Resource == resource)
+        {
+            _dropOn = null;
+        }
+
         GoneDmabuf(resource);
     }
 
@@ -453,15 +494,17 @@ internal sealed unsafe partial class WebCompositor
         }
     }
 
-    private static void OnSeat(nint resource, uint opcode, WlArgument* args)
+    private void OnSeat(nint resource, uint opcode, WlArgument* args)
     {
         switch (opcode)
         {
             case 0:
-                MakeLike(resource, Interfaces.Pointer, args[0].Unsigned, Kind.Pointer);
+                _pointers.Add(MakeLike(resource, Interfaces.Pointer, args[0].Unsigned, Kind.Pointer));
                 break;
             case 1:
-                MakeLike(resource, Interfaces.Keyboard, args[0].Unsigned, Kind.Keyboard);
+                nint keyboard = MakeLike(resource, Interfaces.Keyboard, args[0].Unsigned, Kind.Keyboard);
+                _keyboards.Add(keyboard);
+                SendKeymap(keyboard);
                 break;
             case 2:
                 MakeLike(resource, Interfaces.Touch, args[0].Unsigned, Kind.Touch);
@@ -472,7 +515,7 @@ internal sealed unsafe partial class WebCompositor
         }
     }
 
-    private static void OnDataDeviceManager(nint resource, uint opcode, WlArgument* args)
+    private void OnDataDeviceManager(nint resource, uint opcode, WlArgument* args)
     {
         if (opcode == 0)
         {
@@ -480,7 +523,7 @@ internal sealed unsafe partial class WebCompositor
         }
         else
         {
-            MakeLike(resource, Interfaces.DataDevice, args[0].Unsigned, Kind.DataDevice);
+            _dataDevices.Add(MakeLike(resource, Interfaces.DataDevice, args[0].Unsigned, Kind.DataDevice));
         }
     }
 

@@ -40,7 +40,7 @@ public static partial class UiComponents
             && state.Status != WebViewStatus.Unavailable)
         {
             ui.NativeView(view, engine, changed);
-            return view;
+            return view.Cursor(state.PageCursor); // the page's own pointer, where the window draws it
         }
 
         // No engine: a browser app, headless, or none on the system. What would be shown is said instead.

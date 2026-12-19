@@ -140,12 +140,104 @@ internal static unsafe partial class WebKitGtk
             ? ((delegate* unmanaged<int>)Export(s_gtk, "gtk_init_check"))() != 0
             : ((delegate* unmanaged<int*, byte***, int>)Export(s_gtk, "gtk_init_check"))(null, null) != 0;
         unsetenv("WAYLAND_SOCKET");
+        if (ok)
+        {
+            UseCompositorInputMethod();
+        }
+
         if (backend != null)
         {
             setenv("GDK_BACKEND", backend, 1);
         }
 
         return ok;
+    }
+
+    /// <summary>Gives <paramref name="view"/> its window's keyboard focus; on the toolkit's thread.</summary>
+    public static void Focus(nint view) =>
+        ((delegate* unmanaged<nint, void>)Export(s_gtk, "gtk_widget_grab_focus"))(view);
+
+    // The names of the pointers the engine asks for (CSS's), as the app's: GTK 3 hands out one cursor a name, so its
+    // own for each name is compared; GTK 4 says the name.
+    private static readonly (string Name, PointerCursor Cursor)[] Cursors =
+    [
+        ("default", PointerCursor.Default), ("pointer", PointerCursor.Pointer), ("text", PointerCursor.Text),
+        ("vertical-text", PointerCursor.Text), ("crosshair", PointerCursor.Crosshair), ("move", PointerCursor.Move),
+        ("all-scroll", PointerCursor.Move), ("grab", PointerCursor.Grab), ("grabbing", PointerCursor.Grabbing),
+        ("not-allowed", PointerCursor.NotAllowed), ("no-drop", PointerCursor.NotAllowed),
+        ("wait", PointerCursor.Wait), ("progress", PointerCursor.Progress),
+        ("ew-resize", PointerCursor.ResizeHorizontal), ("col-resize", PointerCursor.ResizeHorizontal),
+        ("e-resize", PointerCursor.ResizeHorizontal), ("w-resize", PointerCursor.ResizeHorizontal),
+        ("ns-resize", PointerCursor.ResizeVertical), ("row-resize", PointerCursor.ResizeVertical),
+        ("n-resize", PointerCursor.ResizeVertical), ("s-resize", PointerCursor.ResizeVertical),
+        ("nwse-resize", PointerCursor.ResizeDiagonalDown), ("nw-resize", PointerCursor.ResizeDiagonalDown),
+        ("se-resize", PointerCursor.ResizeDiagonalDown), ("nesw-resize", PointerCursor.ResizeDiagonalUp),
+        ("ne-resize", PointerCursor.ResizeDiagonalUp), ("sw-resize", PointerCursor.ResizeDiagonalUp),
+    ];
+
+    private static nint[]? s_cursors; // GTK 3's cursor for each name, made once
+
+    /// <summary>The pointer <paramref name="view"/> shows now; on the toolkit's thread.</summary>
+    public static PointerCursor CursorOf(nint view)
+    {
+        if (GtkVersion == 4)
+        {
+            nint cursor = ((delegate* unmanaged<nint, nint>)Export(s_gtk, "gtk_widget_get_cursor"))(view);
+            string? name = cursor == 0 ? null
+                : Marshal.PtrToStringUTF8(((delegate* unmanaged<nint, nint>)Export(s_gtk, "gdk_cursor_get_name"))(
+                    cursor));
+            foreach ((string known, PointerCursor shape) in Cursors)
+            {
+                if (known == name)
+                {
+                    return shape;
+                }
+            }
+
+            return PointerCursor.Default;
+        }
+
+        nint window = ((delegate* unmanaged<nint, nint>)Export(s_gtk, "gtk_widget_get_window"))(view);
+        nint shown = window == 0 ? 0
+            : ((delegate* unmanaged<nint, nint>)Export(s_gtk, "gdk_window_get_cursor"))(window);
+        if (shown == 0)
+        {
+            return PointerCursor.Default;
+        }
+
+        if (s_cursors == null)
+        {
+            nint display = ((delegate* unmanaged<nint, nint>)Export(s_gtk, "gtk_widget_get_display"))(view);
+            var make = (delegate* unmanaged<nint, byte*, nint>)Export(s_gtk, "gdk_cursor_new_from_name");
+            s_cursors = new nint[Cursors.Length];
+            for (int i = 0; i < Cursors.Length; i++)
+            {
+                fixed (byte* name = System.Text.Encoding.UTF8.GetBytes(Cursors[i].Name + "\0"))
+                {
+                    s_cursors[i] = make(display, name);
+                }
+            }
+        }
+
+        int found = Array.IndexOf(s_cursors, shown);
+        return found >= 0 ? Cursors[found].Cursor : PointerCursor.Default;
+    }
+
+    // The toolkit's input method: the compositor's (text input), which hands it what the app's window composes, unless
+    // GTK_IM_MODULE names another.
+    private static void UseCompositorInputMethod()
+    {
+        nint settings = ((delegate* unmanaged<nint>)Export(s_gtk, "gtk_settings_get_default"))();
+        if (settings == 0 || GtkVersion == 4)
+        {
+            return; // GTK 4 takes the compositor's on Wayland by itself
+        }
+
+        fixed (byte* property = "gtk-im-module\0"u8, value = "wayland\0"u8)
+        {
+            ((delegate* unmanaged<nint, byte*, byte*, nint, void>)Export(s_gobject, "g_object_set"))(
+                settings, property, value, 0);
+        }
     }
 
     [LibraryImport("libc", StringMarshalling = StringMarshalling.Utf8)]
