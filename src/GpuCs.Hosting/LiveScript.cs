@@ -22,7 +22,8 @@ internal sealed class LiveScript
           key <combo>                       press and release, e.g. end, ctrl+a, alt+down
           wheel "name" <seconds> [dy=60] [hz=60] [flip=1.5]
                                             wheel ticks over its middle, dy each, turning round every flip seconds
-          type "text" <seconds> [cps=30]    type the text over and over into what has focus (\b is Backspace)
+          type "text" [seconds] [cps=30]    type the text into what has focus (\b is Backspace), over and over
+                                            for the seconds given
           drag "name" <dx> <dy> <seconds> [hz=1000]
                                             hold its middle and move there and back once a second, a move each 1/hz s
           thumb "name" <seconds> [hz=1000]  hold a scroller's vertical thumb (at the top) and drag it to the end and
@@ -333,14 +334,24 @@ internal sealed class LiveScript
                 _flip = Option(words, "flip", 1.5f);
                 return true;
             case "type":
-                int first = HeadlessScript.Arg(words, 1);
-                _text = string.Join(' ', words.GetRange(first, words.Count - first)).Replace("\\b", "\b");
+                _text = words[HeadlessScript.Arg(words, 1)].Replace("\\b", "\b");
                 if (_text.Length == 0)
                 {
                     throw new ArgumentException("nothing to type");
                 }
 
-                Timed(now, 2, Option(words, "cps", 30));
+                float rate = Option(words, "cps", 30);
+                bool once = words.Count < 3 || words[2].Contains('=', StringComparison.Ordinal);
+                if (once)
+                {
+                    // Each character once: the last keystroke's tick is the last before the end.
+                    Timed(now, (_text.Length - 0.5) / rate, rate);
+                }
+                else
+                {
+                    Timed(now, 2, rate);
+                }
+
                 _tickAlloc = GC.GetAllocatedBytesForCurrentThread();
                 return true;
             case "drag":
@@ -607,14 +618,18 @@ internal sealed class LiveScript
     }
 
     // A command over t[secondsAt] seconds, a tick each 1/hz s, the first now.
-    private void Timed(double now, int secondsAt, float hz)
+    private void Timed(double now, int secondsAt, float hz) =>
+        Timed(now, HeadlessScript.Num(_words[HeadlessScript.Arg(_words, secondsAt)]), hz);
+
+    // A command over the seconds given, a tick each 1/hz s, the first now.
+    private void Timed(double now, double seconds, float hz)
     {
         if (hz <= 0)
         {
             throw new ArgumentException("the rate must be above 0");
         }
 
-        _end = now + HeadlessScript.Num(_words[HeadlessScript.Arg(_words, secondsAt)]);
+        _end = now + seconds;
         _step = 1 / hz;
         _due = now;
     }
