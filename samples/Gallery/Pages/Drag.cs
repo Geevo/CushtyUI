@@ -272,7 +272,7 @@ public sealed partial class DragPage(DragState drag) : GalleryView
                 }
             }
 
-            using (Row().Gap(12).WrapItems(balance: true))
+            using (Row().Gap(12).WrapItems(Wrapping.Balanced))
             {
                 for (int bucket = 0; bucket < BucketNames.Length; bucket++)
                 {

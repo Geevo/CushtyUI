@@ -37,7 +37,6 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     }
 
     /// <summary>Bold text; <c>Bold(false)</c> leaves it as it is, for text that is bold only sometimes.</summary>
-    [SetsNothingForNone]
     public Element<TMsg> Bold(bool on = true)
     {
         if (on)

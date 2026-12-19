@@ -178,7 +178,7 @@ public sealed partial class BoardPage(GalleryApp app) : GalleryView
         using (Row(id: key).FillWidth().Gap(14).ItemsCenter().WrapItems())
         {
             SearchField(_search, "Search cards", id: "board-search", label: "Search cards")
-                .Width(250).Height(36).MinWidth(160).Shrink(true);
+                .Width(250).Height(36).MinWidth(160).Shrink();
 
             using (Segmented(label: "Tag"))
             {

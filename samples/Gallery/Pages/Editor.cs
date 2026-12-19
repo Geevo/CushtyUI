@@ -59,7 +59,7 @@ public sealed partial class EditorPage : GalleryView
         "### Owners\n\n" +
         "- Rendering and text: the core team\n" +
         "- Gallery pages: whoever wrote the component\n" +
-        "- Docs: [the docs folder](https://example.com/gpu-cs/docs)\n\n" +
+        "- Sample: [a page made for testing](https://httpbin.org/html)\n\n" +
         "## Build\n\n" +
         "Publish a single file with no runtime to install:\n\n" +
         "```\ndotnet publish samples/Gallery -c Release -p:PublishAot=true\n```\n\n" +

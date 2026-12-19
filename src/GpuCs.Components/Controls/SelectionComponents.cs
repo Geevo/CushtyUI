@@ -20,15 +20,19 @@ public static partial class UiComponents
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
     {
-        // Shrink acts along the parent's main axis. In a row it lets the strip start at its content width.
-        bool? shrinkAcross = ui.Parent.Direction == Axis.Row ? true : null;
+        bool inRow = ui.Parent.Direction == Axis.Row;
         bool sidebar = look is TabLook.Sidebar or TabLook.Rail;
         Element<TMsg> list = sidebar
             ? ui.Column(callerFile: callerFile, callerLine: callerLine, callerMember: callerMember).Gap(2)
             : ui.Row(callerFile: callerFile, callerLine: callerLine, callerMember: callerMember)
                 .Gap(2)
-                .Shrink(shrinkAcross)
                 .Scroll(ScrollMode.Horizontal);
+        if (!sidebar && inRow)
+        {
+            // Shrink acts along the parent's main axis. In a row it lets the strip start at its content width.
+            list.Shrink();
+        }
+
         bool droplet = look == TabLook.Droplet;
         list.Role(Role.TabList).RovingFocus(Roving.Tabs).TabList(look);
         if (droplet)

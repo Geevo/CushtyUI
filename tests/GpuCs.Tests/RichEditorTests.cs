@@ -57,7 +57,7 @@ public class RichEditorTests
 {
     internal const string Sample =
         "<p>Hi <b>Ann</b>, the <i>plan</i> for <u>Monday</u> is <s>off</s> on: " +
-        "see <a href=\"https://example.com\">the notes</a> and run <code>make</code>.</p>" +
+        "see <a href=\"https://gpucs.test\">the notes</a> and run <code>make</code>.</p>" +
         "<ul><li>Bring the <b>slides</b></li>" +
         "<li>Book a room<ul><li>Second floor</li><li>Not the <i>loud</i> one</li></ul></li></ul>" +
         "<ol><li>Arrive</li><li>Present</li><li>Leave</li></ol>" +
@@ -145,7 +145,7 @@ public class RichEditorTests
     {
         using FontLibrary fonts = Headless.BundledFonts();
         var app = new RichApp(
-            RichTextState.FromHtml("<p>see <a href=\"https://example.com\">the notes</a> now</p><p>second</p>"));
+            RichTextState.FromHtml("<p>see <a href=\"https://gpucs.test\">the notes</a> now</p><p>second</p>"));
         using HeadlessHost host = Open(app, fonts);
         host.Settle();
         SemanticNode box = host.Find("Message", Role.TextField);
@@ -163,7 +163,7 @@ public class RichEditorTests
         host.Click(box.Bounds.X + 60, box.Bounds.Y + 20, KeyModifiers.Ctrl);
         host.Settle();
         await Assert.That(app.Links).IsEqualTo(1);
-        await Assert.That(app.Body.LinkClicked).IsEqualTo("https://example.com");
+        await Assert.That(app.Body.LinkClicked).IsEqualTo("https://gpucs.test");
         await Assert.That(app.Body.LinkAction).IsEqualTo(RichLinkAction.Open);
     }
 
@@ -355,7 +355,7 @@ public class RichEditorTests
 
         using FontLibrary fonts = Headless.BundledFonts();
         var app = new RichApp(RichTextState.FromHtml(
-            "<p>Hi <b>Ann</b>, see <a href=\"https://example.com\">the notes</a>.</p><ul><li>one</li></ul>"));
+            "<p>Hi <b>Ann</b>, see <a href=\"https://gpucs.test\">the notes</a>.</p><ul><li>one</li></ul>"));
         using var host = new HeadlessHost(app, new HeadlessOptions
         {
             Width = RichApp.Width,
@@ -369,9 +369,9 @@ public class RichEditorTests
         var (code, log) = AccessibilityTests.RunAtSpi(host, "rich");
         await Assert.That(code).IsEqualTo(0).Because(log);
         await Assert.That(app.Body.ToHtml())
-            .IsEqualTo("<p><b>Annie</b>, see <a href=\"https://example.com\">the notes</a>.</p><ul><li>one</li></ul>");
+            .IsEqualTo("<p><b>Annie</b>, see <a href=\"https://gpucs.test\">the notes</a>.</p><ul><li>one</li></ul>");
         await Assert.That(app.Links).IsEqualTo(1);
-        await Assert.That(app.Body.LinkClicked).IsEqualTo("https://example.com");
+        await Assert.That(app.Body.LinkClicked).IsEqualTo("https://gpucs.test");
     }
 
     [Test, NotInParallel] // the no-GC region is process-wide
@@ -609,7 +609,7 @@ public class RichEditorTests
     {
         using FontLibrary fonts = Headless.BundledFonts();
         var app = new LongDocApp();
-        app.Rich.SetHtml("<p>See <a href=\"https://example.org\">zebra</a></p><p>After it.</p>");
+        app.Rich.SetHtml("<p>See <a href=\"https://gpucs.test\">zebra</a></p><p>After it.</p>");
         using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 300, Fonts = fonts });
         host.Settle();
         int links = host.Semantics().Count(node => node.Role == Role.Link);
@@ -628,7 +628,7 @@ public class RichEditorTests
                 html.Append("<p>Line ").Append(i).Append(" of the long document.</p>");
             }
 
-            html.Append("<p>The <a href=\"https://example.org\">zebra</a> at the end.</p>");
+            html.Append("<p>The <a href=\"https://gpucs.test\">zebra</a> at the end.</p>");
             Rich = RichTextState.FromHtml(html.ToString());
         }
 

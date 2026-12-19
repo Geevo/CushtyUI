@@ -176,7 +176,7 @@ the state changes, so none re-runs `Render`.
 
   using (Field("Email address"))
   {
-      TextField(_email, "name@example.com", id: "email");  // Focus("email") uses this id
+      TextField(_email, "name@gpucs.test", id: "email");  // Focus("email") uses this id
   }
   ```
 
@@ -223,7 +223,8 @@ the state changes, so none re-runs `Render`.
   need space along that axis. A column that sizes to its contents keeps each child's natural height. A
   `Scroll()` box given no size takes the room it's given; with `Shrink()` it fits its content until its parent runs
   out of room and scrolls past that, its content's size across a row too. A `ListBox` is one: it fits its rows,
-  and scrolls when given a height they don't fit.
+  and scrolls when given a height they don't fit. What gives way by default (an ellipsised or wrapping text, a
+  growing child) holds its size with `KeepSize()`, and its siblings give way instead.
 - **Text built each render.** `Text($"{n} items")` writes into the frame's own buffer and allocates
   nothing, and so does a control taking one text: `MenuItem($"Add {word} to the dictionary", LearnCommand)`,
   `DialogTitle($"Save {name}?")`, `Avatar($"{first} {last}", tone)`, and a name, `.Label($"More options for {name}")`
@@ -686,7 +687,8 @@ the room the actions leave. An expander's
 body springs open and shut; `Accordion()` holds several. The combo box and chip field keep the focus in
 their text while Down, Up and Enter work the list (`descriptions:` puts what each suggestion is for beside it,
 4480m with "4480 MB (DVD)", as a datalist's labels do); chips wrap onto more lines as the box fills, and
-`.WrapItems()` does the same for any row, each line placed by its `Justify` as CSS's `flex-wrap` does.
+`.WrapItems()` does the same for any row, each line placed by its `Justify` as CSS's `flex-wrap` does;
+`.WrapItems(Wrapping.Balanced)` fills its lines evenly, so seven tiles that fit six to a line go four and three.
 
 A command palette, as an editor's Ctrl+Shift+P: a search near the window's top and the commands it finds, best
 first, their matching letters bold, each with its group and shortcut.
@@ -979,7 +981,8 @@ using (Row(label: "Done").Pad(16).Radius(12).Shadow(shadow).Animate(SpringSpec.S
 {
     Icon(Check).Size(24).TextColor(done ? ColorF.White : Green);
 }
-Box().Size(90).Radius(45).RadialGradient(ColorF.White, Green);
+Box().Size(90).Radius(45).RadialGradient(ColorF.White, Green);                      // to the corners
+Box().Size(90).Radius(45).RadialGradient(Green, Green.WithAlpha(0), RadialExtent.Edges); // a glow with no rim
 ```
 
 `VectorPath.Parse` takes SVG path data in a 24-unit view box by default (or any `RectF`), with

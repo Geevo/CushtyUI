@@ -273,7 +273,7 @@ public class SpellingTests
         await Assert.That(marks.Count).IsEqualTo(1);
         await Assert.That((marks.StartOf(0), marks.EndOf(0))).IsEqualTo((0, 4));
 
-        string text = "see helo@example.com and www.teh.org, file_naem, abc123, getTeh, C:\\teh, /usr/teh and 'teh'";
+        string text = "see helo@gpucs.test and www.teh.org, file_naem, abc123, getTeh, C:\\teh, /usr/teh and 'teh'";
         marks = new SpellMarks();
         marks.Update(text, -1, typed: false, checker);
         while (marks.Pending)

@@ -450,7 +450,7 @@ public class TextFieldTests
         host.Settle();
         await Assert.That(app.Clicks).IsEqualTo(1);
         await Assert.That(host.OpenedUrls.Count).IsEqualTo(1);
-        await Assert.That(host.OpenedUrls[0]).IsEqualTo("https://example.com/a?b=c");
+        await Assert.That(host.OpenedUrls[0]).IsEqualTo("https://gpucs.test/a?b=c");
     }
 
     // ---- OnChange and opening URLs --------------------------------------------------------------------------------
@@ -473,7 +473,7 @@ public class TextFieldTests
                 Changes++;
             }
 
-            if (message == Msg.Inner && ui.OpenUrl("https://example.com/a?b=c"))
+            if (message == Msg.Inner && ui.OpenUrl("https://gpucs.test/a?b=c"))
             {
                 Clicks++;
             }

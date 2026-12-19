@@ -453,7 +453,7 @@ public sealed partial class CustomPage(GalleryApp gallery) : GalleryView
             "A list the page scrolls itself can have any bar: OnWheel moves the rows, OnDrag on the track takes the " +
             "thumb or jumps to a press, OnStep takes the keys. A pill that widens under the pointer, a rail with a " +
             "knob, steppers either side of a thumb, and an A to Z index."))
-        using (Row().FillWidth().Gap(20).WrapItems(balance: true))
+        using (Row().FillWidth().Gap(20).WrapItems(Wrapping.Balanced))
         {
             PillPane(1);
             RailPane(2);

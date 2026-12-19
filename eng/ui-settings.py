@@ -32,8 +32,8 @@ OPTIONAL = [
     ("Width", "Length", "value"), ("Height", "Length", "value"), ("Size", "Length", "value"),
     ("MinWidth", "float", "value"), ("MaxWidth", "float", "value"), ("MinHeight", "float", "value"),
     ("MaxHeight", "float", "value"), ("MaxWidthOfParent", "float", "value"), ("MaxHeightOfParent", "float", "value"),
-    ("Shrink", "bool", "value"), ("Pad", "Edges", "value"), ("Margin", "Edges", "value"),
-    ("Gap", "float", "value"), ("AlignItems", "Align", "value"), ("Justify", "Justify", "value"),
+    ("Pad", "Edges", "value"), ("Margin", "Edges", "value"), ("Gap", "float", "value"),
+    ("AlignItems", "Align", "value"), ("Justify", "Justify", "value"),
     ("AlignSelf", "Align", "value"), ("Columns", "int", "value"), ("Pin", "PinPosition", "value"),
     ("Fill", "ColorF", "value"), ("Gradient", "GradientFill", "value"), ("HoverFill", "ColorF", "value"),
     ("PressedFill", "ColorF", "value"), ("HoverTextColor", "ColorF", "value"),
@@ -768,13 +768,11 @@ def write_optional(root):
     for name, type_, _ in OPTIONAL:
         w(f'    /// <summary>As <see cref="{name}({type_})"/> when <paramref name="value"/> has one; null leaves the')
         w("    /// element as it is.</summary>")
-        w("    [SetsNothingForNone]")
         w(f"    public Element<TMsg> {name}({type_}? value) => value.HasValue ? {name}(value.Value) : this;")
         w("")
     for name in SWITCHES:
         w(f'    /// <summary>As <see cref="{name}()"/> when <paramref name="on"/> is true; false leaves the element')
         w("    /// as it is.</summary>")
-        w("    [SetsNothingForNone]")
         w(f"    public Element<TMsg> {name}(bool on) => on ? {name}() : this;")
         w("")
     while out[-1] == "":

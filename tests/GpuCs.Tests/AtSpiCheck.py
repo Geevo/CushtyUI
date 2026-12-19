@@ -480,7 +480,7 @@ if mode == "rich":
     link = Atspi.Hypertext.get_link(ht, 0)
     s0, s1 = Atspi.Hyperlink.get_start_index(link), Atspi.Hyperlink.get_end_index(link)
     check(text[s0:s1] == "the notes", f"the link covers {text[s0:s1]!r}")
-    check(Atspi.Hyperlink.get_uri(link, 0) == "https://example.com", f"its address: {Atspi.Hyperlink.get_uri(link, 0)!r}")
+    check(Atspi.Hyperlink.get_uri(link, 0) == "https://gpucs.test", f"its address: {Atspi.Hyperlink.get_uri(link, 0)!r}")
     obj = Atspi.Hyperlink.get_object(link, 0)
     check(obj.get_role_name() == "link" and obj.get_name() == "the notes", f"the link object: {obj.get_role_name()} {obj.get_name()!r}")
     check(Atspi.Hypertext.get_link_index(ht, 14) == 0 and Atspi.Hypertext.get_link_index(ht, 2) == -1, "link indexes")

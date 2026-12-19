@@ -226,7 +226,7 @@ public class ElementTreeTests
         using (ui.Column().MaxHeight(200))
         {
             ui.Box().Height(40);
-            using (ui.Column().MinHeight(0).Shrink(true).Scroll(ScrollMode.Vertical))
+            using (ui.Column().MinHeight(0).Shrink().Scroll(ScrollMode.Vertical))
             {
                 ui.Box().Height(30);
                 ui.Box().Height(30);
@@ -236,7 +236,7 @@ public class ElementTreeTests
         using (ui.Column().MaxHeight(200))
         {
             ui.Box().Height(40);
-            using (ui.Column().MinHeight(0).Shrink(true).Scroll(ScrollMode.Vertical))
+            using (ui.Column().MinHeight(0).Shrink().Scroll(ScrollMode.Vertical))
             {
                 for (int i = 0; i < 10; i++)
                 {

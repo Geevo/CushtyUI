@@ -12,16 +12,16 @@ using GpuCs.UI;
 /// <summary>The composer, its spellchecker and toasts the shell's.</summary>
 public sealed partial class MailPage(GalleryApp app) : GalleryView
 {
-    public const string Domain = "example.org";
+    public const string Domain = "gpucs.test";
 
     private static readonly (string Name, string Address)[] Contacts =
     [
-        ("Ann Archer", "ann@example.org"),
-        ("Bob Baker", "bob@example.org"),
-        ("Bea Brooks", "bea@example.org"),
-        ("Cal Cole", "cal@example.org"),
-        ("Dee Drake", "dee@example.org"),
-        ("Eve Ellis", "eve@example.org"),
+        ("Ann Archer", "ann@gpucs.test"),
+        ("Bob Baker", "bob@gpucs.test"),
+        ("Bea Brooks", "bea@gpucs.test"),
+        ("Cal Cole", "cal@gpucs.test"),
+        ("Dee Drake", "dee@gpucs.test"),
+        ("Eve Ellis", "eve@gpucs.test"),
         ("Pat Partner", "pat@partner.net"),
         ("Sam Supplier", "sam@supplies.com"),
     ];

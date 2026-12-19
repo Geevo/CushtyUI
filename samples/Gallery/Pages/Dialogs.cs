@@ -482,8 +482,8 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts) :
             Skeleton().Size(ProfileAvatar).Radius(ProfileAvatar / 2);
             using (Column().Gap(8))
             {
-                Skeleton().Width(150).Shrink(true);
-                Skeleton().Width(100).Height(10).Shrink(true);
+                Skeleton().Width(150).Shrink();
+                Skeleton().Width(100).Height(10).Shrink();
             }
         }
 
@@ -492,7 +492,7 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts) :
         {
             Skeleton().Height(12).FillWidth();
             Skeleton().Height(12).FillWidth();
-            Skeleton().Width(220).Height(12).Shrink(true);
+            Skeleton().Width(220).Height(12).Shrink();
         }
     }
 

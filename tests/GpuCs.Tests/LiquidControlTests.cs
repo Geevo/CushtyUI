@@ -200,7 +200,7 @@ public class LiquidControlTests
                     ui.Tab("All mail", allMailSelected, Msg.Toggle, id: 4);
                 }
 
-                ui.Button("Settings", Msg.None, id: 2).Width(88).Shrink(false);
+                ui.Button("Settings", Msg.None, id: 2).Width(88).KeepSize();
             }
         }, message => allMailSelected |= message == Msg.Toggle);
         using var host = new HeadlessHost(app, new HeadlessOptions { Width = 480, Height = 120, Fonts = fonts });

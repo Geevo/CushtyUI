@@ -333,7 +333,7 @@ internal sealed class SpellMarks
         {
             return true;
         }
-        // a dotted name with no spaces (example.com, file.txt): a dot between letters
+        // a dotted name with no spaces (gpucs.test, file.txt): a dot between letters
         for (int i = chunkStart + 1; i < chunkEnd - 1; i++)
         {
             if (text[i] == '.' && char.IsLetter(text[i - 1]) && char.IsLetter(text[i + 1]))

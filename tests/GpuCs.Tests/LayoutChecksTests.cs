@@ -53,7 +53,8 @@ public class LayoutChecksTests
                 }
             }
 
-            using (Row().Id(2).Width(300).Gap(10).WrapItems(balance: !broken))
+            Wrapping wrapping = broken ? Wrapping.Filled : Wrapping.Balanced;
+            using (Row().Id(2).Width(300).Gap(10).WrapItems(wrapping))
             {
                 for (int i = 0; i < 4; i++)
                 {
@@ -324,7 +325,7 @@ public class LayoutChecksTests
                 {
                     for (int line = 0; line < Lines.Length; line++)
                     {
-                        Text(Lines[line], id: line).Height(20).Shrink(false);
+                        Text(Lines[line], id: line).Height(20).KeepSize();
                     }
                 }
             }
@@ -538,7 +539,7 @@ internal sealed partial class MovedReaderApp : App
                             using (Row(id: 2).Height(20).Grow().ScrollsItself(ScrollMode.Horizontal).Clip())
                             {
                                 Text(Lines[line], id: 1)
-                                    .Height(20).Shrink(false).Pin(Align.Start, Align.Start, -_left, 0);
+                                    .Height(20).KeepSize().Pin(Align.Start, Align.Start, -_left, 0);
                             }
                         }
                     }

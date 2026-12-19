@@ -167,7 +167,6 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// chat, a log, a terminal. Scrolled up to read, it stays where it is. A <see cref="Virtualize(ListRows, TMsg)"/>
     /// list also starts at its end.
     /// </summary>
-    [SetsNothingForNone]
     public Element<TMsg> StickToEnd(bool on = true)
     {
         Desc.Layout.StickToEnd = on;
