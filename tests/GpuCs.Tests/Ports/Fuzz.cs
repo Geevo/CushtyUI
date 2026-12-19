@@ -22,7 +22,8 @@ internal sealed record FuzzResult(int Inputs, string? Problem, byte[]? Input, st
 /// is given each seed and then mutations of them until the time is up. It may refuse an input with
 /// <see cref="InvalidDataException"/>; any other exception, an input that takes too long or one that allocates too
 /// much is a failure, and the input is saved to replay. The mutations follow from <c>seed</c> alone, so a run of
-/// the same number of inputs is the same run.
+/// the same number of inputs is the same run. <c>GPUCS_FUZZ_SECONDS</c> and <c>GPUCS_FUZZ_SEED</c> in the
+/// environment replace a test's budget and seed, for a long run.
 /// </summary>
 internal static class Fuzz
 {
@@ -45,7 +46,32 @@ internal static class Fuzz
             throw new ArgumentException("A fuzz run needs at least one seed input.", nameof(seeds));
         }
 
-        Limits allowed = limits ?? Limits.Default;
+        // A long run before a release stretches the budget and picks other mutations without editing a test.
+        bool stretched = int.TryParse(Environment.GetEnvironmentVariable("GPUCS_FUZZ_SECONDS"), out int seconds);
+        if (stretched)
+        {
+            budget = TimeSpan.FromSeconds(seconds);
+        }
+
+        if (int.TryParse(Environment.GetEnvironmentVariable("GPUCS_FUZZ_SEED"), out int chosenSeed))
+        {
+            seed = chosenSeed;
+        }
+
+        FuzzResult result = RunFor(name, target, seeds, budget, seed, limits ?? Limits.Default);
+        if (stretched)
+        {
+            // A long run's count is kept beside the exe, where the test's own output doesn't reach.
+            string line = $"{name} seed {seed}: {result.Inputs} inputs, {result.Problem ?? "passed"}\n";
+            File.AppendAllText(Path.Combine(AppContext.BaseDirectory, "fuzz-runs.log"), line);
+        }
+
+        return result;
+    }
+
+    private static FuzzResult RunFor(
+        string name, Target target, IReadOnlyList<byte[]> seeds, TimeSpan budget, int seed, Limits allowed)
+    {
         var random = new Random(seed);
         var clock = Stopwatch.StartNew();
         int inputs = 0;
