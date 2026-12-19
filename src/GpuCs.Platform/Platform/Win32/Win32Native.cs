@@ -297,6 +297,15 @@ internal static unsafe partial class Win32
     public static partial nint SetCapture(nint window);
 
     [LibraryImport(User)]
+    public static partial nint SetFocus(nint window);
+
+    [LibraryImport(User)]
+    public static partial nint GetFocus();
+
+    [LibraryImport(User)]
+    public static partial int IsChild(nint parent, nint window);
+
+    [LibraryImport(User)]
     public static partial int ReleaseCapture();
 
     [LibraryImport(User)]

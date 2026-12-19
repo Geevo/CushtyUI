@@ -13,6 +13,7 @@ public sealed unsafe partial class Win32Window
     private const uint MessageSize = 0x0005;
     private const uint MessageSetFocus = 0x0007;
     private const uint MessageKillFocus = 0x0008;
+    private const uint MessageActivate = 0x0006;
     private const uint MessagePaint = 0x000F;
     private const uint MessageClose = 0x0010;
     private const uint MessageEndSession = 0x0016;
@@ -99,6 +100,29 @@ public sealed unsafe partial class Win32Window
         }
     }
 
+    // The window is activated or deactivated while the keyboard is in a window of the system's in it (a web page),
+    // which has the focus messages: it says so to the app here, and takes the keyboard back there as it's activated,
+    // where Windows would give it to this one.
+    private nint ActivateWithChild(nint wParam)
+    {
+        const int Inactive = 0; // WA_INACTIVE
+        if ((wParam & 0xFFFF) == Inactive)
+        {
+            Enqueue(new PlatformEvent { Kind = PlatformEventKind.Deactivated, WindowId = Id });
+            return 0;
+        }
+
+        if (Win32.IsChild(_hwnd, _focusedChild) == 0 || _minimized)
+        {
+            _focusedChild = 0;
+            return Win32.DefWindowProcW(_hwnd, MessageActivate, wParam, 0);
+        }
+
+        Win32.SetFocus(_focusedChild);
+        Enqueue(new PlatformEvent { Kind = PlatformEventKind.Activated, WindowId = Id });
+        return 0;
+    }
+
     // What a message means to the app: true with the procedure's result when it's answered here, false for Windows'.
     private nint Handle(uint message, nint wParam, nint lParam, out bool handled)
     {
@@ -172,11 +196,18 @@ public sealed unsafe partial class Win32Window
             case MessageSetFocus:
                 s_wheelLines = WindowsSettings.WheelLines(); // no message says the setting changed
                 s_wheelChars = WindowsSettings.WheelChars();
+                _focusedChild = 0;
                 Enqueue(new PlatformEvent { Kind = PlatformEventKind.Activated, WindowId = Id });
+                break;
+            case MessageKillFocus when wParam != 0 && Win32.IsChild(_hwnd, wParam) != 0:
+                // The keyboard went to a window of the system's in this one (a web page): it's still active.
+                _focusedChild = wParam;
                 break;
             case MessageKillFocus:
                 Enqueue(new PlatformEvent { Kind = PlatformEventKind.Deactivated, WindowId = Id });
                 break;
+            case MessageActivate when _focusedChild != 0:
+                return ActivateWithChild(wParam);
             case MessageSettingChange:
                 OnSettingChange(lParam);
                 break;

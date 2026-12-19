@@ -214,6 +214,7 @@ internal sealed class DesktopWindows(
             WindowControls = window,
             Frame = options.Frame,
             AppIcon = _iconImage,
+            WebViews = DesktopPlatform.WebViewsOver(window),
         };
         ui.DeliverFileDialog = (target, result) =>
         {
@@ -539,6 +540,7 @@ internal sealed class DesktopWindows(
         handle.IsActive = false;
         window.App.OnClosed(window.Ui);
         window.Render.Stop(TimeSpan.FromSeconds(2));
+        (window.Ui.WebViews as IDisposable)?.Dispose();
         window.Window.Dispose();
         window.Queue.Dispose();
         window.Rasterizer?.Dispose();
@@ -588,6 +590,7 @@ internal sealed class DesktopWindows(
         foreach (DesktopWindow open in Open)
         {
             open.Render.Stop(TimeSpan.FromSeconds(2));
+            (open.Ui.WebViews as IDisposable)?.Dispose();
             open.Window.Dispose();
             open.Queue.Dispose();
             open.Rasterizer?.Dispose();

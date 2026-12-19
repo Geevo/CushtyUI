@@ -464,6 +464,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         HasFileDrag = false;
         WindowTitleText = null;
         ResetTimers();
+        ResetNativeViews();
         foreach (PartStore part in AllParts)
         {
             part.Begin();

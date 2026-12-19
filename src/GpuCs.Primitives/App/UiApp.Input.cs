@@ -132,6 +132,7 @@ public abstract partial class UiApp<TMsg>
         }
 
         SyncTextInput(ui);
+        tree.SyncNativeViewFocus(); // Tab came to a web view, or a press took the focus from one
         if (kind is PlatformEventKind.PointerDown or PlatformEventKind.PointerUp or PlatformEventKind.KeyDown)
         {
             OfferPrimarySelection(tree, ui);
@@ -251,6 +252,8 @@ public abstract partial class UiApp<TMsg>
             tree.RefreshHighlight(); // the outlined element scrolled or moved
         }
 
+        // A web view in a scroller moves with it.
+        PlaceNativeViews(ui);
         // A virtualised list scrolled past a page boundary: describe its new window of rows.
         tree.SyncScrollOffsets(ui.Snapshot);
         if (tree.VirtualWindowsStale)

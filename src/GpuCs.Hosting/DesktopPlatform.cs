@@ -257,6 +257,16 @@ internal static class DesktopPlatform
             _ => UI.SystemTheme.Unknown,
         };
 
+    /// <summary>
+    /// The web views of <paramref name="window"/>, drawn by the system's engine, or null where it has none. Only an
+    /// app that shows one makes one: what makes it is reached through the host's CreateWebView alone.
+    /// </summary>
+    public static IWebViewHost? WebViewsOver(IPlatformWindow window) => window switch
+    {
+        Win32Window win32 when OperatingSystem.IsWindows() => new Win32WebViews(win32),
+        _ => null,
+    };
+
     /// <summary>Opens a web or mail link with the desktop's app for it.</summary>
     public static Func<string, bool> UrlOpener
     {

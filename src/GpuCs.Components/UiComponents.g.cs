@@ -2738,6 +2738,39 @@ public static partial class UiComponents
         return element;
     }
 
+    /// <inheritdoc cref="WebViewCore{TMsg}(Ui{TMsg}, WebViewState, TMsg, string, int, string)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static Element<TMsg> WebView<TMsg>(
+        this Ui<TMsg> ui,
+        WebViewState state,
+        TMsg changed,
+        ElementId? id = null,
+        Role? role = null,
+        string? label = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "") where TMsg : struct
+    {
+        Element<TMsg> element = WebViewCore(ui, state, changed, callerFile, callerLine, callerMember);
+
+        if (id.HasValue)
+        {
+            element.Id(id.Value);
+        }
+
+        if (role.HasValue)
+        {
+            element.Role(role.Value);
+        }
+
+        if (label != null)
+        {
+            element.Label(label);
+        }
+
+        return element;
+    }
+
     /// <inheritdoc cref="TreeViewCore{TMsg}(Ui{TMsg}, TreeState, TreeRow[], int, TMsg, string, int, string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> TreeView<TMsg>(

@@ -359,6 +359,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
         bool defaultMotion = Motion == MotionMode.Full && !PointerHolds && !_typed;
         _scrollWatchers.Clear();
         _stickies.Clear();
+        _nativeViews.Clear();
         var window = new Inherited { Animated = defaultMotion, Spring = ui.Theme.Spring, Clip = -1 };
         Reconcile(ui.Items, 0, 0, in window);
         Leave();

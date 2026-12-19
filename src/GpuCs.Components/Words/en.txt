@@ -40,3 +40,7 @@ Maximize = Maximize
 Restore = Restore
 WindowMenu = Window menu
 Close = Close
+
+# Web views
+WebPage = Web page
+NoWebEngine = Web pages can't be shown here

@@ -60,7 +60,7 @@ SWITCHES = [
 
 # Component calls live in GpuCs.Components (extension methods on Ui<TMsg> + View/App forwarders).
 COMPONENT_NAMES = {
-    "Card", "ActionBar", "Avatar", "Progress", "ProgressRing", "Spinner", "Skeleton", "Badge", "Terminal",
+    "Card", "ActionBar", "Avatar", "Progress", "ProgressRing", "Spinner", "Skeleton", "Badge", "Terminal", "WebView",
     "Button", "Checkbox", "RadioGroup", "Radio", "Switch", "ListBox", "ListItem", "TabPanel",
     "DialogTitle", "MessageBox", "Confirm",
     "Tabs", "Tab", "Segmented", "Segment", "Slider",
@@ -178,6 +178,7 @@ CALLS = [
     ("Terminal",
      "TerminalBuffer buffer, TerminalColors colors, FontId font, FontId bold, float fontSize = 13, bool cursor = true",
      "buffer, colors, font, bold, fontSize, cursor", False),
+    ("WebView", "WebViewState state, TMsg changed", "state, changed", False),
     ("TreeView", "TreeState state, TreeRow[] rows, int count, TMsg changed", "state, rows, count, changed", False),
     ("Table", "TableState state, int count, TMsg changed", "state, count, changed", True),
     ("TableRow", "TableState state, int row", "state, row", True),
@@ -231,6 +232,7 @@ QUIET = [
     ("Select", "SelectState state, SelectOption[] options", "state, options"),
     ("Split", "SplitState state", "state"),
     ("Table", "TableState state, int count", "state, count"),
+    ("WebView", "WebViewState state", "state"),
 ]
 
 HANDLER = '[InterpolatedStringHandlerArgument("")] ref UiTextHandler<TMsg> '

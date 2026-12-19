@@ -12,7 +12,7 @@ public enum Screen : byte
 {
     Home,
     Text, Buttons, Fields, Rich, Lists, Layout, Menus, Dialogs, Drawing, Motion, Drag, Custom,
-    Board, Inbox, Files, Editor, Stocks, Rmm, Chat, Mail, Settings, Glass, Springs,
+    Board, Inbox, Files, Editor, Stocks, Rmm, Chat, Mail, Settings, Glass, Springs, Web,
 }
 
 public sealed partial class GalleryApp : App
@@ -48,6 +48,7 @@ public sealed partial class GalleryApp : App
         new(Screen.Settings, "Settings", "Showcase", Look.Sliders),
         new(Screen.Glass, "Glass", "Showcase", Look.Drop),
         new(Screen.Springs, "Springs", "Showcase", Look.Spring),
+        new(Screen.Web, "Web view", "Showcase", Look.Globe),
     ];
 
     private static readonly string[] Modes = ["Light", "Dark", "System"];
@@ -88,6 +89,7 @@ public sealed partial class GalleryApp : App
     private SettingsPage? _settings;
     private GlassPage? _glass;
     private SpringsPage? _springs;
+    private WebPage? _web;
 
     public GalleryApp(Screen page = Screen.Home, int mode = 2, int accent = 0, int motion = 1)
     {
@@ -291,6 +293,9 @@ public sealed partial class GalleryApp : App
                 break;
             case Screen.Springs:
                 Place(_springs ??= new SpringsPage(this));
+                break;
+            case Screen.Web:
+                Place(_web ??= new WebPage());
                 break;
         }
     }

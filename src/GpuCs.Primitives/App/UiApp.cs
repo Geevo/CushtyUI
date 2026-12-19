@@ -979,6 +979,11 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
         // A resize renders as it comes and a move shows nothing; anything else (state, focus, scale) a view may read.
         const WindowChanges Rendered = WindowChanges.Size | WindowChanges.Position;
         _invalid |= (changes & ~Rendered) != 0;
+        if ((changes & WindowChanges.Position) != 0 && _tree != null)
+        {
+            _tree.NativeViewsMoved();
+        }
+
         CommandScope.Saved scope = CommandScope.Enter(ui, this, inCommand: true);
         try
         {
@@ -1001,6 +1006,13 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
     public sealed override void OnEventsHandled(UiContext ui)
     {
         ElementTree<TMsg> tree = Tree;
+        // A web view's page changed, or the keyboard went into it or left it: its message, and the page again.
+        if (tree.HasNativeViews && tree.TakeNativeViewNews(ui.Now))
+        {
+            TakeTreeMessages(ui);
+            _invalid = true;
+        }
+
         // The app's language changed, from this window's command or another's: its words are in the new one.
         if (_language != AppLanguage.Version)
         {
@@ -1977,6 +1989,8 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
             return;
         }
 
+        PlaceNativeViews(ui);
+
         // The render may have changed the cursor under the pointer (a knob pressed shows Grabbing): the pointer
         // event's own sync ran before it, so another move would be needed to show it. An element it put under the
         // pointer in another's place is hit tested only once it's shown: the presentation event after the next
@@ -1997,9 +2011,23 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
         RenderStats.RenderAllocatedBytes += RenderStats.LastUpdateAllocatedBytes;
     }
 
+    // The web views where their elements are now, hidden while the window is minimized, the keyboard in the one the
+    // focus is on.
+    internal void PlaceNativeViews(UiContext ui)
+    {
+        if (!Tree.HasNativeViews)
+        {
+            return;
+        }
+
+        Tree.PlaceNativeViews(ui.Window?.State != WindowState.Minimized);
+        Tree.SyncNativeViewFocus();
+    }
+
     // What the page is described against: the theme, the text size and the window's frame and state.
     private void TakeWindowState(UiContext ui)
     {
+        _ui.WebViews = ui.WebViews;
         Theme theme = _theme.Resolve(ui.SystemTheme);
         if (!ReferenceEquals(theme, _ui.Theme) || _ui.ReducedTransparency != ui.ReducedTransparency)
         {

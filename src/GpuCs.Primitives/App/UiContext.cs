@@ -307,6 +307,11 @@ public sealed class UiContext : ICompositorSink
         return id;
     }
 
+    // Web views -------------------------------------------------------------------------------------
+
+    /// <summary>The window's web views, drawn by the system's engine; null where there are none (headless).</summary>
+    internal GpuCs.Platform.IWebViewHost? WebViews { get; set; }
+
     // Links ----------------------------------------------------------------------------------------
 
     internal Func<string, bool>? UrlOpener { get; set; }

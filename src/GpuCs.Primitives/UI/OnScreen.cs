@@ -204,6 +204,42 @@ internal sealed class OnScreen(Nodes nodes)
         return PresentationSnapshot.TransformBounds(fromWindow, shown).Bottom;
     }
 
+    /// <summary>
+    /// Where an element is in the window as laid out, moved by the scrollers above it as last presented
+    /// (<paramref name="bounds"/>), and what of that the clips above it leave (returned, empty when none). Transforms
+    /// are left out: a native view drawn in an element's place is a rectangle of the system's.
+    /// </summary>
+    public RectF ShownOf(int index, out RectF bounds)
+    {
+        ref Node node = ref nodes[index];
+        bounds = node.Rect;
+        RectF shown = RectF.Infinite;
+        for (int at = node.Parent; at >= 0; at = nodes[at].Parent)
+        {
+            ref Node above = ref nodes[at];
+            if (above.Layout.Scroll != ScrollMode.None)
+            {
+                Vector2 scrolled = ScrollOf(at);
+                bounds = new RectF(bounds.X - scrolled.X, bounds.Y - scrolled.Y, bounds.Width, bounds.Height);
+                shown = new RectF(shown.X - scrolled.X, shown.Y - scrolled.Y, shown.Width, shown.Height);
+            }
+
+            bool clips = above.Layout.Clip || above.Layout.Scroll != ScrollMode.None || above.Parent < 0;
+            if (clips && above.HasRect)
+            {
+                shown = shown.Intersect(above.Rect);
+            }
+
+            // A popup is placed in the window after layout, out of what its anchor is in: nothing above it clips it.
+            if (above.Overlay)
+            {
+                break;
+            }
+        }
+
+        return shown.Intersect(bounds);
+    }
+
     // An element's transform as the compositor draws it: scaled and turned about its origin, then moved.
     private static Matrix3x2 TransformMatrix(in Transform2D transform, RectF rect)
     {

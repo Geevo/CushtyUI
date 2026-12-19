@@ -1,0 +1,227 @@
+namespace GpuCs.Platform;
+
+/// <summary>
+/// A window of the system's own drawn in an element's place: a web page. It is placed after each layout, and each
+/// frame its scrollers move it, on the app thread.
+/// </summary>
+public interface INativeView
+{
+    /// <summary>
+    /// Shows the view at <paramref name="bounds"/>, the element's box in the window in logical px, cut to
+    /// <paramref name="shown"/>, what its scrollers and clips leave of it, with <paramref name="covers"/> cut out of
+    /// that, the popups and pinned elements drawn over it. Hidden when <paramref name="visible"/> is false: the
+    /// element went, the window was minimized, or nothing of it is shown.
+    /// </summary>
+    void Place(RectF bounds, RectF shown, ReadOnlySpan<RectF> covers, bool visible);
+
+    /// <summary>
+    /// The focus came to the element: the view takes the keyboard, at its first part for <paramref name="forward"/>
+    /// (Tab), its last for Shift+Tab.
+    /// </summary>
+    void TakeFocus(bool forward);
+
+    /// <summary>The focus went from the element to another of the window's: the view gives up the keyboard.</summary>
+    void GiveUpFocus();
+
+    /// <summary>The window moved on the screen: what the view puts beside itself (a list it drops) follows.</summary>
+    void WindowMoved();
+
+    /// <summary>What the view asks of the window it's in, given as it's first placed.</summary>
+    void UseSite(INativeViewSite site);
+
+    /// <summary>
+    /// What happened in the view since it was last asked, on the app thread: the window renders again for any of it.
+    /// </summary>
+    NativeViewNews TakeNews();
+}
+
+/// <summary>What a native view asks of the window it's in, on the app thread.</summary>
+public interface INativeViewSite
+{
+    /// <summary>
+    /// Whether the window binds this key with these modifiers (a shortcut of the page, or of what holds the view): a
+    /// key pressed in the view that is goes to the window instead.
+    /// </summary>
+    bool IsShortcut(int key, KeyModifiers modifiers);
+}
+
+/// <summary>What a native view has to tell the window, since it was last asked.</summary>
+[Flags]
+public enum NativeViewNews : byte
+{
+    None = 0,
+    /// <summary>What it shows changed (its address, title, loading, history), or a message came: render again.</summary>
+    Changed = 1,
+    /// <summary>The keyboard went into the view (a click in it): the element is focused.</summary>
+    Focused = 2,
+    /// <summary>Tab left the view at its end: the focus goes on to the element after it.</summary>
+    LeftForward = 4,
+    /// <summary>Shift+Tab left the view at its start: the focus goes back to the element before it.</summary>
+    LeftBackward = 8,
+}
+
+/// <summary>
+/// The window's web views: each made on the app thread over the window, drawn by the browser engine the system has
+/// (WebView2 on Windows, WebKitGTK on Linux). A window without one (headless, the web host) has none.
+/// </summary>
+public interface IWebViewHost
+{
+    /// <summary>
+    /// A web view telling <paramref name="events"/> what happens in it, or null with why in
+    /// <paramref name="unavailable"/> where the system has no engine. It starts as the engine comes up, after.
+    /// </summary>
+    IWebView? CreateWebView(IWebViewEvents events, WebViewSettings settings, out string? unavailable);
+}
+
+/// <summary>What a web view lets its pages do. Untrusted content gets the defaults.</summary>
+public sealed record WebViewSettings
+{
+    /// <summary>Pages may run scripts.</summary>
+    public bool Scripts { get; init; } = true;
+
+    /// <summary><c>file:</c> addresses may be opened, the page's links to them too.</summary>
+    public bool Files { get; init; }
+
+    /// <summary>
+    /// The app's own schemes, as "myapp": a link to one is offered to the app (its navigation hook hears it) and never
+    /// opened by the view or handed to the program the system has for it.
+    /// </summary>
+    public IReadOnlyList<string> Schemes { get; init; } = [];
+
+    /// <summary>Downloads go to the user's downloads folder; without it a download is refused.</summary>
+    public bool Downloads { get; init; }
+
+    /// <summary>The engine's developer tools, opened from its context menu or F12.</summary>
+    public bool DevTools { get; init; }
+
+    /// <summary>The engine's own context menu (copy, paste, back, reload).</summary>
+    public bool ContextMenu { get; init; } = true;
+
+    /// <summary>The page shown dark when the app is, light when it is light (CSS's prefers-color-scheme).</summary>
+    public bool? Dark { get; init; }
+
+    /// <summary>Where the engine keeps the app's cookies and cache; null for the app's own under local app data.
+    /// </summary>
+    public string? DataFolder { get; init; }
+
+    /// <summary>
+    /// Whether <paramref name="address"/> may be shown in the view: http, https, about and data, and a <c>file:</c>
+    /// address if <see cref="Files"/>. Any other scheme would start the program registered for it.
+    /// </summary>
+    public bool Allows(string address)
+    {
+        ReadOnlySpan<char> scheme = SchemeOf(address);
+        if (scheme.Equals("http", StringComparison.OrdinalIgnoreCase)
+            || scheme.Equals("https", StringComparison.OrdinalIgnoreCase)
+            || scheme.Equals("about", StringComparison.OrdinalIgnoreCase)
+            || scheme.Equals("data", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        return Files && scheme.Equals("file", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>Whether <paramref name="address"/> is of one of the app's own <see cref="Schemes"/>.</summary>
+    public bool IsOwnScheme(string address)
+    {
+        ReadOnlySpan<char> scheme = SchemeOf(address);
+        foreach (string own in Schemes)
+        {
+            if (!scheme.IsEmpty && scheme.Equals(own, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    // What comes before the first colon, letters, digits, + - and . after a letter; empty for no scheme.
+    private static ReadOnlySpan<char> SchemeOf(string address)
+    {
+        int colon = address.IndexOf(':');
+        if (colon <= 0 || !char.IsAsciiLetter(address[0]))
+        {
+            return default;
+        }
+
+        ReadOnlySpan<char> scheme = address.AsSpan(0, colon);
+        foreach (char character in scheme)
+        {
+            if (!char.IsAsciiLetterOrDigit(character) && character is not ('+' or '-' or '.'))
+            {
+                return default;
+            }
+        }
+
+        return scheme;
+    }
+}
+
+/// <summary>A web page in the window, drawn by the system's engine. Called on the app thread.</summary>
+public interface IWebView : INativeView, IDisposable
+{
+    /// <summary>Opens <paramref name="address"/>.</summary>
+    void Navigate(string address);
+
+    /// <summary>Shows <paramref name="html"/>, a whole page, as if loaded from about:blank.</summary>
+    void ShowHtml(string html);
+
+    void GoBack();
+
+    void GoForward();
+
+    void Reload();
+
+    void Stop();
+
+    /// <summary>Sends <paramref name="text"/> to the page's <c>gpucs</c> object, heard as a message event.</summary>
+    void PostMessage(string text);
+
+    /// <summary>Runs <paramref name="script"/> in the page; what it gives is not waited for.</summary>
+    void RunScript(string script);
+
+    /// <summary>The page shown dark or light from now on (prefers-color-scheme); null for the system's.</summary>
+    void SetDark(bool? dark);
+}
+
+/// <summary>What a web view hears from its engine, on the app thread.</summary>
+public interface IWebViewEvents
+{
+    /// <summary>The engine is up: what was asked of it before is done now.</summary>
+    void Started();
+
+    /// <summary>The engine couldn't start, or its process went: why, in words for the person.</summary>
+    void Failed(string reason);
+
+    /// <summary>
+    /// A page is about to be opened, in the view or by a link: false stops it. <paramref name="byUser"/> is a click
+    /// or typing rather than the page's own script.
+    /// </summary>
+    bool NavigationStarting(string address, bool byUser);
+
+    /// <summary>
+    /// The page asked for a new window at <paramref name="address"/>, which isn't opened in the view: true when the
+    /// app took it. Otherwise it goes to the system's browser if <see cref="Links.CanOpen"/> allows it.
+    /// </summary>
+    bool NewWindowRequested(string address);
+
+    /// <summary>The view shows another address.</summary>
+    void AddressChanged(string address);
+
+    /// <summary>The page's title changed.</summary>
+    void TitleChanged(string title);
+
+    /// <summary>
+    /// A page began loading (<paramref name="loading"/>), or finished; <paramref name="error"/> says why it failed,
+    /// null when it didn't.
+    /// </summary>
+    void LoadingChanged(bool loading, string? error);
+
+    /// <summary>Back and forward may go somewhere, or no longer.</summary>
+    void HistoryChanged(bool canGoBack, bool canGoForward);
+
+    /// <summary>The page sent <paramref name="text"/> with <c>gpucs.postMessage</c>.</summary>
+    void MessageReceived(string text);
+}

@@ -64,6 +64,7 @@ public sealed unsafe partial class Win32Window : IPlatformWindow, IWindowsFrameO
     private WindowBounds _restored;
     private Win32Window? _modalParent;
     private nint _icon;
+    private nint _focusedChild; // a window of the system's in this one with the keyboard (a web page), or 0
 
     /// <inheritdoc/>
     public uint Id { get; }
