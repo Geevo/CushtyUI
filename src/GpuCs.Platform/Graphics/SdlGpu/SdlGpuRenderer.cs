@@ -374,7 +374,7 @@ public sealed unsafe partial class SdlGpuRenderer : IRenderer
 
         CreateSamplers();
         CreateQuadPipeline();
-        _transfer = new TransferRing(_device);
+        _transfer = new TransferRing(_device, tightRows: BackendName == "metal");
         CreateLayerBasics();
         CreateBackdropBasics();
         CreateAtlas(1);
@@ -676,7 +676,7 @@ public sealed unsafe partial class SdlGpuRenderer : IRenderer
         {
             ref PendingAtlasUpload upload = ref _pendingUploads[i];
             total = TransferRing.AlignUp(total, 512);
-            uint rowBytes = TransferRing.AlignUp((uint)(upload.Width * upload.Page.BytesPerPixel), 256);
+            uint rowBytes = _transfer!.RowPitch(upload.Width, upload.Page.BytesPerPixel);
             total += rowBytes * (uint)upload.Height;
         }
 
