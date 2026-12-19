@@ -44,6 +44,10 @@ public sealed class FontColorPainter
     private const int MaxGraphEdgeCount = 2048;
     private const int MaxTransformDepth = 128;
     private const int MaxSurfaceDimension = 4096;
+
+    // ft_glyphslot_preset_bitmap's limits on a glyph's bitmap, past which a clip glyph is empty.
+    private const long MaxGlyphSide = 0x10000;
+    private const long MaxGlyphEdge = 0x1000000;
     private const int GradientLutSize = 256;
     private const int GradientLutMinPixels = 64 * 64;
     private const ushort ForegroundColorIndex = 0xFFFF;
@@ -52,6 +56,9 @@ public sealed class FontColorPainter
     private readonly FontGlyphOutline _outline = new();
     private OutlinePoint[] _transformedPoints = [];
     private int[] _contourEnds = [];
+
+    // The part of a glyph inside the clip, as the rasteriser draws it for a glyph clip.
+    private byte[] _glyphMask = [];
 
     private readonly Affine2x3[] _transformStack = new Affine2x3[MaxTransformDepth];
     private int _transformDepth;
@@ -1668,12 +1675,57 @@ public sealed class FontColorPainter
         Affine2x3 transform = _transformStack[_transformDepth - 1];
         ReadOnlySpan<long> xs = _outline.X;
         ReadOnlySpan<long> ys = _outline.Y;
+        long xMin = long.MaxValue;
+        long yMin = long.MaxValue;
+        long xMax = long.MinValue;
+        long yMax = long.MinValue;
         for (int i = 0; i < pointCount; i++)
         {
             float px = xs[i];
             float py = ys[i];
             transform.TransformPoint(ref px, ref py);
-            _transformedPoints[i] = new OutlinePoint((int)MathF.Round(px * 64f), (int)MathF.Round(py * 64f));
+            var point = new OutlinePoint((int)MathF.Round(px * 64f), (int)MathF.Round(py * 64f));
+            _transformedPoints[i] = point;
+            xMin = Math.Min(xMin, point.X);
+            yMin = Math.Min(yMin, point.Y);
+            xMax = Math.Max(xMax, point.X);
+            yMax = Math.Max(yMax, point.Y);
+        }
+
+        // The glyph's whole pixels, and a glyph the rasteriser's Render would refuse as too large refused here too.
+        long glyphLeft = xMin >> 6;
+        long glyphBottom = yMin >> 6;
+        long glyphRight = (xMax + 63) >> 6;
+        long glyphTop = (yMax + 63) >> 6;
+        if (glyphRight - glyphLeft >= MaxGlyphSide || glyphTop - glyphBottom >= MaxGlyphSide
+            || glyphLeft < -MaxGlyphEdge || glyphRight >= MaxGlyphEdge
+            || glyphBottom < -MaxGlyphEdge || glyphTop >= MaxGlyphEdge)
+        {
+            PushEmptyClip();
+            return;
+        }
+
+        // Only the part of the glyph inside the clip is rasterised: a damaged font's glyph may be thousands of
+        // pixels across on a small surface.
+        ClipMask oldClip = _clipStack[_clipDepth - 1]!;
+        int ix0 = (int)Math.Max(oldClip.MinX, Math.Max(glyphLeft - _surfaceXOrigin, 0));
+        int iy0 = (int)Math.Max(oldClip.MinY, Math.Max(glyphBottom - _surfaceYOrigin, 0));
+        int ix1 = (int)Math.Min(oldClip.MaxX, Math.Min(glyphRight - _surfaceXOrigin, width));
+        int iy1 = (int)Math.Min(oldClip.MaxY, Math.Min(glyphTop - _surfaceYOrigin, height));
+        if (ix0 >= ix1 || iy0 >= iy1)
+        {
+            PushEmptyClip();
+            return;
+        }
+
+        int maskWidth = ix1 - ix0;
+        int maskRows = iy1 - iy0;
+        int shiftX = (_surfaceXOrigin + ix0) * 64;
+        int shiftY = (_surfaceYOrigin + iy0) * 64;
+        for (int i = 0; i < pointCount; i++)
+        {
+            OutlinePoint point = _transformedPoints[i];
+            _transformedPoints[i] = new OutlinePoint(point.X - shiftX, point.Y - shiftY);
         }
 
         ReadOnlySpan<ushort> ends = _outline.ContourEnds;
@@ -1682,28 +1734,18 @@ public sealed class FontColorPainter
             _contourEnds[i] = ends[i];
         }
 
+        if (_glyphMask.Length < maskWidth * maskRows)
+        {
+            _glyphMask = new byte[maskWidth * maskRows];
+        }
+
+        Span<byte> maskPixels = _glyphMask.AsSpan(0, maskWidth * maskRows);
+        maskPixels.Clear();
         var spans = new OutlineSpans(
             _transformedPoints.AsSpan(0, pointCount),
             _outline.Tags,
             _contourEnds.AsSpan(0, contourCount));
-        if (_rasterizer.Render(spans, ppem: -1, out GlyphBitmap mask) != RasterError.None
-            || mask.Width == 0 || mask.Rows == 0)
-        {
-            PushEmptyClip();
-            return;
-        }
-
-        ClipMask oldClip = _clipStack[_clipDepth - 1]!;
-        int maskX0 = mask.Left - _surfaceXOrigin;
-        int maskY0 = (mask.Top - mask.Rows) - _surfaceYOrigin;
-        int maskX1 = maskX0 + mask.Width;
-        int maskY1 = maskY0 + mask.Rows;
-
-        int ix0 = Math.Max(oldClip.MinX, Math.Max(maskX0, 0));
-        int iy0 = Math.Max(oldClip.MinY, Math.Max(maskY0, 0));
-        int ix1 = Math.Min(oldClip.MaxX, Math.Min(maskX1, width));
-        int iy1 = Math.Min(oldClip.MaxY, Math.Min(maskY1, height));
-        if (ix0 >= ix1 || iy0 >= iy1)
+        if (_rasterizer.RenderInto(spans, maskWidth, maskRows, maskPixels, maskWidth) != RasterError.None)
         {
             PushEmptyClip();
             return;
@@ -1715,16 +1757,14 @@ public sealed class FontColorPainter
         int minY = height;
         int maxX = 0;
         int maxY = 0;
-        ReadOnlySpan<byte> maskPixels = mask.Pixels;
 
         if (oldClip.IsRect)
         {
             for (int sy = iy0; sy < iy1; sy++)
             {
-                int my = mask.Top - 1 - (_surfaceYOrigin + sy);
-                int maskRow = my * mask.Width;
+                int maskRow = (iy1 - 1 - sy) * maskWidth;
                 int outRow = sy * next.Stride;
-                ReadOnlySpan<byte> source = maskPixels.Slice(maskRow + ix0 - maskX0, ix1 - ix0);
+                ReadOnlySpan<byte> source = maskPixels.Slice(maskRow, maskWidth);
                 source.CopyTo(next.Alpha.AsSpan(outRow + ix0, ix1 - ix0));
                 int first = source.IndexOfAnyExcept((byte)0);
                 if (first >= 0)
@@ -1740,11 +1780,10 @@ public sealed class FontColorPainter
         {
             for (int sy = iy0; sy < iy1; sy++)
             {
-                int my = mask.Top - 1 - (_surfaceYOrigin + sy);
-                int maskRow = my * mask.Width;
+                int maskRow = (iy1 - 1 - sy) * maskWidth;
                 int oldRow = sy * oldClip.Stride;
                 int outRow = sy * next.Stride;
-                int mx = ix0 - maskX0;
+                int mx = 0;
                 for (int sx = ix0; sx < ix1; sx++)
                 {
                     next.Alpha[outRow + sx] =
