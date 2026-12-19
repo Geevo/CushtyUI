@@ -48,7 +48,8 @@ public sealed partial class WebPage : GalleryView
             "A web page in the window, drawn by the browser engine the system has. Links that open a new window go "
             + "to your browser; a page of the app's own talks to it in text. Type an address to go to a site.");
 
-        using (Card(1, "Browser", "Back, forward and reload, the address and title read back as the page changes."))
+        using (Card(1, "Browser", "Back, forward and reload, the address and title read back as the page changes.")
+            .Clip())
         {
             AddressBar();
             if (_web.Error != null)
@@ -74,13 +75,16 @@ public sealed partial class WebPage : GalleryView
                     ? "No message from the page yet."
                     : Format($"The page said: {_heard}");
                 Text(heard).Small().Muted();
-                Button("Nudge the page", NudgeCommand);
+                Button("Move it on a spring", NudgeCommand);
                 Button("About the page", OpenAboutCommand);
             }
 
             FindAndZoom();
         }
 
+        Text("The page is drawn in the window like any other element: it moves, fades and goes under menus.")
+            .Small()
+            .Muted();
         PageMenu();
 
         if (_aboutOpen)
