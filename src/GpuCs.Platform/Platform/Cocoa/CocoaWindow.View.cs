@@ -83,6 +83,7 @@ public sealed unsafe partial class CocoaWindow
         AddEditActions(type);
         AddTextInputClient(type);
         AddDragging(type);
+        AddAccessibility(type);
         Objc.Register(type);
         return s_viewClass = type;
     }
