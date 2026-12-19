@@ -74,6 +74,7 @@ internal sealed unsafe class WaylandPresentationFeedback : IFramePacer, IDisposa
         public long Target;
         public bool Continuing;
         public bool Lost;
+        public bool Alone; // no other frame in flight when it was submitted
         public long Work;
         public long Margin;
     }
@@ -411,6 +412,11 @@ internal sealed unsafe class WaylandPresentationFeedback : IFramePacer, IDisposa
             }
         }
 
+        if (pending.Alone && pending.Submit != 0 && shown > pending.Submit)
+        {
+            self._margin.Bound(shown - pending.Submit);
+        }
+
         if (pending.Target != 0 && self._refresh > 0)
         {
             self.PacedFrames++;
@@ -483,8 +489,10 @@ internal sealed unsafe class WaylandPresentationFeedback : IFramePacer, IDisposa
         // least the 5.3 ms KWin needed on hardware: a drag paces too few frames to learn it), overlapping
         // their wait as FIFO does without its queue (KWin at 240 Hz: a drag's 5-7 ms frames 22 ms to the screen
         // paced, 19 ms queued; one in flight was not enough there. Lavapipe's 12-27 ms frames at 60 Hz, queued
-        // as FIFO does, 77 ms at p95).
-        if (_work >= _refresh)
+        // as FIFO does, 77 ms at p95). So do all frames once the compositor needs a refresh or more: started a refresh
+        // or more ahead of their own, as the queue would, they gain nothing from a target, and each narrowing of the
+        // margin toward it cost a late frame (KWin on a UHD 620, needing 20 to 37 ms at 60 Hz).
+        if (_work >= _refresh || _margin.Ticks >= _refresh)
         {
             int limit = 1 + (int)(Math.Max(_margin.Ticks, Stopwatch.Frequency / 200) / _refresh);
             while (inFlight > limit && !stop())
@@ -668,6 +676,12 @@ internal sealed unsafe class WaylandPresentationFeedback : IFramePacer, IDisposa
             return;
         }
 
+        bool alone = true;
+        for (int i = 0; i < Slots; i++)
+        {
+            alone &= _pending[i].Proxy == 0 || _pending[i].Lost;
+        }
+
         WlArgument* args = stackalloc WlArgument[2]; // wp_presentation.feedback(surface, new_id)
         args[0].Pointer = _surface;
         args[1].Pointer = 0;
@@ -680,6 +694,7 @@ internal sealed unsafe class WaylandPresentationFeedback : IFramePacer, IDisposa
             Continuing = continuing,
             Target = _plannedTarget,
             Margin = _margin.Ticks,
+            Alone = alone,
         };
         _plannedTarget = 0;
         wl_display_flush(_display);
