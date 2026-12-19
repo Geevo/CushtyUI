@@ -33,7 +33,7 @@ internal static unsafe class CocoaApp
     /// <summary>The name the menus give the app: its bundle's or its process's.</summary>
     public static string AppName { get; set; } = Process.GetCurrentProcess().ProcessName;
 
-    /// <summary>Starts AppKit once, on the main thread; false where it can't (another thread, no window server).</summary>
+    /// <summary>Starts AppKit once, on the main thread; false where it can't (off it, or no window server).</summary>
     public static bool Start()
     {
         if (s_started || s_failed)

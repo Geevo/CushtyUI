@@ -230,10 +230,9 @@ internal static class RendererFactory
     /// </summary>
     internal static string CannotDraw(string reason, bool linux, bool sdlLinked, bool glesTried = false)
     {
-        if (OperatingSystem.IsMacOS())
+        if (OperatingSystem.IsMacOS() && !linux)
         {
-            return $"gpu-cs couldn't start Metal to draw its window ({reason}). This Mac's GPU or macOS may be too "
-                + "old for it.";
+            return CannotDrawOnAMac(reason);
         }
 
         if (!linux)
@@ -249,6 +248,11 @@ internal static class RendererFactory
             + "on Arch).";
         return sdlLinked ? message + " Or run with GPUCS_PLATFORM=sdl to draw with SDL_GPU in SDL's window." : message;
     }
+
+    /// <summary>What a Mac app says when Metal can't draw into its window: why, and what it needs.</summary>
+    internal static string CannotDrawOnAMac(string reason) =>
+        $"gpu-cs couldn't start Metal to draw its window ({reason}). Update macOS, or run the app on a Mac whose GPU "
+        + "draws with Metal.";
 
     private static IRenderer MakeWindowed(
         RendererBackend backend, NativeSurface surface, int pixelWidth, int pixelHeight, PresentPacing pacing)

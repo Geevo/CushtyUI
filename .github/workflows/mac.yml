@@ -110,11 +110,12 @@ jobs:
             return 1
           }
           dotnet run --project samples/Gallery -c Release --no-build -- \
-            --live 'wait 3; window bounds 12 40 1000 640; wait 1; window; wait 45; window; measure; wait 2; quit' \
+            --live 'wait 2; window normal; wait 1; window bounds 12 40 1000 640; wait 1; window; wait 45; window;
+              measure; wait 2; quit' \
             > "$OUT/window.txt" 2>&1 &
           app=$!
           ready "$OUT/window.txt"
-          sleep 6
+          sleep 7
           echo "window at $(input window Gallery)"
           shot 1-start
           input click Gallery 120 150; sleep 0.5
@@ -144,7 +145,7 @@ jobs:
           # The window API asked through the script: states, bounds, top-most, as the system answers.
           dotnet run --project samples/Gallery -c Release --no-build -- --live 'wait 3; window; window maximized;
             wait 2; window; window normal; wait 2; window; window fullscreen; wait 4; window; window normal; wait 4;
-            window; window minimized; wait 2; window; window normal; wait 2; window; window top on; window; wait 1;
+            window; window minimized; wait 2; window; window normal; wait 2; window; window top on; wait 1; window;
             quit' > "$OUT/window-states.txt" 2>&1 &
           app=$!
           ready "$OUT/window-states.txt"
