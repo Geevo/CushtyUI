@@ -435,9 +435,9 @@ Checkbox("Reviewed", task.Done, ToggleCommand(task.Id)).ReadOnly();             
 
 An image measures as an empty box until it has decoded, then the window lays out again by itself. A file
 that is missing or isn't an image draws nothing; `_photo.Error` says why and the dump shows `failed`.
-An app decodes PNG and SVG; the other formats are in it where its project asks, which keeps their decoders out of
-the executable otherwise: `<GpuCsImageFormats>png;jpeg</GpuCsImageFormats>` (`webp`, `gif`, `bmp`, `qoi`, `tga`,
-or `all`). A JPEG in an app without it fails with an `Error` that says so.
+An app decodes every format. One that knows which it shows can list them, and the other decoders stay out of its
+executable (about 140 KB for all six): `<GpuCsImageFormats>png;jpeg</GpuCsImageFormats>` (`webp`, `gif`, `bmp`,
+`qoi`, `tga`; PNG and SVG always). A GIF in an app that listed only those fails with an `Error` that says so.
 
 Context menus and shortcuts:
 
@@ -1324,7 +1324,7 @@ Japanese, Chinese, Korean, Vietnamese, Thai, Indonesian and Malay.
 |---|---|
 | .NET SDK | 10 or 11 |
 | SDL3 | 3.2+ shared library on the loader path (tested 3.4.20, Fedora `SDL3` package). No headers needed. |
-| Images | None: PNG, JPEG, WebP, GIF, BMP, QOI, TGA and SVG are decoded in C# (`BuiltInDecoder`); formats but PNG and SVG where the project lists them in `GpuCsImageFormats` |
+| Images | None: PNG, JPEG, WebP, GIF, BMP, QOI, TGA and SVG are decoded in C# (`BuiltInDecoder`); all of them unless the project lists fewer in `GpuCsImageFormats` |
 | GPU | D3D11 (Windows; where it can't start, Vulkan, or `SDL_GPU`'s D3D12 in an app built with SDL's windows), Vulkan or OpenGL ES 3.0 (Linux, gpu-cs's own), Metal (macOS), WebGPU or WebGL 2 (browsers). On Linux a GPU comes before the CPU whichever API reaches it: Vulkan on a GPU, then OpenGL ES on a GPU (a virtual machine, an older GPU or a remote session with no Vulkan driver for it), then Vulkan on the CPU (lavapipe), then OpenGL ES on it (llvmpipe), and the other API where the one picked can't start; on the CPU motion is reduced. `GPUCS_RENDERER=vulkan` or `gles` names one. In a browser WebGL 2 draws where WebGPU can't start (`?webgl` in the page's address asks for it). Tried on NVIDIA under Windows and on NVIDIA and Intel under Linux, not yet on AMD. `GPUCS_RENDERER=sdl` draws with `SDL_GPU` on Windows too in an app built with SDL's windows (`-p:GpuCsPlatform=sdl`), should D3D11 draw something wrong |
 | Fonts and shaping | None: reading, hinting, rasterizing, colour glyphs and shaping are in C# (`GpuCs.Text.Fonts`) |
 | Bidi, line and word breaking | None: UAX #9, #14 and #29 are in C# (`GpuCs.Text.Unicode`, Unicode 17.0.0) |

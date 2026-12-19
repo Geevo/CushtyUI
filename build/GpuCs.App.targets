@@ -131,12 +131,12 @@
     <RuntimeHostConfigurationOption Include="GpuCs.Platform.X11" Value="false" Trim="true" />
   </ItemGroup>
 
-  <!-- The image formats an app decodes besides PNG and SVG, which it always does: GpuCsImageFormats lists them (png,
-       jpeg, webp, gif, bmp, qoi, tga, or all), and the decoders of those it leaves out are left out of a trimmed
-       executable. Unset, PNG alone. -->
+  <!-- An app decodes every image format unless its project lists the ones it wants: GpuCsImageFormats (png, jpeg,
+       webp, gif, bmp, qoi, tga) keeps those, PNG and SVG always, and leaves the other decoders out of a trimmed
+       executable. Unset, or all, keeps every one. -->
   <PropertyGroup>
     <_GpuCsImageFormats>;$(GpuCsImageFormats.ToLowerInvariant().Replace(',', ';').Replace(' ', ''));</_GpuCsImageFormats>
-    <_GpuCsAllImageFormats Condition="$(_GpuCsImageFormats.Contains(';all;'))">true</_GpuCsAllImageFormats>
+    <_GpuCsAllImageFormats Condition="'$(GpuCsImageFormats)' == '' or $(_GpuCsImageFormats.Contains(';all;'))">true</_GpuCsAllImageFormats>
   </PropertyGroup>
   <ItemGroup Condition="'$(_GpuCsAllImageFormats)' != 'true'">
     <RuntimeHostConfigurationOption Include="GpuCs.Imaging.Codecs.Jpeg" Value="false" Trim="true" Condition="!$(_GpuCsImageFormats.Contains(';jpeg;')) and !$(_GpuCsImageFormats.Contains(';jpg;'))" />

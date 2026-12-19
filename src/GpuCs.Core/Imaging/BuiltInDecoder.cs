@@ -3,9 +3,10 @@ using GpuCs.Imaging.Codecs;
 namespace GpuCs.Imaging;
 
 /// <summary>
-/// gpu-cs's own image decoder, in C# with no native library: PNG, and JPEG, WebP, GIF (the first frame), BMP, QOI and
-/// TGA where the app asks for them (<c>&lt;GpuCsImageFormats&gt;png;jpeg&lt;/GpuCsImageFormats&gt;</c>, or
-/// <c>all</c>), through <see cref="ImageCodec"/>, and SVG drawn by <see cref="SvgDecoder"/>. Each file is bounds
+/// gpu-cs's own image decoder, in C# with no native library: PNG, JPEG, WebP, GIF (the first frame), BMP, QOI and
+/// TGA through <see cref="ImageCodec"/>, unless the app's project keeps only some
+/// (<c>&lt;GpuCsImageFormats&gt;png;jpeg&lt;/GpuCsImageFormats&gt;</c>), and SVG drawn by
+/// <see cref="SvgDecoder"/>. Each file is bounds
 /// checked as it is read, and a size past <see cref="ImageHeader.MaxPixels"/> is refused before anything is
 /// allocated for it. Thread-safe: a decode keeps nothing between calls.
 /// </summary>

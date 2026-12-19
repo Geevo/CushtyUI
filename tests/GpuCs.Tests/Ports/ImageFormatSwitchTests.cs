@@ -3,8 +3,8 @@ using GpuCs.Imaging.Codecs;
 
 namespace GpuCs.Tests.Ports;
 
-// An app decodes PNG and SVG, and the other formats its project lists (GpuCsImageFormats), each a feature switch
-// that a trimmed executable leaves the decoder out with. The tests' own build has them all; these turn one off.
+// An app decodes every format unless its project lists fewer (GpuCsImageFormats), each a feature switch that a
+// trimmed executable leaves the decoder out with. The tests' own build has them all; these turn one off.
 [NotInParallel]
 public class ImageFormatSwitchTests
 {
