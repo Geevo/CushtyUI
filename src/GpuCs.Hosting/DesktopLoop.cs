@@ -260,6 +260,11 @@ internal sealed class DesktopLoop : IDisposable
             for (int i = 0; i < open.Count; i++)
             {
                 open[i].HadEvents = true;
+                if (OperatingSystem.IsMacOS() && DesktopPlatform.UsesCocoa)
+                {
+                    open[i].Ui.SystemAccent = CocoaApp.AccentColor;
+                }
+
                 WindowEvents.Deliver(open[i].App, open[i].Ui, in platformEvent);
             }
 

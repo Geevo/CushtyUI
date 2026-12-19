@@ -77,6 +77,7 @@ public sealed unsafe partial class CocoaWindow
         AddEvent(type, "mouseExited:", &MouseExited);
         AddEvent(type, "cursorUpdate:", &CursorUpdate);
         AddEvent(type, "scrollWheel:", &ScrollWheel);
+        AddEvent(type, "magnifyWithEvent:", &Magnify);
         AddEvent(type, "keyDown:", &KeyDown);
         AddEvent(type, "keyUp:", &KeyUp);
         AddEvent(type, "flagsChanged:", &FlagsChanged);
@@ -269,6 +270,28 @@ public sealed unsafe partial class CocoaWindow
         // AppKit's deltas are how far the content moves, down and right positive; gpu-cs's how far it scrolls.
         wheel.DeltaX = (float)(-across * perUnit);
         wheel.DeltaY = (float)(-down * perUnit);
+        window.Enqueue(wheel);
+    }
+
+    // A pinch on the trackpad comes as the wheel with Ctrl held, as a pinch on a PC's touchpad does and as an app
+    // zooms on: spread apart zooms in (the wheel turned up), each event's change in scale a fraction of a notch.
+    [UnmanagedCallersOnly]
+    private static void Magnify(nint self, nint selector, nint nsEvent)
+    {
+        if (ViewOf(self) is not { } window)
+        {
+            return;
+        }
+
+        double magnification = Objc.SendDouble(nsEvent, Objc.Sel("magnification"));
+        if (magnification == 0)
+        {
+            return;
+        }
+
+        PlatformEvent wheel = window.PointerEvent(PlatformEventKind.Wheel, nsEvent);
+        wheel.Modifiers |= KeyModifiers.Ctrl;
+        wheel.DeltaY = (float)(-magnification * WheelStep.NotchPixels(WheelStep.DefaultLines, 0));
         window.Enqueue(wheel);
     }
 

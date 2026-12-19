@@ -113,6 +113,41 @@ internal static unsafe class CocoaApp
         Objc.Send(
             center, Objc.Sel("addObserver:selector:name:object:"), s_delegate, Objc.Sel("themeChanged:"),
             Objc.String("AppleInterfaceThemeChangedNotification"), 0);
+
+        // The accent colour (System Settings, Appearance): AppKit says so as its colours change.
+        nint local = Objc.Send(Objc.Class("NSNotificationCenter"), Objc.Sel("defaultCenter"));
+        Objc.Send(
+            local, Objc.Sel("addObserver:selector:name:object:"), s_delegate, Objc.Sel("themeChanged:"),
+            Objc.String("NSSystemColorsDidChangeNotification"), 0);
+    }
+
+    /// <summary>The accent colour the user picked (System Settings, Appearance), in sRGB; null off a Mac.</summary>
+    public static ColorF? AccentColor
+    {
+        get
+        {
+            if (!Objc.Load())
+            {
+                return null;
+            }
+
+            nint pool = Objc.PoolPush();
+            nint accent = Objc.Send(Objc.Class("NSColor"), Objc.Sel("controlAccentColor"));
+            nint srgb = Objc.Send(Objc.Class("NSColorSpace"), Objc.Sel("sRGBColorSpace"));
+            nint color = accent == 0 ? 0 : Objc.Send(accent, Objc.Sel("colorUsingColorSpace:"), srgb);
+            ColorF? read = null;
+            if (color != 0)
+            {
+                read = new ColorF(
+                    (float)Objc.SendDouble(color, Objc.Sel("redComponent")),
+                    (float)Objc.SendDouble(color, Objc.Sel("greenComponent")),
+                    (float)Objc.SendDouble(color, Objc.Sel("blueComponent")),
+                    (float)Objc.SendDouble(color, Objc.Sel("alphaComponent")));
+            }
+
+            Objc.PoolPop(pool);
+            return read;
+        }
     }
 
     [UnmanagedCallersOnly]

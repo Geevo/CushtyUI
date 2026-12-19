@@ -219,11 +219,16 @@ public sealed class FontLibrary : IDisposable
         library.AddFace(bold, oblique: false, boldWeight);
         library.AddFace(italic, oblique: false, weight);
         library.AddFace(boldItalic, oblique: false, boldWeight);
-        library.AddMonospace(
-            monospace,
-            Pick("GPUCS_FONT_MONO_BOLD", app?.MonospaceBold),
-            Pick("GPUCS_FONT_MONO_ITALIC", app?.MonospaceItalic),
-            Pick("GPUCS_FONT_MONO_BOLD_ITALIC", app?.MonospaceBoldItalic));
+        if (!OperatingSystem.IsMacOS() || Pick("GPUCS_FONT_MONO", app?.Monospace) != null
+            || !library.AddSanFranciscoMono())
+        {
+            library.AddMonospace(
+                monospace,
+                Pick("GPUCS_FONT_MONO_BOLD", app?.MonospaceBold),
+                Pick("GPUCS_FONT_MONO_ITALIC", app?.MonospaceItalic),
+                Pick("GPUCS_FONT_MONO_BOLD_ITALIC", app?.MonospaceBoldItalic));
+        }
+
         library.DiscoverFallbacks = Environment.GetEnvironmentVariable("GPUCS_FONT_FALLBACK") != "0";
         // A Mac's own text system says which of its fonts draws a character, so fontconfig isn't asked there.
         if (library.DiscoverFallbacks && !OperatingSystem.IsMacOS() && NativeResolver.Has("fontconfig"))
@@ -312,6 +317,29 @@ public sealed class FontLibrary : IDisposable
             Weight = faces.Weight == 0 ? Regular : faces.Weight,
             BoldWeight = faces.BoldWeight == 0 ? Semibold : faces.BoldWeight,
         };
+    }
+
+    // A Mac's monospace font where it has it, SF Mono: one variable file upright and one leaning, at the regular and
+    // bold weights. False where it hasn't, and Menlo is taken.
+    [System.Runtime.Versioning.SupportedOSPlatform("macos")]
+    private bool AddSanFranciscoMono()
+    {
+        const string Upright = "/System/Library/Fonts/SFNSMono.ttf";
+        const string Leaning = "/System/Library/Fonts/SFNSMonoItalic.ttf";
+        const float Regular = 400;
+        const float Bold = 700;
+        if (!File.Exists(Upright))
+        {
+            return false;
+        }
+
+        bool leans = File.Exists(Leaning);
+        string italic = leans ? Leaning : Upright;
+        AddCore(Upright, faceIndex: 0, fallback: false, oblique: false, reuse: false, weight: Regular);
+        AddCore(Upright, faceIndex: 0, fallback: false, oblique: false, reuse: false, weight: Bold);
+        AddCore(italic, faceIndex: 0, fallback: false, oblique: !leans, reuse: false, weight: Regular);
+        AddCore(italic, faceIndex: 0, fallback: false, oblique: !leans, reuse: false, weight: Bold);
+        return true;
     }
 
     private static string? Pick(string variable, string? app) =>

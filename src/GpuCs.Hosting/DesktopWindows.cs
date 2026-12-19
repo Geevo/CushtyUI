@@ -263,6 +263,11 @@ internal sealed class DesktopWindows(
         WindowEvents.Resize(ui, pixelWidth, pixelHeight, window.Scale, window.Inset);
         ui.SetBackground(new ColorF(0.07f, 0.07f, 0.09f));
         ui.SystemTheme = DesktopPlatform.SystemTheme;
+        if (OperatingSystem.IsMacOS() && DesktopPlatform.UsesCocoa)
+        {
+            ui.SystemAccent = GpuCs.Platform.Cocoa.CocoaApp.AccentColor;
+        }
+
         Preferences?.ApplyTo(ui);
         LaunchTimeline.Mark("ui");
         handle.App.OnStart(ui);

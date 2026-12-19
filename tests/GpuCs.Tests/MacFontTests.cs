@@ -31,6 +31,25 @@ public sealed class MacFontTests
         await Assert.That(fonts[1].Weight).IsEqualTo(600f);
     }
 
+    // Code is in SF Mono where the Mac has it, regular and bold, upright and leaning; Menlo where it hasn't.
+    [Test]
+    public async Task MonospaceIsSanFranciscoMono()
+    {
+        MacOnly();
+        if (!File.Exists("/System/Library/Fonts/SFNSMono.ttf"))
+        {
+            Skip.Test("no SF Mono on this Mac");
+        }
+
+        using FontLibrary fonts = Headless.SystemFonts();
+        string[] paths = [.. fonts.Paths];
+        await Assert.That(Path.GetFileName(paths[4])).IsEqualTo("SFNSMono.ttf");
+        await Assert.That(Path.GetFileName(paths[5])).IsEqualTo("SFNSMono.ttf");
+        await Assert.That(Path.GetFileName(paths[6])).StartsWith("SFNSMono");
+        await Assert.That(fonts[4].Weight).IsEqualTo(400f);
+        await Assert.That(fonts[5].Weight).IsEqualTo(700f);
+    }
+
     [Test]
     [Arguments("日", "Han"), Arguments("ب", "Arabic"), Arguments("ש", "Hebrew"), Arguments("क", "Devanagari")]
     [Arguments("ก", "Thai"), Arguments("한", "Hangul"), Arguments("😀", "emoji"), Arguments("Ж", "Cyrillic")]
