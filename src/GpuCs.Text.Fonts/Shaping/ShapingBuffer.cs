@@ -94,11 +94,12 @@ public sealed class ShapingBuffer
     public bool EndOfText { get; set; }
 
     /// <summary>
-    /// Whether default ignorables left after shaping (a variation selector the font has no variant for, a joiner it
-    /// doesn't join) are taken out rather than drawn as the font's space with no advance, HarfBuzz's
-    /// HB_BUFFER_FLAG_REMOVE_DEFAULT_IGNORABLES.
+    /// Whether a default ignorable left after shaping that shares its cluster with a glyph drawn (a variation selector
+    /// after a base the font has no variant for, a joiner inside an emoji sequence the font doesn't join) is taken out,
+    /// rather than drawn as the font's space with no advance. One in a cluster of its own (a zero width space) keeps
+    /// its glyph, so every cluster still has one. Not a HarfBuzz flag: its REMOVE_DEFAULT_IGNORABLES takes out all.
     /// </summary>
-    public bool RemoveDefaultIgnorables { get; set; }
+    public bool RemoveJoinedIgnorables { get; set; }
 
     /// <summary>The number of glyphs, or of characters before shaping.</summary>
     public int Count => Length;
@@ -134,7 +135,7 @@ public sealed class ShapingBuffer
         Language = 0;
         BeginningOfText = false;
         EndOfText = false;
-        RemoveDefaultIgnorables = false;
+        RemoveJoinedIgnorables = false;
         Length = 0;
         OutLength = 0;
         Index = 0;
@@ -746,6 +747,34 @@ public sealed class ShapingBuffer
                     MergeClusters(i, i + 2);
                 }
 
+                continue;
+            }
+
+            if (kept != i)
+            {
+                Info[kept] = Info[i];
+                Pos[kept] = Pos[i];
+            }
+
+            kept++;
+        }
+
+        Length = kept;
+    }
+
+    // The default ignorables that share their cluster with a glyph kept before them or a glyph drawn after them (a
+    // run right to left has its base after), taken out; see RemoveJoinedIgnorables.
+    internal void DeleteJoinedIgnorables()
+    {
+        int kept = 0;
+        int count = Length;
+        for (int i = 0; i < count; i++)
+        {
+            uint cluster = Info[i].Cluster;
+            bool joined = (kept > 0 && Info[kept - 1].Cluster == cluster)
+                || (i + 1 < count && Info[i + 1].Cluster == cluster && !Info[i + 1].IsDefaultIgnorable);
+            if (Info[i].IsDefaultIgnorable && joined)
+            {
                 continue;
             }
 

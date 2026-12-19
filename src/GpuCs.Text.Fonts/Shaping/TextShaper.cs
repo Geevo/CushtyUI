@@ -766,7 +766,8 @@ public static class TextShaper
         }
     }
 
-    // hb_ot_hide_default_ignorables: drawn as the space glyph, or taken out where the font has none or the buffer asks.
+    // hb_ot_hide_default_ignorables: drawn as the space glyph, or taken out where the font has none or, joined to a
+    // glyph, where the buffer asks.
     private static void HideDefaultIgnorables(ShapingBuffer buffer, ShapingFont font, ReadOnlySpan<byte> data)
     {
         if ((buffer.Scratch & ScratchFlags.HasDefaultIgnorables) == 0)
@@ -774,7 +775,12 @@ public static class TextShaper
             return;
         }
 
-        if (!buffer.RemoveDefaultIgnorables && font.TryGetNominalGlyph(data, ' ', out uint invisible))
+        if (buffer.RemoveJoinedIgnorables)
+        {
+            buffer.DeleteJoinedIgnorables();
+        }
+
+        if (font.TryGetNominalGlyph(data, ' ', out uint invisible))
         {
             GlyphInfo[] info = buffer.Info;
             for (int i = 0; i < buffer.Length; i++)

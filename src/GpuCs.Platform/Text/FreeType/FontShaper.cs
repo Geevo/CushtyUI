@@ -532,7 +532,7 @@ public sealed unsafe class FontShaper : ITextShaper, IDisposable
 
         // What an emoji font leaves of a sequence it doesn't join, a selector it has no variant for (Apple Color
         // Emoji's ❤ U+FE0F) or a joiner, is taken out: drawn, it is the font's space, a glyph of its own.
-        _buffer.RemoveDefaultIgnorables = _library[font].Emoji;
+        _buffer.RemoveJoinedIgnorables = _library[font].Emoji;
         ReadOnlySpan<FontFeature> features = _library[font].NoLigatures ? NoLigatures : default;
         ShapingFont? shaping = Font(font, size);
         if (shaping is not null)
