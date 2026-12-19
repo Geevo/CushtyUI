@@ -43,10 +43,12 @@
   <!-- gpu-cs's analyzers and generator (src/GpuCs.Analyzers): mistakes in UI code found as it is typed, GPUCS001 to
        GPUCS015, and the commands of [Command] methods (GPUCS006 when one can't be made). Every executable gets them;
        GpuCsAnalyzers=false turns the checks off and keeps the commands, and <NoWarn>GPUCS002</NoWarn> or an
-       .editorconfig line (dotnet_diagnostic.GPUCS002.severity = none) turns one off. -->
+       .editorconfig line (dotnet_diagnostic.GPUCS002.severity = none) turns one off. They run in the compiler, so they
+       are built for its machine whatever the app's runtime identifier (an arm64 one wouldn't load in an x64 build). -->
   <ItemGroup Condition="'$(GpuCsInPackage)' != 'true' and ('$(OutputType)' == 'Exe' or '$(OutputType)' == 'WinExe')">
     <ProjectReference Include="$(MSBuildThisFileDirectory)../src/GpuCs.Analyzers/GpuCs.Analyzers.csproj"
-                      ReferenceOutputAssembly="false" OutputItemType="Analyzer" SetTargetFramework="TargetFramework=netstandard2.0" />
+                      ReferenceOutputAssembly="false" OutputItemType="Analyzer" SetTargetFramework="TargetFramework=netstandard2.0"
+                      GlobalPropertiesToRemove="RuntimeIdentifier" />
   </ItemGroup>
   <!-- The app's words in each language it ships: Strings/en.txt declares the keys, Strings/fr.txt and the rest
        translate them, and the generator writes a Strings class of them (GPUCS017 to GPUCS020 check them).
@@ -135,6 +137,13 @@
     <RuntimeHostConfigurationOption Include="GpuCs.Platform.Wayland" Value="false" Trim="true" />
     <RuntimeHostConfigurationOption Include="GpuCs.Platform.X11" Value="false" Trim="true" />
   </ItemGroup>
+
+  <!-- Android, NativeAOT on bionic (linux-bionic-arm64): the runtime pack's NativeAOT for it, built from any OS and
+       linked by the NDK's clang, whose bin folder goes on PATH. It has no Wayland, X11 or SDL to open windows on. -->
+  <PropertyGroup Condition="$(RuntimeIdentifier.StartsWith('linux-bionic'))">
+    <PublishAotUsingRuntimePack>true</PublishAotUsingRuntimePack>
+    <DisableUnsupportedError>true</DisableUnsupportedError>
+  </PropertyGroup>
 
   <!-- An app decodes every image format unless its project lists the ones it wants: GpuCsImageFormats (png, jpeg,
        webp, gif, bmp, qoi, tga) keeps those, PNG and SVG always, and leaves the other decoders out of a trimmed

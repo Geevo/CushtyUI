@@ -181,7 +181,10 @@ internal static unsafe class Vk
         string name = OperatingSystem.IsWindows() ? "vulkan-1.dll" : "libvulkan.so.1";
         // From System32 on Windows, where a planted copy elsewhere would be taken first.
         const DllImportSearchPath From = DllImportSearchPath.System32;
-        if (!NativeLibrary.TryLoad(name, typeof(Vk).Assembly, From, out nint library))
+        // Android has the loader by its unversioned name only.
+        bool found = NativeLibrary.TryLoad(name, typeof(Vk).Assembly, From, out nint library)
+            || (!OperatingSystem.IsWindows() && NativeLibrary.TryLoad("libvulkan.so", out library));
+        if (!found)
         {
             throw new InvalidOperationException($"No Vulkan loader ({name}) on this system.");
         }

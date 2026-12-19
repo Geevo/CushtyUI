@@ -200,6 +200,11 @@ public sealed class FontLibrary : IDisposable
             app = MacSystemFaces(app);
         }
 
+        if (OperatingSystem.IsLinux())
+        {
+            app = AndroidFonts.Under(app);
+        }
+
         string? regular = Pick("GPUCS_FONT", app?.Regular) ?? FirstExisting(RegularCandidates);
         if (regular == null)
         {
@@ -456,6 +461,11 @@ public sealed class FontLibrary : IDisposable
             else if (!FoundByTheSystem(codepoint) && !_candidatesAdded)
             {
                 _candidatesAdded = true;
+                if (OperatingSystem.IsLinux())
+                {
+                    AndroidFonts.AddFallbacks(this);
+                }
+
                 if (ColorGlyphsSupported)
                 {
                     foreach (string path in ColorEmojiCandidates)
