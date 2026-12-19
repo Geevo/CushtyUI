@@ -120,7 +120,7 @@ public sealed partial class FieldsPage : GalleryView
                 TextField(_name, "Your name", label: "Name").FillWidth();
                 bool bad = !LooksLikeEmail(_email.Text);
                 FieldLabel(3, "Email");
-                TextField(_email, "you@example.com", label: "Email")
+                TextField(_email, "you@gpucs.test", label: "Email")
                     .FillWidth()
                     .Border(1, bad ? Colors.Error : Colors.FieldBorder).DescribedBy(5);
                 string verdict = bad ? "That doesn't look like an email address yet." : "Looks good.";

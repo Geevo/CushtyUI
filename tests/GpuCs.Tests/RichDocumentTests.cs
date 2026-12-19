@@ -147,9 +147,9 @@ public class RichDocumentTests
     {
         var state = Doc("<p>see here now</p>");
         state.Select(4, 8);
-        string address = "https://example.com/";
+        string address = "https://gpucs.test/";
         state.SetLink(address);
-        await Assert.That(state.ToHtml()).IsEqualTo("<p>see <a href=\"https://example.com/\">here</a> now</p>");
+        await Assert.That(state.ToHtml()).IsEqualTo("<p>see <a href=\"https://gpucs.test/\">here</a> now</p>");
         await Assert.That(state.LinkAt(5)).IsSameReferenceAs(address);
         await Assert.That(state.LinkAt(7)).IsSameReferenceAs(state.LinkAt(4));
         await Assert.That((state.MarksAt(5) & RichMark.Link) != 0).IsTrue();
@@ -158,12 +158,12 @@ public class RichDocumentTests
         Type(state, "!");
         state.MoveTo(6);
         Type(state, "-");
-        await Assert.That(state.ToHtml()).IsEqualTo("<p>see <a href=\"https://example.com/\">he-re</a>! now</p>");
+        await Assert.That(state.ToHtml()).IsEqualTo("<p>see <a href=\"https://gpucs.test/\">he-re</a>! now</p>");
         // With no selection, the link at the caret changes as a whole, or goes.
         state.MoveTo(5);
-        state.SetLink("https://example.org/");
+        state.SetLink("https://gpucs.test/");
         await Assert.That(state.LinkRange(5)).IsEqualTo((4, 9));
-        await Assert.That(state.LinkAt(4)).IsEqualTo("https://example.org/");
+        await Assert.That(state.LinkAt(4)).IsEqualTo("https://gpucs.test/");
         state.SetLink(null);
         await Assert.That(state.ToHtml()).IsEqualTo("<p>see he-re! now</p>");
         // Outside a link, the address goes in as one.

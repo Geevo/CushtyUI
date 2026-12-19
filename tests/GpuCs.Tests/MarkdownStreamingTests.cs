@@ -12,7 +12,7 @@ public class MarkdownStreamingTests
     private const string Everything = """
         # Title
 
-        A paragraph with **bold**, *italic*, `code`, ~~struck~~ and [a link](https://example.com) and [ref][r].
+        A paragraph with **bold**, *italic*, `code`, ~~struck~~ and [a link](https://gpucs.test) and [ref][r].
         It goes on a second line.
 
         Setext heading
@@ -61,7 +61,7 @@ public class MarkdownStreamingTests
               inside
               ```
 
-        [r]: https://example.com/ref
+        [r]: https://gpucs.test/ref
         Last paragraph.
 
         """;
@@ -275,9 +275,9 @@ public class MarkdownStreamingTests
     {
         MarkdownDocument first = MarkdownDocument.Parse("See [the docs][d].\n\nMore text.\n\nEven more.\n\n");
         MarkdownDocument second = MarkdownDocument.Parse(
-            "See [the docs][d].\n\nMore text.\n\nEven more.\n\n[d]: https://example.com\n", previous: first);
+            "See [the docs][d].\n\nMore text.\n\nEven more.\n\n[d]: https://gpucs.test\n", previous: first);
         await Assert.That(second.Parts[0]).IsNotSameReferenceAs(first.Parts[0]);
-        await Assert.That(second.Parts[0].Rich!.ToMarkdown()).IsEqualTo("See [the docs](https://example.com).");
+        await Assert.That(second.Parts[0].Rich!.ToMarkdown()).IsEqualTo("See [the docs](https://gpucs.test).");
     }
 
     private static string Shown(string markdown)

@@ -410,7 +410,7 @@ public sealed class ChipState : ComboState
     private readonly Dictionary<string, string> _removeNames = new(StringComparer.Ordinal);
     private int _removeNamesLanguage = -1;
 
-    /// <summary>The accessible name of a chip's remove button, <c>Remove ada@example.org</c>, kept.</summary>
+    /// <summary>The accessible name of a chip's remove button, <c>Remove ada@gpucs.test</c>, kept.</summary>
     public string RemoveButtonLabel(string label)
     {
         if (_removeNamesLanguage != AppLanguage.Version || _removeNames.Count > (4 * Chips.Count) + 32)

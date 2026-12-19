@@ -15,10 +15,10 @@ public class LinkOpeningTests
 {
     private static readonly string[] Opened =
     [
-        "https://example.com/a?b=c",
-        "http://example.com",
-        "HTTPS://EXAMPLE.COM/path",
-        "mailto:someone@example.com",
+        "https://gpucs.test/a?b=c",
+        "http://gpucs.test",
+        "HTTPS://GPUCS.TEST/path",
+        "mailto:someone@gpucs.test",
     ];
 
     private static readonly string[] Refused =
@@ -34,9 +34,9 @@ public class LinkOpeningTests
         "data:text/html,<script>alert(1)</script>",
         "steam://run/1",
         " file:///C:/setup.exe",
-        "https://example.com\n",
+        "https://gpucs.test\n",
         "https://",
-        "example.com",
+        "gpucs.test",
         "",
     ];
 
@@ -58,32 +58,32 @@ public class LinkOpeningTests
     // and ports Uri refuses. Where they differ Links refuses (AWebAddressWithABackslashIsRefused).
     private static readonly string[] AsUriReadsThem =
     [
-        "http://user:pass@example.com:8080/p?q#f",
+        "http://user:pass@gpucs.test:8080/p?q#f",
         "https://[::1]:443/",
         "https://[fe80::1%25eth0]/",
         "http://127.0.0.1",
-        "http:\\\\example.com\\path",
-        "http://example.com\\path",
+        "http:\\\\gpucs.test\\path",
+        "http://gpucs.test\\path",
         "http://ex\\ample.com",
-        "https://example.com:99999/",
-        "https://example.com:/",
+        "https://gpucs.test:99999/",
+        "https://gpucs.test:/",
         "https://exa mple.com/",
-        "https://example.com/a b",
+        "https://gpucs.test/a b",
         "https://bücher.example/",
         "https://@/",
         "https://user@/",
-        "http:example.com",
-        "http:/example.com",
-        "http:///example.com",
-        "https://example.com?x",
-        "https://example.com#x",
-        "https://a_b.example.com",
-        "https://example.com:8a/",
+        "http:gpucs.test",
+        "http:/gpucs.test",
+        "http:///gpucs.test",
+        "https://gpucs.test?x",
+        "https://gpucs.test#x",
+        "https://a_b.gpucs.test",
+        "https://gpucs.test:8a/",
         "https://exa<mple.com",
         "https://[::1",
         "mailto:",
         "MAILTO:x@y",
-        "ftp://example.com",
+        "ftp://gpucs.test",
     ];
 
     // Uri reads a slash and a backslash, either way round, after http: as the two slashes; Links refuses any web
@@ -91,8 +91,8 @@ public class LinkOpeningTests
     [Test]
     public async Task AWebAddressWithABackslashIsRefused()
     {
-        await Assert.That(Links.CanOpen("http:/\\example.com")).IsFalse();
-        await Assert.That(Links.CanOpen("http:\\/example.com")).IsFalse();
+        await Assert.That(Links.CanOpen("http:/\\gpucs.test")).IsFalse();
+        await Assert.That(Links.CanOpen("http:\\/gpucs.test")).IsFalse();
     }
 
     [Test]
@@ -165,7 +165,7 @@ public class LinkOpeningTests
         host.Settle();
         host.Click("Open", Role.Button);
         host.Settle();
-        // The HTML reader trims an href, so "https://example.com\n" comes out a web address, and is opened.
+        // The HTML reader trims an href, so "https://gpucs.test\n" comes out a web address, and is opened.
         await Assert.That(host.OpenedUrls.Count).IsEqualTo(Opened.Length + 1);
         await Assert.That(app.Opened).IsEqualTo(host.OpenedUrls.Count);
         foreach (string url in host.OpenedUrls)

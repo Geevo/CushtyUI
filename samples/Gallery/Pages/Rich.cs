@@ -13,7 +13,7 @@ public sealed partial class RichPage : GalleryView
         "<h2>Release notes, version 2.4</h2>"
         + "<p>This is a rich editor. Select some text and make it <b>bold</b>, <i>italic</i>, <u>underlined</u>, "
         + "<s>struck out</s> or <code>code</code>, from the toolbar or the keys. Press Ctrl+K to "
-        + "<a href=\"https://example.com/gpu-cs\">add a link</a>, and Ctrl+click one to follow it.</p>"
+        + "<a href=\"https://httpbin.org/html\">add a link</a>, and Ctrl+click one to follow it.</p>"
         + "<ul><li>Lists nest with Tab<ul><li>and come back out with Shift+Tab</li></ul></li>"
         + "<li>Enter on an empty item leaves the list</li></ul>"
         + "<ol><li>Numbers count for themselves</li><li>and count again when an item moves</li></ol>"
@@ -30,7 +30,7 @@ public sealed partial class RichPage : GalleryView
             + "<h3 id=\"why\">Why springs?</h3>"
             + "<p>A spring has no <em>duration</em>: it moves until it rests, and a new target "
             + "<strong>carries on</strong> from where it is. "
-            + "See <a href=\"https://example.com/springs\" target=\"_blank\">the motion page</a>.</p>"
+            + "See <a href=\"https://httpbin.org/html\" target=\"_blank\">a page made for testing</a>.</p>"
             + "<script>track()</script><!-- footer --></div>"),
         new("A word processor",
             "<html xmlns:o=\"urn:schemas-microsoft-com:office:office\">"

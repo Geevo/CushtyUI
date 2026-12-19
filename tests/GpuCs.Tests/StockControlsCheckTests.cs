@@ -128,7 +128,7 @@ public class StockControlsCheckTests
                             using (ui.Column().Id(1))
                             {
                                 ui.Text("Hollis Quayle").Id(1);
-                                ui.Text("hollis@example.com").Id(2).TextColor(ui.Theme.MutedText).FontSize(12);
+                                ui.Text("hollis@gpucs.test").Id(2).TextColor(ui.Theme.MutedText).FontSize(12);
                             }
 
                             ui.Badge("Shipped", NoticeKind.Success).Id(2);

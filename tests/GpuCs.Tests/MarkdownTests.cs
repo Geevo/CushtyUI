@@ -430,7 +430,7 @@ public class MarkdownTests
         public readonly List<string?> Opened = [];
 
         public readonly MarkdownDocument Document = MarkdownDocument.Parse(
-            "A small tool, with a [link](docs/usage.md) in it.\n\n| Site |\n|---|\n| [home](https://example.com) |");
+            "A small tool, with a [link](docs/usage.md) in it.\n\n| Site |\n|---|\n| [home](https://gpucs.test) |");
 
         protected override void Render()
         {
@@ -469,7 +469,7 @@ public class MarkdownTests
         await Assert.That(host.Focused?.Name).IsEqualTo("home");
         host.Key(Keys.Enter);
         host.Settle();
-        await Assert.That(string.Join(" ", app.Opened)).IsEqualTo("docs/usage.md https://example.com");
+        await Assert.That(string.Join(" ", app.Opened)).IsEqualTo("docs/usage.md https://gpucs.test");
     }
 
     internal sealed class StructureApp(string markdown, RichTextStyle style = default) : App<PickMsg>

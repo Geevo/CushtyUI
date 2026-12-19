@@ -202,20 +202,20 @@ public class GalleryTests
         await Assert.That(app.Mail.LinkOpen).IsTrue();
         await Assert.That(FocusedName(host)).IsEqualTo("Address");
         host.Key('a', KeyModifiers.Ctrl);
-        host.Type("https://example.org/notes");
+        host.Type("https://gpucs.test/notes");
         host.Key(Keys.Enter);
         host.Settle();
         await Assert.That(app.Mail.LinkOpen).IsFalse();
         await Assert.That(FocusedName(host)).IsEqualTo("Message");
         await Assert.That(app.Mail.Body.ToHtml())
-            .IsEqualTo("<p>see <a href=\"https://example.org/notes\">the notes</a></p>");
+            .IsEqualTo("<p>see <a href=\"https://gpucs.test/notes\">the notes</a></p>");
 
         // Ctrl+K on the link edits it: the dialog shows its address and can remove it.
         host.Key(Keys.Left);
         host.Key('k', KeyModifiers.Ctrl);
         host.Settle();
         await Assert.That(app.Mail.LinkOpen).IsTrue();
-        await Assert.That(host.Find("Address", Role.TextField).Value).IsEqualTo("https://example.org/notes");
+        await Assert.That(host.Find("Address", Role.TextField).Value).IsEqualTo("https://gpucs.test/notes");
         host.Click("Remove link", Role.Button);
         host.Settle();
         await Assert.That(app.Mail.Body.ToHtml()).IsEqualTo("<p>see the notes</p>");
@@ -341,7 +341,7 @@ public class GalleryTests
         host.Key(Keys.Enter);
         host.Settle();
         await Assert.That(string.Join("|", app.Mail.To.Chips)).IsEqualTo("Pat Partner");
-        await Assert.That(host.Find("Pat Partner is outside example.org. Check before sending.", Role.Status))
+        await Assert.That(host.Find("Pat Partner is outside gpucs.test. Check before sending.", Role.Status))
             .IsNotNull();
         host.Focus("Message", Role.TextField);
         Compose(host);

@@ -844,12 +844,12 @@ public class FieldsTests
                 using (ui.Field("Email address", error, "They get a link to join.").Id("email").Width(260))
                 {
                     childrenBeforeInput = ui.Parent.ChildCount;
-                    ui.TextField(email, "name@example.com").Id(1);
+                    ui.TextField(email, "name@gpucs.test").Id(1);
                 }
 
                 ui.Box().Id(3).Height(8);
             }
-        }, _ => error = "Enter an email address like name@example.com.")
+        }, _ => error = "Enter an email address like name@gpucs.test.")
         { Theme = Theme.Light };
         using var host = new HeadlessHost(app,
             new HeadlessOptions { Width = 360, Height = 300, Fonts = fonts, Render = false });
@@ -868,8 +868,8 @@ public class FieldsTests
         field = host.Find("Email address", Role.TextField);
         await Assert.That(field.Is(SemanticState.Invalid)).IsTrue();
         await Assert.That(field.ToString()).Contains(" invalid");
-        await Assert.That(field.Description).IsEqualTo("Enter an email address like name@example.com.");
-        SemanticNode message = host.Find("Enter an email address like name@example.com.", Role.Text);
+        await Assert.That(field.Description).IsEqualTo("Enter an email address like name@gpucs.test.");
+        SemanticNode message = host.Find("Enter an email address like name@gpucs.test.", Role.Text);
         await Assert.That(message.Is(SemanticState.Visible)).IsTrue();
         await Assert.That(message.Bounds.Y).IsGreaterThanOrEqualTo(field.Bounds.Bottom);
         await Assert.That(message.Bounds.Bottom).IsLessThanOrEqualTo(300);
@@ -889,7 +889,7 @@ public class FieldsTests
             {
                 using (ui.Column(id: "email").Width(260).FieldMeta("Email address", "Enter an email address."))
                 {
-                    ui.TextField(email, "name@example.com").Id(1);
+                    ui.TextField(email, "name@gpucs.test").Id(1);
                 }
             }
         }, _ => { })

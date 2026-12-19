@@ -57,7 +57,7 @@ public class HeadlessScriptTests
         {
             using (ui.Column().Id(1).Pad(20).Gap(8))
             {
-                ui.TextField(email, "name@example.com").Id(1).Width(240).Label("Email address");
+                ui.TextField(email, "name@gpucs.test").Id(1).Width(240).Label("Email address");
                 ui.Button("Send invite", Msg.None).Id(2);
             }
         })
@@ -66,7 +66,7 @@ public class HeadlessScriptTests
             new HeadlessOptions { Width = 400, Height = 200, Fonts = fonts, Render = false });
         host.Settle();
         var output = new StringWriter();
-        int code = HeadlessScript.Execute(host, new StringReader("type \"pat@example.com\"\n"), output,
+        int code = HeadlessScript.Execute(host, new StringReader("type \"pat@gpucs.test\"\n"), output,
             interactive: false);
         string text = output.ToString();
         Console.WriteLine(text);
@@ -76,9 +76,9 @@ public class HeadlessScriptTests
 
         output = new StringWriter();
         code = HeadlessScript.Execute(host,
-            new StringReader("click \"Email address\"\ntype \"pat@example.com\"\n"), output, interactive: false);
+            new StringReader("click \"Email address\"\ntype \"pat@gpucs.test\"\n"), output, interactive: false);
         await Assert.That(code).IsEqualTo(0);
-        await Assert.That(email.Value).IsEqualTo("pat@example.com");
+        await Assert.That(email.Value).IsEqualTo("pat@gpucs.test");
     }
 
     // A loop's rows that fail alike but say different things, faint text "Row 0" to "Row 3", fold into one line, not

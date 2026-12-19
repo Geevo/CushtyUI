@@ -315,16 +315,16 @@ public class ComboTests
         host.Key(Keys.Enter);
         host.Settle();
         await Assert.That(app.Events[^1]).IsEqualTo((ComboApp.ToChanged, ComboEvent.ChipAdded));
-        host.Type("pat@example.org");
+        host.Type("pat@gpucs.test");
         host.Key(Keys.Enter);
         host.Type("ann archer");
         host.Settle();
         host.Type(",");
         host.Settle();
-        await Assert.That(string.Join("|", app.To.Chips)).IsEqualTo("Bea Brooks|pat@example.org|Ann Archer");
+        await Assert.That(string.Join("|", app.To.Chips)).IsEqualTo("Bea Brooks|pat@gpucs.test|Ann Archer");
         await Assert.That(app.To.Editor.Text.ToString()).IsEqualTo("");
         // Read as a list of items, each with its remove button, before the text, which keeps the focus.
-        await Assert.That(host.Find("pat@example.org", Role.ListItem).Is(SemanticState.Visible)).IsTrue();
+        await Assert.That(host.Find("pat@gpucs.test", Role.ListItem).Is(SemanticState.Visible)).IsTrue();
         await Assert.That(CountRole(host, Role.ListItem)).IsEqualTo(3);
         await Assert.That(host.Focused!.Role).IsEqualTo(Role.TextField);
         // The text comes after the last chip: beside it, or on the next line when there's no room (as here).
@@ -343,7 +343,7 @@ public class ComboTests
         host.Key(Keys.Delete);
         host.Settle();
         await Assert.That(app.Events[^1]).IsEqualTo((ComboApp.ToChanged, ComboEvent.ChipRemoved));
-        await Assert.That(app.To.Removed).IsEqualTo("pat@example.org");
+        await Assert.That(app.To.Removed).IsEqualTo("pat@gpucs.test");
         await Assert.That(string.Join("|", app.To.Chips)).IsEqualTo("Bea Brooks|Ann Archer");
         host.Key(Keys.Backspace);
         host.Key(Keys.Right);
@@ -385,7 +385,7 @@ public class ComboTests
         using FontLibrary fonts = Headless.BundledFonts();
         var app = new ComboApp { Theme = dark ? Theme.Dark : Theme.Light };
         app.To.Chips.Add("Bea Brooks");
-        app.To.Chips.Add("pat@example.org");
+        app.To.Chips.Add("pat@gpucs.test");
         using HeadlessHost host = Open(app, fonts, scale);
         host.Settle();
         host.Focus("Country", Role.TextField);
@@ -493,7 +493,7 @@ public class ComboTests
             host.Settle();
             host.Click(first.Bounds.X + first.Bounds.Width / 2, first.Bounds.Y + first.Bounds.Height / 2);
             host.Settle();
-            host.Type("pat@example.org,"); // typed, not a suggestion: the same text makes no new string
+            host.Type("pat@gpucs.test,"); // typed, not a suggestion: the same text makes no new string
             host.Settle();
             for (int i = 0; i < 6; i++)
             {
@@ -546,12 +546,12 @@ public class ComboTests
         await Assert.That(one.Height).IsEqualTo(30);
         // Six chips don't fit 420: the field grows a line, and what follows moves down with it.
         app.To.Chips.AddRange(
-            ["Ann Archer", "Bob Baker", "Bea Brooks", "Cal Cole", "Dee Drake", "someone@example.org"]);
+            ["Ann Archer", "Bob Baker", "Bea Brooks", "Cal Cole", "Dee Drake", "someone@gpucs.test"]);
         app.Rerender();
         host.Settle();
         RectF box = host.Find("To", Role.ComboBox).Bounds;
         RectF first = host.Find("Ann Archer", Role.ListItem).Bounds;
-        RectF last = host.Find("someone@example.org", Role.ListItem).Bounds;
+        RectF last = host.Find("someone@gpucs.test", Role.ListItem).Bounds;
         RectF text = host.Find("To", Role.TextField).Bounds;
         await Assert.That(box.Height).IsGreaterThan(50);
         await Assert.That(last.Y).IsGreaterThan(first.Bottom);
