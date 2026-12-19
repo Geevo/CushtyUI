@@ -54,7 +54,12 @@ internal sealed unsafe class Gpu
         }
 
         ObjC.Load();
-        nint device = ObjC.CreateSystemDefaultDevice();
+        nint device = LowPower();
+        if (device == 0)
+        {
+            device = ObjC.CreateSystemDefaultDevice();
+        }
+
         if (device == 0)
         {
             // A Mac with no display attached has no default; any device it has draws.
@@ -86,6 +91,30 @@ internal sealed unsafe class Gpu
         }
 
         return gpu;
+    }
+
+    // A Mac with two GPUs (an Intel one and an AMD one) draws on the Intel, built in: the system's default is the
+    // other, and asking for it turns that on and keeps it on while the app runs. Apple's own chips are one device,
+    // not low-power, and take the default.
+    private static nint LowPower()
+    {
+        nint all = ObjC.CopyAllDevices();
+        nint found = 0;
+        nint count = all == 0 ? 0 : ObjC.Send(all, Sel.Count);
+        for (nint i = 0; i < count && count > 1; i++)
+        {
+            nint device = ObjC.Send(all, Sel.ObjectAtIndex, i);
+            bool lowPower = (byte)ObjC.Send(device, Sel.IsLowPower) != 0;
+            bool removable = (byte)ObjC.Send(device, Sel.IsRemovable) != 0;
+            if (lowPower && !removable)
+            {
+                found = ObjC.Retain(device);
+                break;
+            }
+        }
+
+        ObjC.Release(ref all);
+        return found;
     }
 
     private nint MakeSampler(nint filter)
