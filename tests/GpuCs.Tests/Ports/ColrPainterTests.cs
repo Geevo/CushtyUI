@@ -225,6 +225,7 @@ public sealed class ColrPainterTests
     /// at 24 px: only the part of a clip glyph on the surface is rasterised, so it paints in little memory.
     /// </summary>
     [Test]
+    [NotInParallel]
     public async Task AClipGlyphFarLargerThanTheSurfacePaintsInLittleMemory()
     {
         byte[] font = Convert.FromHexString(

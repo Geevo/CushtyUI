@@ -66,6 +66,7 @@ public partial class ShapingTests
     /// than a few for each byte of the table. Each font shapes as HarfBuzz shapes it, in little memory.
     /// </summary>
     [Test]
+    [NotInParallel]
     [Arguments(32, 0xFFFF, 0, 8L << 20)]
     [Arguments(1000, 1000, 1000, 24L << 20)]
     public async Task LookupsClaimingMoreSubtablesThanTheTableHoldsShapeAsHarfBuzzDoes(
