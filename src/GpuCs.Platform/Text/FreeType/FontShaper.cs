@@ -268,6 +268,9 @@ public sealed unsafe class FontShaper : ITextShaper, IDisposable
 
     private readonly TextRun[] _oneRun = new TextRun[1];
 
+    // The OpenType language the run being shaped is in: its own, or the app's.
+    private uint _language;
+
     public int Shape(ReadOnlySpan<char> text, FontId font, float size, ref ShapedGlyph[] glyphs)
     {
         _oneRun[0] = new TextRun(text.Length, font, size);
@@ -374,6 +377,7 @@ public sealed unsafe class FontShaper : ITextShaper, IDisposable
 
             int primary = Index(runs[style].Font);
             float size = runs[style].Size;
+            _language = runs[style].Language != 0 ? runs[style].Language : TextLanguage.App;
             int styleEnd = style < runs.Length - 1 ? runs[style].End : int.MaxValue;
             int runStart = position;
             sbyte level = _levels[position];
@@ -518,6 +522,7 @@ public sealed unsafe class FontShaper : ITextShaper, IDisposable
         _buffer.Clear();
         _buffer.AddUtf16(text, start, end - start);
         _buffer.Direction = rightToLeft ? ShapingDirection.RightToLeft : ShapingDirection.LeftToRight;
+        _buffer.Language = _language;
         if (script != UnicodeCharacter.ScriptCommon)
         {
             _buffer.Script = script;

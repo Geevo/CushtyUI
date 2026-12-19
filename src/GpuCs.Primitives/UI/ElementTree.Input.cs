@@ -744,7 +744,7 @@ public sealed partial class ElementTree<TMsg>
             if (phase == 0 && input.Key is { } state && !movesFocus)
             {
                 cursor = (node << 1) | 1;
-                state.Key = keyCode;
+                state.Key = TurnedRound(node, keyCode);
                 state.Modifiers = modifiers;
                 state.Repeat = repeat;
                 state.Handled = true;
@@ -761,7 +761,7 @@ public sealed partial class ElementTree<TMsg>
 
             if (input.Step is { } step && (modifiers & ~KeyModifiers.Shift) == 0)
             {
-                int steps = StepOf(keyCode, input.StepAxis, out bool toStart, out bool toEnd);
+                int steps = StepOf(TurnedRound(node, keyCode), input.StepAxis, out bool toStart, out bool toEnd);
                 if (steps == 0 && !toStart && !toEnd)
                 {
                     continue;
@@ -834,6 +834,23 @@ public sealed partial class ElementTree<TMsg>
         }
 
         return false;
+    }
+
+    // Left and Right as they mean along a line: where the element is laid out right to left, the left arrow goes
+    // forward, to the next tab or the slider's greater value, as the right arrow does left to right.
+    private int TurnedRound(int node, int keyCode)
+    {
+        if (!_nodes[node].RightToLeft)
+        {
+            return keyCode;
+        }
+
+        return keyCode switch
+        {
+            Keys.Left => Keys.Right,
+            Keys.Right => Keys.Left,
+            _ => keyCode,
+        };
     }
 
     // Arrows one step, Page keys ten, Home and End to the ends. Axis 0: Right and Up forward; 1: Left and Right only;

@@ -103,7 +103,7 @@ public sealed partial class ElementTree<TMsg> : IFocusable
             group = from >= 0 && plain ? _groups.Of(from) : -1;
             if (group < 0
                 || _nodes[group].Roving is Roving.List or Roving.Grid
-                || _groups.StepFor(group, key) is not { } found)
+                || _groups.StepFor(group, TurnedRound(group, key)) is not { } found)
             {
                 return false;
             }

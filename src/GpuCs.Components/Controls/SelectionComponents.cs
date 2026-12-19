@@ -135,7 +135,7 @@ public static partial class UiComponents
         Theme theme = ui.Theme;
         ColorF foreground = selected ? theme.Text : theme.MutedText;
         Element<TMsg> tab = ui.Row(callerFile: callerFile, callerLine: callerLine, callerMember: callerMember)
-            .PadLeft(12).PadRight(6).PadY(8).Gap(6).AlignItems(Align.Center)
+            .PadStart(12).PadEnd(6).PadY(8).Gap(6).AlignItems(Align.Center)
             .Radius(theme.Radius)
             .HoverFill(theme.Hover)
             .OnClick(select)
@@ -174,7 +174,7 @@ public static partial class UiComponents
                     .HoverFill(theme.Hover)
                     .OnClick(close)
                     .Role(Role.Button);
-                button.Label($"Close {label}");
+                button.Label(GpuCsWords.CloseTab(label));
                 if (!selected || unsaved)
                 {
                     button.ShowOnHover();

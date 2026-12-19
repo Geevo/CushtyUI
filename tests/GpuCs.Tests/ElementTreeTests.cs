@@ -96,7 +96,7 @@ public class ElementTreeTests
         await Assert.That(Rect(tree, 0)).IsEqualTo(new RectF(16, 2, 368, 20));
 
         ui.Reset(400, 300);
-        ui.Root.PadX(12).PadY(4).PadRight(20).ItemsStart();
+        ui.Root.PadX(12).PadY(4).PadEnd(20).ItemsStart();
         ui.Box().Height(20).Width(10);
         tree.Update(ui, 0);
 
@@ -130,7 +130,7 @@ public class ElementTreeTests
             ui.Box().Height(10);
         }
 
-        using (ui.Column().Pad(new Edges(Left: 12)))
+        using (ui.Column().Pad(new Edges(Start: 12)))
         {
             ui.Box().Height(10);
         }
@@ -152,7 +152,7 @@ public class ElementTreeTests
         using (ui.Column().Gap(8))
         {
             ui.Box().Height(10);
-            ui.Box().Height(10).Margin(new Edges(Left: 10, Top: 16));
+            ui.Box().Height(10).Margin(new Edges(Start: 10, Top: 16));
             ui.Box().Height(10);
         }
 

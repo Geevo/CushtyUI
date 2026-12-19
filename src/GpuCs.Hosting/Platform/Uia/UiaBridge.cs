@@ -364,6 +364,11 @@ internal partial class UiaElement : IRawElementProviderSimple, IRawElementProvid
         _ => false,
     };
 
+    // The Windows locale id of the language an element's words are in, its own or the app's; 0 for one Windows
+    // doesn't know (a pseudo language), which a screen reader reads in its own voice.
+    private static int CultureOf(SemanticNode node) =>
+        UiaNative.LocaleNameToLCID(node.Language ?? AppLanguage.Shown, 0);
+
     public ComVariant GetPropertyValue(int propertyId)
     {
         SemanticNode node = Node();
@@ -377,6 +382,7 @@ internal partial class UiaElement : IRawElementProviderSimple, IRawElementProvid
             30011 => ComVariant.Create(AutomationId(node)), // AutomationId
             30012 => ComVariant.Create("GpuCs"), // ClassName
             30013 => node.Description.Length > 0 ? ComVariant.Create(node.Description) : default, // HelpText
+            30015 => ComVariant.Create(CultureOf(node)), // Culture: the language its words are in, as an LCID
             30016 => ComVariant.Create(true), // IsControlElement
             30017 => ComVariant.Create(true), // IsContentElement
             30019 => ComVariant.Create(node.Role == Role.PasswordText), // IsPassword

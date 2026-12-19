@@ -296,6 +296,13 @@ export function setCursor(cursor) {
     }
 }
 export function setTitle(title) { document.title = title; }
+export function preferredLanguages() {
+    return navigator.languages?.length ? navigator.languages.join(",") : (navigator.language ?? "en");
+}
+export function setLanguage(tag, rightToLeft) {
+    document.documentElement.lang = tag;
+    document.documentElement.dir = rightToLeft ? "rtl" : "ltr";
+}
 export function setClipboardText(text) { navigator.clipboard?.writeText(text).catch(() => {}); }
 export function setTextInputActive(active) {
     if (!imeInput) {

@@ -24,7 +24,9 @@ public sealed class DateState : ControlState, IValueSource
     /// <param name="value">The starting date, or null for none: a field that may be left empty.</param>
     /// <param name="min">The earliest date that can be picked (default: none).</param>
     /// <param name="max">The latest (default: none).</param>
-    /// <param name="culture">Month and day names, and the first day of the week (default: the current culture).</param>
+    /// <param name="culture">
+    /// Month and day names, and the first day of the week (default: the app's language's, following it as it changes).
+    /// </param>
     public DateState(DateOnly? value, DateOnly? min = null, DateOnly? max = null, CultureInfo? culture = null)
     {
         if (max < min)
@@ -32,9 +34,8 @@ public sealed class DateState : ControlState, IValueSource
             throw new ArgumentException("max must not be before min.", nameof(max));
         }
 
-        Culture = culture ?? CultureInfo.CurrentCulture;
-        DateTimeFormatInfo format = Culture.DateTimeFormat;
-        _calendar = format.Calendar;
+        _culture = culture;
+        _calendar = Culture.DateTimeFormat.Calendar;
 
         // The culture's calendar may hold fewer days than a DateOnly (Um Al-Qura's run from 1900 to 2077): the range
         // is cut to them, as a day past them can't be named or shown in it.
@@ -45,16 +46,6 @@ public sealed class DateState : ControlState, IValueSource
         if (Max < Min)
         {
             throw new ArgumentException("min and max are outside the culture's calendar.", nameof(culture));
-        }
-
-        FirstDayOfWeek = format.FirstDayOfWeek;
-        DayNames = new string[7];
-        DayFullNames = new string[7];
-        for (int i = 0; i < 7; i++)
-        {
-            var day = (DayOfWeek)(((int)FirstDayOfWeek + i) % 7);
-            DayNames[i] = format.GetShortestDayName(day);
-            DayFullNames[i] = format.GetDayName(day);
         }
 
         _value = Clamp(value ?? DateOnly.FromDateTime(DateTime.Now));
@@ -123,10 +114,23 @@ public sealed class DateState : ControlState, IValueSource
     /// </summary>
     public string Format { get; set; } = "d MMM yyyy";
 
-    public CultureInfo Culture { get; }
+    /// <summary>The culture given, or the app's language's as it is now.</summary>
+    public CultureInfo Culture => _culture ?? AppLanguage.Culture;
+
+    private readonly CultureInfo? _culture;
+    private CultureInfo? _namedIn; // the culture DayNames were read from
 
     /// <summary>The calendar's first column.</summary>
-    public DayOfWeek FirstDayOfWeek { get; }
+    public DayOfWeek FirstDayOfWeek
+    {
+        get
+        {
+            ReadNames();
+            return field;
+        }
+
+        private set;
+    }
 
     /// <summary>The day the calendar marks as today (default: the clock's). Set it for a fixed picture.</summary>
     public DateOnly? Today { get; set; }
@@ -141,7 +145,53 @@ public sealed class DateState : ControlState, IValueSource
     internal DateOnly Shown;
     internal DateOnly Focus;
     private bool _openedByKey;
-    internal readonly string[] DayNames, DayFullNames;
+    internal string[] DayNames
+    {
+        get
+        {
+            ReadNames();
+            return field;
+        }
+
+        private set;
+    } = new string[7];
+
+    internal string[] DayFullNames
+    {
+        get
+        {
+            ReadNames();
+            return field;
+        }
+
+        private set;
+    } = new string[7];
+
+    // The day names and first day of the week, read again when the language (and with it the culture) changes.
+    private void ReadNames()
+    {
+        CultureInfo culture = Culture;
+        if (ReferenceEquals(culture, _namedIn))
+        {
+            return;
+        }
+
+        _namedIn = culture;
+        DateTimeFormatInfo format = culture.DateTimeFormat;
+        DayOfWeek first = format.FirstDayOfWeek;
+        FirstDayOfWeek = first;
+        string[] shortest = new string[7];
+        string[] full = new string[7];
+        for (int i = 0; i < 7; i++)
+        {
+            var day = (DayOfWeek)(((int)first + i) % 7);
+            shortest[i] = format.GetShortestDayName(day);
+            full[i] = format.GetDayName(day);
+        }
+
+        DayNames = shortest;
+        DayFullNames = full;
+    }
 
     /// <summary>First day of the month currently shown in the calendar popup.</summary>
     public DateOnly ShownMonth => Shown;

@@ -716,7 +716,8 @@ internal sealed class PageSelection(Nodes nodes, Marks marks)
         Edges padding = node.Layout.Padding;
         float top = padding.Top + layout.PlaceOffsetY(MathF.Max(0, node.Rect.Height - padding.Vertical));
         int line = layout.LineAt(y - top);
-        return StopAt(layout, line, x - padding.Left - layout.AlignOffset(line, ContentWidth(in node)));
+        float left = padding.LeftOnScreen(node.Mirrors);
+        return StopAt(layout, line, x - left - layout.AlignOffset(line, ContentWidth(in node)));
     }
 
     // The grapheme boundary on a line nearest x. A shaped cluster can be part of a grapheme (an emoji sequence the
@@ -846,6 +847,6 @@ internal sealed class PageSelection(Nodes nodes, Marks marks)
         ref Node node = ref nodes[text];
         TextLayout layout = node.TextLayout!;
         float aligned = layout.LineCount == 0 ? 0 : layout.AlignOffset(line, ContentWidth(in node));
-        return node.Rect.X + node.Layout.Padding.Left + aligned;
+        return node.Rect.X + node.Layout.Padding.LeftOnScreen(node.Mirrors) + aligned;
     }
 }

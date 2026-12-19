@@ -27,6 +27,7 @@ internal sealed class HeldDrag(OnScreen onScreen)
         drag.Phase = DragPhase.Down;
         drag.Bounds = bounds;
         drag.Size = new Vector2(bounds.Width, bounds.Height);
+        drag.RightToLeft = onScreen.RightToLeft(node);
         drag.StartWindowPoint = point;
         MoveTo(point);
         drag.StartPoint = drag.Point;

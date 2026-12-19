@@ -173,12 +173,12 @@ public static partial class UiComponents
     {
         (string label, string key) = part switch
         {
-            WindowPart.Minimize => ("Minimize", "gpu-cs.window.minimize"),
+            WindowPart.Minimize => (GpuCsWords.Minimize, "gpu-cs.window.minimize"),
             WindowPart.Maximize => ui.WindowMaximized
-                ? ("Restore", "gpu-cs.window.maximize")
-                : ("Maximize", "gpu-cs.window.maximize"),
-            WindowPart.Menu => ("Window menu", "gpu-cs.window.menu"),
-            _ => ("Close", "gpu-cs.window.close"),
+                ? (GpuCsWords.Restore, "gpu-cs.window.maximize")
+                : (GpuCsWords.Maximize, "gpu-cs.window.maximize"),
+            WindowPart.Menu => (GpuCsWords.WindowMenu, "gpu-cs.window.menu"),
+            _ => (GpuCsWords.Close, "gpu-cs.window.close"),
         };
         return ui.Box(id: key, role: Role.Button, label: label)
             .Size(width, size)

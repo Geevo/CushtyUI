@@ -41,15 +41,15 @@ public static partial class UiComponents
         Edges border = edge switch
         {
             TransitionEdge.Top => new Edges(0, 0, 0, 1),
-            TransitionEdge.Left => new Edges(0, 0, 1, 0),
-            TransitionEdge.Right => new Edges(1, 0, 0, 0),
+            TransitionEdge.Start => new Edges(0, 0, 1, 0),
+            TransitionEdge.End => new Edges(1, 0, 0, 0),
             _ => new Edges(0, 1, 0, 0),
         };
         bool across = edge is TransitionEdge.Top or TransitionEdge.Bottom;
         Element<TMsg> bar = ui.Box(callerFile: callerFile, callerLine: callerLine, callerMember: callerMember)
             .Direction(Axis.Row)
             .Gap(10)
-            .PadLeft(24).PadRight(16).PadY(12)
+            .PadStart(24).PadEnd(16).PadY(12)
             .AlignItems(Align.Center)
             .Fill(theme.RaisedSurface)
             .Border(border, theme.Border)

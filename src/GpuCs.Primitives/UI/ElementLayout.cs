@@ -1,4 +1,5 @@
 using System.Numerics;
+using GpuCs.Compositing;
 using GpuCs.Text;
 
 namespace GpuCs.UI;
@@ -38,6 +39,7 @@ internal sealed class ElementLayout
     private readonly PinnedCells _pinned;
     private readonly ScrollExtents _extents;
     private bool _again; // what was arranged changed what it measures
+    private bool _rightToLeft; // the window's language runs right to left
 
     public ElementLayout(
         Nodes nodes,
@@ -82,6 +84,17 @@ internal sealed class ElementLayout
     public void Run()
     {
         Measured = Arranged = 0;
+        if (_rightToLeft != AppLanguage.IsRightToLeft)
+        {
+            // The language turned the window round: everything is placed again, mirrored or not.
+            _rightToLeft = AppLanguage.IsRightToLeft;
+            Scrollbars.AtLeft = _rightToLeft;
+            for (int index = 0; index < _nodes.HighWater; index++)
+            {
+                _nodes[index].ArrangeDirty = true;
+            }
+        }
+
         for (int pass = 0; pass < MaxPasses; pass++)
         {
             _again = false;
@@ -250,6 +263,32 @@ internal sealed class ElementLayout
     private void Arrange(int index, RectF rect)
     {
         ref Node node = ref _nodes[index];
+        // Right to left, a child is placed as left to right then mirrored in its parent: one subtraction, and a
+        // mirrored parent's start padding, margins and Justify.Start come out on the right. A popup is placed against
+        // its anchor, a span shares its paragraph's box and a tab's line follows its tab, which are placed already.
+        int parent = node.Parent;
+        bool parentMirrors = parent >= 0 && _nodes[parent].Mirrors;
+        if (parentMirrors && !node.Overlay && !node.IsSpan && !node.TabIndicator)
+        {
+            RectF room = _nodes[parent].Rect;
+            rect = new RectF((2 * room.X) + room.Width - rect.X - rect.Width, rect.Y, rect.Width, rect.Height);
+        }
+
+        node.RightToLeft = node.Layout.Flow switch
+        {
+            Flow.LeftToRight => false,
+            Flow.RightToLeft => true,
+            _ => parent < 0 ? _rightToLeft : _nodes[parent].RightToLeft,
+        };
+
+        // A box that scrolls sideways keeps its content where it is: its extent is measured to the right.
+        bool mirrors = node.RightToLeft && (node.Layout.Scroll & ScrollMode.Horizontal) == 0;
+        if (mirrors != node.Mirrors)
+        {
+            node.Mirrors = mirrors;
+            node.ArrangeDirty = true;
+        }
+
         if (!node.ArrangeDirty && node.HasRect && node.Rect == rect)
         {
             return;
@@ -277,7 +316,7 @@ internal sealed class ElementLayout
     {
         ref Node node = ref _nodes[index];
         ref LayoutStyle layout = ref node.Layout;
-        var inner = new RectF(rect.X + layout.Padding.Left, rect.Y + layout.Padding.Top,
+        var inner = new RectF(rect.X + layout.Padding.Start, rect.Y + layout.Padding.Top,
             MathF.Max(0, rect.Width - layout.Padding.Horizontal), MathF.Max(0, rect.Height - layout.Padding.Vertical));
         if (node.Virtual)
         {
@@ -399,7 +438,7 @@ internal sealed class ElementLayout
             }
 
             Edges margin = childLayout.Margin;
-            pos += row ? margin.Left : margin.Top;
+            pos += row ? margin.Start : margin.Top;
             float size = _room.Basis(childIndex, row, byContent);
             bool capped = capping && child.GrowCapped;
             float grow = capped ? 0 : LayoutRules.GrowWeight(ref childLayout, row);
@@ -423,7 +462,7 @@ internal sealed class ElementLayout
             Arrange(childIndex, row
                 ? new RectF(pos, inner.Y + offset, size, across)
                 : new RectF(inner.X + offset, pos, across, size));
-            pos += size + (row ? margin.Right : margin.Bottom) + between;
+            pos += size + (row ? margin.End : margin.Bottom) + between;
         }
 
         int tab = node.Roving is Roving.Tabs or Roving.Segments ? PlaceTabIndicator(index, inner) : -1;
@@ -504,7 +543,7 @@ internal sealed class ElementLayout
             Align.End => line - size,
             _ => 0,
         };
-        return ((row ? margin.Top : margin.Left) + offset, size);
+        return ((row ? margin.Top : margin.Start) + offset, size);
     }
 
     // A tab list's underline goes under its selected tab (zero width with none), a segmented control's pill behind its

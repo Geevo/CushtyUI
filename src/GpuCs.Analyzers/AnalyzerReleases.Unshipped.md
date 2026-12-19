@@ -23,3 +23,6 @@ GPUCS017 | GpuCs | Error | A translated key the source language doesn't have
 GPUCS018 | GpuCs | Error | A line of a Strings file that can't be used
 GPUCS019 | GpuCs | Warning | A translation that lacks some of the source language's keys
 GPUCS020 | GpuCs | Warning | A plural key that lacks a form its language uses
+GPUCS021 | GpuCs | Warning | A hole's format that doesn't suit its type
+GPUCS022 | GpuCs | Info | Words a person reads that aren't translated
+GPUCS023 | GpuCs | Info | A sentence made of two keys

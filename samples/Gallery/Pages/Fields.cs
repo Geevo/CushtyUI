@@ -89,11 +89,10 @@ public sealed partial class FieldsPage : GalleryView
     // An optional date starts with none: a departure not yet known.
     private static DateState MakeDate(bool optional = false)
     {
+        // No culture: the calendar's names and its first day follow the app's language.
         var today = new DateOnly(2026, 11, 15);
-        var culture = (CultureInfo)CultureInfo.InvariantCulture.Clone();
-        culture.DateTimeFormat.FirstDayOfWeek = DayOfWeek.Monday;
         DateOnly? first = optional ? null : today.AddDays(12);
-        return new DateState(first, today, today.AddYears(1), culture) { Today = today };
+        return new DateState(first, today, today.AddYears(1)) { Today = today };
     }
 
     private static ChipState MakeLabels()
@@ -208,12 +207,11 @@ public sealed partial class FieldsPage : GalleryView
 
         using (Grid().Gap(16).Columns(2))
         {
-            using (Card(1, "Date", "Enter or Alt+Down opens the calendar; arrows move by day and week."))
+            using (Card(1, Strings.DateTitle, Strings.DateIntro))
             {
-                DateField(_date, label: "Arrival").Width(200);
+                DateField(_date, label: Strings.Arrival).Width(200);
                 int nights = _date.Value.DayNumber - (_date.Today ?? _date.Value).DayNumber;
-                Text(_date.Culture, $"{_date.Value:dddd d MMMM}, in {nights} days.")
-                    .Small().Muted();
+                Text(Strings.ArrivingIn(_date.Value, nights)).Small().Muted();
                 DateField(_leaving, label: "Departure, if known").Width(200);
             }
 

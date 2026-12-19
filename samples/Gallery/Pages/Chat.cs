@@ -1027,7 +1027,7 @@ public sealed partial class ChatPage : GalleryView
                 if (_replyTo >= 0 && Find(channel, _replyTo) is { } quoted)
                 {
                     using (Row()
-                        .FillWidth().PadLeft(12).PadRight(6).PadTop(8).Gap(8).ItemsCenter()
+                        .FillWidth().PadStart(12).PadEnd(6).PadTop(8).Gap(8).ItemsCenter()
                         .Transition(Transition.Fade()))
                     {
                         Icon(Look.Undo).Decorative().Size(14).TextColor(Colors.AccentText);

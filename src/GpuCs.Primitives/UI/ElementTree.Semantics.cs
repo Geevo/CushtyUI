@@ -497,6 +497,7 @@ public sealed partial class ElementTree<TMsg>
             value.Anchor)
         {
             Description = description,
+            Language = LanguageOf(index),
             LabelledBy = labelledBy >= 0 ? labelledBy + 1 : 0,
             DescribedBy = describedBy >= 0 ? describedBy + 1 : 0,
             Shortcut = node.HasClick ? node.Shortcut : default,
@@ -507,6 +508,20 @@ public sealed partial class ElementTree<TMsg>
             MultiLine = value.Runs != null,
             TextRuns = value.Runs,
         };
+    }
+
+    // The language its words are in, set on it or on what it's in; null for the window's.
+    private string? LanguageOf(int index)
+    {
+        for (int at = index; at >= 0; at = _nodes[at].Parent)
+        {
+            if (_a11y[at].Language is { } language)
+            {
+                return language;
+            }
+        }
+
+        return null;
     }
 
     // What it is now: focused, checked, open, busy and the rest. What its value adds is ValueOf's.

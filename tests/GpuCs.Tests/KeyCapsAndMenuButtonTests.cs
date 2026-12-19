@@ -23,7 +23,7 @@ public class KeyCapsAndMenuButtonTests
             Root.Pad(20).Gap(12);
             Button("Save", Msg.Remove).Tooltip("Save the file").Shortcut(Keys.S, KeyModifiers.Ctrl);
             Spacer();
-            using (MenuButton("High", false, Msg.None, color: Colors.MutedText, chevron: 16).PadLeft(11).PadRight(7))
+            using (MenuButton("High", false, Msg.None, color: Colors.MutedText, chevron: 16).PadStart(11).PadEnd(7))
             {
             }
 

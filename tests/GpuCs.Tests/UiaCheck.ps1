@@ -15,6 +15,8 @@ for ($i = 0; $i -lt 40 -and -not $win; $i++) { $win = $AE::RootElement.FindFirst
 if (-not $win) { "FAIL: no window named '$Title' of process $ProcessId over UI Automation"; exit 1 }
 Check ($win.Current.FrameworkId -eq 'GpuCs') "framework id is GpuCs"
 Check ($win.Current.ControlType -eq $CT::Window) "the root is a window"
+$culture = $win.GetCurrentPropertyValue($AE::CultureProperty)
+Check ($null -ne $culture -and $culture.Name.Length -gt 0) "the window says the language it shows ($culture)"
 [Win]::SetForegroundWindow([IntPtr]$win.Current.NativeWindowHandle) | Out-Null; Start-Sleep -Milliseconds 800
 $tabs = $win.FindAll($TS::Descendants, (Prop $AE::ControlTypeProperty $CT::TabItem)); $names = @(); foreach ($t in $tabs) { $names += $t.Current.Name }
 Check ($names.Count -ge 20) "the sidebar has its pages as tabs ($($names.Count))"

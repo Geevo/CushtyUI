@@ -345,7 +345,7 @@ public static partial class UiComponents
             ui.Text(text, id: Ui<TMsg>.DialogTextKey).Wrap().TextColor(ui.Theme.MutedText);
             using (ui.Row(id: "gpu-cs.dialog.buttons").Gap(8).Justify(Justify.End))
             {
-                ui.Button("OK", ok, ButtonKind.Primary, id: 1).Default().MinWidth(80);
+                ui.Button(GpuCsWords.Ok, ok, ButtonKind.Primary, id: 1).Default().MinWidth(80);
             }
         }
 
@@ -376,7 +376,7 @@ public static partial class UiComponents
             ui.Text(text, id: Ui<TMsg>.DialogTextKey).Wrap().TextColor(ui.Theme.MutedText);
             using (ui.Row(id: "gpu-cs.dialog.buttons").Gap(8).Justify(Justify.End))
             {
-                ui.Button("Cancel", cancel, id: 1).Default(destructive).MinWidth(80);
+                ui.Button(GpuCsWords.Cancel, cancel, id: 1).Default(destructive).MinWidth(80);
                 ui.Button(confirmLabel, confirm, kind, id: 2).Default(!destructive).MinWidth(80);
             }
         }

@@ -74,6 +74,12 @@ export function createNetWasmBridge(canvas) {
         takeRasterBytes: () => lastRasterBytes,
         setCursor: (cursor) => { canvas.style.cursor = CURSOR_MAP[cursor] ?? "default"; },
         setTitle: (title) => { document.title = title; },
+        preferredLanguages: () =>
+            navigator.languages?.length ? navigator.languages.join(",") : (navigator.language ?? "en"),
+        setLanguage: (tag, rightToLeft) => {
+            document.documentElement.lang = tag;
+            document.documentElement.dir = rightToLeft ? "rtl" : "ltr";
+        },
         setClipboardText: (text) => { navigator.clipboard?.writeText(text).catch(() => {}); },
         setTextInputActive: (active) => {
             if (!imeInput) { return; }

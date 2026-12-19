@@ -88,7 +88,7 @@ public sealed partial class SpringsPage(GalleryApp app) : GalleryView
             // The spring.
             using (Column()
                 .Width(narrow ? 270 : 320).FillHeight().Pad(22).Gap(16)
-                .BorderRight(1, Colors.Border))
+                .BorderEnd(1, Colors.Border))
             {
                 Text("The spring").Lead().Bold();
                 using (Segmented(label: "Spring").FillWidth())

@@ -200,6 +200,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
     {
         public long LabelledBy, DescribedBy;
         public string? Description;
+        public string? Language;
         public bool LabelIsFallback;
     }
     private LayoutGlyph[] _placed = new LayoutGlyph[256];
@@ -619,10 +620,11 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
                 bool push = transition.Kind == TransitionKind.Push;
                 float dx = push ? rect.Width : distance;
                 float dy = push ? rect.Height : distance;
+                float endward = AppLanguage.IsRightToLeft ? -dx : dx; // the end is the left right to left
                 return transition.From switch
                 {
-                    TransitionEdge.Right => new Vector4(sign * dx, 0, 1, 1),
-                    TransitionEdge.Left => new Vector4(-sign * dx, 0, 1, 1),
+                    TransitionEdge.End => new Vector4(sign * endward, 0, 1, 1),
+                    TransitionEdge.Start => new Vector4(-sign * endward, 0, 1, 1),
                     TransitionEdge.Bottom => new Vector4(0, sign * dy, 1, 1),
                     _ => new Vector4(0, -sign * dy, 1, 1),
                 };
@@ -1520,8 +1522,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
                 span.TextStart + span.TextLength - desc.TextStart,
                 span.Text.Font,
                 size,
-                span.Layout.Padding.Left,
-                span.Layout.Padding.Right,
+                span.Layout.Padding.Start,
+                span.Layout.Padding.End,
                 rise);
         }
 
@@ -1588,7 +1590,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
 
         ref LayoutStyle nodeLayout = ref node.Layout;
         var box = new Vector4(
-            node.Rect.X + nodeLayout.Padding.Left - node.SentRect.X - (node.Field?.ScrollX ?? 0),
+            node.Rect.X + nodeLayout.Padding.LeftOnScreen(node.Mirrors) - node.SentRect.X - (node.Field?.ScrollX ?? 0),
             node.Rect.Y + nodeLayout.Padding.Top - node.SentRect.Y,
             MathF.Max(0, node.Rect.Width - nodeLayout.Padding.Horizontal),
             MathF.Max(0, node.Rect.Height - nodeLayout.Padding.Vertical));
@@ -2750,7 +2752,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
             return false;
         }
 
-        if (StepOf(key, _inputs[_focus.Node].StepAxis, out bool toStart, out bool toEnd) == 0 && !toStart && !toEnd)
+        int turned = TurnedRound(_focus.Node, key);
+        if (StepOf(turned, _inputs[_focus.Node].StepAxis, out bool toStart, out bool toEnd) == 0 && !toStart && !toEnd)
         {
             return false;
         }

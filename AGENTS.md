@@ -110,6 +110,9 @@ gpu-cs's own native libraries: in a worktree, link the checkout's `native/out`.
   button keeps its width: `.SelfStretch()` or `.FillWidth()` widens it. A fixed
   value takes the short form (`.ItemsCenter()`, `.SelfStart()`, `.ScrollY()`, `.Muted()`), a value worked out
   from state the long one (`.AlignItems(align)`).
+- Sides are a start and an end, not left and right (`.PadStart(12)`, `.BorderEnd(1, ...)`, `Justify.End`): in a
+  language written right to left the window turns round and they with it. `.Mirror(false)` keeps an element left to
+  right, an arrow icon of the app's own is `.Directional()`, and `lang pseudo-rtl; shot rtl.png` shows the page.
 - A layout that changes with the window: `Below(1200)` or `ByWidth(1200, narrow, wide)`, so `sweep`
   knows the breakpoint. One that changes with the room its container is given (a panel beside a sidebar):
   `panel.Below(600)` on the container, open in its `using`, which `sweep` finds too.

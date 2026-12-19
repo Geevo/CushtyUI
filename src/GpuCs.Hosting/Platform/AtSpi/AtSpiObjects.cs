@@ -308,7 +308,7 @@ public sealed partial class AtSpiBridge
             Accessible => HandleAccessible(message, view, index, member),
             Application => member switch
             {
-                "GetLocale" => StringReply(message, Locale),
+                "GetLocale" => StringReply(message, LocaleOf(null)),
                 "GetApplicationBusAddress" => StringReply(message, ""), // no peer-to-peer connections
                 _ => null,
             },
@@ -418,23 +418,9 @@ public sealed partial class AtSpiBridge
         return has;
     }
 
-    private static readonly string Locale = ReadLocale();
-
-    // LC_ALL, else LANG, else "C", without its encoding (en_GB.UTF-8 is en_GB).
-    private static string ReadLocale()
-    {
-        string locale = "C";
-        if (Environment.GetEnvironmentVariable("LC_ALL") is { Length: > 0 } all)
-        {
-            locale = all;
-        }
-        else if (Environment.GetEnvironmentVariable("LANG") is { Length: > 0 } lang)
-        {
-            locale = lang;
-        }
-
-        return locale.Split('.')[0];
-    }
+    // The language an element's words are in, as a POSIX locale names it (ar_EG): its own, else the app's.
+    private static string LocaleOf(SemanticNode? node) =>
+        (node?.Language ?? AppLanguage.Shown).Replace('-', '_');
 
     private DBusMessage? StringReply(DBusMessage message, string text)
     {
@@ -1008,7 +994,7 @@ public sealed partial class AtSpiBridge
                 _writer.VariantString("");
                 return true;
             case (Accessible, "Locale"):
-                _writer.VariantString(Locale);
+                _writer.VariantString(LocaleOf(node));
                 return true;
             case (Accessible, "AccessibleId"):
                 _writer.VariantString(node?.Key is int key ? key.ToString(CultureInfo.InvariantCulture) : "");

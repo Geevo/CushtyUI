@@ -61,6 +61,9 @@ public sealed class VectorPath
     // The path in each stroke asked of it (WithStroke), kept with it and collected with it.
     private Dictionary<PathStroke, VectorPath>? _stroked;
 
+    // A directional path's mirror image, made the first time a window right to left draws it.
+    private VectorPath? _turned;
+
     private enum Shape : byte { Circle, Rect }
 
     internal VectorPath(
@@ -169,11 +172,50 @@ public sealed class VectorPath
             }
         }
 
-        var path = new VectorPath(_verbs, _points, ViewBox, Fill, stroke);
+        var path = new VectorPath(_verbs, _points, ViewBox, Fill, stroke) { TurnsRound = TurnsRound };
         lock (RegistryLock)
         {
             _stroked ??= [];
             return _stroked.TryAdd(stroke, path) ? path : _stroked[stroke];
+        }
+    }
+
+    /// <summary>
+    /// It points along a line, an arrow or a chevron for back and forward: in a window laid out right to left it's
+    /// drawn turned round (<see cref="Turned"/>), as the line it points along is. See <see cref="Directional"/>.
+    /// </summary>
+    public bool TurnsRound { get; private init; }
+
+    /// <summary>
+    /// The same path marked as pointing along a line, <c>Parse("M5 12h14M13 6l6 6-6 6").Directional()</c> for a
+    /// forward arrow: it points left where the window is laid out right to left, as in Arabic.
+    /// </summary>
+    public VectorPath Directional() =>
+        TurnsRound ? this : new VectorPath(_verbs, _points, ViewBox, Fill, Stroke, _layers) { TurnsRound = true };
+
+    /// <summary>Its mirror image across the middle of its view box, made once.</summary>
+    public VectorPath Turned
+    {
+        get
+        {
+            if (_turned != null)
+            {
+                return _turned;
+            }
+
+            var points = new Vector2[_points.Length];
+            float across = (2 * ViewBox.X) + ViewBox.Width;
+            for (int i = 0; i < points.Length; i++)
+            {
+                points[i] = new Vector2(across - _points[i].X, _points[i].Y);
+            }
+
+            var turned = new VectorPath(_verbs, points, ViewBox, Fill, Stroke, _layers) { _turned = this };
+            lock (RegistryLock)
+            {
+                _turned ??= turned;
+                return _turned;
+            }
         }
     }
 

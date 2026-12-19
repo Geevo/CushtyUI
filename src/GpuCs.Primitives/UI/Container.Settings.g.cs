@@ -43,6 +43,14 @@ public readonly partial struct Container<TMsg>
         return this;
     }
 
+    /// <inheritdoc cref="Element{TMsg}.Mirror(bool)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> Mirror(bool mirrors)
+    {
+        _element.Mirror(mirrors);
+        return this;
+    }
+
     /// <inheritdoc cref="Element{TMsg}.Width(Length)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> Width(Length width)
@@ -1198,6 +1206,22 @@ public readonly partial struct Container<TMsg>
         return this;
     }
 
+    /// <inheritdoc cref="Element{TMsg}.Untranslated()"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> Untranslated()
+    {
+        _element.Untranslated();
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.Language(string)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> Language(string language)
+    {
+        _element.Language(language);
+        return this;
+    }
+
     /// <inheritdoc cref="Element{TMsg}.Label(Phrase)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> Label(Phrase label)
@@ -1940,19 +1964,19 @@ public readonly partial struct Container<TMsg>
         return this;
     }
 
-    /// <inheritdoc cref="Element{TMsg}.PadLeft(float)"/>
+    /// <inheritdoc cref="Element{TMsg}.PadStart(float)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> PadLeft(float left)
+    public Container<TMsg> PadStart(float start)
     {
-        _element.PadLeft(left);
+        _element.PadStart(start);
         return this;
     }
 
-    /// <inheritdoc cref="Element{TMsg}.PadRight(float)"/>
+    /// <inheritdoc cref="Element{TMsg}.PadEnd(float)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> PadRight(float right)
+    public Container<TMsg> PadEnd(float end)
     {
-        _element.PadRight(right);
+        _element.PadEnd(end);
         return this;
     }
 
@@ -2060,19 +2084,19 @@ public readonly partial struct Container<TMsg>
         return this;
     }
 
-    /// <inheritdoc cref="Element{TMsg}.BorderLeft(float, ColorF)"/>
+    /// <inheritdoc cref="Element{TMsg}.BorderStart(float, ColorF)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> BorderLeft(float width, ColorF color)
+    public Container<TMsg> BorderStart(float width, ColorF color)
     {
-        _element.BorderLeft(width, color);
+        _element.BorderStart(width, color);
         return this;
     }
 
-    /// <inheritdoc cref="Element{TMsg}.BorderRight(float, ColorF)"/>
+    /// <inheritdoc cref="Element{TMsg}.BorderEnd(float, ColorF)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> BorderRight(float width, ColorF color)
+    public Container<TMsg> BorderEnd(float width, ColorF color)
     {
-        _element.BorderRight(width, color);
+        _element.BorderEnd(width, color);
         return this;
     }
 

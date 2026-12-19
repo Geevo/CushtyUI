@@ -17,7 +17,13 @@ ChangesNotSaved = You have changes that aren't saved.
 PasswordsDontMatchYet = The passwords don't match yet.
 Discard = Discard
 SaveChanges = Save changes
-SettingsSaved = Settings saved.
+# A select key: a line for each section, as French agrees its words with each one's gender and number
+SettingsSaved(Section section) = select section
+    Profile       Profile saved.
+    Security      Security settings saved.
+    Preferences   Preferences saved.
+    Notifications Notification settings saved.
+    other         Settings saved.
 SettingsSavedAndPassword = Settings saved, and your password changed.
 
 ProfileHint = How the studio sees you, in chat, on boards and on files.
@@ -66,3 +72,11 @@ Weekly = Weekly
 NewMessages(int count) =
     one   {count} new message
     other {count} new messages
+
+# The Fields page's date card: a date and a count, each as the language writes them
+DateTitle = Date
+DateIntro = Enter or Alt+Down opens the calendar; arrows move by day and week.
+Arrival = Arrival
+ArrivingIn(DateOnly date, int nights) =
+    one   {date:dddd d MMMM}, in {nights} day.
+    other {date:dddd d MMMM}, in {nights:N0} days.

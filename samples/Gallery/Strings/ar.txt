@@ -1,0 +1,89 @@
+# The Gallery's words in Arabic, to show a language written right to left. Not yet checked by an Arabic speaker.
+# The keys and their holes are en.txt's.
+
+# The Settings page
+Showcase = عرض
+SettingsTitle = الإعدادات
+SettingsIntro = إعدادات الحساب. غيّر أي شيء فيظهر شريط للحفظ أو التجاهل؛ أعده كما كان فيختفي الشريط. يجب أن تتطابق كلمتا المرور للحفظ، ويعيد اللون تلوين الصورة الرمزية وأنت تسحبه.
+Sections = الأقسام
+Profile = الملف الشخصي
+Security = الأمان
+Preferences = التفضيلات
+Notifications = الإشعارات
+NoName = بلا اسم
+
+UnsavedChanges = تغييرات غير محفوظة
+ChangesNotSaved = لديك تغييرات لم تُحفظ.
+PasswordsDontMatchYet = كلمتا المرور غير متطابقتين بعد.
+Discard = تجاهل
+SaveChanges = حفظ التغييرات
+SettingsSaved =
+    Profile       حُفظ الملف الشخصي.
+    Security      حُفظت إعدادات الأمان.
+    Preferences   حُفظت التفضيلات.
+    Notifications حُفظت إعدادات الإشعارات.
+    other         حُفظت الإعدادات.
+SettingsSavedAndPassword = حُفظت الإعدادات، وتغيّرت كلمة المرور.
+
+ProfileHint = كيف يراك الاستوديو، في الدردشة وعلى اللوحات وفي الملفات.
+Name = الاسم
+Email = البريد الإلكتروني
+EmailHint = يصل إلى هنا تسجيل الدخول والملخص الأسبوعي.
+Role = الدور
+Colour = اللون
+ColourHint = لون صورتك الرمزية، ولون مؤشرك في الملفات المشتركة.
+
+Password = كلمة المرور
+PasswordHint = اترك الحقلين فارغين للإبقاء على كلمة المرور الحالية.
+NewPassword = كلمة مرور جديدة
+PasswordPlaceholder = 12 حرفًا على الأقل
+Confirm = تأكيد
+ConfirmPlaceholder = اكتبها مرة أخرى
+ConfirmPassword = تأكيد كلمة المرور
+PasswordsDontMatch = كلمتا المرور غير متطابقتين.
+NoNewPassword = لا كلمة مرور جديدة.
+PasswordsMatch = كلمتا المرور متطابقتان.
+
+PreferencesHint = اكتب رقمًا، أو استخدم الأعلى والأسفل، أو اضغط مطولًا على زر الخطوة؛ يُقرأ عند Enter أو مغادرة الحقل.
+ItemsPerPage = العناصر في الصفحة
+TextSize = حجم النص
+HolidayFrom = إجازة من
+HolidayHint = يرى الآخرون أنك غائب من هذا اليوم. يفتح Enter أو Alt+الأسفل التقويم.
+Language = اللغة
+LanguageHint = كلمات هذه الصفحة ورسائل الدردشة الجديدة حتى الآن؛ بقية المعرض تبقى بالإنجليزية.
+
+NotificationsHint = ما يصلك أثناء عملك.
+Mentions = الإشارات
+MentionsHint = عندما يكتب أحدهم اسمك.
+DirectMessages = الرسائل المباشرة
+DirectMessagesHint = كل رسالة مرسلة إليك وحدك.
+Comments = التعليقات على عملك
+CommentsHint = الردود على اللوحات والملفات التي أنشأتها.
+ProductNews = أخبار المنتج
+ProductNewsHint = من حين لآخر، ما الجديد في أدوات الاستوديو.
+EmailDigest = ملخص البريد
+EmailDigestHint = ملخص لما فاتك.
+Never = أبدًا
+Daily = يوميًا
+Weekly = أسبوعيًا
+
+# Chat
+NewMessages =
+    zero  لا رسائل جديدة
+    one   رسالة جديدة واحدة
+    two   رسالتان جديدتان
+    few   {count} رسائل جديدة
+    many  {count} رسالة جديدة
+    other {count} رسالة جديدة
+
+# The Fields page's date card
+DateTitle = التاريخ
+DateIntro = يفتح Enter أو Alt+الأسفل التقويم؛ تنتقل الأسهم يومًا وأسبوعًا.
+Arrival = الوصول
+ArrivingIn =
+    zero  {date:dddd d MMMM}، اليوم.
+    one   {date:dddd d MMMM}، بعد يوم واحد.
+    two   {date:dddd d MMMM}، بعد يومين.
+    few   {date:dddd d MMMM}، بعد {nights} أيام.
+    many  {date:dddd d MMMM}، بعد {nights} يومًا.
+    other {date:dddd d MMMM}، بعد {nights:N0} يوم.

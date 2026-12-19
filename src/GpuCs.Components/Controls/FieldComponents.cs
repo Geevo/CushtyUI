@@ -11,7 +11,7 @@ public static partial class UiComponents
     private static readonly VectorPath StepDownIcon =
         VectorPath.Parse("M8 10l4 4 4-4").WithStroke(2, LineCap.Round, LineJoin.Round);
     private static readonly VectorPath ChevronLeftIcon =
-        VectorPath.Parse("M14 7l-5 5 5 5").WithStroke(2, LineCap.Round, LineJoin.Round);
+        VectorPath.Parse("M14 7l-5 5 5 5").WithStroke(2, LineCap.Round, LineJoin.Round).Directional();
     private static readonly VectorPath EyeIcon =
         VectorPath.Parse(
             "M2.5 12c2.4-4.6 5.6-7 9.5-7s7.1 2.4 9.5 7c-2.4 4.6-5.6 7-9.5 7s-7.1-2.4-9.5-7zM12 9a3 3 0 1 0 0 6" +
@@ -123,13 +123,13 @@ public static partial class UiComponents
     {
         ArgumentNullException.ThrowIfNull(editor);
         Element<TMsg> box = FieldBox(ui, callerFile, callerLine, callerMember)
-            .PadLeft(10)
+            .PadStart(10)
             .Gap(8)
             .AlignItems(Align.Center);
         using (ui.Open(box))
         {
             ui.Icon(Icons.Search, id: 1).Size(16, 16).TextColor(ui.Theme.MutedText).Role(Role.Decoration);
-            FieldText(ui, editor, placeholder).Id(2).PadLeft(0).MainPart().EscapeClears();
+            FieldText(ui, editor, placeholder).Id(2).PadStart(0).MainPart().EscapeClears();
         }
 
         return box;
@@ -187,7 +187,7 @@ public static partial class UiComponents
                 Element<TMsg> button = ui.Box(
                         id: 2,
                         role: Role.Button,
-                        label: revealed ? "Hide password" : "Show password")
+                        label: revealed ? GpuCsWords.HidePassword : GpuCsWords.ShowPassword)
                     .Width(32)
                     .Center()
                     .HoverFill(theme.Hover)
@@ -290,7 +290,7 @@ public static partial class UiComponents
     {
         Theme theme = ui.Theme;
         DateOnly shown = state.ShownMonth;
-        using (ui.Popup(id: 3, role: Role.Dialog, label: "Calendar")
+        using (ui.Popup(id: 3, role: Role.Dialog, label: GpuCsWords.Calendar)
             .Pad(8)
             .MatchAnchorWidth(false)
             .ControlPopup())
@@ -301,14 +301,14 @@ public static partial class UiComponents
                 bool hasPrev = shown > state.FirstOfMonth(state.Min);
                 DateOnly next = state.FirstOfMonth(state.AddMonths(shown, 1));
                 bool hasNext = next > shown && next <= state.Max;
-                MonthButton(ui, DateState.PreviousPart, ChevronLeftIcon, "Previous month", hasPrev).Id(1);
+                MonthButton(ui, DateState.PreviousPart, ChevronLeftIcon, GpuCsWords.PreviousMonth, hasPrev).Id(1);
                 Span<char> title = stackalloc char[64];
                 int length = shown.TryFormat(title, out int written, "MMMM yyyy", state.Culture) ? written : 0;
                 ui.Text(title[..length], id: 2).Grow().Bold().TextAlign(TextAlign.Center);
-                MonthButton(ui, DateState.NextPart, ChevronRightIcon, "Next month", hasNext).Id(3);
+                MonthButton(ui, DateState.NextPart, ChevronRightIcon, GpuCsWords.NextMonth, hasNext).Id(3);
             }
 
-            using (ui.Grid(id: 2, role: Role.Table, label: "Days")
+            using (ui.Grid(id: 2, role: Role.Table, label: GpuCsWords.Days)
                 .Columns(7)
                 .Gap(2)
                 .RovingFocus(Roving.Grid))
@@ -462,19 +462,20 @@ public static partial class UiComponents
         float padWidth = Ui<TMsg>.ColorPadWidth;
         float padHeight = Ui<TMsg>.ColorPadHeight;
         ColorF pure = ColorState.FromHsv(state.Hue, 1, 1);
-        using (ui.Popup(id: 4, role: Role.Dialog, label: "Colour")
+        using (ui.Popup(id: 4, role: Role.Dialog, label: GpuCsWords.Colour)
             .Pad(12)
             .MatchAnchorWidth(false)
             .ControlPopup())
         using (ui.Column(id: 1).Gap(12))
         {
-            Element<TMsg> pad = ui.Box(id: 1, role: Role.Slider, label: "Saturation and brightness")
+            Element<TMsg> pad = ui.Box(id: 1, role: Role.Slider, label: GpuCsWords.SaturationAndBrightness)
                 .Size(padWidth, padHeight)
                 .Radius(theme.Radius)
                 .Focusable()
                 .ClickPart(ColorState.SquarePart)
                 .OnDrag(state.Square, changed)
-                .Value(state.Square);
+                .Value(state.Square)
+                .Mirror(false); // its colours go left to right in every language, and its handle with them
             using (ui.Open(pad))
             {
                 using (ui.Column(id: 1).Absolute(0, 0).Size(padWidth, padHeight).Radius(theme.Radius).Fill(pure)
@@ -497,16 +498,16 @@ public static partial class UiComponents
                     .Shadow(0, 1, 3, ColorF.Black with { A = 0.45f });
             }
 
-            GradientSlider(ui, state.HueSliderState, changed, "Hue", 2, pure, alpha: default);
+            GradientSlider(ui, state.HueSliderState, changed, GpuCsWords.Hue, 2, pure, alpha: default);
             if (state.HasAlpha)
             {
-                GradientSlider(ui, state.AlphaSliderState, changed, "Opacity", 3, theme.Knob, alpha: color);
+                GradientSlider(ui, state.AlphaSliderState, changed, GpuCsWords.Opacity, 3, theme.Knob, alpha: color);
             }
 
             using (ui.Row(id: 4).Gap(8).AlignItems(Align.Center))
             {
                 Swatch(ui, color, 30).Id(1);
-                ui.TextField(state.Hex, id: 2, label: "Hex")
+                ui.TextField(state.Hex, id: 2, label: GpuCsWords.Hex)
                     .Grow()
                     .ClickPart(ColorState.HexPart);
             }
@@ -530,6 +531,7 @@ public static partial class UiComponents
             .Width(padWidth)
             .Height(knobSize + 4)
             .AlignItems(Align.Center)
+            .Mirror(false) // a spectrum, drawn left to right in every language
             .OnDrag(slider.Drag, changed)
             .OnStep(slider.Steps, changed)
             .Value(slider.Value, slider.Min, slider.Max, slider.KeyStep))

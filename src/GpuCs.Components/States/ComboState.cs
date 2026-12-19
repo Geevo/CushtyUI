@@ -405,25 +405,27 @@ public sealed class ChipState : ComboState
     /// <summary>Whether the same chip (ignoring case) may be added twice. Off: it's refused.</summary>
     public bool AllowDuplicates { get; set; }
 
-    // Each chip's remove button's name, "Remove <chip>", made once a label: a chip added and removed again (the
-    // same tag typed twice) would otherwise make it again when its button is new. Cleared when it outgrows the chips.
+    // Each chip's remove button's name, "Remove <chip>" in the language shown, kept while the chip and the language
+    // stay: a chip added or removed shifts the others, whose names would otherwise be made again.
     private readonly Dictionary<string, string> _removeNames = new(StringComparer.Ordinal);
-    /// <summary>Cached accessible name (<c>"Remove ..."</c>) for a chip's remove button.</summary>
-    public string RemoveButtonLabel(string label) => RemoveName(label);
+    private int _removeNamesLanguage = -1;
 
-    internal string RemoveName(string label)
+    /// <summary>The accessible name of a chip's remove button, <c>Remove ada@example.org</c>, kept.</summary>
+    public string RemoveButtonLabel(string label)
     {
-        if (_removeNames.TryGetValue(label, out string? name))
-        {
-            return name;
-        }
-
-        if (_removeNames.Count > (4 * Chips.Count) + 32)
+        if (_removeNamesLanguage != AppLanguage.Version || _removeNames.Count > (4 * Chips.Count) + 32)
         {
             _removeNames.Clear();
+            _removeNamesLanguage = AppLanguage.Version;
         }
 
-        return _removeNames[label] = "Remove " + label;
+        if (!_removeNames.TryGetValue(label, out string? name))
+        {
+            name = GpuCsWords.RemoveItem(label).ToString();
+            _removeNames[label] = name;
+        }
+
+        return name;
     }
 
     /// <summary>The chip last removed (for <see cref="ComboEvent.ChipRemoved"/>).</summary>

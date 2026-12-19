@@ -40,6 +40,17 @@ public class PointerDrag
     /// <summary>The element's size as presented.</summary>
     public Vector2 Size { get; internal set; }
 
+    /// <summary>
+    /// The element is laid out right to left, as in Arabic: its start, where a slider's least value is, on the right.
+    /// </summary>
+    public bool RightToLeft { get; internal set; }
+
+    /// <summary>
+    /// How far the pointer is from the element's start, along it: <see cref="Point"/>'s x, or its distance from the
+    /// right edge right to left. A slider's value goes by it.
+    /// </summary>
+    public float Along => RightToLeft ? Size.X - Point.X : Point.X;
+
     /// <summary>The element's rectangle in the window when it was pressed.</summary>
     public RectF Bounds { get; internal set; }
 

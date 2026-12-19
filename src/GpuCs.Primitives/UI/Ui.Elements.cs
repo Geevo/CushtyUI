@@ -251,6 +251,11 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     {
         Source(callerFile, callerLine, callerMember);
         ArgumentNullException.ThrowIfNull(path);
+        if (path.TurnsRound && AppLanguage.IsRightToLeft)
+        {
+            path = path.Turned; // an arrow points along the line, which runs right to left
+        }
+
         Element<TMsg> element = BoxCore();
         // A themed icon in this theme's colours.
         Pictures.Of(ref Items[element.Index].Picture, ref Items[element.Index].Parts).IconPath = path.ForTheme(Theme);

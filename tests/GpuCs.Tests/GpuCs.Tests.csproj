@@ -12,6 +12,8 @@
     <TestingPlatformDotnetTestSupport>true</TestingPlatformDotnetTestSupport>
     <!-- The native libraries the C# ports replaced, next to the tests or linked in, to compare the ports with. -->
     <GpuCsNativeOracle>true</GpuCsNativeOracle>
+    <!-- The pseudo languages in its Release build too, for the tests of lang pseudo and check untranslated. -->
+    <GpuCsPseudoLanguages>true</GpuCsPseudoLanguages>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\GpuCs.Components\GpuCs.Components.csproj" />

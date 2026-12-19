@@ -93,7 +93,7 @@ public sealed partial class MotionPage(GalleryApp app) : GalleryView
             }
 
             Button("Send them all", SendAllPillsCommand);
-            using (Row().PadLeft(12).Gap(32).ItemsCenter().WrapItems())
+            using (Row().PadStart(12).Gap(32).ItemsCenter().WrapItems())
             {
                 var spec = new SpringSpec(_springDuration.Value, _springBounce.Value);
                 using (Column().Gap(12))
@@ -470,7 +470,7 @@ public sealed partial class MotionPage(GalleryApp app) : GalleryView
 
     private Transition SlideTransition()
     {
-        TransitionEdge from = _forward ? TransitionEdge.Right : TransitionEdge.Left;
+        TransitionEdge from = _forward ? TransitionEdge.End : TransitionEdge.Start;
         return _transition switch
         {
             1 => Transition.Fade(),

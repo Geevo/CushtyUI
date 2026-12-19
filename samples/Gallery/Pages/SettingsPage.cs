@@ -3,7 +3,6 @@
 // passwords must match to save, and the profile colour recolours the avatar as you drag. Its words are keys of
 // Strings/en.txt, in French too (fr.txt): Preferences picks the language.
 
-using System.Globalization;
 using GpuCs;
 using GpuCs.Imaging;
 using GpuCs.Text;
@@ -11,7 +10,7 @@ using GpuCs.UI;
 
 public sealed partial class SettingsPage : GalleryView
 {
-    private enum Section
+    internal enum Section
     {
         Profile,
         Security,
@@ -71,7 +70,7 @@ public sealed partial class SettingsPage : GalleryView
     {
         float width = Below(GalleryApp.Wide) ? 196 : 228;
         using (Tabs(TabLook.Sidebar, label: Strings.Sections)
-            .Width(width).FillHeight().Pad(12).BorderRight(1, Colors.Border))
+            .Width(width).FillHeight().Pad(12).BorderEnd(1, Colors.Border))
         {
             Avatar();
             for (int i = 0; i < SectionCount; i++)
@@ -388,7 +387,9 @@ public sealed partial class SettingsPage : GalleryView
         _savedSettings = CurrentSettings();
         _newPassword.SetText("");
         _confirmPassword.SetText("");
-        string confirmation = passwordChanged ? Strings.SettingsSavedAndPassword : Strings.SettingsSaved;
+        string confirmation = passwordChanged
+            ? Strings.SettingsSavedAndPassword
+            : Strings.SettingsSaved(_section).ToString();
         _toasts.Show(confirmation, NoticeKind.Success, timeout: 3);
     }
 
@@ -434,9 +435,7 @@ public sealed partial class SettingsPage : GalleryView
     private static DateState MakeHolidayFrom()
     {
         DateOnly today = new(2026, 11, 14);
-        // Globalization is invariant (no culture data ships): weeks there start on Sunday, so set Monday by hand.
-        var culture = (CultureInfo)CultureInfo.InvariantCulture.Clone();
-        culture.DateTimeFormat.FirstDayOfWeek = DayOfWeek.Monday;
-        return new DateState(today.AddDays(24), today, today.AddYears(1), culture) { Today = today };
+        // In the page's language: its month names, and its weeks starting where the language starts them.
+        return new DateState(today.AddDays(24), today, today.AddYears(1)) { Today = today };
     }
 }

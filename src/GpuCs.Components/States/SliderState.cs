@@ -58,7 +58,7 @@ public sealed class SliderState
             }
 
             float travel = Size.X - KnobSize;
-            float fraction = travel > 0 ? Math.Clamp((Point.X - (KnobSize / 2)) / travel, 0, 1) : 0;
+            float fraction = travel > 0 ? Math.Clamp((Along - (KnobSize / 2)) / travel, 0, 1) : 0;
             return slider.Set(slider.Min + (fraction * (slider.Max - slider.Min)));
         }
     }

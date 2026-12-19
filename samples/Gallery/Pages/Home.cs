@@ -82,7 +82,7 @@ public sealed partial class HomePage(GalleryApp app) : GalleryView
         ColorF to = Look.Partner(_app.Accent).ReadableOn(white, 7f);
         ColorF shadow = Colors.Accent.WithAlpha(Colors.IsDark ? 0.30f : 0.28f);
         using (Column()
-            .Pad(52).PadRight(40).Gap(40).AlignItems(align)
+            .Pad(52).PadEnd(40).Gap(40).AlignItems(align)
             .Radius(28).Clip().Direction(direction).LinearGradient(from, to, 125).Shadow(0, 24, 60, shadow))
         {
             // Light in the gradient, for the glass to bend: a bright pool, a dark one, and two rings.

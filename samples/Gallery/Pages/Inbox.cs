@@ -318,7 +318,7 @@ public sealed partial class InboxPage : GalleryView
         ColorF hoverFill = open ? Colors.Selection : Colors.Hover;
         ColorF under = open ? Colors.Selection : default;
         using (Row(id: MailRowKey + row, label: MailFirst[first])
-            .Height(MailRowHeight - 2).FillWidth().PadLeft(10).PadRight(8).Gap(10).ItemsCenter()
+            .Height(MailRowHeight - 2).FillWidth().PadStart(10).PadEnd(8).Gap(10).ItemsCenter()
             .Fill(fill).HoverFill(hoverFill).Radius(Look.ControlRadius - 2)
             .OnClick(OpenMessageCommand(mail))
             .Role(Role.Option, open)

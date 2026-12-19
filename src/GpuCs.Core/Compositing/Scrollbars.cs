@@ -15,6 +15,12 @@ public static class Scrollbars
     /// <summary>Shortest thumb, so a 100,000-row list still has something to grab.</summary>
     public const float MinThumb = 24;
 
+    /// <summary>
+    /// The vertical bars are at the left: the app shows a language written right to left, whose lines start at the
+    /// right and whose bars are at their end.
+    /// </summary>
+    public static bool AtLeft { get; set; }
+
     private static bool Overflows(RectF rect, Vector2 extent, int axis) =>
         (axis == 0 ? extent.X - rect.Width : extent.Y - rect.Height) > 0.5f;
 
@@ -35,12 +41,14 @@ public static class Scrollbars
         if (axis == 1)
         {
             float length = MathF.Max(0, rect.Height - (2 * Inset) - corner);
-            track = new RectF(rect.Right - thickness - Inset, rect.Y + Inset, thickness, length);
+            float x = AtLeft ? rect.X + Inset : rect.Right - thickness - Inset;
+            track = new RectF(x, rect.Y + Inset, thickness, length);
         }
         else
         {
             float length = MathF.Max(0, rect.Width - (2 * Inset) - corner);
-            track = new RectF(rect.X + Inset, rect.Bottom - thickness - Inset, length, thickness);
+            float x = AtLeft ? rect.X + Inset + corner : rect.X + Inset;
+            track = new RectF(x, rect.Bottom - thickness - Inset, length, thickness);
         }
 
         return true;

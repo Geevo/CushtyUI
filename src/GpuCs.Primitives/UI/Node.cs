@@ -52,6 +52,8 @@ internal struct Node
     public Vector2 Measured;        // base size from content / fixed sizes
     public RectF Rect;              // arranged, absolute, logical px
     public bool HasRect;
+    public bool RightToLeft;        // its content runs right to left, as the window's language or its own Flow says
+    public bool Mirrors;            //   and is placed mirrored, its sides swapped (not in a sideways scroller)
     public RectF SentRect;
     public bool HasSentRect;
     public int SentOrder;
@@ -162,6 +164,7 @@ internal struct Node
     public bool IsDefault;          // the button Enter presses in its dialog
     public bool Invalid;            // a field whose value is wrong (Error, Field)
     public bool Busy;               // what it holds is still loading
+    public bool Untranslated;       // its words are the same in every language: check untranslated passes them
     public bool Scrim;              // a dialog's scrim: placed over the whole window
     public bool Modal;              // a dialog: centred in the window; holds the keyboard and the pointer
     public bool ControlPopup;       // a popup the control round it opens and closes

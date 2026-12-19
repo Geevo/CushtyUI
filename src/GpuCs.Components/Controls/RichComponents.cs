@@ -324,7 +324,7 @@ public static partial class UiComponents
                 RichTextState cell = cells[column];
                 Container<TMsg> para = ui.Paragraph(id: column, role: header ? Role.ColumnHeader : Role.TableCell)
                     .Wrap()
-                    .PadRight(12).PadY(8)
+                    .PadEnd(12).PadY(8)
                     .TextAlign(table.Alignments[column])
                     .Font(header ? style.Bold : style.Regular)
                     .FontSize(size)
@@ -588,7 +588,7 @@ public static partial class UiComponents
         float indent = block.IsList ? block.Level * Ui<TMsg>.RichIndent : 0;
         Element<TMsg> row = ui.Box(id: state.BlockId(blockIndex))
             .Direction(Axis.Row)
-            .PadLeft(indent).PadTop(top)
+            .PadStart(indent).PadTop(top)
             .AlignItems(Align.Start);
         if (block.IsList && !editable)
         {
@@ -601,7 +601,7 @@ public static partial class UiComponents
             {
                 ui.Text($"{state.ListNumber(blockIndex)}.", id: 1, role: Role.Decoration)
                     .Width(Ui<TMsg>.RichIndent)
-                    .PadRight(6)
+                    .PadEnd(6)
                     .TextAlign(TextAlign.End)
                     .Font(style.Regular)
                     .FontSize(size)
@@ -616,7 +616,7 @@ public static partial class UiComponents
                     .Height(MathF.Round(size * lineHeight))
                     .AlignItems(Align.Center)
                     .Justify(Justify.End)
-                    .PadRight(8))
+                    .PadEnd(8))
                 {
                     Element<TMsg> bullet = ui.Box(id: 1).Size(dot, dot);
                     switch (block.Level % 3)
@@ -823,7 +823,7 @@ public static partial class UiComponents
             .Height(MathF.Round(size * lineHeight))
             .AlignItems(Align.Center)
             .Justify(Justify.End)
-            .PadRight(8))
+            .PadEnd(8))
         {
             Element<TMsg> check = ui.Box(id: 1)
                 .Size(box, box)

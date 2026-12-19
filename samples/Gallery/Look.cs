@@ -191,7 +191,7 @@ public static class Look
     public static readonly VectorPath Spring =
         Stroke("M3 12c0-3 2.5-3 2.5 0s2.5 3 2.5 0 2.5-3 2.5 0 2.5 3 2.5 0 2.5-3 2.5 0 2.5 3 2.5 0 2-3 3-3");
     public static readonly VectorPath Search = Stroke("M11 4a7 7 0 1 1 0 14 7 7 0 0 1 0-14zM20 20l-4-4");
-    public static readonly VectorPath Arrow = Stroke("M5 12h14M13 6l6 6-6 6");
+    public static readonly VectorPath Arrow = Stroke("M5 12h14M13 6l6 6-6 6").Directional();
     public static readonly VectorPath Plus = Stroke("M12 5v14M5 12h14");
     public static readonly VectorPath Heart =
         Stroke("M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z");

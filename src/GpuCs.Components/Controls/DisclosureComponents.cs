@@ -9,7 +9,7 @@ public static partial class UiComponents
     private const string NoticeCloseKey = "gpu-cs.notice.close";
 
     private static readonly VectorPath ChevronRightIcon =
-        VectorPath.Parse("M10 7l5 5-5 5").WithStroke(2, LineCap.Round, LineJoin.Round);
+        VectorPath.Parse("M10 7l5 5-5 5").WithStroke(2, LineCap.Round, LineJoin.Round).Directional();
     private static readonly VectorPath InfoIcon =
         VectorPath.Parse("M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM12 11v5M12 7.6v.4")
             .WithStroke(2, LineCap.Round, LineJoin.Round);
@@ -93,9 +93,11 @@ public static partial class UiComponents
             header.Radius(theme.Radius);
         }
 
+        // Its chevron points along the line, then turns to point down: clockwise, or the other way right to left.
+        float openTurn = AppLanguage.IsRightToLeft ? -90 : 90;
         using (ui.Open(header))
         {
-            ui.Icon(ChevronRightIcon, id: 1).Size(16, 16).TextColor(theme.MutedText).Rotate(open ? 90 : 0)
+            ui.Icon(ChevronRightIcon, id: 1).Size(16, 16).TextColor(theme.MutedText).Rotate(open ? openTurn : 0)
                 .Role(Role.Decoration);
             ui.Text(title, id: 2).Grow().Bold();
         }
@@ -276,7 +278,7 @@ public static partial class UiComponents
     private static Element<TMsg> CloseButton<TMsg>(Ui<TMsg> ui, TMsg close) where TMsg : struct
     {
         Theme theme = ui.Theme;
-        Element<TMsg> button = ui.Box(role: Role.Button, label: "Dismiss")
+        Element<TMsg> button = ui.Box(role: Role.Button, label: GpuCsWords.Dismiss)
             .Size(28, 28)
             .Center()
             .Radius(theme.Radius)
@@ -308,7 +310,7 @@ public static partial class UiComponents
         float width = MathF.Min(ToastWidth, MathF.Max(0, ui.Width - 32)) + (2 * ToastShadowRoom);
         Element<TMsg> stack = ui.Box(
                 role: Role.Group,
-                label: "Notifications",
+                label: GpuCsWords.Notifications,
                 callerFile: callerFile,
                 callerLine: callerLine,
                 callerMember: callerMember)
@@ -357,7 +359,7 @@ public static partial class UiComponents
                 .FillWidth()
                 .Gap(10)
                 .AlignItems(Align.Center)
-                .PadLeft(12).PadRight(6).PadY(10)
+                .PadStart(12).PadEnd(6).PadY(10)
                 .Radius(8)
                 .Fill(theme.RaisedSurface)
                 .HoverFill(theme.RaisedSurface)

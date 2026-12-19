@@ -13,5 +13,7 @@
     <AdditionalFiles Include="AnalyzerReleases.Shipped.md" />
     <AdditionalFiles Include="AnalyzerReleases.Unshipped.md" />
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" PrivateAssets="all" />
+    <!-- gpu-cs's own words in each language it has them in: written into an app that ships that language. -->
+    <EmbeddedResource Include="..\GpuCs.Components\Words\*.txt" LogicalName="Words.%(Filename).txt" />
   </ItemGroup>
 </Project>

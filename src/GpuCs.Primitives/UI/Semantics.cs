@@ -232,6 +232,12 @@ public sealed record SemanticNode(
     /// </summary>
     public string Description { get; init; } = "";
 
+    /// <summary>
+    /// The language its words are in where it isn't the window's (<c>Language("ar")</c> on it or what it's in), a
+    /// BCP 47 tag; null in the window's, <see cref="AppLanguage.Shown"/>.
+    /// </summary>
+    public string? Language { get; init; }
+
     /// <summary>Visual id of the element whose text names this one (<c>LabelledBy()</c>), or 0.</summary>
     public int LabelledBy { get; init; }
 

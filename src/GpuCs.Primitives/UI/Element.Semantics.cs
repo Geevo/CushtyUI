@@ -104,6 +104,41 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     }
 
     /// <summary>
+    /// Marks words that are the same in every language, the person's own (a note's body, a name, a file's path) or
+    /// a brand's, so <c>check untranslated</c> passes them and what is in it. It changes nothing on screen.
+    /// </summary>
+    public Element<TMsg> Untranslated()
+    {
+        SemanticsPart.Untranslated = true;
+        return this;
+    }
+
+    /// <summary>
+    /// Its words, and those of what is in it, are in another language than the window's, a BCP 47 tag
+    /// (<c>"ar"</c>, <c>"sr-Latn"</c>): a quote, a name in its own script, a language picker's entries. It runs the
+    /// way that language is written (an Arabic quote right to left in an English page), its letters are shaped as
+    /// that language draws them, and a screen reader reads it in that language's voice.
+    /// </summary>
+    public Element<TMsg> Language(string language)
+    {
+        ArgumentNullException.ThrowIfNull(language);
+        bool rightToLeft = AppLanguage.WritesRightToLeft(language);
+        uint known = GpuCs.Text.TextLanguage.TagOf(language);
+        uint shaping = known != 0 ? known : GpuCs.Text.TextLanguage.Default;
+        GpuCs.Text.TextDirection direction = rightToLeft
+            ? GpuCs.Text.TextDirection.RightToLeft
+            : GpuCs.Text.TextDirection.LeftToRight;
+        SemanticsPart.Language = language;
+        Desc.Layout.Flow = rightToLeft ? Flow.RightToLeft : Flow.LeftToRight;
+        Desc.Text.Language = shaping;
+        Desc.Text.Direction = direction;
+        ref ElementDesc<TMsg> text = ref TextDesc;
+        text.Text.Language = shaping;
+        text.Text.Direction = direction;
+        return this;
+    }
+
+    /// <summary>
     /// The accessible name from a phrase of the app's, in the language shown: <c>.Label(Strings.RemoveNote(name))</c>.
     /// </summary>
     public Element<TMsg> Label(Phrase label)

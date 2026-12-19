@@ -103,11 +103,12 @@ means the dialog's element (`click "Refund" button`).
 
 ## What there is
 
-- Layout: `Row Column Box Grid Spacer Split`, `.Scroll()` on a column to scroll it; `Gap Pad PadX PadY PadTop PadBottom PadLeft PadRight Margin Size Width
+- Layout: `Row Column Box Grid Spacer Split`, `.Scroll()` on a column to scroll it; `Gap Pad PadX PadY PadTop PadBottom PadStart PadEnd Margin Size Width
   Height Min/MaxWidth Grow Share Shrink FillWidth Justify AlignItems Wrap WrapItems Direction(Axis.Row|Column)`
   (`.PadX(12).PadY(8)`, `.PadTop(8)` for one side, `.Pad(12).PadTop(16)` for all but one, each changing only its
   sides; `.Margin(new Edges(Top: 16))` for room above one child of a column, on top of its gap); a column stretches
-  its children across but a button keeps its width (`.SelfStretch()` or `.FillWidth()` widens it);
+  its children across but a button keeps its width (`.SelfStretch()` or `.FillWidth()` widens it); Start and End
+  are left and right, turned round in a language written right to left (`.Mirror(false)` keeps one left to right);
   `Grow()` splits spare space after sizing to content. `Share()` splits by weight alone. Both follow the parent's
   main axis, as does `Shrink()`. `FillWidth()` always asks for width.
   breakpoints `Below(w)`, `ByWidth(w, narrow, wide)`; by a container's own width, inside its using,
@@ -345,7 +346,12 @@ means the dialog's element (`click "Refund" button`).
   plural's forms on indented lines (`one {count} file`, `other {count} files`); `Strings/fr.txt` translates them
   (`RemoveNote = Supprimer {name}`). The build makes `Strings.Save`, a string, and `Strings.RemoveNote(name)`, a
   `Phrase` that goes where a text does, 0 B a frame: `Button(Strings.Remove, ...).Label(Strings.RemoveNote(text))`.
-  `Language = "fr"` in a command shows every window in French; headless `lang fr`. docs/reference.md has the rest.
+  `Language = "fr"` in a command shows every window in French, its numbers and dates as French writes them;
+  headless `lang fr`, and in a debug build `lang pseudo` (longer, bracketed words) then `check untranslated`.
+  The person's own words (a note's body) are marked `.Untranslated()`. An enum hole picks a line of a select key
+  (`Saved(Section section) = select section`, then `Profile Profile saved.` and `other Settings saved.`). Arabic
+  and Hebrew turn the window round (`lang pseudo-rtl` shows it); words in another language than the window's say
+  so, `.Language("ar")`. `lang report` lists what each language lacks. docs/reference.md has the rest.
 - A heading a screen reader moves between: `.HeadingLevel(2)`. A footnote's number: `Span("1").Superscript()`;
   `.Subscript()` for H₂O. A value shown, not changed (a ticked task in a document): `.ReadOnly()`, not dimmed as
   `.Disabled()` is.

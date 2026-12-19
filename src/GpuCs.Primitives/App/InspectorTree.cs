@@ -145,7 +145,7 @@ internal sealed class InspectorTree : RowsState
         bool selected = index == Selected;
         Element<InspectorMsg> item = ui.Box(id: row.Id)
             .Direction(Axis.Row)
-            .PadRight(8)
+            .PadEnd(8)
             .Gap(4)
             .AlignItems(Align.Center)
             .Radius(MathF.Max(0, theme.Radius - 2))

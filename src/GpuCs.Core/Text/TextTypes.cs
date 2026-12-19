@@ -60,6 +60,8 @@ public readonly record struct FontId(int Value)
 /// <see cref="PadEnd"/> are space before the run's first character and after its last, as CSS pads an inline box:
 /// the room a filled span (inline code) gets round its text. <see cref="Rise"/> lifts the run's glyphs off the line's
 /// baseline, in logical px (lowers them when negative), as a superscript or subscript sits: the line makes room for it.
+/// <see cref="Language"/> is the OpenType language its glyphs are chosen for, 0 for the app's
+/// (<see cref="TextLanguage"/>).
 /// </summary>
 public readonly record struct TextRun(
     int End,
@@ -67,7 +69,8 @@ public readonly record struct TextRun(
     float Size,
     float PadStart = 0,
     float PadEnd = 0,
-    float Rise = 0);
+    float Rise = 0,
+    uint Language = 0);
 
 /// <summary>
 /// Underline and strikethrough position and thickness in logical px (offsets are below the baseline when positive).
@@ -343,4 +346,7 @@ public record struct TextStyle
     /// page's text starts from the theme's (<c>Theme.TextDirection</c>), left to right unless set.
     /// </summary>
     public TextDirection Direction;
+    /// <summary>The OpenType language its glyphs are chosen for (<see cref="TextLanguage.TagOf"/>), 0 for the app's.
+    /// </summary>
+    public uint Language;
 }

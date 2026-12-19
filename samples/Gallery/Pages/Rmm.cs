@@ -1548,7 +1548,7 @@ public sealed partial class RmmPage : GalleryView
         using (Row(id: 10_000 + _alertId[alert], role: Role.ListItem, label: name)
             .FillWidth().Pad(10).Gap(10).ItemsStart()
             .Fill(fill).HoverFill(hover).Radius(10).Border(1, Colors.Border)
-            .Transition(Transition.Slide(TransitionEdge.Right))
+            .Transition(Transition.Slide(TransitionEdge.End))
             .OnClick(ShowDeviceCommand(index)))
         {
             Box().Decorative().Width(4).Height(36).Fill(colour).Radius(2);

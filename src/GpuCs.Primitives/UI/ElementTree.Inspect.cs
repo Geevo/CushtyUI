@@ -35,6 +35,8 @@ public enum ElementFlags
     Modal = 1 << 18,
     /// <summary>The pointer goes through it to what's under (<c>HitTest(false)</c>, or a box round it).</summary>
     NoHit = 1 << 19,
+    /// <summary>Its words, and those in it, are the same in every language (<c>Untranslated()</c>).</summary>
+    Untranslated = 1 << 20,
 }
 
 /// <summary>
@@ -549,6 +551,18 @@ public sealed partial class ElementTree<TMsg> : IElementInspector
 
     public ColorF InspectBackground => _theme.Background;
 
+    // Its layout with its sides as they are on screen: an inspector and the checks compare them with its bounds.
+    private static LayoutStyle OnScreen(in Node node)
+    {
+        LayoutStyle layout = node.Layout;
+        if (node.Mirrors)
+        {
+            layout.Padding = layout.Padding.OnScreen(rightToLeft: true);
+        }
+
+        return layout;
+    }
+
     public bool TryInspect(int id, out ElementInfo info)
     {
         info = default;
@@ -574,7 +588,7 @@ public sealed partial class ElementTree<TMsg> : IElementInspector
             node.Key,
             KindOf(id),
             _onScreen.WholeBoundsOf(id),
-            node.Layout,
+            OnScreen(in node),
             node.Paint,
             node.Role,
             _labels[id],
@@ -618,6 +632,7 @@ public sealed partial class ElementTree<TMsg> : IElementInspector
             | When(node.Inert, ElementFlags.Inert)
             | When(node.Modal, ElementFlags.Modal)
             | When(node.NoHit, ElementFlags.NoHit)
+            | When(node.Untranslated, ElementFlags.Untranslated)
             | When(FocusedVisualId == id + 1, ElementFlags.Focused)
             | When(HoveredVisualId == id + 1, ElementFlags.Hovered);
     }

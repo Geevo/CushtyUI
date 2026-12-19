@@ -364,6 +364,7 @@ public sealed partial class ElementTree<TMsg>
             LabelledBy = semantics.LabelledBy,
             DescribedBy = semantics.DescribedBy,
             Description = semantics.Description,
+            Language = semantics.Language,
             LabelIsFallback = semantics.LabelIsFallback,
         };
         node.Role = semantics.Role;
@@ -372,6 +373,7 @@ public sealed partial class ElementTree<TMsg>
         node.NamedByParent = semantics.NamedByParent;
         node.Invalid = semantics.Invalid;
         node.Busy = semantics.Busy;
+        node.Untranslated = semantics.Untranslated;
     }
 
     // How it takes the focus, its shortcut and a press.
@@ -670,7 +672,7 @@ public sealed partial class ElementTree<TMsg>
         if (gutter > 0)
         {
             Edges padding = desc.Layout.Padding;
-            desc.Layout.Padding = padding with { Left = padding.Left + gutter };
+            desc.Layout.Padding = padding with { Start = padding.Start + gutter };
             _render.Fields.Of(ref desc.Field, ref desc.Parts).NumbersTaken = true;
         }
     }

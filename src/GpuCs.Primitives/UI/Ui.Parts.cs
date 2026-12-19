@@ -208,6 +208,8 @@ internal struct SemanticsDesc
     public string? Description;
     public bool Invalid; // Error(): a field whose value is wrong
     public bool Busy;    // Busy(): what it holds is still loading
+    public bool Untranslated; // Untranslated(): its words are meant to be as they are in every language
+    public string? Language;  // Language("ar"): its words are in this language, not the window's
 }
 
 /// <summary>How an element takes the focus, its shortcut and a press, besides its handlers.</summary>

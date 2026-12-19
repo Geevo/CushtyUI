@@ -79,6 +79,7 @@ public sealed class WebAppHost : IWebHost
     private bool _animating;
     private bool _rafScheduled;
     private int _lastScrollVersion;
+    private int _languageVersion = -1;
 
     public WebAppHost(
         AppBase app,
@@ -94,6 +95,13 @@ public sealed class WebAppHost : IWebHost
         _app = app;
         _bridge = bridge;
         _clock.Current = _bridge.NowSeconds();
+
+        // The browser's first language, as a desktop host takes the system's: a page setting Language wins.
+        string first = _bridge.PreferredLanguages().Split(',')[0].Trim();
+        if (first.Length > 0)
+        {
+            AppLanguage.Set(first);
+        }
 
         float width = MathF.Max(1f, logicalWidth);
         float height = MathF.Max(1f, logicalHeight);
@@ -184,6 +192,11 @@ public sealed class WebAppHost : IWebHost
 
         _compositor.BuildScene(_scene, nowSeconds);
         _semantics?.Publish();
+        if (AppLanguage.Version != _languageVersion)
+        {
+            _languageVersion = AppLanguage.Version;
+            _bridge.SetLanguage(AppLanguage.Shown, AppLanguage.IsRightToLeft);
+        }
 
         FrameStatus status = _renderer.BeginFrame();
         if (status == FrameStatus.SurfaceReconfigured)

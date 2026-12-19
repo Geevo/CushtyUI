@@ -60,6 +60,12 @@ public enum TabLook : byte
 /// <summary>Main-axis distribution of free space when no child grows.</summary>
 public enum Justify : byte { Start, Center, End, SpaceBetween, SpaceAround }
 
+/// <summary>
+/// Which way an element's content runs: as what it's in (the window's language's way, right to left in Arabic), or
+/// left to right whatever the language (<c>Mirror(false)</c>: a media player's controls, a map), or right to left.
+/// </summary>
+public enum Flow : byte { Inherit, LeftToRight, RightToLeft }
+
 /// <summary>Scroll axes of a scroll container (see <c>Element.Scroll</c>).</summary>
 [Flags]
 public enum ScrollMode : byte { None = 0, Vertical = 1, Horizontal = 2, Both = 3 }
@@ -95,41 +101,48 @@ public readonly record struct Length(SizeKind Kind, float Value)
 }
 
 /// <summary>
-/// Insets in logical pixels: <c>padding: 12</c>, <c>padding: (32, 28)</c> for left and right then top and bottom, or
-/// each side, <c>padding: new Edges(Top: 8)</c> or <c>padding: (0, 8, 0, 0)</c> as left, top, right, bottom.
+/// Insets in logical pixels: <c>padding: 12</c>, <c>padding: (32, 28)</c> for start and end then top and bottom, or
+/// each side, <c>padding: new Edges(Top: 8)</c> or <c>padding: (0, 8, 0, 0)</c> as start, top, end, bottom. The start
+/// is the side a line of text starts at: the left in English, the right in Arabic or Hebrew.
 /// </summary>
-public readonly record struct Edges(float Left = 0, float Top = 0, float Right = 0, float Bottom = 0)
+public readonly record struct Edges(float Start = 0, float Top = 0, float End = 0, float Bottom = 0)
 {
     public static Edges All(float size) => new(size, size, size, size);
 
     /// <summary>
-    /// Each side, in the order <see cref="Edges"/> takes them: left, top, right, bottom (not CSS's top first), so
+    /// Each side, in the order <see cref="Edges"/> takes them: start, top, end, bottom (not CSS's top first), so
     /// <c>padding: (0, 8, 0, 0)</c> is 8 at the top.
     /// </summary>
-    public static implicit operator Edges((float Left, float Top, float Right, float Bottom) sides) =>
-        new(sides.Left, sides.Top, sides.Right, sides.Bottom);
+    public static implicit operator Edges((float Start, float Top, float End, float Bottom) sides) =>
+        new(sides.Start, sides.Top, sides.End, sides.Bottom);
 
     /// <summary>The same on every side: <c>padding: 12</c>.</summary>
     public static implicit operator Edges(float all) => All(all);
 
-    /// <summary>Left and right, then top and bottom: <c>padding: (32, 28)</c>.</summary>
+    /// <summary>Start and end, then top and bottom: <c>padding: (32, 28)</c>.</summary>
     public static implicit operator Edges((float Horizontal, float Vertical) sides) =>
         Symmetric(sides.Horizontal, sides.Vertical);
     public static Edges Symmetric(float horizontal, float vertical) => new(horizontal, vertical, horizontal, vertical);
-    public float Horizontal => Left + Right;
+    public float Horizontal => Start + End;
     public float Vertical => Top + Bottom;
 
+    /// <summary>The sides as on screen: start and end swapped where the element is laid out right to left.</summary>
+    public Edges OnScreen(bool rightToLeft) => rightToLeft ? new(End, Top, Start, Bottom) : this;
+
+    /// <summary>The inset on the left of the screen: the start, or the end right to left.</summary>
+    public float LeftOnScreen(bool rightToLeft) => rightToLeft ? End : Start;
+
     /// <summary>
-    /// "8 all round", "4 top and bottom, 12 left and right", else each side, as an inspector shows them.
+    /// "8 all round", "4 top and bottom, 12 start and end", else each side, as an inspector shows them.
     /// </summary>
     public override string ToString()
     {
-        if (Left == Right && Top == Bottom)
+        if (Start == End && Top == Bottom)
         {
-            return Left == Top ? $"{Left:0.##} all round" : $"{Top:0.##} top and bottom, {Left:0.##} left and right";
+            return Start == Top ? $"{Start:0.##} all round" : $"{Top:0.##} top and bottom, {Start:0.##} start and end";
         }
 
-        return $"top {Top:0.##}, right {Right:0.##}, bottom {Bottom:0.##}, left {Left:0.##}";
+        return $"top {Top:0.##}, end {End:0.##}, bottom {Bottom:0.##}, start {Start:0.##}";
     }
 }
 
@@ -205,6 +218,8 @@ public record struct LayoutStyle
     public Align PinX, PinY;
     /// <summary>Descendants are clipped to this element's bounds.</summary>
     public bool Clip;
+    /// <summary>Which way its content runs, its own or what it's in (<see cref="Flow.Inherit"/>).</summary>
+    public Flow Flow;
     /// <summary>Scroll axes; content along them doesn't size the element. Implies <see cref="Clip"/>.</summary>
     public ScrollMode Scroll;
     /// <summary>

@@ -1,0 +1,35 @@
+# gpu-cs's own words in French. Not yet checked by a French speaker: written to ship with the Gallery's French, to be
+# read over by one before a release says gpu-cs speaks French.
+
+Ok = OK
+Cancel = Annuler
+
+Dismiss = Fermer
+Notifications = Notifications
+
+ShowPassword = Afficher le mot de passe
+HidePassword = Masquer le mot de passe
+Calendar = Calendrier
+PreviousMonth = Mois précédent
+NextMonth = Mois suivant
+Days = Jours
+Colour = Couleur
+SaturationAndBrightness = Saturation et luminosité
+Hue = Teinte
+Opacity = Opacité
+Hex = Hex
+
+LoadingMoreRows = Chargement d'autres lignes
+RemoveItem = Retirer {name}
+CloseTab = Fermer {name}
+
+Commands = Commandes
+SearchCommands = Rechercher une commande
+TypeACommand = Tapez une commande
+NoCommandsMatch = Aucune commande ne correspond
+
+Minimize = Réduire
+Maximize = Agrandir
+Restore = Restaurer
+WindowMenu = Menu de la fenêtre
+Close = Fermer

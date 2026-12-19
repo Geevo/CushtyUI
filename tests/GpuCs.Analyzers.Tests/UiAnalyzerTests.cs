@@ -508,6 +508,71 @@ public class UiAnalyzerTests
         ]);
     }
 
+    // GPUCS022: in an app with a Strings folder, words a person reads passed as they are written. Words with no
+    // letters, an id or a format pass; an app with no Strings folder hears nothing (every test above).
+    [Test]
+    public async Task WordsNotTranslatedAreFoundInAnAppThatTranslates()
+    {
+        const string Body = """
+            ui.Text("Save changes").Id(1); // GPUCS022
+            ui.Box(label: "Close").Id(2); // GPUCS022
+            ui.Text("42 · 7").Id(3);
+            ui.Box(id: "close").Id(4);
+            """;
+        var strings = new Text("Strings/en.txt", "Save = Save");
+        var options = new AnalyzerOptions([strings], new StringsOptions(strings));
+        ImmutableArray<Diagnostic> found = await Compile(Body)
+            .WithAnalyzers([new UiAnalyzer()], options)
+            .GetAnalyzerDiagnosticsAsync();
+        int first = Header.Split('\n').Length + 1;
+        List<(string Id, int Line)> lines = [.. found
+            .Select(diagnostic => (diagnostic.Id, diagnostic.Location.GetLineSpan().StartLinePosition.Line + 2 - first))
+            .OrderBy(x => x.Item2)];
+        await Assert.That(string.Join(", ", lines)).IsEqualTo(string.Join(", ", Marked(Body)));
+        await Assert.That(found[0].GetMessage()).Contains("Strings/en.txt").And.Contains("Strings.SaveChanges");
+    }
+
+    // GPUCS023: one sentence made of two keys, which another language may need in another order.
+    [Test]
+    public Task ASentenceOfTwoKeysIsFound() => Check("""
+        ui.Text($"{Strings.New} {Strings.Messages}").Id(1); // GPUCS023
+        ui.Text($"{Strings.New}: {_count}").Id(2);
+        """, helpers: """
+        private static class Strings
+        {
+            private static readonly StringBook _book = null!;
+            public static string New => "New";
+            public static string Messages => "messages";
+        }
+        """);
+
+    private sealed class Text(string path, string content) : AdditionalText
+    {
+        public override string Path { get; } = path;
+
+        public override Microsoft.CodeAnalysis.Text.SourceText GetText(CancellationToken cancellationToken = default) =>
+            Microsoft.CodeAnalysis.Text.SourceText.From(content);
+    }
+
+    private sealed class StringsOptions(AdditionalText strings) : AnalyzerConfigOptionsProvider
+    {
+        public override AnalyzerConfigOptions GlobalOptions { get; } = new Values([]);
+
+        public override AnalyzerConfigOptions GetOptions(SyntaxTree tree) => new Values([]);
+
+        public override AnalyzerConfigOptions GetOptions(AdditionalText textFile) =>
+            new Values(textFile == strings
+                ? new() { ["build_metadata.AdditionalFiles.GpuCsStrings"] = "Strings" }
+                : []);
+    }
+
+    private sealed class Values(Dictionary<string, string> values) : AnalyzerConfigOptions
+    {
+        public override bool TryGetValue(
+            string key, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out string? value) =>
+            values.TryGetValue(key, out value);
+    }
+
     // GPUCS016: a window has one content, named after it; a second Content in one render is a Column meant, or a
     // page placed in another's Content.
     [Test]

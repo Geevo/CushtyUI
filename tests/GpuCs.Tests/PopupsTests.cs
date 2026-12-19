@@ -101,12 +101,25 @@ public class PopupsTests
         int below = OpenAt(new RectF(20, 40, 80, 20), PopupPlacement.Below, 100, 120);
         int flipped = OpenAt(new RectF(20, 260, 80, 20), PopupPlacement.Below, 100, 120);
         int kept = OpenAt(new RectF(350, 40, 40, 20), PopupPlacement.Below, 100, 120);
-        int side = OpenAt(new RectF(320, 40, 40, 20), PopupPlacement.Right, 100, 120);
+        int side = OpenAt(new RectF(320, 40, 40, 20), PopupPlacement.End, 100, 120);
 
         await Assert.That(_bounds.Of(below, 1)).IsEqualTo(new RectF(20, 60 + PopupBounds.Gap, 100, 120));
         await Assert.That(_bounds.Of(flipped, 1)).IsEqualTo(new RectF(20, 140 - PopupBounds.Gap, 100, 120));
         await Assert.That(_bounds.Of(kept, 1).Right).IsEqualTo(400 - PopupBounds.Gap);
         await Assert.That(_bounds.Of(side, 1).Right).IsEqualTo(320 - PopupBounds.Gap);
+    }
+
+    // Right to left, a popup at the end opens to the anchor's left, and one below lines up with its right edge.
+    [Test]
+    public async Task APopupBesideTurnsRoundRightToLeft()
+    {
+        int side = OpenAt(new RectF(200, 40, 40, 20), PopupPlacement.End, 100, 120);
+        int below = OpenAt(new RectF(200, 40, 40, 20), PopupPlacement.Below, 100, 120);
+        _nodes[_nodes[side].Parent].RightToLeft = true; // the openers, as laid out in a language right to left
+        _nodes[_nodes[below].Parent].RightToLeft = true;
+
+        await Assert.That(_bounds.Of(side, 1).Right).IsEqualTo(200 - PopupBounds.Gap);
+        await Assert.That(_bounds.Of(below, 1).Right).IsEqualTo(240);
     }
 
     [Test]
