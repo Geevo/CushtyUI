@@ -100,6 +100,7 @@ internal sealed unsafe partial class LinuxWebView : IWebView, INativeViewInput
         SetUp();
         HearFeatures();
         HearDownloads();
+        HearRequests();
         Connect(_view, "load-changed", (nint)(delegate* unmanaged<nint, int, nint, void>)&LoadChanged);
         Connect(_view, "notify::title", (nint)(delegate* unmanaged<nint, nint, nint, void>)&TitleChanged);
         Connect(_view, "notify::uri", (nint)(delegate* unmanaged<nint, nint, nint, void>)&AddressChanged);

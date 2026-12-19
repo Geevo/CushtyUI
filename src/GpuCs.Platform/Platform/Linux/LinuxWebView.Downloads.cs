@@ -6,9 +6,9 @@ namespace GpuCs.Platform.Linux;
 // (Settings.Downloads) or is cancelled, its progress told to the app as it comes.
 internal sealed unsafe partial class LinuxWebView
 {
-    // The toolkit's thread only: where downloads are heard (the view's web context, or its network session in 6.0),
-    // to stop hearing them when the view goes.
-    private nint _downloadSource;
+    // The toolkit's thread only: the view's web context, or its network session in 6.0, where downloads are heard
+    // and certificates trusted; the handler to stop hearing them when the view goes.
+    private nint _session;
     private ulong _downloadHandler;
 
     private void HearDownloads()
@@ -16,8 +16,8 @@ internal sealed unsafe partial class LinuxWebView
         string function = WebKitGtk.GtkVersion == 4
             ? "webkit_web_view_get_network_session"
             : "webkit_web_view_get_context";
-        _downloadSource = ((delegate* unmanaged<nint, nint>)WebKitGtk.Export(WebKitGtk.WebKit, function))(_view);
-        _downloadHandler = Connect(_downloadSource, "download-started",
+        _session = ((delegate* unmanaged<nint, nint>)WebKitGtk.Export(WebKitGtk.WebKit, function))(_view);
+        _downloadHandler = Connect(_session, "download-started",
             (nint)(delegate* unmanaged<nint, nint, nint, void>)&DownloadStarted);
     }
 
@@ -27,7 +27,7 @@ internal sealed unsafe partial class LinuxWebView
         {
             var disconnect = (delegate* unmanaged<nint, ulong, void>)WebKitGtk.Export(
                 WebKitGtk.GObject, "g_signal_handler_disconnect");
-            disconnect(_downloadSource, _downloadHandler);
+            disconnect(_session, _downloadHandler);
             _downloadHandler = 0;
         }
     }
