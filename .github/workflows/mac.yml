@@ -94,34 +94,96 @@ jobs:
       - name: Gallery, in a window
         if: always()
         continue-on-error: true
-        timeout-minutes: 3
+        timeout-minutes: 6
         run: |
-          # SDL's window, drawn by the default renderer into its CAMetalLayer, and the screen taken while it shows.
+          # gpu-cs's own AppKit window, drawn by Metal, driven by the system's own mouse, trackpad and keyboard events
+          # (CGEvent) as a person would, with the screen taken after each step. Points are the window's, at the
+          # 1000x640 the script gives it, where the headless shot has them.
+          swiftc -O .github/scripts/macinput.swift -o "$RUNNER_TEMP/macinput" 2>&1 | tail -5
+          input() { "$RUNNER_TEMP/macinput" "$@" || true; }
+          shot() { screencapture -x "$OUT/window-$1.png" || true; }
+          ready() {
+            for second in $(seq 40); do
+              grep -q "\[gpu-cs\] display" "$1" && return 0
+              sleep 1
+            done
+            return 1
+          }
           dotnet run --project samples/Gallery -c Release --no-build -- \
-            --live 'wait 6; click "Glass" tab; wait 2; measure; wait 3; quit' > "$OUT/window.txt" 2>&1 &
+            --live 'wait 3; window bounds 12 40 1000 640; wait 1; window; wait 45; window; measure; wait 2; quit' \
+            > "$OUT/window.txt" 2>&1 &
           app=$!
-          for second in $(seq 30); do
-            grep -q "\[gpu-cs\] display" "$OUT/window.txt" && break
-            sleep 1
-          done
-          sleep 3
-          screencapture -x "$OUT/window.png" || true
-          sleep 3
-          screencapture -x "$OUT/window-glass.png" || true
+          ready "$OUT/window.txt"
+          sleep 6
+          echo "window at $(input window Gallery)"
+          shot 1-start
+          input click Gallery 120 150; sleep 0.5
+          input type fiel; sleep 1
+          shot 2-typed
+          input key cmd+a; input key backspace; input key escape; sleep 0.5
+          input key cmd+k; sleep 0.3; input type layo; sleep 1
+          shot 3-cmd-k
+          input key escape; input key escape
+          input click Gallery 85 343; sleep 2
+          shot 4-fields
+          input scroll Gallery 600 400 0 -900; sleep 1.5
+          shot 5-scrolled
+          input wheel Gallery 600 400 4; sleep 1
+          shot 6-wheel
+          input click Gallery 115 511; sleep 1.5
+          shot 7-dark
+          input click Gallery 85 343 right; sleep 1
+          shot 8-right-click
+          input key escape
+          input drag Gallery 997 637 -260 -140; sleep 1.5
+          shot 9-resized
           wait $app
           status=$?
           cat "$OUT/window.txt"
+
+          # The window API asked through the script: states, bounds, top-most, as the system answers.
+          dotnet run --project samples/Gallery -c Release --no-build -- --live 'wait 3; window; window maximized;
+            wait 2; window; window normal; wait 2; window; window fullscreen; wait 4; window; window normal; wait 4;
+            window; window minimized; wait 2; window; window normal; wait 2; window; window top on; window; wait 1;
+            quit' > "$OUT/window-states.txt" 2>&1 &
+          app=$!
+          ready "$OUT/window-states.txt"
+          sleep 4.5; shot s1-maximized
+          sleep 4.5; shot s2-fullscreen
+          sleep 6; shot s3-minimized
+          wait $app
+          cat "$OUT/window-states.txt"
           exit $status
 
       - name: Gallery, NativeAOT
         if: always() && inputs.aot
         continue-on-error: true
-        timeout-minutes: 10
+        timeout-minutes: 12
         run: |
-          dotnet publish samples/Gallery -c Release -o "$RUNNER_TEMP/aot" -v:q -nologo > "$OUT/aot-build.txt" 2>&1
-          ls -l "$RUNNER_TEMP/aot" | tee -a "$OUT/aot-build.txt"
-          "$RUNNER_TEMP/aot/Gallery" --headless -c "size 1000 640; shot $OUT/aot.png; check" > "$OUT/aot.txt" 2>&1
-          "$RUNNER_TEMP/aot/Gallery" --live 'wait 4; measure; wait 3; quit' > "$OUT/aot-window.txt" 2>&1
+          # As it was, in SDL's window (GpuCsPlatform=sdl), and as it is, in gpu-cs's own: the size, the libraries
+          # it links, and SDL's names in it. The own one runs with no Homebrew library to be found.
+          dotnet publish samples/Gallery -c Release -p:GpuCsPlatform=sdl -o "$RUNNER_TEMP/aot-sdl" -v:q -nologo \
+            > "$OUT/aot-build.txt" 2>&1
+          dotnet publish samples/Gallery -c Release -o "$RUNNER_TEMP/aot" -v:q -nologo >> "$OUT/aot-build.txt" 2>&1
+          for build in aot-sdl aot; do
+            exe="$RUNNER_TEMP/$build/Gallery"
+            {
+              echo "== $build"
+              ls -l "$RUNNER_TEMP/$build"
+              otool -L "$exe"
+              echo "SDL_ names in it: $(strings "$exe" | grep -c 'SDL_')"
+              echo "libSDL3 names in it: $(strings "$exe" | grep -c 'libSDL3')"
+            } >> "$OUT/aot-size.txt" 2>&1
+          done
+          cat "$OUT/aot-size.txt"
+          DYLD_FALLBACK_LIBRARY_PATH=/usr/lib "$RUNNER_TEMP/aot/Gallery" --headless \
+            -c "size 1000 640; shot $OUT/aot.png; check" > "$OUT/aot.txt" 2>&1
+          DYLD_FALLBACK_LIBRARY_PATH=/usr/lib "$RUNNER_TEMP/aot/Gallery" --live 'wait 4; measure; wait 3; quit' \
+            > "$OUT/aot-window.txt" 2>&1 &
+          app=$!
+          sleep 6
+          screencapture -x "$OUT/aot-window.png" || true
+          wait $app
           status=$?
           cat "$OUT/aot.txt" "$OUT/aot-window.txt"
           exit $status
