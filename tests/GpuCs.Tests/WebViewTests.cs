@@ -195,7 +195,7 @@ public class WebViewTests
         && MathF.Abs(a.Width - b.Width) < 0.5f && MathF.Abs(a.Height - b.Height) < 0.5f;
 
     [Test]
-    public async Task HeadlessItShowsItsAddressAndStartsNoEngine()
+    public async Task HeadlessItIsUnavailableSaysWhyAndShowsItsAddress()
     {
         using FontLibrary fonts = Headless.BundledFonts();
         var app = new BrowserApp();
@@ -203,7 +203,9 @@ public class WebViewTests
         host.Settle();
         List<ElementProblem> problems = host.Check();
         await Assert.That(string.Join("\n", problems.Select(problem => problem.ToString()))).IsEqualTo("");
-        await Assert.That(app.Web.Status).IsEqualTo(WebViewStatus.NotStarted);
+        await Assert.That(app.Web.Status).IsEqualTo(WebViewStatus.Unavailable);
+        await Assert.That(app.Web.Problem).IsEqualTo("Web pages can't be shown here");
+        await Assert.That(host.Find("Web pages can't be shown here", Role.None).Bounds.Width).IsGreaterThan(0);
         SemanticNode page = host.Find("Web page", Role.Group);
         await Assert.That(page.Is(SemanticState.Focusable)).IsTrue();
         await Assert.That(host.Find("https://gpucs.test/start", Role.None).Bounds.Width).IsGreaterThan(0);

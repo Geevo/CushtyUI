@@ -44,4 +44,5 @@ Close = Close
 # Web views
 WebPage = Web page
 NoWebEngine = Web pages can't be shown here
+NoWebViewInBrowser = Web views aren't available in a browser app
 PageCrashed = The page stopped working. Reload it to try again.

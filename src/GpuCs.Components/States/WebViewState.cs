@@ -60,6 +60,7 @@ public sealed class WebViewState : IWebViewEvents, IDisposable
     private (Kind What, string? Text) _asked; // what to show once the engine is up
     private bool? _dark;
     private bool _disposed;
+    private bool _noHost; // unavailable only for want of an engine where it was shown
 
     private enum Kind : byte
     {
@@ -442,10 +443,31 @@ public sealed class WebViewState : IWebViewEvents, IDisposable
     /// </summary>
     public bool TryTakeMessage(out string text) => _messages.TryDequeue(out text!);
 
+    /// <summary>
+    /// There's no engine to ask where the view is shown (a browser app, a headless window): it's unavailable, and
+    /// <paramref name="reason"/> says why, as where the system has none, till it's shown where there is one.
+    /// </summary>
+    internal void NoHost(string reason)
+    {
+        if (Status == WebViewStatus.NotStarted)
+        {
+            Status = WebViewStatus.Unavailable;
+            Problem = reason;
+            _noHost = true;
+        }
+    }
+
     /// <summary>The engine for this state, made over the window as it's first shown there; null where there's none.
     /// </summary>
     internal IWebView? Start(IWebViewHost host, bool dark)
     {
+        if (_noHost)
+        {
+            _noHost = false;
+            Status = WebViewStatus.NotStarted;
+            Problem = null;
+        }
+
         if (_engine != null || Status == WebViewStatus.Unavailable || _disposed)
         {
             UseDark(dark);

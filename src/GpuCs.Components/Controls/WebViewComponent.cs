@@ -43,7 +43,12 @@ public static partial class UiComponents
             return view;
         }
 
-        // No engine: headless, or none on the system. What would be shown is said instead.
+        // No engine: a browser app, headless, or none on the system. What would be shown is said instead.
+        if (ui.WebViews == null)
+        {
+            state.NoHost(OperatingSystem.IsBrowser() ? GpuCsWords.NoWebViewInBrowser : GpuCsWords.NoWebEngine);
+        }
+
         using (ui.Open(view.Center().Gap(4).Pad(16).Clip()))
         {
             if (state.Status == WebViewStatus.Unavailable)
