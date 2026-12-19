@@ -59,7 +59,8 @@ internal sealed unsafe partial class LinuxWebView : IWebView, INativeViewInput
         get
         {
             WebViewFeatures features = WebViewFeatures.Find | WebViewFeatures.Zoom | WebViewFeatures.Mute;
-            return (_settings.Asks & WebAsks.ContextMenu) != 0 ? features | WebViewFeatures.ContextMenu : features;
+            features |= (_settings.Asks & WebAsks.ContextMenu) != 0 ? WebViewFeatures.ContextMenu : 0;
+            return _settings.AppPages != null ? features | WebViewFeatures.AppPages : features;
         }
     }
 
@@ -92,7 +93,7 @@ internal sealed unsafe partial class LinuxWebView : IWebView, INativeViewInput
         (int width, int height, _) = _surface.Size;
         ((delegate* unmanaged<nint, int, int, void>)WebKitGtk.Export(gtk, "gtk_window_set_default_size"))(
             _gtkWindow, width, height);
-        _view = ((delegate* unmanaged<nint>)WebKitGtk.Export(WebKitGtk.WebKit, "webkit_web_view_new"))();
+        _view = NewView();
         if (WebKitGtk.GtkVersion == 4)
         {
             ((delegate* unmanaged<nint, nint, void>)WebKitGtk.Export(gtk, "gtk_window_set_child"))(_gtkWindow, _view);
@@ -328,6 +329,7 @@ internal sealed unsafe partial class LinuxWebView : IWebView, INativeViewInput
         WebKitGtk.Invoke(() =>
         {
             StopHearingDownloads();
+            ForgetView();
             if (_gtkWindow != 0)
             {
                 string destroy = WebKitGtk.GtkVersion == 4 ? "gtk_window_destroy" : "gtk_widget_destroy";
