@@ -30,7 +30,7 @@ internal static unsafe partial class WebKitGtk
     private static readonly Queue<Action> Queued = new();
     private static State s_state;
     private static nint s_webkit, s_gtk, s_glib, s_gobject;
-    private static delegate* unmanaged<nint, delegate* unmanaged<nint, int>, nint, void> s_invoke;
+    private static delegate* unmanaged<int, delegate* unmanaged<nint, int>, nint, nint, uint> s_idle;
 
     /// <summary>Why there are no web pages here, once the engine failed to load or start; null till then.</summary>
     public static string? Failure { get; private set; }
@@ -115,8 +115,8 @@ internal static unsafe partial class WebKitGtk
                 s_gtk = NativeLibrary.Load(gtk);
                 s_glib = NativeLibrary.Load("libglib-2.0.so.0");
                 s_gobject = NativeLibrary.Load("libgobject-2.0.so.0");
-                s_invoke = (delegate* unmanaged<nint, delegate* unmanaged<nint, int>, nint, void>)
-                    Export(s_glib, "g_main_context_invoke");
+                s_idle = (delegate* unmanaged<int, delegate* unmanaged<nint, int>, nint, nint, uint>)
+                    Export(s_glib, "g_idle_add_full");
                 return null;
             }
         }
@@ -274,7 +274,9 @@ internal static unsafe partial class WebKitGtk
                 Queued.Enqueue(work);
                 if (s_state == State.Running)
                 {
-                    s_invoke(0, &RunQueuedThere, 0);
+                    // Queued on the toolkit's loop, waking it: g_main_context_invoke ran the work on the calling
+                    // thread when the loop was between iterations, and WebKit, called from the app's, aborted.
+                    s_idle(0 /* G_PRIORITY_DEFAULT */, &RunQueuedThere, 0, 0);
                 }
 
                 return;
