@@ -58,7 +58,8 @@ public class MacAccessibilityTests
             await Assert.That(Text(wifi, "accessibilityLabel")).IsEqualTo("Wi-Fi");
             await Assert.That(Text(wifi, "accessibilityRoleDescription")).IsNotEmpty();
             await Assert.That(Number(wifi, "accessibilityValue")).IsEqualTo(1);
-            await Assert.That(Text(dark, "accessibilitySubrole")).IsEqualTo("AXSwitch");
+            string darkSays = $"{Text(dark, "accessibilityRole")} {Text(dark, "accessibilityRoleDescription")}";
+            await Assert.That(Text(dark, "accessibilitySubrole")).IsEqualTo("AXSwitch").Because(darkSays);
             await Assert.That(Text(volume, "accessibilityRole")).IsEqualTo("AXSlider");
             await Assert.That(Number(volume, "accessibilityValue")).IsEqualTo(35);
             await Assert.That(Number(volume, "accessibilityMaxValue")).IsEqualTo(100);
@@ -138,7 +139,7 @@ public class MacAccessibilityTests
             return;
         }
 
-        string? gallery = WindowsUiaTests.GalleryExe()?.Replace(".exe", "", StringComparison.Ordinal);
+        string? gallery = WindowsUiaTests.GalleryExe();
         if (gallery == null || !File.Exists(gallery) || !File.Exists("/usr/bin/swift"))
         {
             Skip.Test("the Gallery is not built, or there is no swift");

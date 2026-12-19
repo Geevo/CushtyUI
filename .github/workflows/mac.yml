@@ -180,11 +180,24 @@ jobs:
             > "$OUT/window-theme.txt" 2>&1 &
           app=$!
           ready "$OUT/window-theme.txt"
+          appearance() {
+            # System Events switches it as System Settings does; where it may not (no automation rights), the
+            # setting is written and announced by hand.
+            perl -e 'alarm 15; exec @ARGV' osascript -e \
+              "tell application \"System Events\" to tell appearance preferences to set dark mode to $1" \
+              >> "$OUT/window-theme.txt" 2>&1 && return 0
+            if [ "$1" = true ]; then
+              defaults write -g AppleInterfaceStyle -string Dark
+            else
+              defaults delete -g AppleInterfaceStyle
+            fi
+
+            input notify AppleInterfaceThemeChangedNotification
+          }
           sleep 3; shot t1-light
-          defaults write -g AppleInterfaceStyle -string Dark
-          input notify AppleInterfaceThemeChangedNotification; sleep 2; shot t2-dark
-          defaults delete -g AppleInterfaceStyle
-          input notify AppleInterfaceThemeChangedNotification; sleep 2; shot t3-light
+          appearance true; sleep 2; shot t2-dark
+          echo "style: $(defaults read -g AppleInterfaceStyle 2>&1)" >> "$OUT/window-theme.txt"
+          appearance false; sleep 2; shot t3-light
           wait $app
           exit $status
 
