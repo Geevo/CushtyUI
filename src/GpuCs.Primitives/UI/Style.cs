@@ -57,6 +57,12 @@ public enum TabLook : byte
     Rail,
 }
 
+/// <summary>
+/// How <c>WrapItems</c> breaks its children into lines: each line taking as many as fit, or the lines filled evenly
+/// (seven tiles that fit six to a line go four and three, not six and one alone).
+/// </summary>
+public enum Wrapping : byte { Filled, Balanced }
+
 /// <summary>Main-axis distribution of free space when no child grows.</summary>
 public enum Justify : byte { Start, Center, End, SpaceBetween, SpaceAround }
 
@@ -612,6 +618,12 @@ public readonly record struct PinPosition(Align X, Align Y, float Dx = 0, float 
 }
 
 /// <summary>
+/// Where a radial gradient reaches its outer colour: the element's corners, or its edges, so a glow on a round element
+/// fades out with no rim.
+/// </summary>
+public enum RadialExtent : byte { Corners, Edges }
+
+/// <summary>
 /// A fill that changes across the element, <c>gradient: GradientFill.Linear(from, to, 90)</c>: what
 /// <c>.LinearGradient</c>, <c>.RadialGradient</c> and <c>.Stripes</c> draw, as a setting.
 /// </summary>
@@ -626,9 +638,9 @@ public readonly record struct GradientFill(
     public static GradientFill Linear(ColorF from, ColorF to, float angleDegrees = 180) =>
         new(GradientKind.Linear, from, to, angleDegrees);
 
-    /// <summary>From the centre to the corners, or to the edges when <paramref name="toEdges"/>.</summary>
-    public static GradientFill Radial(ColorF inner, ColorF outer, bool toEdges = false) =>
-        new(toEdges ? GradientKind.RadialToEdges : GradientKind.Radial, inner, outer, 0);
+    /// <summary>From the centre to the corners, or to the edges (<see cref="RadialExtent.Edges"/>).</summary>
+    public static GradientFill Radial(ColorF inner, ColorF outer, RadialExtent extent = RadialExtent.Corners) =>
+        new(extent == RadialExtent.Edges ? GradientKind.RadialToEdges : GradientKind.Radial, inner, outer, 0);
 
     /// <summary>Bands <paramref name="width"/> px wide in turn along the angle.</summary>
     public static GradientFill Stripes(ColorF first, ColorF second, float width, float angleDegrees = 180) =>

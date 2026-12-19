@@ -110,7 +110,7 @@ foreach (MethodDeclarationSyntax method in settings)
         : " " + string.Join(" ", method.ConstraintClauses.Select(c => c.ToString()));
     string cref = $"Element{{TMsg}}.{method.Identifier}{Cref(method)}";
     output.Append($"    /// <inheritdoc cref=\"{cref}\"/>\n");
-    // The setting's own markers ([SetsNothingForNone], [SetsId]), which the analyzer reads on the container's too.
+    // The setting's own markers ([SetsId]), which the analyzer reads on the container's too.
     foreach (AttributeListSyntax attributes in method.AttributeLists)
     {
         if (!attributes.Attributes.Any(attribute => attribute.Name.ToString() == "MethodImpl"))

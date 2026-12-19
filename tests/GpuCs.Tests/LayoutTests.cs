@@ -69,7 +69,7 @@ public class LayoutTests
 
         using (ui.Row().Id(2).Width(200))
         {
-            ui.Text("Quarterly figures.xlsx").Id(1).Ellipsis().Shrink(false);
+            ui.Text("Quarterly figures.xlsx").Id(1).Ellipsis().KeepSize();
             ui.Text(new string('x', 100)).Id(2).Ellipsis();
         }
 
@@ -163,11 +163,11 @@ public class LayoutTests
     public async Task BalancedLinesSplitEvenly()
     {
         using FontLibrary fonts = Headless.BundledFonts();
-        foreach (bool balance in (bool[])[false, true])
+        foreach (Wrapping wrapping in (Wrapping[])[Wrapping.Filled, Wrapping.Balanced])
         {
             var app = new SceneApp(ui =>
             {
-                using (ui.Row().Id(1).Width(560).Gap(10).WrapItems(balance: balance))
+                using (ui.Row().Id(1).Width(560).Gap(10).WrapItems(wrapping))
                 {
                     for (int i = 0; i < 7; i++)
                     {
@@ -180,7 +180,7 @@ public class LayoutTests
             host.Settle();
             float firstTop = host.Find("Tile 0").Bounds.Y;
             int onFirst = Enumerable.Range(0, 7).Count(tile => host.Find($"Tile {tile}").Bounds.Y == firstTop);
-            await Assert.That(onFirst).IsEqualTo(balance ? 4 : 6);
+            await Assert.That(onFirst).IsEqualTo(wrapping == Wrapping.Balanced ? 4 : 6);
             // Still two lines: balancing never adds one.
             await Assert.That(host.Find("Tile 6").Bounds.Y).IsEqualTo(firstTop + 50);
         }

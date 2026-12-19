@@ -253,7 +253,7 @@ public class TableLoadTests
                 {
                     if (moved < 0)
                     {
-                        Box(id: 2).Height(-moved).Width(10).Shrink(false);
+                        Box(id: 2).Height(-moved).Width(10).KeepSize();
                     }
 
                     using (Column(id: 6).Translate(0, moved))
@@ -269,7 +269,7 @@ public class TableLoadTests
             {
                 using (Row(id: 4).Width(200).Height(300).Scroll(ScrollMode.Horizontal).Label("Strip"))
                 {
-                    Box(id: 2).Width(450).Height(10).Shrink(false);
+                    Box(id: 2).Width(450).Height(10).KeepSize();
                     Orders(CurrentUi, 3);
                 }
 
@@ -285,7 +285,7 @@ public class TableLoadTests
 
         private void Orders(Ui<int> ui, int key)
         {
-            using (Container<int> grid = ui.Table(TableState, Count, 1).Id(key).Width(300).Shrink(false)
+            using (Container<int> grid = ui.Table(TableState, Count, 1).Id(key).Width(300).KeepSize()
                 .Label("Orders"))
             {
                 foreach (int row in grid.RowsOnScreen)

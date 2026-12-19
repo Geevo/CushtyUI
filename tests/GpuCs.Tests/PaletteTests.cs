@@ -553,8 +553,8 @@ public class PaletteTests
             Root.Fill(Colors.Background);
             using (Column(id: 1).FillWidth().Height(600).Scroll().Label("Page"))
             {
-                Text("Top of the page").Id(2).Height(40).Shrink(false);
-                Box(id: 3).Height(3000).FillWidth().Shrink(false);
+                Text("Top of the page").Id(2).Height(40).KeepSize();
+                Box(id: 3).Height(3000).FillWidth().KeepSize();
                 CommandPalette(Palette, Commands, -1, id: 4);
                 if (ShowPopup)
                 {

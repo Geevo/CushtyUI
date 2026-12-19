@@ -316,12 +316,12 @@ public sealed partial class GalleryApp : App
         ColorF partner = Look.Partner(_accent);
         Box().Decorative()
             .Size(900).Absolute(-260, -320)
-            .Radius(450).RadialGradient(accent.WithAlpha(alpha), accent.WithAlpha(0), toEdges: true);
+            .Radius(450).RadialGradient(accent.WithAlpha(alpha), accent.WithAlpha(0), RadialExtent.Edges);
         Box().Decorative()
             .Size(720).Absolute(-200, 420)
-            .Radius(360).RadialGradient(partner.WithAlpha(alpha * 0.8f), partner.WithAlpha(0), toEdges: true);
+            .Radius(360).RadialGradient(partner.WithAlpha(alpha * 0.8f), partner.WithAlpha(0), RadialExtent.Edges);
         Box().Decorative().Size(900).Absolute(Width - 520, -360).Radius(450)
-            .RadialGradient(partner.WithAlpha(alpha * 0.45f), partner.WithAlpha(0), toEdges: true);
+            .RadialGradient(partner.WithAlpha(alpha * 0.45f), partner.WithAlpha(0), RadialExtent.Edges);
     }
 
     // Below 1200 px, at the window's smallest, the page takes room from the margins.

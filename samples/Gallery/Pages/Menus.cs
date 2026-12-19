@@ -352,7 +352,7 @@ public sealed partial class MenusPage : GalleryView
         {
             using (Row(role: Role.Group, label: "Folders")
                 .Gap(12)
-                .Animate(Colors.Spring).WrapItems(balance: true))
+                .Animate(Colors.Spring).WrapItems(Wrapping.Balanced))
             {
                 for (int i = 0; i < _fileCount; i++)
                 {

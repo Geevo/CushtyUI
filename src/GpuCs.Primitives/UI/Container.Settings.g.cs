@@ -163,11 +163,19 @@ public readonly partial struct Container<TMsg>
         return this;
     }
 
-    /// <inheritdoc cref="Element{TMsg}.Shrink(bool)"/>
+    /// <inheritdoc cref="Element{TMsg}.Shrink()"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> Shrink(bool shrink = true)
+    public Container<TMsg> Shrink()
     {
-        _element.Shrink(shrink);
+        _element.Shrink();
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.KeepSize()"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> KeepSize()
+    {
+        _element.KeepSize();
         return this;
     }
 
@@ -211,11 +219,11 @@ public readonly partial struct Container<TMsg>
         return this;
     }
 
-    /// <inheritdoc cref="Element{TMsg}.WrapItems(bool, bool)"/>
+    /// <inheritdoc cref="Element{TMsg}.WrapItems(Wrapping)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> WrapItems(bool wrap = true, bool balance = false)
+    public Container<TMsg> WrapItems(Wrapping wrapping = Wrapping.Filled)
     {
-        _element.WrapItems(wrap, balance);
+        _element.WrapItems(wrapping);
         return this;
     }
 
@@ -620,11 +628,11 @@ public readonly partial struct Container<TMsg>
         return this;
     }
 
-    /// <inheritdoc cref="Element{TMsg}.RadialGradient(ColorF, ColorF, bool)"/>
+    /// <inheritdoc cref="Element{TMsg}.RadialGradient(ColorF, ColorF, RadialExtent)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> RadialGradient(ColorF inner, ColorF outer, bool toEdges = false)
+    public Container<TMsg> RadialGradient(ColorF inner, ColorF outer, RadialExtent extent = RadialExtent.Corners)
     {
-        _element.RadialGradient(inner, outer, toEdges);
+        _element.RadialGradient(inner, outer, extent);
         return this;
     }
 
@@ -669,7 +677,6 @@ public readonly partial struct Container<TMsg>
     }
 
     /// <inheritdoc cref="Element{TMsg}.Bold(bool)"/>
-    [SetsNothingForNone]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> Bold(bool on = true)
     {
@@ -1126,7 +1133,6 @@ public readonly partial struct Container<TMsg>
     }
 
     /// <inheritdoc cref="Element{TMsg}.StickToEnd(bool)"/>
-    [SetsNothingForNone]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> StickToEnd(bool on = true)
     {
@@ -1551,7 +1557,6 @@ public readonly partial struct Container<TMsg>
     }
 
     /// <inheritdoc cref="Element{TMsg}.LineNumbers(bool)"/>
-    [SetsNothingForNone]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> LineNumbers(bool on = true)
     {
@@ -1592,7 +1597,6 @@ public readonly partial struct Container<TMsg>
     }
 
     /// <inheritdoc cref="Element{TMsg}.OnKey(int, TMsg?)"/>
-    [SetsNothingForNone]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> OnKey(int key, TMsg? command)
     {
@@ -1601,7 +1605,6 @@ public readonly partial struct Container<TMsg>
     }
 
     /// <inheritdoc cref="Element{TMsg}.OnKey(int, KeyModifiers, TMsg?)"/>
-    [SetsNothingForNone]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> OnKey(int key, KeyModifiers modifiers, TMsg? command)
     {
@@ -1882,7 +1885,6 @@ public readonly partial struct Container<TMsg>
     }
 
     /// <inheritdoc cref="Element{TMsg}.Disabled(bool)"/>
-    [SetsNothingForNone]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> Disabled(bool disabled = true)
     {
@@ -1891,7 +1893,6 @@ public readonly partial struct Container<TMsg>
     }
 
     /// <inheritdoc cref="Element{TMsg}.ReadOnly(bool)"/>
-    [SetsNothingForNone]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> ReadOnly(bool readOnly = true)
     {
@@ -1900,7 +1901,6 @@ public readonly partial struct Container<TMsg>
     }
 
     /// <inheritdoc cref="Element{TMsg}.Busy(bool)"/>
-    [SetsNothingForNone]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> Busy(bool busy = true)
     {
@@ -2189,7 +2189,6 @@ public readonly partial struct Container<TMsg>
     }
 
     /// <inheritdoc cref="Element{TMsg}.Width(Length?)"/>
-    [SetsNothingForNone]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> Width(Length? value)
     {
@@ -2198,7 +2197,6 @@ public readonly partial struct Container<TMsg>
     }
 
     /// <inheritdoc cref="Element{TMsg}.Height(Length?)"/>
-    [SetsNothingForNone]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> Height(Length? value)
     {
@@ -2207,7 +2205,6 @@ public readonly partial struct Container<TMsg>
     }
 
     /// <inheritdoc cref="Element{TMsg}.Size(Length?)"/>
-    [SetsNothingForNone]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> Size(Length? value)
     {
@@ -2216,7 +2213,6 @@ public readonly partial struct Container<TMsg>
     }
 
     /// <inheritdoc cref="Element{TMsg}.MinWidth(float?)"/>
-    [SetsNothingForNone]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> MinWidth(float? value)
     {
@@ -2225,7 +2221,6 @@ public readonly partial struct Container<TMsg>
     }
 
     /// <inheritdoc cref="Element{TMsg}.MaxWidth(float?)"/>
-    [SetsNothingForNone]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> MaxWidth(float? value)
     {
@@ -2234,7 +2229,6 @@ public readonly partial struct Container<TMsg>
     }
 
     /// <inheritdoc cref="Element{TMsg}.MinHeight(float?)"/>
-    [SetsNothingForNone]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> MinHeight(float? value)
     {
@@ -2243,7 +2237,6 @@ public readonly partial struct Container<TMsg>
     }
 
     /// <inheritdoc cref="Element{TMsg}.MaxHeight(float?)"/>
-    [SetsNothingForNone]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> MaxHeight(float? value)
     {
@@ -2252,7 +2245,6 @@ public readonly partial struct Container<TMsg>
     }
 
     /// <inheritdoc cref="Element{TMsg}.MaxWidthOfParent(float?)"/>
-    [SetsNothingForNone]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> MaxWidthOfParent(float? value)
     {
@@ -2261,7 +2253,6 @@ public readonly partial struct Container<TMsg>
     }
 
     /// <inheritdoc cref="Element{TMsg}.MaxHeightOfParent(float?)"/>
-    [SetsNothingForNone]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> MaxHeightOfParent(float? value)
     {
@@ -2269,17 +2260,7 @@ public readonly partial struct Container<TMsg>
         return this;
     }
 
-    /// <inheritdoc cref="Element{TMsg}.Shrink(bool?)"/>
-    [SetsNothingForNone]
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> Shrink(bool? value)
-    {
-        _element.Shrink(value);
-        return this;
-    }
-
     /// <inheritdoc cref="Element{TMsg}.Pad(Edges?)"/>
-    [SetsNothingForNone]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> Pad(Edges? value)
     {
@@ -2288,7 +2269,6 @@ public readonly partial struct Container<TMsg>
     }
 
     /// <inheritdoc cref="Element{TMsg}.Margin(Edges?)"/>
-    [SetsNothingForNone]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> Margin(Edges? value)
     {
@@ -2297,7 +2277,6 @@ public readonly partial struct Container<TMsg>
     }
 
     /// <inheritdoc cref="Element{TMsg}.Gap(float?)"/>
-    [SetsNothingForNone]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> Gap(float? value)
     {
@@ -2306,7 +2285,6 @@ public readonly partial struct Container<TMsg>
     }
 
     /// <inheritdoc cref="Element{TMsg}.AlignItems(Align?)"/>
-    [SetsNothingForNone]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> AlignItems(Align? value)
     {
@@ -2315,7 +2293,6 @@ public readonly partial struct Container<TMsg>
     }
 
     /// <inheritdoc cref="Element{TMsg}.Justify(Justify?)"/>
-    [SetsNothingForNone]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> Justify(Justify? value)
     {
@@ -2324,7 +2301,6 @@ public readonly partial struct Container<TMsg>
     }
 
     /// <inheritdoc cref="Element{TMsg}.AlignSelf(Align?)"/>
-    [SetsNothingForNone]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> AlignSelf(Align? value)
     {
@@ -2333,7 +2309,6 @@ public readonly partial struct Container<TMsg>
     }
 
     /// <inheritdoc cref="Element{TMsg}.Columns(int?)"/>
-    [SetsNothingForNone]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> Columns(int? value)
     {
@@ -2342,7 +2317,6 @@ public readonly partial struct Container<TMsg>
     }
 
     /// <inheritdoc cref="Element{TMsg}.Pin(PinPosition?)"/>
-    [SetsNothingForNone]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> Pin(PinPosition? value)
     {
@@ -2351,7 +2325,6 @@ public readonly partial struct Container<TMsg>
     }
 
     /// <inheritdoc cref="Element{TMsg}.Fill(ColorF?)"/>
-    [SetsNothingForNone]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> Fill(ColorF? value)
     {
@@ -2360,7 +2333,6 @@ public readonly partial struct Container<TMsg>
     }
 
     /// <inheritdoc cref="Element{TMsg}.Gradient(GradientFill?)"/>
-    [SetsNothingForNone]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> Gradient(GradientFill? value)
     {
@@ -2369,7 +2341,6 @@ public readonly partial struct Container<TMsg>
     }
 
     /// <inheritdoc cref="Element{TMsg}.HoverFill(ColorF?)"/>
-    [SetsNothingForNone]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> HoverFill(ColorF? value)
     {
@@ -2378,7 +2349,6 @@ public readonly partial struct Container<TMsg>
     }
 
     /// <inheritdoc cref="Element{TMsg}.PressedFill(ColorF?)"/>
-    [SetsNothingForNone]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> PressedFill(ColorF? value)
     {
@@ -2387,7 +2357,6 @@ public readonly partial struct Container<TMsg>
     }
 
     /// <inheritdoc cref="Element{TMsg}.HoverTextColor(ColorF?)"/>
-    [SetsNothingForNone]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> HoverTextColor(ColorF? value)
     {
@@ -2396,7 +2365,6 @@ public readonly partial struct Container<TMsg>
     }
 
     /// <inheritdoc cref="Element{TMsg}.PressedTextColor(ColorF?)"/>
-    [SetsNothingForNone]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> PressedTextColor(ColorF? value)
     {
@@ -2405,7 +2373,6 @@ public readonly partial struct Container<TMsg>
     }
 
     /// <inheritdoc cref="Element{TMsg}.HoverBorder(ColorF?)"/>
-    [SetsNothingForNone]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> HoverBorder(ColorF? value)
     {
@@ -2414,7 +2381,6 @@ public readonly partial struct Container<TMsg>
     }
 
     /// <inheritdoc cref="Element{TMsg}.DragOverFill(ColorF?)"/>
-    [SetsNothingForNone]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> DragOverFill(ColorF? value)
     {
@@ -2423,7 +2389,6 @@ public readonly partial struct Container<TMsg>
     }
 
     /// <inheritdoc cref="Element{TMsg}.DragOverBorder(ColorF?)"/>
-    [SetsNothingForNone]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> DragOverBorder(ColorF? value)
     {
@@ -2432,7 +2397,6 @@ public readonly partial struct Container<TMsg>
     }
 
     /// <inheritdoc cref="Element{TMsg}.DragOverBorder(Outline?)"/>
-    [SetsNothingForNone]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> DragOverBorder(Outline? value)
     {
@@ -2441,7 +2405,6 @@ public readonly partial struct Container<TMsg>
     }
 
     /// <inheritdoc cref="Element{TMsg}.HoverBorder(Outline?)"/>
-    [SetsNothingForNone]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> HoverBorder(Outline? value)
     {
@@ -2450,7 +2413,6 @@ public readonly partial struct Container<TMsg>
     }
 
     /// <inheritdoc cref="Element{TMsg}.Radius(float?)"/>
-    [SetsNothingForNone]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> Radius(float? value)
     {
@@ -2459,7 +2421,6 @@ public readonly partial struct Container<TMsg>
     }
 
     /// <inheritdoc cref="Element{TMsg}.Border(Outline?)"/>
-    [SetsNothingForNone]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> Border(Outline? value)
     {
@@ -2468,7 +2429,6 @@ public readonly partial struct Container<TMsg>
     }
 
     /// <inheritdoc cref="Element{TMsg}.Shadow(BoxShadow?)"/>
-    [SetsNothingForNone]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> Shadow(BoxShadow? value)
     {
@@ -2477,7 +2437,6 @@ public readonly partial struct Container<TMsg>
     }
 
     /// <inheritdoc cref="Element{TMsg}.Opacity(float?)"/>
-    [SetsNothingForNone]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> Opacity(float? value)
     {
@@ -2486,7 +2445,6 @@ public readonly partial struct Container<TMsg>
     }
 
     /// <inheritdoc cref="Element{TMsg}.FocusRing(bool?)"/>
-    [SetsNothingForNone]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> FocusRing(bool? value)
     {
@@ -2495,7 +2453,6 @@ public readonly partial struct Container<TMsg>
     }
 
     /// <inheritdoc cref="Element{TMsg}.Scroll(ScrollMode?)"/>
-    [SetsNothingForNone]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> Scroll(ScrollMode? value)
     {
@@ -2504,7 +2461,6 @@ public readonly partial struct Container<TMsg>
     }
 
     /// <inheritdoc cref="Element{TMsg}.ScrollsItself(ScrollMode?)"/>
-    [SetsNothingForNone]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> ScrollsItself(ScrollMode? value)
     {
@@ -2513,7 +2469,6 @@ public readonly partial struct Container<TMsg>
     }
 
     /// <inheritdoc cref="Element{TMsg}.Transition(Transition?)"/>
-    [SetsNothingForNone]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> Transition(Transition? value)
     {
@@ -2522,7 +2477,6 @@ public readonly partial struct Container<TMsg>
     }
 
     /// <inheritdoc cref="Element{TMsg}.Animate(SpringSpec?)"/>
-    [SetsNothingForNone]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> Animate(SpringSpec? value)
     {
@@ -2531,7 +2485,6 @@ public readonly partial struct Container<TMsg>
     }
 
     /// <inheritdoc cref="Element{TMsg}.FontSize(float?)"/>
-    [SetsNothingForNone]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> FontSize(float? value)
     {
@@ -2540,7 +2493,6 @@ public readonly partial struct Container<TMsg>
     }
 
     /// <inheritdoc cref="Element{TMsg}.Font(FontId?)"/>
-    [SetsNothingForNone]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> Font(FontId? value)
     {
@@ -2549,7 +2501,6 @@ public readonly partial struct Container<TMsg>
     }
 
     /// <inheritdoc cref="Element{TMsg}.TextColor(ColorF?)"/>
-    [SetsNothingForNone]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> TextColor(ColorF? value)
     {
@@ -2558,7 +2509,6 @@ public readonly partial struct Container<TMsg>
     }
 
     /// <inheritdoc cref="Element{TMsg}.Ellipsis(EllipsisAt?)"/>
-    [SetsNothingForNone]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> Ellipsis(EllipsisAt? value)
     {
@@ -2567,7 +2517,6 @@ public readonly partial struct Container<TMsg>
     }
 
     /// <inheritdoc cref="Element{TMsg}.TabSize(int?)"/>
-    [SetsNothingForNone]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> TabSize(int? value)
     {
@@ -2576,7 +2525,6 @@ public readonly partial struct Container<TMsg>
     }
 
     /// <inheritdoc cref="Element{TMsg}.LineHeight(float?)"/>
-    [SetsNothingForNone]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> LineHeight(float? value)
     {
@@ -2585,7 +2533,6 @@ public readonly partial struct Container<TMsg>
     }
 
     /// <inheritdoc cref="Element{TMsg}.LetterSpacing(float?)"/>
-    [SetsNothingForNone]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> LetterSpacing(float? value)
     {
@@ -2594,7 +2541,6 @@ public readonly partial struct Container<TMsg>
     }
 
     /// <inheritdoc cref="Element{TMsg}.TextAlign(TextAlign?)"/>
-    [SetsNothingForNone]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> TextAlign(TextAlign? value)
     {
@@ -2603,7 +2549,6 @@ public readonly partial struct Container<TMsg>
     }
 
     /// <inheritdoc cref="Element{TMsg}.OnClick(TMsg?)"/>
-    [SetsNothingForNone]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> OnClick(TMsg? value)
     {
@@ -2612,7 +2557,6 @@ public readonly partial struct Container<TMsg>
     }
 
     /// <inheritdoc cref="Element{TMsg}.OnChange(TMsg?)"/>
-    [SetsNothingForNone]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> OnChange(TMsg? value)
     {
@@ -2621,7 +2565,6 @@ public readonly partial struct Container<TMsg>
     }
 
     /// <inheritdoc cref="Element{TMsg}.OnDismiss(TMsg?)"/>
-    [SetsNothingForNone]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> OnDismiss(TMsg? value)
     {
@@ -2630,7 +2573,6 @@ public readonly partial struct Container<TMsg>
     }
 
     /// <inheritdoc cref="Element{TMsg}.OnDoubleClick(TMsg?)"/>
-    [SetsNothingForNone]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> OnDoubleClick(TMsg? value)
     {
@@ -2639,7 +2581,6 @@ public readonly partial struct Container<TMsg>
     }
 
     /// <inheritdoc cref="Element{TMsg}.OnFocusChange(TMsg?)"/>
-    [SetsNothingForNone]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> OnFocusChange(TMsg? value)
     {
@@ -2648,7 +2589,6 @@ public readonly partial struct Container<TMsg>
     }
 
     /// <inheritdoc cref="Element{TMsg}.OnFileDrop(TMsg?)"/>
-    [SetsNothingForNone]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> OnFileDrop(TMsg? value)
     {
@@ -2657,7 +2597,6 @@ public readonly partial struct Container<TMsg>
     }
 
     /// <inheritdoc cref="Element{TMsg}.Cursor(PointerCursor?)"/>
-    [SetsNothingForNone]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> Cursor(PointerCursor? value)
     {
@@ -2666,7 +2605,6 @@ public readonly partial struct Container<TMsg>
     }
 
     /// <inheritdoc cref="Element{TMsg}.HitTest(bool?)"/>
-    [SetsNothingForNone]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> HitTest(bool? value)
     {
@@ -2675,7 +2613,6 @@ public readonly partial struct Container<TMsg>
     }
 
     /// <inheritdoc cref="Element{TMsg}.FillWidth(bool)"/>
-    [SetsNothingForNone]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> FillWidth(bool on)
     {
@@ -2684,7 +2621,6 @@ public readonly partial struct Container<TMsg>
     }
 
     /// <inheritdoc cref="Element{TMsg}.FillHeight(bool)"/>
-    [SetsNothingForNone]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> FillHeight(bool on)
     {
@@ -2693,7 +2629,6 @@ public readonly partial struct Container<TMsg>
     }
 
     /// <inheritdoc cref="Element{TMsg}.Grow(bool)"/>
-    [SetsNothingForNone]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> Grow(bool on)
     {
@@ -2702,7 +2637,6 @@ public readonly partial struct Container<TMsg>
     }
 
     /// <inheritdoc cref="Element{TMsg}.Share(bool)"/>
-    [SetsNothingForNone]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> Share(bool on)
     {
@@ -2711,7 +2645,6 @@ public readonly partial struct Container<TMsg>
     }
 
     /// <inheritdoc cref="Element{TMsg}.Center(bool)"/>
-    [SetsNothingForNone]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> Center(bool on)
     {
@@ -2720,7 +2653,6 @@ public readonly partial struct Container<TMsg>
     }
 
     /// <inheritdoc cref="Element{TMsg}.Clip(bool)"/>
-    [SetsNothingForNone]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> Clip(bool on)
     {
@@ -2729,7 +2661,6 @@ public readonly partial struct Container<TMsg>
     }
 
     /// <inheritdoc cref="Element{TMsg}.ShowOnHover(bool)"/>
-    [SetsNothingForNone]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> ShowOnHover(bool on)
     {
@@ -2738,7 +2669,6 @@ public readonly partial struct Container<TMsg>
     }
 
     /// <inheritdoc cref="Element{TMsg}.HideOnHover(bool)"/>
-    [SetsNothingForNone]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> HideOnHover(bool on)
     {
@@ -2747,7 +2677,6 @@ public readonly partial struct Container<TMsg>
     }
 
     /// <inheritdoc cref="Element{TMsg}.Scrollbars(bool)"/>
-    [SetsNothingForNone]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> Scrollbars(bool on)
     {
@@ -2756,7 +2685,6 @@ public readonly partial struct Container<TMsg>
     }
 
     /// <inheritdoc cref="Element{TMsg}.WindowDrag(bool)"/>
-    [SetsNothingForNone]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> WindowDrag(bool on)
     {
@@ -2765,7 +2693,6 @@ public readonly partial struct Container<TMsg>
     }
 
     /// <inheritdoc cref="Element{TMsg}.Italic(bool)"/>
-    [SetsNothingForNone]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> Italic(bool on)
     {
@@ -2774,7 +2701,6 @@ public readonly partial struct Container<TMsg>
     }
 
     /// <inheritdoc cref="Element{TMsg}.Muted(bool)"/>
-    [SetsNothingForNone]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> Muted(bool on)
     {
@@ -2783,7 +2709,6 @@ public readonly partial struct Container<TMsg>
     }
 
     /// <inheritdoc cref="Element{TMsg}.Snap(bool)"/>
-    [SetsNothingForNone]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> Snap(bool on)
     {
@@ -2792,7 +2717,6 @@ public readonly partial struct Container<TMsg>
     }
 
     /// <inheritdoc cref="Element{TMsg}.NaturalWidth(bool)"/>
-    [SetsNothingForNone]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> NaturalWidth(bool on)
     {

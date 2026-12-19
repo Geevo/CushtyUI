@@ -104,7 +104,8 @@ gpu-cs's own native libraries: in a worktree, link the checkout's `native/out`.
   A key not bound goes on by itself; `.OnKey(KeyState, ...)` is for a control that reads every key.
 - Text sizes from the theme's scale, `.Small()`, `.Heading()`, `.Title()` and the rest, not `.FontSize(24)`: an
   app's look changes in its theme, and every page with it.
-- Equal columns: `.Share()`. Content-sized growth: `.Grow()`. A fixed width that may give way: `.Shrink()`.
+- Equal columns: `.Share()`. Content-sized growth: `.Grow()`. A fixed width that may give way: `.Shrink()`; what
+  gives way by default (an ellipsised text) and must not: `.KeepSize()`.
 - Padding is `.Pad(12)` on every side, `.PadX(12)` and `.PadY(8)`, one side `.PadTop(8)`, and each after the
   first changes only its sides: `.PadX(12).PadY(8)`, `.Pad(12).PadTop(16)`. A column stretches its children but a
   button keeps its width: `.SelfStretch()` or `.FillWidth()` widens it. A fixed

@@ -89,10 +89,10 @@ public sealed partial class HomePage(GalleryApp app) : GalleryView
             ColorF dusk = new(0.05f, 0.02f, 0.2f, 0.35f);
             Box().Decorative()
                 .Size(420).Absolute(560, -140)
-                .Radius(210).RadialGradient(white.WithAlpha(0.45f), white.WithAlpha(0), toEdges: true);
+                .Radius(210).RadialGradient(white.WithAlpha(0.45f), white.WithAlpha(0), RadialExtent.Edges);
             Box().Decorative()
                 .Size(260).Absolute(820, 170)
-                .Radius(130).RadialGradient(dusk, dusk.WithAlpha(0), toEdges: true);
+                .Radius(130).RadialGradient(dusk, dusk.WithAlpha(0), RadialExtent.Edges);
             Box().Decorative()
                 .Size(320).Absolute(640, 40)
                 .Radius(160).Border(1.5f, white.WithAlpha(0.28f));

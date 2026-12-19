@@ -142,14 +142,25 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// Lets this element give way when its row (or column) is short of room, in proportion to its size and down to its
     /// <see cref="MinWidth"/> (or <see cref="MinHeight"/>), as CSS's flex-shrink. Its <see cref="Width(float)"/> is
     /// then where it starts: <c>.Width(200).Shrink().MinWidth(120)</c> is 200 where it fits and narrower where it
-    /// doesn't.
+    /// doesn't. <see cref="KeepSize"/> is the opposite.
     /// </summary>
-    public Element<TMsg> Shrink(bool shrink = true)
+    public Element<TMsg> Shrink()
     {
-        // False is said, not left out: what shrinks by default (an ellipsised or wrapping text, a growing child)
-        // keeps its size.
-        Desc.Layout.Shrink = shrink;
-        Desc.Layout.KeepsSize = !shrink;
+        Desc.Layout.Shrink = true;
+        Desc.Layout.KeepsSize = false;
+        return this;
+    }
+
+    /// <summary>
+    /// Keeps this element's size when its row (or column) is short of room: what gives way by default (an ellipsised
+    /// or wrapping text, a growing child, a scroll area) holds its width or height, and the others give way instead.
+    /// <c>Text(name).Ellipsis().KeepSize()</c> is a file name that pushes its row's other cells narrower.
+    /// <see cref="Shrink"/> is the opposite.
+    /// </summary>
+    public Element<TMsg> KeepSize()
+    {
+        Desc.Layout.Shrink = false;
+        Desc.Layout.KeepsSize = true;
         return this;
     }
 
@@ -204,15 +215,15 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// <summary>
     /// Children that don't fit flow onto more lines: a row's onto rows below, a column's into columns beside, spaced by
     /// <c>Gap(along, between)</c>. Growable children share what is left of their line. It asks for one line's length
-    /// and shrinks to fit like wrapping text. With <paramref name="balance"/> the lines are filled evenly, as CSS's
-    /// <c>text-wrap: balance</c> does for words: in as few lines, each as short as it can be, so seven tiles that fit
-    /// six to a line go four and three, not six and one alone. Good for tiles and cards; chips and tags read fine
-    /// filled line by line.
+    /// and shrinks to fit like wrapping text. Each line takes as many as fit (<see cref="Wrapping.Filled"/>); with
+    /// <see cref="Wrapping.Balanced"/> the lines are filled evenly, as CSS's <c>text-wrap: balance</c> does for words:
+    /// in as few lines, each as short as it can be, so seven tiles that fit six to a line go four and three, not six
+    /// and one alone. Good for tiles and cards; chips and tags read fine filled line by line.
     /// </summary>
-    public Element<TMsg> WrapItems(bool wrap = true, bool balance = false)
+    public Element<TMsg> WrapItems(Wrapping wrapping = Wrapping.Filled)
     {
-        Desc.Layout.Wrap = wrap;
-        Desc.Layout.Balance = balance;
+        Desc.Layout.Wrap = true;
+        Desc.Layout.Balance = wrapping == Wrapping.Balanced;
         return this;
     }
 

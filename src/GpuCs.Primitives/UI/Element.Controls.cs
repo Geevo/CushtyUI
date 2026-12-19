@@ -427,7 +427,6 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// numbers are drawn with the field's text, scrolling with it, and aren't text: not selected, copied or read.
     /// Code runs left to right in every language, so the field does too, its gutter at the left.
     /// </summary>
-    [SetsNothingForNone]
     public Element<TMsg> LineNumbers(bool on = true)
     {
         FieldPart.LineNumbers = on;
@@ -505,12 +504,10 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// As <see cref="OnKey(int, TMsg)"/> when <paramref name="command"/> has one; null leaves the key unbound, to go
     /// on to the elements around: <c>.OnKey(Keys.Escape, replying ? CancelReplyCommand : null)</c>.
     /// </summary>
-    [SetsNothingForNone]
     public Element<TMsg> OnKey(int key, TMsg? command) =>
         command.HasValue ? OnKey(key, KeyModifiers.None, command.Value) : this;
 
     /// <inheritdoc cref="OnKey(int, TMsg?)"/>
-    [SetsNothingForNone]
     public Element<TMsg> OnKey(int key, KeyModifiers modifiers, TMsg? command) =>
         command.HasValue ? OnKey(key, modifiers, command.Value) : this;
 
@@ -953,7 +950,6 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// actions are ignored, Tab skips it, it loses focus, and it is dimmed by the theme's
     /// <see cref="Theme.DisabledOpacity"/>. Tooltips still show. Reported as disabled in the semantic tree.
     /// </summary>
-    [SetsNothingForNone]
     public Element<TMsg> Disabled(bool disabled = true)
     {
         Desc.Disabled = disabled;
@@ -965,7 +961,6 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// elsewhere. It and everything in it take no input, as <see cref="Disabled"/> does (no click, hover, press, Tab or
     /// assistive action), but keep their full colours, and a screen reader hears it read-only, not unavailable.
     /// </summary>
-    [SetsNothingForNone]
     public Element<TMsg> ReadOnly(bool readOnly = true)
     {
         Desc.ReadOnly = readOnly;
@@ -974,7 +969,6 @@ public readonly partial struct Element<TMsg> where TMsg : struct
 
     /// <summary>What this element holds is still loading (skeletons stand in for it): a screen reader says so, as
     /// for <c>aria-busy</c>.</summary>
-    [SetsNothingForNone]
     public Element<TMsg> Busy(bool busy = true)
     {
         SemanticsPart.Busy = busy;

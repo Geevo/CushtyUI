@@ -381,12 +381,13 @@ public readonly partial struct Element<TMsg> where TMsg : struct
 
     /// <summary>
     /// Fills with a radial gradient from <paramref name="inner"/> at the centre to <paramref name="outer"/> at the
-    /// corners, or at the edges when <paramref name="toEdges"/> (a glow on a round element then fades out with no rim).
+    /// corners, or at the edges with <see cref="RadialExtent.Edges"/> (a glow on a round element then fades out with
+    /// no rim).
     /// </summary>
-    public Element<TMsg> RadialGradient(ColorF inner, ColorF outer, bool toEdges = false)
+    public Element<TMsg> RadialGradient(ColorF inner, ColorF outer, RadialExtent extent = RadialExtent.Corners)
     {
         Desc.Paint.Fill = inner;
-        Desc.Paint.Gradient = toEdges ? GradientKind.RadialToEdges : GradientKind.Radial;
+        Desc.Paint.Gradient = extent == RadialExtent.Edges ? GradientKind.RadialToEdges : GradientKind.Radial;
         Desc.Paint.GradientTo = outer;
         Desc.Paint.GradientAngle = 0;
         return this;
