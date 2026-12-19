@@ -9,6 +9,11 @@ on:
         description: "Test filter (blank runs the whole suite)"
         default: ""
 
+# A new run stops one still going: only the latest code's results are worth the minutes.
+concurrency:
+  group: mac
+  cancel-in-progress: true
+
 jobs:
   metal:
     runs-on: macos-15
