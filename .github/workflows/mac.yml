@@ -9,9 +9,9 @@ on:
         description: "Test filter (blank runs the whole suite)"
         default: ""
 
-# A new run stops one still going: only the latest code's results are worth the minutes.
+# A new run of a branch stops that branch's run still going: only its latest code's results are worth the minutes.
 concurrency:
-  group: mac
+  group: mac-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
