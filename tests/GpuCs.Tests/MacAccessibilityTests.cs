@@ -19,6 +19,11 @@ public class MacAccessibilityTests
     private static string Text(nint element, string selector) =>
         Objc.Text(Objc.Send(element, Objc.Sel(selector)));
 
+    // An element's id in the tree the bridge reads, the windows' own, numbered apart from a host's.
+    [SupportedOSPlatform("macos")]
+    private static int IdOf(CocoaAccessibilityBridge bridge, string name, Role role) =>
+        Array.Find(bridge.Current.Nodes, node => node.Name == name && node.Role == role)!.VisualId;
+
     [SupportedOSPlatform("macos")]
     private static double Number(nint element, string selector) =>
         Objc.SendDouble(Objc.Send(element, Objc.Sel(selector)), Objc.Sel("doubleValue"));
@@ -48,18 +53,17 @@ public class MacAccessibilityTests
         try
         {
             CocoaAccessibilityBridge.Snapshot snapshot = bridge.Current;
-            nint wifi = bridge.ElementFor(host.Find("Wi-Fi", Role.Checkbox).VisualId);
-            nint dark = bridge.ElementFor(host.Find("Dark mode", Role.Switch).VisualId);
-            nint volume = bridge.ElementFor(host.Find("Volume", Role.Slider).VisualId);
-            nint name = bridge.ElementFor(host.Find("Your name", Role.TextField).VisualId);
-            nint title = bridge.ElementFor(host.Find("Settings", Role.Text).VisualId);
+            nint wifi = bridge.ElementFor(IdOf(bridge, "Wi-Fi", Role.Checkbox));
+            nint dark = bridge.ElementFor(IdOf(bridge, "Dark mode", Role.Switch));
+            nint volume = bridge.ElementFor(IdOf(bridge, "Volume", Role.Slider));
+            nint name = bridge.ElementFor(IdOf(bridge, "Your name", Role.TextField));
+            nint title = bridge.ElementFor(IdOf(bridge, "Settings", Role.Text));
 
             await Assert.That(Text(wifi, "accessibilityRole")).IsEqualTo("AXCheckBox");
             await Assert.That(Text(wifi, "accessibilityLabel")).IsEqualTo("Wi-Fi");
             await Assert.That(Text(wifi, "accessibilityRoleDescription")).IsNotEmpty();
             await Assert.That(Number(wifi, "accessibilityValue")).IsEqualTo(1);
-            string darkSays = $"{Text(dark, "accessibilityRole")} {Text(dark, "accessibilityRoleDescription")}";
-            await Assert.That(Text(dark, "accessibilitySubrole")).IsEqualTo("AXSwitch").Because(darkSays);
+            await Assert.That(Text(dark, "accessibilitySubrole")).IsEqualTo("AXSwitch");
             await Assert.That(Text(volume, "accessibilityRole")).IsEqualTo("AXSlider");
             await Assert.That(Number(volume, "accessibilityValue")).IsEqualTo(35);
             await Assert.That(Number(volume, "accessibilityMaxValue")).IsEqualTo(100);
@@ -95,7 +99,7 @@ public class MacAccessibilityTests
 
             // Read again, the elements are the same objects and say what changed.
             bridge.Refresh(force: true, notify: false);
-            await Assert.That(bridge.ElementFor(host.Find("Wi-Fi", Role.Checkbox).VisualId)).IsEqualTo(wifi);
+            await Assert.That(bridge.ElementFor(IdOf(bridge, "Wi-Fi", Role.Checkbox))).IsEqualTo(wifi);
             await Assert.That(Number(wifi, "accessibilityValue")).IsEqualTo(0);
             await Assert.That(Text(name, "accessibilityValue")).IsEqualTo("Ada");
             await Assert.That(bridge.ElementCount).IsLessThanOrEqualTo(bridge.Current.Nodes.Length);
@@ -123,7 +127,7 @@ public class MacAccessibilityTests
         using var bridge = new CocoaAccessibilityBridge(
             (ISemanticTree)host.WindowActions, host.WindowActions, null, static () => { });
         bridge.Attach();
-        SemanticNode wifi = host.Find("Wi-Fi", Role.Checkbox);
+        SemanticNode wifi = Array.Find(bridge.Current.Nodes, node => node.Name == "Wi-Fi")!;
         int root = Array.FindIndex(bridge.Current.Nodes, node => node.Parent < 0);
         nint hit = bridge.HitTest(root, wifi.Bounds.Center.X, wifi.Bounds.Center.Y);
         await Assert.That(hit).IsEqualTo(bridge.ElementFor(wifi.VisualId));

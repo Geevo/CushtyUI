@@ -154,6 +154,8 @@ internal static unsafe class CocoaApp
     private static void ThemeChanged(nint self, nint selector, nint notification)
     {
         Pending.Enqueue(new PlatformEvent { Kind = PlatformEventKind.SystemThemeChanged, SystemTheme = Theme });
+        // Heard inside the wait, which goes on waiting for an event: one of the app's own ends it.
+        WakeFromAnyThread();
     }
 
     /// <summary>The system's light or dark appearance.</summary>

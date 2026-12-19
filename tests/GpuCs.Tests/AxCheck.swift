@@ -161,7 +161,7 @@ if let control = find(window, "AXTextField", "Search pages") {
 if let search = find(window, "AXTextField", "Search pages") {
     AXUIElementSetAttributeValue(search, "AXValue" as CFString, "" as CFString)
 }
-if let editor = wait(5, until: { findAny("Rich editor") != nil }) ? findAny("Rich editor") : nil {
+if let editor = wait(5, until: { findAny("Editor") != nil }) ? findAny("Editor") : nil {
     AXUIElementPerformAction(editor, "AXPress" as CFString)
 }
 var titles: [String] = []
