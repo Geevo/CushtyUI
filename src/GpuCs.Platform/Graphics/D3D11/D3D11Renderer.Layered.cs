@@ -112,6 +112,7 @@ public sealed unsafe partial class D3D11Renderer
             renderer._overWidth = renderer._width;
             renderer._overHeight = renderer._height;
             renderer._overShown = true; // cleared at the first frame
+            QueueOver(gpu.Device);
             return true;
         }
 
@@ -128,6 +129,24 @@ public sealed unsafe partial class D3D11Renderer
                 "SetMaximumFrameLatency");
             renderer._frameReady = ((delegate* unmanaged[Stdcall]<nint, nint>)Native.Table(chain)[33])(chain);
             renderer._frameTaken = false;
+        }
+
+        // The layer over the views isn't waitable: its presents count against the device's frames queued, 3 by
+        // default, and with one present a frame for each layer its own waited a refresh at most frames it changed in
+        // (Web page Nudge: 47 of them in 3 s). The layer under the views keeps the pace, as before.
+        private static void QueueOver(nint device)
+        {
+            const uint Queued = 8;
+            Guid id = new(0x77db970f, 0x6276, 0x48ba, 0xba, 0x28, 0x07, 0x01, 0x43, 0xb4, 0x39, 0x2c); // IDXGIDevice1
+            if (Marshal.QueryInterface(device, in id, out nint dxgi) < 0)
+            {
+                return;
+            }
+
+            const int SetMaximumFrameLatency = 12;
+            _ = ((delegate* unmanaged[Stdcall]<nint, uint, int>)Native.Table(dxgi)[SetMaximumFrameLatency])(
+                dxgi, Queued);
+            Native.Release(ref dxgi);
         }
 
         // A view to draw into a swapchain's buffer.
