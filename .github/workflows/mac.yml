@@ -53,39 +53,7 @@ jobs:
       - name: Fonts
         if: always()
         continue-on-error: true
-        timeout-minutes: 4
-        run: |
-          { ls /System/Library/Fonts /System/Library/Fonts/Supplemental /Library/Fonts; } > "$OUT/fonts.txt" 2>&1
-          mkdir -p "$RUNNER_TEMP/fonts"
-          cat > "$RUNNER_TEMP/fonts/fonts.cs" <<EOF
-          #:project $GITHUB_WORKSPACE/src/GpuCs.Platform/GpuCs.Platform.csproj
-          EOF
-          cat >> "$RUNNER_TEMP/fonts/fonts.cs" <<'EOF'
-          using GpuCs.Text;
-          using GpuCs.Text.FreeType;
-
-          using FontLibrary fonts = FontLibrary.CreateDefault()!;
-          using FontShaper shaper = fonts.CreateShaper();
-          foreach (string text in new[] { "Hello 日本", "日本語 한국어", "\U0001F600 \u2714 \u2764\uFE0F", "\u2764\uFE0F" })
-          {
-              var glyphs = new ShapedGlyph[32];
-              int count = shaper.Shape(text, FontId.Regular, 16, ref glyphs);
-              List<string> paths = fonts.Paths.ToList();
-              Console.WriteLine($"'{text}': {count} glyphs");
-              for (int i = 0; i < count; i++)
-              {
-                  FontId font = GlyphIds.Font(glyphs[i].Glyph, FontId.Regular);
-                  FontMetrics metrics = shaper.GetMetrics(font, 16);
-                  Console.WriteLine($"  glyph {GlyphIds.Glyph(glyphs[i].Glyph)} cluster {glyphs[i].Cluster} " +
-                      $"advance {glyphs[i].Advance} font {font.Value} {paths[font.Value]} " +
-                      $"ascent {metrics.Ascent} descent {metrics.Descent} gap {metrics.LineGap}");
-              }
-          }
-          EOF
-          dotnet run "$RUNNER_TEMP/fonts/fonts.cs" >> "$OUT/fonts.txt" 2>&1
-          status=$?
-          cat "$OUT/fonts.txt"
-          exit $status
+        run: ls /System/Library/Fonts /System/Library/Fonts/Supplemental /Library/Fonts > "$OUT/fonts.txt" 2>&1
 
       - name: Gallery, headless
         if: always()
