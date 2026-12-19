@@ -345,6 +345,7 @@ public sealed unsafe partial class VulkanRenderer : IRenderer
             }
         }
 
+        _holes?.Finish();
         if (IsOffscreen)
         {
             Submit(wait: 0, signal: 0);

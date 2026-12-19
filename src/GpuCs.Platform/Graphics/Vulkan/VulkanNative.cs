@@ -23,6 +23,7 @@ internal static unsafe class Vk
     public const int FormatRgba16Float = 97;
 
     public const int LayoutUndefined = 0;
+    public const int LayoutGeneral = 1;
     public const int LayoutTarget = 2;
     public const int LayoutRead = 5;
     public const int LayoutCopySource = 6;

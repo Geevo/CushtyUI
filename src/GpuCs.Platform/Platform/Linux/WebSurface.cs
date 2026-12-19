@@ -13,9 +13,7 @@ internal sealed unsafe class WebSurface(WebCompositor compositor, string token, 
 {
     private readonly Lock _lock = new();
     private HoleFrame? _current;
-    private HoleFrame? _memory; // the page's frames drawn in shared memory, copied
-    private nint _pixels;
-    private int _capacity;
+    private HoleFrame? _memory; // the page's last frame drawn in shared memory, copied, while it may come again
     private long _size; // width, height and scale, packed: set on the app thread, read on the compositor's
 
     /// <summary>The title the engine's window is given, by which the compositor knows it as this page's.</summary>
@@ -47,25 +45,24 @@ internal sealed unsafe class WebSurface(WebCompositor compositor, string token, 
     /// <summary>The frame the page shows now, or null for none; on the compositor's thread.</summary>
     internal void Show(HoleFrame? frame, WebCompositor.Surface from)
     {
-        HoleFrame? replaced;
         lock (_lock)
         {
-            replaced = _current;
+            HoleFrame? replaced = _current;
             _current = frame;
             if (frame != null)
             {
                 frame.Gone = false;
             }
-        }
 
-        if (replaced != null && replaced != frame && replaced != _memory)
-        {
-            lock (_lock)
+            if (frame is { Planes: > 0 } && _memory is { } memory)
             {
-                if (replaced.Reads == 0)
-                {
-                    compositor.Release(replaced);
-                }
+                _memory = null; // the engine draws on the GPU now: the copy it drew in memory before goes
+                LetGo(memory);
+            }
+
+            if (replaced != null && replaced != frame)
+            {
+                LetGo(replaced);
             }
         }
 
@@ -78,27 +75,60 @@ internal sealed unsafe class WebSurface(WebCompositor compositor, string token, 
         int width = wl_shm_buffer_get_width(shm);
         int height = wl_shm_buffer_get_height(shm);
         int stride = wl_shm_buffer_get_stride(shm);
-        int bytes = stride * height;
-        _memory ??= new HoleFrame();
-        lock (_memory) // the renderer reads the pixels under it
+        HoleFrame? memory = _memory;
+        if (memory == null || memory.Width != width || memory.Height != height || memory.Stride != stride)
         {
-            if (_capacity < bytes)
+            // A frame object for each size: the renderer's image for the old one goes with it.
+            memory = new HoleFrame
             {
-                NativeMemory.Free((void*)_pixels);
-                _pixels = (nint)NativeMemory.Alloc((nuint)bytes);
-                _capacity = bytes;
+                Width = width,
+                Height = height,
+                Stride = stride,
+                Pixels = (nint)NativeMemory.Alloc((nuint)(stride * height)),
+            };
+            lock (_lock)
+            {
+                HoleFrame? old = _memory;
+                _memory = memory;
+                if (old != null)
+                {
+                    LetGo(old);
+                }
             }
+        }
 
+        lock (memory) // the renderer reads the pixels under it
+        {
+            int bytes = stride * height;
             wl_shm_buffer_begin_access(shm);
-            Buffer.MemoryCopy(wl_shm_buffer_get_data(shm), (void*)_pixels, bytes, bytes);
+            Buffer.MemoryCopy(wl_shm_buffer_get_data(shm), (void*)memory.Pixels, bytes, bytes);
             wl_shm_buffer_end_access(shm);
-            _memory.Width = width;
-            _memory.Height = height;
-            _memory.Stride = stride;
-            _memory.Format = wl_shm_buffer_get_format(shm) == 0 ? 0x34325241u : 0x34325258u; // ARGB, XRGB
-            _memory.Pixels = _pixels;
-            _memory.Version++;
-            return _memory;
+            memory.Format = wl_shm_buffer_get_format(shm) == 0 ? 0x34325241u : 0x34325258u; // ARGB, XRGB
+            memory.Version++;
+            return memory;
+        }
+    }
+
+    // A frame neither shown nor read any more goes: a dma-buf back to the engine, a copy's pixels freed (and the
+    // renderer's image of it with them). One still read goes when the renderer's last read of it ends. Under _lock.
+    private void LetGo(HoleFrame frame)
+    {
+        if (frame == _current || frame == _memory || frame.Reads > 0)
+        {
+            return;
+        }
+
+        if (frame.Planes > 0)
+        {
+            compositor.Release(frame);
+            return;
+        }
+
+        lock (frame)
+        {
+            NativeMemory.Free((void*)frame.Pixels);
+            frame.Pixels = 0;
+            frame.Gone = true;
         }
     }
 
@@ -129,10 +159,7 @@ internal sealed unsafe class WebSurface(WebCompositor compositor, string token, 
         lock (_lock)
         {
             frame.Reads--;
-            if (frame.Reads == 0 && frame != _current && frame != _memory)
-            {
-                compositor.Release(frame);
-            }
+            LetGo(frame);
         }
     }
 
@@ -141,20 +168,17 @@ internal sealed unsafe class WebSurface(WebCompositor compositor, string token, 
     {
         lock (_lock)
         {
-            _current = null;
-        }
+            HoleFrame? current = _current, memory = _memory;
+            _current = _memory = null;
+            if (current is { Planes: 0 })
+            {
+                LetGo(current);
+            }
 
-        if (_memory == null)
-        {
-            return;
-        }
-
-        lock (_memory)
-        {
-            NativeMemory.Free((void*)_pixels);
-            _pixels = 0;
-            _memory.Pixels = 0;
-            _capacity = 0;
+            if (memory != null && memory != current)
+            {
+                LetGo(memory);
+            }
         }
     }
 }

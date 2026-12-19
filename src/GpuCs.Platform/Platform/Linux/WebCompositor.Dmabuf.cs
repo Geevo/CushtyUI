@@ -57,7 +57,7 @@ internal sealed unsafe partial class WebCompositor
     private static void Add(HoleFrame frame, WlArgument* args)
     {
         uint plane = args[1].Unsigned;
-        if (plane >= 4)
+        if (plane >= HoleFrame.MostPlanes)
         {
             Libc.close(args[0].Int);
             return;

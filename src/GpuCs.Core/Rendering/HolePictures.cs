@@ -16,6 +16,9 @@ public sealed class HoleFrame
     /// <summary>A dma-buf's tiling (DRM format modifier); 0 is linear.</summary>
     public ulong Modifier;
 
+    /// <summary>The most planes a dma-buf has (a tiling's compression metadata among them).</summary>
+    public const int MostPlanes = 4;
+
     /// <summary>A dma-buf's planes: 0 for pixels in memory.</summary>
     public int Planes;
 
@@ -23,10 +26,10 @@ public sealed class HoleFrame
     public readonly int[] Fds = [-1, -1, -1, -1];
 
     /// <summary>Each plane's offset into its dma-buf, bytes.</summary>
-    public readonly uint[] Offsets = new uint[4];
+    public readonly uint[] Offsets = new uint[MostPlanes];
 
     /// <summary>Each plane's row pitch, bytes.</summary>
-    public readonly uint[] Strides = new uint[4];
+    public readonly uint[] Strides = new uint[MostPlanes];
 
     /// <summary>Pixels in memory (no planes): where. Read under a lock on the frame.</summary>
     public nint Pixels;

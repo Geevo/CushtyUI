@@ -121,7 +121,7 @@ public sealed unsafe partial class VulkanRenderer
     }
 
     /// <summary>
-    /// The GPU windows draw with, as a dev_t, and the formats and tilings it reads a dma-buf in, single-plane: what
+    /// The GPU windows draw with, as a dev_t, and the formats and tilings it reads a dma-buf in: what
     /// a compositor tells the engine to draw into. False before a window's device, or where it can't import.
     /// </summary>
     public static bool HoleFormats(out ulong device, out (uint Format, ulong Modifier)[] formats)
@@ -164,15 +164,19 @@ public sealed unsafe partial class VulkanRenderer
         }
 
         var found = new List<(uint, ulong)>();
+        var planes = new Dictionary<ulong, int>();
         const uint Sampled = 0x1;
         foreach (ModifierProperties item in items)
         {
-            if (item.Planes == 1 && (item.Features & Sampled) != 0)
+            if (item.Planes is >= 1 and <= HoleFrame.MostPlanes && (item.Features & Sampled) != 0)
             {
                 found.Add((DrmArgb8888, item.Modifier));
                 found.Add((DrmXrgb8888, item.Modifier));
+                planes[item.Modifier] = (int)item.Planes;
             }
         }
+
+        HoleDrawing.Planes = planes;
 
         formats = [.. found];
         return formats.Length > 0;
@@ -263,8 +267,11 @@ public sealed unsafe partial class VulkanRenderer
         public static readonly string[] Imports =
         [
             "VK_KHR_external_memory_fd", "VK_EXT_external_memory_dma_buf", "VK_EXT_image_drm_format_modifier",
-            "VK_KHR_image_format_list",
+            "VK_KHR_image_format_list", "VK_EXT_queue_family_foreign",
         ];
+
+        // The modifiers the device reads, with the planes each has (a compressed one's metadata is a plane).
+        public static Dictionary<ulong, int>? Planes;
 
         private static bool s_renewed;
 
@@ -276,6 +283,9 @@ public sealed unsafe partial class VulkanRenderer
         private readonly Dictionary<HoleFrame, Import> _imports = [];
         private readonly List<HoleFrame> _gone = [];
         private readonly HoleDraw[] _draws = new HoleDraw[MostHoles];
+        private readonly List<Texture> _acquired = new(MostHoles);
+        private const uint ForeignFamily = ~2u; // VK_QUEUE_FAMILY_FOREIGN_EXT
+        private const uint StageTop = 0x1;
 
         public HoleDrawing(VulkanRenderer renderer)
         {
@@ -318,9 +328,6 @@ public sealed unsafe partial class VulkanRenderer
         {
             VulkanRenderer renderer = _renderer;
             bool software = renderer._gpu!.IsSoftware;
-            renderer._gpu.WaitIdle();
-            Dispose();
-            renderer._holes = null;
             renderer._lossReason = "made again to read web pages' frames"; // so the device isn't shared on
             renderer.ReleaseDeviceResources();
             renderer._lossReason = null;
@@ -563,19 +570,20 @@ public sealed unsafe partial class VulkanRenderer
                 _imports[frame] = import;
             }
 
-            if (import.Version != frame.Version)
+            if (frame.Planes > 0)
+            {
+                if (import.Version != frame.Version)
+                {
+                    import.Version = frame.Version;
+                    WaitForWriter(frame.Fds[0]);
+                }
+
+                Acquire(import.Texture);
+            }
+            else if (import.Version != frame.Version)
             {
                 import.Version = frame.Version;
-                if (frame.Planes > 0)
-                {
-                    WaitForWriter(frame.Fds[0]);
-                    import.Texture.Layouts[0] = Vk.LayoutUndefined; // drawn anew by the engine
-                    _renderer.LayOut(import.Texture, Vk.LayoutRead);
-                }
-                else
-                {
-                    Upload(frame, import.Texture);
-                }
+                Upload(frame, import.Texture);
             }
 
             return import.Texture;
@@ -588,16 +596,74 @@ public sealed unsafe partial class VulkanRenderer
             _ = Poll(&poll, 1, 100);
         }
 
+        // A dma-buf is the engine's between frames: each frame that reads it takes it from the foreign queue, as the
+        // engine left it (the driver resolving a compressed one's metadata as it needs), and gives it back after.
+        private void Acquire(Texture texture)
+        {
+            if (texture.Layouts[0] == Vk.LayoutRead)
+            {
+                return; // taken already this frame, for another hole
+            }
+
+            Pass(texture, Vk.LayoutGeneral, Vk.LayoutRead, ForeignFamily, _renderer._gpu!.Family);
+            _acquired.Add(texture);
+        }
+
+        /// <summary>Gives back the dma-bufs this frame read, after its passes.</summary>
+        public void Finish()
+        {
+            foreach (Texture texture in _acquired)
+            {
+                Pass(texture, Vk.LayoutRead, Vk.LayoutGeneral, _renderer._gpu!.Family, ForeignFamily);
+            }
+
+            _acquired.Clear();
+        }
+
+        private void Pass(Texture texture, int from, int to, uint fromFamily, uint toFamily)
+        {
+            bool taking = to == Vk.LayoutRead;
+            var barrier = new ImageBarrier
+            {
+                SourceAccess = taking ? 0 : Vk.AccessShaderRead,
+                DestinationAccess = taking ? Vk.AccessShaderRead : 0,
+                OldLayout = from,
+                NewLayout = to,
+                SourceFamily = fromFamily,
+                DestinationFamily = toFamily,
+                Image = texture.Image,
+            };
+            uint before = taking ? StageTop : Vk.StageFragment;
+            uint after = taking ? Vk.StageFragment : Vk.StageEnd;
+            Vk.CmdPipelineBarrier(_renderer.Commands, before, after, 0, 0, null, 0, null, 1, &barrier);
+            texture.Layouts[0] = to;
+        }
+
         private bool Imported(HoleFrame frame, Texture texture)
         {
-            if (_fdProperties == null || frame.Planes != 1)
+            if (_fdProperties == null || Planes == null || !Planes.TryGetValue(frame.Modifier, out int count)
+                || count != frame.Planes || !OneBuffer(frame))
             {
-                return false;
+                return false; // planes in buffers of their own (disjoint) aren't read
             }
 
             nint device = _renderer._gpu!.Device;
-            var layout = new SubresourceLayout { Offset = frame.Offsets[0], RowPitch = frame.Strides[0] };
-            var modifier = new ExplicitModifier { Modifier = frame.Modifier, Planes = 1, Layouts = &layout };
+            SubresourceLayout* layouts = stackalloc SubresourceLayout[HoleFrame.MostPlanes];
+            for (int plane = 0; plane < count; plane++)
+            {
+                layouts[plane] = new SubresourceLayout
+                {
+                    Offset = frame.Offsets[plane],
+                    RowPitch = frame.Strides[plane],
+                };
+            }
+
+            var modifier = new ExplicitModifier
+            {
+                Modifier = frame.Modifier,
+                Planes = (uint)count,
+                Layouts = layouts,
+            };
             var external = new ExternalImage { Next = &modifier };
             var info = new ImageInfo
             {
@@ -655,6 +721,27 @@ public sealed unsafe partial class VulkanRenderer
             texture.Width = (uint)frame.Width;
             texture.Height = (uint)frame.Height;
             texture.Read = View(image, frame.Format == DrmXrgb8888);
+            texture.Layouts[0] = Vk.LayoutGeneral; // the engine's, till a frame takes it
+            return true;
+        }
+
+        // Whether each plane's descriptor is the same buffer as the first's.
+        private static bool OneBuffer(HoleFrame frame)
+        {
+            Stat first, other;
+            if (FStat(frame.Fds[0], &first) != 0)
+            {
+                return false;
+            }
+
+            for (int plane = 1; plane < frame.Planes; plane++)
+            {
+                if (FStat(frame.Fds[plane], &other) != 0 || other.Device != first.Device || other.Inode != first.Inode)
+                {
+                    return false;
+                }
+            }
+
             return true;
         }
 
@@ -683,6 +770,11 @@ public sealed unsafe partial class VulkanRenderer
             byte* staged = _renderer.Stage(bytes, out ulong buffer, out ulong offset);
             lock (frame)
             {
+                if (frame.Pixels == 0)
+                {
+                    return; // let go of meanwhile: it isn't drawn again
+                }
+
                 Buffer.MemoryCopy((void*)frame.Pixels, staged, bytes, bytes);
             }
 
@@ -737,6 +829,16 @@ public sealed unsafe partial class VulkanRenderer
 
     [LibraryImport("libc", EntryPoint = "dup")]
     private static partial int Dup(int fd);
+
+    [LibraryImport("libc", EntryPoint = "fstat")]
+    private static partial int FStat(int fd, Stat* stat);
+
+    // The start of glibc's struct stat on 64-bit Linux, in a buffer its full size.
+    [StructLayout(LayoutKind.Sequential, Size = 256)]
+    private struct Stat
+    {
+        public ulong Device, Inode;
+    }
 
     [LibraryImport("libc", EntryPoint = "close")]
     private static partial int Close(int fd);
