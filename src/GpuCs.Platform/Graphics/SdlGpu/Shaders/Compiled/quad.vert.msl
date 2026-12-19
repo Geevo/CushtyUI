@@ -57,8 +57,8 @@ vertex VsOut vs_main(
     VsOut output;
     float2 pixel;
     if (ti == 0u) {
-        float2 p0 = (glyph ? round(q.bounds.xy * s) : q.bounds.xy * s) - float2(fringe, fringe);
-        float2 p1 = p0 + (glyph ? round(q.bounds.zw * s) : q.bounds.zw * s) + float2(2.0 * fringe, 2.0 * fringe);
+        float2 p0 = (glyph ? rint(q.bounds.xy * s) : q.bounds.xy * s) - float2(fringe, fringe);
+        float2 p1 = p0 + (glyph ? rint(q.bounds.zw * s) : q.bounds.zw * s) + float2(2.0 * fringe, 2.0 * fringe);
         float2 c0 = floor(q.clip.xy * s);
         float2 c1 = ceil((q.clip.xy + q.clip.zw) * s);
         p0 = max(p0, c0);

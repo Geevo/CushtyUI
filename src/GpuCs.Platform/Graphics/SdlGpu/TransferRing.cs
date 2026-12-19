@@ -18,11 +18,20 @@ internal sealed unsafe class TransferRing : IDisposable
 
     public int Growths { get; private set; }
 
-    public TransferRing(nint device, uint initialCapacity = 256 * 1024)
+    // What a staged texture row's length is rounded up to: 256 B, D3D12's pitch, which spares its driver a copy; one
+    // byte, rows packed tight, on Metal, where SDL copies to a texture with the region's own width as the pitch and
+    // takes no other, so a padded row would land as the start of the next.
+    private readonly uint _rowAlignment;
+
+    public TransferRing(nint device, bool tightRows, uint initialCapacity = 256 * 1024)
     {
         _device = device;
+        _rowAlignment = tightRows ? 1u : 256u;
         Allocate(initialCapacity);
     }
+
+    /// <summary>The bytes a staged texture row takes, with its padding.</summary>
+    public uint RowPitch(int width, int bytesPerPixel) => AlignUp((uint)(width * bytesPerPixel), _rowAlignment);
 
     private void Allocate(uint size)
     {
@@ -99,7 +108,7 @@ internal sealed unsafe class TransferRing : IDisposable
     {
         uint aligned = AlignUp(_offset, 512);
         uint rowBytes = (uint)(width * bytesPerPixel);
-        uint alignedRowBytes = AlignUp(rowBytes, 256);
+        uint alignedRowBytes = RowPitch(width, bytesPerPixel);
         pixelsPerRow = alignedRowBytes / (uint)bytesPerPixel;
         uint sourceRowBytes = (uint)(sourceStridePixels * bytesPerPixel);
         fixed (byte* srcBase = pixels)

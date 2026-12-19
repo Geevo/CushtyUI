@@ -537,7 +537,7 @@ static float round_pattern(float2 p, float2 half_size, float r, float width, flo
 
     float span = quarter + 2.0 * ((side == 0 || side == 2) ? straight.x : straight.y);
     float dash = (line_kind < 2.5) ? (3.0 * width) : width;
-    float n = max(1.0, round(span / (2.0 * dash)));
+    float n = max(1.0, rint(span / (2.0 * dash)));
     float period = span / n;
     float f = fract(along / period) * period;
     float off_centre = min(f, period - f); // from the nearest dash's or dot's middle
@@ -591,7 +591,7 @@ static float sided_border(Quad q, float2 p, float2 half_size, float r, float s, 
     float along = horizontal ? (p.x + half_size.x) : (p.y + half_size.y);
     float span = horizontal ? (2.0 * half_size.x) : (2.0 * half_size.y);
     float dash = (line_kind < 2.5) ? (3.0 * width) : width;
-    float n = max(1.0, round((span / dash + 1.0) * 0.5));
+    float n = max(1.0, rint((span / dash + 1.0) * 0.5));
     float period = 2.0 * span / (2.0 * n - 1.0);
     float f = fract(along / period) * period;
     float half_period = period * 0.5;
@@ -761,7 +761,7 @@ static float4 shade(
 
     if (q.params.z > 0.5) {
         int2 local_coord = clamp(
-            int2(input.position.xy) - int2(round(globals.origin)) - int2(round(q.bounds.xy * s)),
+            int2(input.position.xy) - int2(rint(globals.origin)) - int2(rint(q.bounds.xy * s)),
             int2(0, 0),
             int2(q.radii.zw) - int2(1, 1));
         if (q.params.z > 1.5) {

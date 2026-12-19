@@ -62,6 +62,11 @@ jobs:
           grep -E "error|warning" "$OUT/build.txt" | sort -u | head -40 || true
           exit $status
 
+      - name: Fonts
+        if: always()
+        continue-on-error: true
+        run: ls /System/Library/Fonts /System/Library/Fonts/Supplemental /Library/Fonts > "$OUT/fonts.txt" 2>&1
+
       - name: Gallery, headless
         if: always()
         continue-on-error: true

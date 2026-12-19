@@ -431,11 +431,22 @@ public class InternationalTextTests
             Skip.Test("no CJK font installed");
         }
 
-        await Assert.That(mixed.Lines[0].Height).IsGreaterThan(latin.Lines[0].Height); // the CJK font is taller
+        // The line fits the taller of the two fonts above the baseline and below it, with the UI font's line gap:
+        // taller than a Latin line where the CJK font reaches further (Microsoft YaHei, Noto Sans CJK), as tall where
+        // its ascent and descent fall within the UI font's (Hiragino beside Arial on macOS), its tall line gap unused.
+        FontMetrics cjk = shaper.GetMetrics(GlyphIds.Font(mixed.Glyphs[^1].Glyph, FontId.Regular), 16);
+        float fitted = MathF.Max(metrics.Ascent, cjk.Ascent) + MathF.Max(metrics.Descent, cjk.Descent)
+            + metrics.LineGap;
+        await Assert.That(mixed.Lines[0].Height).IsEqualTo(fitted).Within(0.01f);
+        if (cjk.Ascent > metrics.Ascent || cjk.Descent > metrics.Descent)
+        {
+            await Assert.That(mixed.Lines[0].Height).IsGreaterThan(latin.Lines[0].Height);
+        }
+
         await Assert.That(mixed.Height).IsEqualTo(mixed.Lines[0].Height);
         await Assert.That(mixed.Glyphs[0].Y).IsGreaterThanOrEqualTo(latin.Glyphs[0].Y); // baseline moved down to fit it
 
-        // Per line: a Latin line keeps the UI font's height, the CJK line is taller, and they stack.
+        // Per line: a Latin line keeps the UI font's height, the CJK line fits its font, and they stack.
         var lines = new TextLayout();
         lines.Layout(shaper, "Hello\n日本語\nWorld", Style(), 0);
         await Assert.That(lines.LineCount).IsEqualTo(3);
@@ -590,6 +601,30 @@ public class InternationalTextTests
         await Assert.That(check).IsNotEqualTo(emoji);
         // ❤ with U+FE0F asks for emoji presentation.
         await Assert.That(GlyphIds.Font(glyphs[4].Glyph, FontId.Regular)).IsEqualTo(emoji);
+    }
+
+    // What an emoji font doesn't join, a joiner between two faces that make no sequence or a selector it has no
+    // variant for, leaves no glyph: kept, each was the font's space with no advance, a glyph a caret and a count meet
+    // (Apple Color Emoji's ❤ U+FE0F was two).
+    [Test]
+    public async Task WhatAnEmojiFontDoesNotJoinLeavesNoGlyph()
+    {
+        using FontLibrary fonts = Headless.SystemFonts();
+        using FontShaper shaper = fonts.CreateShaper();
+        var glyphs = new ShapedGlyph[8];
+        int count = shaper.Shape("\U0001F600\u200D\U0001F600", FontId.Regular, 16, ref glyphs); // 😀 ZWJ 😀
+        FontId emoji = GlyphIds.Font(glyphs[0].Glyph, FontId.Regular);
+        if (!fonts[emoji.Value].Emoji)
+        {
+            Skip.Test("no emoji font installed");
+        }
+
+        await Assert.That(count).IsEqualTo(2);
+        await Assert.That(GlyphIds.Font(glyphs[1].Glyph, FontId.Regular)).IsEqualTo(emoji);
+        await Assert.That(glyphs[1].X).IsEqualTo(glyphs[0].Advance);
+
+        count = shaper.Shape("\U0001F600\uFE0E", FontId.Regular, 16, ref glyphs); // 😀 asked for as text
+        await Assert.That(count).IsEqualTo(1);
     }
 
     [Test]
