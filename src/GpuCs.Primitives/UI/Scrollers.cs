@@ -116,6 +116,15 @@ internal sealed class Scrollers(Nodes nodes, Sender sender)
         sender.Send(CompositorCommand.ScrollTo(scroller + 1, float.NaN, down, mode, sender.Now));
     }
 
+    /// <summary>Scrolls <paramref name="scroller"/> by <paramref name="amount"/> along an axis (0 across, 1 down), on
+    /// its spring from where it was last sent.</summary>
+    public void Step(int scroller, int axis, float amount)
+    {
+        float across = axis == 0 ? amount : float.NaN;
+        float down = axis == 1 ? amount : float.NaN;
+        sender.Send(CompositorCommand.ScrollTo(scroller + 1, across, down, ScrollToMode.AnimateBy, sender.Now));
+    }
+
     /// <summary>
     /// Stops everything that scrolls at and above <paramref name="node"/> where it's drawn now, its spring and any
     /// overscroll let go.

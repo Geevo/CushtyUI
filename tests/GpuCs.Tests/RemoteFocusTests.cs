@@ -49,6 +49,67 @@ public class RemoteFocusTests
         }
     }
 
+    // A page that scrolls: a button, long text, a button, a gap taller than the window, and a last button.
+    private sealed class LongApp : App<int>
+    {
+        protected override void Render()
+        {
+            Root.ScrollY().Pad(12).Gap(12).AlignItems(Align.Start);
+            Button("Top", 0);
+            for (int i = 0; i < 12; i++)
+            {
+                Text("Paragraph", id: i).Width(280);
+                Text("Words that wrap over several lines, as the long text of a page does.").Width(280);
+            }
+
+            Button("Middle", 0);
+            Box().Height(900);
+            Button("Bottom", 0);
+        }
+
+        protected override void Update(UiContext ui, int message)
+        {
+        }
+    }
+
+    private static HeadlessHost OpenLong(FontLibrary fonts)
+    {
+        var host = new HeadlessHost(new LongApp(), new HeadlessOptions { Width = 320, Height = 320, Fonts = fonts });
+        host.WindowControls.Remote = true;
+        host.Settle();
+        return host;
+    }
+
+    private static bool InView(HeadlessHost host, string name)
+    {
+        foreach (SemanticNode node in host.Semantics())
+        {
+            if (node.Name == name)
+            {
+                return node.Bounds.Y >= 0 && node.Bounds.Bottom <= 320;
+            }
+        }
+
+        return false;
+    }
+
+    // Presses the arrow until the focus is on name, the clock going on a frame and a bit between presses as a held
+    // key's repeats do; how many presses it took, or -1 past the most.
+    private static int PressUntil(HeadlessHost host, int key, string name, int most, double between = 0.05)
+    {
+        for (int press = 1; press <= most; press++)
+        {
+            host.Key(key);
+            host.Advance(between);
+            if (Focused(host) == name)
+            {
+                return press;
+            }
+        }
+
+        return -1;
+    }
+
     private static string Focused(HeadlessHost host)
     {
         foreach (SemanticNode node in host.Semantics())
@@ -148,5 +209,64 @@ public class RemoteFocusTests
         await Assert.That(Focused(host)).IsEqualTo("A");
         host.Key(Keys.Escape);
         await Assert.That(host.QuitRequested).IsFalse();
+    }
+
+    [Test]
+    public async Task ALongPageScrollsAStepAtAPressToItsEndAndBack()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        using HeadlessHost host = OpenLong(fonts);
+        host.Key(Keys.Down);
+        await Assert.That(Focused(host)).IsEqualTo("Top");
+        int presses = PressUntil(host, Keys.Down, "Middle", 40);
+        await Assert.That(presses).IsGreaterThan(2); // the text between scrolled by, a step at a press
+        host.Settle();
+        await Assert.That(InView(host, "Middle")).IsTrue();
+        presses = PressUntil(host, Keys.Down, "Bottom", 40);
+        await Assert.That(presses).IsGreaterThan(2);
+        host.Settle();
+        await Assert.That(InView(host, "Bottom")).IsTrue();
+        host.Key(Keys.Down); // at the end, nothing further: it stays
+        await Assert.That(Focused(host)).IsEqualTo("Bottom");
+        await Assert.That(PressUntil(host, Keys.Up, "Top", 80, between: 0.5)).IsGreaterThan(2);
+        host.Settle();
+        await Assert.That(InView(host, "Top")).IsTrue();
+    }
+
+    [Test]
+    public async Task AControlBelowAGapIsFocusedOnceItComesIntoView()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        using HeadlessHost host = OpenLong(fonts);
+        host.Key(Keys.Down);
+        await Assert.That(PressUntil(host, Keys.Down, "Middle", 40, between: 0.5)).IsGreaterThan(0);
+        int scrolls = 0;
+        while (scrolls < 40 && Focused(host) == "Middle" && !InView(host, "Bottom"))
+        {
+            host.Key(Keys.Down); // the gap scrolls by, the focus staying where it was
+            host.Settle();
+            scrolls++;
+        }
+
+        await Assert.That(scrolls).IsGreaterThan(1);
+        if (Focused(host) == "Middle")
+        {
+            host.Key(Keys.Down); // it came into view: this press focuses it
+        }
+
+        host.Settle();
+        await Assert.That(Focused(host)).IsEqualTo("Bottom");
+        await Assert.That(InView(host, "Bottom")).IsTrue();
+    }
+
+    [Test]
+    public async Task AHeldKeyDoesNotStepPastAControlTheScrollIsBringingIntoView()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        using HeadlessHost host = OpenLong(fonts);
+        host.Key(Keys.Down);
+        await Assert.That(PressUntil(host, Keys.Down, "Middle", 40, between: 0)).IsGreaterThan(2);
+        host.Settle();
+        await Assert.That(InView(host, "Middle")).IsTrue();
     }
 }

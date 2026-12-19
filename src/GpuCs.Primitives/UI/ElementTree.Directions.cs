@@ -20,10 +20,12 @@ public sealed partial class ElementTree<TMsg>
     public bool ArrowsMoveFocus { get; set; }
 
     /// <summary>
-    /// Focuses the nearest control in the arrow's direction, by where each is on the screen now, inside the open
-    /// dialog or menu if there is one: first among those in what scrolls round the focus (a list's rows before what
-    /// is past the list), then anywhere. With nothing focused, the first in Tab's order. False where there is none
-    /// that way, so the arrow can scroll instead.
+    /// Focuses the nearest control in the arrow's direction, by where each is on the screen, inside the open dialog or
+    /// menu if there is one: first among those in what scrolls round the focus (a list's rows before what is past the
+    /// list), then anywhere. Where that area scrolls the arrow's way and the nearest control there is out of view by
+    /// more than a step, or there is none, the arrow scrolls it a step instead, and at its end goes on past it. A
+    /// focus scrolled out of view moves from the edge it went past, to what came into view. With nothing focused, the
+    /// first in Tab's order. False where there is nothing that way, nor anything to scroll.
     /// </summary>
     public bool FocusToward(int key, double now)
     {
@@ -41,33 +43,70 @@ public sealed partial class ElementTree<TMsg>
         }
 
         int scope = _popups.TopModal >= 0 ? _popups.TopModal : _popups.Top;
-        int scroller = _scrollers.Above(_nodes[from].Parent);
-        int target = -1;
-        if (scroller >= 0 && (scope < 0 || _nodes.IsInside(scroller, scope)))
+        RectF source = WhereOnScreen(from);
+        for (int scroller = _scrollers.Above(_nodes[from].Parent); scroller >= 0;
+            scroller = _scrollers.Above(_nodes[scroller].Parent))
         {
-            target = NearestToward(key, from, scroller);
+            if (scope >= 0 && !_nodes.IsInside(scroller, scope))
+            {
+                break;
+            }
+
+            int axis = AxisOf(key);
+            if (!ScrollsBySteps(scroller, axis))
+            {
+                continue;
+            }
+
+            Vector2 lead = LeadOf(scroller);
+            RectF view = WhereOnScreen(scroller);
+            source = FromEdge(MovedBy(source, lead), view, axis);
+            int target = NearestToward(key, from, scroller, source, scroller, lead);
+            float step = StepOf(view, axis);
+            if (target >= 0 && PastView(key, MovedBy(WhereOnScreen(target), lead), view) <= step)
+            {
+                // Focusing it scrolls it into view from where the scroll is going, which a step no longer says.
+                _steppedScroller = -1;
+                Navigated();
+                SetFocus(target);
+                return true;
+            }
+
+            if (ScrollStep(scroller, key, axis, step))
+            {
+                Navigated();
+                return true;
+            }
         }
 
-        if (target < 0)
+        int found = -1;
+        int inner = _scrollers.Above(_nodes[from].Parent);
+        if (inner >= 0 && (scope < 0 || _nodes.IsInside(inner, scope)))
         {
-            target = NearestToward(key, from, scope >= 0 ? scope : 0);
+            found = NearestToward(key, from, inner, source, -1, default);
         }
 
+        if (found < 0)
+        {
+            found = NearestToward(key, from, scope >= 0 ? scope : 0, source, -1, default);
+        }
+
+        _steppedScroller = -1;
         Navigated();
-        if (target < 0)
+        if (found < 0)
         {
             return false;
         }
 
-        SetFocus(target);
+        SetFocus(found);
         return true;
     }
 
-    // The focusable element inside root nearest the arrow's way from the focus, or -1.
-    private int NearestToward(int key, int from, int root)
+    // The focusable element inside root nearest the arrow's way from source, or -1; those inside moved (a scroller
+    // still on its way to where it was sent) shifted by lead.
+    private int NearestToward(int key, int from, int root, RectF source, int moved, Vector2 lead)
     {
         int end = root > 0 ? _nodes.NextOutside(root) : -1;
-        RectF source = WhereOnScreen(from);
         int best = -1;
         float bestScore = float.MaxValue;
         for (int node = root; node >= 0 && node != end; node = _nodes.Next(node))
@@ -78,7 +117,13 @@ public sealed partial class ElementTree<TMsg>
             }
 
             RectF target = WhereOnScreen(node);
-            if (target.Width <= 0 || target.Height <= 0 || !Toward(key, source, target))
+            if (moved >= 0 && _nodes.IsInside(node, moved))
+            {
+                target = MovedBy(target, lead);
+            }
+
+            if (target.Width <= 0 || target.Height <= 0 || !Toward(key, source, target)
+                || !ShownInOtherScrollers(node, from, target))
             {
                 continue;
             }
@@ -94,12 +139,145 @@ public sealed partial class ElementTree<TMsg>
         return best;
     }
 
-    // Where an element is in the window now: its layout moved with what clips it, scrolling included.
+    // Whether a candidate is in view in each scroller round it that isn't round the focus too: the arrows go into
+    // another scroll area where it shows, not to what it has scrolled out of view.
+    private bool ShownInOtherScrollers(int node, int from, RectF target)
+    {
+        for (int scroller = _scrollers.Above(_nodes[node].Parent); scroller >= 0;
+            scroller = _scrollers.Above(_nodes[scroller].Parent))
+        {
+            if (_nodes.IsInside(from, scroller))
+            {
+                return true;
+            }
+
+            RectF view = WhereOnScreen(scroller);
+            bool overlaps = target.X < view.Right && target.Right > view.X
+                && target.Y < view.Bottom && target.Bottom > view.Y;
+            if (!overlaps)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    // An arrow scrolls a third of what's shown at a press: what was at the far edge stays in view, and a held key
+    // goes through a long page in a few seconds.
+    private const float StepFraction = 1 / 3f;
+
+    // The scroller last stepped, how far it was sent, and when: until it gets there, what's in it is taken to be
+    // where it's going, so a held key doesn't step past a control the scroll is still bringing into view.
+    private int _steppedScroller = -1;
+    private Vector2 _steppedTo;
+    private double _steppedAt;
+
+    // How long a step's scroll is taken to be on its way at most: a wheel or a drag since may have moved it elsewhere.
+    private const double StepSettleSeconds = 1;
+
+    private static int AxisOf(int key) => key is Keys.Up or Keys.Down ? 1 : 0;
+
+    private static float StepOf(RectF view, int axis) => (axis == 1 ? view.Height : view.Width) * StepFraction;
+
+    // Whether the arrows step this scroller along the axis: one that scrolls that way, its rows not laid out a band
+    // at a time (a virtual list's own keys move through it).
+    private bool ScrollsBySteps(int scroller, int axis)
+    {
+        ScrollMode way = axis == 1 ? ScrollMode.Vertical : ScrollMode.Horizontal;
+        return (_nodes[scroller].Layout.Scroll & way) != 0 && !_nodes[scroller].Virtual;
+    }
+
+    // How far the scroller's content has still to go to get where the last step sent it.
+    private Vector2 LeadOf(int scroller)
+    {
+        if (scroller != _steppedScroller || Now - _steppedAt > StepSettleSeconds)
+        {
+            return default;
+        }
+
+        Vector2 lead = _onScreen.ScrollOf(scroller) - _steppedTo;
+        return lead.LengthSquared() < 0.25f ? default : lead;
+    }
+
+    private static RectF MovedBy(RectF rect, Vector2 by) => rect with { X = rect.X + by.X, Y = rect.Y + by.Y };
+
+    // A source out of the view along the axis becomes a line at the edge it went past, across as wide as it was: the
+    // arrow then goes to what's in view nearest that edge.
+    private static RectF FromEdge(RectF source, RectF view, int axis)
+    {
+        if (axis == 1)
+        {
+            if (source.Bottom <= view.Y)
+            {
+                return source with { Y = view.Y, Height = 0 };
+            }
+
+            return source.Y >= view.Bottom ? source with { Y = view.Bottom, Height = 0 } : source;
+        }
+
+        if (source.Right <= view.X)
+        {
+            return source with { X = view.X, Width = 0 };
+        }
+
+        return source.X >= view.Right ? source with { X = view.Right, Width = 0 } : source;
+    }
+
+    // How far past the view's edge the arrow's way the target starts: 0 or less when any of it is in view.
+    private static float PastView(int key, RectF target, RectF view) => key switch
+    {
+        Keys.Down => target.Y - view.Bottom,
+        Keys.Up => view.Y - target.Bottom,
+        Keys.Right => target.X - view.Right,
+        _ => view.X - target.Right,
+    };
+
+    // Scrolls the scroller a step the arrow's way; false at its end, where there is no more to scroll.
+    private bool ScrollStep(int scroller, int key, int axis, float step)
+    {
+        ref Node node = ref _nodes[scroller];
+        Vector2 at = _onScreen.ScrollOf(scroller) - LeadOf(scroller);
+        float shown = axis == 1 ? node.Rect.Height : node.Rect.Width;
+        float extent = axis == 1 ? node.SentExtent.Y : node.SentExtent.X;
+        float most = MathF.Max(0, extent - shown);
+        float from = axis == 1 ? at.Y : at.X;
+        bool back = key is Keys.Up or Keys.Left;
+        float to = Math.Clamp(back ? from - step : from + step, 0, most);
+        if (MathF.Abs(to - from) < 0.5f)
+        {
+            return false;
+        }
+
+        _steppedScroller = scroller;
+        _steppedTo = axis == 1 ? at with { Y = to } : at with { X = to };
+        _steppedAt = Now;
+        _scrollers.Step(scroller, axis, to - from);
+        return true;
+    }
+
+    // Where an element is in the window now: its layout moved with what clips it, scrolling included. One whose clip
+    // wasn't drawn (scrolled far out of view) is moved by what scrolls round it, not left where it was laid out.
     private RectF WhereOnScreen(int node)
     {
         RectF rect = _nodes[node].Rect;
-        Vector2 shift = _onScreen.ShiftIn(_nodes[node].SentClip);
-        return rect with { X = rect.X + shift.X, Y = rect.Y + shift.Y };
+        int clip = _nodes[node].SentClip;
+        Vector2 shift;
+        if (clip < 0 || _onScreen.Snapshot is not { } shown || shown.TryGetBounds(clip + 1, out _))
+        {
+            shift = _onScreen.ShiftIn(clip);
+        }
+        else
+        {
+            shift = default;
+            for (int scroller = _scrollers.Above(_nodes[node].Parent); scroller >= 0;
+                scroller = _scrollers.Above(_nodes[scroller].Parent))
+            {
+                shift -= _onScreen.ScrollOf(scroller);
+            }
+        }
+
+        return MovedBy(rect, shift);
     }
 
     // The target is the arrow's way from the source: its centre past the source's edge that way, so one beside the
