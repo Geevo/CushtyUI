@@ -80,6 +80,7 @@ internal sealed unsafe partial class WebView2View
         _composition3 = Query(composition, CompositionController3);
         _controller = controller;
         _ = CallPointer(composition, PutRootVisualSlot, _pageVisual);
+        _layers?.CommitNow(); // the engine's visuals, added under the page's, show only once the device commits
         AddHandler(composition, AddCursorChangedSlot, CursorChangedHandler, CursorChanged);
         Begin();
         return Ok;

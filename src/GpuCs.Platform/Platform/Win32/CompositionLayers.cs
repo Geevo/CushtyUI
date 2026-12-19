@@ -123,6 +123,15 @@ internal sealed unsafe partial class CompositionLayers : WindowLayers
         }
     }
 
+    /// <summary>What the engine added to a view's visual is shown: the device's changes go to the screen.</summary>
+    public void CommitNow()
+    {
+        lock (_lock)
+        {
+            Commit();
+        }
+    }
+
     /// <summary>Whether the last frame drew the view.</summary>
     public bool Drawn(object owner)
     {
