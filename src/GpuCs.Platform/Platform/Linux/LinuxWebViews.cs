@@ -52,16 +52,16 @@ public sealed class LinuxWebViews(IPlatformWindow? window) : IWebViewHost
     // Find: the find controller's search (case insensitive unless asked, wrapping, highlighting all), search_next and
     //   search_previous, search_finish to stop; counted-matches gives the count, and the active one is counted by
     //   the view as it steps.
-    // Zoom: zoom_level, notify::zoom-level for ZoomChanged. Print and SaveAsPdf: a print operation, run with its
-    //   dialog, or printed to a file (the print settings' output URI, PDF format) for SaveAsPdf.
+    // Zoom: zoom_level, notify::zoom-level for ZoomChanged. SaveAsPdf: a print operation printed by the toolkit's
+    //   printer for files (found by kind, its name translated) to the print settings' output URI as PDF. Print isn't
+    //   offered: its dialog is a window of the toolkit's own, which the app's compositor doesn't show.
     // Mute: set_is_muted, notify::is-playing-audio. FullScreenChanged: enter-fullscreen and leave-fullscreen,
     //   returning TRUE so the app makes the view fill its window. FaviconChanged: notify::favicon, the image (a cairo
     //   surface, or a GdkTexture in 6.0) written as PNG.
     // Cookies: the cookie manager's get_all_cookies or get_cookies for an address, add_cookie and delete_cookie.
     //   ClearData: the website data manager's clear (cookies; disk and memory caches; local and session storage,
     //   IndexedDB, service workers).
-    // History: the back-forward list is the engine's; the state follows the same events as elsewhere, and GoTo is
-    //   go_to_back_forward_list_item.
+    // History: the back-forward list is the engine's; the state follows the same events as elsewhere.
     // PageCrashed: web-process-terminated (crashed, or past its memory limit). WebKit starts its network process
     //   again by itself, so Failed is heard only when the engine can't be made.
 

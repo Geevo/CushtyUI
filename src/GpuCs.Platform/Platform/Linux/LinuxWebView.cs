@@ -58,7 +58,9 @@ internal sealed unsafe partial class LinuxWebView : IWebView, INativeViewInput
     {
         get
         {
-            WebViewFeatures features = WebViewFeatures.Find | WebViewFeatures.Zoom | WebViewFeatures.Mute;
+            WebViewFeatures features = WebViewFeatures.Find | WebViewFeatures.Zoom | WebViewFeatures.Mute
+                | WebViewFeatures.SaveAsPdf | WebViewFeatures.Cookies | WebViewFeatures.ClearData
+                | WebViewFeatures.Favicon;
             features |= (_settings.Asks & WebAsks.ContextMenu) != 0 ? WebViewFeatures.ContextMenu : 0;
             return _settings.AppPages != null ? features | WebViewFeatures.AppPages : features;
         }
@@ -110,6 +112,7 @@ internal sealed unsafe partial class LinuxWebView : IWebView, INativeViewInput
         HearFeatures();
         HearDownloads();
         HearRequests();
+        HearData();
         Connect(_view, "load-changed", (nint)(delegate* unmanaged<nint, int, nint, void>)&LoadChanged);
         Connect(_view, "notify::title", (nint)(delegate* unmanaged<nint, nint, nint, void>)&TitleChanged);
         Connect(_view, "notify::uri", (nint)(delegate* unmanaged<nint, nint, nint, void>)&AddressChanged);
@@ -289,26 +292,6 @@ internal sealed unsafe partial class LinuxWebView : IWebView, INativeViewInput
     public void Stop() => Call("webkit_web_view_stop_loading");
 
     public void Print()
-    {
-    }
-
-    public void SaveAsPdf(string path)
-    {
-    }
-
-    public void ReadCookies(string? address)
-    {
-    }
-
-    public void SetCookie(WebCookie cookie)
-    {
-    }
-
-    public void DeleteCookies(string? name, string? address)
-    {
-    }
-
-    public void ClearData(WebData data)
     {
     }
 

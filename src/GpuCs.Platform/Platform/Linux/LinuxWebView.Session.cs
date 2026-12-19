@@ -31,6 +31,7 @@ internal sealed unsafe partial class LinuxWebView
         if (!Sessions.TryGetValue(data, out nint session))
         {
             session = MakeSession(data, cache);
+            KeepFavicons(session, data);
             Sessions[data] = session;
         }
 
