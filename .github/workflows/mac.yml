@@ -8,15 +8,22 @@ on:
       tests:
         description: "Test filter (blank runs the whole suite)"
         default: ""
+      runner:
+        description: "Which Mac: macos-15 (Apple Silicon) or macos-15-intel"
+        default: macos-15
+      aot:
+        description: "Publish the Gallery with NativeAOT and run that too"
+        type: boolean
+        default: false
 
 # A new run of a branch stops that branch's run still going: only its latest code's results are worth the minutes.
 concurrency:
-  group: mac-${{ github.ref }}
+  group: mac-${{ github.ref }}-${{ inputs.runner }}
   cancel-in-progress: true
 
 jobs:
   metal:
-    runs-on: macos-15
+    runs-on: ${{ inputs.runner }}
     timeout-minutes: 30
     env:
       DOTNET_NOLOGO: "1"
@@ -99,6 +106,19 @@ jobs:
           wait $app
           status=$?
           cat "$OUT/window.txt"
+          exit $status
+
+      - name: Gallery, NativeAOT
+        if: always() && inputs.aot
+        continue-on-error: true
+        timeout-minutes: 10
+        run: |
+          dotnet publish samples/Gallery -c Release -o "$RUNNER_TEMP/aot" -v:q -nologo > "$OUT/aot-build.txt" 2>&1
+          ls -l "$RUNNER_TEMP/aot" | tee -a "$OUT/aot-build.txt"
+          "$RUNNER_TEMP/aot/Gallery" --headless -c "size 1000 640; shot $OUT/aot.png; check" > "$OUT/aot.txt" 2>&1
+          "$RUNNER_TEMP/aot/Gallery" --live 'wait 4; measure; wait 3; quit' > "$OUT/aot-window.txt" 2>&1
+          status=$?
+          cat "$OUT/aot.txt" "$OUT/aot-window.txt"
           exit $status
 
       - name: Tests

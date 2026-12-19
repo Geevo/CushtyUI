@@ -22,7 +22,7 @@ internal static unsafe class ObjC
 
     // The classes made by name, looked up once.
     public static nint StringClass, TextureDescriptorClass, PassDescriptorClass, PipelineDescriptorClass;
-    public static nint SamplerDescriptorClass, CompileOptionsClass;
+    public static nint SamplerDescriptorClass;
 
     /// <summary>Opens the runtime and Metal, once; an error if this system has neither.</summary>
     public static void Load()
@@ -50,7 +50,6 @@ internal static unsafe class ObjC
             PassDescriptorClass = Class("MTLRenderPassDescriptor");
             PipelineDescriptorClass = Class("MTLRenderPipelineDescriptor");
             SamplerDescriptorClass = Class("MTLSamplerDescriptor");
-            CompileOptionsClass = Class("MTLCompileOptions");
             s_loaded = true;
         }
     }
@@ -201,7 +200,7 @@ internal static class Sel
     public static nint SetSlice, SetVertexFunction, SetFragmentFunction, SetPixelFormat, SetBlending;
     public static nint SetSourceRgb, SetDestinationRgb, SetSourceAlpha, SetDestinationAlpha, SetMinFilter;
     public static nint SetMagFilter, SetDevice, SetFramebufferOnly, SetDrawableSize, NextDrawable, DrawableTexture;
-    public static nint SetMaximumDrawableCount, SetDisplaySync, SetOpaque, SetLabel, SetFastMath;
+    public static nint SetMaximumDrawableCount, SetDisplaySync, SetOpaque, SetLabel;
 
     public static void Load()
     {
@@ -287,7 +286,6 @@ internal static class Sel
         SetDisplaySync = ObjC.Selector("setDisplaySyncEnabled:");
         SetOpaque = ObjC.Selector("setOpaque:");
         SetLabel = ObjC.Selector("setLabel:");
-        SetFastMath = ObjC.Selector("setFastMathEnabled:");
     }
 }
 

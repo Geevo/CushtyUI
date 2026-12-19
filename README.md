@@ -103,7 +103,7 @@ drawn and text shaped in C#.
 |---|---|
 | Windows | D3D11, the default |
 | Linux | Vulkan, our own, in our own Wayland or X11 windows (SDL3's where neither answers) |
-| macOS | Metal through SDL3's GPU API; untested, as we have no Mac |
+| macOS | Metal, our own, in SDL3's windows and headless (SDL3's GPU API where it can't start); tried on Apple Silicon in CI only |
 
 Tested on NVIDIA and Intel GPUs, not yet AMD.
 

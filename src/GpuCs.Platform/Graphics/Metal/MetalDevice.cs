@@ -93,21 +93,16 @@ internal sealed unsafe class Gpu
         return sampler;
     }
 
-    // The six shaders, each its own library as each is its own source. Without fast math, as the other APIs compile
-    // them: with it, the dither and the blur's weights came out a step or two off theirs.
+    // The six shaders, each its own library as each is its own source.
     private void Compile()
     {
         long started = Stopwatch.GetTimestamp();
-        nint options = ObjC.Send(ObjC.Send(ObjC.CompileOptionsClass, Sel.Alloc), Sel.Init);
-        ObjC.Call(options, Sel.SetFastMath, 0);
         string[] names = ["quad", "blur", "clear"];
         for (int program = 0; program < names.Length; program++)
         {
-            _vertex[program] = Function(names[program] + ".vert", "vs_main", options);
-            _fragment[program] = Function(names[program] + ".frag", "fs_main", options);
+            _vertex[program] = Function(names[program] + ".vert", "vs_main");
+            _fragment[program] = Function(names[program] + ".frag", "fs_main");
         }
-
-        ObjC.Release(ref options);
 
         if (Environment.GetEnvironmentVariable("GPUCS_GPU_DEBUG") == "1")
         {
@@ -116,7 +111,7 @@ internal sealed unsafe class Gpu
         }
     }
 
-    private nint Function(string name, string entry, nint options)
+    private nint Function(string name, string entry)
     {
         using Stream stream = typeof(Gpu).Assembly.GetManifestResourceStream($"Shaders/{name}.msl")
             ?? throw new InvalidOperationException($"Embedded shader '{name}' not found.");
@@ -124,7 +119,7 @@ internal sealed unsafe class Gpu
         stream.ReadExactly(code);
         nint source = ObjC.String(code);
         nint error = 0;
-        nint library = ObjC.Send(Device, Sel.NewLibrary, source, options, (nint)(&error));
+        nint library = ObjC.Send(Device, Sel.NewLibrary, source, 0, (nint)(&error));
         ObjC.Release(ref source);
         if (library == 0)
         {
