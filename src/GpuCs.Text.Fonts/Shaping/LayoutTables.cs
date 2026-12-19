@@ -637,6 +637,10 @@ internal sealed class LayoutTable
     private readonly LayoutLookup?[] _lookups;
     private readonly ReadOnlyMemory<byte> _table;
 
+    // The subtables the lookups may still read, as HarfBuzz's sanitizer allows 64 operations a byte: a damaged
+    // table whose lookups overlap can't make more than a few for each byte it has. A real font reads a fraction.
+    private long _subtablesLeft;
+
     private LayoutTable(ReadOnlyMemory<byte> memory, int table, int length, bool isPositioning)
     {
         _table = memory;
@@ -652,6 +656,7 @@ internal sealed class LayoutTable
         _featureVariations = major == 1 && minor >= 1 ? OpenType.Offset32(data, table, table + 10) : OpenType.Null;
         LookupCount = OpenType.U16(data, _lookupList);
         _lookups = new LayoutLookup?[LookupCount];
+        _subtablesLeft = 32L * length;
     }
 
     public int Offset { get; }
@@ -923,7 +928,17 @@ internal sealed class LayoutTable
         int type = OpenType.U16(data, lookup);
         int flag = OpenType.U16(data, lookup + 2);
         int count = OpenType.U16(data, lookup + 4);
-        if ((flag & LookupFlags.UseMarkFilteringSet) != 0)
+        int markSet = (flag & LookupFlags.UseMarkFilteringSet) != 0 ? 2 : 0;
+
+        // A lookup whose subtable offsets run past the table's end is read as no lookup, as HarfBuzz's sanitizer
+        // makes it, rather than as thousands of subtables at offset 0.
+        if (lookup + 6 + (count * 2) + markSet > Offset + TableLength || count > _subtablesLeft)
+        {
+            return new LayoutLookup([], 0, false, default, _isPositioning);
+        }
+
+        _subtablesLeft -= count;
+        if (markSet != 0)
         {
             flag += OpenType.U16(data, lookup + 6 + (count * 2)) << 16;
         }
