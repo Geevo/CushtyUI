@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
 namespace GpuCs.Text;
@@ -125,6 +126,7 @@ public static class GlyphIds
         font == runFont ? glyph & 0xFFFF : (glyph & 0xFFFF) | (uint)(font.Value + 1) << 16;
 
     /// <summary>The font a packed glyph is drawn with: its fallback font, else the run's font.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static FontId Font(uint packed, FontId runFont) =>
         packed >> 16 is var font and not 0 ? new FontId((int)font - 1) : runFont;
 

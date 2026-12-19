@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
 namespace GpuCs;
@@ -34,6 +35,7 @@ public readonly record struct RectF(float X, float Y, float Width, float Height)
         return new RectF(x0, y0, MathF.Max(Right, other.Right) - x0, MathF.Max(Bottom, other.Bottom) - y0);
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public bool Intersects(RectF other) => X < other.Right && other.X < Right && Y < other.Bottom && other.Y < Bottom;
 
     public RectF Offset(float dx, float dy) => new(X + dx, Y + dy, Width, Height);
