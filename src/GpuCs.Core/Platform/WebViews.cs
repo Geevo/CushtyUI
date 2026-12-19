@@ -1,18 +1,52 @@
 namespace GpuCs.Platform;
 
 /// <summary>
+/// How a native view's pixels reach the screen, which says what the window does round it. Each engine says which it
+/// gives; one that can do better falls back to the next where the renderer or the system can't.
+/// </summary>
+public enum NativeViewPresentation
+{
+    /// <summary>
+    /// A window of its own over the app's, moved and cut to what's shown with the popups over it cut out. The
+    /// fallback everywhere: no rounded corners, fading or transforms, and the app's glass and shadows stop at its
+    /// edge.
+    /// </summary>
+    Window,
+
+    /// <summary>
+    /// A layer the system composes between two of the window's: what the app draws before the element under it,
+    /// what it draws after (popups, scrims, shadows) over it, the page clipped, faded and moved with the element.
+    /// DirectComposition on Windows, Core Animation on macOS, Wayland subsurfaces on Linux.
+    /// </summary>
+    Layered,
+
+    /// <summary>
+    /// Each frame handed over as a GPU texture the renderer draws in the scene as any image: no seam at all, glass
+    /// blurs the page too. A dma-buf imported into Vulkan, from WPE WebKit on Linux.
+    /// </summary>
+    Frames,
+}
+
+/// <summary>
 /// A window of the system's own drawn in an element's place: a web page. It is placed after each layout, and each
 /// frame its scrollers move it, on the app thread.
 /// </summary>
 public interface INativeView
 {
     /// <summary>
-    /// Shows the view at <paramref name="bounds"/>, the element's box in the window in logical px, cut to
+    /// How it's drawn: for <see cref="NativeViewPresentation.Layered"/> the window splits its drawing at the
+    /// element, the content after it drawn in a layer over the page.
+    /// </summary>
+    NativeViewPresentation Presentation => NativeViewPresentation.Window;
+
+    /// <summary>
+    /// Shows the view at <paramref name="bounds"/>, the element's box in the window in logical px, in place of the
+    /// scene's visual <paramref name="visual"/> (its hole, for a layered view; 0 when hidden), cut to
     /// <paramref name="shown"/>, what its scrollers and clips leave of it, with <paramref name="covers"/> cut out of
     /// that, the popups and pinned elements drawn over it. Hidden when <paramref name="visible"/> is false: the
     /// element went, the window was minimized, or nothing of it is shown.
     /// </summary>
-    void Place(RectF bounds, RectF shown, ReadOnlySpan<RectF> covers, bool visible);
+    void Place(int visual, RectF bounds, RectF shown, ReadOnlySpan<RectF> covers, bool visible);
 
     /// <summary>
     /// The focus came to the element: the view takes the keyboard, at its first part for <paramref name="forward"/>

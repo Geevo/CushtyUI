@@ -135,6 +135,11 @@ public sealed partial class Compositor
         float width = MathF.Max(0, frame.Rect.Width);
         float height = MathF.Max(0, frame.Rect.Height);
         EmitBox(scene, index, ref visual, ref frame, width, height, opacity, time);
+        if (visual.Hole && s_holes != null)
+        {
+            s_holes.Emit(this, scene, ref visual, ref frame, width, height, time);
+        }
+
         EmitPictures(scene, ref visual, ref frame, width > 0 && height > 0, opacity, scale, time, ref counts);
 
         counts.Glyphs += EmitText(scene, ref visual, ref frame, opacity, scale, time);

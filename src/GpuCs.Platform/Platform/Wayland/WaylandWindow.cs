@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using GpuCs.Platform.Linux;
 
 namespace GpuCs.Platform.Wayland;
 
@@ -13,6 +14,11 @@ namespace GpuCs.Platform.Wayland;
 /// </summary>
 public sealed unsafe class WaylandWindow : IPlatformWindow
 {
+    private LinuxWebViews? _webViews;
+
+    /// <inheritdoc/>
+    IWebViewHost? IWindowControls.WebViews => _webViews ??= new LinuxWebViews();
+
     private static uint s_nextId = 1;
     private static readonly FrameStyle Style = FrameStyle.Current;
 

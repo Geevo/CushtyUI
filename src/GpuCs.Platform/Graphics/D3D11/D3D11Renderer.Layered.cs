@@ -1,0 +1,242 @@
+using GpuCs.Imaging;
+using GpuCs.Rendering;
+using GpuCs.Scene;
+using GpuCs.Text;
+
+namespace GpuCs.Graphics.D3D11;
+
+// A window with the system's own visuals between its layers (a web page): its frames drawn into two swapchains the
+// system composes, the one under the views and the one over them. All of it made by the first such view, so an app
+// that never shows one keeps none of it.
+public sealed unsafe partial class D3D11Renderer
+{
+    private static LayerDrawing? s_layerDrawing;
+    private WindowLayers? _windowLayers; // the window's layers, while it's drawn into them
+    private nint _overChain, _overBuffer;
+    private bool _overShown; // something was drawn over the views last frame
+
+    /// <summary>
+    /// From now on a renderer whose window has layers (<see cref="WindowLayers.Of"/>) draws into them, the first frame
+    /// it has something drawn in by the system.
+    /// </summary>
+    internal static void DrawIntoLayers() => s_layerDrawing ??= new Layered();
+
+    private abstract class LayerDrawing
+    {
+        /// <summary>Draws and presents the frame into the window's layers: false to draw it as ever.</summary>
+        public abstract bool EndFrame(
+            D3D11Renderer renderer, Scene.Scene scene, ColorF clear, float scale, GlyphCache? glyphs,
+            ImageCache? images, Action? beforePresent);
+
+        /// <summary>The window's buffers were resized: the layer over the views too.</summary>
+        public abstract void Resized(D3D11Renderer renderer);
+
+        /// <summary>The device is going: the layers with it.</summary>
+        public abstract void Released(D3D11Renderer renderer);
+    }
+
+    private sealed class Layered : LayerDrawing
+    {
+        public override bool EndFrame(
+            D3D11Renderer renderer, Scene.Scene scene, ColorF clear, float scale, GlyphCache? glyphs,
+            ImageCache? images, Action? beforePresent)
+        {
+            if (renderer.IsOffscreen)
+            {
+                return false;
+            }
+
+            if (renderer._windowLayers is { IsOpen: false })
+            {
+                Leave(renderer);
+            }
+
+            if (renderer._windowLayers == null)
+            {
+                WindowLayers? layers = scene.Holes.IsEmpty ? null : WindowLayers.Of(renderer._native.Window);
+                if (layers == null || !Enter(renderer, layers))
+                {
+                    return false;
+                }
+            }
+
+            renderer.DrawLayered(scene, clear, scale, glyphs, images, beforePresent);
+            return true;
+        }
+
+        // The window's own swapchain goes, and the two the system composes come in its place.
+        private static bool Enter(D3D11Renderer renderer, WindowLayers layers)
+        {
+            if (renderer._width == 0 || renderer._height == 0)
+            {
+                return false;
+            }
+
+            renderer.ClearState();
+            renderer.ReleaseSwapChain();
+            renderer.Flush(); // the window takes the layers once its swapchain is gone
+            Gpu gpu = renderer._gpu!;
+            if (!layers.Attach(
+                gpu.Factory, gpu.Device, renderer._width, renderer._height, renderer._format, WaitableSwapChain,
+                out nint under, out nint over))
+            {
+                renderer.CreateSwapChain();
+                renderer._backBuffer = renderer.TargetOf(renderer._swapChain);
+                return false;
+            }
+
+            renderer._windowLayers = layers;
+            renderer._tears = false;
+            renderer._swapChainFlags = WaitableSwapChain;
+            renderer.TakeSwapChain(under);
+            renderer._backBuffer = renderer.TargetOf(renderer._swapChain);
+            renderer._overChain = over;
+            renderer._overBuffer = renderer.TargetOf(over);
+            renderer._overShown = true; // cleared at the first frame
+            return true;
+        }
+
+        // The views went: the window has its own swapchain again.
+        private static void Leave(D3D11Renderer renderer)
+        {
+            renderer.ClearState();
+            DropLayers(renderer);
+            renderer.Flush();
+            renderer.CreateSwapChain();
+            renderer._backBuffer = renderer.TargetOf(renderer._swapChain);
+        }
+
+        private static void DropLayers(D3D11Renderer renderer)
+        {
+            Native.Release(ref renderer._overBuffer);
+            Native.Release(ref renderer._overChain);
+            renderer.ReleaseSwapChain();
+            renderer._windowLayers?.Detach();
+            renderer._windowLayers = null;
+        }
+
+        public override void Resized(D3D11Renderer renderer)
+        {
+            if (renderer._overChain == 0)
+            {
+                return;
+            }
+
+            Native.Release(ref renderer._overBuffer);
+            if (renderer.ResizeSwapChain(renderer._overChain, 0))
+            {
+                renderer._overBuffer = renderer.TargetOf(renderer._overChain);
+            }
+        }
+
+        public override void Released(D3D11Renderer renderer)
+        {
+            if (renderer._windowLayers != null)
+            {
+                DropLayers(renderer);
+            }
+        }
+    }
+
+    // As EndFrame draws a frame, but what comes after the first view drawn in by the system goes into the layer over
+    // it, cleared to nothing first: popups, pinned bars, a dialog's scrim and their shadows show over the page.
+    private void DrawLayered(
+        Scene.Scene scene, ColorF clear, float scale, GlyphCache? glyphs, ImageCache? images, Action? beforePresent)
+    {
+        ReadOnlySpan<QuadPrimitive> quads = scene.Quads;
+        ReadOnlySpan<TransformPrimitive> transforms = scene.Transforms;
+        EnsureQuadCapacity(quads.Length);
+        EnsureTransformCapacity(transforms.Length);
+        EnsureLiquidCapacity(scene.LiquidShapes.Length);
+        SyncAtlases(glyphs, images);
+        bool useSceneTarget = PlanFrame(scene, clear, scale);
+
+        UploadBuffer(_quadBuffer, quads);
+        UploadBuffer(_transformBuffer, transforms.Length > 1 ? transforms : default);
+        UploadBuffer(_liquidBuffer, scene.LiquidShapes);
+        UploadBuffer(_glassBuffer, _plan.Glasses);
+
+        Texture? mainTexture = useSceneTarget ? _sceneTexture : _targetTexture;
+        nint mainTarget = mainTexture?.Targets[0] ?? _backBuffer;
+        LastLayers = scene.Layers.Length;
+        int split = SplitAt(scene);
+        bool over = false;
+        for (int index = 0; index < _plan.PassCount; index++)
+        {
+            ref readonly FramePlan.Pass pass = ref _plan.PassAt(index);
+            if (pass.Target != 0 || pass.End <= split)
+            {
+                DrawPass(pass, quads, mainTarget, clear, scale);
+            }
+            else
+            {
+                FramePlan.Pass under = pass;
+                under.End = Math.Max(pass.Start, split);
+                DrawPass(under, quads, mainTarget, clear, scale);
+                if (!over)
+                {
+                    over = true;
+                    ClearTarget(_overBuffer, default);
+                }
+
+                FramePlan.Pass above = pass;
+                above.Start = under.End;
+                above.Clear = false;
+                DrawPass(above, quads, _overBuffer, clear, scale);
+            }
+
+            if (pass.Backdrop >= 0 && !_plan.SegmentAt(pass.Backdrop).Reused)
+            {
+                EncodeBackdrop(mainTexture!, pass.Backdrop); // glass over the page blurs what's under the page
+            }
+        }
+
+        if (useSceneTarget)
+        {
+            CopySceneToWindow();
+        }
+
+        bool presentOver = over || _overShown;
+        if (!over && _overShown)
+        {
+            ClearTarget(_overBuffer, default);
+        }
+
+        _overShown = over;
+        _windowLayers!.Show(scene.Holes, transforms, scale, Origin);
+        beforePresent?.Invoke();
+        Present();
+        if (presentOver)
+        {
+            uint interval = _pacing == PresentPacing.Fifo ? 1u : 0u;
+            _ = ((delegate* unmanaged[Stdcall]<nint, uint, uint, int>)Native.Table(_overChain)[8])(
+                _overChain, interval, 0);
+        }
+    }
+
+    // The first quad drawn over the first view: after the whole of a group it's in, which is drawn as one.
+    private static int SplitAt(Scene.Scene scene)
+    {
+        if (scene.Holes.IsEmpty)
+        {
+            return int.MaxValue;
+        }
+
+        int split = scene.Holes[0].Quad;
+        bool moved = true;
+        while (moved)
+        {
+            moved = false;
+            foreach (LayerSpan layer in scene.Layers)
+            {
+                if (layer.Start < split && split <= layer.End)
+                {
+                    split = layer.End + 1;
+                    moved = true;
+                }
+            }
+        }
+
+        return split;
+    }
+}

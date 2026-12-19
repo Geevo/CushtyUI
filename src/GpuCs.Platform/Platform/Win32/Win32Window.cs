@@ -14,6 +14,17 @@ namespace GpuCs.Platform.Win32;
 [System.Runtime.Versioning.SupportedOSPlatform("windows")]
 public sealed unsafe partial class Win32Window : IPlatformWindow, IWindowsFrameOwner
 {
+    private Win32WebViews? _webViews;
+
+    /// <inheritdoc/>
+    IWebViewHost? IWindowControls.WebViews => _webViews ??= new Win32WebViews(this);
+
+    /// <summary>
+    /// What the window does for the views of the system's in it (a web page): made by the first, so a window that
+    /// never shows one keeps none of it.
+    /// </summary>
+    internal Win32Children Children => _children ??= new ChildViews(this);
+
     // winuser.h, named in words: styles (WS_), messages (WM_), show commands (SW_) and the rest.
     private const uint StyleOverlapped = 0x00CF0000; // WS_OVERLAPPEDWINDOW
     private const uint StyleThickFrame = 0x00040000;
@@ -64,7 +75,7 @@ public sealed unsafe partial class Win32Window : IPlatformWindow, IWindowsFrameO
     private WindowBounds _restored;
     private Win32Window? _modalParent;
     private nint _icon;
-    private nint _focusedChild; // a window of the system's in this one with the keyboard (a web page), or 0
+    private Win32Children? _children; // what the window does for the system's views in it, made by the first
 
     /// <inheritdoc/>
     public uint Id { get; }

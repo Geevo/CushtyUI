@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.InteropServices;
+using GpuCs.Platform.Linux;
 
 namespace GpuCs.Platform.Sdl3;
 
@@ -13,6 +14,26 @@ namespace GpuCs.Platform.Sdl3;
 /// </summary>
 public sealed unsafe class Sdl3Window : IPlatformWindow, IWindowsFrameOwner
 {
+    private IWebViewHost? _webViews;
+
+    /// <inheritdoc/>
+    IWebViewHost? IWindowControls.WebViews => _webViews ??= MadeWebViews();
+
+    private static IWebViewHost MadeWebViews()
+    {
+        if (OperatingSystem.IsLinux())
+        {
+            return new LinuxWebViews();
+        }
+
+        if (OperatingSystem.IsMacOS())
+        {
+            return new MacWebViews();
+        }
+
+        return new NoWebViews("Web pages can't be shown on this system yet.");
+    }
+
     private nint _metalView;
     private int _lastPixelWidth, _lastPixelHeight;
     private float _lastScale;

@@ -4,18 +4,22 @@ using static GpuCs.Platform.Win32.WebView2Com;
 namespace GpuCs.Platform.Win32;
 
 /// <summary>
-/// A web page in a window of gpu-cs's own, drawn by WebView2 in a child window: its own, placed where the element is
-/// and cut to what its scrollers leave and round the popups over it, with WebView2's controller inside, the page
-/// sized to the whole element. Input, the focus, the input method, drag and drop and the page's accessibility tree
-/// are the system's, as for any child window.
-/// <para>A child window, not WebView2's composition controller: that one draws into a visual of the app's own, so
-/// popups would be over it with no cutting, but every mouse and pointer event, the cursor, drag and drop and UI
-/// Automation's tree of the page would have to be carried to it by the app. The child window's one cost, the
-/// airspace, is met by cutting the popups' rectangles out of it.</para>
+/// A web page in a window of gpu-cs's own, drawn by WebView2 in one of two ways.
+/// <para>Into the window's layers (<see cref="CompositionLayers"/>), with WebView2's composition controller: the page
+/// is a visual between what the window draws under it and what it draws over it, clipped to the element's rounded
+/// corners and its scrollers, faded and moved with it frame by frame, so popups, their shadows and a dialog's scrim
+/// show over it. The window carries the mouse, touch, the cursor and drags to it (<see cref="IComposedView"/>); the
+/// keyboard and the input method reach the engine's own window, which takes the focus as a child window does.</para>
+/// <para>Or, where the renderer can't draw into layers, in a child window: its own, placed where the element is and
+/// cut to what its scrollers leave and round the popups over it, with WebView2's controller inside, the page sized to
+/// the whole element. Input, the focus, the input method and drag and drop are the system's there.</para>
 /// </summary>
 [System.Runtime.Versioning.SupportedOSPlatform("windows")]
-internal sealed unsafe partial class WebView2View : IWebView
+internal sealed unsafe partial class WebView2View : IWebView, IComposedView
 {
+    public NativeViewPresentation Presentation =>
+        _layers != null ? NativeViewPresentation.Layered : NativeViewPresentation.Window;
+
     // IIDs of the interfaces asked for, and of the handlers made (each answers to its own).
     private static readonly Guid ControllerCompleted = new("6c4819f3-c9b7-4260-8127-c9f5bde7f68c");
     private static readonly Guid Controller2 = new("c979903e-d4ca-4228-92eb-47ee3fa96eab");
@@ -81,7 +85,8 @@ internal sealed unsafe partial class WebView2View : IWebView
     private readonly Win32Window _window;
     private readonly IWebViewEvents _events;
     private readonly WebViewSettings _settings;
-    private readonly nint _container; // the child window the controller is in
+    private nint _container; // the child window the controller is in, when not drawn in the window's layers
+    private CompositionLayers? _layers; // the window's layers it's drawn in, or null for a child window
     private nint _controller;
     private nint _webView;
     private INativeViewSite? _site;
@@ -95,14 +100,24 @@ internal sealed unsafe partial class WebView2View : IWebView
     private int _coversHash;
     private bool _visible;
 
-    public WebView2View(Win32Window window, IWebViewEvents events, WebViewSettings settings, string library)
+    public WebView2View(
+        Win32Window window, IWebViewEvents events, WebViewSettings settings, string library, CompositionLayers? layers)
     {
         _window = window;
         _events = events;
         _settings = settings;
         _dark = settings.Dark;
-        _container = MakeContainer(window.NativeHandle);
-        Containers[_container] = this;
+        if (layers != null)
+        {
+            _layers = layers;
+            _pageVisual = layers.AddView(this);
+            window.AddComposed(this);
+        }
+        else
+        {
+            MakeWindow();
+        }
+
         string folder = settings.DataFolder ?? WebView2Runtime.DefaultDataFolder();
         WebView2Runtime.WhenStarted(library, folder, EnvironmentReady);
     }
@@ -117,6 +132,11 @@ internal sealed unsafe partial class WebView2View : IWebView
         if (environment == 0)
         {
             Fail(failed ?? "The WebView2 runtime didn't start.");
+            return;
+        }
+
+        if (_layers != null && MakeComposed(environment))
+        {
             return;
         }
 
@@ -145,11 +165,18 @@ internal sealed unsafe partial class WebView2View : IWebView
 
         AddRef(controller);
         _controller = controller;
-        _webView = GetPointer(controller, GetWebViewSlot);
+        Begin();
+        return Ok;
+    }
+
+    // The controller is made: the page set up and shown where it was last placed.
+    private void Begin()
+    {
+        _webView = GetPointer(_controller, GetWebViewSlot);
         if (_webView == 0)
         {
             Fail("The web view couldn't be made.");
-            return Ok;
+            return;
         }
 
         Configure();
@@ -157,7 +184,6 @@ internal sealed unsafe partial class WebView2View : IWebView
         PlaceContainer(_visible, force: true); // placed as last asked, now there's a controller to place
         Tell(NativeViewNews.Changed);
         _events.Started();
-        return Ok;
     }
 
     // What untrusted content may do: scripts as the app says, the bridge, no host objects, the status bar off, the
@@ -449,6 +475,8 @@ internal sealed unsafe partial class WebView2View : IWebView
         {
             _ = Win32.ShowWindow(_container, 0);
         }
+
+        _layers?.Place(this, 0);
     }
 
     private void Tell(NativeViewNews news)
@@ -531,8 +559,14 @@ internal sealed unsafe partial class WebView2View : IWebView
 
     // Where it is -----------------------------------------------------------------------------------------------------
 
-    public void Place(RectF bounds, RectF shown, ReadOnlySpan<RectF> covers, bool visible)
+    public void Place(int visual, RectF bounds, RectF shown, ReadOnlySpan<RectF> covers, bool visible)
     {
+        if (_layers != null)
+        {
+            PlaceComposed(visual, bounds, shown, covers, visible);
+            return;
+        }
+
         float scale = _window.Scale;
         NativeRect shownPixels = Pixels(shown, scale);
         bool showing = visible && !_closed && shownPixels.Right > shownPixels.Left
@@ -596,7 +630,7 @@ internal sealed unsafe partial class WebView2View : IWebView
         }
 
         _visible = visible;
-        if (!visible)
+        if (!visible && _container != 0)
         {
             _ = Win32.ShowWindow(_container, 0); // SW_HIDE
         }
@@ -677,7 +711,9 @@ internal sealed unsafe partial class WebView2View : IWebView
     public void GiveUpFocus()
     {
         nint focused = Win32.GetFocus();
-        if (focused == _container || (focused != 0 && Win32.IsChild(_container, focused) != 0))
+        nint holder = _container != 0 ? _container : _window.NativeHandle; // the engine's window is in it
+        bool inside = focused == holder || (focused != 0 && Win32.IsChild(holder, focused) != 0);
+        if (focused != _window.NativeHandle && inside)
         {
             Win32.SetFocus(_window.NativeHandle);
         }
@@ -700,7 +736,10 @@ internal sealed unsafe partial class WebView2View : IWebView
 
         GiveUpFocus();
         Close();
-        _ = Win32.DestroyWindow(_container);
+        if (_container != 0)
+        {
+            _ = Win32.DestroyWindow(_container);
+        }
     }
 
     // The controller closed and let go, as the app disposes of the view or its window closes round it.
@@ -716,9 +755,16 @@ internal sealed unsafe partial class WebView2View : IWebView
         Release(_controller);
         _webView = _controller = 0;
         Containers.Remove(_container);
+        LeaveLayers();
     }
 
     // The child window ---------------------------------------------------------------------------------------------
+
+    private void MakeWindow()
+    {
+        _container = MakeContainer(_window.NativeHandle);
+        Containers[_container] = this;
+    }
 
     private static nint MakeContainer(nint parent)
     {

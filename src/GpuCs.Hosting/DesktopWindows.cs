@@ -214,7 +214,6 @@ internal sealed class DesktopWindows(
             WindowControls = window,
             Frame = options.Frame,
             AppIcon = _iconImage,
-            WebViews = DesktopPlatform.WebViewsOver(window),
         };
         ui.DeliverFileDialog = (target, result) =>
         {

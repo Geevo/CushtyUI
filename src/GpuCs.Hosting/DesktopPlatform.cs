@@ -1,7 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using GpuCs.Platform;
 using GpuCs.Platform.AtSpi;
-using GpuCs.Platform.Linux;
 using GpuCs.Platform.Portal;
 using GpuCs.Platform.Sdl3;
 using GpuCs.Platform.Wayland;
@@ -257,17 +256,6 @@ internal static class DesktopPlatform
             2u => UI.SystemTheme.Light,
             _ => UI.SystemTheme.Unknown,
         };
-
-    /// <summary>
-    /// The web views of <paramref name="window"/>, drawn by the system's engine, or null where it has none. Only an
-    /// app that shows one makes one: what makes it is reached through the host's CreateWebView alone.
-    /// </summary>
-    public static IWebViewHost? WebViewsOver(IPlatformWindow window) => window switch
-    {
-        Win32Window win32 when OperatingSystem.IsWindows() => new Win32WebViews(win32),
-        _ when OperatingSystem.IsLinux() => new LinuxWebViews(),
-        _ => new NoWebViews("Web pages can't be shown on this system yet."),
-    };
 
     /// <summary>Opens a web or mail link with the desktop's app for it.</summary>
     public static Func<string, bool> UrlOpener

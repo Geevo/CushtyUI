@@ -1,7 +1,8 @@
 // Web view: a web page in the window, drawn by the browser engine the system has (WebView2 on Windows, WebKitGTK
 // on Linux). An address bar with back, forward and reload over it; pages of the app's own, from strings, one of which
-// talks to the app in text both ways; and a menu that drops over the page, cut out of it so it shows. Headless it
-// shows the address it would open.
+// talks to the app in text both ways; and a menu and a dialog over the page, drawn above it as anything of the app's
+// is.
+// Headless it shows the address it would open.
 
 using GpuCs;
 using GpuCs.Text;
@@ -20,6 +21,8 @@ public sealed partial class WebPage : GalleryView
     private int _replies;
     private bool _placesOpen;
     private bool _addressShown;
+    private bool _aboutOpen;
+    private bool _nudged;
 
     public WebPage() => _web.ShowHtml(OwnPages.Talk);
 
@@ -45,12 +48,30 @@ public sealed partial class WebPage : GalleryView
                 Banner(NoticeKind.Warning, _web.Error);
             }
 
-            WebView(_web, ChangedCommand, id: "web").FillWidth().Height(420);
+            // Moved and faded on a spring, as any element is: the page follows frame by frame.
+            float shift = _nudged ? 160 : 0;
+            float opacity = _nudged ? 0.4f : 1;
+            WebView(_web, ChangedCommand, id: "web")
+                .FillWidth()
+                .Height(420)
+                .Radius(12)
+                .Translate(shift, 0)
+                .Opacity(opacity);
             using (Row().Gap(8).ItemsCenter())
             {
                 Text(_web.Title.Length > 0 ? _web.Title : "No title").Small().Muted().Grow().Ellipsis();
                 Text(_heard.Length > 0 ? _heard : "No message from the page yet.").Small().Muted();
+                Button("Nudge the page", NudgeCommand);
+                Button("About the page", OpenAboutCommand);
             }
+        }
+
+        if (_aboutOpen)
+        {
+            MessageBox(
+                "About the page",
+                "The page is drawn by the browser engine; this dialog and its shade are the app's, drawn over it.",
+                CloseAboutCommand);
         }
     }
 
@@ -91,7 +112,8 @@ public sealed partial class WebPage : GalleryView
             // What a page sends is untrusted: read as text, never run.
             _heard = "The page said: " + text;
             _replies++;
-            _web.PostMessage($"The app heard you {_replies} times.");
+            string times = _replies == 1 ? "once" : $"{_replies} times";
+            _web.PostMessage($"The app heard you {times}.");
         }
 
         if (!FocusIsIn("address"))
@@ -121,6 +143,15 @@ public sealed partial class WebPage : GalleryView
 
     [Command]
     private void Stop() => _web.Stop();
+
+    [Command]
+    private void Nudge() => _nudged = !_nudged;
+
+    [Command]
+    private void OpenAbout() => _aboutOpen = true;
+
+    [Command]
+    private void CloseAbout() => _aboutOpen = false;
 
     [Command]
     private void TogglePlaces() => _placesOpen = !_placesOpen;

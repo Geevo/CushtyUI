@@ -87,12 +87,7 @@ public sealed unsafe partial class Win32Window
                 Win32.SetCapture(_hwnd);
             }
 
-            // A press outside a window of the system's in this one (a web page) takes the keyboard back from it.
-            if (_focusedChild != 0 && Win32.GetFocus() != _hwnd)
-            {
-                Win32.SetFocus(_hwnd);
-            }
-
+            _children?.PressedOutside();
             _buttonsDown |= bit;
             CountClick(button, x, y, timestamp);
         }
@@ -207,12 +202,6 @@ public sealed unsafe partial class Win32Window
 
         Win32.CloseTouchInputHandle(lParam);
     }
-
-    /// <summary>
-    /// A key pressed in a window of the system's in this one (a web page) that the app binds: it goes to the app as if
-    /// pressed here.
-    /// </summary>
-    internal void TakeKey(nint virtualKey, nint lParam) => OnKey(MessageKeyDown, virtualKey, lParam);
 
     private void OnKey(uint message, nint wParam, nint lParam)
     {
@@ -408,7 +397,10 @@ public sealed unsafe partial class Win32Window
         }
 
         s_cursor = cursor;
-        Win32.SetCursor(CursorHandle(cursor)); // the app asks while the pointer is over it
+        if (_children == null || !_children.ShowCursor())
+        {
+            Win32.SetCursor(CursorHandle(cursor)); // the app asks while the pointer is over it
+        }
     }
 
     /// <inheritdoc/>

@@ -2027,6 +2027,7 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
     // What the page is described against: the theme, the text size and the window's frame and state.
     private void TakeWindowState(UiContext ui)
     {
+        _ui.WindowControls = ui.WindowControls;
         _ui.WebViews = ui.WebViews;
         Theme theme = _theme.Resolve(ui.SystemTheme);
         if (!ReferenceEquals(theme, _ui.Theme) || _ui.ReducedTransparency != ui.ReducedTransparency)

@@ -86,7 +86,7 @@ public class WebViewTests
         public NativeViewNews News;
         public INativeViewSite? Site;
 
-        public void Place(RectF bounds, RectF shown, ReadOnlySpan<RectF> covers, bool visible)
+        public void Place(int visual, RectF bounds, RectF shown, ReadOnlySpan<RectF> covers, bool visible)
         {
             Bounds = bounds;
             Shown = shown;
@@ -416,6 +416,6 @@ public class WebViewTests
 
         IWebView? view = new LinuxWebViews().CreateWebView(new WebViewState(), new WebViewSettings(), out string? why);
         await Assert.That(view).IsNull();
-        await Assert.That(why).Contains("WebKitGTK");
+        await Assert.That(why).Contains("WebKit");
     }
 }

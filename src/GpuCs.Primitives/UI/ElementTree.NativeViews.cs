@@ -1,3 +1,4 @@
+using GpuCs.Compositing;
 using GpuCs.Platform;
 
 namespace GpuCs.UI;
@@ -46,6 +47,12 @@ public sealed partial class ElementTree<TMsg>
                 if (described == item)
                 {
                     _views.Add((index, view, changed, hasChanged));
+                    if (view.Presentation == NativeViewPresentation.Layered)
+                    {
+                        // Drawn by the system between the window's layers: the scene says where.
+                        Compositor.DrawHoles();
+                        _tree.Send(CompositorCommand.Hole(index + 1, true, _tree.Now));
+                    }
                 }
             }
         }
@@ -77,7 +84,8 @@ public sealed partial class ElementTree<TMsg>
                     view.UseSite(this);
                 }
 
-                view.Place(bounds, visible, System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_covers), showing);
+                ReadOnlySpan<RectF> covers = System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_covers);
+                view.Place(node + 1, bounds, visible, covers, showing);
                 _stillPlaced.Add(view);
             }
 
@@ -85,7 +93,7 @@ public sealed partial class ElementTree<TMsg>
             {
                 if (!_stillPlaced.Contains(placed))
                 {
-                    placed.Place(default, default, default, visible: false);
+                    placed.Place(0, default, default, default, visible: false);
                     if (ReferenceEquals(placed, _focusedView))
                     {
                         _focusedView = null;

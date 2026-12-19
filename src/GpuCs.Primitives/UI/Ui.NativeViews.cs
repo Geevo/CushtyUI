@@ -8,11 +8,20 @@ public sealed partial class Ui<TMsg>
     /// <summary>What the tree does for the native views, made by the first; null in an app that shows none.</summary>
     internal NativeViewWork<TMsg>? NativeViewWork { get; private set; }
 
+    private IWebViewHost? _webViews;
+
+    /// <summary>The window the page is in, whose web views <see cref="WebViews"/> are; set before each pass.</summary>
+    internal IWindowControls? WindowControls { get; set; }
+
     /// <summary>
-    /// The window's web views, made over it by the system's engine; null where there are none (headless, the web
-    /// host). Set by the host before each pass.
+    /// The window's web views, made over it by the system's engine as the first is asked for; null where there are
+    /// none (headless, the web host).
     /// </summary>
-    public IWebViewHost? WebViews { get; internal set; }
+    public IWebViewHost? WebViews
+    {
+        get => _webViews ?? WindowControls?.WebViews;
+        internal set => _webViews = value;
+    }
 
     /// <summary>
     /// Shows <paramref name="view"/> in <paramref name="element"/>'s place, placed after layout and moved by its

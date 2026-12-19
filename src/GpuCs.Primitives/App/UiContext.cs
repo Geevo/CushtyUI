@@ -309,7 +309,10 @@ public sealed class UiContext : ICompositorSink
 
     // Web views -------------------------------------------------------------------------------------
 
-    /// <summary>The window's web views, drawn by the system's engine; null where there are none (headless).</summary>
+    /// <summary>
+    /// Web views to use in place of the window's (a test's stand-in engine); null for the window's own, made by the
+    /// first web view.
+    /// </summary>
     internal GpuCs.Platform.IWebViewHost? WebViews { get; set; }
 
     // Links ----------------------------------------------------------------------------------------

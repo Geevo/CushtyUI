@@ -17,6 +17,8 @@ public sealed class Scene
     private LayerSpan[] _layers = new LayerSpan[8];
     private int _layerCount;
     private int _openLayers;
+    private HolePrimitive[] _holes = [];
+    private int _holeCount;
     private readonly RectF[] _boxes = new RectF[MaxOverlapTest];
 
     /// <summary>Layers nested deeper than this are drawn as before, each part at the group's opacity.</summary>
@@ -53,6 +55,9 @@ public sealed class Scene
     /// <summary>Groups drawn into a texture of their own and then at their opacity, in the order they ended.</summary>
     public ReadOnlySpan<LayerSpan> Layers => _layers.AsSpan(0, _layerCount);
 
+    /// <summary>Where the system draws in the scene's place, in the order they're drawn.</summary>
+    public ReadOnlySpan<HolePrimitive> Holes => _holes.AsSpan(0, _holeCount);
+
     /// <summary>Stamped on every quad <see cref="AddQuad"/> returns (an index into <see cref="Transforms"/>).</summary>
     public int CurrentTransform { get; set; }
 
@@ -67,6 +72,7 @@ public sealed class Scene
         _liquidCount = 0;
         _layerCount = 0;
         _openLayers = 0;
+        _holeCount = 0;
         CurrentTransform = 0;
         CurrentClipRadii = default;
     }
@@ -314,6 +320,18 @@ public sealed class Scene
         var screenClip = new RectF(
             transform.ScreenClip.X, transform.ScreenClip.Y, transform.ScreenClip.Z, transform.ScreenClip.W);
         return new RectF(minX, minY, maxX - minX, maxY - minY).Intersect(screenClip);
+    }
+
+    /// <summary>Adds a place the system draws in, under the quads added after it.</summary>
+    public void AddHole(in HolePrimitive hole)
+    {
+        if (_holeCount == _holes.Length)
+        {
+            Array.Resize(ref _holes, Math.Max(2, _holes.Length * 2));
+        }
+
+        _holes[_holeCount] = hole;
+        _holes[_holeCount++].Quad = QuadCount;
     }
 
     public ref QuadPrimitive AddQuad()
