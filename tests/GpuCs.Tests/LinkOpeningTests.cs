@@ -54,6 +54,79 @@ public class LinkOpeningTests
         }
     }
 
+    // Addresses Links reads by hand as Uri does: the scheme in any case, user info and a port, an IPv6 host, and hosts
+    // and ports Uri refuses. Where they differ Links refuses (AWebAddressWithABackslashIsRefused).
+    private static readonly string[] AsUriReadsThem =
+    [
+        "http://user:pass@example.com:8080/p?q#f",
+        "https://[::1]:443/",
+        "https://[fe80::1%25eth0]/",
+        "http://127.0.0.1",
+        "http:\\\\example.com\\path",
+        "http://example.com\\path",
+        "http://ex\\ample.com",
+        "https://example.com:99999/",
+        "https://example.com:/",
+        "https://exa mple.com/",
+        "https://example.com/a b",
+        "https://bücher.example/",
+        "https://@/",
+        "https://user@/",
+        "http:example.com",
+        "http:/example.com",
+        "http:///example.com",
+        "https://example.com?x",
+        "https://example.com#x",
+        "https://a_b.example.com",
+        "https://example.com:8a/",
+        "https://exa<mple.com",
+        "https://[::1",
+        "mailto:",
+        "MAILTO:x@y",
+        "ftp://example.com",
+    ];
+
+    // Uri reads a slash and a backslash, either way round, after http: as the two slashes; Links refuses any web
+    // address with a backslash in it, as a share's path has them.
+    [Test]
+    public async Task AWebAddressWithABackslashIsRefused()
+    {
+        await Assert.That(Links.CanOpen("http:/\\example.com")).IsFalse();
+        await Assert.That(Links.CanOpen("http:\\/example.com")).IsFalse();
+    }
+
+    [Test]
+    public async Task WebAddressesAreReadAsUriReadsThem()
+    {
+        var differ = new List<string>();
+        foreach (string address in AsUriReadsThem.Concat(Opened).Concat(Refused))
+        {
+            if (Links.CanOpen(address) != ByUri(address))
+            {
+                differ.Add(address);
+            }
+        }
+
+        await Assert.That(differ).IsEmpty();
+    }
+
+    // What CanOpen was, through Uri.
+    private static bool ByUri(string address)
+    {
+        if (string.IsNullOrWhiteSpace(address) || char.IsWhiteSpace(address[0]) || char.IsWhiteSpace(address[^1])
+            || address.Any(char.IsControl) || !Uri.TryCreate(address, UriKind.Absolute, out Uri? uri))
+        {
+            return false;
+        }
+
+        return uri.Scheme switch
+        {
+            "http" or "https" => uri.Host.Length > 0 && !uri.IsUnc,
+            "mailto" => true,
+            _ => false,
+        };
+    }
+
     private enum Msg { Open }
 
     private sealed class OpeningApp(IReadOnlyList<string> addresses) : App<Msg>
