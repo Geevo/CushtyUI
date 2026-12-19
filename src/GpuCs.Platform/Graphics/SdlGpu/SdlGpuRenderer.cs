@@ -171,6 +171,24 @@ public sealed unsafe partial class SdlGpuRenderer : IRenderer
     // a window closing (its own share given back) never stops video under a device being made on another thread.
     private static bool s_videoHeld;
 
+    // Why SDL's own video for the system didn't start, when it fell back to its offscreen one; said again if a device
+    // then can't be made.
+    private static string? s_videoFallback;
+
+    /// <summary>
+    /// Starts SDL's video, which a device needs, if no renderer has yet. On macOS it starts only on the main thread
+    /// (off it, SDL falls back to a video with no Metal), so a process that makes renderers on other threads, a
+    /// test runner's, calls this on its main thread first.
+    /// </summary>
+    public static void StartVideo()
+    {
+        SdlGpu.EnsureResolver();
+        lock (DeviceCreateLock)
+        {
+            EnsureSdlVideoLocked();
+        }
+    }
+
     private static void EnsureSdlVideoLocked()
     {
         if (s_videoHeld)
@@ -183,6 +201,8 @@ public sealed unsafe partial class SdlGpuRenderer : IRenderer
             s_videoHeld = true;
             return;
         }
+
+        s_videoFallback = SdlGpu.GetError();
 
         // Headless Linux/CI with no display server: fall back to SDL's offscreen video driver.
         byte[] hintName = Encoding.UTF8.GetBytes("SDL_VIDEO_DRIVER\0");
@@ -254,8 +274,7 @@ public sealed unsafe partial class SdlGpuRenderer : IRenderer
                 D3D12DeviceHold.Release(held);
                 if (device == 0)
                 {
-                    throw new InvalidOperationException(
-                        "SDL_CreateGPUDeviceWithProperties failed: " + SdlGpu.GetError());
+                    throw new InvalidOperationException(NoDevice(SdlGpu.GetError()));
                 }
 
                 return device;
@@ -265,6 +284,21 @@ public sealed unsafe partial class SdlGpuRenderer : IRenderer
                 SdlGpu.SDL_DestroyProperties(props);
             }
         }
+    }
+
+    private static string NoDevice(string error)
+    {
+        string message = "SDL_CreateGPUDeviceWithProperties failed: " + error;
+        if (s_videoFallback == null)
+        {
+            return message;
+        }
+
+        string where = OperatingSystem.IsMacOS()
+            ? " On macOS it starts only on the main thread: call SdlGpuRenderer.StartVideo() there first."
+            : "";
+        return $"{message} SDL's video for this system didn't start ({s_videoFallback}), so its offscreen one was"
+            + $" used, which may have no GPU backend.{where}";
     }
 
     private static nint RentOffscreenDevice()
