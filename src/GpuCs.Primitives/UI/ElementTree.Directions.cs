@@ -11,6 +11,9 @@ public sealed partial class ElementTree<TMsg>
     // straight below is nearer than one a little below and far to the side.
     private const float AlongWeight = 13;
 
+    // What a candidate off to the side of the arrow's way adds to its score: any straight that way comes first.
+    private const float OutsideBeam = 1e12f;
+
     /// <summary>
     /// The arrows move the focus to the nearest control their way, where what has the focus doesn't take them: a
     /// slider keeps left and right, a field its caret's keys, a list its rows', each up to its end. Radio buttons and
@@ -79,16 +82,23 @@ public sealed partial class ElementTree<TMsg>
             }
         }
 
+        // What scrolls round the focus first, unless only off to the side of it where something outside is straight
+        // that way: Left from a page's control goes to the list beside the page, not down the page.
         int found = -1;
+        float score = float.MaxValue;
         int inner = _scrollers.Above(_nodes[from].Parent);
         if (inner >= 0 && (scope < 0 || _nodes.IsInside(inner, scope)))
         {
-            found = NearestToward(key, from, inner, source, -1, default);
+            found = NearestToward(key, from, inner, source, -1, default, out score);
         }
 
-        if (found < 0)
+        if (found < 0 || score >= OutsideBeam)
         {
-            found = NearestToward(key, from, scope >= 0 ? scope : 0, source, -1, default);
+            int anywhere = NearestToward(key, from, scope >= 0 ? scope : 0, source, -1, default, out float best);
+            if (found < 0 || best < OutsideBeam)
+            {
+                found = anywhere;
+            }
         }
 
         _steppedScroller = -1;
@@ -104,7 +114,10 @@ public sealed partial class ElementTree<TMsg>
 
     // The focusable element inside root nearest the arrow's way from source, or -1; those inside moved (a scroller
     // still on its way to where it was sent) shifted by lead.
-    private int NearestToward(int key, int from, int root, RectF source, int moved, Vector2 lead)
+    private int NearestToward(int key, int from, int root, RectF source, int moved, Vector2 lead) =>
+        NearestToward(key, from, root, source, moved, lead, out _);
+
+    private int NearestToward(int key, int from, int root, RectF source, int moved, Vector2 lead, out float score)
     {
         int end = root > 0 ? _nodes.NextOutside(root) : -1;
         int best = -1;
@@ -128,14 +141,15 @@ public sealed partial class ElementTree<TMsg>
                 continue;
             }
 
-            float score = Score(key, source, target);
-            if (score < bestScore)
+            float nearness = Score(key, source, target);
+            if (nearness < bestScore)
             {
-                bestScore = score;
+                bestScore = nearness;
                 best = node;
             }
         }
 
+        score = bestScore;
         return best;
     }
 
@@ -310,7 +324,7 @@ public sealed partial class ElementTree<TMsg>
             ? target.X < source.Right && target.Right > source.X
             : target.Y < source.Bottom && target.Bottom > source.Y;
         float score = (AlongWeight * along * along) + (across * across);
-        return inBeam ? score : score + 1e12f;
+        return inBeam ? score : score + OutsideBeam;
     }
 
     /// <summary>

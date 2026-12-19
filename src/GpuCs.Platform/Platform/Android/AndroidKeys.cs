@@ -14,6 +14,7 @@ internal static class AndroidKeys
     private const int DpadCenter = 23, A = 29, Z = 54, TabKey = 61, SpaceKey = 62, EnterKey = 66, Del = 67;
     private const int MenuKey = 82, PageUpKey = 92, PageDownKey = 93, ButtonA = 96, ButtonB = 97, ButtonSelect = 109;
     private const int EscapeKey = 111, ForwardDel = 112, MoveHome = 122, MoveEnd = 123, NumpadEnter = 160;
+    private const int CutKey = 277, CopyKey = 278, PasteKey = 279;
 
     /// <summary>
     /// The app's key and modifiers for Android's <paramref name="code"/>; false for one it has none for.
@@ -21,6 +22,19 @@ internal static class AndroidKeys
     public static bool Map(int code, int meta, out int key, out KeyModifiers modifiers)
     {
         modifiers = Modifiers(meta);
+        if (code is CutKey or CopyKey or PasteKey)
+        {
+            // A keyboard's own cut, copy and paste keys: the shortcuts they stand for.
+            modifiers |= KeyModifiers.Ctrl;
+            key = code switch
+            {
+                CutKey => 'x',
+                CopyKey => 'c',
+                _ => 'v',
+            };
+            return true;
+        }
+
         key = code switch
         {
             DpadDown => Keys.Down,

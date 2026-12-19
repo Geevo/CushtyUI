@@ -401,7 +401,7 @@ internal static class DesktopPlatform
 
             if (UsesAndroid)
             {
-                return static _ => false; // an intent to view it, still to come
+                return AndroidWindow.OpenUrl;
             }
 
             return UsesWayland || UsesX11 || !SdlLinked ? Platform.Linux.LinuxUrls.Open : SdlUrls.Open;

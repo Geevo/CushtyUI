@@ -2,8 +2,8 @@ namespace GpuCs.Platform.Android;
 
 /// <summary>
 /// The activity's window, the one an Android app has: the whole screen, drawn by Vulkan through its ANativeWindow, at
-/// the display's density. There's no frame, nothing to move or resize, and no clipboard or text input yet: the
-/// clipboard is the app's own, and the keys are the remote's (<see cref="AndroidKeys"/>).
+/// the display's density. There's no frame and nothing to move or resize; the clipboard is the system's, there's no
+/// text input yet, and the keys are the remote's (<see cref="AndroidKeys"/>).
 /// </summary>
 public sealed class AndroidWindow : IPlatformWindow
 {
@@ -11,7 +11,6 @@ public sealed class AndroidWindow : IPlatformWindow
     public const uint WindowId = 1;
 
     private static readonly TimeSpan WindowWait = TimeSpan.FromSeconds(10);
-    private string _clipboard = "";
 
     /// <summary>Takes the activity's window, waiting for the framework to make it.</summary>
     /// <exception cref="InvalidOperationException">The activity has had no window for 10 s.</exception>
@@ -123,18 +122,17 @@ public sealed class AndroidWindow : IPlatformWindow
     {
     }
 
-    public void SetClipboardText(ReadOnlySpan<char> text) => _clipboard = text.ToString();
+    public void SetClipboardText(ReadOnlySpan<char> text) => AndroidSystem.SetClipboard(text, default);
 
-    public int GetClipboardText(ref char[] buffer)
-    {
-        if (buffer.Length < _clipboard.Length)
-        {
-            buffer = new char[_clipboard.Length];
-        }
+    public void SetClipboard(ReadOnlySpan<char> text, ReadOnlySpan<char> html) =>
+        AndroidSystem.SetClipboard(text, html);
 
-        _clipboard.CopyTo(buffer);
-        return _clipboard.Length;
-    }
+    public int GetClipboardText(ref char[] buffer) => AndroidSystem.GetClipboardText(ref buffer);
+
+    public int GetClipboardHtml(ref char[] buffer) => AndroidSystem.GetClipboardHtml(ref buffer);
+
+    /// <summary>Opens a web or mail link in the app the system has for it: false where there is none.</summary>
+    public static bool OpenUrl(string url) => AndroidSystem.OpenUrl(url);
 
     public void Dispose()
     {

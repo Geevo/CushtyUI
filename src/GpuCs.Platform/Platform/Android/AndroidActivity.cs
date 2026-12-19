@@ -55,6 +55,7 @@ public static unsafe class AndroidActivity
         }
 
         s_activity = (NativeActivity*)activity;
+        Jni.Start(s_activity->Vm, s_activity->Clazz);
         var log = new LogWriter(tag);
         Console.SetOut(log);
         Console.SetError(log);
@@ -97,6 +98,11 @@ public static unsafe class AndroidActivity
 
         try
         {
+            if (AndroidSystem.LinkToCheck() is { } link)
+            {
+                AndroidSystem.OpenUrl(link, start: false);
+            }
+
             int exit = main();
             Console.Error.WriteLine($"[gpu-cs] the app ended ({exit})");
         }
