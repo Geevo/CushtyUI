@@ -11,6 +11,8 @@ namespace GpuCs.Platform.Linux;
 /// in the app's scene as any picture is. It serves one client, the engine's toolkit in this process, and only what
 /// that asks of a compositor for an undecorated window, its popups and its cursor; it runs on a thread of its own,
 /// as the toolkit waits on it. The same on a Wayland desktop and an X11 one: the desktop's compositor never sees it.
+/// The engine's web processes reach it by its socket's name, which the toolkit's thread gives them as
+/// WAYLAND_DISPLAY; they draw nothing there, but their toolkit needs a display to start.
 /// </summary>
 internal sealed unsafe partial class WebCompositor
 {
@@ -30,6 +32,9 @@ internal sealed unsafe partial class WebCompositor
 
     /// <summary>The descriptor the engine's toolkit connects with (its end of the socket pair).</summary>
     public int ClientFd { get; }
+
+    /// <summary>Its socket's name in XDG_RUNTIME_DIR, for the engine's other processes; null where it has none.</summary>
+    public string? SocketName { get; }
 
     /// <summary>The compositor, once started.</summary>
     public static WebCompositor? Running => s_running;
@@ -59,6 +64,18 @@ internal sealed unsafe partial class WebCompositor
         }
 
         _client = wl_client_create(_display, serverFd);
+        SocketName = Wl.Text(wl_display_add_socket_auto(_display));
+        if (SocketName != null && Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR") is { } runtime)
+        {
+            // It runs as long as the process does: its name goes as the process exits, as nothing is listening.
+            string path = Path.Combine(runtime, SocketName);
+            AppDomain.CurrentDomain.ProcessExit += (_, _) =>
+            {
+                File.Delete(path);
+                File.Delete(path + ".lock");
+            };
+        }
+
         s_self = self;
     }
 
@@ -585,7 +602,10 @@ internal sealed unsafe partial class WebCompositor
                     page.Surface = surface;
                     foreach (nint output in _outputs)
                     {
-                        Post(surface.Resource, 0, [WlArgument.Of(output)]); // enter: the toolkit learns the scale
+                        if (SameClient(output, surface.Resource))
+                        {
+                            Post(surface.Resource, 0, [WlArgument.Of(output)]); // enter: the toolkit learns the scale
+                        }
                     }
 
                     Configure(page);
@@ -693,6 +713,10 @@ internal sealed unsafe partial class WebCompositor
             _ => (0, 0),
         };
     }
+
+    // Whether two objects are the same client's: one's events may name only its own objects.
+    private static bool SameClient(nint one, nint other) =>
+        wl_resource_get_client(one) == wl_resource_get_client(other);
 
     private static void Post(nint resource, uint opcode, ReadOnlySpan<WlArgument> args = default) =>
         WaylandServer.Post(resource, opcode, args);

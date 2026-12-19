@@ -64,16 +64,20 @@ internal static unsafe partial class WebKitGtk
             s_state = State.Starting;
         }
 
-        var thread = new Thread(() => Run(compositor.ClientFd)) { IsBackground = true, Name = "gpu-cs WebKitGTK" };
+        var thread = new Thread(() => Run(compositor.ClientFd, compositor.SocketName))
+        {
+            IsBackground = true,
+            Name = "gpu-cs WebKitGTK",
+        };
         thread.Start();
     }
 
-    private static void Run(int fd)
+    private static void Run(int fd, string? socket)
     {
         string? failure;
         try
         {
-            failure = Load() ?? (Init(fd) ? null : $"GTK {GtkVersion} couldn't connect to the app's compositor");
+            failure = Load() ?? (Init(fd, socket) ? null : $"GTK {GtkVersion} couldn't connect to the app's compositor");
         }
         catch (Exception error) when (error is DllNotFoundException or EntryPointNotFoundException)
         {
@@ -121,9 +125,17 @@ internal static unsafe partial class WebKitGtk
             + "libwebkit2gtk-4.1-0 on Debian and Ubuntu, webkitgtk-6.0 or webkit2gtk-4.1 on Arch";
     }
 
-    // GTK on Wayland only, connected by the descriptor in WAYLAND_SOCKET, which libwayland takes and clears.
-    private static bool Init(int fd)
+    // GTK on Wayland only, connected by the descriptor in WAYLAND_SOCKET, which libwayland takes and clears. The
+    // engine's web processes start GTK on the display its own is on, by name: the compositor's socket, in the process's
+    // native environment only, which the engine spawns from (the app's own child processes are started from .NET's
+    // copy, and never meet it). Without it they found the desktop's compositor, or on X11 none, and stopped.
+    private static bool Init(int fd, string? socket)
     {
+        if (socket != null)
+        {
+            setenv("WAYLAND_DISPLAY", socket, 1);
+        }
+
         fixed (byte* wayland = "wayland\0"u8)
         {
             ((delegate* unmanaged<byte*, void>)Export(s_gtk, "gdk_set_allowed_backends"))(wayland);

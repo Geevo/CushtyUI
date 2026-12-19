@@ -122,14 +122,14 @@ internal sealed unsafe partial class WebCompositor
             PointerLeave();
             _pointerOn = surface;
             uint serial = wl_display_next_serial(_display);
-            foreach (nint pointer in _pointers)
+            foreach (nint pointer in Of(_pointers, surface))
             {
                 Post(pointer, 0, [WlArgument.Of(serial), WlArgument.Of(surface.Resource), WlArgument.Of(x),
                     WlArgument.Of(y)]);
             }
         }
 
-        foreach (nint pointer in _pointers)
+        foreach (nint pointer in Of(_pointers, surface))
         {
             Post(pointer, 2, [WlArgument.Of(time), WlArgument.Of(x), WlArgument.Of(y)]); // motion
             if (input.Kind == PageInputKind.Wheel)
@@ -146,6 +146,7 @@ internal sealed unsafe partial class WebCompositor
             else if (input.Kind == PageInputKind.Wheel)
             {
                 const uint Continuous = 2, Vertical = 0, Horizontal = 1;
+                float step = WebKitGtk.GtkVersion == 4 ? PixelsPerUnitGtk4 : PixelsPerUnitGtk3;
                 if (wl_resource_get_version(pointer) >= 5)
                 {
                     Post(pointer, 6, [WlArgument.Of(Continuous)]); // axis_source
@@ -153,13 +154,13 @@ internal sealed unsafe partial class WebCompositor
 
                 if (input.DeltaY != 0)
                 {
-                    int turn = Fixed(input.DeltaY / PixelsPerStep);
+                    int turn = Fixed(input.DeltaY / step);
                     Post(pointer, 4, [WlArgument.Of(time), WlArgument.Of(Vertical), WlArgument.Of(turn)]);
                 }
 
                 if (input.DeltaX != 0)
                 {
-                    int turn = Fixed(input.DeltaX / PixelsPerStep);
+                    int turn = Fixed(input.DeltaX / step);
                     Post(pointer, 4, [WlArgument.Of(time), WlArgument.Of(Horizontal), WlArgument.Of(turn)]);
                 }
             }
@@ -177,11 +178,28 @@ internal sealed unsafe partial class WebCompositor
 
         _pointerOn = null;
         uint serial = wl_display_next_serial(_display);
-        foreach (nint pointer in _pointers)
+        foreach (nint pointer in Of(_pointers, surface))
         {
             Post(pointer, 1, [WlArgument.Of(serial), WlArgument.Of(surface.Resource)]);
             Frame(pointer);
         }
+    }
+
+    // The objects of a kind that are the client's whose surface it is: the engine's web processes connect too.
+    private readonly List<nint> _ofClient = [];
+
+    private List<nint> Of(List<nint> objects, Surface surface)
+    {
+        _ofClient.Clear();
+        foreach (nint item in objects)
+        {
+            if (SameClient(item, surface.Resource))
+            {
+                _ofClient.Add(item);
+            }
+        }
+
+        return _ofClient;
     }
 
     private static void Frame(nint pointer)
@@ -194,9 +212,11 @@ internal sealed unsafe partial class WebCompositor
 
     private static int Fixed(float value) => (int)MathF.Round(value * 256);
 
-    // The toolkit takes a tenth of the wheel's value as steps, which the engine scrolls 40 px each: a quarter of the
-    // px the app's own scrollers would move scrolls the page as far (measured: 120 sent scrolled 480).
-    private const float PixelsPerStep = 4;
+    // The px a unit of the wheel's value scrolls the page. GTK 3 takes a tenth of it as steps, which the engine scrolls
+    // 40 px each (measured: 120 sent scrolled 480); GTK 4 scrolls 2.5 px a unit (measured: 30 sent scrolled 75). A
+    // continuous source with no axis_stop, as one stop would start GTK 4's kinetic scrolling.
+    private const float PixelsPerUnitGtk3 = 4;
+    private const float PixelsPerUnitGtk4 = 2.5f;
 
     private void OnPointer(nint resource, uint opcode, WlArgument* args)
     {
@@ -260,14 +280,17 @@ internal sealed unsafe partial class WebCompositor
         uint serial = wl_display_next_serial(_display);
         if (_keyboardOn is { } left)
         {
-            foreach (nint keyboard in _keyboards)
+            foreach (nint keyboard in Of(_keyboards, left))
             {
                 Post(keyboard, 2, [WlArgument.Of(serial), WlArgument.Of(left.Resource)]);
             }
 
             foreach (TextInput input in _textInputs.Values)
             {
-                Post(input.Resource, 1, [WlArgument.Of(left.Resource)]);
+                if (SameClient(input.Resource, left.Resource))
+                {
+                    Post(input.Resource, 1, [WlArgument.Of(left.Resource)]);
+                }
             }
         }
 
@@ -278,7 +301,7 @@ internal sealed unsafe partial class WebCompositor
         }
 
         var none = new WlArray();
-        foreach (nint keyboard in _keyboards)
+        foreach (nint keyboard in Of(_keyboards, surface))
         {
             Post(keyboard, 1, [WlArgument.Of(serial), WlArgument.Of(surface.Resource), WlArgument.Of((nint)(&none))]);
             SendModifiers(keyboard, serial);
@@ -286,8 +309,11 @@ internal sealed unsafe partial class WebCompositor
 
         foreach (TextInput input in _textInputs.Values)
         {
-            input.Page = surface.Page;
-            Post(input.Resource, 0, [WlArgument.Of(surface.Resource)]);
+            if (SameClient(input.Resource, surface.Resource))
+            {
+                input.Page = surface.Page;
+                Post(input.Resource, 0, [WlArgument.Of(surface.Resource)]);
+            }
         }
     }
 
@@ -304,7 +330,7 @@ internal sealed unsafe partial class WebCompositor
         uint serial = wl_display_next_serial(_display);
         bool changed = input.Keyboard != _modifiers;
         _modifiers = input.Keyboard;
-        foreach (nint keyboard in _keyboards)
+        foreach (nint keyboard in Of(_keyboards, surface))
         {
             if (changed)
             {
@@ -329,7 +355,7 @@ internal sealed unsafe partial class WebCompositor
         nint made = MakeLike(resource, Interfaces.TextInput, args[0].Unsigned, Kind.TextInput);
         var input = new TextInput(made);
         _textInputs[made] = input;
-        if (_keyboardOn is { } focused)
+        if (_keyboardOn is { } focused && SameClient(made, focused.Resource))
         {
             input.Page = focused.Page;
             Post(made, 0, [WlArgument.Of(focused.Resource)]);
@@ -367,7 +393,7 @@ internal sealed unsafe partial class WebCompositor
     {
         foreach (TextInput text in _textInputs.Values)
         {
-            if (!text.Enabled)
+            if (!text.Enabled || _keyboardOn is not { } focused || !SameClient(text.Resource, focused.Resource))
             {
                 continue;
             }
@@ -409,7 +435,7 @@ internal sealed unsafe partial class WebCompositor
                 _dropped.Append(input.Text);
                 break;
             case PageInputKind.Dropped when _dropOn != null:
-                foreach (nint device in _dataDevices)
+                foreach (nint device in Of(_dataDevices, _dropOn))
                 {
                     Post(device, 4); // drop: the toolkit asks for the data next
                 }
@@ -424,7 +450,7 @@ internal sealed unsafe partial class WebCompositor
         int y = Fixed(atY + surface.Geometry.Y);
         if (_dropOn == surface)
         {
-            foreach (nint device in _dataDevices)
+            foreach (nint device in Of(_dataDevices, surface))
             {
                 Post(device, 3, [WlArgument.Of((uint)Environment.TickCount), WlArgument.Of(x), WlArgument.Of(y)]);
             }
@@ -437,7 +463,7 @@ internal sealed unsafe partial class WebCompositor
         _dropped.Clear();
         _droppedText = false;
         uint serial = wl_display_next_serial(_display);
-        foreach (nint device in _dataDevices)
+        foreach (nint device in Of(_dataDevices, surface))
         {
             nint offer = wl_resource_create(wl_resource_get_client(device), Interfaces.DataOffer,
                 wl_resource_get_version(device), 0);
@@ -467,8 +493,9 @@ internal sealed unsafe partial class WebCompositor
             return;
         }
 
+        Surface left = _dropOn;
         _dropOn = null;
-        foreach (nint device in _dataDevices)
+        foreach (nint device in Of(_dataDevices, left))
         {
             Post(device, 2); // leave
         }

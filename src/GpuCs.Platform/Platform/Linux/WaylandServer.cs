@@ -42,6 +42,9 @@ internal static unsafe partial class WaylandServer
     public static partial nint wl_client_create(nint display, int fd);
 
     [LibraryImport(Library)]
+    public static partial byte* wl_display_add_socket_auto(nint display);
+
+    [LibraryImport(Library)]
     public static partial void wl_client_destroy(nint client);
 
     [LibraryImport(Library)]
