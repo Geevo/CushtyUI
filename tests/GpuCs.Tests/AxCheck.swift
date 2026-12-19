@@ -71,7 +71,9 @@ func walk(_ element: AXUIElement, _ depth: Int) {
     let value = attribute(element, "AXValue").map { " = \($0)" } ?? ""
     let indent = String(repeating: "  ", count: depth)
     print("\(indent)\(role)\(subrole.isEmpty ? "" : " (\(subrole))") '\(name(element))'\(value)")
-    if controls.contains(role) && name(element).isEmpty {
+    // The window's own buttons (close, minimize, full screen) are the system's: VoiceOver names them by subrole.
+    let systemButton = ["AXCloseButton", "AXMinimizeButton", "AXFullScreenButton", "AXZoomButton"].contains(subrole)
+    if controls.contains(role) && name(element).isEmpty && !systemButton {
         unnamed.append(role)
     }
     if depth < 40 {
