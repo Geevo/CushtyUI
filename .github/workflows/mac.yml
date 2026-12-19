@@ -79,6 +79,22 @@ jobs:
           tail -20 "$OUT/pages.txt"
           exit $status
 
+      - name: Gallery, in a window
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 3
+        run: |
+          # SDL's window, drawn by the default renderer into its CAMetalLayer, and the screen taken while it shows.
+          dotnet run --project samples/Gallery -c Release --no-build -- \
+            --live 'wait 3; click "Glass" tab; wait 1; measure; wait 3; quit' > "$OUT/window.txt" 2>&1 &
+          app=$!
+          sleep 12
+          screencapture -x "$OUT/window.png" || true
+          wait $app
+          status=$?
+          cat "$OUT/window.txt"
+          exit $status
+
       - name: Tests
         if: always()
         continue-on-error: true
