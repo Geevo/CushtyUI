@@ -294,6 +294,9 @@ internal static unsafe partial class Win32
     public static partial int GetCursorPos(NativePoint* point);
 
     [LibraryImport(User)]
+    public static partial nint WindowFromPoint(NativePoint point);
+
+    [LibraryImport(User)]
     public static partial nint SetCapture(nint window);
 
     [LibraryImport(User)]

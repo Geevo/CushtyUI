@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using static GpuCs.Platform.Win32.WebView2Com;
 
 namespace GpuCs.Platform.Win32;
@@ -23,6 +24,7 @@ internal sealed unsafe partial class WebView2View
     private nint _environment3; // for touches' pointer infos
     private nint _cursor;
     private int _visual;
+    private nuint _fading; // the timer waiting for the frame to stop drawing a page whose element went, or 0
     // Where the page is and what of it shows, in the window's pixels, and the popups over it.
     private NativeRect _pageOnWindow, _shownOnWindow;
     private readonly List<NativeRect> _coversOnWindow = [];
@@ -111,13 +113,45 @@ internal sealed unsafe partial class WebView2View
         NativeRect shownPixels = Pixels(shown, scale);
         bool showing = visible && !_closed && shownPixels.Right > shownPixels.Left
             && shownPixels.Bottom > shownPixels.Top;
+        StopFading();
+        if (visual == 0 && _visual != 0 && !_closed && _layers != null)
+        {
+            // Its element went: a page left fades with what's round it, so the frame draws it till the fade ends.
+            _shownOnWindow = default;
+            _coversOnWindow.Clear();
+            _fading = FadingViews.Watch(this);
+            if (_fading != 0)
+            {
+                return;
+            }
+        }
+
         _visual = showing ? visual : 0;
         _layers?.Place(this, _visual);
+        bool moved = !Same(shownPixels, _shownOnWindow) || covers.Length != _coversOnWindow.Count;
         _shownOnWindow = shownPixels;
-        _coversOnWindow.Clear();
-        foreach (RectF cover in covers)
+        for (int i = 0; i < covers.Length; i++)
         {
-            _coversOnWindow.Add(Pixels(cover, scale));
+            NativeRect cover = Pixels(covers[i], scale);
+            if (i < _coversOnWindow.Count)
+            {
+                moved |= !Same(cover, _coversOnWindow[i]);
+                _coversOnWindow[i] = cover;
+            }
+            else
+            {
+                _coversOnWindow.Add(cover);
+            }
+        }
+
+        if (_coversOnWindow.Count > covers.Length)
+        {
+            _coversOnWindow.RemoveRange(covers.Length, _coversOnWindow.Count - covers.Length);
+        }
+
+        if (moved && _composition != 0)
+        {
+            _window.CoversChanged();
         }
 
         NativeRect page = Pixels(bounds, scale);
@@ -132,9 +166,67 @@ internal sealed unsafe partial class WebView2View
         PlaceContainer(showing, force: false);
     }
 
+    private void StopFading()
+    {
+        if (_fading != 0)
+        {
+            FadingViews.Stop(_fading);
+            _fading = 0;
+        }
+    }
+
+    // A timer of the app thread's for each page whose element went, asking the window's layers each tick whether the
+    // frame still draws it; once it doesn't (or after two seconds, if no frame comes), the page is hidden.
+    private static class FadingViews
+    {
+        private const uint Tick = 16;
+        private const int MostTicks = 125;
+        private static readonly Dictionary<nuint, (WebView2View View, int Ticks)> Watched = [];
+
+        public static nuint Watch(WebView2View view)
+        {
+            nuint timer = SetTimer(0, 0, Tick, &Due);
+            if (timer != 0)
+            {
+                Watched[timer] = (view, 0);
+            }
+
+            return timer;
+        }
+
+        public static void Stop(nuint timer)
+        {
+            _ = KillTimer(0, timer);
+            Watched.Remove(timer);
+        }
+
+        [UnmanagedCallersOnly]
+        private static void Due(nint window, uint message, nuint timer, uint time)
+        {
+            if (!Watched.TryGetValue(timer, out (WebView2View View, int Ticks) watched))
+            {
+                _ = KillTimer(0, timer);
+                return;
+            }
+
+            WebView2View view = watched.View;
+            bool drawn = !view._closed && view._layers != null && view._layers.Drawn(view);
+            if (drawn && watched.Ticks < MostTicks)
+            {
+                Watched[timer] = (view, watched.Ticks + 1);
+                return;
+            }
+
+            view.StopFading();
+            view._visual = 0;
+            view.PlaceComposed(0, default, default, default, visible: false);
+        }
+    }
+
     // The window's layers let go of: the view is gone, or it went into a child window.
     private void LeaveLayers()
     {
+        StopFading();
         if (_layers == null)
         {
             return;

@@ -9,6 +9,7 @@ public sealed partial class Compositor
 {
     private static HoleDrawing? s_holes;
     private HashSet<int>? _holeIds; // the visuals the system draws in, made by the first
+    private Dictionary<int, int>? _ghostHoles; // such a visual fading out: its ghost id, and the id it had
 
     /// <summary>Visuals marked <see cref="CommandKind.SetHole"/> are drawn as holes from now on.</summary>
     public static void DrawHoles() => s_holes ??= new Holes();
@@ -19,6 +20,9 @@ public sealed partial class Compositor
 
         /// <summary>The hole of visual <paramref name="index"/>, if it's one, as the scene is built.</summary>
         public abstract void Emit(Compositor compositor, Scene.Scene scene, int index);
+
+        /// <summary>The first <paramref name="count"/> visuals the last retire renamed fade out as ghosts.</summary>
+        public abstract void Retired(Compositor compositor, int count);
     }
 
     private sealed class Holes : HoleDrawing
@@ -33,11 +37,42 @@ public sealed partial class Compositor
             }
         }
 
+        // A hole fading out with its element (a page left) stays one, under the id the system's drawing knows it by:
+        // the page fades with what's round it rather than going at once. Those swept since are let go here.
+        public override void Retired(Compositor compositor, int count)
+        {
+            if (compositor._holeIds is not { } holes)
+            {
+                return;
+            }
+
+            if (compositor._ghostHoles is { Count: > 0 } ghosts)
+            {
+                foreach (int ghost in ghosts.Keys)
+                {
+                    if (!compositor._indexById.ContainsKey(ghost))
+                    {
+                        ghosts.Remove(ghost);
+                    }
+                }
+            }
+
+            for (int i = 0; i < count; i++)
+            {
+                if (holes.Contains(compositor._retireOld[i]))
+                {
+                    (compositor._ghostHoles ??= [])[compositor._retireNew[i]] = compositor._retireOld[i];
+                }
+            }
+        }
+
         // Over the element's own box, under what it holds and what comes after.
         public override void Emit(Compositor compositor, Scene.Scene scene, int index)
         {
             ref Visual visual = ref compositor._visuals[index];
-            if (!compositor._holeIds!.Contains(visual.Id))
+            int id = visual.Id;
+            if (!compositor._holeIds!.Contains(id)
+                && (compositor._ghostHoles is not { } ghosts || !ghosts.TryGetValue(id, out id)))
             {
                 return;
             }
@@ -50,7 +85,7 @@ public sealed partial class Compositor
             SceneHoles holes = scene.Holes ??= new SceneHoles();
             holes.Add(scene, new HolePrimitive
             {
-                Id = visual.Id,
+                Id = id,
                 Transform = frame.World,
                 Bounds = new Vector4(frame.Rect.X, frame.Rect.Y, width, height),
                 CornerRadii = new Vector4(corner),

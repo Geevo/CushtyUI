@@ -1,4 +1,6 @@
+using GpuCs.Compositing;
 using GpuCs.Hosting;
+using GpuCs.Motion;
 using GpuCs.Platform;
 using GpuCs.Platform.Linux;
 using GpuCs.Scene;
@@ -270,6 +272,40 @@ public class WebViewTests
         host.Click("Places", Role.Button);
         host.Settle();
         await Assert.That(Holes(host).Length).IsEqualTo(0);
+    }
+
+    [Test]
+    public async Task APageLeftFadesWithItsElementAsTheHoleItWasDrawnIn()
+    {
+        Compositor.DrawHoles();
+        var compositor = new Compositor();
+        var scene = new GpuCs.Scene.Scene();
+        compositor.Apply(CompositorCommand.Viewport(800, 600, 1, 0));
+        compositor.Apply(CompositorCommand.Create(7, 0));
+        compositor.Apply(CompositorCommand.Set(7, VisualProperty.Bounds, new(0, 0, 400, 300), 0));
+        compositor.Apply(CompositorCommand.Hole(7, true, 0));
+        compositor.Tick(0);
+
+        // Its element goes with a fade, as a page left does, and the view lets go of its hole after.
+        compositor.Apply(CompositorCommand.Retire(7, 0, new SpringSpec(0.2, 0), fadeOut: true));
+        compositor.Apply(CompositorCommand.Hole(7, false, 0));
+        double time = 0.05;
+        compositor.Tick(time);
+        compositor.BuildScene(scene, time);
+        HolePrimitive[] fading = scene.Holes?.Of(scene).ToArray() ?? [];
+        for (int frame = 0; frame < 200 && compositor.RetiringVisualCount > 0; frame++)
+        {
+            time += 1 / 60.0;
+            compositor.Tick(time);
+            compositor.BuildScene(scene, time);
+        }
+
+        scene = new GpuCs.Scene.Scene();
+        compositor.BuildScene(scene, time);
+        await Assert.That(fading.Length).IsEqualTo(1);
+        await Assert.That(fading[0].Id).IsEqualTo(7).Because("the view knows its hole by the id it was given");
+        await Assert.That(fading[0].Opacity).IsGreaterThan(0f).And.IsLessThan(1f);
+        await Assert.That(scene.Holes?.Of(scene).Length ?? 0).IsEqualTo(0);
     }
 
     [Test]

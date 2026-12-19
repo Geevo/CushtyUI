@@ -34,6 +34,9 @@ public sealed unsafe partial class Win32Window
     /// <summary>The view is gone: input that would have gone to it goes to the window.</summary>
     internal void RemoveComposed(IComposedView view) => ChildViews.Of(this).Forget(view);
 
+    /// <summary>What covers a view drawn in the window changed: the pointer may be over something else now.</summary>
+    internal void CoversChanged() => ChildViews.Of(this).PointerStill();
+
     /// <summary>
     /// What a window does for the views of the system's in it (a web page), made by its first: the keyboard while one
     /// has it, the window moving, and the pointer, the cursor and drags over those drawn into the window's own layers,
@@ -230,6 +233,30 @@ public sealed unsafe partial class Win32Window
             {
                 Win32.SetFocus(window._hwnd);
             }
+        }
+
+        // What's over a view changed under a pointer that hasn't moved (a menu opened over the page): the pointer goes
+        // to what's at it now, with its cursor, rather than at its next move.
+        public void PointerStill()
+        {
+            var at = default(NativePoint);
+            if (_held != null || window._buttonsDown != 0 || Win32.GetCursorPos(&at) == 0
+                || Win32.WindowFromPoint(at) != window._hwnd)
+            {
+                return;
+            }
+
+            Win32.ScreenToClient(window._hwnd, &at);
+            IComposedView? view = ViewAt(at.X, at.Y);
+            if (ReferenceEquals(view, Hover))
+            {
+                return;
+            }
+
+            nint where = ((at.Y & 0xFFFF) << 16) | (at.X & 0xFFFF);
+            _ = Win32.PostMessageW(window._hwnd, MessageMouseMove, 0, where);
+            nint cursor = view?.Cursor ?? 0;
+            Win32.SetCursor(cursor != 0 ? cursor : CursorHandle(s_cursor));
         }
 
         private IComposedView? ViewAt(int x, int y)

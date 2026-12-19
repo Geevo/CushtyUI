@@ -123,6 +123,23 @@ internal sealed unsafe partial class CompositionLayers : WindowLayers
         }
     }
 
+    /// <summary>Whether the last frame drew the view.</summary>
+    public bool Drawn(object owner)
+    {
+        lock (_lock)
+        {
+            foreach (Slot slot in _slots)
+            {
+                if (ReferenceEquals(slot.Owner, owner))
+                {
+                    return !slot.Hidden;
+                }
+            }
+        }
+
+        return false;
+    }
+
     /// <summary>The view is gone; with the last, the window is drawn by its renderer alone again.</summary>
     public void RemoveView(object owner)
     {
