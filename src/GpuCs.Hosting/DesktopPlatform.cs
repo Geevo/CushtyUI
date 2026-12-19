@@ -286,6 +286,25 @@ internal static class DesktopPlatform
         }
     }
 
+    /// <summary>The accent colour the user picked for the whole system: Windows' and a Mac's; null elsewhere.</summary>
+    public static ColorF? SystemAccent
+    {
+        get
+        {
+            if (UsesWin32)
+            {
+                return Win32Window.SystemAccent;
+            }
+
+            if (OperatingSystem.IsMacOS() && UsesCocoa)
+            {
+                return CocoaApp.AccentColor;
+            }
+
+            return null;
+        }
+    }
+
     // The portal's color-scheme: 1 prefers dark, 2 prefers light, 0 no preference.
     private static UI.SystemTheme PortalTheme() =>
         PortalSettings.Read("org.freedesktop.appearance", "color-scheme") switch

@@ -168,15 +168,16 @@ internal sealed class MenuHarvest(ISemanticTree tree, ISemanticActions actions)
         return end;
     }
 
+    // The first bar in the window at root, or in the whole tree where root is -1.
     private static int FindBar(IReadOnlyList<SemanticNode> nodes, int root)
     {
-        int at = IndexOf(nodes, root);
+        int at = root < 0 ? 0 : IndexOf(nodes, root);
         if (at < 0)
         {
             return -1;
         }
 
-        int end = EndOf(nodes, at);
+        int end = root < 0 ? nodes.Count : EndOf(nodes, at);
         for (int index = at; index < end; index++)
         {
             if (nodes[index].Role == Role.MenuBar)

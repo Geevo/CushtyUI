@@ -50,6 +50,7 @@ public sealed unsafe partial class Win32Window : IPlatformWindow, IWindowsFrameO
     private static Win32Window? s_creating; // the window CreateWindowExW is making, until its handle is known
     private static int s_dispatching; // window procedures running on this thread: a pump inside one waits
     private static UI.SystemTheme s_theme = ReadSystemTheme();
+    private static ColorF? s_accent = ReadAccent();
     private static readonly double TicksPerMillisecond = Stopwatch.Frequency / 1000.0;
 
     private readonly nint _hwnd;
@@ -499,6 +500,32 @@ public sealed unsafe partial class Win32Window : IPlatformWindow, IWindowsFrameO
 
     /// <summary>The OS's light or dark preference (Unknown where it reports none).</summary>
     public static UI.SystemTheme SystemTheme => s_theme;
+
+    /// <summary>The accent colour the user picked (Settings, Personalisation, Colours); null where it says none.
+    /// </summary>
+    public static ColorF? SystemAccent => s_accent;
+
+    // DWM keeps it as a DWORD, red in the low byte (0xAABBGGRR), as Settings' accent and the system's own controls use.
+    private static ColorF? ReadAccent()
+    {
+        const int CurrentUser = unchecked((int)0x80000001); // HKEY_CURRENT_USER, sign-extended as a handle
+        const uint DwordOnly = 0x10; // RRF_RT_REG_DWORD
+        uint accent = 0;
+        uint size = sizeof(uint);
+        int status;
+        fixed (char* key = "Software\\Microsoft\\Windows\\DWM")
+        fixed (char* value = "AccentColor")
+        {
+            status = Win32.RegGetValueW(CurrentUser, key, value, DwordOnly, null, &accent, &size);
+        }
+
+        if (status != 0)
+        {
+            return null;
+        }
+
+        return new ColorF((accent & 0xFF) / 255f, ((accent >> 8) & 0xFF) / 255f, ((accent >> 16) & 0xFF) / 255f);
+    }
 
     private static UI.SystemTheme ReadSystemTheme()
     {

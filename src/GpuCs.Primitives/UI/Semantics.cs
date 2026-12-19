@@ -326,6 +326,13 @@ public interface ISemanticTree
     /// its buffers have grown, so a bridge can follow scrolling each frame.
     /// </summary>
     bool TryGetBounds(ReadOnlySpan<int> visualIds, Span<RectF> bounds) => false;
+
+    /// <summary>
+    /// A number for what the menu bar says (how many titles, and each one's text), the same while that is whatever
+    /// else changes; 0 with no bar. Read without describing the tree, it allocates nothing: a host that shows the bar
+    /// in the system's own (a Mac's) reads the titles again only when it changes.
+    /// </summary>
+    long MenuBarSignature => 0;
 }
 
 /// <summary>

@@ -73,4 +73,79 @@ public class MenuHarvestTests
         await Assert.That(app.OpenMenu).IsEqualTo(-1);
         await Assert.That(app.Sub).IsEqualTo(-1);
     }
+
+    // The titles are read again only when what the bar says changes: a menu opened, a check moved or a theme chosen
+    // leaves the number as it was, and reading it allocates nothing.
+    [Test, NotInParallel] // allocation counters
+    public async Task TheBarsSignatureChangesOnlyWithItsTitles()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new BarApp();
+        using var host = new HeadlessHost(app,
+            new HeadlessOptions { Width = BarApp.Width, Height = BarApp.Height, Fonts = fonts, Render = false });
+        host.Settle();
+        ISemanticTree tree = app.SemanticTree!;
+        long closed = tree.MenuBarSignature;
+        await Assert.That(closed).IsNotEqualTo(0L);
+
+        (MenuHarvest harvest, int root) = Harvest(host);
+        await Assert.That(harvest.Choose(root, [2, 1], 2, "Dark")).IsTrue();
+        app.OpenMenu = 2;
+        app.Invalidate();
+        host.Settle();
+        await Assert.That(tree.MenuBarSignature).IsEqualTo(closed);
+
+        long read = 0;
+        for (int warm = 0; warm < 3; warm++)
+        {
+            read ^= tree.MenuBarSignature;
+        }
+
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int time = 0; time < 100; time++)
+        {
+            read ^= tree.MenuBarSignature;
+        }
+
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        await Assert.That(allocated).IsEqualTo(0L);
+
+        var noBar = new SettingsApp();
+        using var settings = new HeadlessHost(noBar,
+            new HeadlessOptions { Width = 320, Height = 400, Fonts = fonts, Render = false });
+        settings.Settle();
+        await Assert.That(noBar.SemanticTree!.MenuBarSignature).IsEqualTo(0L);
+    }
+
+    // Where the system shows the bar (a Mac's menu bar), the window gives it no room and draws nothing of it, and its
+    // menus are read as before. The setting is the process's, so the test runs alone and puts it back.
+    [Test, NotInParallel]
+    public async Task ABarTheSystemShowsTakesNoRoomAndIsStillRead()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        UiContext.SystemMenuBar = true;
+        try
+        {
+            var app = new BarApp();
+            using var host = new HeadlessHost(app,
+                new HeadlessOptions { Width = BarApp.Width, Height = BarApp.Height, Fonts = fonts });
+            host.Settle();
+            SemanticNode bar = ((ISemanticTree)host.WindowActions).GetSemantics()
+                .First(node => node.Role == Role.MenuBar);
+            await Assert.That(bar.Bounds.Width * bar.Bounds.Height).IsEqualTo(0f);
+            await Assert.That(host.Find("File", Role.MenuItem).Is(SemanticState.Visible)).IsFalse();
+            await Assert.That(host.Find("Behind", Role.Button).Bounds.Y).IsLessThan(20f);
+
+            (MenuHarvest harvest, int root) = Harvest(host);
+            await Assert.That(string.Join(",", harvest.Titles(root))).IsEqualTo("File,Edit,View");
+            List<HarvestedItem> file = harvest.Items(root, [0]);
+            await Assert.That(string.Join(",", file.Select(item => item.Name))).IsEqualTo("New,Save,Quit");
+            await Assert.That(harvest.Choose(root, [0], 1, "Save")).IsTrue();
+            await Assert.That(app.Saves).IsEqualTo(1);
+        }
+        finally
+        {
+            UiContext.SystemMenuBar = false;
+        }
+    }
 }

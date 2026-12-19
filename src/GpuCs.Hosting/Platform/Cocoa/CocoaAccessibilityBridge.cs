@@ -349,7 +349,10 @@ internal sealed unsafe partial class CocoaAccessibilityBridge : ICocoaAccessibil
         int count = 0;
         for (int child = snapshot.First[index]; child >= 0; child = snapshot.Next[child])
         {
-            count++;
+            if (Listed(snapshot.Nodes[child]))
+            {
+                count++;
+            }
         }
 
         if (count == 0)
@@ -361,7 +364,10 @@ internal sealed unsafe partial class CocoaAccessibilityBridge : ICocoaAccessibil
         int at = 0;
         for (int child = snapshot.First[index]; child >= 0; child = snapshot.Next[child])
         {
-            objects[at++] = ElementFor(snapshot.Nodes[child].VisualId);
+            if (Listed(snapshot.Nodes[child]))
+            {
+                objects[at++] = ElementFor(snapshot.Nodes[child].VisualId);
+            }
         }
 
         fixed (nint* first = objects)
@@ -372,6 +378,9 @@ internal sealed unsafe partial class CocoaAccessibilityBridge : ICocoaAccessibil
 
     // Decorations and unknown elements aren't shown to a client.
     private static bool Exposed(Role role) => role is not (Role.None or Role.Decoration);
+
+    // A window's menu bar is the Mac's (CocoaMenuBar), where VoiceOver reads it: not again in the window.
+    private static bool Listed(SemanticNode node) => !(node.Role == Role.MenuBar && UiContext.SystemMenuBar);
 
     internal sealed class Snapshot
     {
