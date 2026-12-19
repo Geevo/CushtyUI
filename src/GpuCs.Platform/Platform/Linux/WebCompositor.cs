@@ -33,7 +33,7 @@ internal sealed unsafe partial class WebCompositor
     /// <summary>The descriptor the engine's toolkit connects with (its end of the socket pair).</summary>
     public int ClientFd { get; }
 
-    /// <summary>Its socket's name in XDG_RUNTIME_DIR, for the engine's other processes; null where it has none.</summary>
+    /// <summary>Its socket's name in XDG_RUNTIME_DIR, for the engine's other processes; null with none.</summary>
     public string? SocketName { get; }
 
     /// <summary>The compositor, once started.</summary>

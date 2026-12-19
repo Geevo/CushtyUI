@@ -77,7 +77,8 @@ internal static unsafe partial class WebKitGtk
         string? failure;
         try
         {
-            failure = Load() ?? (Init(fd, socket) ? null : $"GTK {GtkVersion} couldn't connect to the app's compositor");
+            failure = Load()
+                ?? (Init(fd, socket) ? null : $"GTK {GtkVersion} couldn't connect to the app's compositor");
         }
         catch (Exception error) when (error is DllNotFoundException or EntryPointNotFoundException)
         {
