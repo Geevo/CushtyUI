@@ -22,8 +22,7 @@ internal sealed class LiveScript
           key <combo>                       press and release, e.g. end, ctrl+a, alt+down
           wheel "name" <seconds> [dy=60] [hz=60] [flip=1.5]
                                             wheel ticks over its middle, dy each, turning round every flip seconds
-          type "text" [seconds] [cps=30]    type the text into what has focus (\b is Backspace), over and over
-                                            for the seconds given
+          type "text" [seconds] [cps=30]    type the text once, or over and over for the seconds (\b is Backspace)
           drag "name" <dx> <dy> <seconds> [hz=1000]
                                             hold its middle and move there and back once a second, a move each 1/hz s
           thumb "name" <seconds> [hz=1000]  hold a scroller's vertical thumb (at the top) and drag it to the end and
@@ -50,7 +49,6 @@ internal sealed class LiveScript
     private float _x, _y, _dx, _dy, _amount, _flip, _lastX, _lastY;
     private string _text = "";
     private int _ticks;
-    private bool _typeOnce; // a `type` with no seconds: done when its last character is typed, however slow the frames
     private bool _held;
     // Measured since measure.
     private bool _measuring;
@@ -343,7 +341,7 @@ internal sealed class LiveScript
 
                 float rate = Option(words, "cps", 30);
                 bool once = words.Count < 3 || words[2].Contains('=', StringComparison.Ordinal);
-                _typeOnce = once;
+                // With no seconds it has no end on the clock: it ends on its last character, however slow the frames.
                 Timed(now, once ? double.PositiveInfinity : HeadlessScript.Num(words[2]), rate);
 
                 _tickAlloc = GC.GetAllocatedBytesForCurrentThread();
@@ -509,7 +507,7 @@ internal sealed class LiveScript
         }
 
         _ticks++;
-        if (_typeOnce && _command == "type" && _ticks >= _text.Length)
+        if (_command == "type" && double.IsPositiveInfinity(_end) && _ticks >= _text.Length)
         {
             _command = "";
             return true;
