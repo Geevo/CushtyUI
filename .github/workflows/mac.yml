@@ -1,0 +1,96 @@
+# macOS on Metal: one job, run by hand, that keeps everything it saw. Each step goes on after a failure, so a single
+# run reports as many problems as it can; every log, picture and golden difference is uploaded at the end.
+name: mac
+
+on:
+  workflow_dispatch:
+    inputs:
+      tests:
+        description: "Test filter (blank runs the whole suite)"
+        default: ""
+
+jobs:
+  metal:
+    runs-on: macos-15
+    timeout-minutes: 30
+    env:
+      DOTNET_NOLOGO: "1"
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+      HOMEBREW_NO_INSTALL_CLEANUP: "1"
+      DYLD_FALLBACK_LIBRARY_PATH: /opt/homebrew/lib:/usr/local/lib:/usr/lib
+      GPUCS_GPU_DEBUG: "1"
+      OUT: ${{ github.workspace }}/mac-out
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Machine
+        run: |
+          mkdir -p "$OUT"
+          { sw_vers; uname -m; sysctl -n machdep.cpu.brand_string; system_profiler SPDisplaysDataType; dotnet --info; } \
+            > "$OUT/machine.txt" 2>&1
+          cat "$OUT/machine.txt"
+
+      - name: Libraries
+        run: brew install sdl3 sdl3_image freetype harfbuzz 2>&1 | tail -5
+
+      - name: Build
+        run: |
+          dotnet build GpuCs.slnx -c Release -v:q -nologo 2>&1 | tee "$OUT/build.txt"
+          test "${PIPESTATUS[0]}" -eq 0
+
+      - name: Gallery, headless
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 5
+        run: |
+          dotnet run --project samples/Gallery -c Release --no-build -- --headless \
+            -c "size 1000 640; shot $OUT/gallery.png; check; dump" > "$OUT/gallery.txt" 2>&1
+          status=$?
+          tail -40 "$OUT/gallery.txt"
+          exit $status
+
+      - name: Gallery, every page
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 8
+        run: |
+          dotnet run --project samples/Gallery -c Release --no-build -- --shot "$OUT/pages" > "$OUT/pages.txt" 2>&1
+          status=$?
+          tail -20 "$OUT/pages.txt"
+          exit $status
+
+      - name: Tests
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 15
+        run: |
+          filter="${{ inputs.tests }}"
+          args=(--no-progress)
+          if [ -n "$filter" ]; then
+            args+=(--treenode-filter "$filter")
+          fi
+
+          dotnet run --project tests/GpuCs.Tests -c Release --no-build -- "${args[@]}" > "$OUT/tests.txt" 2>&1
+          status=$?
+          grep -E "^failed |^\s*(total|failed|succeeded|skipped):" "$OUT/tests.txt" | tail -80
+          exit $status
+
+      - name: Keep what it saw
+        if: always()
+        run: |
+          find tests/GpuCs.Tests/bin -type d -name golden-failures -exec cp -R {} "$OUT/" \; 2>/dev/null || true
+          find ~/Library/Logs/DiagnosticReports -newer "$OUT/machine.txt" -type f -exec cp {} "$OUT/" \; 2>/dev/null || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mac-out
+          path: mac-out
+          retention-days: 14
