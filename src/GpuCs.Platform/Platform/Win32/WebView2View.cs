@@ -88,6 +88,7 @@ internal sealed unsafe partial class WebView2View : IWebView
     private NativeViewNews _news;
     private bool _closed;
     private bool? _dark;
+    private string? _failedAddress, _failedError; // the last page that failed, and why
 
     // What was last placed, in the window's pixels, so an unchanged place does nothing.
     private NativeRect _shown, _page;
@@ -262,8 +263,22 @@ internal sealed unsafe partial class WebView2View : IWebView
     private int NavigationCompleted(nint sender, nint args)
     {
         const int SuccessSlot = 3, StatusSlot = 4;
+        const int Aborted = 9;
         bool success = GetInt(args, SuccessSlot) != 0;
-        string? error = success ? null : ErrorText(GetInt(args, StatusSlot));
+        int status = GetInt(args, StatusSlot);
+        string? address = GetText(_webView, GetSourceSlot);
+        string? error = success ? null : ErrorText(status);
+
+        // The engine's error page tries a site it couldn't reach again by itself, each try cut short: what went
+        // wrong is still what the first try said.
+        bool retried = !success && status == Aborted && _failedAddress != null && _failedAddress == address;
+        if (retried)
+        {
+            error = _failedError;
+        }
+
+        _failedAddress = success ? null : address;
+        _failedError = error;
         _events.LoadingChanged(false, error);
         HistoryChanged();
         return Ok;
