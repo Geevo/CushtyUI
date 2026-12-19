@@ -523,7 +523,7 @@ public class WebViewTests
         await Assert.That(engine.View.Calls).Contains("post ping");
     }
 
-    [Test]
+    [Test, NotInParallel] // allocation counters
     public async Task AMessageFormattedForThePageIsWrittenInPlaceWithNoStringMade()
     {
         var state = new WebViewState();
