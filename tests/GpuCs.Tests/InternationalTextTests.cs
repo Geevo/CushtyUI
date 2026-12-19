@@ -592,6 +592,30 @@ public class InternationalTextTests
         await Assert.That(GlyphIds.Font(glyphs[4].Glyph, FontId.Regular)).IsEqualTo(emoji);
     }
 
+    // What an emoji font doesn't join, a joiner between two faces that make no sequence or a selector it has no
+    // variant for, leaves no glyph: kept, each was the font's space with no advance, a glyph a caret and a count meet
+    // (Apple Color Emoji's ❤ U+FE0F was two).
+    [Test]
+    public async Task WhatAnEmojiFontDoesNotJoinLeavesNoGlyph()
+    {
+        using FontLibrary fonts = Headless.SystemFonts();
+        using FontShaper shaper = fonts.CreateShaper();
+        var glyphs = new ShapedGlyph[8];
+        int count = shaper.Shape("\U0001F600\u200D\U0001F600", FontId.Regular, 16, ref glyphs); // 😀 ZWJ 😀
+        FontId emoji = GlyphIds.Font(glyphs[0].Glyph, FontId.Regular);
+        if (!fonts[emoji.Value].Emoji)
+        {
+            Skip.Test("no emoji font installed");
+        }
+
+        await Assert.That(count).IsEqualTo(2);
+        await Assert.That(GlyphIds.Font(glyphs[1].Glyph, FontId.Regular)).IsEqualTo(emoji);
+        await Assert.That(glyphs[1].X).IsEqualTo(glyphs[0].Advance);
+
+        count = shaper.Shape("\U0001F600\uFE0E", FontId.Regular, 16, ref glyphs); // 😀 asked for as text
+        await Assert.That(count).IsEqualTo(1);
+    }
+
     [Test]
     public async Task ArabicBrokenMidWordKeepsItsJoinedForms()
     {

@@ -93,6 +93,13 @@ public sealed class ShapingBuffer
     /// <summary>Whether the text ends a paragraph, HarfBuzz's HB_BUFFER_FLAG_EOT.</summary>
     public bool EndOfText { get; set; }
 
+    /// <summary>
+    /// Whether default ignorables left after shaping (a variation selector the font has no variant for, a joiner it
+    /// doesn't join) are taken out rather than drawn as the font's space with no advance, HarfBuzz's
+    /// HB_BUFFER_FLAG_REMOVE_DEFAULT_IGNORABLES.
+    /// </summary>
+    public bool RemoveDefaultIgnorables { get; set; }
+
     /// <summary>The number of glyphs, or of characters before shaping.</summary>
     public int Count => Length;
 
@@ -127,6 +134,7 @@ public sealed class ShapingBuffer
         Language = 0;
         BeginningOfText = false;
         EndOfText = false;
+        RemoveDefaultIgnorables = false;
         Length = 0;
         OutLength = 0;
         Index = 0;
