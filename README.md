@@ -80,7 +80,7 @@ screen readers and hot reload come with it.
   in a loop with no id or a button with no name, and say how to fix each one.
 - **Every app runs without a window.** `--headless -c "check; sweep; shot page.png"` finds problems with their
   file and line (text cut off, poor contrast, unnamed controls), checks each size and theme, and takes
-  screenshots. An agent can see, drive and check its own work. [llms.txt](llms.txt) is a whole app and the API on
+  screenshots. An agent can see, drive and check its own work. [the quick start](docs/quick-start.md) is a whole app and the API on
   one page, and [AGENTS.md](AGENTS.md) is the working loop.
 - **Accessible from the start.** Screen readers get the tree through UI Automation on Windows and AT-SPI on
   Linux.
@@ -121,12 +121,12 @@ One file, everything linked in:
 dotnet publish samples/Gallery -c Release -p:GpuCsStaticNative=true -o artifacts/gallery
 ```
 
-It isn't on NuGet yet: an app references the projects, as [llms.txt](llms.txt) shows.
+It isn't on NuGet yet: an app references the projects, as [the quick start](docs/quick-start.md) shows.
 
 ## More
 
 - [docs/reference.md](docs/reference.md): the whole API, controls, text, layout, the scripts and analyzers
-- [llms.txt](llms.txt): one page for an AI agent writing an app
+- [the quick start](docs/quick-start.md): one page for an AI agent writing an app
 - [AGENTS.md](AGENTS.md): working on gpu-cs, and the check loop for a page
 - [docs/architecture.md](docs/architecture.md): how it's built
 - [CONTRIBUTING.md](CONTRIBUTING.md): reporting bugs and changing the code

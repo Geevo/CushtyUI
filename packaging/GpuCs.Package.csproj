@@ -9,7 +9,7 @@
     <PackageId>GpuCs</PackageId>
     <Version>0.1.0-dev</Version>
     <Authors>gpu-cs</Authors>
-    <Description>The gpu-cs UI framework: desktop apps in C#, drawn on the GPU, published as one NativeAOT executable.</Description>
+    <Description>The gpu-cs UI framework: desktop apps in C#, drawn on the GPU, published as one NativeAOT executable. How to write and check a page is in the package's README.md, every call in its docs/gpucs.md.</Description>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageOutputPath>$(MSBuildThisFileDirectory)../artifacts/packages/</PackageOutputPath>
@@ -27,6 +27,7 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="README.md;..\THIRD-PARTY-NOTICES.md" Pack="true" PackagePath="" Visible="false" />
+    <None Include="..\docs\quick-start.md" Pack="true" PackagePath="docs/gpucs.md" Visible="false" />
     <None Include="GpuCs.targets;..\build\GpuCs.App.targets;..\build\glibc-floor.c"
           Pack="true" PackagePath="buildTransitive/" Visible="false" />
     <None Include="..\src\GpuCs.Analyzers\bin\$(Configuration)\netstandard2.0\GpuCs.Analyzers.dll"

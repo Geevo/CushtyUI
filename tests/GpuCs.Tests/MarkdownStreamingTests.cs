@@ -70,7 +70,7 @@ public class MarkdownStreamingTests
     {
         yield return Everything;
         yield return Everything.Replace("\n", "\r\n");
-        yield return Read("llms.txt");
+        yield return Read("docs/quick-start.md");
         yield return Read("AGENTS.md");
         string reference = Read("docs/reference.md");
         yield return reference[..Math.Min(reference.Length, 40_000)];

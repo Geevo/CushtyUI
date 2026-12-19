@@ -111,7 +111,7 @@ the state changes, so none re-runs `Render`.
   `.OnDrop(MoveCommand)` on the strip lets them be put in another order.
 - **Apps with messages of their own.** `UiApp<TMsg>` takes any struct as its message and an
   `Update(ui, msg)` that applies it, `record struct Msg(Act Action, int Id = 0)` being the usual shape; `UiApp`
-  is `UiApp<Command>`, whose `Update` runs the command. Both draw the same; llms.txt and the examples here use commands.
+  is `UiApp<Command>`, whose `Update` runs the command. Both draw the same; the quick start and the examples here use commands.
 - **Work on other threads.** `Post(command)` is safe from any thread and wakes the window without allocating: a
   server's stream read on a task of its own posts each event so, and isn't counted as the app's work, so a headless
   `settle` doesn't wait on it (`wait "Reply" 5` waits for what it brings). `Started(ui)` runs once before the first

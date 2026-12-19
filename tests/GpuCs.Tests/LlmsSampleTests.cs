@@ -4,8 +4,8 @@ using GpuCs.UI;
 
 namespace GpuCs.Tests;
 
-// llms.txt's two-page app with a header of tabs, a field round a picker and an optional date: it builds and checks
-// clean as written there.
+// The quick start's two-page app with a header of tabs, a field round a picker and an optional date: it builds and
+// checks clean as written there.
 public partial class LlmsSampleTests
 {
     private sealed partial class ShopApp : App

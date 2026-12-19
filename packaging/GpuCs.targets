@@ -2,4 +2,18 @@
   <!-- NuGet imports the file with the package's name into every project that uses the package. -->
   <Import Project="$(MSBuildThisFileDirectory)GpuCs.App.targets"
           Condition="'$(RuntimeIdentifier)' != 'browser-wasm' and '$(GpuCsAppTargetsImported)' != 'true'" />
+
+  <!-- The first build of a project says where the package's own guide is, so an agent given only the package finds
+       it: the README (the loop and how a page is written) and every call in docs/gpucs.md. Said before the compiler
+       runs, so a build that fails says it too; once a project, and a quiet build (-v:q) prints nothing. -->
+  <Target Name="GpuCsShowGuide" BeforeTargets="CoreCompile"
+          Condition="!Exists('$(IntermediateOutputPath)gpucs-guide.shown')">
+    <PropertyGroup>
+      <GpuCsPackageFolder>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..'))</GpuCsPackageFolder>
+      <GpuCsReadme>$([System.IO.Path]::Combine('$(GpuCsPackageFolder)', 'README.md'))</GpuCsReadme>
+      <GpuCsCalls>$([System.IO.Path]::Combine('$(GpuCsPackageFolder)', 'docs', 'gpucs.md'))</GpuCsCalls>
+    </PropertyGroup>
+    <Message Importance="high" Text="gpu-cs: how to write and check a page: $(GpuCsReadme); every call: $(GpuCsCalls)" />
+    <Touch Files="$(IntermediateOutputPath)gpucs-guide.shown" AlwaysCreate="true" ContinueOnError="true" />
+  </Target>
 </Project>
