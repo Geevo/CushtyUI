@@ -389,7 +389,8 @@ A window used with a TV's remote (`IWindowControls.Remote`, Android's) moves the
 goes to the nearest control its way on the screen, first within what scrolls round the focus (scrolling it a third
 of its view at a press where there's none, or the nearest is further than that out of view), where what has the
 focus doesn't take it (a slider keeps Left and Right, a field its caret's keys up to its ends, a list its rows).
-Radio buttons and tabs are each a stop and Enter picks one, the ring is wider, and Escape (Back) with nothing
+A scroll area with nothing to focus in it (a code block, long text) is a stop the arrows scroll, which a dialog
+opens on, and a dialog's arrows don't wrap round. Radio buttons and tabs are each a stop and Enter picks one, the ring is wider, and Escape (Back) with nothing
 open to close leaves. Headless, `remote on` plays one.
 
 Large lists and text fields:

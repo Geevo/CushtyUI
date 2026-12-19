@@ -2339,6 +2339,8 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
                 _ui.MiddleScrollMark(Tree.MiddleScroll.Origin, Tree.MiddleScroll.Axes);
             }
 
+            // A dialog opening as the app starts focuses as one opened by a key: with a remote, its code first.
+            Tree.ArrowsMoveFocus = ui.WindowControls?.Remote ?? false;
             Tree.Update(_ui, ui.Now, animate);
             if (TooltipChanged())
             {

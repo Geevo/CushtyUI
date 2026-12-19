@@ -47,8 +47,8 @@ public sealed partial class ElementTree<TMsg>
 
         int scope = _popups.TopModal >= 0 ? _popups.TopModal : _popups.Top;
         RectF source = WhereOnScreen(from);
-        for (int scroller = _scrollers.Above(_nodes[from].Parent); scroller >= 0;
-            scroller = _scrollers.Above(_nodes[scroller].Parent))
+        int first = IsBareScroller(from, overflowing: false) ? from : _scrollers.Above(_nodes[from].Parent);
+        for (int scroller = first; scroller >= 0; scroller = _scrollers.Above(_nodes[scroller].Parent))
         {
             if (scope >= 0 && !_nodes.IsInside(scroller, scope))
             {
@@ -61,9 +61,10 @@ public sealed partial class ElementTree<TMsg>
                 continue;
             }
 
+            // A scroll area with the focus itself doesn't move with what it scrolls.
             Vector2 lead = LeadOf(scroller);
             RectF view = WhereOnScreen(scroller);
-            source = FromEdge(MovedBy(source, lead), view, axis);
+            source = scroller == from ? source : FromEdge(MovedBy(source, lead), view, axis);
             int target = NearestToward(key, from, scroller, source, scroller, lead);
             float step = StepOf(view, axis);
             if (target >= 0 && PastView(key, MovedBy(WhereOnScreen(target), lead), view) <= step)
@@ -175,6 +176,52 @@ public sealed partial class ElementTree<TMsg>
         }
 
         return true;
+    }
+
+    /// <summary>
+    /// With the arrows moving the focus, a scroll area with nothing to focus in it (a code block, long text) is a stop
+    /// of its own, which the arrows scroll; with <paramref name="overflowing"/>, only one with more than it shows.
+    /// </summary>
+    private bool IsBareScroller(int node, bool overflowing)
+    {
+        ref Node scroller = ref _nodes[node];
+        if (!ArrowsMoveFocus || scroller.Layout.Scroll == ScrollMode.None || scroller.Virtual || node == 0)
+        {
+            return false;
+        }
+
+        bool more = scroller.HasSentExtent
+            && (scroller.SentExtent.X > scroller.Rect.Width + 1 || scroller.SentExtent.Y > scroller.Rect.Height + 1);
+        if (overflowing && !more)
+        {
+            return false;
+        }
+
+        int end = _nodes.NextOutside(node);
+        for (int inside = _nodes.Next(node); inside >= 0 && inside != end; inside = _nodes.Next(inside))
+        {
+            if (IsFocusable(inside))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    // The first scroll area in a dialog with nothing to focus in it, which a remote's arrows scroll at once, or -1.
+    private int BareScrollerIn(int dialog)
+    {
+        int end = _nodes.NextOutside(dialog);
+        for (int node = dialog; node >= 0 && node != end; node = _nodes.Next(node))
+        {
+            if (IsBareScroller(node, overflowing: false))
+            {
+                return node;
+            }
+        }
+
+        return -1;
     }
 
     // An arrow scrolls a third of what's shown at a press: what was at the far edge stays in view, and a held key

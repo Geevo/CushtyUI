@@ -303,7 +303,13 @@ internal sealed partial class ElementTree<TMsg> : IFocusedCaret
         }
         else if (_nodes[top].Modal)
         {
-            int field = FieldIn(top);
+            // With a remote, a dialog's long text or code first, so the arrows scroll it straight away.
+            int field = BareScrollerIn(top);
+            if (field < 0)
+            {
+                field = FieldIn(top);
+            }
+
             if (field < 0)
             {
                 field = DefaultIn(top);
@@ -359,6 +365,11 @@ internal sealed partial class ElementTree<TMsg> : IFocusedCaret
         if (menu < 0 || _nodes[menu].ControlPopup)
         {
             return false; // its control's keys
+        }
+
+        if (ArrowsMoveFocus && _nodes[menu].Modal && key is Keys.Up or Keys.Down)
+        {
+            return false; // a dialog's arrows move by where things are, and don't wrap round
         }
 
         int focused = _focus.Node;

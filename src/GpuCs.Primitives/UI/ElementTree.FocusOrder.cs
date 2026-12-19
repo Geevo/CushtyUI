@@ -30,6 +30,7 @@ internal sealed partial class ElementTree<TMsg> : IFocusable
             || _fields.At(node) != null
             || _nodes[node].Part == DocumentPart.Document
             || TakesFocus(node)
+            || IsBareScroller(node, overflowing: true)
             // an empty list is a stop of its own
             || (IsListContainer(node) && RowNode(node, 0) < 0 && _nodes[node].FirstChild < 0));
 
