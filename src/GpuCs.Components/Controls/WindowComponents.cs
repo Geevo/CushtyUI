@@ -96,7 +96,7 @@ public static partial class UiComponents
             return;
         }
 
-        if (OperatingSystem.IsMacOS())
+        if (OperatingSystem.IsMacOS() && ui.FrameStyle.Name == "macos")
         {
             if (side == TitleBarSide.Start)
             {
