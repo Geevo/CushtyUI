@@ -99,6 +99,7 @@ internal sealed unsafe partial class LinuxWebView : IWebView, INativeViewInput
         WebKitGtk.Focus(_view);
         SetUp();
         HearFeatures();
+        HearDownloads();
         Connect(_view, "load-changed", (nint)(delegate* unmanaged<nint, int, nint, void>)&LoadChanged);
         Connect(_view, "notify::title", (nint)(delegate* unmanaged<nint, nint, nint, void>)&TitleChanged);
         Connect(_view, "notify::uri", (nint)(delegate* unmanaged<nint, nint, nint, void>)&AddressChanged);
@@ -316,6 +317,7 @@ internal sealed unsafe partial class LinuxWebView : IWebView, INativeViewInput
 
         WebKitGtk.Invoke(() =>
         {
+            StopHearingDownloads();
             if (_gtkWindow != 0)
             {
                 string destroy = WebKitGtk.GtkVersion == 4 ? "gtk_window_destroy" : "gtk_widget_destroy";

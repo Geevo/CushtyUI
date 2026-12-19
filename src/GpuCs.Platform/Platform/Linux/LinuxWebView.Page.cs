@@ -98,13 +98,13 @@ internal sealed unsafe partial class LinuxWebView
         }
     }
 
-    private void Connect(nint instance, string signal, nint handler)
+    private ulong Connect(nint instance, string signal, nint handler)
     {
         var connect = (delegate* unmanaged<nint, byte*, nint, nint, nint, int, ulong>)
             WebKitGtk.Export(WebKitGtk.GObject, "g_signal_connect_data");
         fixed (byte* name = Utf8(signal))
         {
-            connect(instance, name, handler, _self, 0, 0);
+            return connect(instance, name, handler, _self, 0, 0);
         }
     }
 
@@ -118,9 +118,14 @@ internal sealed unsafe partial class LinuxWebView
     private static int DecidePolicy(nint view, nint decision, int type, nint self)
     {
         const int Navigation = 0, NewWindow = 1;
-        if (type is not (Navigation or NewWindow) || Of(self) is not { } page)
+        if (Of(self) is not { } page)
         {
-            return 0; // a response: the engine's own say
+            return 0;
+        }
+
+        if (type is not (Navigation or NewWindow))
+        {
+            return DownloadUnshown(decision); // a response
         }
 
         nint webkit = WebKitGtk.WebKit;

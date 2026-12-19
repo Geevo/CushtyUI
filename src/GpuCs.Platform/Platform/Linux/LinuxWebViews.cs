@@ -34,7 +34,8 @@ public sealed class LinuxWebViews(IPlatformWindow? window) : IWebViewHost
     //   back or forward: notify::uri, notify::title, load-changed and load-failed, the back-forward list's changed.
     // Downloads: download-started, then the download's decide-destination (returning TRUE and holding it till
     //   SaveTo calls download_set_destination; Cancel is download_cancel), received-data and the response's content
-    //   length for Received and Size, finished and failed for the end.
+    //   length for Received and Size, finished and failed for the end. A response the engine can't show is
+    //   downloaded (policy_decision_download), as an attachment is.
     // Permissions: permission-request, the request's type saying which (a user media one is_for_audio_device or
     //   is_for_video_device, a geolocation, notification or clipboard one); permission_request_allow or deny.
     // CertificateError: load-failed-with-tls-errors with the certificate and its errors; GoOn is
