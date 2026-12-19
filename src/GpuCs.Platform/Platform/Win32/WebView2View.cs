@@ -683,8 +683,15 @@ internal sealed unsafe partial class WebView2View : IWebView
             return;
         }
 
-        _closed = true;
         GiveUpFocus();
+        Close();
+        _ = Win32.DestroyWindow(_container);
+    }
+
+    // The controller closed and let go, as the app disposes of the view or its window closes round it.
+    private void Close()
+    {
+        _closed = true;
         if (_controller != 0)
         {
             _ = Call(_controller, CloseSlot);
@@ -694,7 +701,6 @@ internal sealed unsafe partial class WebView2View : IWebView
         Release(_controller);
         _webView = _controller = 0;
         Containers.Remove(_container);
-        _ = Win32.DestroyWindow(_container);
     }
 
     // The child window ---------------------------------------------------------------------------------------------
@@ -733,12 +739,23 @@ internal sealed unsafe partial class WebView2View : IWebView
     private static nint ContainerProcedure(nint window, uint message, nint wParam, nint lParam)
     {
         const uint SetFocusMessage = 0x0007;
+        const uint Destroy = 0x0002;
         const uint EraseBackground = 0x0014;
-        if (message == SetFocusMessage && Containers.TryGetValue(window, out WebView2View? view) && view._controller != 0)
+        if (!Containers.TryGetValue(window, out WebView2View? view))
+        {
+            return Win32.DefWindowProcW(window, message, wParam, lParam);
+        }
+
+        if (message == SetFocusMessage && view._controller != 0)
         {
             const int Programmatic = 0;
             _ = CallInt(view._controller, MoveFocusSlot, Programmatic);
             return 0;
+        }
+
+        if (message == Destroy)
+        {
+            view.Close(); // the window it's in closed
         }
 
         if (message == EraseBackground)

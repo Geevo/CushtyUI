@@ -31,10 +31,7 @@ public sealed partial class ElementTree<TMsg>
         ref ElementDesc<TMsg> desc = ref items[item];
         ref readonly ListDesc list = ref _render.Lists[desc.List];
         Inherited state = Inherit(in desc, in parent);
-        if (_render.NativeViewCount != 0)
-        {
-            NoteNativeView(item, index);
-        }
+        _render.NativeViewWork?.Note(item, index);
 
         if (TakeDescription(items, index, ref desc, in state, out int rowsCame))
         {

@@ -1,0 +1,407 @@
+using GpuCs.Hosting;
+using GpuCs.Platform;
+using GpuCs.Text.FreeType;
+using GpuCs.UI;
+
+namespace GpuCs.Tests;
+
+/// <summary>
+/// The web view: what it shows with no engine (headless, or none on the system), and with a stand-in engine where its
+/// native view is placed, cut round the popups over it, hidden with the window, given the keyboard and handing it
+/// back. No test loads a page off the network.
+/// </summary>
+public class WebViewTests
+{
+    private enum Act { Show, Toggle, Changed, Pick }
+
+    private sealed class BrowserApp : App<Act>
+    {
+        public readonly WebViewState Web = new("https://gpucs.test/start");
+        public bool Shown = true;
+        public bool MenuOpen;
+        public bool Badges;
+        public int Changes;
+
+        protected override void Render()
+        {
+            Root.Pad(16).Gap(8);
+            if (Badges)
+            {
+                Box(role: Role.Image, label: "Glow under").Absolute(20, 60).Size(40, 40); // drawn before: under it
+            }
+
+            using (Row().Gap(8))
+            {
+                Button("Show", Act.Show, id: 1);
+                using (Within(Button("Places", Act.Toggle, id: 2)))
+                {
+                    if (MenuOpen)
+                    {
+                        using (Menu(id: "menu").OnDismiss(Act.Toggle))
+                        {
+                            MenuItem("Home", Act.Pick, id: 1);
+                            MenuItem("Away", Act.Pick, id: 2);
+                        }
+                    }
+                }
+            }
+
+            if (Shown)
+            {
+                WebView(Web, Act.Changed, id: "web").FillWidth().Height(200);
+            }
+
+            Button("After", Act.Pick, id: 3);
+            if (Badges)
+            {
+                Box(role: Role.Image, label: "Badge over").Absolute(100, 80).Size(30, 30); // drawn after: over it
+            }
+        }
+
+        protected override void Update(UiContext ui, Act message)
+        {
+            switch (message)
+            {
+                case Act.Show:
+                    Shown = !Shown;
+                    break;
+                case Act.Toggle:
+                    MenuOpen = !MenuOpen;
+                    break;
+                case Act.Changed:
+                    Changes++;
+                    break;
+            }
+        }
+    }
+
+    private sealed class FakeView : INativeView, IWebView
+    {
+        public RectF Bounds, Shown;
+        public RectF[] Covers = [];
+        public bool Visible;
+        public int Places;
+        public readonly List<string> Calls = [];
+        public NativeViewNews News;
+        public INativeViewSite? Site;
+
+        public void Place(RectF bounds, RectF shown, ReadOnlySpan<RectF> covers, bool visible)
+        {
+            Bounds = bounds;
+            Shown = shown;
+            Covers = covers.ToArray();
+            Visible = visible;
+            Places++;
+        }
+
+        public void TakeFocus(bool forward) => Calls.Add(forward ? "focus forward" : "focus backward");
+
+        public void GiveUpFocus() => Calls.Add("give up");
+
+        public void WindowMoved() => Calls.Add("moved");
+
+        public void UseSite(INativeViewSite site) => Site = site;
+
+        public NativeViewNews TakeNews()
+        {
+            NativeViewNews news = News;
+            News = NativeViewNews.None;
+            return news;
+        }
+
+        public void Navigate(string address) => Calls.Add("go " + address);
+
+        public void ShowHtml(string html) => Calls.Add("html");
+
+        public void GoBack() => Calls.Add("back");
+
+        public void GoForward() => Calls.Add("forward");
+
+        public void Reload() => Calls.Add("reload");
+
+        public void Stop() => Calls.Add("stop");
+
+        public void PostMessage(string text) => Calls.Add("post " + text);
+
+        public void RunScript(string script) => Calls.Add("script");
+
+        public void SetDark(bool? dark) => Calls.Add("dark " + dark);
+
+        public void Dispose() => Calls.Add("dispose");
+    }
+
+    private sealed class FakeHost(string? unavailable = null) : IWebViewHost
+    {
+        public readonly FakeView View = new();
+        public int Made;
+
+        public IWebView? CreateWebView(IWebViewEvents events, WebViewSettings settings, out string? why)
+        {
+            Made++;
+            why = unavailable;
+            return unavailable == null ? View : null;
+        }
+    }
+
+    // A host given a stand-in engine, the web view made with it (its element shown again so the page renders).
+    private static HeadlessHost WithEngine(BrowserApp app, FakeHost engine, FontLibrary fonts)
+    {
+        var host = new HeadlessHost(app, new HeadlessOptions { Width = 600, Height = 400, Fonts = fonts });
+        host.Ui.WebViews = engine;
+        host.Click("Show", Role.Button);
+        host.Click("Show", Role.Button);
+        host.Settle();
+        return host;
+    }
+
+    // Layout's fraction of a pixel against the rounded bounds the semantics report.
+    private static bool Near(RectF a, RectF b) =>
+        MathF.Abs(a.X - b.X) < 0.5f && MathF.Abs(a.Y - b.Y) < 0.5f
+        && MathF.Abs(a.Width - b.Width) < 0.5f && MathF.Abs(a.Height - b.Height) < 0.5f;
+
+    [Test]
+    public async Task HeadlessItShowsItsAddressAndStartsNoEngine()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new BrowserApp();
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 600, Height = 400, Fonts = fonts });
+        host.Settle();
+        List<ElementProblem> problems = host.Check();
+        await Assert.That(string.Join("\n", problems.Select(problem => problem.ToString()))).IsEqualTo("");
+        await Assert.That(app.Web.Status).IsEqualTo(WebViewStatus.NotStarted);
+        SemanticNode page = host.Find("Web page", Role.Group);
+        await Assert.That(page.Is(SemanticState.Focusable)).IsTrue();
+        await Assert.That(host.Find("https://gpucs.test/start", Role.None).Bounds.Width).IsGreaterThan(0);
+    }
+
+    [Test]
+    public async Task WithNoEngineItSaysWhyAndTheAppGoesOn()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new BrowserApp();
+        var engine = new FakeHost("No web engine here.");
+        using HeadlessHost host = WithEngine(app, engine, fonts);
+        await Assert.That(app.Web.Status).IsEqualTo(WebViewStatus.Unavailable);
+        await Assert.That(engine.Made).IsEqualTo(1);
+        await Assert.That(host.Find("No web engine here.", Role.None).Bounds.Width).IsGreaterThan(0);
+        host.Click("After", Role.Button);
+        await Assert.That(engine.Made).IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task ItIsPlacedOnItsElementAndHiddenWhenTheElementGoes()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new BrowserApp();
+        var engine = new FakeHost();
+        using HeadlessHost host = WithEngine(app, engine, fonts);
+        FakeView view = engine.View;
+        RectF element = host.Find("Web page", Role.Group).Bounds;
+        await Assert.That(view.Visible).IsTrue();
+        await Assert.That(Near(view.Bounds, element)).IsTrue().Because($"{view.Bounds} on {element}");
+        await Assert.That(Near(view.Shown, element)).IsTrue().Because($"{view.Shown} on {element}");
+        await Assert.That(view.Covers.Length).IsEqualTo(0);
+        await Assert.That(view.Site).IsNotNull();
+
+        host.Click("Show", Role.Button);
+        host.Settle();
+        await Assert.That(view.Visible).IsFalse();
+    }
+
+    [Test]
+    public async Task AMenuOverItIsCutOut()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new BrowserApp();
+        var engine = new FakeHost();
+        using HeadlessHost host = WithEngine(app, engine, fonts);
+        host.Click("Places", Role.Button);
+        host.Settle();
+        RectF item = host.Find("Away", Role.MenuItem).Bounds;
+        await Assert.That(engine.View.Covers.Length).IsEqualTo(1);
+        RectF cover = engine.View.Covers[0];
+        bool coversItem = cover.X <= item.X && cover.Right >= item.Right && cover.Bottom >= item.Bottom;
+        await Assert.That(coversItem).IsTrue().Because($"{cover} round {item}");
+        await Assert.That(cover.Y).IsEqualTo(engine.View.Shown.Y).Because("cut where it meets the page");
+
+        host.Key(Keys.Escape);
+        host.Settle();
+        await Assert.That(engine.View.Covers.Length).IsEqualTo(0);
+    }
+
+    [Test]
+    public async Task OnlyWhatIsPinnedOverItIsCutOutNotWhatIsUnder()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new BrowserApp { Badges = true };
+        var engine = new FakeHost();
+        using HeadlessHost host = WithEngine(app, engine, fonts);
+        RectF badge = host.Find("Badge over", Role.Image).Bounds;
+        await Assert.That(engine.View.Covers.Length).IsEqualTo(1);
+        await Assert.That(Near(engine.View.Covers[0], badge)).IsTrue().Because($"{engine.View.Covers[0]}");
+    }
+
+    [Test]
+    public async Task ItIsHiddenWhileTheWindowIsMinimized()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new BrowserApp();
+        var engine = new FakeHost();
+        using HeadlessHost host = WithEngine(app, engine, fonts);
+        host.Window.State = WindowState.Minimized;
+        host.Settle();
+        await Assert.That(engine.View.Visible).IsFalse();
+
+        host.Window.State = WindowState.Normal;
+        host.Settle();
+        await Assert.That(engine.View.Visible).IsTrue();
+    }
+
+    [Test]
+    public async Task TabGivesItTheKeyboardAndItHandsItBackAtItsEnds()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new BrowserApp();
+        var engine = new FakeHost();
+        using HeadlessHost host = WithEngine(app, engine, fonts);
+        FakeView view = engine.View;
+        host.Click("Places", Role.Button);
+        host.Key(Keys.Escape);
+        host.Settle();
+        view.Calls.Clear();
+
+        host.Key(Keys.Tab);
+        host.Settle();
+        await Assert.That(host.Focused?.Name).IsEqualTo("Web page");
+        await Assert.That(string.Join(", ", view.Calls)).IsEqualTo("focus forward");
+
+        // Tab past the page's last link: the view says so, and the focus goes on to the next control.
+        view.News = NativeViewNews.LeftForward;
+        host.Pump();
+        host.Settle();
+        await Assert.That(host.Focused?.Name).IsEqualTo("After");
+
+        host.Key(Keys.Tab, KeyModifiers.Shift);
+        host.Settle();
+        await Assert.That(view.Calls[^1]).IsEqualTo("focus backward");
+
+        host.Key(Keys.Tab, KeyModifiers.Shift);
+        host.Settle();
+        await Assert.That(view.Calls[^1]).IsEqualTo("give up");
+    }
+
+    [Test]
+    public async Task AClickInThePageMovesTheFocusToItAndItsNewsRendersThePage()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new BrowserApp();
+        var engine = new FakeHost();
+        using HeadlessHost host = WithEngine(app, engine, fonts);
+        engine.View.News = NativeViewNews.Focused | NativeViewNews.Changed;
+        host.Pump();
+        host.Settle();
+        await Assert.That(host.Focused?.Name).IsEqualTo("Web page");
+        await Assert.That(app.Changes).IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task AShortcutOfTheWindowIsOneTheViewPassesOn()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new BrowserApp();
+        var engine = new FakeHost();
+        using HeadlessHost host = WithEngine(app, engine, fonts);
+        INativeViewSite site = engine.View.Site!;
+        await Assert.That(site.IsShortcut('q', KeyModifiers.Ctrl)).IsFalse();
+    }
+
+    [Test]
+    public async Task WhatTheAppAsksBeforeTheEngineStartsIsDoneAsItStarts()
+    {
+        var state = new WebViewState();
+        var engine = new FakeHost();
+        state.Navigate("https://gpucs.test/first");
+        await Assert.That(state.Address).IsEqualTo("https://gpucs.test/first");
+        state.Start(engine, dark: false);
+        await Assert.That(state.Status).IsEqualTo(WebViewStatus.Starting);
+        await Assert.That(engine.View.Calls).DoesNotContain("go https://gpucs.test/first");
+
+        ((IWebViewEvents)state).Started();
+        await Assert.That(state.Status).IsEqualTo(WebViewStatus.Running);
+        await Assert.That(engine.View.Calls).Contains("go https://gpucs.test/first");
+
+        state.ShowHtml("<p>hi</p>");
+        state.PostMessage("ping");
+        await Assert.That(engine.View.Calls).Contains("html");
+        await Assert.That(engine.View.Calls).Contains("post ping");
+    }
+
+    [Test]
+    public async Task ThePageSaysWhatHappensAndTheAppReadsItBack()
+    {
+        var state = new WebViewState();
+        IWebViewEvents events = state;
+        state.Start(new FakeHost(), dark: true);
+        events.Started();
+        events.LoadingChanged(true, null);
+        await Assert.That(state.IsLoading).IsTrue();
+        events.AddressChanged("https://gpucs.test/page");
+        events.TitleChanged("A page");
+        events.HistoryChanged(true, false);
+        events.LoadingChanged(false, "The site can't be reached.");
+        await Assert.That(state.Address).IsEqualTo("https://gpucs.test/page");
+        await Assert.That(state.Title).IsEqualTo("A page");
+        await Assert.That(state.CanGoBack).IsTrue();
+        await Assert.That(state.CanGoForward).IsFalse();
+        await Assert.That(state.IsLoading).IsFalse();
+        await Assert.That(state.Error).IsEqualTo("The site can't be reached.");
+
+        events.MessageReceived("one");
+        events.MessageReceived("two");
+        await Assert.That(state.TryTakeMessage(out string first)).IsTrue();
+        await Assert.That(first).IsEqualTo("one");
+        await Assert.That(state.TryTakeMessage(out string second)).IsTrue();
+        await Assert.That(second).IsEqualTo("two");
+        await Assert.That(state.TryTakeMessage(out _)).IsFalse();
+
+        events.Failed("The engine stopped.");
+        await Assert.That(state.Status).IsEqualTo(WebViewStatus.Unavailable);
+        await Assert.That(state.Problem).IsEqualTo("The engine stopped.");
+    }
+
+    [Test]
+    public async Task TheAppDecidesWhereThePageGoes()
+    {
+        var state = new WebViewState
+        {
+            AllowNavigation = address => !address.Contains("blocked", StringComparison.Ordinal),
+        };
+        IWebViewEvents events = state;
+        await Assert.That(events.NavigationStarting("https://gpucs.test/fine", byUser: true)).IsTrue();
+        await Assert.That(events.NavigationStarting("https://gpucs.test/blocked", byUser: true)).IsFalse();
+        await Assert.That(events.NewWindowRequested("https://gpucs.test/popup")).IsFalse();
+        state.NewWindow = address => true;
+        await Assert.That(events.NewWindowRequested("https://gpucs.test/popup")).IsTrue();
+    }
+
+    [Test]
+    public async Task OnlyWebAddressesAreShownUnlessTheAppSaysSo()
+    {
+        var plain = new WebViewSettings();
+        await Assert.That(plain.Allows("https://gpucs.test/")).IsTrue();
+        await Assert.That(plain.Allows("HTTP://gpucs.test/")).IsTrue();
+        await Assert.That(plain.Allows("about:blank")).IsTrue();
+        await Assert.That(plain.Allows("data:text/html,hi")).IsTrue();
+        await Assert.That(plain.Allows("file:///C:/secret.txt")).IsFalse();
+        await Assert.That(plain.Allows("ms-settings:privacy")).IsFalse();
+        await Assert.That(plain.Allows("javascript:alert(1)")).IsFalse();
+        await Assert.That(plain.Allows("myapp://open")).IsFalse();
+        await Assert.That(plain.Allows("no scheme")).IsFalse();
+
+        var opened = new WebViewSettings { Files = true, Schemes = ["myapp"] };
+        await Assert.That(opened.Allows("file:///C:/page.html")).IsTrue();
+        await Assert.That(opened.Allows("myapp://open")).IsFalse();
+        await Assert.That(opened.IsOwnScheme("MyApp://open")).IsTrue();
+        await Assert.That(opened.IsOwnScheme("https://gpucs.test/")).IsFalse();
+    }
+}

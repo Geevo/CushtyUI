@@ -981,7 +981,7 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
         _invalid |= (changes & ~Rendered) != 0;
         if ((changes & WindowChanges.Position) != 0 && _tree != null)
         {
-            _tree.NativeViewsMoved();
+            _tree.NativeViews?.WindowMoved();
         }
 
         CommandScope.Saved scope = CommandScope.Enter(ui, this, inCommand: true);
@@ -1007,7 +1007,7 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
     {
         ElementTree<TMsg> tree = Tree;
         // A web view's page changed, or the keyboard went into it or left it: its message, and the page again.
-        if (tree.HasNativeViews && tree.TakeNativeViewNews(ui.Now))
+        if (tree.NativeViews is { HasViews: true } views && views.TakeNews(ui.Now))
         {
             TakeTreeMessages(ui);
             _invalid = true;
@@ -2015,13 +2015,13 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
     // focus is on.
     internal void PlaceNativeViews(UiContext ui)
     {
-        if (!Tree.HasNativeViews)
+        if (Tree.NativeViews is not { HasViews: true } views)
         {
             return;
         }
 
-        Tree.PlaceNativeViews(ui.Window?.State != WindowState.Minimized);
-        Tree.SyncNativeViewFocus();
+        views.Place(ui.Window?.State != WindowState.Minimized);
+        views.SyncFocus();
     }
 
     // What the page is described against: the theme, the text size and the window's frame and state.

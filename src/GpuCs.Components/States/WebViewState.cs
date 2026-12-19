@@ -147,7 +147,7 @@ public sealed class WebViewState : IWebViewEvents, IDisposable
         Running()?.PostMessage(text);
     }
 
-    /// <summary>Runs <paramref name="script"/> in the page, not waiting for it. Nothing while none is running.</summary>
+    /// <summary>Runs <paramref name="script"/> in the page, not waiting for it; nothing while none runs.</summary>
     public void RunScript(string script)
     {
         ArgumentNullException.ThrowIfNull(script);

@@ -50,7 +50,7 @@ public interface INativeViewSite
 public enum NativeViewNews : byte
 {
     None = 0,
-    /// <summary>What it shows changed (its address, title, loading, history), or a message came: render again.</summary>
+    /// <summary>What it shows changed (address, title, loading, history), or a message came: render again.</summary>
     Changed = 1,
     /// <summary>The keyboard went into the view (a click in it): the element is focused.</summary>
     Focused = 2,

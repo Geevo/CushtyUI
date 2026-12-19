@@ -132,7 +132,7 @@ public abstract partial class UiApp<TMsg>
         }
 
         SyncTextInput(ui);
-        tree.SyncNativeViewFocus(); // Tab came to a web view, or a press took the focus from one
+        tree.NativeViews?.SyncFocus(); // Tab came to a web view, or a press took the focus from one
         if (kind is PlatformEventKind.PointerDown or PlatformEventKind.PointerUp or PlatformEventKind.KeyDown)
         {
             OfferPrimarySelection(tree, ui);

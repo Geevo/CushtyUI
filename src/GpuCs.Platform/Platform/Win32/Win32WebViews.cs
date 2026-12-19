@@ -2,13 +2,12 @@ namespace GpuCs.Platform.Win32;
 
 /// <summary>
 /// A window's web views on Windows, drawn by the WebView2 runtime the system has. An app that never shows a web view
-/// keeps none of this but the object: what makes one is reached only through <see cref="CreateWebView"/>.
+/// keeps none of this but the object: what makes one is reached only through <see cref="CreateWebView"/>. Each view
+/// closes with the window it's in.
 /// </summary>
 [System.Runtime.Versioning.SupportedOSPlatform("windows")]
-public sealed class Win32WebViews(Win32Window window) : IWebViewHost, IDisposable
+public sealed class Win32WebViews(Win32Window window) : IWebViewHost
 {
-    private readonly List<IWebView> _made = [];
-
     public IWebView? CreateWebView(IWebViewEvents events, WebViewSettings settings, out string? unavailable)
     {
         ArgumentNullException.ThrowIfNull(events);
@@ -18,19 +17,6 @@ public sealed class Win32WebViews(Win32Window window) : IWebViewHost, IDisposabl
             return null;
         }
 
-        var view = new WebView2View(window, events, settings, library);
-        _made.Add(view);
-        return view;
-    }
-
-    /// <summary>Closes the web views made over the window, as it closes.</summary>
-    public void Dispose()
-    {
-        foreach (IWebView view in _made)
-        {
-            view.Dispose();
-        }
-
-        _made.Clear();
+        return new WebView2View(window, events, settings, library);
     }
 }

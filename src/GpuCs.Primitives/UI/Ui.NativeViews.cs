@@ -5,10 +5,8 @@ namespace GpuCs.UI;
 // Windows of the system's own drawn in an element's place (a web page): which elements show one this pass.
 public sealed partial class Ui<TMsg>
 {
-    private (int Item, INativeView View, TMsg Changed, bool HasChanged)[] _nativeViews = [];
-
-    /// <summary>The elements described this pass that show a native view, in <see cref="NativeViewAt"/>.</summary>
-    internal int NativeViewCount { get; private set; }
+    /// <summary>What the tree does for the native views, made by the first; null in an app that shows none.</summary>
+    internal NativeViewWork<TMsg>? NativeViewWork { get; private set; }
 
     /// <summary>
     /// The window's web views, made over it by the system's engine; null where there are none (headless, the web
@@ -24,25 +22,7 @@ public sealed partial class Ui<TMsg>
     public void NativeView(Element<TMsg> element, INativeView view, TMsg? changed = null)
     {
         ArgumentNullException.ThrowIfNull(view);
-        if (NativeViewCount == _nativeViews.Length)
-        {
-            Array.Resize(ref _nativeViews, Math.Max(2, NativeViewCount * 2));
-        }
-
-        _nativeViews[NativeViewCount++] = (element.Index, view, changed.GetValueOrDefault(), changed.HasValue);
-    }
-
-    /// <summary>The <paramref name="slot"/>th native view described this pass.</summary>
-    internal (int Item, INativeView View, TMsg Changed, bool HasChanged) NativeViewAt(int slot) =>
-        _nativeViews[slot];
-
-    // A pass begins with none, the views of the one before let go.
-    private void ResetNativeViews()
-    {
-        if (NativeViewCount > 0)
-        {
-            Array.Clear(_nativeViews, 0, NativeViewCount);
-            NativeViewCount = 0;
-        }
+        NativeViewWork ??= ElementTree<TMsg>.MakeNativeViewWork();
+        NativeViewWork.Describe(element.Index, view, changed.GetValueOrDefault(), changed.HasValue);
     }
 }

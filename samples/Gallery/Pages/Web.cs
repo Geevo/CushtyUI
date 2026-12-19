@@ -9,49 +9,10 @@ using GpuCs.UI;
 
 public sealed partial class WebPage : GalleryView
 {
-    private const string Style = """
-        <meta name="color-scheme" content="light dark">
-        <style>body { font: 15px system-ui; margin: 24px; line-height: 1.5; max-width: 60em; }
-        button, input { font: inherit; padding: 6px 14px; }</style>
-        """;
-
-    private const string Talk = "<!doctype html><html><head>" + Style + """
-        <title>Talking to the app</title></head><body>
-        <h2>Talking to the app</h2>
-        <p>The page says hello as it opens, and the button sends the app another message; the app's answer comes back below. Both are plain text, which each
-        side reads as text and never runs.</p>
-        <button id="send">Send to the app</button>
-        <p id="answer">No answer yet.</p>
-        <script>
-          let count = 0;
-          document.getElementById('send').onclick = () => gpucs.postMessage('click ' + (++count));
-          gpucs.addEventListener('message', e => document.getElementById('answer').textContent = e.data);
-          gpucs.postMessage('hello');
-        </script>
-        </body></html>
-        """;
-
-    private const string Form = "<!doctype html><html><head>" + Style + """
-        <title>A form and a long page</title></head><body>
-        <h2>A form and a long page</h2>
-        <p>Tab moves through the fields and on out of the page to the window's next control; Shift+Tab goes back.</p>
-        <p><label>Name <input id="name"></label></p>
-        <p><label>Email <input id="email" type="email"></label></p>
-        <p><button>Does nothing</button></p>
-        <script>
-          for (let i = 1; i <= 40; i++) {
-            const p = document.createElement('p');
-            p.textContent = 'Paragraph ' + i + ': the page scrolls inside the view, the window around it stays.';
-            document.body.appendChild(p);
-          }
-        </script>
-        </body></html>
-        """;
-
     private const string TestSite = "https://the-internet.herokuapp.com/";
 
     private static readonly string[] PlaceNames = ["Talking to the app", "A form and a long page"];
-    private static readonly string[] PlacePages = [Talk, Form];
+    private static readonly string[] PlacePages = [OwnPages.Talk, OwnPages.Form];
 
     private readonly WebViewState _web = new();
     private readonly TextEditor _address = new(2048);
@@ -60,7 +21,7 @@ public sealed partial class WebPage : GalleryView
     private bool _placesOpen;
     private bool _addressShown;
 
-    public WebPage() => _web.ShowHtml(Talk);
+    public WebPage() => _web.ShowHtml(OwnPages.Talk);
 
     protected override void Render()
     {
@@ -79,9 +40,9 @@ public sealed partial class WebPage : GalleryView
         using (Card(1, "Browser", "Back, forward and reload, the address and title read back as the page changes."))
         {
             AddressBar();
-            if (_web.Error is { } error)
+            if (_web.Error != null)
             {
-                Banner(NoticeKind.Warning, error);
+                Banner(NoticeKind.Warning, _web.Error);
             }
 
             WebView(_web, ChangedCommand, id: "web").FillWidth().Height(420);
@@ -191,4 +152,48 @@ public sealed partial class WebPage : GalleryView
         _web.Navigate("about:blank");
         _address.SetText(_web.Address);
     }
+}
+
+// The app's own pages, shown from strings: one talks to the app, one has fields to Tab through and a long text.
+internal static class OwnPages
+{
+    private const string Style = """
+        <meta name="color-scheme" content="light dark">
+        <style>body { font: 15px system-ui; margin: 24px; line-height: 1.5; max-width: 60em; }
+        button, input { font: inherit; padding: 6px 14px; }</style>
+        """;
+
+    public const string Talk = "<!doctype html><html><head>" + Style + """
+        <title>Talking to the app</title></head><body>
+        <h2>Talking to the app</h2>
+        <p>The page says hello as it opens, and the button sends the app another message; the app's answer comes
+        back below. Both are plain text, which each
+        side reads as text and never runs.</p>
+        <button id="send">Send to the app</button>
+        <p id="answer">No answer yet.</p>
+        <script>
+          let count = 0;
+          document.getElementById('send').onclick = () => gpucs.postMessage('click ' + (++count));
+          gpucs.addEventListener('message', e => document.getElementById('answer').textContent = e.data);
+          gpucs.postMessage('hello');
+        </script>
+        </body></html>
+        """;
+
+    public const string Form = "<!doctype html><html><head>" + Style + """
+        <title>A form and a long page</title></head><body>
+        <h2>A form and a long page</h2>
+        <p>Tab moves through the fields and on out of the page to the window's next control; Shift+Tab goes back.</p>
+        <p><label>Name <input id="name"></label></p>
+        <p><label>Email <input id="email" type="email"></label></p>
+        <p><button>Does nothing</button></p>
+        <script>
+          for (let i = 1; i <= 40; i++) {
+            const p = document.createElement('p');
+            p.textContent = 'Paragraph ' + i + ': the page scrolls inside the view, the window around it stays.';
+            document.body.appendChild(p);
+          }
+        </script>
+        </body></html>
+        """;
 }
