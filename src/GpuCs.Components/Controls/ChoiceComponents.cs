@@ -134,7 +134,7 @@ public static partial class UiComponents
         Element<TMsg> row = ui.Box(callerFile: callerFile, callerLine: callerLine, callerMember: callerMember)
             .Direction(Axis.Row)
             .Gap(8)
-            .AlignItems(Align.Center)
+            .AlignItems(Align.FirstLine)
             .PadX(4).PadY(3)
             .Radius(6)
             .HoverFill(theme.Hover)
@@ -153,11 +153,20 @@ public static partial class UiComponents
 
             if (!label.IsEmpty)
             {
-                ui.Text(label);
+                Label(ui, row, label);
             }
         }
 
         return row;
+    }
+
+    // A choice's label: it wraps and gives way in a narrow row, as a statement read whole to know what is ticked, its
+    // first line beside the mark (the row aligns on first lines). Text settings on the control (Wrap(false),
+    // Ellipsis(), a colour) reach it.
+    private static void Label<TMsg>(Ui<TMsg> ui, Element<TMsg> control, ReadOnlySpan<char> label) where TMsg : struct
+    {
+        Element<TMsg> words = ui.Text(label).Wrap().Shrink();
+        control.ForwardTextTo(words);
     }
 
     private static Element<TMsg> RadioGroupCore<TMsg>(
@@ -186,7 +195,7 @@ public static partial class UiComponents
         Element<TMsg> row = ui.Box(callerFile: callerFile, callerLine: callerLine, callerMember: callerMember)
             .Direction(Axis.Row)
             .Gap(8)
-            .AlignItems(Align.Center)
+            .AlignItems(Align.FirstLine)
             .PadX(4).PadY(3)
             .Radius(theme.Radius)
             .HoverFill(theme.Hover)
@@ -205,7 +214,7 @@ public static partial class UiComponents
 
             if (!label.IsEmpty)
             {
-                ui.Text(label);
+                Label(ui, row, label);
             }
         }
 
@@ -235,7 +244,7 @@ public static partial class UiComponents
         Element<TMsg> row = ui.Box(callerFile: callerFile, callerLine: callerLine, callerMember: callerMember)
             .Direction(Axis.Row)
             .Gap(8)
-            .AlignItems(Align.Center)
+            .AlignItems(Align.FirstLine)
             .PadX(padX).PadY(padY)
             .Radius(6)
             .HoverFill(hover)
@@ -253,7 +262,7 @@ public static partial class UiComponents
 
             if (!label.IsEmpty)
             {
-                ui.Text(label);
+                Label(ui, row, label);
             }
         }
 

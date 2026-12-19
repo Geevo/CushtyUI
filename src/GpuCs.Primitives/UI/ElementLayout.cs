@@ -541,9 +541,56 @@ internal sealed class ElementLayout
         {
             Align.Center => (line - size) * 0.5f,
             Align.End => line - size,
+            Align.FirstLine when row => FirstLines(child.Parent) - margin.Top - FirstLine(childIndex, size),
             _ => 0,
         };
         return ((row ? margin.Top : margin.Start) + offset, size);
+    }
+
+    // Where a row's first lines are centred, down from its content's top: the lowest middle of its children's first
+    // lines, so none is placed above the top.
+    private float FirstLines(int parent)
+    {
+        float middle = 0;
+        for (int index = _nodes[parent].FirstChild; index >= 0; index = _nodes[index].NextSibling)
+        {
+            ref Node child = ref _nodes[index];
+            if (child.Layout.Absolute || child.IsSpan || child.Overlay || child.TabIndicator)
+            {
+                continue;
+            }
+
+            middle = MathF.Max(middle, child.Layout.Margin.Top + FirstLine(index, child.Measured.Y));
+        }
+
+        return middle;
+    }
+
+    // How far down a child the middle of its first line is: a text's own first line under its padding, a column's
+    // first child's under the column's padding (when the column starts at its top), else the middle of it.
+    private float FirstLine(int index, float height)
+    {
+        ref Node node = ref _nodes[index];
+        ref LayoutStyle layout = ref node.Layout;
+        if (node.TextLayout is { LineCount: > 0 } text)
+        {
+            TextLine first = text.Lines[0];
+            return layout.Padding.Top + first.Top + (first.Height * 0.5f);
+        }
+
+        bool startsAtTop = layout.Direction == Axis.Column && layout.Justify == Justify.Start && !layout.Grid;
+        int child = node.FirstChild;
+        while (child >= 0 && (_nodes[child].Layout.Absolute || _nodes[child].Overlay || _nodes[child].TabIndicator))
+        {
+            child = _nodes[child].NextSibling;
+        }
+
+        if (!startsAtTop || child < 0 || _nodes[child].IsSpan)
+        {
+            return height * 0.5f;
+        }
+
+        return layout.Padding.Top + _nodes[child].Layout.Margin.Top + FirstLine(child, _nodes[child].Measured.Y);
     }
 
     // A tab list's underline goes under its selected tab (zero width with none), a segmented control's pill behind its

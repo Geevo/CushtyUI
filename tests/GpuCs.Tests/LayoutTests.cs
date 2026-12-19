@@ -54,6 +54,73 @@ public class LayoutTests
         await Assert.That(tree.LayoutRect(tree.FindChild(row, 2)).X).IsEqualTo(150); // the box stays in the row
     }
 
+    // ---- First-line alignment ------------------------------------------------------------------------------------
+
+    // A mark beside a text: one line sits centred on it as ItemsCenter would; a text that wraps keeps the mark beside
+    // its first line, not its middle; a column's first line is its first child's.
+    [Test]
+    public async Task ARowOnFirstLinesKeepsAMarkBesideTheFirstLineOfAWrappedText()
+    {
+        RectF one = FirstLineRow("Short", 400, column: false, out RectF oneMark);
+        RectF centred = CentredRow("Short", out RectF centredMark);
+        await Assert.That(oneMark).IsEqualTo(centredMark);
+        await Assert.That(one).IsEqualTo(centred);
+
+        string words = string.Join(' ', Enumerable.Repeat("word", 40));
+        RectF wrapped = FirstLineRow(words, 120, column: false, out RectF mark);
+        float line = one.Height;
+        await Assert.That(wrapped.Height).IsGreaterThan(line * 2);
+        await Assert.That(mark.Y + (mark.Height / 2)).IsEqualTo(wrapped.Y + (line / 2));
+
+        RectF inColumn = FirstLineRow(words, 120, column: true, out RectF columnMark);
+        await Assert.That(columnMark.Y + (columnMark.Height / 2)).IsEqualTo(inColumn.Y + (line / 2));
+    }
+
+    private static RectF FirstLineRow(string text, float width, bool column, out RectF mark)
+    {
+        var tree = new ElementTree<Msg>(new CompositorSink()) { Shaper = new FakeShaper() };
+        var ui = new Ui<Msg>();
+        ui.Reset(400, 400);
+        using (ui.Row().Id(1).Width(width).Gap(8).ItemsFirstLine())
+        {
+            ui.Box().Id(1).Size(30, 30);
+            if (column)
+            {
+                using (ui.Column().Id(2).PadTop(4).Shrink())
+                {
+                    ui.Text(text).Id(1).Wrap().Shrink();
+                }
+            }
+            else
+            {
+                ui.Text(text).Id(2).Wrap().Shrink();
+            }
+        }
+
+        tree.Update(ui, 0);
+        int row = tree.FindChild(ElementTree<Msg>.RootVisualId, 1);
+        mark = tree.LayoutRect(tree.FindChild(row, 1));
+        int second = tree.FindChild(row, 2);
+        return column ? tree.LayoutRect(tree.FindChild(second, 1)) : tree.LayoutRect(second);
+    }
+
+    private static RectF CentredRow(string text, out RectF mark)
+    {
+        var tree = new ElementTree<Msg>(new CompositorSink()) { Shaper = new FakeShaper() };
+        var ui = new Ui<Msg>();
+        ui.Reset(400, 400);
+        using (ui.Row().Id(1).Width(400).Gap(8).ItemsCenter())
+        {
+            ui.Box().Id(1).Size(30, 30);
+            ui.Text(text).Id(2).Wrap().Shrink();
+        }
+
+        tree.Update(ui, 0);
+        int row = tree.FindChild(ElementTree<Msg>.RootVisualId, 1);
+        mark = tree.LayoutRect(tree.FindChild(row, 1));
+        return tree.LayoutRect(tree.FindChild(row, 2));
+    }
+
     // A source row: a file's name, whole, then the folder it came from, which gives way. Both ellipsise, and both
     // shrank in proportion to their size, squeezing the name to "d…" beside a long folder; shrink: false keeps it.
     [Test]

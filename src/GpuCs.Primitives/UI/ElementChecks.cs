@@ -542,7 +542,8 @@ public static class ElementChecks
                     element,
                     "off-window",
                     $"runs {over:0} px past the window's edge.",
-                    "let it shrink or wrap (Grow(), Width(Length.Fill()), Wrap()), or put it in a Scroll() area."));
+                    "let it give way: Shrink() or Grow() on it, Wrap() or Ellipsis() on a text; or put it in a "
+                        + "Scroll() area."));
             }
             else if (tree.TryInspect(here.Clip, out ElementInfo box))
             {
@@ -552,7 +553,8 @@ public static class ElementChecks
                     "cut-off",
                     $"is cut off by {ElementInspection.Describe(in box)}{At(box)} by {over:0} px.",
                     "make the box big enough, let it scroll (Scroll(), or ScrollsItself() where the page "
-                        + "moves its content), or let the content shrink or wrap."));
+                        + "moves its content), or let the content give way: Shrink() on it, Wrap() or Ellipsis() "
+                        + "on a text."));
             }
 
             return true;

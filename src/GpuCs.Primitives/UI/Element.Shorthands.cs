@@ -61,6 +61,13 @@ public readonly partial struct Element<TMsg>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Element<TMsg> ItemsEnd() => AlignItems(Align.End);
 
+    /// <summary>
+    /// Centres the children of a row on one line through their first lines (<see cref="Align.FirstLine"/>): an icon
+    /// or a mark beside a text that wraps stays beside its first line.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Element<TMsg> ItemsFirstLine() => AlignItems(Align.FirstLine);
+
     /// <summary>Stretches children across the cross axis (<see cref="Align.Stretch"/>).</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Element<TMsg> ItemsStretch() => AlignItems(Align.Stretch);

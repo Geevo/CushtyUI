@@ -2004,6 +2004,14 @@ public readonly partial struct Container<TMsg>
         return this;
     }
 
+    /// <inheritdoc cref="Element{TMsg}.ItemsFirstLine()"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> ItemsFirstLine()
+    {
+        _element.ItemsFirstLine();
+        return this;
+    }
+
     /// <inheritdoc cref="Element{TMsg}.ItemsStretch()"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> ItemsStretch()

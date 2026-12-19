@@ -7,8 +7,12 @@ public enum Axis : byte { Column, Row }
 
 /// <summary>
 /// Cross-axis placement of children. <see cref="Stretch"/> (default) fills the cross axis for auto-sized children.
+/// <see cref="FirstLine"/>, in a row, centres each child's first line on one line across the row, as CSS's
+/// <c>align-items: baseline</c> lines texts up: a mark beside a label that wraps stays beside its first line. A text's
+/// first line is its own; a column's is its first child's; anything else is its whole height. In a column, or a row
+/// that wraps its items, it places children as <see cref="Start"/>.
 /// </summary>
-public enum Align : byte { Stretch, Start, Center, End }
+public enum Align : byte { Stretch, Start, Center, End, FirstLine }
 
 /// <summary>
 /// A step of the theme's type scale, smallest first, for <c>.TextSize(size)</c>: the theme's <c>CaptionSize</c> to
