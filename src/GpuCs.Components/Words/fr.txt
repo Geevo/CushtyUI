@@ -33,3 +33,9 @@ Maximize = Agrandir
 Restore = Restaurer
 WindowMenu = Menu de la fenêtre
 Close = Fermer
+
+# Web views
+WebPage = Page web
+NoWebEngine = Les pages web ne peuvent pas être affichées ici
+NoWebViewInBrowser = Les vues web ne sont pas disponibles dans une app de navigateur
+PageCrashed = La page a cessé de fonctionner. Rechargez-la pour réessayer.

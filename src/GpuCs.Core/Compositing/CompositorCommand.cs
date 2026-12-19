@@ -114,6 +114,9 @@ public enum CommandKind : byte
     /// the columns pinned at the start and at the end.
     /// </summary>
     SetScrollFollow,
+    /// <summary>The visual is drawn in by the system (a web page) when Value.X isn't 0: see
+    /// <see cref="Scene.HolePrimitive"/>.</summary>
+    SetHole,
     /// <summary>
     /// A find match highlighted behind the visual's text, in <see cref="ChromeColor.Match"/>; two over each other for
     /// the current one.
@@ -419,6 +422,14 @@ public struct CompositorCommand
             Value = new(scrollerId, (int)mode, start, end),
             Time = time,
         };
+
+    /// <summary>The system draws in the visual's place (a web page) from now on, or no longer.</summary>
+    public static CompositorCommand Hole(int id, bool hole, double time) =>
+        new() { Kind = CommandKind.SetHole, VisualId = id, Value = new(hole ? 1 : 0, 0, 0, 0), Time = time };
+
+    /// <summary>The system drew a new frame in the visual's place (a web page's): the window draws again.</summary>
+    public static CompositorCommand HoleDrawn(int id, double time) =>
+        new() { Kind = CommandKind.SetHole, VisualId = id, Value = new(1, 1, 0, 0), Time = time };
 
     public static CompositorCommand Text(
         int id, int glyphCount, int font, float size, double time, bool clip = false) =>

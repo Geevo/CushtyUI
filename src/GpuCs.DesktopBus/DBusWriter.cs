@@ -63,6 +63,13 @@ public sealed class DBusWriter
         BinaryPrimitives.WriteUInt32LittleEndian(Next(DBusType.UInt32, 4), value);
     }
 
+    /// <summary>A file descriptor: its place among those the message is sent with
+    /// (<see cref="DBusConnection.Call(DBusMessage, ReadOnlySpan{int}, int, out string?)"/>).</summary>
+    public void UnixFd(uint index)
+    {
+        BinaryPrimitives.WriteUInt32LittleEndian(Next(DBusType.UnixFd, 4), index);
+    }
+
     public void Int64(long value)
     {
         BinaryPrimitives.WriteInt64LittleEndian(Next(DBusType.Int64, 8), value);

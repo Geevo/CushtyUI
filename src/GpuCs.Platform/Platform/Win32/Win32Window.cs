@@ -14,6 +14,9 @@ namespace GpuCs.Platform.Win32;
 [System.Runtime.Versioning.SupportedOSPlatform("windows")]
 public sealed unsafe partial class Win32Window : IPlatformWindow, IWindowsFrameOwner
 {
+    /// <inheritdoc/>
+    IWebViewHost? IWindowControls.WebViews => Win32WebViews.Of(this);
+
     // winuser.h, named in words: styles (WS_), messages (WM_), show commands (SW_) and the rest.
     private const uint StyleOverlapped = 0x00CF0000; // WS_OVERLAPPEDWINDOW
     private const uint StyleThickFrame = 0x00040000;

@@ -279,6 +279,11 @@ public sealed unsafe partial class VulkanRenderer
 
     public FrameStatus BeginFrame()
     {
+        if (_holes is { Renew: true } holes)
+        {
+            holes.RenewDevice();
+        }
+
         if (_lossReason != null)
         {
             return FrameStatus.DeviceLost;

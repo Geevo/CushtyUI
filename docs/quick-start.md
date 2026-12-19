@@ -153,6 +153,8 @@ means the dialog's element (`click "Refund" button`).
   TabPanel Menu MenuBar ContextMenu Tooltip Dialog Confirm MessageBox Toasts Banner Progress ProgressRing Spinner
   Skeleton Accordion Expander TreeView Table TableRow Virtualize RichTextEditor Plot Image Icon Paragraph Span Field
   Badge(text, NoticeKind.Success|Warning|Error|Info|Neutral) Avatar(name, color, size)`.
+- A web page: `readonly WebViewState _web = new(address);` then `WebView(_web, ChangedCommand).Grow()`; the page's
+  `gpucs.postMessage(text)` arrives as `_web.TryTakeMessage(out text)`, `_web.PostMessage(text)` answers.
 - A sidebar: `using (Tabs(TabLook.Sidebar, label: "Folders")) { Tab("Inbox", on, PickCommand(0), icon, count: n); }`;
   `TabLook.Rail` shows the icons alone (add `.Tooltip(name)` to each tab).
 - Open documents: `Tab(name, on, SelectCommand(i), CloseCommand(i), unsaved: dirty)` adds a close button, a dot

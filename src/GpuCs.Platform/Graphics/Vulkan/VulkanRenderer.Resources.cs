@@ -195,6 +195,8 @@ public sealed unsafe partial class VulkanRenderer
 
         nint device = _gpu.Device;
         _gpu.WaitIdle();
+        _holes?.Dispose(); // the pictures in holes, imported on this device: made again on the next, as drawn
+        _holes = null;
         _inFrame = false;
         _recording = false;
         _imageTaken = false;

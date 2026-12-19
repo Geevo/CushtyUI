@@ -50,6 +50,33 @@ public class CompositorMarginTests
         await Assert.That(margin.Ticks).IsGreaterThanOrEqualTo(35 * Millisecond);
     }
 
+    // Widened by 1 ms a late frame, a compositor needing 35 ms cost 35 late frames in each process before the margin
+    // reached it (16 of the first 49 of a spring at 60 Hz, KWin on a UHD 620); now 7, the first of them taking it past
+    // a refresh, where the pacer stops aiming frames at one.
+    [Test]
+    public async Task ACompositorNeedingTwoRefreshesIsLearntInAFewLateFrames()
+    {
+        var margin = new CompositorMargin();
+        int late = LateOfTheLastHundred(ref margin, needs: 35 * Millisecond, frames: 100); // all of them
+
+        await Assert.That(late).IsLessThanOrEqualTo(7);
+        await Assert.That(margin.Ticks).IsGreaterThanOrEqualTo(35 * Millisecond);
+    }
+
+    // One frame the compositor held long, as KWin at 240 Hz once did with a frame submitted 11 ms ahead, may double the
+    // margin, no more.
+    [Test]
+    public async Task OneOutlierAtMostDoublesTheMargin()
+    {
+        var margin = new CompositorMargin();
+        long started = margin.Ticks;
+        long refresh = Stopwatch.Frequency / 240;
+        long target = 1000 * refresh;
+        margin.Shown(target, target - started, started, target - refresh, target + (4 * refresh), refresh);
+
+        await Assert.That(margin.Ticks).IsEqualTo(2 * started);
+    }
+
     [Test]
     public async Task FramesHeldBackByOneLateFrameLeaveTheMarginAlone()
     {

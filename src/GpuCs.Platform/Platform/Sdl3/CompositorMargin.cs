@@ -4,8 +4,9 @@ namespace GpuCs.Platform.Sdl3;
 
 /// <summary>
 /// How long before a refresh the compositor needs a frame for that refresh to show it, learnt from when frames were
-/// shown. It widens by 1 ms for a late frame and narrows by 0.25 ms after 2 s without one, 1 to 50 ms. Times are
-/// <see cref="Stopwatch"/> ticks.
+/// shown. A late frame widens it to what that frame showed the compositor needed, by 1 ms at least and at most to
+/// twice it or a refresh; 2 s without one narrows it by 0.25 ms, and a frame shown sooner after its submit than the
+/// margin, alone in flight, narrows it to that; 1 to 50 ms. Times are <see cref="Stopwatch"/> ticks.
 /// </summary>
 internal struct CompositorMargin()
 {
@@ -52,9 +53,28 @@ internal struct CompositorMargin()
         bool heldBack = shownBefore >= target - (refresh / 2) && _lateInARow <= HeldBackAtMost;
         if (onSchedule && !heldBack)
         {
-            Ticks = Math.Min(Ticks + Millisecond, Most);
+            // It missed the refresh before the one that showed it, so the compositor needed more than the time from
+            // its submit to that refresh. Widened by 1 ms a late frame, KWin on a UHD 620 needing 35 ms took 30 late
+            // frames to learn, in each process (16 of a 49-frame spring). Doubling at most, or a refresh, keeps one
+            // outlier's say: a margin of a refresh is enough for frames to stop aiming at one, and the next frame alone
+            // in flight brings it back (Bound).
+            long missed = shown - refresh - submitted + Millisecond;
+            long most = Math.Max(2 * Ticks, refresh);
+            Ticks = Math.Min(Math.Clamp(missed, Ticks + Millisecond, Math.Max(most, Ticks + Millisecond)), Most);
         }
 
         return true;
+    }
+
+    /// <summary>
+    /// A frame alone in flight was shown <paramref name="submitToShown"/> after its submit: the compositor needed no
+    /// more than that.
+    /// </summary>
+    public void Bound(long submitToShown)
+    {
+        if (submitToShown < Ticks)
+        {
+            Ticks = Math.Max(submitToShown, Least);
+        }
     }
 }

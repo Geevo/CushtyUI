@@ -320,6 +320,14 @@ public sealed class UiContext : ICompositorSink
         return id;
     }
 
+    // Web views -------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// Web views to use in place of the window's (a test's stand-in engine); null for the window's own, made by the
+    /// first web view.
+    /// </summary>
+    internal GpuCs.Platform.IWebViewHost? WebViews { get; set; }
+
     // Links ----------------------------------------------------------------------------------------
 
     internal Func<string, bool>? UrlOpener { get; set; }

@@ -289,6 +289,7 @@ public sealed partial class Compositor
             }
         }
 
+        s_holes?.Retired(this, renamed);
         _clipsDirty = true;
         _orderDirty = true;
     }

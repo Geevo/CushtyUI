@@ -46,7 +46,11 @@ public abstract partial class UiApp<TMsg>
             return;
         }
 
-        Handle(ui, tree, in platformEvent);
+        if (tree.NativeViews?.Input(ui, in platformEvent) != true)
+        {
+            Handle(ui, tree, in platformEvent); // a web page drawn in the window took what it didn't pass on
+        }
+
         AfterEvent(ui, tree, in platformEvent);
     }
 
@@ -251,6 +255,7 @@ public abstract partial class UiApp<TMsg>
             tree.RefreshHighlight(); // the outlined element scrolled or moved
         }
 
+        tree.NativeViews?.Place(ui); // a web view in a scroller moves with it
         // A virtualised list scrolled past a page boundary: describe its new window of rows.
         tree.SyncScrollOffsets(ui.Snapshot);
         if (tree.VirtualWindowsStale)

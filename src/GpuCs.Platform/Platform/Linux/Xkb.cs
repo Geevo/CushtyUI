@@ -7,6 +7,26 @@ internal static unsafe partial class Xkb
 {
     private const string Library = "libxkbcommon.so.0";
 
+    /// <summary>The desktop's keymap as the window has it now (0: none yet), and a count of its changes.</summary>
+    public static nint Keymap;
+    public static int KeymapVersion;
+
+    /// <summary>The modifiers and layout as of the last key, as the keymap numbers them.</summary>
+    public static uint Depressed, Latched, Locked, Group;
+
+    /// <summary>A new keymap from the desktop.</summary>
+    public static void Use(nint keymap)
+    {
+        Keymap = keymap;
+        Interlocked.Increment(ref KeymapVersion);
+    }
+
+    [LibraryImport(Library)]
+    public static partial byte* xkb_keymap_get_as_string(nint keymap, int format);
+
+    [LibraryImport(Library)]
+    public static partial uint xkb_keymap_mod_get_index(nint keymap, byte* name);
+
     [LibraryImport(Library)]
     public static partial nint xkb_context_new(int flags);
 

@@ -368,6 +368,8 @@ internal static unsafe partial class WaylandConnection
                 {
                     Xkb.xkb_state_update_mask(
                         s_xkbState, args[1].Unsigned, args[2].Unsigned, args[3].Unsigned, 0, 0, args[4].Unsigned);
+                    (Xkb.Depressed, Xkb.Latched, Xkb.Locked, Xkb.Group) =
+                        (args[1].Unsigned, args[2].Unsigned, args[3].Unsigned, args[4].Unsigned);
                     s_modifiers = ReadModifiers();
                 }
 
@@ -416,6 +418,7 @@ internal static unsafe partial class WaylandConnection
 
         s_keymap = keymap;
         s_xkbState = Xkb.xkb_state_new(keymap);
+        Xkb.Use(keymap);
     }
 
     private static KeyModifiers ReadModifiers()
@@ -475,6 +478,7 @@ internal static unsafe partial class WaylandConnection
         {
             PlatformEvent keyEvent = Event(down ? PlatformEventKind.KeyDown : PlatformEventKind.KeyUp, window);
             keyEvent.Key = key;
+            keyEvent.ScanCode = evdev;
             keyEvent.Repeat = repeat;
             Enqueue(keyEvent);
         }
