@@ -52,11 +52,7 @@ internal sealed unsafe partial class LinuxWebView
             }
         }
 
-        if (!_settings.ContextMenu)
-        {
-            Connect(_view, "context-menu", (nint)(delegate* unmanaged<nint, nint, int>)&NoContextMenu);
-        }
-
+        HearContextMenu();
         Connect(_view, "decide-policy", (nint)(delegate* unmanaged<nint, nint, int, nint, int>)&DecidePolicy);
         Connect(_view, "create", (nint)(delegate* unmanaged<nint, nint, nint, nint>)&Create);
         nint manager = ((delegate* unmanaged<nint, nint>)WebKitGtk.Export(
@@ -107,9 +103,6 @@ internal sealed unsafe partial class LinuxWebView
             return connect(instance, name, handler, _self, 0, 0);
         }
     }
-
-    [UnmanagedCallersOnly]
-    private static int NoContextMenu(nint view, nint menu) => 1; // handled: the engine shows none
 
     // ---- What the page does, on the toolkit's thread -------------------------
 

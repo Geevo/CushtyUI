@@ -1,3 +1,4 @@
+using System.Numerics;
 using System.Runtime.InteropServices;
 using GpuCs.Rendering;
 
@@ -24,6 +25,11 @@ internal sealed unsafe partial class LinuxWebView
     public void Pointer(in PlatformEvent input, float x, float y)
     {
         _typedByKey = false;
+        if (input.Kind == PlatformEventKind.PointerDown && input.Button == PointerButton.Right)
+        {
+            _menuAt = new Vector2(_placedAt.X + x, _placedAt.Y + y); // where the app's menu opens
+        }
+
         PageInput sent = input.Kind switch
         {
             PlatformEventKind.PointerMove => new PageInput(PageInputKind.Move, x, y),

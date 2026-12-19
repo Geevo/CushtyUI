@@ -42,8 +42,10 @@ public sealed class LinuxWebViews(IPlatformWindow? window) : IWebViewHost
     //   allow_tls_certificate_for_host and loading the address again. SignInRequested: authenticate, the
     //   authentication request answered with credential_new (for the session only) or cancel.
     // ContextMenuRequested: context-menu with a hit test result (context_is_link, _image, _media, _editable,
-    //   _selection; get_link_uri, get_image_uri or get_media_uri), the menu's items and their stock actions as the
-    //   commands; returning TRUE keeps the engine's from showing, and Run activates the item's action.
+    //   _selection; get_link_uri, get_image_uri or get_media_uri; the selection read by a script), the menu's items
+    //   and their stock actions as the commands; returning TRUE keeps the engine's from showing. Its items can't be
+    //   run then, so Run does each stock action the view's way: load_uri, download_uri, an editing command, the
+    //   window's clipboard. Those it has no way to (spelling, media controls, the inspector) aren't offered.
     // AppPages: register_uri_scheme for gpucs-app, the security manager told it's secure and allows CORS; a scheme
     //   request answered with finish_with_response over a memory input stream. StartScript: a user script injected
     //   in the top frame at document start. UserAgent: settings_set_user_agent.

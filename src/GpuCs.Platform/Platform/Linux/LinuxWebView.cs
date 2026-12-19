@@ -1,3 +1,4 @@
+using System.Numerics;
 using System.Runtime.InteropServices;
 using System.Text;
 using GpuCs.Rendering;
@@ -53,7 +54,14 @@ internal sealed unsafe partial class LinuxWebView : IWebView, INativeViewInput
 
     public NativeViewPresentation Presentation => NativeViewPresentation.Frames;
 
-    public WebViewFeatures Features => WebViewFeatures.Find | WebViewFeatures.Zoom | WebViewFeatures.Mute;
+    public WebViewFeatures Features
+    {
+        get
+        {
+            WebViewFeatures features = WebViewFeatures.Find | WebViewFeatures.Zoom | WebViewFeatures.Mute;
+            return (_settings.Asks & WebAsks.ContextMenu) != 0 ? features | WebViewFeatures.ContextMenu : features;
+        }
+    }
 
     // ---- The toolkit's thread ------------------------------------------------
 
@@ -241,6 +249,7 @@ internal sealed unsafe partial class LinuxWebView : IWebView, INativeViewInput
             _hole = hole;
         }
 
+        _placedAt = new Vector2(bounds.X, bounds.Y);
         if (hole != 0)
         {
             int scale = Math.Max(1, (int)MathF.Ceiling(_window.Scale));
