@@ -53,7 +53,7 @@ internal sealed unsafe partial class LinuxWebView : IWebView, INativeViewInput
 
     public NativeViewPresentation Presentation => NativeViewPresentation.Frames;
 
-    public WebViewFeatures Features => WebViewFeatures.None;
+    public WebViewFeatures Features => WebViewFeatures.Find | WebViewFeatures.Zoom | WebViewFeatures.Mute;
 
     // ---- The toolkit's thread ------------------------------------------------
 
@@ -98,6 +98,7 @@ internal sealed unsafe partial class LinuxWebView : IWebView, INativeViewInput
 
         WebKitGtk.Focus(_view);
         SetUp();
+        HearFeatures();
         Connect(_view, "load-changed", (nint)(delegate* unmanaged<nint, int, nint, void>)&LoadChanged);
         Connect(_view, "notify::title", (nint)(delegate* unmanaged<nint, nint, nint, void>)&TitleChanged);
         Connect(_view, "notify::uri", (nint)(delegate* unmanaged<nint, nint, nint, void>)&AddressChanged);
@@ -110,10 +111,25 @@ internal sealed unsafe partial class LinuxWebView : IWebView, INativeViewInput
     private static void LoadChanged(nint view, int loadEvent, nint self)
     {
         const int Started = 0, Finished = 3;
-        if (Of(self) is { } page && loadEvent is Started or Finished)
+        if (Of(self) is not { } page || loadEvent is not (Started or Finished))
         {
-            bool loading = loadEvent == Started;
-            page.OnApp(view => view._events.LoadingChanged(loading, null));
+            return;
+        }
+
+        bool loading = loadEvent == Started;
+        if (page._errorPage)
+        {
+            page._errorPage = loading; // its start and finish are the engine's, the failure already told
+            return;
+        }
+
+        string? error = loading ? null : page._loadError;
+        page._errorPage = error != null;
+        page._loadError = null;
+        page.OnApp(view => view._events.LoadingChanged(loading, error));
+        if (!loading)
+        {
+            page.TellHistory();
         }
     }
 
@@ -260,31 +276,11 @@ internal sealed unsafe partial class LinuxWebView : IWebView, INativeViewInput
 
     public void Stop() => Call("webkit_web_view_stop_loading");
 
-    public void SetDark(bool? dark)
-    {
-    }
-
-    public void Find(string text, bool matchCase)
-    {
-    }
-
-    public void FindNext(bool forward)
-    {
-    }
-
-    public void SetZoom(double zoom)
-    {
-    }
-
     public void Print()
     {
     }
 
     public void SaveAsPdf(string path)
-    {
-    }
-
-    public void SetMuted(bool muted)
     {
     }
 
