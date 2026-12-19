@@ -47,8 +47,13 @@ jobs:
 
       - name: Build
         run: |
-          dotnet build GpuCs.slnx -c Release -v:q -nologo 2>&1 | tee "$OUT/build.txt"
-          test "${PIPESTATUS[0]}" -eq 0
+          # Once more if it fails: two projects building the analyzers at once can race for its deps.json.
+          status=0
+          if ! dotnet build GpuCs.slnx -c Release -v:q -nologo > "$OUT/build.txt" 2>&1; then
+            dotnet build GpuCs.slnx -c Release -v:q -nologo >> "$OUT/build.txt" 2>&1 || status=$?
+          fi
+          grep -E "error|warning" "$OUT/build.txt" | sort -u | head -40 || true
+          exit $status
 
       - name: Gallery, headless
         if: always()

@@ -1,3 +1,6 @@
+// Ported by hand from quad.hlsl, which it follows function for function; after a change there, port it
+// here and give the HLSL's new digest (MslShaderTests).
+// sha256 a2c3fe13554ddc230214de99b6c6ef354a0a009bf5e7b6b89040dc48d817ff79
 #include <metal_stdlib>
 using namespace metal;
 

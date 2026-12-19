@@ -10,8 +10,8 @@ using VulkanGpu = GpuCs.Graphics.Vulkan.Gpu;
 
 namespace GpuCs.Tests;
 
-// gpu-cs's own renderers, D3D11's, Vulkan's, OpenGL ES's and Metal's, draw what the SDL_GPU one draws, and go on drawing it
-// after their device is replaced.
+// gpu-cs's own renderers, D3D11's, Vulkan's, OpenGL ES's and Metal's, draw what the SDL_GPU one draws, and go on
+// drawing it after their device is replaced.
 public class OwnRendererTests
 {
     private const int Size = 220;

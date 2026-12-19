@@ -11,9 +11,9 @@ namespace GpuCs.Hosting;
 /// <summary>
 /// Makes the renderer an app draws with. One named, in the options or by <c>GPUCS_RENDERER</c>, is the one it gets or
 /// an error; the default, D3D11 on Windows and Metal on macOS, gives way to the fallback where it can't start: SDL_GPU
-/// in SDL's windows and Vulkan in gpu-cs's own (SDL_GPU draws only into SDL's). On Linux, in gpu-cs's own windows and headless, a GPU
-/// comes before the CPU whichever API reaches it: Vulkan on a GPU, then OpenGL ES on one, then Vulkan on the CPU
-/// (lavapipe), then OpenGL ES on it (llvmpipe), and the other API where the one picked can't start.
+/// in SDL's windows and Vulkan in gpu-cs's own (SDL_GPU draws only into SDL's). On Linux, in gpu-cs's own windows
+/// and headless, a GPU comes before the CPU whichever API reaches it: Vulkan on a GPU, then OpenGL ES on one, then
+/// Vulkan on the CPU (lavapipe), then OpenGL ES on it (llvmpipe), and the other API where the one picked can't start.
 /// </summary>
 internal static class RendererFactory
 {
