@@ -27,6 +27,7 @@ internal sealed unsafe partial class LinuxWebView : IWebView, INativeViewInput
     private int _posted;
     private int _hole;
     private bool _disposed;
+    private string _title = ""; // the page's, on the app's thread
 
     // The toolkit's thread only.
     private nint _gtkWindow, _view;
@@ -46,6 +47,8 @@ internal sealed unsafe partial class LinuxWebView : IWebView, INativeViewInput
         {
             CursorAsked = AskedForCursor,
             TextAsked = AskedForText,
+            ClipboardSet = PageCopied,
+            ClipboardAsked = PagePastes,
         };
         _surface.Size = (300, 150, Math.Max(1, (int)MathF.Ceiling(window.Scale)));
         WebKitGtk.Start(compositor);
@@ -60,7 +63,7 @@ internal sealed unsafe partial class LinuxWebView : IWebView, INativeViewInput
         {
             WebViewFeatures features = WebViewFeatures.Find | WebViewFeatures.Zoom | WebViewFeatures.Mute
                 | WebViewFeatures.SaveAsPdf | WebViewFeatures.Cookies | WebViewFeatures.ClearData
-                | WebViewFeatures.Favicon;
+                | WebViewFeatures.Favicon | WebViewFeatures.Print;
             features |= (_settings.Asks & WebAsks.ContextMenu) != 0 ? WebViewFeatures.ContextMenu : 0;
             return _settings.AppPages != null ? features | WebViewFeatures.AppPages : features;
         }
@@ -153,7 +156,11 @@ internal sealed unsafe partial class LinuxWebView : IWebView, INativeViewInput
         if (Of(self) is { } page)
         {
             string title = Text(WebKitGtk.WebKit, "webkit_web_view_get_title", view);
-            page.OnApp(view => view._events.TitleChanged(title));
+            page.OnApp(view =>
+            {
+                view._title = title;
+                view._events.TitleChanged(title);
+            });
         }
     }
 
@@ -290,10 +297,6 @@ internal sealed unsafe partial class LinuxWebView : IWebView, INativeViewInput
     public void Reload() => Call("webkit_web_view_reload");
 
     public void Stop() => Call("webkit_web_view_stop_loading");
-
-    public void Print()
-    {
-    }
 
     public void Dispose()
     {

@@ -326,4 +326,32 @@ internal sealed unsafe partial class LinuxWebView
             }
         }
     });
+
+    // The page copied, by a key or its own menu: the window's clipboard takes it, so other apps paste it.
+    private void PageCopied(string text, string? html) => OnApp(page => page._window.SetClipboard(text, html));
+
+    // The page pastes: the window's clipboard as it is now, read on the app's thread. Answered even once the view
+    // is gone, so the compositor closes the page's pipe.
+    private void PagePastes(Action<string?> answer)
+    {
+        if (_app == null)
+        {
+            answer(null);
+            return;
+        }
+
+        _app.Post(static state =>
+        {
+            var (view, answer) = ((LinuxWebView, Action<string?>))state!;
+            string? text = null;
+            if (!view._disposed)
+            {
+                char[] buffer = [];
+                int length = view._window.GetClipboardText(ref buffer);
+                text = new string(buffer, 0, length);
+            }
+
+            answer(text);
+        }, (this, answer));
+    }
 }

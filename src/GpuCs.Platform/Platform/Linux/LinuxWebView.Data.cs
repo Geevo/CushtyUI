@@ -1,5 +1,7 @@
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using GpuCs.Platform.Wayland;
+using GpuCs.Platform.X11;
 
 namespace GpuCs.Platform.Linux;
 
@@ -68,19 +70,55 @@ internal sealed unsafe partial class LinuxWebView
         return message;
     }
 
-    // ---- The page as a PDF ---------------------------------------------------
+    // ---- The page as a PDF, and printed ---------------------------------------
 
-    // Printed to a file by the toolkit's printer for files, as PDF, with its default page.
+    private static int s_prints;
+
     public void SaveAsPdf(string path)
     {
         string full = Path.GetFullPath(path);
+        ToPdf(full, saved => OnApp(app => app._events.PdfSaved(full, saved)));
+    }
+
+    // The page as a PDF handed to the desktop's print portal, whose dialog asks where and how; the file goes once
+    // the portal has answered. The PDF is made in the user's runtime folder, which only they can read.
+    public void Print()
+    {
+        string parent = _window switch
+        {
+            WaylandWindow wayland => wayland.PortalParent(),
+            X11Window x11 => x11.PortalParent(),
+            _ => "",
+        };
+        string title = _title.Length > 0 ? _title : "Web page";
+        string folder = Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR") is { Length: > 0 } runtime
+            ? runtime
+            : Path.GetTempPath();
+        int print = Interlocked.Increment(ref s_prints);
+        string path = Path.Combine(folder, $"gpu-cs print {Environment.ProcessId}-{print}.pdf");
+        ToPdf(path, saved => new Thread(() =>
+        {
+            if (saved)
+            {
+                PrintPortal.Print(parent, title, path, out _);
+            }
+
+            File.Delete(path);
+        })
+        { IsBackground = true, Name = "gpu-cs print" }.Start());
+    }
+
+    // Printed to a file by the toolkit's printer for files, as PDF, with its default page; done is told whether it
+    // was, on the toolkit's thread.
+    private void ToPdf(string full, Action<bool> done)
+    {
         OnView(view =>
         {
             nint webkit = WebKitGtk.WebKit, gtk = WebKitGtk.Gtk;
             string? printer = FilePrinter();
             if (printer == null)
             {
-                OnApp(app => app._events.PdfSaved(full, false));
+                done(false);
                 return;
             }
 
@@ -100,7 +138,7 @@ internal sealed unsafe partial class LinuxWebView
             ((delegate* unmanaged<nint, nint, void>)WebKitGtk.Export(
                 webkit, "webkit_print_operation_set_print_settings"))(operation, settings);
             LetGo(settings);
-            var job = new PdfJob(this, full);
+            var job = new PdfJob(full, done);
             nint handle = (nint)GCHandle.Alloc(job);
             var connect = (delegate* unmanaged<nint, byte*, nint, nint, nint, int, ulong>)
                 WebKitGtk.Export(WebKitGtk.GObject, "g_signal_connect_data");
@@ -114,11 +152,11 @@ internal sealed unsafe partial class LinuxWebView
         });
     }
 
-    private sealed class PdfJob(LinuxWebView page, string path)
+    private sealed class PdfJob(string path, Action<bool> done)
     {
-        public LinuxWebView Page { get; } = page;
-
         public string Path { get; } = path;
+
+        public Action<bool> Done { get; } = done;
 
         public bool Failed { get; set; }
     }
@@ -141,7 +179,7 @@ internal sealed unsafe partial class LinuxWebView
         disconnect(operation, ByData, 0, 0, 0, 0, handle);
         LetGo(operation);
         bool saved = !job.Failed && File.Exists(job.Path);
-        job.Page.OnApp(app => app._events.PdfSaved(job.Path, saved));
+        job.Done(saved);
     }
 
     // The toolkit's printer that writes files: a virtual one taking PDF, found by kind as its name is translated.

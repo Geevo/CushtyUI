@@ -143,9 +143,11 @@ internal sealed unsafe partial class WebCompositor
         FrameDone,
         Configure,
         Input,
+        Run,
     }
 
-    private readonly record struct Posted(Work Work, WebSurface? Page, HoleFrame? Frame, PageInput Input = default);
+    private readonly record struct Posted(Work Work, WebSurface? Page, HoleFrame? Frame, PageInput Input = default,
+        Action? Run = null);
 
     private void Post(in Posted posted)
     {
@@ -199,6 +201,9 @@ internal sealed unsafe partial class WebCompositor
                     break;
                 case Work.Input:
                     Deliver(posted.Page!, posted.Input);
+                    break;
+                case Work.Run:
+                    posted.Run!();
                     break;
             }
         }
@@ -426,6 +431,12 @@ internal sealed unsafe partial class WebCompositor
             case Kind.DataOffer:
                 OnDataOffer(resource, opcode, args);
                 break;
+            case Kind.DataSource:
+                OnDataSource(resource, opcode, args);
+                break;
+            case Kind.DataDevice:
+                OnDataDevice(resource, opcode, args);
+                break;
             case Kind.WmBase:
                 OnWmBase(resource, opcode, args);
                 break;
@@ -479,6 +490,8 @@ internal sealed unsafe partial class WebCompositor
         _pointers.Remove(resource);
         _keyboards.Remove(resource);
         _dataDevices.Remove(resource);
+        _sources.Remove(resource);
+        _clipboardOffers.Remove(resource);
         _textInputs.Remove(resource);
         if (_pointerOn?.Resource == resource)
         {

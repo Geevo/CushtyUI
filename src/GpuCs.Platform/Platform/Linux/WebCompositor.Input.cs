@@ -372,6 +372,7 @@ internal sealed unsafe partial class WebCompositor
             return;
         }
 
+        OfferClipboard(surface);
         var none = new WlArray();
         foreach (nint keyboard in Of(_keyboards, surface))
         {
@@ -578,6 +579,9 @@ internal sealed unsafe partial class WebCompositor
     {
         switch (opcode)
         {
+            case 1 when _clipboardOffers.TryGetValue(resource, out Surface? pasting):
+                ClipboardAsked(pasting, args[1].Int);
+                break;
             case 1: // receive(mime, fd): the dropped files' addresses, or its text
                 string mime = Wl.Text((byte*)args[0].Pointer) ?? "";
                 int fd = args[1].Int;

@@ -24,6 +24,14 @@ internal sealed unsafe class WebSurface(WebCompositor compositor, string token, 
     /// thread.</summary>
     public Action<bool, (int X, int Y, int Width, int Height)>? TextAsked { get; set; }
 
+    /// <summary>The page copied: its text, and its HTML if it had some; off the app's and compositor's threads.
+    /// </summary>
+    public Action<string, string?>? ClipboardSet { get; set; }
+
+    /// <summary>The page pastes: the window's clipboard text is to be given to the answer, once; on the compositor's
+    /// thread.</summary>
+    public Action<Action<string?>>? ClipboardAsked { get; set; }
+
     internal void CursorChanged() => CursorAsked?.Invoke();
 
     internal void TextChanged(bool takes, (int X, int Y, int Width, int Height) caret) =>
