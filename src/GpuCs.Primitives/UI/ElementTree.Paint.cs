@@ -207,7 +207,8 @@ internal sealed partial class ElementTree<TMsg>
             // the error's colour.
             bool invalid = node.Invalid || _nodes[_focus.Node].Invalid;
             borderColor = invalid ? _theme.Error : _theme.FocusRing;
-            borderWidth = MathF.Max(2, borderWidth);
+            // Seen from a sofa, a remote's ring is wider.
+            borderWidth = MathF.Max(ArrowsMoveFocus ? 4 : 2, borderWidth);
             sides = default; // the ring goes all the way round, solid
             line = BorderLine.Solid;
         }

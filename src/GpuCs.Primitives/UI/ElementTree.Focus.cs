@@ -355,7 +355,8 @@ internal sealed partial class ElementTree<TMsg>
 
     /// <summary>
     /// Presses the focused element with <paramref name="key"/>: Space presses anything clickable, Enter anything but a
-    /// checkbox or a radio button, which leave Enter to the dialog's <c>Default()</c> button as a browser's form does.
+    /// checkbox or a radio button, which leave Enter to the dialog's <c>Default()</c> button as a browser's form does,
+    /// unless the arrows move the focus: a remote's centre button is its only press.
     /// </summary>
     public bool TryActivateFocused(out TMsg message, int key = Keys.Space)
     {
@@ -363,7 +364,7 @@ internal sealed partial class ElementTree<TMsg>
         if (_focus.IsLive
             && _nodes[_focus.Node].HasClick
             && !_nodes[_focus.Node].Disabled
-            && !(enter && _nodes[_focus.Node].Role is Role.Checkbox or Role.RadioButton))
+            && !(enter && !ArrowsMoveFocus && _nodes[_focus.Node].Role is Role.Checkbox or Role.RadioButton))
         {
             _controls.Click(_focus.Node, byKey: true);
             message = Click(_focus.Node);

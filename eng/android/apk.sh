@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# Packs a gpu-cs app's Android library (published with -r linux-bionic-arm64 -p:NativeLib=Shared) into an APK with
+# the SDK's build-tools alone: aapt2 for the manifest, the JDK's jar for the library, zipalign and apksigner with a
+# debug key made beside the APK on first use. No Gradle.
+#
+#   eng/android/apk.sh <library.so> <package> <label> <out.apk>
+#
+# ANDROID_HOME names the SDK (its newest build-tools and platform are used); JAVA_HOME the JDK, else java on PATH.
+set -euo pipefail
+
+library=$1 package=$2 label=$3 apk=$4
+here=$(cd "$(dirname "$0")" && pwd)
+sdk=${ANDROID_HOME:?ANDROID_HOME names the Android SDK}
+tools=$(ls -d "$sdk"/build-tools/* | sort -V | tail -1)
+platform=$(ls -d "$sdk"/platforms/android-* | sort -V | tail -1)
+bin=${JAVA_HOME:+$JAVA_HOME/bin/}
+name=lib$(basename "$library" .so | tr '[:upper:]' '[:lower:]')
+work=$(dirname "$apk")/apk-work
+rm -rf "$work"
+mkdir -p "$work/lib/arm64-v8a"
+
+sed -e "s/@PACKAGE@/$package/" -e "s/@LABEL@/$label/" -e "s/@LIB@/${name#lib}/" \
+  "$here/AndroidManifest.xml" > "$work/AndroidManifest.xml"
+"$tools/aapt2" link -o "$work/unsigned.apk" -I "$platform/android.jar" --manifest "$work/AndroidManifest.xml"
+cp "$library" "$work/lib/arm64-v8a/$name.so"
+"${bin}jar" -u -M -f "$work/unsigned.apk" -C "$work" lib
+"$tools/zipalign" -f -P 16 4 "$work/unsigned.apk" "$work/aligned.apk"
+
+key=$(dirname "$apk")/debug.keystore
+if [ ! -f "$key" ]; then
+  "${bin}keytool" -genkeypair -keystore "$key" -storepass android -keypass android -alias debug \
+    -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=gpu-cs debug" -noprompt
+fi
+
+signer=$tools/apksigner
+[ -f "$signer.bat" ] && signer=$signer.bat # the SDK's for Windows
+"$signer" sign --ks "$key" --ks-pass pass:android --key-pass pass:android --out "$apk" "$work/aligned.apk"
+rm -rf "$work"
+echo "$apk: $(wc -c < "$apk") bytes"

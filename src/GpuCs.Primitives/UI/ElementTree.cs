@@ -3087,7 +3087,7 @@ internal sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree
         }
 
         int turned = TurnedRound(_focus.Node, key);
-        if (StepOf(turned, _inputs[_focus.Node].StepAxis, out bool toStart, out bool toEnd) == 0 && !toStart && !toEnd)
+        if (StepOf(turned, StepAxisOf(_focus.Node), out bool toStart, out bool toEnd) == 0 && !toStart && !toEnd)
         {
             return false;
         }

@@ -9,6 +9,8 @@ public abstract partial class UiApp<TMsg>
     // A key goes to the first that takes it, from what has the focus outwards, and to the app's OnKeyDown if none does.
     private void KeyPressed(UiContext ui, ElementTree<TMsg> tree, in PlatformEvent platformEvent)
     {
+        bool remote = ui.WindowControls?.Remote ?? false;
+        tree.ArrowsMoveFocus = remote;
         if (EscapeEndsDrag(ui, tree, in platformEvent)
             || OpensWindowMenu(ui, in platformEvent)
             || FocusTakesKey(ui, tree, in platformEvent)
@@ -26,6 +28,12 @@ public abstract partial class UiApp<TMsg>
         finally
         {
             CommandScope.Leave(scope);
+        }
+
+        // A remote's Back, as Escape, with nothing open to close: it leaves, as it does any TV app.
+        if (remote && platformEvent.Key == Keys.Escape && !platformEvent.Repeat)
+        {
+            ui.CloseWindow();
         }
     }
 
@@ -116,6 +124,11 @@ public abstract partial class UiApp<TMsg>
     // what it's in, then the shortcuts.
     private bool FocusTakesKey(UiContext ui, ElementTree<TMsg> tree, in PlatformEvent platformEvent)
     {
+        if (tree.FieldLetsArrowGo(platformEvent.Key))
+        {
+            return false;
+        }
+
         if (tree.FieldKey(platformEvent.Key, platformEvent.Modifiers, ui.Now) || Edit(tree, ui, in platformEvent))
         {
             return true;
@@ -188,8 +201,8 @@ public abstract partial class UiApp<TMsg>
         }
     }
 
-    // What a key does in any window: Tab, Enter and Space on what has the focus, Enter on the default button, and the
-    // keys that scroll.
+    // What a key does in any window: Tab, Enter and Space on what has the focus, Enter on the default button, the
+    // arrows to the nearest control their way with a remote, and the keys that scroll.
     private bool WindowTakesKey(UiContext ui, ElementTree<TMsg> tree, in PlatformEvent platformEvent)
     {
         if (platformEvent.Key == Keys.Tab)
@@ -216,6 +229,11 @@ public abstract partial class UiApp<TMsg>
             && tree.TryDefault(out TMsg pressed))
         {
             Dispatch(ui, pressed);
+            return true;
+        }
+
+        if (tree.ArrowsMoveFocus && tree.FocusToward(platformEvent.Key, ui.Now))
+        {
             return true;
         }
 

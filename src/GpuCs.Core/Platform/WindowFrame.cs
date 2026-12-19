@@ -191,6 +191,12 @@ internal interface IWindowControls
     /// elsewhere. <c>ui.WindowButtons()</c> draws no minimise or maximise button the window can't use.
     /// </summary>
     WindowCapabilities Capabilities => WindowCapabilities.All;
+
+    /// <summary>
+    /// The window is used from a distance with a remote (a TV): its arrows move the focus to the nearest control
+    /// their way, the focus ring is wider, and Escape (its Back button) with nothing open to close leaves.
+    /// </summary>
+    bool Remote => false;
 }
 
 /// <summary>

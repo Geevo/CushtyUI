@@ -835,7 +835,7 @@ internal sealed partial class ElementTree<TMsg>
 
             if (input.Step is { } step && (modifiers & ~KeyModifiers.Shift) == 0)
             {
-                int steps = StepOf(TurnedRound(node, keyCode), input.StepAxis, out bool toStart, out bool toEnd);
+                int steps = StepOf(TurnedRound(node, keyCode), StepAxisOf(node), out bool toStart, out bool toEnd);
                 if (steps == 0 && !toStart && !toEnd)
                 {
                     continue;

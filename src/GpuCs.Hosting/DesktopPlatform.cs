@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using GpuCs.Platform;
+using GpuCs.Platform.Android;
 using GpuCs.Platform.AtSpi;
 using GpuCs.Platform.Cocoa;
 using GpuCs.Platform.Portal;
@@ -69,6 +70,13 @@ internal static class DesktopPlatform
     // Read when asked, on a Mac alone: a field would be set up, and its names kept, in every app.
     private static bool CocoaAsked => Asked is null or "" or "cocoa" or "macos";
 
+    /// <summary>
+    /// Whether the app is an Android activity's (NativeAOT on Android runs as Linux), whose one window is the
+    /// activity's.
+    /// </summary>
+    [System.Runtime.Versioning.SupportedOSPlatformGuard("linux")]
+    public static bool UsesAndroid => OperatingSystem.IsLinux() && Linux == LinuxWindows.Android;
+
     /// <summary>SDL is in the app: it can open SDL's window (not when published with only gpu-cs's own).</summary>
     public static bool SdlLinked =>
         !OwnOnly && !(OperatingSystem.IsWindows() && Win32Chosen) && !(OperatingSystem.IsMacOS() && CocoaChosen);
@@ -89,11 +97,11 @@ internal static class DesktopPlatform
     private static bool X11Chosen =>
         AppContext.TryGetSwitch(X11Switch, out bool on) ? on : LinuxAsked.X11;
 
-    internal enum LinuxWindows : byte { Sdl, Wayland, X11 }
+    internal enum LinuxWindows : byte { Sdl, Wayland, X11, Android }
 
     private static LinuxWindows? s_linux;
 
-    private static LinuxWindows Linux => s_linux ??= PickLinux(
+    private static LinuxWindows Linux => s_linux ??= AndroidActivity.Running ? LinuxWindows.Android : PickLinux(
         WaylandChosen, X11Chosen, OwnOnly, Environment.GetEnvironmentVariable("WAYLAND_DISPLAY") is { Length: > 0 },
         () => WaylandWindow.Available, () => X11Window.Available);
 
@@ -164,6 +172,11 @@ internal static class DesktopPlatform
             return new CocoaWindow(title, placement, resizable, frame, maximized, systemPlaces);
         }
 
+        if (UsesAndroid)
+        {
+            return new AndroidWindow();
+        }
+
         if (UsesWayland)
         {
             var wayland = new WaylandWindow(title, placement, resizable, frame, maximized);
@@ -197,6 +210,11 @@ internal static class DesktopPlatform
             return Win32Window.WaitAny(out platformEvent, timeoutMs);
         }
 
+        if (UsesAndroid)
+        {
+            return AndroidWindow.WaitAny(out platformEvent, timeoutMs);
+        }
+
         if (UsesX11)
         {
             return X11Window.WaitAny(out platformEvent, timeoutMs);
@@ -226,6 +244,11 @@ internal static class DesktopPlatform
         if (UsesWin32)
         {
             return Win32Window.PollAny(out platformEvent);
+        }
+
+        if (UsesAndroid)
+        {
+            return AndroidWindow.PollAny(out platformEvent);
         }
 
         if (UsesX11)
@@ -260,7 +283,7 @@ internal static class DesktopPlatform
         {
             Win32Window.MoveToSizing(id);
         }
-        else if (SdlLinked && !UsesWayland && !UsesX11 && !UsesCocoa)
+        else if (SdlLinked && !UsesWayland && !UsesX11 && !UsesCocoa && !UsesAndroid)
         {
             Sdl3Window.MoveToSizing(id);
         }
@@ -303,7 +326,7 @@ internal static class DesktopPlatform
         {
             CocoaWindow.AppId = appId;
         }
-        else if (SdlLinked)
+        else if (SdlLinked && !UsesAndroid)
         {
             Sdl3Window.AppId = appId;
         }
@@ -322,6 +345,11 @@ internal static class DesktopPlatform
             if (UsesCocoa)
             {
                 return CocoaWindow.SystemTheme;
+            }
+
+            if (UsesAndroid)
+            {
+                return AndroidWindow.SystemTheme;
             }
 
             return UsesWayland || UsesX11 || !SdlLinked ? PortalTheme() : Sdl3Window.SystemTheme;
@@ -371,6 +399,11 @@ internal static class DesktopPlatform
                 return CocoaWindow.OpenUrl;
             }
 
+            if (UsesAndroid)
+            {
+                return static _ => false; // an intent to view it, still to come
+            }
+
             return UsesWayland || UsesX11 || !SdlLinked ? Platform.Linux.LinuxUrls.Open : SdlUrls.Open;
         }
     }
@@ -396,6 +429,11 @@ internal static class DesktopPlatform
         if (UsesCocoa)
         {
             return $"gpu-cs Cocoa ({surface})";
+        }
+
+        if (UsesAndroid)
+        {
+            return $"gpu-cs Android ({surface})";
         }
 
         if (!SdlLinked)

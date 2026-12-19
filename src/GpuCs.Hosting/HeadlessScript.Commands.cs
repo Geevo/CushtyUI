@@ -101,6 +101,9 @@ public static partial class HeadlessScript
             case "motion":
                 SetMotion(root, host, words);
                 break;
+            case "remote":
+                SetRemote(host, words);
+                break;
             case "click":
                 Click(host, words);
                 break;
@@ -771,6 +774,18 @@ public static partial class HeadlessScript
         };
         host.SetSystemPreferences(reduced, host.Ui.TextScale);
         root.Settle();
+    }
+
+    // remote on|off: the window used with a TV's remote, its arrows moving the focus by direction.
+    private static void SetRemote(HeadlessHost host, List<string> words)
+    {
+        host.WindowControls.Remote = words[Arg(words, 1)].ToLowerInvariant() switch
+        {
+            "on" => true,
+            "off" => false,
+            _ => throw new ArgumentException($"remote is on or off, not \"{words[1]}\""),
+        };
+        host.Settle();
     }
 
     // click "name" [role] or x y, with modifiers, double, clicks n and nosettle after it.

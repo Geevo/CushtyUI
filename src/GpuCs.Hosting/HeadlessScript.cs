@@ -114,6 +114,7 @@ public static partial class HeadlessScript
                                         1.5 or 2 as laptops have): it renders again there at the same logical size,
                                         and the app's OnWindowChanged hears Scale
           motion reduced | full         change the system's reduced motion setting
+          remote on | off               the window used with a TV's remote: the arrows move the focus by direction
           capture | shot <file.png> ["name" [role]] [pad=N]
                                         render the window and save it (needs a GPU; not with GPUCS_HEADLESS_GPU=0);
                                         with an element, scrolled into view and cut to it and 24 px (or N) around;
@@ -185,7 +186,9 @@ public static partial class HeadlessScript
     {
         inline = false;
         source = "";
-        int headless = Array.IndexOf(args, "--headless", 1);
+
+        // A library's host (Android's NativeActivity) gives no program path, so no arguments at all.
+        int headless = args.Length > 1 ? Array.IndexOf(args, "--headless", 1) : -1;
         if (headless < 0)
         {
             return false;

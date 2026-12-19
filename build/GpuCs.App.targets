@@ -45,7 +45,7 @@
        GpuCsAnalyzers=false turns the checks off and keeps the commands, and <NoWarn>GPUCS002</NoWarn> or an
        .editorconfig line (dotnet_diagnostic.GPUCS002.severity = none) turns one off. They run in the compiler, so they
        are built for its machine whatever the app's runtime identifier (an arm64 one wouldn't load in an x64 build). -->
-  <ItemGroup Condition="'$(GpuCsInPackage)' != 'true' and ('$(OutputType)' == 'Exe' or '$(OutputType)' == 'WinExe')">
+  <ItemGroup Condition="'$(GpuCsInPackage)' != 'true' and ('$(OutputType)' == 'Exe' or '$(OutputType)' == 'WinExe' or '$(GpuCsAndroidActivity)' == 'true')">
     <ProjectReference Include="$(MSBuildThisFileDirectory)../src/GpuCs.Analyzers/GpuCs.Analyzers.csproj"
                       ReferenceOutputAssembly="false" OutputItemType="Analyzer" SetTargetFramework="TargetFramework=netstandard2.0"
                       GlobalPropertiesToRemove="RuntimeIdentifier" />
@@ -60,7 +60,7 @@
     <GpuCsSourceLanguage Condition="'$(GpuCsSourceLanguage)' == ''">en</GpuCsSourceLanguage>
     <GpuCsPseudoLanguages Condition="'$(GpuCsPseudoLanguages)' == '' and '$(Configuration)' == 'Debug'">true</GpuCsPseudoLanguages>
   </PropertyGroup>
-  <ItemGroup Condition="'$(OutputType)' == 'Exe' or '$(OutputType)' == 'WinExe'">
+  <ItemGroup Condition="'$(OutputType)' == 'Exe' or '$(OutputType)' == 'WinExe' or '$(GpuCsAndroidActivity)' == 'true'">
     <AdditionalFiles Include="$(GpuCsStrings)/*.txt" GpuCsStrings="$(GpuCsStrings)" />
     <CompilerVisibleItemMetadata Include="AdditionalFiles" MetadataName="GpuCsStrings" />
     <CompilerVisibleProperty Include="GpuCsSourceLanguage" />
@@ -72,7 +72,7 @@
 
   <!-- The namespaces a page uses, for every executable, so a new app's Program.cs needs no using lines to find
        DesktopHost, Ui, TextAlign or UiFontFiles. GpuCsUsings=false leaves them out. -->
-  <ItemGroup Condition="'$(GpuCsUsings)' != 'false' and ('$(OutputType)' == 'Exe' or '$(OutputType)' == 'WinExe')">
+  <ItemGroup Condition="'$(GpuCsUsings)' != 'false' and ('$(OutputType)' == 'Exe' or '$(OutputType)' == 'WinExe' or '$(GpuCsAndroidActivity)' == 'true')">
     <Using Include="GpuCs" />
     <Using Include="GpuCs.Platform" />
     <Using Include="GpuCs.UI" />
@@ -144,6 +144,10 @@
     <PublishAotUsingRuntimePack>true</PublishAotUsingRuntimePack>
     <DisableUnsupportedError>true</DisableUnsupportedError>
   </PropertyGroup>
+  <!-- An app's Android folder (its ANativeActivity_onCreate, for -p:NativeLib=Shared) is built for Android only. -->
+  <ItemGroup Condition="!$(RuntimeIdentifier.StartsWith('linux-bionic'))">
+    <Compile Remove="Android/**" />
+  </ItemGroup>
 
   <!-- An app decodes every image format unless its project lists the ones it wants: GpuCsImageFormats (png, jpeg,
        webp, gif, bmp, qoi, tga) keeps those, PNG and SVG always, and leaves the other decoders out of a trimmed
@@ -375,5 +379,15 @@
   </ItemGroup>
   <ItemGroup Condition="'$(PublishAot)' == 'true' and '$(GpuCsLinkMap)' == 'true' and $([MSBuild]::IsOSPlatform('Windows'))">
     <LinkerArg Include="/MAP:$(MSBuildProjectDirectory)/$(IntermediateOutputPath)native.map" />
+  </ItemGroup>
+  <!-- Android: an app built as the library its NativeActivity loads (-p:NativeLib=Shared), the
+       ANativeActivity_onCreate in its Android folder in place of Program.cs's Main. Last in the file, so the properties
+       above take it as the executable it's written as; the items, read after every property, ask for it by name. -->
+  <PropertyGroup Condition="$(RuntimeIdentifier.StartsWith('linux-bionic')) and '$(NativeLib)' == 'Shared' and '$(OutputType)' == 'Exe'">
+    <GpuCsAndroidActivity>true</GpuCsAndroidActivity>
+    <OutputType>Library</OutputType>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(GpuCsAndroidActivity)' == 'true'">
+    <Compile Remove="Program.cs" />
   </ItemGroup>
 </Project>

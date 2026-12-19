@@ -15,12 +15,15 @@ public enum NativeSurfaceKind : byte
     Xcb,
     /// <summary>A Mac window's Metal layer.</summary>
     MetalLayer,
+    /// <summary>An Android activity's window.</summary>
+    Android,
 }
 
 /// <summary>
 /// Raw OS handles a graphics backend needs to create a presentation surface.
 /// Win32: Display = HINSTANCE, Window = HWND. Wayland: wl_display / wl_surface.
 /// Xlib: Display* / Window id. Xcb: xcb_connection_t* / window id. MetalLayer: Window = CAMetalLayer*.
+/// Android: Window = ANativeWindow*.
 /// SdlWindow: SDL_Window* when created by SDL3 (used by SDL_GPU).
 /// </summary>
 public readonly record struct NativeSurface(NativeSurfaceKind Kind, nint Display, nint Window, nint SdlWindow = 0);

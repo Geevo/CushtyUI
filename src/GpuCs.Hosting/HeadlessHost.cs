@@ -318,6 +318,9 @@ public sealed class HeadlessWindowControls : IWindowControls
         }
     } = WindowCapabilities.All;
 
+    /// <summary>Used with a TV's remote (<see cref="IWindowControls.Remote"/>), false unless a test says so.</summary>
+    public bool Remote { get; set; }
+
     /// <summary>Whether drags out can begin, true unless a test says otherwise to try a system with none.</summary>
     public bool CanDragOut { get; set; } = true;
 

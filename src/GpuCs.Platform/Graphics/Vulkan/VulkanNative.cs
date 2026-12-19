@@ -335,6 +335,12 @@ internal static unsafe class Vk
             Find(instance, "vkCreateXcbSurfaceKHR"u8, needed: false);
         CreateWin32Surface = (delegate* unmanaged<nint, void*, nint, ulong*, int>)
             Find(instance, "vkCreateWin32SurfaceKHR"u8, needed: false);
+        if (OperatingSystem.IsLinux())
+        {
+            VkAndroid.CreateSurface = (delegate* unmanaged<nint, void*, nint, ulong*, int>)
+                Find(instance, "vkCreateAndroidSurfaceKHR"u8, needed: false);
+        }
+
         DestroySurface = (delegate* unmanaged<nint, ulong, nint, void>)
             Find(instance, "vkDestroySurfaceKHR"u8, needed: false);
         GetSurfaceSupport = (delegate* unmanaged<nint, uint, ulong, uint*, int>)

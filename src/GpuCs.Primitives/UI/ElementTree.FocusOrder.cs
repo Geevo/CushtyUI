@@ -152,6 +152,14 @@ internal sealed partial class ElementTree<TMsg> : IFocusable
         // A list box stops at its ends rather than wrapping round, as a list does.
         bool isListBox = _nodes[group].Roving == Roving.Options;
         bool atEnd = from == (step.Forward ? around.Last : around.First);
+        // With the arrows moving the focus, a group's items are each a stop the arrows reach by where they are, and
+        // a list box's ends let the arrow go on out of it.
+        bool arrow = key is Keys.Up or Keys.Down or Keys.Left or Keys.Right;
+        if (ArrowsMoveFocus && arrow && (!isListBox || (!step.ToEnd && atEnd)))
+        {
+            return false;
+        }
+
         if (isListBox && ((!step.ToEnd && atEnd) || (step.ToEnd && ScrollsToEnd(group, step.Forward))))
         {
             return true;

@@ -56,7 +56,7 @@ internal static class RendererFactory
 
     private static bool OwnWindows =>
         !DesktopPlatform.SdlLinked || DesktopPlatform.UsesWin32 || DesktopPlatform.UsesWayland
-        || DesktopPlatform.UsesX11 || DesktopPlatform.UsesCocoa;
+        || DesktopPlatform.UsesX11 || DesktopPlatform.UsesCocoa || DesktopPlatform.UsesAndroid;
 
     // The renderer an app gets when it names none: its OS's own API, where it has one gpu-cs draws with.
     private static RendererBackend Default

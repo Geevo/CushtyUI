@@ -101,7 +101,7 @@ internal sealed unsafe class Gpu
         fixed (byte* validationName = validation)
         {
             ExtensionProperties[] known = InstanceExtensions();
-            byte** extensions = stackalloc byte*[5];
+            byte** extensions = stackalloc byte*[OperatingSystem.IsLinux() ? 6 : 5];
             uint count = 0;
             Span<nint> wanted = [(nint)surfaceName, (nint)waylandName, (nint)xlibName, (nint)xcbName, (nint)win32Name];
             foreach (nint name in wanted)
@@ -110,6 +110,11 @@ internal sealed unsafe class Gpu
                 {
                     extensions[count++] = (byte*)name;
                 }
+            }
+
+            if (OperatingSystem.IsLinux() && Has(known, VkAndroid.SurfaceExtension))
+            {
+                extensions[count++] = VkAndroid.SurfaceExtension;
             }
 
             bool debug = Environment.GetEnvironmentVariable("GPUCS_GPU_DEBUG") == "1" && HasLayer(validationName);

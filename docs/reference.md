@@ -385,6 +385,11 @@ text field, F6, F10, Alt and the Menu key (`Keys.IsNavigation`). A click, typing
 hides it or leaves it hidden, and what the app or a dialog focuses then shows none until such a key. The focused element can keep Tab by binding it,
 `.OnKey(Keys.Tab, IndentCommand)` and `.OnKey(Keys.Tab, KeyModifiers.Shift, OutdentCommand)` on an editor: a
 keyboard trap, so give a key that unbinds it (`tabMoves ? null : IndentCommand`), as Ctrl+M does in VS Code.
+A window used with a TV's remote (`IWindowControls.Remote`, Android's) moves the focus by direction: each arrow
+goes to the nearest control its way on the screen, first within what scrolls round the focus, where what has the
+focus doesn't take it (a slider keeps Left and Right, a field its caret's keys up to its ends, a list its rows).
+Radio buttons and tabs are each a stop and Enter picks one, the ring is wider, and Escape (Back) with nothing
+open to close leaves. Headless, `remote on` plays one.
 
 Large lists and text fields:
 

@@ -44,12 +44,21 @@ internal sealed unsafe partial class VulkanRenderer
                 break;
         }
 
+        // Android's surface info has the window where the others have their display.
+        nint first = _native.Display;
+        if (OperatingSystem.IsLinux() && _native.Kind == NativeSurfaceKind.Android)
+        {
+            create = VkAndroid.CreateSurface;
+            type = VkAndroid.SurfaceInfoType;
+            first = _native.Window;
+        }
+
         if (create == null)
         {
             throw new InvalidOperationException($"Vulkan can't draw to a {_native.Kind} window here.");
         }
 
-        var info = new SurfaceInfo { Type = type, Display = _native.Display, Window = _native.Window };
+        var info = new SurfaceInfo { Type = type, Display = first, Window = _native.Window };
         ulong surface;
         Vk.Check(create(Gpu.Instance, &info, 0, &surface), "Making the window's surface");
         _surface = surface;
