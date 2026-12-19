@@ -108,7 +108,8 @@ internal sealed unsafe partial class LinuxWebView
 
         string function = forward ? "webkit_find_controller_search_next" : "webkit_find_controller_search_previous";
         ((delegate* unmanaged<nint, void>)WebKitGtk.Export(WebKitGtk.WebKit, function))(_find);
-        _findActive = forward ? (_findActive % _findMatches) + 1 : ((_findActive + _findMatches - 2) % _findMatches) + 1;
+        int next = forward ? _findActive : _findActive + _findMatches - 2; // from 0, before wrapping round
+        _findActive = (next % _findMatches) + 1;
         TellFound();
     });
 
