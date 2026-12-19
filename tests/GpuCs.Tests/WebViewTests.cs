@@ -1,5 +1,6 @@
 using GpuCs.Hosting;
 using GpuCs.Platform;
+using GpuCs.Platform.Linux;
 using GpuCs.Text.FreeType;
 using GpuCs.UI;
 
@@ -403,5 +404,18 @@ public class WebViewTests
         await Assert.That(opened.Allows("myapp://open")).IsFalse();
         await Assert.That(opened.IsOwnScheme("MyApp://open")).IsTrue();
         await Assert.That(opened.IsOwnScheme("https://gpucs.test/")).IsFalse();
+    }
+
+    [Test]
+    public async Task OnLinuxNoEngineIsMadeAndItSaysWhatItFound()
+    {
+        if (!OperatingSystem.IsLinux())
+        {
+            Skip.Test("Linux only");
+        }
+
+        IWebView? view = new LinuxWebViews().CreateWebView(new WebViewState(), new WebViewSettings(), out string? why);
+        await Assert.That(view).IsNull();
+        await Assert.That(why).Contains("WebKitGTK");
     }
 }

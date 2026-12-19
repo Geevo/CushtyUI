@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using GpuCs.Platform;
 using GpuCs.Platform.AtSpi;
+using GpuCs.Platform.Linux;
 using GpuCs.Platform.Portal;
 using GpuCs.Platform.Sdl3;
 using GpuCs.Platform.Wayland;
@@ -264,7 +265,8 @@ internal static class DesktopPlatform
     public static IWebViewHost? WebViewsOver(IPlatformWindow window) => window switch
     {
         Win32Window win32 when OperatingSystem.IsWindows() => new Win32WebViews(win32),
-        _ => null,
+        _ when OperatingSystem.IsLinux() => new LinuxWebViews(),
+        _ => new NoWebViews("Web pages can't be shown on this system yet."),
     };
 
     /// <summary>Opens a web or mail link with the desktop's app for it.</summary>

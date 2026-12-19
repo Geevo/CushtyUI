@@ -439,6 +439,40 @@ An app decodes every format. One that knows which it shows can list them, and th
 executable (about 140 KB for all six): `<GpuCsImageFormats>png;jpeg</GpuCsImageFormats>` (`webp`, `gif`, `bmp`,
 `qoi`, `tga`; PNG and SVG always). A GIF in an app that listed only those fails with an `Error` that says so.
 
+Web pages, drawn by the browser engine the system has (WebView2 on Windows; gpu-cs ships none):
+
+```csharp
+private readonly WebViewState _web = new("https://gpucs.test/");    // or new() and _web.ShowHtml(html)
+
+WebView(_web, ChangedCommand).Grow();       // ChangedCommand runs when its address, title, loading or history change
+
+[Command]
+private void Changed()
+{
+    while (_web.TryTakeMessage(out string text)) { /* what the page sent: text, parsed, never run */ }
+}
+// _web.Navigate(address), GoBack(), GoForward(), Reload(), Stop(), PostMessage(text), RunScript(js);
+// _web.Address, Title, IsLoading, CanGoBack, CanGoForward, Error, Status, Problem read back
+// _web.AllowNavigation = address => ...;   // false cancels; _web.NewWindow = address => ... (true: the app took it)
+```
+
+In the page, `gpucs.postMessage(text)` sends the app a message and `gpucs.addEventListener('message', e => ...)`
+hears `PostMessage`'s. The page is untrusted: it shows http, https, about and data addresses, `file:` only with
+`new WebViewSettings { Files = true }`, and an app's own schemes (`Schemes = ["myapp"]`) go to `AllowNavigation`
+and nowhere else; a link the page opens in a new window goes to the system's browser when the person clicked it and
+`Links.CanOpen` passes it, and a download is cancelled unless `Downloads`. `Scripts`, `DevTools`, `ContextMenu`,
+`Dark` (the app's light or dark by default) and `DataFolder` (`%LOCALAPPDATA%\<app id>\WebView2`) are the rest.
+
+On Windows the page is a child window placed on the element, moved with its scrollers, cut round the popups and
+pinned elements drawn over it and hidden with the window minimized: input, the input method, drag and drop and the
+page's accessibility tree are the system's own. Tab goes into it and out at its ends, a key the window binds (a
+`Shortcut`) reaches the window from inside it, and a press outside gives the keyboard back. The runtime is found in
+the registry (or `WEBVIEW2_BROWSER_EXECUTABLE_FOLDER`) and called with no loader DLL; with none installed, and on
+Linux (the WebKitGTK design is in `LinuxWebViews`), macOS and the web, the element says why and the app goes on.
+A dialog's scrim leaves the page undimmed, a transform or a spring moving the element moves the page to where it
+lands, and its corners are square. Headless, it shows its address and starts nothing; an app that never shows one
+keeps none of it (2 KB in the Notes app's NativeAOT executable).
+
 Context menus and shortcuts:
 
 ```csharp
@@ -1373,8 +1407,8 @@ dotnet publish tests/GpuCs.Tests -c Release -p:GpuCsStaticNative=true -o artifac
 
 `samples/Gallery` is the one sample: a page for each area of the framework (Text, Buttons and choices, Fields,
 Rich editor, Lists and data, Layout, Menus, Dialogs, Drawing, Motion, Drag and drop, Custom controls) and
-showcase apps built from them (Board, Inbox, Files, Editor, Stocks, RMM, Chat, Mail, Settings, Glass, Springs),
-in a window drawing its own frame. Ctrl+K searches the pages. `GALLERY_PAGE=Inbox` opens on a page;
+showcase apps built from them (Board, Inbox, Files, Editor, Stocks, RMM, Chat, Mail, Settings, Glass, Springs,
+Web view), in a window drawing its own frame. Ctrl+K searches the pages. `GALLERY_PAGE=Inbox` opens on a page;
 `--shot <dir> [2x]` writes every page in light and dark. Each page's golden, which the tests compare against:
 
 | Page | Light | Dark |
@@ -1403,6 +1437,7 @@ in a window drawing its own frame. Ctrl+K searches the pages. `GALLERY_PAGE=Inbo
 | Settings | [light](../tests/GpuCs.Tests/Goldens/page-settings-light@1x.png) | [dark](../tests/GpuCs.Tests/Goldens/page-settings-dark@1x.png) |
 | Glass | [light](../tests/GpuCs.Tests/Goldens/page-glass-light@1x.png) | [dark](../tests/GpuCs.Tests/Goldens/page-glass-dark@1x.png) |
 | Springs | [light](../tests/GpuCs.Tests/Goldens/page-springs-light@1x.png) | [dark](../tests/GpuCs.Tests/Goldens/page-springs-dark@1x.png) |
+| Web view | [light](../tests/GpuCs.Tests/Goldens/page-web-light@1x.png) | [dark](../tests/GpuCs.Tests/Goldens/page-web-dark@1x.png) |
 
 ## Live: drive the real window
 
