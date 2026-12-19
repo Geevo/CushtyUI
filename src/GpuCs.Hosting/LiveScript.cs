@@ -50,6 +50,7 @@ internal sealed class LiveScript
     private float _x, _y, _dx, _dy, _amount, _flip, _lastX, _lastY;
     private string _text = "";
     private int _ticks;
+    private bool _typeOnce; // a `type` with no seconds: done when its last character is typed, however slow the frames
     private bool _held;
     // Measured since measure.
     private bool _measuring;
@@ -342,15 +343,8 @@ internal sealed class LiveScript
 
                 float rate = Option(words, "cps", 30);
                 bool once = words.Count < 3 || words[2].Contains('=', StringComparison.Ordinal);
-                if (once)
-                {
-                    // Each character once: the last keystroke's tick is the last before the end.
-                    Timed(now, (_text.Length - 0.5) / rate, rate);
-                }
-                else
-                {
-                    Timed(now, 2, rate);
-                }
+                _typeOnce = once;
+                Timed(now, once ? double.PositiveInfinity : HeadlessScript.Num(words[2]), rate);
 
                 _tickAlloc = GC.GetAllocatedBytesForCurrentThread();
                 return true;
@@ -515,6 +509,12 @@ internal sealed class LiveScript
         }
 
         _ticks++;
+        if (_typeOnce && _command == "type" && _ticks >= _text.Length)
+        {
+            _command = "";
+            return true;
+        }
+
         _due = Math.Max(_due + _step, now); // keep the pace without catching up in a burst
         return false;
     }

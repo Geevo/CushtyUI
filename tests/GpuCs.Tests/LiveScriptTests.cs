@@ -87,8 +87,8 @@ public class LiveScriptTests
         await Assert.That(script.Failed).IsFalse();
     }
 
-    // With no seconds the text is typed once, an address with its slashes and colons whole; with them, the seconds
-    // are not typed.
+    // With no seconds the text is typed once, an address with its slashes and colons whole, however fast; with them,
+    // the seconds are not typed.
     [Test]
     public async Task TypesTheTextOnceOrForTheSecondsGiven()
     {
@@ -96,7 +96,9 @@ public class LiveScriptTests
         var app = new ListApp();
         using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 400, Fonts = fonts });
         host.Settle();
-        var script = LiveScript.Parse("""click "Field"; type "http://127.0.0.1:8765/?a b"; wait 0.5; quit""");
+        // Faster than the frames come: every character is typed all the same.
+        var script = LiveScript.Parse(
+            """click "Field"; type "http://127.0.0.1:8765/?a b" cps=1000; wait 0.5; quit""");
         Run(host, app, script);
 
         await Assert.That(script.Failed).IsFalse();
