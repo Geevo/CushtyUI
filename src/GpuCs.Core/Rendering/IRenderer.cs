@@ -8,8 +8,9 @@ namespace GpuCs.Rendering;
 public enum RendererBackend : byte
 {
     /// <summary>
-    /// The one <c>GPUCS_RENDERER</c> names (<c>d3d11</c>, <c>vulkan</c>, <c>gles</c> or <c>sdl</c>), or else the
-    /// default: D3D11 on Windows and Vulkan on Linux, with OpenGL ES where Vulkan can't start, and SDL_GPU elsewhere.
+    /// The one <c>GPUCS_RENDERER</c> names (<c>d3d11</c>, <c>vulkan</c>, <c>gles</c>, <c>metal</c> or <c>sdl</c>), or
+    /// else the default: D3D11 on Windows, Vulkan on Linux, with OpenGL ES where Vulkan can't start, Metal on macOS,
+    /// and SDL_GPU elsewhere.
     /// </summary>
     Auto,
     /// <summary>SDL3 GPU (<c>SDL_GPU</c>) backend (D3D12 / Vulkan / Metal).</summary>
@@ -23,6 +24,8 @@ public enum RendererBackend : byte
     /// <c>GPUCS_RENDERER=gles</c>.
     /// </summary>
     Gles,
+    /// <summary>Metal itself, on macOS, off screen and in SDL's windows: SDL_GPU where it can't start.</summary>
+    Metal,
 }
 
 public enum PresentPacing

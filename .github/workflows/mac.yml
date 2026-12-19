@@ -55,9 +55,11 @@ jobs:
         continue-on-error: true
         timeout-minutes: 5
         run: |
-          dotnet run --project samples/Gallery -c Release --no-build -- --headless \
+          # Metal's validation on for this one run: a wrong call is said, with what it was, rather than drawn.
+          MTL_DEBUG_LAYER=1 dotnet run --project samples/Gallery -c Release --no-build -- --headless \
             -c "size 1000 640; shot $OUT/gallery.png; check; dump" > "$OUT/gallery.txt" 2>&1
           status=$?
+          grep -h "\[gpu-cs\]" "$OUT/gallery.txt" || true
           tail -40 "$OUT/gallery.txt"
           exit $status
 
@@ -68,6 +70,7 @@ jobs:
         run: |
           dotnet run --project samples/Gallery -c Release --no-build -- --shot "$OUT/pages" > "$OUT/pages.txt" 2>&1
           status=$?
+          grep -h "\[gpu-cs\]" "$OUT/pages.txt" || true
           tail -20 "$OUT/pages.txt"
           exit $status
 

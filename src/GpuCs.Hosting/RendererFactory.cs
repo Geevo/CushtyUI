@@ -1,5 +1,6 @@
 using GpuCs.Graphics.D3D11;
 using GpuCs.Graphics.Gles;
+using GpuCs.Graphics.Metal;
 using GpuCs.Graphics.SdlGpu;
 using GpuCs.Graphics.Vulkan;
 using GpuCs.Platform;
@@ -9,8 +10,8 @@ namespace GpuCs.Hosting;
 
 /// <summary>
 /// Makes the renderer an app draws with. One named, in the options or by <c>GPUCS_RENDERER</c>, is the one it gets or
-/// an error; the default, D3D11 on Windows, gives way to the fallback where it can't start: SDL_GPU in SDL's windows
-/// and Vulkan in gpu-cs's own (SDL_GPU draws only into SDL's). On Linux, in gpu-cs's own windows and headless, a GPU
+/// an error; the default, D3D11 on Windows and Metal on macOS, gives way to the fallback where it can't start: SDL_GPU
+/// in SDL's windows and Vulkan in gpu-cs's own (SDL_GPU draws only into SDL's). On Linux, in gpu-cs's own windows and headless, a GPU
 /// comes before the CPU whichever API reaches it: Vulkan on a GPU, then OpenGL ES on one, then Vulkan on the CPU
 /// (lavapipe), then OpenGL ES on it (llvmpipe), and the other API where the one picked can't start.
 /// </summary>
@@ -59,6 +60,11 @@ internal static class RendererFactory
             if (OperatingSystem.IsWindows())
             {
                 return RendererBackend.D3D11;
+            }
+
+            if (OperatingSystem.IsMacOS())
+            {
+                return RendererBackend.Metal;
             }
 
             if (BothOnLinux)
@@ -129,6 +135,9 @@ internal static class RendererFactory
                 case "gles" or "opengles":
                     requested = RendererBackend.Gles;
                     break;
+                case "metal":
+                    requested = RendererBackend.Metal;
+                    break;
                 case "sdl" or "sdlgpu":
                     return SdlStandIn;
                 default:
@@ -142,6 +151,7 @@ internal static class RendererFactory
             RendererBackend.D3D11 => OperatingSystem.IsWindows(),
             RendererBackend.Vulkan => OperatingSystem.IsWindows() || OperatingSystem.IsLinux(),
             RendererBackend.Gles => OperatingSystem.IsLinux(),
+            RendererBackend.Metal => OperatingSystem.IsMacOS(),
             _ => true,
         };
         if (requested == RendererBackend.SdlGpu)
@@ -169,6 +179,9 @@ internal static class RendererFactory
                 break;
             case RendererBackend.Vulkan:
                 VulkanRenderer.StartDevice();
+                break;
+            case RendererBackend.Metal when OperatingSystem.IsMacOS():
+                MetalRenderer.StartDevice();
                 break;
             case RendererBackend.SdlGpu when !OwnWindows:
                 SdlGpuRenderer.StartDevice();
@@ -236,6 +249,11 @@ internal static class RendererFactory
             return new GlesRenderer(surface, pixelWidth, pixelHeight, pacing);
         }
 
+        if (OperatingSystem.IsMacOS() && backend == RendererBackend.Metal)
+        {
+            return new MetalRenderer(surface, pixelWidth, pixelHeight, pacing);
+        }
+
         if (backend == RendererBackend.Vulkan || OwnWindows)
         {
             return new VulkanRenderer(surface, pixelWidth, pixelHeight, pacing);
@@ -270,6 +288,11 @@ internal static class RendererFactory
             return GlesRenderer.CreateOffscreen(pixelWidth, pixelHeight);
         }
 
+        if (OperatingSystem.IsMacOS() && backend == RendererBackend.Metal)
+        {
+            return MetalRenderer.CreateOffscreen(pixelWidth, pixelHeight);
+        }
+
         if (backend == RendererBackend.Vulkan || OwnWindows)
         {
             return VulkanRenderer.CreateOffscreen(pixelWidth, pixelHeight);
@@ -292,6 +315,7 @@ internal static class RendererFactory
         {
             RendererBackend.D3D11 => "D3D11",
             RendererBackend.Gles => "OpenGL ES",
+            RendererBackend.Metal => "Metal",
             _ => "Vulkan",
         };
         Console.Error.WriteLine($"[gpu-cs] {tried} can't start ({reason}); drawing with {instead} instead");
