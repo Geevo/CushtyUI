@@ -16,6 +16,8 @@
     <GpuCsPseudoLanguages>true</GpuCsPseudoLanguages>
     <!-- Every window system in, SDL's too: the tests ask for each with GPUCS_PLATFORM. -->
     <GpuCsPlatform>any</GpuCsPlatform>
+    <!-- Every image format: the decoders' tests read them all. -->
+    <GpuCsImageFormats>all</GpuCsImageFormats>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\GpuCs.Components\GpuCs.Components.csproj" />

@@ -131,6 +131,22 @@
     <RuntimeHostConfigurationOption Include="GpuCs.Platform.X11" Value="false" Trim="true" />
   </ItemGroup>
 
+  <!-- The image formats an app decodes besides PNG and SVG, which it always does: GpuCsImageFormats lists them (png,
+       jpeg, webp, gif, bmp, qoi, tga, or all), and the decoders of those it leaves out are left out of a trimmed
+       executable. Unset, PNG alone. -->
+  <PropertyGroup>
+    <_GpuCsImageFormats>;$(GpuCsImageFormats.ToLowerInvariant().Replace(',', ';').Replace(' ', ''));</_GpuCsImageFormats>
+    <_GpuCsAllImageFormats Condition="$(_GpuCsImageFormats.Contains(';all;'))">true</_GpuCsAllImageFormats>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(_GpuCsAllImageFormats)' != 'true'">
+    <RuntimeHostConfigurationOption Include="GpuCs.Imaging.Codecs.Jpeg" Value="false" Trim="true" Condition="!$(_GpuCsImageFormats.Contains(';jpeg;')) and !$(_GpuCsImageFormats.Contains(';jpg;'))" />
+    <RuntimeHostConfigurationOption Include="GpuCs.Imaging.Codecs.WebP" Value="false" Trim="true" Condition="!$(_GpuCsImageFormats.Contains(';webp;'))" />
+    <RuntimeHostConfigurationOption Include="GpuCs.Imaging.Codecs.Gif" Value="false" Trim="true" Condition="!$(_GpuCsImageFormats.Contains(';gif;'))" />
+    <RuntimeHostConfigurationOption Include="GpuCs.Imaging.Codecs.Bmp" Value="false" Trim="true" Condition="!$(_GpuCsImageFormats.Contains(';bmp;'))" />
+    <RuntimeHostConfigurationOption Include="GpuCs.Imaging.Codecs.Qoi" Value="false" Trim="true" Condition="!$(_GpuCsImageFormats.Contains(';qoi;'))" />
+    <RuntimeHostConfigurationOption Include="GpuCs.Imaging.Codecs.Tga" Value="false" Trim="true" Condition="!$(_GpuCsImageFormats.Contains(';tga;'))" />
+  </ItemGroup>
+
   <!-- The shaders an OS never draws with, left out of its trimmed executable (GpuCs.Platform's
        ILLink.Substitutions.xml): Direct3D's off Windows, OpenGL ES's off Linux, Metal's off Apple's, and Direct3D
        12's where SDL's windows are left out. GpuCsAllShaders=true keeps them all (the tests read every set). -->

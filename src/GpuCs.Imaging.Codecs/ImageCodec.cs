@@ -1,3 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
+
 namespace GpuCs.Imaging.Codecs;
 
 /// <summary>A decoded image: straight (not premultiplied) alpha RGBA, 8 bits a channel, rows top to bottom.</summary>
@@ -63,9 +65,54 @@ public static class ImageCodec
     }
 
     /// <summary>
+    /// Whether <paramref name="format"/> is decoded here. PNG always is; each other format unless the app leaves it
+    /// out with its feature switch (<c>GpuCs.Imaging.Codecs.Jpeg</c>, <c>.WebP</c>, <c>.Gif</c>, <c>.Bmp</c>,
+    /// <c>.Qoi</c>, <c>.Tga</c> set false), which a trimmed executable leaves the decoder out of too.
+    /// </summary>
+    public static bool Decodes(ImageFormat format) => format switch
+    {
+        ImageFormat.Png => true,
+        ImageFormat.Jpeg => JpegDecoded,
+        ImageFormat.WebP => WebPDecoded,
+        ImageFormat.Gif => GifDecoded,
+        ImageFormat.Bmp => BmpDecoded,
+        ImageFormat.Qoi => QoiDecoded,
+        ImageFormat.Tga => TgaDecoded,
+        _ => false,
+    };
+
+    private const string JpegSwitch = "GpuCs.Imaging.Codecs.Jpeg";
+    private const string WebPSwitch = "GpuCs.Imaging.Codecs.WebP";
+    private const string GifSwitch = "GpuCs.Imaging.Codecs.Gif";
+    private const string BmpSwitch = "GpuCs.Imaging.Codecs.Bmp";
+    private const string QoiSwitch = "GpuCs.Imaging.Codecs.Qoi";
+    private const string TgaSwitch = "GpuCs.Imaging.Codecs.Tga";
+
+    [FeatureSwitchDefinition(JpegSwitch)]
+    private static bool JpegDecoded => On(JpegSwitch);
+
+    [FeatureSwitchDefinition(WebPSwitch)]
+    private static bool WebPDecoded => On(WebPSwitch);
+
+    [FeatureSwitchDefinition(GifSwitch)]
+    private static bool GifDecoded => On(GifSwitch);
+
+    [FeatureSwitchDefinition(BmpSwitch)]
+    private static bool BmpDecoded => On(BmpSwitch);
+
+    [FeatureSwitchDefinition(QoiSwitch)]
+    private static bool QoiDecoded => On(QoiSwitch);
+
+    [FeatureSwitchDefinition(TgaSwitch)]
+    private static bool TgaDecoded => On(TgaSwitch);
+
+    // A format is on unless its switch says otherwise.
+    private static bool On(string name) => !AppContext.TryGetSwitch(name, out bool on) || on;
+
+    /// <summary>
     /// Decodes <paramref name="data"/>. False, with <paramref name="error"/>, when it is not a format decoded
-    /// here, is damaged, or states more than <paramref name="maxPixels"/> pixels: that is checked before
-    /// anything is allocated for them.
+    /// here (<see cref="Decodes"/>), is damaged, or states more than <paramref name="maxPixels"/> pixels: that is
+    /// checked before anything is allocated for them.
     /// </summary>
     public static bool TryDecode(ReadOnlySpan<byte> data, long maxPixels, out DecodedImage image, out string? error)
     {
@@ -73,40 +120,17 @@ public static class ImageCodec
         error = null;
         try
         {
-            switch (Identify(data))
+            ImageFormat format = Identify(data);
+            if (Decoded(format, data, maxPixels) is { } decoded)
             {
-                case ImageFormat.Png:
-                    image = PngDecoder.Decode(data, maxPixels);
-                    return true;
-
-                case ImageFormat.Gif:
-                    image = GifDecoder.Decode(data, maxPixels);
-                    return true;
-
-                case ImageFormat.Bmp:
-                    image = BmpDecoder.Decode(data, maxPixels);
-                    return true;
-
-                case ImageFormat.Qoi:
-                    image = QoiDecoder.Decode(data, maxPixels);
-                    return true;
-
-                case ImageFormat.Tga:
-                    image = TgaDecoder.Decode(data, maxPixels);
-                    return true;
-
-                case ImageFormat.Jpeg:
-                    image = JpegDecoder.Decode(data, maxPixels);
-                    return true;
-
-                case ImageFormat.WebP:
-                    image = WebpDecoder.Decode(data, maxPixels);
-                    return true;
-
-                default:
-                    error = "Not an image format that is decoded here.";
-                    return false;
+                image = decoded;
+                return true;
             }
+
+            error = format == ImageFormat.Unknown
+                ? "Not an image format that is decoded here."
+                : $"{format} is left out of this app (its {SwitchOf(format)} switch is off).";
+            return false;
         }
         catch (InvalidDataException refused)
         {
@@ -114,6 +138,57 @@ public static class ImageCodec
             return false;
         }
     }
+
+    // Each decoder is called only under its own switch, so a trimmed app without one has none of its code.
+    private static DecodedImage? Decoded(ImageFormat format, ReadOnlySpan<byte> data, long maxPixels)
+    {
+        if (format == ImageFormat.Png)
+        {
+            return PngDecoder.Decode(data, maxPixels);
+        }
+
+        if (format == ImageFormat.Jpeg && JpegDecoded)
+        {
+            return JpegDecoder.Decode(data, maxPixels);
+        }
+
+        if (format == ImageFormat.WebP && WebPDecoded)
+        {
+            return WebpDecoder.Decode(data, maxPixels);
+        }
+
+        if (format == ImageFormat.Gif && GifDecoded)
+        {
+            return GifDecoder.Decode(data, maxPixels);
+        }
+
+        if (format == ImageFormat.Bmp && BmpDecoded)
+        {
+            return BmpDecoder.Decode(data, maxPixels);
+        }
+
+        if (format == ImageFormat.Qoi && QoiDecoded)
+        {
+            return QoiDecoder.Decode(data, maxPixels);
+        }
+
+        if (format == ImageFormat.Tga && TgaDecoded)
+        {
+            return TgaDecoder.Decode(data, maxPixels);
+        }
+
+        return null;
+    }
+
+    private static string SwitchOf(ImageFormat format) => format switch
+    {
+        ImageFormat.Jpeg => JpegSwitch,
+        ImageFormat.WebP => WebPSwitch,
+        ImageFormat.Gif => GifSwitch,
+        ImageFormat.Bmp => BmpSwitch,
+        ImageFormat.Qoi => QoiSwitch,
+        _ => TgaSwitch,
+    };
 
     /// <summary>The size a PNG header states, before anything is decoded.</summary>
     public static bool TryReadPngSize(ReadOnlySpan<byte> data, out long width, out long height)
