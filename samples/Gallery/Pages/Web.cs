@@ -174,7 +174,9 @@ public sealed partial class WebPage : GalleryView
         {
             TextField(_find, "Find in the page", id: "find", label: "Find in the page")
                 .Width(220)
-                .OnKey(Keys.Enter, FindCommand)
+                .OnChange(FindCommand)
+                .OnKey(Keys.Enter, FindNextCommand)
+                .OnKey(Keys.Enter, KeyModifiers.Shift, FindPreviousCommand)
                 .OnKey(Keys.Escape, StopFindingCommand);
             Text(Format($"{_web.FindActive} of {_web.FindMatches}")).Small().Muted();
             Button(Icons.Back, FindPreviousCommand, label: "Previous match");

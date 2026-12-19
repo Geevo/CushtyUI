@@ -5,8 +5,9 @@ using Microsoft.Win32.SafeHandles;
 
 namespace GpuCs.Tests;
 
-// A web page printed on Linux: its PDF handed to the desktop's print portal, which shows its own dialog; over a bus
-// of the test's own, a portal that reads the file it was passed and answers printed or cancelled.
+// A web page printed on Linux: the desktop's print portal shows its own dialog (PreparePrint), then prints the page's
+// PDF with the token it gave; over a bus of the test's own, a portal that is cancelled in its dialog, or gives a
+// token and reads the file it was passed.
 public class LinuxPrintPortalTests
 {
     [Test]
@@ -37,6 +38,20 @@ public class LinuxPrintPortalTests
 
         reader.Leave();
         await Assert.That(string.Join(' ', options)).IsEqualTo("handle_token=tok5 modal=True");
+    }
+
+    [Test]
+    public async Task TheDialogComesFirstAndItsTokenPrints()
+    {
+        DBusMessage prepare = PrintPortal.Prepare("wayland:abc", "Receipt", "tok7");
+        await Assert.That((prepare.Member, prepare.Signature)).IsEqualTo(("PreparePrint", "ssa{sv}a{sv}a{sv}"));
+        DBusMessage print = PrintPortal.Call("wayland:abc", "Receipt", "tok8", printToken: 41);
+        var reader = new DBusReader();
+        reader.Begin(print);
+        _ = reader.String();
+        _ = reader.String();
+        _ = reader.UnixFd();
+        await Assert.That(PrintPortal.TokenOf(reader)).IsEqualTo(41u);
     }
 
     [Test]
@@ -79,8 +94,10 @@ public class LinuxPrintPortalTests
             PrintPortal.Outcome outcome = await Task.Run(() =>
                 PrintPortal.Print("x11:7", "Invoice", pdf, out _, portal.Address)).WaitAsync(TimeSpan.FromSeconds(10));
             await Assert.That(outcome).IsEqualTo(PrintPortal.OutcomeOf(response));
-            await Assert.That((portal.Parent, portal.Title, portal.Read)).IsEqualTo(("x11:7", "Invoice",
-                "%PDF-1.4 a page"));
+            await Assert.That((portal.Parent, portal.Title)).IsEqualTo(("x11:7", "Invoice"));
+            string? read = response == 0 ? "%PDF-1.4 a page" : null;
+            uint? token = response == 0 ? FakePrintPortal.Token : null;
+            await Assert.That((portal.Read, portal.TokenPrinted)).IsEqualTo((read, token));
         }
         finally
         {
@@ -88,8 +105,8 @@ public class LinuxPrintPortalTests
         }
     }
 
-    // A bus of its own (dbus-daemon) with the portal's name owned: Print is answered with a request path, the file
-    // passed with it read, and then the request's Response.
+    // A bus of its own (dbus-daemon) with the portal's name owned: PreparePrint is answered with a request path and
+    // then its Response (with a token unless cancelled), Print the same, the file passed with it read.
     private sealed class FakePrintPortal : IDisposable
     {
         private readonly Process _daemon;
@@ -105,6 +122,10 @@ public class LinuxPrintPortalTests
         public string? Title { get; private set; }
 
         public string? Read { get; private set; }
+
+        public uint? TokenPrinted { get; private set; }
+
+        public const uint Token = 41;
 
         private FakePrintPortal(Process daemon, string address, DBusConnection bus, uint response)
         {
@@ -169,7 +190,8 @@ public class LinuxPrintPortalTests
                 _bus.ReadAvailable();
                 while (_bus.TryTake(out DBusMessage message))
                 {
-                    if (message.Kind != DBusMessageKind.MethodCall || message.Member != "Print")
+                    bool prepare = message.Member == "PreparePrint";
+                    if (message.Kind != DBusMessageKind.MethodCall || (!prepare && message.Member != "Print"))
                     {
                         continue;
                     }
@@ -177,15 +199,19 @@ public class LinuxPrintPortalTests
                     reader.Begin(message);
                     Parent = reader.String();
                     Title = reader.String();
-                    _ = reader.UnixFd();
-                    if (_bus.TryTakeFd(out int fd))
+                    if (!prepare)
                     {
-                        using var file = new FileStream(new SafeFileHandle(fd, ownsHandle: true), FileAccess.Read);
-                        using var text = new StreamReader(file);
-                        Read = text.ReadToEnd();
+                        _ = reader.UnixFd();
+                        TokenPrinted = TokenOf(reader);
+                        if (_bus.TryTakeFd(out int fd))
+                        {
+                            using var file = new FileStream(new SafeFileHandle(fd, ownsHandle: true), FileAccess.Read);
+                            using var text = new StreamReader(file);
+                            Read = text.ReadToEnd();
+                        }
                     }
 
-                    string path = $"/org/freedesktop/portal/desktop/request/fake/{Title.Length}";
+                    string path = $"/org/freedesktop/portal/desktop/request/fake/{message.Member}";
                     DBusMessage reply = DBusMessage.MethodReturn(message);
                     writer.Begin(reply);
                     writer.ObjectPath(path);
@@ -193,10 +219,50 @@ public class LinuxPrintPortalTests
                     DBusMessage answer = DBusMessage.Signal(path, "org.freedesktop.portal.Request", "Response");
                     writer.Begin(answer);
                     writer.UInt32(_response);
-                    writer.EmptyArray("{sv}");
+                    writer.Open(DBusType.Array, "{sv}");
+                    if (prepare && _response == 0)
+                    {
+                        writer.Open(DBusType.DictEntry);
+                        writer.String("token");
+                        writer.VariantUInt32(Token);
+                        writer.Close();
+                    }
+
+                    writer.Close();
                     _bus.Send(answer);
                 }
             }
+        }
+
+        // The token among Print's options, the reader at them.
+        private static uint? TokenOf(DBusReader reader)
+        {
+            uint? token = null;
+            reader.Enter();
+            while (reader.Type != DBusType.Invalid)
+            {
+                reader.Enter();
+                string key = reader.String();
+                reader.Enter();
+                if (key == "token")
+                {
+                    token = reader.UInt32();
+                }
+                else if (reader.Type == DBusType.Boolean)
+                {
+                    _ = reader.Bool();
+                }
+                else
+                {
+                    _ = reader.String();
+                }
+
+                reader.Leave();
+                reader.Leave();
+            }
+
+            reader.Leave();
+            return token;
         }
 
         public void Dispose()

@@ -4,9 +4,9 @@ using Microsoft.Win32.SafeHandles;
 namespace GpuCs.Platform.Linux;
 
 /// <summary>
-/// A PDF printed through the desktop's print portal (<c>org.freedesktop.portal.Print</c>): its Print call with the
-/// file passed as a descriptor and no token from a PreparePrint before it, so the desktop shows its own print dialog
-/// over the window, then prints with what the person chose there. The call and the wait for its answer are on the
+/// A PDF printed through the desktop's print portal (<c>org.freedesktop.portal.Print</c>): PreparePrint shows the
+/// desktop's own print dialog over the window, and its answer's token lets Print, the file passed as a descriptor,
+/// print with what the person chose there. The call and the wait for its answer are on the
 /// caller's thread, on a connection of their own.
 /// </summary>
 internal static class PrintPortal
@@ -54,36 +54,26 @@ internal static class PrintPortal
                 return Outcome.Failed;
             }
 
-            string token = $"gpucs{Environment.ProcessId}_print{Interlocked.Increment(ref s_requests)}";
-            using SafeFileHandle file = File.OpenHandle(path);
-            int fd = (int)file.DangerousGetHandle();
-            DBusMessage? reply = bus.Call(Call(parent, title, token), [fd], CallTimeoutMs, out problem);
-            if (reply == null)
+            // The dialog first: a desktop's portal (KDE's) prints only what a PreparePrint's token allows.
+            var reader = new DBusReader();
+            DBusMessage? prepared = Ask(bus, Prepare(parent, title, Token()), [], reader, out Outcome outcome,
+                out problem);
+            if (prepared == null)
             {
+                return outcome;
+            }
+
+            uint? printToken = TokenOf(reader);
+            if (printToken == null)
+            {
+                problem = "the print portal's dialog gave no token to print with";
                 return Outcome.Failed;
             }
 
-            var reader = new DBusReader();
-            reader.Begin(reply);
-            string handle = reader.String();
-            while (bus.IsConnected)
-            {
-                bus.Wait(-1);
-                bus.ReadAvailable();
-                while (bus.TryTake(out DBusMessage message))
-                {
-                    bool answer = message.Kind == DBusMessageKind.Signal && message.Interface == RequestInterface
-                        && message.Member == "Response" && message.Path == handle;
-                    if (answer)
-                    {
-                        reader.Begin(message);
-                        return OutcomeOf(reader.UInt32());
-                    }
-                }
-            }
-
-            problem = "the session bus closed before the print portal answered";
-            return Outcome.Failed;
+            using SafeFileHandle file = File.OpenHandle(path);
+            int fd = (int)file.DangerousGetHandle();
+            Ask(bus, Call(parent, title, Token(), printToken), [fd], reader, out outcome, out problem);
+            return outcome;
         }
         catch (Exception error) when (error is ArgumentException or InvalidDataException or IOException
             or UnauthorizedAccessException)
@@ -91,6 +81,76 @@ internal static class PrintPortal
             problem = "print portal: " + error.Message;
             return Outcome.Failed;
         }
+    }
+
+    private static string Token() =>
+        $"gpucs{Environment.ProcessId}_print{Interlocked.Increment(ref s_requests)}";
+
+    // Makes a request and waits for its Response, however long its dialog is open: the answer, with the reader at
+    // its results (a{sv}), or null with the outcome when it wasn't a go-ahead.
+    private static DBusMessage? Ask(DBusConnection bus, DBusMessage call, ReadOnlySpan<int> fds, DBusReader reader,
+        out Outcome outcome, out string? problem)
+    {
+        DBusMessage? reply = bus.Call(call, fds, CallTimeoutMs, out problem);
+        if (reply == null)
+        {
+            outcome = Outcome.Failed;
+            return null;
+        }
+
+        reader.Begin(reply);
+        string handle = reader.String();
+        while (bus.IsConnected)
+        {
+            bus.Wait(-1);
+            bus.ReadAvailable();
+            while (bus.TryTake(out DBusMessage message))
+            {
+                bool answer = message.Kind == DBusMessageKind.Signal && message.Interface == RequestInterface
+                    && message.Member == "Response" && message.Path == handle;
+                if (!answer)
+                {
+                    continue;
+                }
+
+                reader.Begin(message);
+                uint code = reader.UInt32();
+                outcome = OutcomeOf(code);
+                if (outcome == Outcome.Failed)
+                {
+                    problem = $"the print portal ended {call.Member} (response {code})";
+                }
+
+                return outcome == Outcome.Printed ? message : null;
+            }
+        }
+
+        outcome = Outcome.Failed;
+        problem = "the session bus closed before the print portal answered";
+        return null;
+    }
+
+    // The token in a PreparePrint's results (a{sv}), the reader at them; null if there is none.
+    internal static uint? TokenOf(DBusReader reader)
+    {
+        uint? token = null;
+        reader.Enter();
+        while (reader.Type != DBusType.Invalid)
+        {
+            reader.Enter();
+            string key = reader.String();
+            reader.Enter();
+            if (key == "token" && reader.Type == DBusType.UInt32)
+            {
+                token = reader.UInt32();
+            }
+
+            reader.Leave();
+            reader.Leave();
+        }
+
+        reader.Leave();
+        return token;
     }
 
     /// <summary>The portal's response code as an outcome: 0 printed, 1 cancelled, anything else ended.</summary>
@@ -103,7 +163,7 @@ internal static class PrintPortal
 
     /// <summary>The Print call: the parent window, the title, the file as the first descriptor passed, and the
     /// options a{sv}: the request's token and modal.</summary>
-    internal static DBusMessage Call(string parent, string title, string token)
+    internal static DBusMessage Call(string parent, string title, string token, uint? printToken = null)
     {
         DBusMessage call = DBusMessage.MethodCall(PortalName, PortalPath, "org.freedesktop.portal.Print", "Print");
         var writer = new DBusWriter();
@@ -111,6 +171,39 @@ internal static class PrintPortal
         writer.String(parent);
         writer.String(title);
         writer.UnixFd(0);
+        writer.Open(DBusType.Array, "{sv}");
+        writer.Open(DBusType.DictEntry);
+        writer.String("handle_token");
+        writer.VariantString(token);
+        writer.Close();
+        writer.Open(DBusType.DictEntry);
+        writer.String("modal");
+        writer.VariantBool(true);
+        writer.Close();
+        if (printToken is { } printing)
+        {
+            writer.Open(DBusType.DictEntry);
+            writer.String("token");
+            writer.VariantUInt32(printing);
+            writer.Close();
+        }
+
+        writer.Close();
+        return call;
+    }
+
+    /// <summary>The PreparePrint call: the desktop's print dialog, with no settings or page set up beforehand, its
+    /// answer carrying them and the token Print is then called with.</summary>
+    internal static DBusMessage Prepare(string parent, string title, string token)
+    {
+        DBusMessage call = DBusMessage.MethodCall(PortalName, PortalPath, "org.freedesktop.portal.Print",
+            "PreparePrint");
+        var writer = new DBusWriter();
+        writer.Begin(call);
+        writer.String(parent);
+        writer.String(title);
+        writer.EmptyArray("{sv}");
+        writer.EmptyArray("{sv}");
         writer.Open(DBusType.Array, "{sv}");
         writer.Open(DBusType.DictEntry);
         writer.String("handle_token");

@@ -54,7 +54,7 @@ public sealed class LinuxWebViews(IPlatformWindow? window) : IWebViewHost
     //   the view as it steps.
     // Zoom: zoom_level, notify::zoom-level for ZoomChanged. SaveAsPdf: a print operation printed by the toolkit's
     //   printer for files (found by kind, its name translated) to the print settings' output URI as PDF. Print: that
-    //   PDF passed to the desktop's print portal (its Print call, no PreparePrint token), whose own dialog asks how;
+    //   PDF passed to the desktop's print portal: PreparePrint shows its dialog, Print uses the token it gives;
     //   the toolkit's print dialog would be a window the app's compositor doesn't show.
     // Clipboard: the compositor's data device. A page's selection is read and put on the window's clipboard, then
     //   taken back; the page is offered the window's clipboard as it takes the keyboard and reads it as it pastes.

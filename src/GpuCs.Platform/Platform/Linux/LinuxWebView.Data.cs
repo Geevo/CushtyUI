@@ -98,9 +98,16 @@ internal sealed unsafe partial class LinuxWebView
         string path = Path.Combine(folder, $"gpu-cs print {Environment.ProcessId}-{print}.pdf");
         ToPdf(path, saved => new Thread(() =>
         {
-            if (saved)
+            if (!saved)
             {
-                PrintPortal.Print(parent, title, path, out _);
+                Console.Error.WriteLine("gpu-cs print: the page couldn't be made a PDF to print");
+                return;
+            }
+
+            PrintPortal.Outcome outcome = PrintPortal.Print(parent, title, path, out string? problem);
+            if (outcome == PrintPortal.Outcome.Failed)
+            {
+                Console.Error.WriteLine($"gpu-cs print: {problem ?? "the print portal ended the request"}");
             }
 
             File.Delete(path);
@@ -118,6 +125,7 @@ internal sealed unsafe partial class LinuxWebView
             string? printer = FilePrinter();
             if (printer == null)
             {
+                Console.Error.WriteLine("gpu-cs pdf: the toolkit has no printer that writes PDF files");
                 done(false);
                 return;
             }
@@ -165,6 +173,8 @@ internal sealed unsafe partial class LinuxWebView
     private static void PdfFailed(nint operation, nint error, nint handle)
     {
         ((PdfJob)GCHandle.FromIntPtr(handle).Target!).Failed = true;
+        string why = error != 0 ? Marshal.PtrToStringUTF8(*(nint*)(error + 8)) ?? "" : "";
+        Console.Error.WriteLine($"gpu-cs pdf: the engine couldn't print the page to a file: {why}");
     }
 
     [UnmanagedCallersOnly]
