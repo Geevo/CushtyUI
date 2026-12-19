@@ -22,7 +22,7 @@ internal sealed unsafe partial class LinuxWebView
         Connect(_view, "load-failed", (nint)(delegate* unmanaged<nint, int, nint, nint, nint, int>)&LoadFailed);
         _find = ((delegate* unmanaged<nint, nint>)WebKitGtk.Export(webkit, "webkit_web_view_get_find_controller"))(
             _view);
-        Connect(_find, "counted-matches", (nint)(delegate* unmanaged<nint, uint, nint, void>)&Counted);
+        Connect(_find, "found-text", (nint)(delegate* unmanaged<nint, uint, nint, void>)&Counted);
         Connect(_find, "failed-to-find-text", (nint)(delegate* unmanaged<nint, nint, void>)&NotFound);
         Connect(_view, "notify::zoom-level", (nint)(delegate* unmanaged<nint, nint, nint, void>)&ZoomChanged);
         Connect(_view, "notify::is-playing-audio", (nint)(delegate* unmanaged<nint, nint, nint, void>)&AudioChanged);
@@ -79,11 +79,20 @@ internal sealed unsafe partial class LinuxWebView
     {
         const uint CaseInsensitive = 1, WrapAround = 16, MostMatches = 1000;
         nint webkit = WebKitGtk.WebKit;
+        bool searched = _findText.Length > 0;
         _findText = text;
         _findMatches = _findActive = 0;
+
+        // The last search's marks go first. Its count comes with what it found: count_matches would mark the page
+        // too, and its marks stay through the next search's, a letter's worth at a time as the text is typed.
+        ((delegate* unmanaged<nint, void>)WebKitGtk.Export(webkit, "webkit_find_controller_search_finish"))(_find);
         if (text.Length == 0)
         {
-            ((delegate* unmanaged<nint, void>)WebKitGtk.Export(webkit, "webkit_find_controller_search_finish"))(_find);
+            if (searched)
+            {
+                RunScriptNow("getSelection().removeAllRanges();"); // the match shown last stays selected otherwise
+            }
+
             OnApp(view => view._events.FindChanged(0, 0));
             return;
         }
@@ -91,8 +100,6 @@ internal sealed unsafe partial class LinuxWebView
         uint options = WrapAround | (matchCase ? 0 : CaseInsensitive);
         fixed (byte* term = Utf8(text))
         {
-            ((delegate* unmanaged<nint, byte*, uint, uint, void>)WebKitGtk.Export(
-                webkit, "webkit_find_controller_count_matches"))(_find, term, options, MostMatches);
             ((delegate* unmanaged<nint, byte*, uint, uint, void>)WebKitGtk.Export(
                 webkit, "webkit_find_controller_search"))(_find, term, options, MostMatches);
         }

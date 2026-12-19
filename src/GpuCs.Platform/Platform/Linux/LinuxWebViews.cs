@@ -50,8 +50,8 @@ public sealed class LinuxWebViews(IPlatformWindow? window) : IWebViewHost
     //   request answered with finish_with_response over a memory input stream. StartScript: a user script injected
     //   in the top frame at document start. UserAgent: settings_set_user_agent.
     // Find: the find controller's search (case insensitive unless asked, wrapping, highlighting all), search_next and
-    //   search_previous, search_finish to stop; counted-matches gives the count, and the active one is counted by
-    //   the view as it steps.
+    //   search_previous, search_finish before each search and to stop; found-text gives the count (count_matches
+    //   would leave marks of its own), and the active one is counted by the view as it steps.
     // Zoom: zoom_level, notify::zoom-level for ZoomChanged. SaveAsPdf: a print operation printed by the toolkit's
     //   printer for files (found by kind, its name translated) to the print settings' output URI as PDF. Print: that
     //   PDF passed to the desktop's print portal: PreparePrint shows its dialog, Print uses the token it gives;

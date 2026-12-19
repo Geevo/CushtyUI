@@ -80,8 +80,9 @@ internal sealed unsafe partial class LinuxWebView
         ToPdf(full, saved => OnApp(app => app._events.PdfSaved(full, saved)));
     }
 
-    // The page as a PDF handed to the desktop's print portal, whose dialog asks where and how; the file goes once
-    // the portal has answered. The PDF is made in the user's runtime folder, which only they can read.
+    // The page as a PDF handed to the desktop's print portal, whose dialog asks where and how. The dialog is asked
+    // for at once and the PDF made while it's open, in the user's runtime folder, which only they can read; the file
+    // goes once both are done.
     public void Print()
     {
         string parent = _window switch
@@ -96,23 +97,21 @@ internal sealed unsafe partial class LinuxWebView
             : Path.GetTempPath();
         int print = Interlocked.Increment(ref s_prints);
         string path = Path.Combine(folder, $"gpu-cs print {Environment.ProcessId}-{print}.pdf");
-        ToPdf(path, saved => new Thread(() =>
+        var made = new PdfMade();
+        ToPdf(path, made.Done);
+        new Thread(() =>
         {
-            if (!saved)
-            {
-                Console.Error.WriteLine("gpu-cs print: the page couldn't be made a PDF to print");
-                return;
-            }
-
-            PrintPortal.Outcome outcome = PrintPortal.Print(parent, title, path, out string? problem);
+            PrintPortal.Outcome outcome = PrintPortal.Print(parent, title, () => made.Wait() ? path : null,
+                out string? problem);
             if (outcome == PrintPortal.Outcome.Failed)
             {
                 Console.Error.WriteLine($"gpu-cs print: {problem ?? "the print portal ended the request"}");
             }
 
+            made.Wait(); // a dialog cancelled before the file was made: it goes once it is
             File.Delete(path);
         })
-        { IsBackground = true, Name = "gpu-cs print" }.Start());
+        { IsBackground = true, Name = "gpu-cs print" }.Start();
     }
 
     // Printed to a file by the toolkit's printer for files, as PDF, with its default page; done is told whether it
@@ -158,6 +157,25 @@ internal sealed unsafe partial class LinuxWebView
 
             ((delegate* unmanaged<nint, void>)WebKitGtk.Export(webkit, "webkit_print_operation_print"))(operation);
         });
+    }
+
+    // The PDF a print is waiting on: whether it was made, once it's done.
+    private sealed class PdfMade
+    {
+        private readonly ManualResetEventSlim _done = new();
+        private bool _saved;
+
+        public void Done(bool saved)
+        {
+            _saved = saved;
+            _done.Set();
+        }
+
+        public bool Wait()
+        {
+            _done.Wait();
+            return _saved;
+        }
     }
 
     private sealed class PdfJob(string path, Action<bool> done)

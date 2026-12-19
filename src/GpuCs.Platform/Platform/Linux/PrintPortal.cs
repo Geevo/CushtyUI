@@ -27,10 +27,12 @@ internal static class PrintPortal
 
     private static int s_requests;
 
-    /// <summary>Prints the PDF at <paramref name="path"/>, named <paramref name="title"/> in the dialog and the queue,
-    /// over the window <paramref name="parent"/> names ("" for none); waits as long as the dialog is open. The
-    /// session bus's portal by default; a test gives a bus of its own.</summary>
-    public static Outcome Print(string parent, string title, string path, out string? problem,
+    /// <summary>Prints a PDF, named <paramref name="title"/> in the dialog and the queue, over the window
+    /// <paramref name="parent"/> names ("" for none); waits as long as the dialog is open. The dialog is asked for
+    /// first, so it opens at once: <paramref name="pdf"/> is called once the person chose to print, and waits for the
+    /// file if it's still being made (null if it couldn't be). The session bus's portal by default; a test gives a
+    /// bus of its own.</summary>
+    public static Outcome Print(string parent, string title, Func<string?> pdf, out string? problem,
         string? busAddress = null)
     {
         string? address = busAddress ?? DBusConnection.SessionAddress;
@@ -70,6 +72,12 @@ internal static class PrintPortal
                 return Outcome.Failed;
             }
 
+            if (pdf() is not { } path)
+            {
+                problem = "the page couldn't be made a PDF to print";
+                return Outcome.Failed;
+            }
+
             using SafeFileHandle file = File.OpenHandle(path);
             int fd = (int)file.DangerousGetHandle();
             Ask(bus, Call(parent, title, Token(), printToken), [fd], reader, out outcome, out problem);
@@ -100,10 +108,10 @@ internal static class PrintPortal
 
         reader.Begin(reply);
         string handle = reader.String();
+
+        // What came in with the reply is looked at before waiting: the answer may already be among it.
         while (bus.IsConnected)
         {
-            bus.Wait(-1);
-            bus.ReadAvailable();
             while (bus.TryTake(out DBusMessage message))
             {
                 bool answer = message.Kind == DBusMessageKind.Signal && message.Interface == RequestInterface
@@ -123,6 +131,9 @@ internal static class PrintPortal
 
                 return outcome == Outcome.Printed ? message : null;
             }
+
+            bus.Wait(-1);
+            bus.ReadAvailable();
         }
 
         outcome = Outcome.Failed;

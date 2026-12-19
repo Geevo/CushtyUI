@@ -92,7 +92,8 @@ public class LinuxPrintPortalTests
         try
         {
             PrintPortal.Outcome outcome = await Task.Run(() =>
-                PrintPortal.Print("x11:7", "Invoice", pdf, out _, portal.Address)).WaitAsync(TimeSpan.FromSeconds(10));
+                    PrintPortal.Print("x11:7", "Invoice", () => pdf, out _, portal.Address))
+                .WaitAsync(TimeSpan.FromSeconds(10));
             await Assert.That(outcome).IsEqualTo(PrintPortal.OutcomeOf(response));
             await Assert.That((portal.Parent, portal.Title)).IsEqualTo(("x11:7", "Invoice"));
             string? read = response == 0 ? "%PDF-1.4 a page" : null;
