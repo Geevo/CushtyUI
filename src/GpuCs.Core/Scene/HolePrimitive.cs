@@ -25,3 +25,31 @@ public struct HolePrimitive
     /// <summary>Its opacity, its groups' included.</summary>
     public float Opacity;
 }
+
+/// <summary>
+/// The places the system draws in a scene (<see cref="Scene.Holes"/>), made by the first: an app that never shows a
+/// web page keeps none of it.
+/// </summary>
+public sealed class SceneHoles
+{
+    private HolePrimitive[] _holes = new HolePrimitive[2];
+    private int _count;
+
+    /// <summary>The holes, in the order they're drawn.</summary>
+    public ReadOnlySpan<HolePrimitive> All => _holes.AsSpan(0, _count);
+
+    /// <summary>The scene is drawn again: no holes yet.</summary>
+    public void Clear() => _count = 0;
+
+    /// <summary>Adds a place the system draws in, under the quads of <paramref name="scene"/> added after it.</summary>
+    public void Add(Scene scene, in HolePrimitive hole)
+    {
+        if (_count == _holes.Length)
+        {
+            Array.Resize(ref _holes, _holes.Length * 2);
+        }
+
+        _holes[_count] = hole;
+        _holes[_count++].Quad = scene.QuadCount;
+    }
+}

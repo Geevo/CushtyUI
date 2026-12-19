@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using GpuCs.Imaging;
 using GpuCs.Rendering;
 using GpuCs.Scene;
@@ -13,6 +14,7 @@ public sealed unsafe partial class D3D11Renderer
     private static LayerDrawing? s_layerDrawing;
     private WindowLayers? _windowLayers; // the window's layers, while it's drawn into them
     private nint _overChain, _overBuffer;
+    private uint _overWidth, _overHeight;
     private bool _overShown; // something was drawn over the views last frame
 
     /// <summary>
@@ -27,9 +29,6 @@ public sealed unsafe partial class D3D11Renderer
         public abstract bool EndFrame(
             D3D11Renderer renderer, Scene.Scene scene, ColorF clear, float scale, GlyphCache? glyphs,
             ImageCache? images, Action? beforePresent);
-
-        /// <summary>The window's buffers were resized: the layer over the views too.</summary>
-        public abstract void Resized(D3D11Renderer renderer);
 
         /// <summary>The device is going: the layers with it.</summary>
         public abstract void Released(D3D11Renderer renderer);
@@ -53,11 +52,17 @@ public sealed unsafe partial class D3D11Renderer
 
             if (renderer._windowLayers == null)
             {
-                WindowLayers? layers = scene.Holes.IsEmpty ? null : WindowLayers.Of(renderer._native.Window);
+                bool holes = scene.Holes is { } sceneHoles && !sceneHoles.All.IsEmpty;
+                WindowLayers? layers = holes ? WindowLayers.Of(renderer._native.Window) : null;
                 if (layers == null || !Enter(renderer, layers))
                 {
                     return false;
                 }
+            }
+
+            if (renderer._overWidth != renderer._width || renderer._overHeight != renderer._height)
+            {
+                ResizeOver(renderer); // the window's buffers were resized: the layer over the views too
             }
 
             renderer.DrawLayered(scene, clear, scale, glyphs, images, beforePresent);
@@ -80,20 +85,69 @@ public sealed unsafe partial class D3D11Renderer
                 gpu.Factory, gpu.Device, renderer._width, renderer._height, renderer._format, WaitableSwapChain,
                 out nint under, out nint over))
             {
-                renderer.CreateSwapChain();
-                renderer._backBuffer = renderer.TargetOf(renderer._swapChain);
+                renderer.ConfigureTarget(); // the window's own swapchain again
                 return false;
             }
 
             renderer._windowLayers = layers;
             renderer._tears = false;
             renderer._swapChainFlags = WaitableSwapChain;
-            renderer.TakeSwapChain(under);
-            renderer._backBuffer = renderer.TargetOf(renderer._swapChain);
+            TakeUnder(renderer, under);
+            renderer._backBuffer = TargetOf(renderer, renderer._swapChain);
             renderer._overChain = over;
-            renderer._overBuffer = renderer.TargetOf(over);
+            renderer._overBuffer = TargetOf(renderer, over);
+            renderer._overWidth = renderer._width;
+            renderer._overHeight = renderer._height;
             renderer._overShown = true; // cleared at the first frame
             return true;
+        }
+
+        // The layer under the views is the swapchain presented to, its frames paced by its waitable object, as the
+        // window's own is.
+        private static void TakeUnder(D3D11Renderer renderer, nint made)
+        {
+            Guid id = Native.SwapChain2Id;
+            Native.Check(Marshal.QueryInterface(made, in id, out renderer._swapChain), "IDXGISwapChain2");
+            Native.Release(ref made);
+            nint chain = renderer._swapChain;
+            Native.Check(
+                ((delegate* unmanaged[Stdcall]<nint, uint, int>)Native.Table(chain)[31])(chain, FramesInFlight),
+                "SetMaximumFrameLatency");
+            renderer._frameReady = ((delegate* unmanaged[Stdcall]<nint, nint>)Native.Table(chain)[33])(chain);
+            renderer._frameTaken = false;
+        }
+
+        // A view to draw into a swapchain's buffer.
+        private static nint TargetOf(D3D11Renderer renderer, nint swapChain)
+        {
+            nint texture;
+            Guid id = Native.Texture2DId;
+            Native.Check(
+                ((delegate* unmanaged[Stdcall]<nint, uint, Guid*, nint*, int>)Native.Table(swapChain)[9])(
+                    swapChain, 0, &id, &texture),
+                "GetBuffer");
+            nint target = renderer.CreateTargetView(texture, null);
+            Native.Release(ref texture);
+            return target;
+        }
+
+        private static void ResizeOver(D3D11Renderer renderer)
+        {
+            renderer.ClearState();
+            Native.Release(ref renderer._overBuffer);
+            renderer.Flush();
+            nint chain = renderer._overChain;
+            int result = ((delegate* unmanaged[Stdcall]<nint, uint, uint, uint, int, uint, int>)
+                Native.Table(chain)[13])(chain, 0, renderer._width, renderer._height, 0, 0);
+            if (result < 0)
+            {
+                renderer._lossReason = $"ResizeBuffers failed: 0x{result:X8}";
+                return;
+            }
+
+            renderer._overBuffer = TargetOf(renderer, chain);
+            renderer._overWidth = renderer._width;
+            renderer._overHeight = renderer._height;
         }
 
         // The views went: the window has its own swapchain again.
@@ -102,8 +156,7 @@ public sealed unsafe partial class D3D11Renderer
             renderer.ClearState();
             DropLayers(renderer);
             renderer.Flush();
-            renderer.CreateSwapChain();
-            renderer._backBuffer = renderer.TargetOf(renderer._swapChain);
+            renderer.ConfigureTarget(); // the window's own swapchain again
         }
 
         private static void DropLayers(D3D11Renderer renderer)
@@ -113,20 +166,6 @@ public sealed unsafe partial class D3D11Renderer
             renderer.ReleaseSwapChain();
             renderer._windowLayers?.Detach();
             renderer._windowLayers = null;
-        }
-
-        public override void Resized(D3D11Renderer renderer)
-        {
-            if (renderer._overChain == 0)
-            {
-                return;
-            }
-
-            Native.Release(ref renderer._overBuffer);
-            if (renderer.ResizeSwapChain(renderer._overChain, 0))
-            {
-                renderer._overBuffer = renderer.TargetOf(renderer._overChain);
-            }
         }
 
         public override void Released(D3D11Renderer renderer)
@@ -203,7 +242,7 @@ public sealed unsafe partial class D3D11Renderer
         }
 
         _overShown = over;
-        _windowLayers!.Show(scene.Holes, transforms, scale, Origin);
+        _windowLayers!.Show(scene.Holes!.All, transforms, scale, Origin);
         beforePresent?.Invoke();
         Present();
         if (presentOver)
@@ -217,12 +256,12 @@ public sealed unsafe partial class D3D11Renderer
     // The first quad drawn over the first view: after the whole of a group it's in, which is drawn as one.
     private static int SplitAt(Scene.Scene scene)
     {
-        if (scene.Holes.IsEmpty)
+        if (scene.Holes is not { } holes || holes.All.IsEmpty)
         {
             return int.MaxValue;
         }
 
-        int split = scene.Holes[0].Quad;
+        int split = holes.All[0].Quad;
         bool moved = true;
         while (moved)
         {

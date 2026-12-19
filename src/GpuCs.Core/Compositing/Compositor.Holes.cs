@@ -14,6 +14,8 @@ public sealed partial class Compositor
 
     private abstract class HoleDrawing
     {
+        public abstract void Set(Compositor compositor, in CompositorCommand command);
+
         public abstract void Emit(
             Compositor compositor, Scene.Scene scene, ref Visual visual, ref Frame frame, float width, float height,
             double time);
@@ -21,6 +23,17 @@ public sealed partial class Compositor
 
     private sealed class Holes : HoleDrawing
     {
+        public override void Set(Compositor compositor, in CompositorCommand command)
+        {
+            bool hole = command.Value.X != 0;
+            if (compositor._indexById.TryGetValue(command.VisualId, out int index)
+                && compositor._visuals[index].Hole != hole)
+            {
+                compositor._visuals[index].Hole = hole;
+                compositor.NeedsRedraw = true;
+            }
+        }
+
         // Over the element's own box, under what it holds and what comes after.
         public override void Emit(
             Compositor compositor, Scene.Scene scene, ref Visual visual, ref Frame frame, float width, float height,
@@ -28,7 +41,8 @@ public sealed partial class Compositor
         {
             double radius = compositor._tracks[visual.TrackSlot][Radius].Value(time);
             float corner = Math.Clamp((float)radius, 0, MathF.Min(width, height) / 2);
-            scene.AddHole(new HolePrimitive
+            SceneHoles holes = scene.Holes ??= new SceneHoles();
+            holes.Add(scene, new HolePrimitive
             {
                 Id = visual.Id,
                 Transform = frame.World,

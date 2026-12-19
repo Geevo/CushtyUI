@@ -1,3 +1,5 @@
+using System.Runtime.InteropServices;
+
 namespace GpuCs.Platform.Win32;
 
 /// <summary>The system's views in the window (a web page): made by the first, with all it does for them.</summary>
@@ -11,7 +13,11 @@ public sealed unsafe partial class Win32Window
     internal void TakeKey(nint virtualKey, nint lParam) => OnKey(MessageKeyDown, virtualKey, lParam);
 
     /// <summary>A view drawn into the window's layers from now on, given the input that falls on it.</summary>
-    internal void AddComposed(IComposedView view) => ((ChildViews)Children).Composed.Add(view);
+    internal void AddComposed(IComposedView view)
+    {
+        ((ChildViews)Children).Composed.Add(view);
+        ChildViews.TakeDrops(this);
+    }
 
     /// <summary>The view is gone: input that would have gone to it goes to the window.</summary>
     internal void RemoveComposed(IComposedView view) => ((ChildViews)Children).Forget(view);
@@ -21,6 +27,8 @@ public sealed unsafe partial class Win32Window
         private const int MouseLeaveKind = 0x02A3; // COREWEBVIEW2_MOUSE_EVENT_KIND_LEAVE, WM_MOUSELEAVE's number
         private const int AnyButton = 0x1 | 0x2 | 0x10 | 0x20 | 0x40; // MK_LBUTTON, RBUTTON, MBUTTON, XBUTTON1, 2
         private const uint TouchDown = 2, TouchUp = 4; // TOUCHEVENTF_
+
+        private const uint MessageActivate = 0x0006;
 
         private nint _keyboard; // the view's window with the keyboard, or 0
         private IComposedView? _hover;   // the view the pointer is over
@@ -35,7 +43,6 @@ public sealed unsafe partial class Win32Window
 
         public readonly List<IComposedView> Composed = [];
 
-        public override bool HasKeyboard => _keyboard != 0;
 
         public void Forget(IComposedView view)
         {
@@ -62,10 +69,29 @@ public sealed unsafe partial class Win32Window
             }
         }
 
-        public override void WindowFocused() => _keyboard = 0;
+        public override bool Handle(uint message, nint wParam, nint lParam, out nint result)
+        {
+            result = 0;
+            switch (message)
+            {
+                case MessageSetFocus:
+                    _keyboard = 0; // the window has it itself
+                    return false;
+                case MessageKillFocus:
+                    return KeyboardWentTo(wParam);
+                case MessageActivate when _keyboard != 0:
+                    result = Activate(wParam);
+                    return true;
+                case MessageSetCursor when (lParam & 0xFFFF) == HitClient:
+                    result = 1;
+                    return ShowCursor();
+                default:
+                    return TakeInput(message, wParam, lParam);
+            }
+        }
 
         // The keyboard went to a view's window in this one (a web page): the window is still active.
-        public override bool KeyboardWentTo(nint to)
+        private bool KeyboardWentTo(nint to)
         {
             if (to == 0 || Win32.IsChild(window._hwnd, to) == 0)
             {
@@ -78,7 +104,7 @@ public sealed unsafe partial class Win32Window
 
         // The view's window has the focus messages: the app hears of the window's activation here, and the keyboard
         // goes back to the view as the window's activated, where Windows would give it to the window.
-        public override nint Activate(nint wParam)
+        private nint Activate(nint wParam)
         {
             const int Inactive = 0; // WA_INACTIVE
             if ((wParam & 0xFFFF) == Inactive)
@@ -99,7 +125,7 @@ public sealed unsafe partial class Win32Window
         }
 
         // A press on the window's own content takes the keyboard back from a view.
-        public override void PressedOutside()
+        private void PressedOutside()
         {
             if (_keyboard != 0 && Win32.GetFocus() != window._hwnd)
             {
@@ -121,10 +147,17 @@ public sealed unsafe partial class Win32Window
             return null;
         }
 
-        public override bool TakeInput(uint message, nint wParam, nint lParam)
+        // A pointer or touch message: true if it went to a view drawn in the window.
+        private bool TakeInput(uint message, nint wParam, nint lParam)
         {
+            bool down = message is MessageLeftDown or MessageRightDown or MessageMiddleDown or MessageExtraDown;
             if (Composed.Count == 0)
             {
+                if (down)
+                {
+                    PressedOutside(); // a child window's view gives the keyboard back
+                }
+
                 return false;
             }
 
@@ -157,6 +190,11 @@ public sealed unsafe partial class Win32Window
             if (view == null)
             {
                 LeaveView();
+                if (down)
+                {
+                    PressedOutside();
+                }
+
                 return false;
             }
 
@@ -172,7 +210,6 @@ public sealed unsafe partial class Win32Window
             int kind = (int)message;
             int keys = (int)(wParam & 0xFFFF);
             int data = wheel || message is 0x020B or 0x020C or 0x020D ? (short)((wParam >> 16) & 0xFFFF) : 0;
-            bool down = message is MessageLeftDown or MessageRightDown or MessageMiddleDown or MessageExtraDown;
             if (down)
             {
                 kind = CountClick(kind, at.X, at.Y);
@@ -314,8 +351,65 @@ public sealed unsafe partial class Win32Window
             return true;
         }
 
-        // Drags: one over a view goes to it, and moves between it and the window's content as the pointer does.
-        public override bool DragEnter(nint data, uint keys, long point, uint* effect)
+        // Drags: the window's drop target hears them here first once a view is drawn in it, its own methods swapped
+        // for these, which hand what isn't over a view to the window's.
+        private static nint* s_viewDrops;
+
+        public static void TakeDrops(Win32Window window)
+        {
+            if (window._dropTarget == null || window._dropTarget->Methods != s_dropMethods)
+            {
+                return;
+            }
+
+            if (s_viewDrops == null)
+            {
+                s_viewDrops = (nint*)NativeMemory.Alloc((nuint)(7 * sizeof(nint)));
+                for (int i = 0; i < 3; i++)
+                {
+                    s_viewDrops[i] = s_dropMethods[i]; // QueryInterface, AddRef, Release
+                }
+
+                s_viewDrops[3] = (nint)(delegate* unmanaged<DropTarget*, nint, uint, long, uint*, int>)&ViewDragEnter;
+                s_viewDrops[4] = (nint)(delegate* unmanaged<DropTarget*, uint, long, uint*, int>)&ViewDragOver;
+                s_viewDrops[5] = (nint)(delegate* unmanaged<DropTarget*, int>)&ViewDragLeave;
+                s_viewDrops[6] = (nint)(delegate* unmanaged<DropTarget*, nint, uint, long, uint*, int>)&ViewDrop;
+            }
+
+            window._dropTarget->Methods = s_viewDrops;
+        }
+
+        private static ChildViews? ViewsOf(DropTarget* target) => DropWindow(target)?._children as ChildViews;
+
+        [UnmanagedCallersOnly]
+        private static int ViewDragEnter(DropTarget* target, nint data, uint keys, long point, uint* effect) =>
+            ViewsOf(target) is { } views && views.DragEnter(data, keys, point, effect)
+                ? 0
+                : ((delegate* unmanaged<DropTarget*, nint, uint, long, uint*, int>)s_dropMethods[3])(
+                    target, data, keys, point, effect);
+
+        [UnmanagedCallersOnly]
+        private static int ViewDragOver(DropTarget* target, uint keys, long point, uint* effect) =>
+            ViewsOf(target) is { } views && views.DragOver(target, keys, point, effect)
+                ? 0
+                : ((delegate* unmanaged<DropTarget*, uint, long, uint*, int>)s_dropMethods[4])(
+                    target, keys, point, effect);
+
+        [UnmanagedCallersOnly]
+        private static int ViewDragLeave(DropTarget* target) =>
+            ViewsOf(target) is { } views && views.DragLeave()
+                ? 0
+                : ((delegate* unmanaged<DropTarget*, int>)s_dropMethods[5])(target);
+
+        [UnmanagedCallersOnly]
+        private static int ViewDrop(DropTarget* target, nint data, uint keys, long point, uint* effect) =>
+            ViewsOf(target) is { } views && views.Drop(data, keys, point, effect)
+                ? 0
+                : ((delegate* unmanaged<DropTarget*, nint, uint, long, uint*, int>)s_dropMethods[6])(
+                    target, data, keys, point, effect);
+
+        // A drag came in: true if it's over a view, which said what it would do.
+        private bool DragEnter(nint data, uint keys, long point, uint* effect)
         {
             if (Composed.Count == 0)
             {
@@ -335,7 +429,7 @@ public sealed unsafe partial class Win32Window
             return true;
         }
 
-        public override bool DragOver(uint keys, long point, uint* effect)
+        private bool DragOver(DropTarget* target, uint keys, long point, uint* effect)
         {
             if (_dragData == 0)
             {
@@ -352,13 +446,15 @@ public sealed unsafe partial class Win32Window
                 }
                 else
                 {
-                    window.LeaveDrop();
+                    _ = ((delegate* unmanaged<DropTarget*, int>)s_dropMethods[5])(target); // off the window's content
                 }
 
                 _dragOver = view;
                 if (view == null)
                 {
-                    window.EnterDrop(_dragData, point, effect);
+                    // Onto the window's content: it hears the drag come in, as if from the system.
+                    _ = ((delegate* unmanaged<DropTarget*, nint, uint, long, uint*, int>)s_dropMethods[3])(
+                        target, _dragData, keys, point, effect);
                     return true;
                 }
 
@@ -375,7 +471,7 @@ public sealed unsafe partial class Win32Window
             return true;
         }
 
-        public override bool DragLeave()
+        private bool DragLeave()
         {
             IComposedView? view = _dragOver;
             EndDrag();
@@ -388,7 +484,7 @@ public sealed unsafe partial class Win32Window
             return true;
         }
 
-        public override bool Drop(nint data, uint keys, long point, uint* effect)
+        private bool Drop(nint data, uint keys, long point, uint* effect)
         {
             IComposedView? view = _dragOver;
             EndDrag();

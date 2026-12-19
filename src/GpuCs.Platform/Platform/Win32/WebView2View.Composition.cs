@@ -40,6 +40,7 @@ internal sealed unsafe partial class WebView2View
             return false;
         }
 
+        Release(_environment3); // a second try's
         _environment3 = environment3;
         nint handler = NewHandler(CompositionCompleted, CompositionMade);
         int result = CallPointers(environment3, CreateCompositionSlot, _window.NativeHandle, handler);
@@ -56,7 +57,7 @@ internal sealed unsafe partial class WebView2View
     {
         if ((int)result != Ok || composition == 0)
         {
-            Fail($"The web view couldn't be made (0x{(int)result:X8}).");
+            FailToMake((int)result);
             return Ok;
         }
 

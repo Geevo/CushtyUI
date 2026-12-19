@@ -252,8 +252,7 @@ public abstract partial class UiApp<TMsg>
             tree.RefreshHighlight(); // the outlined element scrolled or moved
         }
 
-        // A web view in a scroller moves with it.
-        PlaceNativeViews(ui);
+        tree.NativeViews?.Place(ui); // a web view in a scroller moves with it
         // A virtualised list scrolled past a page boundary: describe its new window of rows.
         tree.SyncScrollOffsets(ui.Snapshot);
         if (tree.VirtualWindowsStale)

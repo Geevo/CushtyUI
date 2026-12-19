@@ -92,6 +92,8 @@ internal sealed unsafe partial class WebView2View : IWebView, IComposedView
     private INativeViewSite? _site;
     private NativeViewNews _news;
     private bool _closed;
+    private nint _environment; // the process's, kept by the runtime: a busy start is tried again from it
+    private int _tries;
     private bool? _dark;
     private string? _failedAddress, _failedError; // the last page that failed, and why
 
@@ -135,6 +137,13 @@ internal sealed unsafe partial class WebView2View : IWebView, IComposedView
             return;
         }
 
+        _environment = environment;
+        MakeController();
+    }
+
+    private void MakeController()
+    {
+        nint environment = _environment;
         if (_layers != null && MakeComposed(environment))
         {
             return;
@@ -153,7 +162,7 @@ internal sealed unsafe partial class WebView2View : IWebView, IComposedView
     {
         if ((int)result != Ok || controller == 0)
         {
-            Fail($"The web view couldn't be made (0x{(int)result:X8}).");
+            FailToMake((int)result);
             return Ok;
         }
 
@@ -467,6 +476,52 @@ internal sealed unsafe partial class WebView2View : IWebView, IComposedView
         return Ok;
     }
 
+    // The engine wouldn't make the view. Busy is the data folder still held by the processes of an app just closed
+    // (or killed), which go within seconds: tried again each half second for twenty.
+    private void FailToMake(int result)
+    {
+        const int Busy = unchecked((int)0x800700AA); // HRESULT_FROM_WIN32(ERROR_BUSY)
+        const int Tries = 40;
+        if (result == Busy && _tries < Tries && !_closed)
+        {
+            _tries++;
+            BusyViews.TryAgain(this);
+            return;
+        }
+
+        Fail($"The web view couldn't be made (0x{result:X8}).");
+    }
+
+    // A half-second timer of the app thread's for each view to make again, which a message loop runs.
+    private static class BusyViews
+    {
+        private static readonly Dictionary<nuint, WebView2View> Waiting = [];
+
+        public static void TryAgain(WebView2View view)
+        {
+            const uint HalfSecond = 500;
+            nuint timer = SetTimer(0, 0, HalfSecond, &Due);
+            if (timer != 0)
+            {
+                Waiting[timer] = view;
+            }
+            else
+            {
+                view.Fail("The web view couldn't be made: its data folder is in use.");
+            }
+        }
+
+        [UnmanagedCallersOnly]
+        private static void Due(nint window, uint message, nuint timer, uint time)
+        {
+            _ = KillTimer(0, timer);
+            if (Waiting.Remove(timer, out WebView2View? view) && !view._closed)
+            {
+                view.MakeController();
+            }
+        }
+    }
+
     private void Fail(string reason)
     {
         _events.Failed(reason);
@@ -476,7 +531,7 @@ internal sealed unsafe partial class WebView2View : IWebView, IComposedView
             _ = Win32.ShowWindow(_container, 0);
         }
 
-        _layers?.Place(this, 0);
+        LeaveLayers(); // the window drawn by its renderer alone again
     }
 
     private void Tell(NativeViewNews news)
@@ -838,4 +893,11 @@ internal sealed unsafe partial class WebView2View : IWebView, IComposedView
 
     [LibraryImport("user32.dll")]
     private static partial int SetWindowRgn(nint window, nint region, int redraw);
+
+    [LibraryImport("user32.dll")]
+    private static partial nuint SetTimer(
+        nint window, nuint id, uint milliseconds, delegate* unmanaged<nint, uint, nuint, uint, void> due);
+
+    [LibraryImport("user32.dll")]
+    private static partial int KillTimer(nint window, nuint id);
 }

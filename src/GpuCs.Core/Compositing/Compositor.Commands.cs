@@ -79,12 +79,7 @@ public sealed partial class Compositor
 
                 break;
             case CommandKind.SetHole:
-                if (_indexById.TryGetValue(command.VisualId, out int holeIndex)
-                    && _visuals[holeIndex].Hole != (command.Value.X != 0))
-                {
-                    _visuals[holeIndex].Hole = command.Value.X != 0;
-                    NeedsRedraw = true;
-                }
+                s_holes?.Set(this, command);
 
                 break;
             case CommandKind.SetScrollFollow:

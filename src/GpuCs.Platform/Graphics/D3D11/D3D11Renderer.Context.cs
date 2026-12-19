@@ -196,46 +196,27 @@ public sealed unsafe partial class D3D11Renderer
             ClearState();
             Native.Release(ref _backBuffer);
             Flush();
-            if (!ResizeSwapChain(_swapChain, _swapChainFlags))
+            int result = ((delegate* unmanaged[Stdcall]<nint, uint, uint, uint, int, uint, int>)
+                Native.Table(_swapChain)[13])(_swapChain, 0, _width, _height, 0, _swapChainFlags);
+            if (result < 0)
             {
+                _lossReason = $"ResizeBuffers failed: 0x{result:X8}";
                 return;
             }
-
-            s_layerDrawing?.Resized(this);
         }
 
-        _backBuffer = TargetOf(_swapChain);
-    }
-
-    private bool ResizeSwapChain(nint swapChain, uint flags)
-    {
-        int result = ((delegate* unmanaged[Stdcall]<nint, uint, uint, uint, int, uint, int>)
-            Native.Table(swapChain)[13])(swapChain, 0, _width, _height, 0, flags);
-        if (result < 0)
-        {
-            _lossReason = $"ResizeBuffers failed: 0x{result:X8}";
-            return false;
-        }
-
-        return true;
-    }
-
-    // A view to draw into a swapchain's buffer.
-    private nint TargetOf(nint swapChain)
-    {
-        nint texture = WindowTexture(swapChain);
-        nint target = CreateTargetView(texture, null);
+        nint texture = WindowTexture();
+        _backBuffer = CreateTargetView(texture, null);
         Native.Release(ref texture);
-        return target;
     }
 
-    private static nint WindowTexture(nint swapChain)
+    private nint WindowTexture()
     {
         nint texture;
         Guid id = Native.Texture2DId;
         Native.Check(
-            ((delegate* unmanaged[Stdcall]<nint, uint, Guid*, nint*, int>)Native.Table(swapChain)[9])(
-                swapChain, 0, &id, &texture),
+            ((delegate* unmanaged[Stdcall]<nint, uint, Guid*, nint*, int>)Native.Table(_swapChain)[9])(
+                _swapChain, 0, &id, &texture),
             "GetBuffer");
         return texture;
     }
@@ -267,17 +248,11 @@ public sealed unsafe partial class D3D11Renderer
             ((delegate* unmanaged[Stdcall]<nint, nint, nint, Native.SwapChainDesc*, nint, nint, nint*, int>)
                 Native.Table(factory)[15])(factory, _gpu.Device, _native.Window, &desc, 0, 0, &made),
             "CreateSwapChainForHwnd");
-        _ = ((delegate* unmanaged[Stdcall]<nint, nint, uint, int>)Native.Table(factory)[8])(
-            factory, _native.Window, NoWindowChanges | NoAltEnter);
-        TakeSwapChain(made);
-    }
-
-    // The swapchain presented to, its frames paced by its waitable object.
-    private void TakeSwapChain(nint made)
-    {
         Guid id = Native.SwapChain2Id;
         Native.Check(Marshal.QueryInterface(made, in id, out _swapChain), "IDXGISwapChain2");
         Native.Release(ref made);
+        _ = ((delegate* unmanaged[Stdcall]<nint, nint, uint, int>)Native.Table(factory)[8])(
+            factory, _native.Window, NoWindowChanges | NoAltEnter);
         Native.Check(
             ((delegate* unmanaged[Stdcall]<nint, uint, int>)Native.Table(_swapChain)[31])(
                 _swapChain, FramesInFlight),
@@ -370,7 +345,7 @@ public sealed unsafe partial class D3D11Renderer
     private void CopySceneToWindow()
     {
         SetTarget(0);
-        nint texture = WindowTexture(_swapChain);
+        nint texture = WindowTexture();
         CopyTo(texture, _sceneTexture!.Resource);
         Native.Release(ref texture);
     }

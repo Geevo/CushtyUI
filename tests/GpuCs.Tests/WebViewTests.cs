@@ -1,6 +1,7 @@
 using GpuCs.Hosting;
 using GpuCs.Platform;
 using GpuCs.Platform.Linux;
+using GpuCs.Scene;
 using GpuCs.Text.FreeType;
 using GpuCs.UI;
 
@@ -81,13 +82,16 @@ public class WebViewTests
         public RectF Bounds, Shown;
         public RectF[] Covers = [];
         public bool Visible;
-        public int Places;
+        public int Places, Visual;
         public readonly List<string> Calls = [];
         public NativeViewNews News;
         public INativeViewSite? Site;
 
+        public NativeViewPresentation Presentation { get; set; }
+
         public void Place(int visual, RectF bounds, RectF shown, ReadOnlySpan<RectF> covers, bool visible)
         {
+            Visual = visual;
             Bounds = bounds;
             Shown = shown;
             Covers = covers.ToArray();
@@ -207,6 +211,48 @@ public class WebViewTests
         host.Click("Show", Role.Button);
         host.Settle();
         await Assert.That(view.Visible).IsFalse();
+    }
+
+    // Where the frame drawn now leaves the system to draw (the page between the window's layers).
+    private static HolePrimitive[] Holes(HeadlessHost host)
+    {
+        var scene = new GpuCs.Scene.Scene();
+        host.Compositor.BuildScene(scene, host.Now);
+        return scene.Holes?.All.ToArray() ?? [];
+    }
+
+    [Test]
+    public async Task APageDrawnBetweenTheWindowsLayersIsAHoleInTheFrameWhileItsElementShowsIt()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new BrowserApp();
+        var engine = new FakeHost();
+        engine.View.Presentation = NativeViewPresentation.Layered;
+        using HeadlessHost host = WithEngine(app, engine, fonts);
+        FakeView view = engine.View;
+        HolePrimitive[] holes = Holes(host);
+        RectF element = host.Find("Web page", Role.Group).Bounds;
+        await Assert.That(holes.Length).IsEqualTo(1);
+        await Assert.That(holes[0].Id).IsEqualTo(view.Visual).Because("the view is told the visual it's drawn in");
+        var hole = new RectF(holes[0].Bounds.X, holes[0].Bounds.Y, holes[0].Bounds.Z, holes[0].Bounds.W);
+        await Assert.That(Near(hole, element)).IsTrue().Because($"{hole} on {element}");
+
+        // Its engine draws it some other way now (or failed): the element is drawn as any other again.
+        view.Presentation = NativeViewPresentation.Window;
+        host.Click("Places", Role.Button);
+        host.Settle();
+        await Assert.That(Holes(host).Length).IsEqualTo(0);
+    }
+
+    [Test]
+    public async Task APageInAWindowOfItsOwnLeavesNoHole()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new BrowserApp();
+        var engine = new FakeHost();
+        using HeadlessHost host = WithEngine(app, engine, fonts);
+        await Assert.That(engine.View.Visible).IsTrue();
+        await Assert.That(Holes(host).Length).IsEqualTo(0);
     }
 
     [Test]

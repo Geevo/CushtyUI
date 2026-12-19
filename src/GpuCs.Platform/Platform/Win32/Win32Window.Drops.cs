@@ -136,10 +136,18 @@ public sealed unsafe partial class Win32Window
     private static int DragEnter(DropTarget* target, nint data, uint keys, long point, uint* effect)
     {
         Win32Window? window = DropWindow(target);
-        *effect = EffectNone;
-        if (window != null && (window._children == null || !window._children.DragEnter(data, keys, point, effect)))
+        if (window == null)
         {
-            window.EnterDrop(data, point, effect);
+            *effect = EffectNone;
+            return 0;
+        }
+
+        window._dropAccepted = Has(data, HDrop) || Has(data, UnicodeTextFormat);
+        *effect = window._dropAccepted ? EffectCopy : EffectNone;
+        if (window._dropAccepted)
+        {
+            Enqueue(new PlatformEvent { Kind = PlatformEventKind.DropBegin, WindowId = window.Id });
+            window.EnqueueDropAt(PlatformEventKind.DropPosition, point);
         }
 
         return 0;
@@ -149,10 +157,11 @@ public sealed unsafe partial class Win32Window
     private static int DragOver(DropTarget* target, uint keys, long point, uint* effect)
     {
         Win32Window? window = DropWindow(target);
-        *effect = EffectNone;
-        if (window != null && (window._children == null || !window._children.DragOver(keys, point, effect)))
+        bool accepted = window is { _dropAccepted: true };
+        *effect = accepted ? EffectCopy : EffectNone;
+        if (accepted)
         {
-            window.OverDrop(point, effect);
+            window!.EnqueueDropAt(PlatformEventKind.DropPosition, point);
         }
 
         return 0;
@@ -161,10 +170,10 @@ public sealed unsafe partial class Win32Window
     [UnmanagedCallersOnly]
     private static int DragLeave(DropTarget* target)
     {
-        Win32Window? window = DropWindow(target);
-        if (window != null && (window._children == null || !window._children.DragLeave()))
+        if (DropWindow(target) is { _dropAccepted: true } window)
         {
-            window.LeaveDrop();
+            window._dropAccepted = false;
+            Enqueue(new PlatformEvent { Kind = PlatformEventKind.DropComplete, WindowId = window.Id });
         }
 
         return 0;
@@ -174,64 +183,26 @@ public sealed unsafe partial class Win32Window
     private static int Drop(DropTarget* target, nint data, uint keys, long point, uint* effect)
     {
         Win32Window? window = DropWindow(target);
-        *effect = EffectNone;
-        if (window != null && (window._children == null || !window._children.Drop(data, keys, point, effect)))
+        if (window is not { _dropAccepted: true })
         {
-            window.DropHere(data, point, effect);
+            *effect = EffectNone;
+            return 0;
         }
 
-        return 0;
-    }
-
-    // A drag came over the window: the app hears of it if it holds files or text.
-    private void EnterDrop(nint data, long point, uint* effect)
-    {
-        _dropAccepted = Has(data, HDrop) || Has(data, UnicodeTextFormat);
-        *effect = _dropAccepted ? EffectCopy : EffectNone;
-        if (_dropAccepted)
-        {
-            Enqueue(new PlatformEvent { Kind = PlatformEventKind.DropBegin, WindowId = Id });
-            EnqueueDropAt(PlatformEventKind.DropPosition, point);
-        }
-    }
-
-    private void OverDrop(long point, uint* effect)
-    {
-        *effect = _dropAccepted ? EffectCopy : EffectNone;
-        if (_dropAccepted)
-        {
-            EnqueueDropAt(PlatformEventKind.DropPosition, point);
-        }
-    }
-
-    private void LeaveDrop()
-    {
-        if (_dropAccepted)
-        {
-            _dropAccepted = false;
-            Enqueue(new PlatformEvent { Kind = PlatformEventKind.DropComplete, WindowId = Id });
-        }
-    }
-
-    private void DropHere(nint data, long point, uint* effect)
-    {
-        if (!_dropAccepted)
-        {
-            return;
-        }
-
-        _dropAccepted = false;
+        window._dropAccepted = false;
         try
         {
-            bool dropped = DropFiles(data, point) || DropText(data, point);
+            bool dropped = window.DropFiles(data, point) || window.DropText(data, point);
             *effect = dropped ? EffectCopy : EffectNone;
         }
         catch (Exception error)
         {
             Console.Error.WriteLine("[gpu-cs] drop: " + error.Message);
+            *effect = EffectNone;
         }
 
-        EnqueueDropAt(PlatformEventKind.DropComplete, point);
+        window.EnqueueDropAt(PlatformEventKind.DropComplete, point);
+        return 0;
     }
 
     // A drop event at a point on the screen (POINTL: x in the low half, y in the high), in the window's logical px.

@@ -29,12 +29,13 @@ internal abstract class NativeViewWork<TMsg>
 
     /// <summary>
     /// Places each native view where its element is now, its scrollers as last presented, and hides those whose
-    /// element went; all of them hidden while <paramref name="shown"/> is false (the window minimized).
+    /// element went, all of them while <paramref name="window"/> is minimized; then the keyboard to the one the focus
+    /// is on.
     /// </summary>
-    public abstract void Place(bool shown);
+    public abstract void Place(UiContext window);
 
-    /// <summary>Tells each native view placed that the window moved on the screen.</summary>
-    public abstract void WindowMoved();
+    /// <summary>The window changed: each native view placed hears it if it moved on the screen.</summary>
+    public abstract void WindowChanged(WindowChanges changes);
 
     /// <summary>Hands the keyboard to the native view the focus is on, or takes it back from the one it left.</summary>
     public abstract void SyncFocus();

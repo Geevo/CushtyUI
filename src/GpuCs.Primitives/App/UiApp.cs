@@ -979,10 +979,7 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
         // A resize renders as it comes and a move shows nothing; anything else (state, focus, scale) a view may read.
         const WindowChanges Rendered = WindowChanges.Size | WindowChanges.Position;
         _invalid |= (changes & ~Rendered) != 0;
-        if ((changes & WindowChanges.Position) != 0 && _tree != null)
-        {
-            _tree.NativeViews?.WindowMoved();
-        }
+        _tree?.NativeViews?.WindowChanged(changes);
 
         CommandScope.Saved scope = CommandScope.Enter(ui, this, inCommand: true);
         try
@@ -1007,7 +1004,7 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
     {
         ElementTree<TMsg> tree = Tree;
         // A web view's page changed, or the keyboard went into it or left it: its message, and the page again.
-        if (tree.NativeViews is { HasViews: true } views && views.TakeNews(ui.Now))
+        if (tree.NativeViews?.TakeNews(ui.Now) == true)
         {
             TakeTreeMessages(ui);
             _invalid = true;
@@ -1989,7 +1986,7 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
             return;
         }
 
-        PlaceNativeViews(ui);
+        Tree.NativeViews?.Place(ui); // the web views where their elements are now
 
         // The render may have changed the cursor under the pointer (a knob pressed shows Grabbing): the pointer
         // event's own sync ran before it, so another move would be needed to show it. An element it put under the
@@ -2011,24 +2008,10 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
         RenderStats.RenderAllocatedBytes += RenderStats.LastUpdateAllocatedBytes;
     }
 
-    // The web views where their elements are now, hidden while the window is minimized, the keyboard in the one the
-    // focus is on.
-    internal void PlaceNativeViews(UiContext ui)
-    {
-        if (Tree.NativeViews is not { HasViews: true } views)
-        {
-            return;
-        }
-
-        views.Place(ui.Window?.State != WindowState.Minimized);
-        views.SyncFocus();
-    }
-
     // What the page is described against: the theme, the text size and the window's frame and state.
     private void TakeWindowState(UiContext ui)
     {
-        _ui.WindowControls = ui.WindowControls;
-        _ui.WebViews = ui.WebViews;
+        _ui.Context = ui;
         Theme theme = _theme.Resolve(ui.SystemTheme);
         if (!ReferenceEquals(theme, _ui.Theme) || _ui.ReducedTransparency != ui.ReducedTransparency)
         {

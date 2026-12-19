@@ -13,7 +13,6 @@ public sealed unsafe partial class Win32Window
     private const uint MessageSize = 0x0005;
     private const uint MessageSetFocus = 0x0007;
     private const uint MessageKillFocus = 0x0008;
-    private const uint MessageActivate = 0x0006;
     private const uint MessagePaint = 0x000F;
     private const uint MessageClose = 0x0010;
     private const uint MessageEndSession = 0x0016;
@@ -104,6 +103,11 @@ public sealed unsafe partial class Win32Window
     private nint Handle(uint message, nint wParam, nint lParam, out bool handled)
     {
         handled = true;
+        if (_children != null && _children.Handle(message, wParam, lParam, out nint taken))
+        {
+            return taken; // a view of the system's in the window (a web page) took it
+        }
+
         switch (message)
         {
             case MessageClose:
@@ -173,25 +177,16 @@ public sealed unsafe partial class Win32Window
             case MessageSetFocus:
                 s_wheelLines = WindowsSettings.WheelLines(); // no message says the setting changed
                 s_wheelChars = WindowsSettings.WheelChars();
-                _children?.WindowFocused();
                 Enqueue(new PlatformEvent { Kind = PlatformEventKind.Activated, WindowId = Id });
-                break;
-            case MessageKillFocus when _children != null && _children.KeyboardWentTo(wParam):
                 break;
             case MessageKillFocus:
                 Enqueue(new PlatformEvent { Kind = PlatformEventKind.Deactivated, WindowId = Id });
                 break;
-            case MessageActivate when _children is { HasKeyboard: true }:
-                return _children.Activate(wParam);
             case MessageSettingChange:
                 OnSettingChange(lParam);
                 break;
             case MessageSetCursor when (lParam & 0xFFFF) == HitClient:
-                if (_children == null || !_children.ShowCursor())
-                {
-                    Win32.SetCursor(CursorHandle(s_cursor));
-                }
-
+                Win32.SetCursor(CursorHandle(s_cursor));
                 return 1;
             // Alt and F10 are the app's keys, not the way into a menu bar there isn't; Alt+Space opens the window's
             // system menu.
@@ -220,11 +215,6 @@ public sealed unsafe partial class Win32Window
     private nint HandleInput(uint message, nint wParam, nint lParam, out bool handled)
     {
         handled = true;
-        if (_children != null && _children.TakeInput(message, wParam, lParam))
-        {
-            return 0;
-        }
-
         switch (message)
         {
             case MessageMouseMove:

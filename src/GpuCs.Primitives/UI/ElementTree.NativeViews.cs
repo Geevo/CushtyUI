@@ -24,13 +24,15 @@ public sealed partial class ElementTree<TMsg>
         private readonly List<INativeView> _placedViews = [];
         private readonly List<INativeView> _stillPlaced = [];
         private readonly List<RectF> _covers = [];
+        private List<int> _holes = [], _holesNow = []; // the visuals the system draws: as of the last update, and this
+        private bool _updated; // an update noted its views, and the holes it no longer has aren't dropped yet
         private INativeView? _focusedView;
         private ElementTree<TMsg> _tree = null!;
 
         public override void UseTree(ElementTree<TMsg> tree) => _tree = tree;
 
         /// <summary>Whether any element shows a native view, as of the last update.</summary>
-        public override bool HasViews => _views.Count > 0 || _placedViews.Count > 0;
+        public override bool HasViews => _views.Count > 0 || _placedViews.Count > 0 || _holes.Count > 0;
 
         // The element made of the render's item shows a view: kept with its node.
         public override void Describe(int item, INativeView view, TMsg changed, bool hasChanged) =>
@@ -38,7 +40,12 @@ public sealed partial class ElementTree<TMsg>
 
         public override void BeginPass() => _described.Clear();
 
-        public override void BeginUpdate() => _views.Clear();
+        public override void BeginUpdate()
+        {
+            _views.Clear();
+            _holesNow.Clear();
+            _updated = true;
+        }
 
         public override void Note(int item, int index)
         {
@@ -52,22 +59,48 @@ public sealed partial class ElementTree<TMsg>
                         // Drawn by the system between the window's layers: the scene says where.
                         Compositor.DrawHoles();
                         _tree.Send(CompositorCommand.Hole(index + 1, true, _tree.Now));
+                        _holesNow.Add(index + 1);
                     }
                 }
             }
         }
 
-        /// <summary>
-        /// Places each native view where its element is now, its scrollers as last presented, and hides those whose
-        /// element went; all of them hidden while <paramref name="shown"/> is false (the window minimized).
-        /// </summary>
-        public override void Place(bool shown)
+        public override void Place(UiContext window)
         {
             if (!HasViews)
             {
                 return;
             }
 
+            DropHoles();
+            Place(window.Window?.State != WindowState.Minimized);
+            SyncFocus();
+        }
+
+        // An element that showed a view the system draws and shows none now (its engine failed, or it's another
+        // element) is drawn as any other again.
+        private void DropHoles()
+        {
+            if (!_updated)
+            {
+                return;
+            }
+
+            _updated = false;
+            foreach (int visual in _holes)
+            {
+                if (!_holesNow.Contains(visual))
+                {
+                    _tree.Send(CompositorCommand.Hole(visual, false, _tree.Now));
+                }
+            }
+
+            (_holes, _holesNow) = (_holesNow, _holes);
+        }
+
+        // Each where its element is, hidden while the window is minimized (not shown).
+        private void Place(bool shown)
+        {
             _stillPlaced.Clear();
             foreach ((int node, INativeView view, _, _) in _views)
             {
@@ -199,9 +232,13 @@ public sealed partial class ElementTree<TMsg>
         bool INativeViewSite.IsShortcut(int key, KeyModifiers modifiers) =>
             _tree.TryShortcut(key, modifiers, out _, out _) || _tree._render.TryShortcut(key, modifiers, out _);
 
-        /// <summary>Tells each native view placed that the window moved on the screen.</summary>
-        public override void WindowMoved()
+        public override void WindowChanged(WindowChanges changes)
         {
+            if ((changes & WindowChanges.Position) == 0)
+            {
+                return;
+            }
+
             foreach (INativeView placed in _placedViews)
             {
                 placed.WindowMoved();

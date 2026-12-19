@@ -87,7 +87,6 @@ public sealed unsafe partial class Win32Window
                 Win32.SetCapture(_hwnd);
             }
 
-            _children?.PressedOutside();
             _buttonsDown |= bit;
             CountClick(button, x, y, timestamp);
         }
