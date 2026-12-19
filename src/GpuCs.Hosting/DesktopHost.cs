@@ -95,7 +95,7 @@ public static class DesktopHost
         // Reduced motion and the text size come off this thread, the portal's first answer while the fonts load.
         DesktopWindows? wakeOnPreferences = null;
         using var preferences = SystemPreferences.Start(() => Volatile.Read(ref wakeOnPreferences)?.WakeAny());
-        double processAge = (DateTime.Now - Process.GetCurrentProcess().StartTime).TotalSeconds;
+        double processAge = ProcessAge.Seconds();
         LaunchTimeline.Mark("preferences");
 
         using FontLibrary? fonts = LoadFonts(options);
