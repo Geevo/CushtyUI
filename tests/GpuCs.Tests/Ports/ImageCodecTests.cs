@@ -711,6 +711,44 @@ public class ImageCodecTests
         await Assert.That(files.Length).IsGreaterThan(30);
     }
 
+    // Inputs the long fuzz runs found, each one that once threw rather than being refused or decoded.
+    private static readonly string[] WebpsTheFuzzerFound =
+    [
+        // A lossy frame 33 by 9.
+        "52494646AA00000057454250565038209E0000005006009D012A210009003E6D2E9245A422A19556004006C4B5004E99"
+            + "42381BCAFF137F0039C3340BB9BF800C100F40034C00722E4C51037EF767C000FEFF1FE432C07FC30BE457FFD3636806"
+            + "D7EE19C272CEAF14860DB5B5FFFCCF5B90C2CDE5FFE67ADC9BFDF5E40218C056A400008000F2D8240C4B59D1C8C85D45"
+            + "7F0DFD063E7FE46C6F19A1FEF62F9FF937FE04F0D6EB75E73D79CF5E4773BA0E0000",
+    ];
+
+    /// <summary>
+    /// Inputs the long fuzz runs found: each is read to the pixels SDL_image gives through libwebp, or refused,
+    /// never an exception.
+    /// </summary>
+    [Test]
+    public async Task WebpsTheFuzzerFoundDecodeAsSdlImageDecodesThem()
+    {
+        SdlImage oracle = RequireSdlImage();
+        var differences = new Differences("WebPs the fuzzer found, the port against SDL_image", shown: 50);
+        for (int found = 0; found < WebpsTheFuzzerFound.Length; found++)
+        {
+            byte[] data = Convert.FromHexString(WebpsTheFuzzerFound[found]);
+            bool oracleRead = oracle.TryDecodeWithSdl(
+                data, out int width, out int height, out byte[] expected, out string? oracleError);
+            bool portRead = ImageCodec.TryDecode(
+                data, ImageHeader.MaxPixels, out DecodedImage image, out string? error);
+            differences.Compare($"input {found} read by SDL_image ({oracleError})", oracleRead, portRead);
+            if (oracleRead && portRead)
+            {
+                differences.Compare($"input {found} size", (image.Width, image.Height), (width, height));
+                differences.Compare<string, byte>($"input {found}", image.Rgba, expected);
+            }
+        }
+
+        differences.AssertNone();
+        await Assert.That(WebpsTheFuzzerFound.Length).IsGreaterThan(0);
+    }
+
     [Test]
     public async Task DamagedWebpsAreRefusedWithoutAnErrorOrALongWait()
     {

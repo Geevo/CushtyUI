@@ -349,12 +349,12 @@ internal static class WebpDecoder
             Span<byte> bottomBlueOut = chromaScratch.AsSpan(width * 2, width);
             Span<byte> bottomRedOut = chromaScratch.AsSpan(width * 3, width);
 
-            planes = MovePlanesAhead(planes, 0, width * 4);
+            planes = MovePlanesAhead(planes, 0, 0, width * 4);
             UpsampleRows(planes, 0, -1, 0, 0, rgba, topBlueOut, topRedOut, bottomBlueOut, bottomRedOut);
             int chromaRow = 0;
             for (int y = 1; y + 1 < height; y += 2)
             {
-                planes = MovePlanesAhead(planes, chromaRow, (y + 2) * width * 4);
+                planes = MovePlanesAhead(planes, y, chromaRow, (y + 2) * width * 4);
                 UpsampleRows(
                     planes, y, y + 1, chromaRow, chromaRow + 1, rgba,
                     topBlueOut, topRedOut, bottomBlueOut, bottomRedOut);
@@ -363,7 +363,7 @@ internal static class WebpDecoder
 
             if ((height & 1) == 0)
             {
-                planes = MovePlanesAhead(planes, chromaRow, height * width * 4);
+                planes = MovePlanesAhead(planes, height - 1, chromaRow, height * width * 4);
                 UpsampleRows(
                     planes, height - 1, -1, chromaRow, chromaRow, rgba,
                     topBlueOut, topRedOut, bottomBlueOut, bottomRedOut);
@@ -379,9 +379,11 @@ internal static class WebpDecoder
 
     // The planes as they are, or, when they are in the image's memory and the rows about to be written, ending at
     // writtenTo, would reach the first sample still to be read, from there on moved to an array of their own.
-    private static YuvImage MovePlanesAhead(YuvImage planes, int chromaRow, int writtenTo)
+    // That sample is the chroma row's, except at the top, where the first luma row lies before it.
+    private static YuvImage MovePlanesAhead(YuvImage planes, int lumaRow, int chromaRow, int writtenTo)
     {
-        int firstNeeded = planes.BlueStart + (chromaRow * planes.ChromaStride);
+        int firstNeeded = Math.Min(
+            planes.LumaStart + (lumaRow * planes.LumaStride), planes.BlueStart + (chromaRow * planes.ChromaStride));
         if (!planes.InPixels || writtenTo <= firstNeeded)
         {
             return planes;
