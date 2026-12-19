@@ -227,12 +227,12 @@ jobs:
           # here wait for, to take the screen or move the system's own mouse over the page.
           dotnet run --project samples/Gallery -c Release --no-build -- --live 'wait 1; window bounds 12 40 1000 640;
             wait 1; click "Web view" tab; wait 6; window; wait 1;
-            click "Address" textfield; key cmd+a; type http://127.0.0.1:8765/?download; key enter; wait 2; window;
+            click "Address" textfield; key cmd+a; type "http://127.0.0.1:8765/?download"; key enter; wait 2; window;
             wait 1; click "Save to Downloads" button; wait 3; window; wait 1;
             click "Places" button; wait 1; window; wait 1; click "A page from the app'"'"'s own address" menuitem;
             wait 3; window; wait 1;
-            click "Address" textfield; key cmd+a; type http://127.0.0.1:8765/; key enter; wait 3;
-            click "Find in the page" textfield; type needle; wait 2; window; wait 1;
+            click "Address" textfield; key cmd+a; type "http://127.0.0.1:8765/"; key enter; wait 3;
+            click "Find in the page" textfield; type "needle"; wait 2; window; wait 1;
             click "Zoom in" button; wait 0.5; click "Zoom in" button; wait 2; window; wait 4; key escape; wait 1;
             click "About the page" button; wait 2; window; wait 1; key escape; wait 1;
             click "Print" button; wait 4; window; wait 2; quit' \
@@ -241,6 +241,7 @@ jobs:
           mark() {
             for tenth in $(seq 300); do
               [ "$(grep -c '^\[live\] window ' "$OUT/web.txt")" -ge "$1" ] && return 0
+              kill -0 $app 2>/dev/null || break
               sleep 0.1
             done
             echo "mark $1 not reached" >> "$OUT/web-steps.txt"
