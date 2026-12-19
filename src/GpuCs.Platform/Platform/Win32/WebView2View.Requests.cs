@@ -404,8 +404,9 @@ internal sealed unsafe partial class WebView2View
     {
         const int UriSlot = 3, ChallengeSlot = 4, ResponseSlot = 5, CancelSlot = 7, DeferralSlot = 8;
         nint deferral = Defer(args, DeferralSlot);
+        string realm = WebSignInRequest.RealmOf(GetText(args, ChallengeSlot) ?? "");
         var request = new WebSignInRequest(
-            GetText(args, UriSlot) ?? "", GetText(args, ChallengeSlot) ?? "", (name, password) =>
+            GetText(args, UriSlot) ?? "", realm, (name, password) =>
             {
                 nint response = name != null ? GetPointer(args, ResponseSlot) : 0;
                 if (response != 0)

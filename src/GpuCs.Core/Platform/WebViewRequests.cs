@@ -233,6 +233,21 @@ public sealed class WebSignInRequest
     /// <summary>What the site calls what's signed in to (its realm), as it says it.</summary>
     public string Realm { get; }
 
+    // An engine that gives the site's whole challenge (Basic realm="Staff"): its realm, as the others give it.
+    internal static string RealmOf(string challenge)
+    {
+        const string Realm = "realm=\"";
+        int start = challenge.IndexOf(Realm, StringComparison.OrdinalIgnoreCase);
+        if (start < 0)
+        {
+            return challenge;
+        }
+
+        start += Realm.Length;
+        int end = challenge.IndexOf('"', start);
+        return end < 0 ? challenge[start..] : challenge[start..end];
+    }
+
     public bool IsAnswered => _answer == null;
 
     /// <summary>

@@ -330,6 +330,14 @@ public class WebViewTests
     }
 
     [Test]
+    public async Task ASignInSaysTheSitesRealmNotItsWholeChallenge()
+    {
+        await Assert.That(WebSignInRequest.RealmOf("Basic realm=\"Staff only\"")).IsEqualTo("Staff only");
+        await Assert.That(WebSignInRequest.RealmOf("Digest REALM=\"a\", nonce=\"b\"")).IsEqualTo("a");
+        await Assert.That(WebSignInRequest.RealmOf("Negotiate")).IsEqualTo("Negotiate");
+    }
+
+    [Test]
     public async Task TheLayerOverThePageIsLeftAsItIsWhileWhatsDrawnInItStaysTheSame()
     {
         var layer = new GpuCs.Graphics.D3D11.D3D11Renderer.OverLayer();
