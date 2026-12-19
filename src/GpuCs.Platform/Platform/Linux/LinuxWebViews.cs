@@ -29,7 +29,8 @@ public sealed class LinuxWebViews(IPlatformWindow? window) : IWebViewHost
     //   gtk-application-prefer-dark-theme of the toolkit's own display.
     // NavigationStarting: decide-policy with a navigation action; its navigation type gives the kind (BACK_FORWARD,
     //   RELOAD, the rest New) and is_user_gesture the person's doing. NewWindowRequested: decide-policy with a new
-    //   window action, ignored (the system's browser through Links.CanOpen, or nowhere). Address, title, loading and
+    //   window action, ignored, and create (a script's window.open) with no view made: the system's browser through
+    //   Links.CanOpen, or nowhere. Address, title, loading and
     //   back or forward: notify::uri, notify::title, load-changed and load-failed, the back-forward list's changed.
     // Downloads: download-started, then the download's decide-destination (returning TRUE and holding it till
     //   SaveTo calls download_set_destination; Cancel is download_cancel), received-data and the response's content

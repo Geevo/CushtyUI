@@ -267,28 +267,7 @@ internal static class DesktopPlatform
                 return Win32Urls.Open;
             }
 
-            return UsesWayland || UsesX11 ? OpenWithDesktop : SdlUrls.Open;
-        }
-    }
-
-    // xdg-open, as SDL_OpenURL does on Linux.
-    private static bool OpenWithDesktop(string url)
-    {
-        if (!Links.CanOpen(url))
-        {
-            return false;
-        }
-
-        try
-        {
-            var start = new System.Diagnostics.ProcessStartInfo("xdg-open") { UseShellExecute = false };
-            start.ArgumentList.Add(url);
-            using var process = System.Diagnostics.Process.Start(start);
-            return process != null;
-        }
-        catch (System.ComponentModel.Win32Exception)
-        {
-            return false;
+            return UsesWayland || UsesX11 ? Platform.Linux.LinuxUrls.Open : SdlUrls.Open;
         }
     }
 

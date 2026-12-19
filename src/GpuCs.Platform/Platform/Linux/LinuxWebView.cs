@@ -97,20 +97,11 @@ internal sealed unsafe partial class LinuxWebView : IWebView, INativeViewInput
         }
 
         WebKitGtk.Focus(_view);
-        Connect("load-changed", (nint)(delegate* unmanaged<nint, int, nint, void>)&LoadChanged);
-        Connect("notify::title", (nint)(delegate* unmanaged<nint, nint, nint, void>)&TitleChanged);
-        Connect("notify::uri", (nint)(delegate* unmanaged<nint, nint, nint, void>)&AddressChanged);
+        SetUp();
+        Connect(_view, "load-changed", (nint)(delegate* unmanaged<nint, int, nint, void>)&LoadChanged);
+        Connect(_view, "notify::title", (nint)(delegate* unmanaged<nint, nint, nint, void>)&TitleChanged);
+        Connect(_view, "notify::uri", (nint)(delegate* unmanaged<nint, nint, nint, void>)&AddressChanged);
         OnApp(view => view._events.Started());
-    }
-
-    private void Connect(string signal, nint handler)
-    {
-        var connect = (delegate* unmanaged<nint, byte*, nint, nint, nint, int, ulong>)
-            WebKitGtk.Export(WebKitGtk.GObject, "g_signal_connect_data");
-        fixed (byte* name = Utf8(signal))
-        {
-            connect(_view, name, handler, _self, 0, 0);
-        }
     }
 
     private static LinuxWebView? Of(nint self) => GCHandle.FromIntPtr(self).Target as LinuxWebView;
@@ -268,14 +259,6 @@ internal sealed unsafe partial class LinuxWebView : IWebView, INativeViewInput
     public void Reload() => Call("webkit_web_view_reload");
 
     public void Stop() => Call("webkit_web_view_stop_loading");
-
-    public void PostMessage(ReadOnlySpan<char> text)
-    {
-    }
-
-    public void RunScript(string script)
-    {
-    }
 
     public void SetDark(bool? dark)
     {
