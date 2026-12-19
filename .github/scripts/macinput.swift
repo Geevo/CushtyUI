@@ -10,6 +10,7 @@
 //   macinput wheel <owner> <x> <y> <lines>     a mouse wheel's notches
 //   macinput type <text>                       the text, typed as keys
 //   macinput key <combo>                       one key with modifiers: cmd+a, shift+tab, return, escape, left
+//   macinput notify <name>                     posts a distributed notification, as System Settings does
 //   macinput pinch <owner> <x> <y> <amount>    (not posted: CGEvent can't make a magnify gesture)
 import CoreGraphics
 import Foundation
@@ -192,6 +193,10 @@ case "type":
     type(args[2])
 case "key":
     key(args[2])
+case "notify":
+    DistributedNotificationCenter.default().postNotificationName(
+        NSNotification.Name(args[2]), object: nil, userInfo: nil, deliverImmediately: true)
+    usleep(200_000)
 default:
     exit(2)
 }

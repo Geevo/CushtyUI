@@ -15,6 +15,9 @@ on:
         description: "Publish the Gallery with NativeAOT and run that too"
         type: boolean
         default: false
+      aot-tests:
+        description: "Test filter to run again published with NativeAOT, where 0 B checks count (blank: none)"
+        default: ""
 
 # A new run of a branch stops that branch's run still going: only its latest code's results are worth the minutes.
 concurrency:
@@ -24,7 +27,7 @@ concurrency:
 jobs:
   metal:
     runs-on: ${{ inputs.runner }}
-    timeout-minutes: 30
+    timeout-minutes: 40
     env:
       DOTNET_NOLOGO: "1"
       DOTNET_CLI_TELEMETRY_OPTOUT: "1"
@@ -94,7 +97,7 @@ jobs:
       - name: Gallery, in a window
         if: always()
         continue-on-error: true
-        timeout-minutes: 6
+        timeout-minutes: 7
         run: |
           # gpu-cs's own AppKit window, drawn by Metal, driven by the system's own mouse, trackpad and keyboard events
           # (CGEvent) as a person would, with the screen taken after each step. Points are the window's, at the
@@ -171,6 +174,18 @@ jobs:
           quit_status=$?
           echo "⌘Q: the app ended $(( $(date +%s) - started )) s after, status $quit_status" \
             | tee -a "$OUT/window-quit.txt"
+
+          # Dark mode heard live: the appearance set and announced as System Settings does, the Gallery on System.
+          dotnet run --project samples/Gallery -c Release --no-build -- --live 'wait 20; quit' \
+            > "$OUT/window-theme.txt" 2>&1 &
+          app=$!
+          ready "$OUT/window-theme.txt"
+          sleep 3; shot t1-light
+          defaults write -g AppleInterfaceStyle -string Dark
+          input notify AppleInterfaceThemeChangedNotification; sleep 2; shot t2-dark
+          defaults delete -g AppleInterfaceStyle
+          input notify AppleInterfaceThemeChangedNotification; sleep 2; shot t3-light
+          wait $app
           exit $status
 
       - name: Gallery, NativeAOT
@@ -220,6 +235,25 @@ jobs:
           dotnet run --project tests/GpuCs.Tests -c Release --no-build -- "${args[@]}" > "$OUT/tests.txt" 2>&1
           status=$?
           grep -E "^failed |^\s*(total|failed|succeeded|skipped):" "$OUT/tests.txt" | tail -80
+          exit $status
+
+      - name: Tests, NativeAOT
+        if: always() && inputs.aot-tests != ''
+        continue-on-error: true
+        timeout-minutes: 20
+        run: |
+          # What claims to allocate nothing is measured where it counts: the published native build.
+          if ! dotnet publish tests/GpuCs.Tests -c Release -o "$RUNNER_TEMP/tests-aot" -v:q -nologo \
+              > "$OUT/tests-aot-build.txt" 2>&1; then
+            tail -40 "$OUT/tests-aot-build.txt"
+            exit 1
+          fi
+
+          ls -l "$RUNNER_TEMP/tests-aot/GpuCs.Tests"
+          "$RUNNER_TEMP/tests-aot/GpuCs.Tests" --no-progress --treenode-filter "${{ inputs.aot-tests }}" \
+            > "$OUT/tests-aot.txt" 2>&1
+          status=$?
+          grep -E "^failed |^\s*(total|failed|succeeded|skipped):" "$OUT/tests-aot.txt" | tail -40
           exit $status
 
       - name: Keep what it saw
