@@ -11,8 +11,8 @@ drive them, check a page for problems with file and line, and look at screenshot
 
 ## A new app
 
-`dotnet new gpucs -n Notes` makes one that builds and passes `check`: the project, `Program.cs`, a page and an
-`AGENTS.md`. By hand it is a folder with three files. The package brings the analyzers, the native libraries,
+A folder with three files, below. (`dotnet new install GpuCs.Templates` adds a template, `dotnet new gpucs -n
+Notes`, that writes them with an `AGENTS.md`; it isn't needed.) The package brings the analyzers, the native libraries,
 NativeAOT and the usings (`GpuCs.UI`, `GpuCs.Text`, `GpuCs.Text.FreeType`, `GpuCs.Hosting`) by itself, so no file
 needs a `using` line and the project no `<Import>`.
 
@@ -96,7 +96,7 @@ two; the window renders again after each.
 A field given no command (`DateField(_from, label: "From")`) keeps its own value and re-renders as it changes;
 so does a table (`Table(state, count, id: "files")`), which keeps its selection and sort.
 
-`dotnet run -- --headless -c "size 900 600; check; sweep; shot a.png"` checks it; AGENTS.md has the loop and a session
+`dotnet run -- --headless -c "size 900 600; check; sweep; shot a.png"` checks it; the package's README (AGENTS.md in the repository) has the loop and a session
 kept open (`tail -f cmds.txt | dotnet run --no-build -- --headless > out.log`, 0.1 s a command, not 5 to 8 s a run).
 A card titled by bold text first in it (or `.Role(Role.Heading)`) is named by it: `shot c.png "Ingredients" group`. `theme light` or
 `theme dark` picks one; a script types only into what has focus (`click "Email" textfield; type "a@b.c"`, or
@@ -367,16 +367,10 @@ means the dialog's element (`click "Refund" button`).
   `Theme.Dark with { ScrollbarHoverThickness = 10, ScrollbarHover = ... }` widens and lights it under the pointer;
   `.Scrollbars(gutter: true)` keeps text out from under the bars (code, a document).
 
-## Docs
+## More, in the gpu-cs repository (not in the package)
 
-- [Reference](reference.md): the element API, controls, text, layout, the headless script, analyzers, accessibility, building
-- [AGENTS.md](../AGENTS.md): how to build and check a page without seeing it, and how to change the framework
-- [Architecture](architecture.md): how it is built: threads, motion, rendering, layout and text
-
-## Examples
-
-- [Gallery](../samples/Gallery/GalleryApp.cs): 24 pages, one per area of the framework (`samples/Gallery/Pages/`)
-- [Inbox page](../samples/Gallery/Pages/Inbox.cs): text, scrolling, a virtualised list, text fields
-- [Buttons and choices](../samples/Gallery/Pages/Buttons.cs): checkboxes, switches, sliders, popups, tooltips
-- [Mail page](../samples/Gallery/Pages/Mail.cs): a message being written, with a rich-text editor and spellchecking
-
+- `docs/reference.md`: the element API, controls, text, layout, the headless script, analyzers, accessibility, building
+- `AGENTS.md`: how to build and check a page without seeing it, and how to change the framework
+- `docs/architecture.md`: how it is built: threads, motion, rendering, layout and text
+- `samples/Gallery`: 24 pages, one per area of the framework; `Pages/Inbox.cs` (a virtualised list, text fields),
+  `Pages/Buttons.cs` (checkboxes, switches, sliders, popups), `Pages/Mail.cs` (a rich-text editor, spellchecking)

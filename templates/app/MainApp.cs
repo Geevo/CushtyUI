@@ -10,14 +10,17 @@ public sealed partial class MainApp : App
         {
             Text("GpuCsApp").Title().Bold();
             Text($"{_items.Count} items").Muted();
-            using (Row().Gap(8).ItemsEnd())
+            using (Row().Gap(8).ItemsStart())
             {
                 using (Field("Name").Grow())
                 {
                     TextField(_name, "What to add").OnKey(Keys.Enter, AddCommand);
                 }
 
-                Button("Add", AddCommand, ButtonKind.Primary);
+                using (Field(""))   // the label's line, so the button lines up and an error under the field moves nothing
+                {
+                    Button("Add", AddCommand, ButtonKind.Primary);
+                }
             }
 
             foreach ((int id, string name) in _items)
