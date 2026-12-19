@@ -1155,12 +1155,16 @@ its title bar (`WindowFrame.None` opens it with no title bar either: a splash sc
 ```csharp
 using (TitleBar())                             // drags, double click maximises, right click opens the window menu
 {
-    WindowButtons(TitleBarSide.Start);         // the buttons the desktop puts on the left, if any
+    WindowButtons(TitleBarSide.Start);         // the desktop's on the left, if any; a Mac's traffic lights' room
     Text("Notes").Grow().PadX(12);
     Button("Share", ShareCommand);             // anything clickable in the bar keeps its click
     WindowButtons();                           // and on the right: minimise, maximise or restore, close
 }
 ```
+
+On a Mac the close, minimise and zoom buttons stay the system's, at the start of the bar over the page: there
+`WindowButtons(TitleBarSide.Start)` leaves them their room and `WindowButtons()` draws nothing, the bar is a system
+title bar's 28 pt high, and a double click on it zooms the window as the system's does.
 
 Alt+Space opens the window menu. `Window.Frame`, `Window.State` and `Window.IsActive` say how the window stands;
 `.WindowResize(FrameEdge.Right)` on an element makes it a handle that resizes the window from that edge, and

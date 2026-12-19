@@ -42,4 +42,16 @@ public sealed class MacSystemTests
         await Assert.That(CocoaMenus.KeyEquivalent(new KeyChord('=', KeyModifiers.Ctrl))).IsEqualTo(("=", Command));
         await Assert.That(CocoaMenus.KeyEquivalent(default).Key).IsEqualTo("");
     }
+
+    // A title bar of the app's own keeps the system's close, minimise and zoom buttons: the style draws none and has
+    // a system title bar's height, and the window shows AppKit's.
+    [Test]
+    public async Task AnAppsTitleBarKeepsTheTrafficLights()
+    {
+        MacOnly();
+        FrameStyle style = FrameStyle.Current;
+        await Assert.That(style.Name).IsEqualTo("macos");
+        await Assert.That(style.ButtonsStart.Length + style.ButtonsEnd.Length).IsEqualTo(0);
+        await Assert.That(style.TitleBarHeight).IsEqualTo(28f);
+    }
 }

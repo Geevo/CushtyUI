@@ -40,6 +40,10 @@ public static partial class UiComponents
         VectorPath.Parse("M0 0L10 10M10 0L0 10", 10).WithStroke(1, LineCap.Butt, LineJoin.Miter);
 
     // GTK's 200 ms ease-out-quad transition on a window control's circle, and libadwaita's backdrop decay.
+    // The room a Mac's close, minimise and zoom buttons take at the start of a title bar, logical px: the zoom button
+    // ends 68 pt from the window's edge, so this much after the bar's own padding covers them.
+    private const float MacTrafficLights = 68;
+
     private static readonly SpringSpec AdwaitaFeedback = SpringSpec.Decay(0.071);
     private static readonly SpringSpec AdwaitaBackdrop = SpringSpec.Decay(0.08);
 
@@ -75,7 +79,8 @@ public static partial class UiComponents
 
     /// <summary>
     /// The caption buttons the desktop puts at this end of its title bars, in its order and drawn as it draws them.
-    /// Nothing when the window has the system's frame.
+    /// Nothing when the window has the system's frame. A Mac's are the system's own (the traffic lights), at the
+    /// start: there this leaves them their room, and draws none.
     /// </summary>
     public static void WindowButtons<TMsg>(
         this Ui<TMsg> ui,
@@ -88,6 +93,18 @@ public static partial class UiComponents
     {
         if (!ui.CustomFrame)
         {
+            return;
+        }
+
+        if (OperatingSystem.IsMacOS())
+        {
+            if (side == TitleBarSide.Start)
+            {
+                ui.Box(callerFile: callerFile, callerLine: callerLine, callerMember: callerMember)
+                    .Width(MacTrafficLights)
+                    .Role(Role.Decoration);
+            }
+
             return;
         }
 

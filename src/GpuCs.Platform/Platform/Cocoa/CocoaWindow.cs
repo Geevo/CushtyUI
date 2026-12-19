@@ -6,8 +6,9 @@ namespace GpuCs.Platform.Cocoa;
 /// A window on macOS, made with AppKit directly: an NSWindow whose content view is gpu-cs's own, backed by a
 /// CAMetalLayer the Metal renderer draws into. Sizes are points (the app's logical pixels) and the layer's pixels are
 /// them times the screen's backing scale. The system's frame is AppKit's title bar; a frame of the app's own
-/// (<see cref="WindowFrame.Custom"/>) keeps the window's rounded corners, shadow and edges but hides the title bar and
-/// its buttons, the app drawing its own over the whole window; <see cref="WindowFrame.None"/> is a borderless window.
+/// (<see cref="WindowFrame.Custom"/>) keeps the window's rounded corners, shadow, edges and close, minimise and zoom
+/// buttons but hides the rest of the title bar, the app drawing its own over the whole window round those buttons;
+/// <see cref="WindowFrame.None"/> is a borderless window.
 /// </summary>
 [System.Runtime.Versioning.SupportedOSPlatform("macos")]
 public sealed unsafe partial class CocoaWindow : IPlatformWindow
@@ -98,11 +99,11 @@ public sealed unsafe partial class CocoaWindow : IPlatformWindow
 
         if (frame == WindowFrame.Custom)
         {
-            // The title bar's room is the app's: no title, nothing drawn, the buttons hidden for the app's own.
+            // The title bar's room is the app's, no title and nothing drawn, but for the system's buttons at its start,
+            // which every Mac window has: the app's bar leaves them room and draws none of its own (FrameStyle.MacOS).
             const nint Hidden = 1; // NSWindowTitleHidden
             Objc.Call(_window, Objc.Sel("setTitlebarAppearsTransparent:"), 1);
             Objc.Call(_window, Objc.Sel("setTitleVisibility:"), Hidden);
-            SetStandardButtonsHidden(true);
         }
 
         const nint FullScreenPrimary = 1 << 7, Managed = 1 << 2;
@@ -243,7 +244,6 @@ public sealed unsafe partial class CocoaWindow : IPlatformWindow
     {
         if (Of(self) is { } window)
         {
-            window.SetStandardButtonsHidden(false); // full screen shows them as its title bar slides down
             window.Enqueue(PlatformEventKind.WindowStateChanged);
         }
     }
@@ -253,7 +253,6 @@ public sealed unsafe partial class CocoaWindow : IPlatformWindow
     {
         if (Of(self) is { } window)
         {
-            window.SetStandardButtonsHidden(window.Frame == WindowFrame.Custom);
             window.Enqueue(PlatformEventKind.WindowStateChanged);
         }
     }
@@ -283,20 +282,6 @@ public sealed unsafe partial class CocoaWindow : IPlatformWindow
         {
             window._resizing = false;
             window.Enqueue(PlatformEventKind.WindowStateChanged);
-        }
-    }
-
-    private void SetStandardButtonsHidden(bool hidden)
-    {
-        nint button = Objc.Sel("standardWindowButton:");
-        nint setHidden = Objc.Sel("setHidden:");
-        for (nint kind = 0; kind <= 2; kind++) // close, miniaturise, zoom
-        {
-            nint control = Objc.Send(_window, button, kind);
-            if (control != 0)
-            {
-                Objc.Call(control, setHidden, hidden ? 1 : 0);
-            }
         }
     }
 
