@@ -590,7 +590,9 @@ public sealed class FontLibrary : IDisposable
         "/System/Library/Fonts/Apple Color Emoji.ttc",
     ];
 
-    // Used where fontconfig is not available (Windows, macOS): unverified paths, registered on first need.
+    // Used where fontconfig is not available (Windows, macOS), registered on first need, the first that has a
+    // character drawing it. On macOS the CJK fonts come before Arial Unicode, which covers CJK too but with Arial's
+    // line height and its own designs, so it is left the characters no other font has.
     private static readonly string[] FallbackCandidates =
     [
         @"C:\Windows\Fonts\seguisym.ttf",
@@ -601,11 +603,12 @@ public sealed class FontLibrary : IDisposable
         @"C:\Windows\Fonts\Nirmala.ttc",
         @"C:\Windows\Fonts\tahoma.ttf",
         "/System/Library/Fonts/Apple Symbols.ttf",
-        "/System/Library/Fonts/Supplemental/Arial Unicode.ttf",
         "/System/Library/Fonts/PingFang.ttc",
         "/System/Library/Fonts/Hiragino Sans GB.ttc",
+        "/System/Library/Fonts/AppleSDGothicNeo.ttc",
         "/System/Library/Fonts/Supplemental/GeezaPro.ttc",
         "/System/Library/Fonts/Supplemental/Devanagari Sangam MN.ttc",
+        "/System/Library/Fonts/Supplemental/Arial Unicode.ttf",
     ];
 
     /// <summary>Creates a shaper for one thread (the application thread).</summary>
