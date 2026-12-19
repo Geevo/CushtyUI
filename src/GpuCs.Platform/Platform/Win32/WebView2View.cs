@@ -97,6 +97,8 @@ internal sealed unsafe partial class WebView2View : IWebView, IComposedView, ICh
     private int _tries;
     private bool? _dark;
     private string? _failedAddress, _failedError; // the last page that failed, and why
+    // As the engine last said, each read again with none made while unchanged.
+    private string? _starting, _address, _title, _message;
 
     // What was last placed, in the window's pixels, so an unchanged place does nothing.
     private NativeRect _shown, _page;
@@ -280,7 +282,8 @@ internal sealed unsafe partial class WebView2View : IWebView, IComposedView, ICh
     private int NavigationStarting(nint sender, nint args)
     {
         const int UriSlot = 3, ByUserSlot = 4, CancelSlot = 8;
-        string address = GetText(args, UriSlot) ?? "";
+        string address = GetText(args, UriSlot, _starting) ?? ""; // a page of text comes as its data: address
+        _starting = address;
         bool byUser = GetInt(args, ByUserSlot) != 0;
         bool allowed = _settings.Allows(address);
         bool asked = allowed || _settings.IsOwnScheme(address);
@@ -307,7 +310,8 @@ internal sealed unsafe partial class WebView2View : IWebView, IComposedView, ICh
         const int Aborted = 9;
         bool success = GetInt(args, SuccessSlot) != 0;
         int status = GetInt(args, StatusSlot);
-        string? address = GetText(_webView, GetSourceSlot);
+        string? address = Source();
+        _address = address;
         string? error = success || _downloaded ? null : ErrorText(status); // a link to a file ends as a download
         _downloaded = false;
 
@@ -341,13 +345,21 @@ internal sealed unsafe partial class WebView2View : IWebView, IComposedView, ICh
 
     private int AddressChanged()
     {
-        if (GetText(_webView, GetSourceSlot) is { } address)
+        if (Source() is { } address)
         {
+            _address = address;
             _events.AddressChanged(address);
             Tell(NativeViewNews.Changed);
         }
 
         return Ok;
+    }
+
+    // The page's address; a page shown from text, which the engine gives none once reloaded, at about:blank.
+    private string? Source()
+    {
+        string? address = GetText(_webView, GetSourceSlot, _address);
+        return address is { Length: 0 } ? "about:blank" : address;
     }
 
     private int HistoryChanged()
@@ -361,7 +373,8 @@ internal sealed unsafe partial class WebView2View : IWebView, IComposedView, ICh
 
     private int TitleChanged()
     {
-        _events.TitleChanged(GetText(_webView, GetTitleSlot) ?? "");
+        _title = GetText(_webView, GetTitleSlot, _title) ?? "";
+        _events.TitleChanged(_title);
         Tell(NativeViewNews.Changed);
         return Ok;
     }
@@ -369,8 +382,9 @@ internal sealed unsafe partial class WebView2View : IWebView, IComposedView, ICh
     private int MessageReceived(nint sender, nint args)
     {
         const int TextSlot = 5;
-        if (GetText(args, TextSlot) is { } text)
+        if (GetText(args, TextSlot, _message) is { } text)
         {
+            _message = text; // a page saying the same again makes no new string
             _events.MessageReceived(text);
             Tell(NativeViewNews.Changed);
         }
@@ -577,7 +591,7 @@ internal sealed unsafe partial class WebView2View : IWebView, IComposedView, ICh
         }
     }
 
-    public void PostMessage(string text)
+    public void PostMessage(ReadOnlySpan<char> text)
     {
         if (_webView != 0)
         {

@@ -77,7 +77,7 @@ public class WebViewTests
         }
     }
 
-    private sealed class FakeView : INativeView, IWebView
+    private class FakeView : INativeView, IWebView
     {
         public RectF Bounds, Shown;
         public RectF[] Covers = [];
@@ -132,7 +132,7 @@ public class WebViewTests
 
         public void Stop() => Calls.Add("stop");
 
-        public void PostMessage(string text) => Calls.Add("post " + text);
+        public virtual void PostMessage(ReadOnlySpan<char> text) => Calls.Add("post " + text.ToString());
 
         public void RunScript(string script) => Calls.Add("script");
 
@@ -454,6 +454,57 @@ public class WebViewTests
         state.PostMessage("ping");
         await Assert.That(engine.View.Calls).Contains("html");
         await Assert.That(engine.View.Calls).Contains("post ping");
+    }
+
+    [Test]
+    public async Task AMessageFormattedForThePageIsWrittenInPlaceWithNoStringMade()
+    {
+        var state = new WebViewState();
+        var engine = new QuietHost();
+        state.Start(engine, dark: false);
+        ((IWebViewEvents)state).Started();
+        for (int count = 0; count < 3; count++)
+        {
+            state.PostMessage($"Heard you {count} times, {count / 2.0:F1} a second."); // warm-up
+        }
+
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int count = 0; count < 100; count++)
+        {
+            state.PostMessage($"Heard you {count} times, {count / 2.0:F1} a second.");
+        }
+
+        long made = GC.GetAllocatedBytesForCurrentThread() - before;
+        state.PostMessage($"Heard you {7} times and {"more"} besides, {new string('x', 300)}.");
+        string expected = "Heard you 7 times and more besides, " + new string('x', 300) + ".";
+        await Assert.That(engine.View.Last).IsEqualTo(expected);
+        await Assert.That(made).IsEqualTo(0);
+    }
+
+    // An engine whose view keeps only the last message, as characters, so posting makes nothing.
+    private sealed class QuietHost : IWebViewHost
+    {
+        public readonly QuietView View = new();
+
+        public IWebView? CreateWebView(IWebViewEvents events, WebViewSettings settings, out string? why)
+        {
+            why = null;
+            return View;
+        }
+    }
+
+    private sealed class QuietView : FakeView
+    {
+        private readonly char[] _last = new char[1024];
+        private int _length;
+
+        public string Last => new(_last, 0, _length);
+
+        public override void PostMessage(ReadOnlySpan<char> text)
+        {
+            text.CopyTo(_last);
+            _length = text.Length;
+        }
     }
 
     [Test]

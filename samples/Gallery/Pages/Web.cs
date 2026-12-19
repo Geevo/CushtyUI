@@ -25,7 +25,7 @@ public sealed partial class WebPage : GalleryView
 
     private readonly TextEditor _address = new(2048);
     private readonly TextEditor _find = new(200);
-    private string _heard = "";
+    private string? _heard; // what the page said last, the engine's own string
     private int _replies;
     private bool _placesOpen;
     private bool _addressShown;
@@ -70,7 +70,10 @@ public sealed partial class WebPage : GalleryView
             using (Row().Gap(8).ItemsCenter())
             {
                 Text(_web.Title.Length > 0 ? _web.Title : "No title").Small().Muted().Grow().Ellipsis();
-                Text(_heard.Length > 0 ? _heard : "No message from the page yet.").Small().Muted();
+                ReadOnlySpan<char> heard = _heard == null
+                    ? "No message from the page yet."
+                    : Format($"The page said: {_heard}");
+                Text(heard).Small().Muted();
                 Button("Nudge the page", NudgeCommand);
                 Button("About the page", OpenAboutCommand);
             }
@@ -280,10 +283,16 @@ public sealed partial class WebPage : GalleryView
         while (_web.TryTakeMessage(out string text))
         {
             // What a page sends is untrusted: read as text, never run.
-            _heard = "The page said: " + text;
+            _heard = text;
             _replies++;
-            string times = _replies == 1 ? "once" : $"{_replies} times";
-            _web.PostMessage($"The app heard you {times}.");
+            if (_replies == 1)
+            {
+                _web.PostMessage("The app heard you once.");
+            }
+            else
+            {
+                _web.PostMessage($"The app heard you {_replies} times.");
+            }
         }
 
         if (!FocusIsIn("address"))

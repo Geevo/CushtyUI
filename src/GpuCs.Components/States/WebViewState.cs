@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using GpuCs.Platform;
 
 namespace GpuCs.UI;
@@ -31,7 +32,7 @@ public enum WebPdfStatus : byte
 /// reloading are calls on it, and what the page shows (its address, title, loading and history) is read back from
 /// it; the window renders again as they change, and the view's message runs. The page talks to the app in text:
 /// <c>gpucs.postMessage(text)</c> in its script comes out of <see cref="TryTakeMessage"/>, and
-/// <see cref="PostMessage"/> reaches its <c>gpucs.addEventListener('message', e => e.data)</c>.
+/// <see cref="PostMessage(ReadOnlySpan{char})"/> reaches its <c>gpucs.addEventListener('message', e => e.data)</c>.
 /// <para>What the page shows is untrusted: a link it opens in a new window goes to the system's browser (an http,
 /// https or mailto address only), <c>file:</c> and other schemes aren't opened unless the settings allow them, and a
 /// download is refused. Dispose it when the page is gone for good: its engine's processes end.</para>
@@ -416,11 +417,17 @@ public sealed class WebViewState : IWebViewEvents, IDisposable
     /// Sends <paramref name="text"/> to the page, heard by <c>gpucs.addEventListener('message', e => ...)</c> as
     /// <c>e.data</c>. Nothing happens while no page is running.
     /// </summary>
-    public void PostMessage(string text)
-    {
-        ArgumentNullException.ThrowIfNull(text);
-        Running()?.PostMessage(text);
-    }
+    public void PostMessage(ReadOnlySpan<char> text) => Running()?.PostMessage(text);
+
+    /// <summary>
+    /// Sends the text <c>PostMessage($"Heard you {count} times")</c> formats to the page, written into a buffer the
+    /// view keeps: no string is made.
+    /// </summary>
+    public void PostMessage([InterpolatedStringHandlerArgument("")] ref WebMessageText text) =>
+        Running()?.PostMessage(text.Written);
+
+    // What PostMessage formats a message into, kept for the next.
+    internal char[] Outgoing = new char[64];
 
     /// <summary>Runs <paramref name="script"/> in the page, not waiting for it; nothing while none runs.</summary>
     public void RunScript(string script)
@@ -675,4 +682,69 @@ public sealed class WebViewState : IWebViewEvents, IDisposable
         _engine = null;
         Status = WebViewStatus.NotStarted;
     }
+}
+
+/// <summary>
+/// Formats <c>state.PostMessage($"...")</c> into the web view's own buffer, numbers and dates in the language shown.
+/// </summary>
+[InterpolatedStringHandler]
+public ref struct WebMessageText
+{
+    private readonly WebViewState _state;
+    private int _length;
+
+    public WebMessageText(int literalLength, int formattedCount, WebViewState state)
+    {
+        _state = state;
+        Room(literalLength + (formattedCount * 8));
+    }
+
+    internal readonly ReadOnlySpan<char> Written => _state.Outgoing.AsSpan(0, _length);
+
+    public void AppendLiteral(string value) => AppendFormatted(value.AsSpan());
+
+    public void AppendFormatted(string? value) => AppendFormatted(value.AsSpan());
+
+    public void AppendFormatted(ReadOnlySpan<char> value)
+    {
+        Room(value.Length);
+        value.CopyTo(_state.Outgoing.AsSpan(_length));
+        _length += value.Length;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    public void AppendFormatted<T>(T value) => AppendFormatted(value, null);
+
+    // AggressiveOptimization: the `is ISpanFormattable` test boxes a number in unoptimised JIT code.
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    public void AppendFormatted<T>(T value, string? format)
+    {
+        // Numbers, dates and the rest written in place, none boxed; anything else as its text.
+        if (value is ISpanFormattable)
+        {
+            int written;
+            while (!((ISpanFormattable)value).TryFormat(
+                _state.Outgoing.AsSpan(_length), out written, format, AppLanguage.Culture))
+            {
+                Grow();
+            }
+
+            _length += written;
+            return;
+        }
+
+        AppendFormatted(value is IFormattable formattable
+            ? formattable.ToString(format, AppLanguage.Culture)
+            : value?.ToString());
+    }
+
+    private readonly void Room(int more)
+    {
+        while (_state.Outgoing.Length - _length < more)
+        {
+            Grow();
+        }
+    }
+
+    private readonly void Grow() => Array.Resize(ref _state.Outgoing, _state.Outgoing.Length * 2);
 }

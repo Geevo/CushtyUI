@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Runtime.InteropServices;
 
 namespace GpuCs.Platform.Win32;
@@ -145,6 +146,31 @@ internal static unsafe partial class WebView2Com
         }
     }
 
+    /// <summary>Calls a slot taking a string, given as characters: copied with a NUL after, on the stack if short.
+    /// </summary>
+    public static int CallText(nint instance, int slot, ReadOnlySpan<char> text)
+    {
+        const int OnStack = 512;
+        char[]? rented = text.Length < OnStack ? null : ArrayPool<char>.Shared.Rent(text.Length + 1);
+        Span<char> copy = rented ?? stackalloc char[OnStack];
+        text.CopyTo(copy);
+        copy[text.Length] = '\0';
+        try
+        {
+            fixed (char* chars = copy)
+            {
+                return CallPointer(instance, slot, (nint)chars);
+            }
+        }
+        finally
+        {
+            if (rented != null)
+            {
+                ArrayPool<char>.Shared.Return(rented);
+            }
+        }
+    }
+
     /// <summary>Calls a slot taking a string and a handler.</summary>
     public static int CallTextHandler(nint instance, int slot, string text, nint handler)
     {
@@ -155,7 +181,7 @@ internal static unsafe partial class WebView2Com
     }
 
     /// <summary>A getter of a string: its value, freed after, or null when it failed.</summary>
-    public static string? GetText(nint instance, int slot)
+    public static string? GetText(nint instance, int slot, string? known = null)
     {
         char* text = null;
         var get = (delegate* unmanaged[Stdcall]<nint, char**, int>)Slot(instance, slot);
@@ -164,7 +190,9 @@ internal static unsafe partial class WebView2Com
             return null;
         }
 
-        string value = new(text);
+        // The same text as one already held (the address again, as a page reloads): that one, with none made.
+        ReadOnlySpan<char> read = MemoryMarshal.CreateReadOnlySpanFromNullTerminated(text);
+        string value = known != null && read.SequenceEqual(known) ? known : new string(read);
         Marshal.FreeCoTaskMem((nint)text);
         return value;
     }

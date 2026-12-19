@@ -266,7 +266,7 @@ public interface IWebView : INativeView, IDisposable
     void Stop();
 
     /// <summary>Sends <paramref name="text"/> to the page's <c>gpucs</c> object, heard as a message event.</summary>
-    void PostMessage(string text);
+    void PostMessage(ReadOnlySpan<char> text);
 
     /// <summary>Runs <paramref name="script"/> in the page; what it gives is not waited for.</summary>
     void RunScript(string script);
