@@ -440,7 +440,7 @@ An app decodes every format. One that knows which it shows can list them, and th
 executable (about 140 KB for all six): `<GpuCsImageFormats>png;jpeg</GpuCsImageFormats>` (`webp`, `gif`, `bmp`,
 `qoi`, `tga`; PNG and SVG always). A GIF in an app that listed only those fails with an `Error` that says so.
 
-Web pages, drawn by the browser engine the system has (WebView2 on Windows; gpu-cs ships none):
+Web pages, drawn by the browser engine the system has (WebView2 on Windows, WKWebView on macOS; gpu-cs ships none):
 
 ```csharp
 private readonly WebViewState _web = new("https://gpucs.test/");    // or new() and _web.ShowHtml(html)
@@ -469,10 +469,17 @@ pinned elements drawn over it and hidden with the window minimized: input, the i
 page's accessibility tree are the system's own. Tab goes into it and out at its ends, a key the window binds (a
 `Shortcut`) reaches the window from inside it, and a press outside gives the keyboard back. The runtime is found in
 the registry (or `WEBVIEW2_BROWSER_EXECUTABLE_FOLDER`) and called with no loader DLL; with none installed, and on
-Linux (the WebKitGTK design is in `LinuxWebViews`), macOS and the web, the element says why and the app goes on.
+Linux (the WebKitGTK design is in `LinuxWebViews`) and the web, the element says why and the app goes on.
 A dialog's scrim leaves the page undimmed, a transform or a spring moving the element moves the page to where it
 lands, and its corners are square. Headless, it shows its address and starts nothing; an app that never shows one
 keeps none of it (2 KB in the Notes app's NativeAOT executable).
+
+On macOS (12 or later) the page is a `WKWebView` placed on the element in the window's own view, cut round what is
+drawn over it, with the same Tab order, focus, menus, downloads, sign-in, certificates, find, zoom, print, PDF,
+cookies and the app's own address (`gpucs-app://app/`). WebKit is opened only when a page is first shown. What the
+Mac can't do: `SetMuted` and the audio state (WebKit has no call for them); location, notification and clipboard
+asks (it answers them itself); `Find` counts its matches by a script in the page, and the active one as the
+person steps; the page's corners and a fade are not followed, only where its rectangle moves.
 
 Context menus and shortcuts:
 
