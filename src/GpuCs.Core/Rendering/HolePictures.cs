@@ -44,6 +44,12 @@ public sealed class HoleFrame
     /// <summary>The part of the frame shown in the hole, pixels: the window less what isn't the page.</summary>
     public int SourceX, SourceY, SourceWidth, SourceHeight;
 
+    /// <summary>
+    /// Where a frame drawn over the picture goes (a popup's, <see cref="IHolePicture.Over"/>): logical px from the
+    /// hole's corner. A width of 0 fills the hole, as the picture's own frame does.
+    /// </summary>
+    public float PlaceX, PlaceY, PlaceWidth, PlaceHeight;
+
     /// <summary>The buffer went: the renderer lets go of what it made of it.</summary>
     public volatile bool Gone;
 
@@ -59,6 +65,13 @@ public interface IHolePicture
 {
     /// <summary>The frame to draw now, or null before the first. On the render thread.</summary>
     HoleFrame? Current { get; }
+
+    /// <summary>
+    /// A frame drawn over <see cref="Current"/> where it says (<see cref="HoleFrame.PlaceX"/>), by layer from 0, the
+    /// last on top: a popup's, as a list or a menu the page opened; null past the last. Counted as read until
+    /// <see cref="Read"/>, as <see cref="Current"/> is. On the render thread.
+    /// </summary>
+    HoleFrame? Over(int layer);
 
     /// <summary>
     /// The renderer presented a frame that showed <paramref name="frame"/>: the drawer may draw its next. On the

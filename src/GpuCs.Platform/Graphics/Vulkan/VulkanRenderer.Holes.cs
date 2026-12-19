@@ -365,33 +365,57 @@ public sealed unsafe partial class VulkanRenderer
                     continue;
                 }
 
-                Texture? texture = Ready(frame);
-                if (texture == null)
+                if (!Add(scene, hole, picture, frame, scale))
                 {
-                    picture.Read(frame);
-                    continue;
+                    continue; // nothing over a page not drawn
                 }
 
-                _reading[slot].Add((picture, frame));
-                uint index = (uint)(scene.Quads.Length + Count);
-                WriteQuad(index, hole, frame, scale);
-                ulong set = _sets[slot][Count];
-                Describe(set, texture);
-                _draws[Count++] = new HoleDraw
+                for (int layer = 0; Count < MostHoles && picture.Over(layer) is { } over; layer++)
                 {
-                    Quad = hole.Quad,
-                    Index = index,
-                    Set = set,
-                    Picture = picture,
-                    Frame = frame,
-                };
+                    Add(scene, hole, picture, over, scale);
+                }
             }
+        }
+
+        // A frame drawn in a hole, after those before it: false where it can't be read yet.
+        private bool Add(Scene.Scene scene, in HolePrimitive hole, IHolePicture picture, HoleFrame frame, float scale)
+        {
+            Texture? texture = Ready(frame);
+            if (texture == null)
+            {
+                picture.Read(frame);
+                return false;
+            }
+
+            int slot = _renderer._slotCursor;
+            _reading[slot].Add((picture, frame));
+            uint index = (uint)(scene.Quads.Length + Count);
+            WriteQuad(index, hole, frame, scale);
+            ulong set = _sets[slot][Count];
+            Describe(set, texture);
+            _draws[Count++] = new HoleDraw
+            {
+                Quad = hole.Quad,
+                Index = index,
+                Set = set,
+                Picture = picture,
+                Frame = frame,
+            };
+            return true;
         }
 
         // The quad a hole's picture is drawn as: its box at whole pixels, the frame's part that is the page over it.
         private void WriteQuad(uint index, in HolePrimitive hole, HoleFrame frame, float scale)
         {
             Vector4 bounds = hole.Bounds;
+            Vector4 corners = hole.CornerRadii;
+            if (frame.PlaceWidth > 0) // drawn over the picture, where it says: a popup's square corners
+            {
+                bounds = new Vector4(bounds.X + frame.PlaceX, bounds.Y + frame.PlaceY, frame.PlaceWidth,
+                    frame.PlaceHeight);
+                corners = Vector4.Zero;
+            }
+
             if (hole.Transform == 0)
             {
                 float left = MathF.Round(bounds.X * scale) / scale;
@@ -402,7 +426,7 @@ public sealed unsafe partial class VulkanRenderer
             var quad = new QuadPrimitive
             {
                 Bounds = bounds,
-                CornerRadii = hole.CornerRadii,
+                CornerRadii = corners,
                 Background = Vector4.One,
                 BorderColor = new Vector4(frame.SourceX, frame.SourceY, frame.SourceWidth, frame.SourceHeight),
                 Clip = hole.Clip,

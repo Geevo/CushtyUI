@@ -90,8 +90,12 @@ internal sealed unsafe partial class WebCompositor
                 PointerLeave();
                 DropLeave();
                 break;
+            case PageInputKind.Focus when input.Down:
+                KeyboardTo(GrabOf(surface) ?? surface);
+                break;
             case PageInputKind.Focus:
-                KeyboardTo(input.Down ? surface : null);
+                DismissPopups(); // the app's keyboard went elsewhere, as a desktop's focus does: they close
+                KeyboardTo(null);
                 break;
             case PageInputKind.Key:
                 Key(surface, in input);
@@ -107,15 +111,11 @@ internal sealed unsafe partial class WebCompositor
 
     // ---- The pointer -----------------------------------------------------------
 
-    private void Point(Surface surface, in PageInput input)
+    private void Point(Surface page, in PageInput input)
     {
-        if (input.Kind == PageInputKind.Button && input.Down)
-        {
-            DismissPopups(); // a press outside them: the popups aren't drawn yet, so every press is
-        }
-
-        int x = Fixed(input.X + surface.Geometry.X);
-        int y = Fixed(input.Y + surface.Geometry.Y);
+        Surface surface = At(page, input.X, input.Y, out float inX, out float inY);
+        int x = Fixed(inX + surface.Geometry.X);
+        int y = Fixed(inY + surface.Geometry.Y);
         uint time = (uint)Environment.TickCount;
         if (_pointerOn != surface)
         {
@@ -222,11 +222,83 @@ internal sealed unsafe partial class WebCompositor
     {
         if (opcode == 0) // set_cursor(serial, surface, x, y): the page's pointer changed
         {
-            (_pointerOn?.Page ?? _keyboardOn?.Page)?.CursorChanged();
+            (_pointerOn?.InPage().Root.Page ?? _keyboardOn?.InPage().Root.Page)?.CursorChanged();
         }
         else if (opcode == 1)
         {
             wl_resource_destroy(resource);
+        }
+    }
+
+    // The surface at a point of a page, logical px, and the point in it: the popup on top there, or the page's window.
+    // A press on the page with a popup open goes to the page as a grab gives it to the client that holds it, which
+    // closes its own popups (a press on the rest of the app takes the keyboard and closes them: Deliver's Focus).
+    private Surface At(Surface page, float x, float y, out float inX, out float inY)
+    {
+        Surface? top = null;
+        int topX = 0, topY = 0;
+        foreach (Surface surface in _surfaces.Values)
+        {
+            if (surface.Over == null || surface.Role != SurfaceRole.Popup)
+            {
+                continue;
+            }
+
+            (Surface root, int left, int over) = surface.InPage();
+            (_, _, int width, int height) = surface.Geometry;
+            bool inside = root == page && x >= left && y >= over && x < left + width && y < over + height;
+            if (inside && (top == null || Depth(surface) > Depth(top)))
+            {
+                (top, topX, topY) = (surface, left, over);
+            }
+        }
+
+        (inX, inY) = top == null ? (x, y) : (x - topX, y - topY);
+        return top ?? page;
+    }
+
+    // How many popups deep a popup is: a menu's submenu is over the menu.
+    private static int Depth(Surface surface)
+    {
+        int depth = 0;
+        for (Surface? at = surface; at is { Role: SurfaceRole.Popup }; at = at.Parent)
+        {
+            depth++;
+        }
+
+        return depth;
+    }
+
+    // The deepest popup of a page that took the keyboard, or null.
+    private Surface? GrabOf(Surface page)
+    {
+        Surface? grab = null;
+        foreach (Surface surface in _surfaces.Values)
+        {
+            if (surface is { Grabbed: true, Popup: not 0 } && surface.InPage().Root == page
+                && (grab == null || Depth(surface) > Depth(grab)))
+            {
+                grab = surface;
+            }
+        }
+
+        return grab;
+    }
+
+    // A popup closed: off its page, and the pointer and keyboard back to what it was over.
+    private void Closed(Surface popup)
+    {
+        popup.Hide();
+        popup.Grabbed = false;
+        if (_pointerOn == popup)
+        {
+            PointerLeave();
+        }
+
+        if (_keyboardOn == popup)
+        {
+            Surface page = popup.InPage().Root;
+            KeyboardTo(GrabOf(page) ?? page);
         }
     }
 
@@ -324,8 +396,9 @@ internal sealed unsafe partial class WebCompositor
                 WlArgument.Of(_modifiers.Locked), WlArgument.Of(_modifiers.Group),
             ]);
 
-    private void Key(Surface surface, in PageInput input)
+    private void Key(Surface page, in PageInput input)
     {
+        Surface surface = GrabOf(page) ?? page; // an open menu reads the keys
         KeyboardTo(surface);
         uint serial = wl_display_next_serial(_display);
         bool changed = input.Keyboard != _modifiers;

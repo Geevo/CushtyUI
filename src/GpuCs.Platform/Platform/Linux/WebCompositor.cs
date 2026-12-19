@@ -624,12 +624,17 @@ internal sealed unsafe partial class WebCompositor
             surface.Parent = _surfaces[wl_resource_get_user_data(args[1].Pointer)];
         }
 
-        Positioner place = _positioners[args[2].Pointer];
-        (int x, int y) = place.Place();
-        surface.PopupAt = (x, y);
-        Post(surface.Popup, 0, [WlArgument.Of(x), WlArgument.Of(y), WlArgument.Of(place.Width),
-            WlArgument.Of(place.Height)]);
+        Place(surface, _positioners[args[2].Pointer]);
         Post(xdgSurface, 0, [WlArgument.Of(wl_display_next_serial(_display))]);
+    }
+
+    private void Place(Surface popup, Positioner place)
+    {
+        (Surface root, int parentX, int parentY) = popup.Parent?.InPage() ?? (popup, 0, 0);
+        (int pageWidth, int pageHeight, _) = root.Page?.Size ?? (int.MaxValue, int.MaxValue, 1);
+        (int x, int y, int width, int height) = place.Within(parentX, parentY, pageWidth, pageHeight);
+        popup.PopupAt = (x, y);
+        Post(popup.Popup, 0, [WlArgument.Of(x), WlArgument.Of(y), WlArgument.Of(width), WlArgument.Of(height)]);
     }
 
     private void OnPopup(nint resource, uint opcode, WlArgument* args)
@@ -637,18 +642,20 @@ internal sealed unsafe partial class WebCompositor
         Surface surface = _surfaces[wl_resource_get_user_data(resource)];
         if (opcode == 0)
         {
+            Closed(surface);
             surface.Popup = 0;
             surface.Role = SurfaceRole.None;
             wl_resource_destroy(resource);
         }
+        else if (opcode == 1) // grab: the keyboard goes to it, as the toolkit's menus read their keys there
+        {
+            surface.Grabbed = true;
+            KeyboardTo(surface);
+        }
         else if (opcode == 2)
         {
-            Positioner place = _positioners[args[0].Pointer];
-            (int x, int y) = place.Place();
-            surface.PopupAt = (x, y);
-            Post(resource, 2, [args[1]]);
-            Post(resource, 0, [WlArgument.Of(x), WlArgument.Of(y), WlArgument.Of(place.Width),
-                WlArgument.Of(place.Height)]);
+            Post(resource, 2, [args[1]]); // repositioned
+            Place(surface, _positioners[args[0].Pointer]);
             Post(surface.XdgSurface, 0, [WlArgument.Of(wl_display_next_serial(_display))]);
         }
     }
@@ -681,21 +688,59 @@ internal sealed unsafe partial class WebCompositor
     }
 
     /// <summary>Where an xdg popup goes, from its positioner: its anchor point, the way it grows, its offset.</summary>
-    private sealed class Positioner
+    internal sealed class Positioner
     {
         public int Width, Height;
         public (int X, int Y, int Width, int Height) Anchor;
         public uint AnchorEdge, Gravity;
         public (int X, int Y) Offset;
 
-        public (int X, int Y) Place()
+        /// <summary>
+        /// Where it goes from its parent at (<paramref name="parentX"/>, <paramref name="parentY"/>) in a page of the
+        /// size given, kept inside the page as a compositor keeps one on the screen: flipped to the other side of
+        /// what it hangs from where it would run off and fits there, else slid along, and no bigger than the page.
+        /// </summary>
+        public (int X, int Y, int Width, int Height) Within(int parentX, int parentY, int pageWidth, int pageHeight)
+        {
+            int width = Math.Min(Width, Math.Max(1, pageWidth));
+            int height = Math.Min(Height, Math.Max(1, pageHeight));
+            (int x, int y) = Place(false, false);
+            if (parentX + x + width > pageWidth || parentX + x < 0)
+            {
+                (int flippedX, _) = Place(true, false);
+                x = parentX + flippedX >= 0 && parentX + flippedX + width <= pageWidth ? flippedX : x;
+            }
+
+            if (parentY + y + height > pageHeight || parentY + y < 0)
+            {
+                (_, int flippedY) = Place(false, true);
+                y = parentY + flippedY >= 0 && parentY + flippedY + height <= pageHeight ? flippedY : y;
+            }
+
+            x = Math.Clamp(parentX + x, 0, Math.Max(0, pageWidth - width)) - parentX;
+            y = Math.Clamp(parentY + y, 0, Math.Max(0, pageHeight - height)) - parentY;
+            return (x, y, width, height);
+        }
+
+        // Where it goes, its anchor and gravity flipped on either axis.
+        private (int X, int Y) Place(bool flipX, bool flipY)
         {
             (int fromX, int fromY) = Side(AnchorEdge);
+            (int growX, int growY) = Side(Gravity);
+            if (flipX)
+            {
+                (fromX, growX) = (-fromX, -growX);
+            }
+
+            if (flipY)
+            {
+                (fromY, growY) = (-fromY, -growY);
+            }
+
             int x = Anchor.X + (Anchor.Width * (fromX + 1) / 2);
             int y = Anchor.Y + (Anchor.Height * (fromY + 1) / 2);
-            (int growX, int growY) = Side(Gravity);
-            x += (Width * (growX - 1) / 2) + Offset.X;
-            y += (Height * (growY - 1) / 2) + Offset.Y;
+            x += (Width * (growX - 1) / 2) + (flipX ? -Offset.X : Offset.X); // a flip flips the offset too
+            y += (Height * (growY - 1) / 2) + (flipY ? -Offset.Y : Offset.Y);
             return (x, y);
         }
 

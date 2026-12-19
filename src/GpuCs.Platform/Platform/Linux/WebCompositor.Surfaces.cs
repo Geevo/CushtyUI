@@ -5,7 +5,8 @@ using static GpuCs.Platform.Linux.WaylandServer;
 namespace GpuCs.Platform.Linux;
 
 // The surfaces the engine's toolkit draws: what it attaches, the frames it asks to be told of, and which page each
-// toplevel is. What a page's window commits is handed to the page; a popup's or a cursor's is let go at once for now.
+// toplevel is. What a page's window commits is handed to the page, a popup's (a list or a menu it opened) is drawn
+// over its page where the compositor placed it, and a cursor's is let go.
 internal sealed unsafe partial class WebCompositor
 {
     internal enum SurfaceRole : byte
@@ -23,6 +24,8 @@ internal sealed unsafe partial class WebCompositor
         public SurfaceRole Role;
         public Surface? Parent;
         public WebSurface? Page;
+        public WebSurface? Over; // the page a popup is shown over
+        public bool Grabbed; // a popup that took the keyboard
         public (int X, int Y, int Width, int Height) Geometry;
         public (int X, int Y) PopupAt;
         public int Scale = 1;
@@ -87,10 +90,33 @@ internal sealed unsafe partial class WebCompositor
             _frameCallbacks.Clear();
         }
 
+        /// <summary>The page's window it is, or a popup is in, and where it is in that page, logical px.</summary>
+        public (Surface Root, int X, int Y) InPage()
+        {
+            Surface at = this;
+            int x = 0, y = 0;
+            while (at.Role == SurfaceRole.Popup && at.Parent is { } parent)
+            {
+                x += at.PopupAt.X;
+                y += at.PopupAt.Y;
+                at = parent;
+            }
+
+            return (at, x, y);
+        }
+
+        /// <summary>A popup shows nothing more over its page.</summary>
+        public void Hide()
+        {
+            Over?.Show(null, this);
+            Over = null;
+        }
+
         public void Gone()
         {
             _frameCallbacks.Clear();
             _pendingCallbacks.Clear();
+            Hide();
             if (Page != null)
             {
                 Page.Show(null, this);
@@ -100,9 +126,15 @@ internal sealed unsafe partial class WebCompositor
         }
     }
 
-    // A surface's new buffer: a page's frame, or let go.
+    // A surface's new buffer: a page's frame, a popup's over its page, or let go.
     private void Attached(Surface surface, nint buffer)
     {
+        if (surface.Role == SurfaceRole.Popup)
+        {
+            AttachedOver(surface, buffer);
+            return;
+        }
+
         if (buffer == 0)
         {
             surface.Page?.Show(null, surface);
@@ -128,12 +160,49 @@ internal sealed unsafe partial class WebCompositor
         nint shm = wl_shm_buffer_get(buffer);
         if (shm != 0 && surface.Page != null && surface.Role == SurfaceRole.Toplevel)
         {
-            HoleFrame copy = surface.Page.Copy(shm);
+            HoleFrame copy = surface.Page.Copy(shm, surface);
             Crop(copy, surface);
             surface.Page.Show(copy, surface);
         }
 
         Post(buffer, 0); // release: copied, or not drawn yet
+    }
+
+    // A popup's buffer, drawn over its page where it was placed; none takes it off the page.
+    private void AttachedOver(Surface popup, nint buffer)
+    {
+        (Surface root, int x, int y) = popup.InPage();
+        if (buffer == 0 || root.Page is not { } page)
+        {
+            popup.Hide();
+            return;
+        }
+
+        popup.Over = page;
+        HoleFrame? frame = null;
+        if (_dmabufs.TryGetValue(buffer, out HoleFrame? imported))
+        {
+            frame = imported;
+            frame.Version++; // drawn anew
+        }
+        else if (wl_shm_buffer_get(buffer) is not 0 and nint shm)
+        {
+            frame = page.Copy(shm, popup);
+            Post(buffer, 0); // copied: released
+        }
+
+        if (frame == null)
+        {
+            Post(buffer, 0);
+            return;
+        }
+
+        Crop(frame, popup);
+        frame.PlaceX = x;
+        frame.PlaceY = y;
+        frame.PlaceWidth = frame.SourceWidth / (float)popup.Scale;
+        frame.PlaceHeight = frame.SourceHeight / (float)popup.Scale;
+        page.Show(frame, popup);
     }
 
     // The part of the buffer that is the page: its window's geometry, at its scale.

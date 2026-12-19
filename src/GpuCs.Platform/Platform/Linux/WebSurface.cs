@@ -12,8 +12,6 @@ namespace GpuCs.Platform.Linux;
 internal sealed unsafe class WebSurface(WebCompositor compositor, string token, Action arrived) : IHolePicture
 {
     private readonly Lock _lock = new();
-    private HoleFrame? _current;
-    private HoleFrame? _memory; // the page's last frame drawn in shared memory, copied, while it may come again
     private long _size; // width, height and scale, packed: set on the app thread, read on the compositor's
 
     /// <summary>The title the engine's window is given, by which the compositor knows it as this page's.</summary>
@@ -54,22 +52,72 @@ internal sealed unsafe class WebSurface(WebCompositor compositor, string token, 
         }
     }
 
-    /// <summary>The frame the page shows now, or null for none; on the compositor's thread.</summary>
+    // What a surface shows, the page's window or a popup over it: its frame, and a copy of the last one drawn in
+    // shared memory while it may come again.
+    private sealed class Layer(WebCompositor.Surface? surface)
+    {
+        public readonly WebCompositor.Surface? Surface = surface;
+        public HoleFrame? Current, Memory;
+    }
+
+    private readonly Layer _page = new(null);
+    private readonly List<Layer> _over = []; // the popups shown over the page, the last on top
+
+    // The layer a surface shows in: the page's, or its popup's, made as it first shows something. Under _lock.
+    private Layer? LayerOf(WebCompositor.Surface from, bool make)
+    {
+        if (from.Role != WebCompositor.SurfaceRole.Popup)
+        {
+            return _page;
+        }
+
+        foreach (Layer layer in _over)
+        {
+            if (layer.Surface == from)
+            {
+                return layer;
+            }
+        }
+
+        if (!make)
+        {
+            return null;
+        }
+
+        var made = new Layer(from);
+        _over.Add(made);
+        return made;
+    }
+
+    /// <summary>
+    /// The frame <paramref name="from"/> shows now, the page's window or a popup over it, or null for none (a popup
+    /// shown no more goes); on the compositor's thread.
+    /// </summary>
     internal void Show(HoleFrame? frame, WebCompositor.Surface from)
     {
         lock (_lock)
         {
-            HoleFrame? replaced = _current;
-            _current = frame;
+            if (LayerOf(from, frame != null) is not { } layer)
+            {
+                return;
+            }
+
+            HoleFrame? replaced = layer.Current;
+            layer.Current = frame;
             if (frame != null)
             {
                 frame.Gone = false;
             }
 
-            if (frame is { Planes: > 0 } && _memory is { } memory)
+            if ((frame is { Planes: > 0 } || frame == null) && layer.Memory is { } memory)
             {
-                _memory = null; // the engine draws on the GPU now: the copy it drew in memory before goes
+                layer.Memory = null; // drawn on the GPU now, or gone: the copy drawn in memory before goes
                 LetGo(memory);
+            }
+
+            if (frame == null && layer != _page)
+            {
+                _over.Remove(layer);
             }
 
             if (replaced != null && replaced != frame)
@@ -81,27 +129,29 @@ internal sealed unsafe class WebSurface(WebCompositor compositor, string token, 
         arrived();
     }
 
-    /// <summary>Copies a frame drawn in shared memory; on the compositor's thread.</summary>
-    internal HoleFrame Copy(nint shm)
+    /// <summary>Copies a frame <paramref name="from"/> drew in shared memory; on the compositor's thread.</summary>
+    internal HoleFrame Copy(nint shm, WebCompositor.Surface from)
     {
         int width = wl_shm_buffer_get_width(shm);
         int height = wl_shm_buffer_get_height(shm);
         int stride = wl_shm_buffer_get_stride(shm);
-        HoleFrame? memory = _memory;
-        if (memory == null || memory.Width != width || memory.Height != height || memory.Stride != stride)
+        HoleFrame? memory;
+        lock (_lock)
         {
-            // A frame object for each size: the renderer's image for the old one goes with it.
-            memory = new HoleFrame
+            Layer layer = LayerOf(from, true)!;
+            memory = layer.Memory;
+            if (memory == null || memory.Width != width || memory.Height != height || memory.Stride != stride)
             {
-                Width = width,
-                Height = height,
-                Stride = stride,
-                Pixels = (nint)NativeMemory.Alloc((nuint)(stride * height)),
-            };
-            lock (_lock)
-            {
-                HoleFrame? old = _memory;
-                _memory = memory;
+                // A frame object for each size: the renderer's image for the old one goes with it.
+                HoleFrame? old = memory;
+                memory = new HoleFrame
+                {
+                    Width = width,
+                    Height = height,
+                    Stride = stride,
+                    Pixels = (nint)NativeMemory.Alloc((nuint)(stride * height)),
+                };
+                layer.Memory = memory;
                 if (old != null)
                 {
                     LetGo(old);
@@ -121,11 +171,30 @@ internal sealed unsafe class WebSurface(WebCompositor compositor, string token, 
         }
     }
 
+    // Whether a layer shows or keeps the frame. Under _lock.
+    private bool Kept(HoleFrame frame)
+    {
+        if (frame == _page.Current || frame == _page.Memory)
+        {
+            return true;
+        }
+
+        foreach (Layer layer in _over)
+        {
+            if (frame == layer.Current || frame == layer.Memory)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     // A frame neither shown nor read any more goes: a dma-buf back to the engine, a copy's pixels freed (and the
     // renderer's image of it with them). One still read goes when the renderer's last read of it ends. Under _lock.
     private void LetGo(HoleFrame frame)
     {
-        if (frame == _current || frame == _memory || frame.Reads > 0)
+        if (frame.Reads > 0 || Kept(frame))
         {
             return;
         }
@@ -153,18 +222,39 @@ internal sealed unsafe class WebSurface(WebCompositor compositor, string token, 
         {
             lock (_lock)
             {
-                if (_current is { Gone: false } frame)
-                {
-                    frame.Reads++;
-                    return frame;
-                }
-
-                return null;
+                return Reading(_page.Current);
             }
         }
     }
 
-    public void Shown(HoleFrame frame) => compositor.FrameShown(this);
+    /// <summary>A popup's frame drawn over the page, counted as read as <see cref="Current"/> is.</summary>
+    public HoleFrame? Over(int layer)
+    {
+        lock (_lock)
+        {
+            return layer < _over.Count ? Reading(_over[layer].Current) : null; // a layer shows a frame while it is
+        }
+    }
+
+    // A frame to draw, counted as read: null for none, or one whose buffer went. Under _lock.
+    private static HoleFrame? Reading(HoleFrame? frame)
+    {
+        if (frame is not { Gone: false })
+        {
+            return null;
+        }
+
+        frame.Reads++;
+        return frame;
+    }
+
+    public void Shown(HoleFrame frame)
+    {
+        if (frame.PlaceWidth == 0) // the page's own: it may draw its next (a popup's are answered as it commits)
+        {
+            compositor.FrameShown(this);
+        }
+    }
 
     public void Read(HoleFrame frame)
     {
@@ -175,21 +265,33 @@ internal sealed unsafe class WebSurface(WebCompositor compositor, string token, 
         }
     }
 
+    // Lets go of a layer's copy, and of its frame where that's a copy. Under _lock.
+    private void Forget(Layer layer)
+    {
+        HoleFrame? current = layer.Current, memory = layer.Memory;
+        layer.Current = layer.Memory = null;
+        if (current is { Planes: 0 })
+        {
+            LetGo(current);
+        }
+
+        if (memory != null && memory != current)
+        {
+            LetGo(memory);
+        }
+    }
+
     /// <summary>Lets go of the pixels copied; the compositor has let go of the window.</summary>
     public void Dispose()
     {
         lock (_lock)
         {
-            HoleFrame? current = _current, memory = _memory;
-            _current = _memory = null;
-            if (current is { Planes: 0 })
+            Forget(_page);
+            while (_over.Count > 0)
             {
-                LetGo(current);
-            }
-
-            if (memory != null && memory != current)
-            {
-                LetGo(memory);
+                Layer layer = _over[^1];
+                _over.RemoveAt(_over.Count - 1);
+                Forget(layer);
             }
         }
     }

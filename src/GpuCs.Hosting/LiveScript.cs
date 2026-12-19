@@ -17,7 +17,8 @@ internal sealed class LiveScript
     public const string Help = """
         Live script commands (a real window, real time; names as the headless script finds them):
           wait <seconds>                    let it run
-          click "name" [role]               move there and click its middle
+          click "name" [role] [dx=0] [dy=0] move there and click its middle, or dx and dy px from it
+          menu "name" [role] [dx=0] [dy=0]  the same with the right button, as for a context menu
           key <combo>                       press and release, e.g. end, ctrl+a, alt+down
           wheel "name" <seconds> [dy=60] [hz=60] [flip=1.5]
                                             wheel ticks over its middle, dy each, turning round every flip seconds
@@ -213,7 +214,7 @@ internal sealed class LiveScript
             _retrying = false;
             // A role after the name narrows it, and the numbers after it keep their places.
             _role = Role.None;
-            bool findsElement = _command is "click" or "wheel" or "drag" or "thumb";
+            bool findsElement = _command is "click" or "menu" or "wheel" or "drag" or "thumb";
             if (findsElement && _words.Count > 2 && Semantics.TryParseRole(_words[2], out Role role))
             {
                 _role = role;
@@ -293,14 +294,17 @@ internal sealed class LiveScript
                 _due = now + HeadlessScript.Num(words[HeadlessScript.Arg(words, 1)]);
                 _command = "";
                 return true;
-            case "click":
+            case "click" or "menu":
                 {
                     Middle(Find(words, 1), out float x, out float y);
+                    x += Option(words, "dx", 0);
+                    y += Option(words, "dy", 0);
+                    PointerButton button = _command == "menu" ? PointerButton.Right : PointerButton.Left;
                     ui.PostEvent(new PlatformEvent { Kind = PlatformEventKind.PointerMove, X = x, Y = y });
                     ui.PostEvent(new PlatformEvent
                     {
                         Kind = PlatformEventKind.PointerDown,
-                        Button = PointerButton.Left,
+                        Button = button,
                         X = x,
                         Y = y,
                         Clicks = 1,
@@ -308,7 +312,7 @@ internal sealed class LiveScript
                     ui.PostEvent(new PlatformEvent
                     {
                         Kind = PlatformEventKind.PointerUp,
-                        Button = PointerButton.Left,
+                        Button = button,
                         X = x,
                         Y = y,
                         Clicks = 1,
