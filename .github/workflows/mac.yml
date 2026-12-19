@@ -56,7 +56,9 @@ jobs:
             > "$OUT/machine.txt" 2>&1
           cat "$OUT/machine.txt"
 
+      # Only the SDL fallback and its tests need them: gpu-cs's own window, Metal and the Mac's fonts are the system's.
       - name: Libraries
+        if: inputs.runner != 'macos-15-intel'
         run: brew install sdl3 sdl3_image freetype harfbuzz 2>&1 | tail -5
 
       - name: Build
@@ -88,7 +90,7 @@ jobs:
           exit $status
 
       - name: Gallery, every page
-        if: always() && !inputs.web-only
+        if: always() && !inputs.web-only && inputs.runner != 'macos-15-intel'
         continue-on-error: true
         timeout-minutes: 8
         run: |
@@ -206,7 +208,7 @@ jobs:
           exit $status
 
       - name: Web view
-        if: always()
+        if: always() && inputs.runner != 'macos-15-intel'
         continue-on-error: true
         timeout-minutes: 6
         run: |
@@ -215,39 +217,43 @@ jobs:
           if [ ! -x "$RUNNER_TEMP/macinput" ]; then
             swiftc -O .github/scripts/macinput.swift -o "$RUNNER_TEMP/macinput" 2>&1 | tail -5
           fi
-          input() { "$RUNNER_TEMP/macinput" "$@" || true; }
-          shot() { screencapture -x "$OUT/web-$1.png" || true; }
+          input() { echo "$(date -u +%H:%M:%S) input $*" >> "$OUT/web-steps.txt"; "$RUNNER_TEMP/macinput" "$@" || true; }
+          shot() { echo "$(date -u +%H:%M:%S) shot $1" >> "$OUT/web-steps.txt"; screencapture -x "$OUT/web-$1.png" || true; }
           python3 .github/scripts/webpages.py 8765 "$OUT/web-server.txt" &
           server=$!
           sleep 1
           curl -s -o /dev/null -w "server: %{http_code}\n" http://127.0.0.1:8765/
+          # The app's script types and clicks its own controls; each bare `window` it prints is a mark the steps
+          # here wait for, to take the screen or move the system's own mouse over the page.
           dotnet run --project samples/Gallery -c Release --no-build -- --live 'wait 1; window bounds 12 40 1000 640;
-            wait 1; click "Web view" tab; wait 6; click "Address" textfield; wait 6; click "Save to Downloads" button;
-            wait 3; click "Places" button; wait 2; click "A page from the app'"'"'s own address" menuitem; wait 3;
-            click "Address" textfield; wait 6; click "Find in the page" textfield; wait 3; click "Zoom in" button;
-            wait 0.5; click "Zoom in" button; wait 5.5; key escape; wait 1; click "About the page" button; wait 2;
-            key escape; wait 1; click "Print" button; wait 5; quit' \
+            wait 1; click "Web view" tab; wait 6; window; wait 1;
+            click "Address" textfield; key cmd+a; type http://127.0.0.1:8765/?download; key enter; wait 2; window;
+            wait 1; click "Save to Downloads" button; wait 3; window; wait 1;
+            click "Places" button; wait 1; window; wait 1; click "A page from the app'"'"'s own address" menuitem;
+            wait 3; window; wait 1;
+            click "Address" textfield; key cmd+a; type http://127.0.0.1:8765/; key enter; wait 3;
+            click "Find in the page" textfield; type needle; wait 2; window; wait 1;
+            click "Zoom in" button; wait 0.5; click "Zoom in" button; wait 2; window; wait 4; key escape; wait 1;
+            click "About the page" button; wait 2; window; wait 1; key escape; wait 1;
+            click "Print" button; wait 4; window; wait 2; quit' \
             > "$OUT/web.txt" 2>&1 &
           app=$!
-          for second in $(seq 40); do grep -q "\[gpu-cs\] display" "$OUT/web.txt" && break; sleep 1; done
-          start=$(date +%s.%N)
-          at() { sleep "$(echo "$1 - ($(date +%s.%N) - $start)" | bc | sed 's/^-.*/0/')"; }
-          at 7.5; shot 1-talk
-          at 9; input key cmd+a; input type "http://127.0.0.1:8765/?download"; input key return
-          at 13.5; shot 2-download
-          at 16.5; shot 3-saved
-          at 18.5; shot 4-places
-          at 21.5; shot 5-app-page
-          at 22.5; input key cmd+a; input type "http://127.0.0.1:8765/"; input key return
-          at 26; input scroll Gallery 600 200 0 -900
-          at 28.5; input type needle
-          at 30.5; shot 6-find
-          at 33.5; shot 7-zoom
-          at 34.5; input click Gallery 450 150 right
-          at 36; shot 8-menu
-          at 39.5; shot 9-dialog
-          at 44; shot 10-print
-          at 44.5; input key escape
+          mark() {
+            for tenth in $(seq 300); do
+              [ "$(grep -c '^\[live\] window ' "$OUT/web.txt")" -ge "$1" ] && return 0
+              sleep 0.1
+            done
+            echo "mark $1 not reached" >> "$OUT/web-steps.txt"
+          }
+          mark 1; shot 1-talk
+          mark 2; shot 2-download
+          mark 3; shot 3-saved
+          mark 4; shot 4-places
+          mark 5; shot 5-app-page
+          mark 6; shot 6-find
+          mark 7; shot 7-zoom; input click Gallery 450 400 right; sleep 1.5; shot 8-menu
+          mark 8; shot 9-dialog
+          mark 9; shot 10-print; input key escape
           wait $app
           status=$?
           kill $server 2>/dev/null || true
@@ -262,14 +268,22 @@ jobs:
         run: |
           # As it was, in SDL's window (GpuCsPlatform=sdl), and as it is, in gpu-cs's own: the size, the libraries
           # it links, and SDL's names in it. The own one runs with no Homebrew library to be found.
-          dotnet publish samples/Gallery -c Release -p:GpuCsPlatform=sdl -o "$RUNNER_TEMP/aot-sdl" -v:q -nologo \
-            > "$OUT/aot-build.txt" 2>&1
+          # An Intel Mac publishes osx-x64, as its own SDK does by itself, and has no SDL to compare with.
+          builds="aot-sdl aot"
+          if [ "$(uname -m)" = x86_64 ]; then
+            builds="aot"
+          else
+            dotnet publish samples/Gallery -c Release -p:GpuCsPlatform=sdl -o "$RUNNER_TEMP/aot-sdl" -v:q -nologo \
+              > "$OUT/aot-build.txt" 2>&1
+          fi
+
           dotnet publish samples/Gallery -c Release -o "$RUNNER_TEMP/aot" -v:q -nologo >> "$OUT/aot-build.txt" 2>&1
-          for build in aot-sdl aot; do
+          for build in $builds; do
             exe="$RUNNER_TEMP/$build/Gallery"
             {
               echo "== $build"
               ls -l "$RUNNER_TEMP/$build"
+              file "$exe"
               otool -L "$exe"
               echo "SDL_ names in it: $(strings "$exe" | grep -c 'SDL_')"
               echo "libSDL3 names in it: $(strings "$exe" | grep -c 'libSDL3')"
