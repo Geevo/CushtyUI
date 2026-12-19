@@ -27,7 +27,7 @@ public class WindowsNativeBundleTests
             Skip.Test("Statically linked NativeAOT build does not ship shared native DLLs");
         }
 
-        string? root = FindRepoRoot();
+        string? root = Repository.Root;
         if (root == null)
         {
             Skip.Test("not run from the repository");
@@ -66,16 +66,5 @@ public class WindowsNativeBundleTests
         await Assert.That(xml).Contains("M:GpuCs.UI.UiComponents.Expander``1(");
         await Assert.That(xml).Contains("M:GpuCs.UI.UiComponents.Table``1(");
         await Assert.That(xml).Contains("using");
-    }
-
-    private static string? FindRepoRoot()
-    {
-        string? directory = AppContext.BaseDirectory;
-        while (directory != null && !File.Exists(Path.Combine(directory, "GpuCs.slnx")))
-        {
-            directory = Path.GetDirectoryName(directory);
-        }
-
-        return directory;
     }
 }

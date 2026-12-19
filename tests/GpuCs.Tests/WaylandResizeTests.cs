@@ -112,11 +112,7 @@ public partial class WaylandResizeTests
             Skip.Test("Wayland only");
         }
 
-        string? root = AppContext.BaseDirectory;
-        while (root != null && !File.Exists(Path.Combine(root, "GpuCs.slnx")))
-        {
-            root = Path.GetDirectoryName(root);
-        }
+        string? root = Repository.Root;
 
         if (root == null)
         {

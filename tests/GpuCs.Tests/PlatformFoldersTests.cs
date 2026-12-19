@@ -99,11 +99,7 @@ public partial class PlatformFoldersTests
 
     private static string Src()
     {
-        string? root = AppContext.BaseDirectory;
-        while (root != null && !File.Exists(Path.Combine(root, "GpuCs.slnx")))
-        {
-            root = Path.GetDirectoryName(root);
-        }
+        string? root = Repository.Root;
 
         if (root == null)
         {

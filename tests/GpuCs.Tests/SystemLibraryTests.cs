@@ -27,11 +27,7 @@ public partial class SystemLibraryTests
     [Test]
     public async Task WindowsOwnLibrariesLoadFromSystem32Only()
     {
-        string root = AppContext.BaseDirectory;
-        while (!File.Exists(Path.Combine(root, "GpuCs.slnx")))
-        {
-            root = Path.GetDirectoryName(root)!;
-        }
+        string root = Repository.RootOrSkip();
 
         var imports = new List<string>();
         var wrong = new List<string>();
@@ -85,11 +81,7 @@ public partial class SystemLibraryTests
     [Test]
     public async Task NoAppLoadsOrLinksALibraryAPortReplaced()
     {
-        string root = AppContext.BaseDirectory;
-        while (!File.Exists(Path.Combine(root, "GpuCs.slnx")))
-        {
-            root = Path.GetDirectoryName(root)!;
-        }
+        string root = Repository.RootOrSkip();
 
         var found = new List<string>();
         string obj = $"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}";

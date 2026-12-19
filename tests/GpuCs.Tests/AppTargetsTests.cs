@@ -58,11 +58,7 @@ public class AppTargetsTests
 
     private static string? Root()
     {
-        string? root = AppContext.BaseDirectory;
-        while (root != null && !File.Exists(Path.Combine(root, "GpuCs.slnx")))
-        {
-            root = Path.GetDirectoryName(root);
-        }
+        string? root = Repository.Root;
 
         return root;
     }

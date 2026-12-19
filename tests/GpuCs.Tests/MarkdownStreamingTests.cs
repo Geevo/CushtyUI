@@ -78,13 +78,7 @@ public class MarkdownStreamingTests
 
     private static string Read(string path)
     {
-        string? folder = AppContext.BaseDirectory;
-        while (folder != null && !File.Exists(Path.Combine(folder, "GpuCs.slnx")))
-        {
-            folder = Path.GetDirectoryName(folder);
-        }
-
-        return File.ReadAllText(Path.Combine(folder!, path));
+        return File.ReadAllText(Path.Combine(Repository.RootOrSkip(), path));
     }
 
     // What a document shows: each part's kind and content, a rich part's blocks with their marks and numbers.

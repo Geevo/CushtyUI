@@ -72,11 +72,7 @@ public partial class TreeLayersTests
 
     private static string Folder()
     {
-        string? root = AppContext.BaseDirectory;
-        while (root != null && !File.Exists(Path.Combine(root, "GpuCs.slnx")))
-        {
-            root = Path.GetDirectoryName(root);
-        }
+        string? root = Repository.Root;
 
         if (root == null)
         {
