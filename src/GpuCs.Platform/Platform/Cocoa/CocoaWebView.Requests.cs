@@ -392,6 +392,7 @@ internal sealed unsafe partial class CocoaWebView
 
         List<WebMenuCommand> commands = asks ? page.CommandsOf(menu) : [];
         Objc.Call(menu, Sel("removeAllItems"));
+        Hide(menu);
         if (!asks)
         {
             return;
@@ -409,6 +410,17 @@ internal sealed unsafe partial class CocoaWebView
                 }
             }));
         page.Tell(NativeViewNews.Changed);
+    }
+
+    // AppKit adds items of its own after this (AutoFill, Services), so the emptied menu would still open: it's
+    // closed as its tracking starts, before it's drawn.
+    private static void Hide(nint menu)
+    {
+        nint modes = Objc.Send(
+            Objc.Class("NSArray"), Sels.ArrayWithObject, Objc.Constant(Objc.AppKit, "NSEventTrackingRunLoopMode"));
+        var later = (delegate* unmanaged<nint, nint, nint, nint, double, nint, void>)Objc.SendAddress;
+        later(menu, Sel("performSelector:withObject:afterDelay:inModes:"), Sel("cancelTrackingWithoutAnimation"), 0,
+            0, modes);
     }
 
     // The engine's items the view can run itself once its menu is gone, by their identifiers; separators kept

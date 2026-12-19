@@ -248,11 +248,11 @@ internal sealed unsafe partial class CocoaWebView : IWebView
         nint path = Graphics.CreatePath();
         var whole = new NSRect(0, 0, shown.Width, shown.Height);
         Graphics.AddRect(path, null, whole);
-        bool flipped = Objc.SendBool(layer, Sel("contentsAreFlipped"));
+        // A mask has no superlayer to take the view's flip from: its path goes up from the bottom, as Core
+        // Animation's does.
         foreach (RectF cover in _covers)
         {
-            double top = cover.Y - shown.Y;
-            double y = flipped ? top : shown.Height - top - cover.Height;
+            double y = shown.Height - (cover.Y - shown.Y) - cover.Height;
             Graphics.AddRect(path, null, new NSRect(cover.X - shown.X, y, cover.Width, cover.Height));
         }
 
