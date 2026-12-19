@@ -84,7 +84,7 @@ public sealed partial class MotionPage(GalleryApp app) : GalleryView
             "A spring is a duration and a bounce. Press a pill to send it to the other end, again before it lands " +
             "to turn it mid-flight. Each lane has its own spring."))
         {
-            using (Row().Gap(16).WrapItems(balance: true))
+            using (Row().Gap(16).WrapItems(Wrapping.Balanced))
             {
                 for (int i = 0; i < LaneSprings.Length; i++)
                 {

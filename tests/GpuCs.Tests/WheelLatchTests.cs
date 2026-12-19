@@ -217,7 +217,7 @@ public class WheelLatchTests
                     {
                         for (int i = 0; i < 10; i++)
                         {
-                            ui.Box().Id(i).Size(40, 20).Shrink(false).Fill(ColorF.White);
+                            ui.Box().Id(i).Size(40, 20).KeepSize().Fill(ColorF.White);
                         }
                     }
                 }

@@ -85,7 +85,7 @@ public sealed partial class DrawingPage(GalleryApp app) : GalleryView
         using (Card(2, "Shadows",
             "Offset, blur, spread and colour, as CSS's box-shadow, following the corners. "
             + "Press the last card to raise it."))
-        using (Row().Pad(4).PadBottom(24).Gap(20).WrapItems(balance: true))
+        using (Row().Pad(4).PadBottom(24).Gap(20).WrapItems(Wrapping.Balanced))
         {
             for (int i = 0; i < Elevations.Length; i++)
             {
@@ -151,7 +151,7 @@ public sealed partial class DrawingPage(GalleryApp app) : GalleryView
                     SwatchLabel("Radial, to the nearest side");
                 }
 
-                using (Swatch(3).RadialGradient(Colors.Accent, partner.WithAlpha(0.1f), toEdges: true))
+                using (Swatch(3).RadialGradient(Colors.Accent, partner.WithAlpha(0.1f), RadialExtent.Edges))
                 {
                     SwatchLabel("Radial, to the corners");
                 }
@@ -165,7 +165,7 @@ public sealed partial class DrawingPage(GalleryApp app) : GalleryView
             "A width for each side, solid, dashed or dotted, around any radius. "
             + "Drag the radius from a square to a circle."))
         {
-            using (Row().Gap(16).WrapItems(balance: true))
+            using (Row().Gap(16).WrapItems(Wrapping.Balanced))
             {
                 using (Edge(1).Border(1, Colors.FieldBorder))
                 {

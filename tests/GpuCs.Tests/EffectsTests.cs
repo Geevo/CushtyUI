@@ -86,7 +86,7 @@ public class EffectsTests
                 .Absolute(240, 20)
                 .Size(200, 200)
                 .Radius(100)
-                .RadialGradient(white, white.WithAlpha(0), toEdges: true);
+                .RadialGradient(white, white.WithAlpha(0), RadialExtent.Edges);
         }, 460, 240, 1);
         host.Settle();
         RgbaImage img = host.Capture();

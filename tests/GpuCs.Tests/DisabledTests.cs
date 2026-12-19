@@ -209,7 +209,7 @@ public class DisabledTests
             using (Column(id: 1, label: "Page").Width(400).Height(400).Scroll(ScrollMode.Vertical))
             {
                 using (Column(id: 1, label: "Pane")
-                    .Width(200).Height(300).Shrink(false)
+                    .Width(200).Height(300).KeepSize()
                     .Scroll(ScrollMode.Vertical)
                     .Scrollbars()
                     .Disabled(PaneOff))
@@ -220,7 +220,7 @@ public class DisabledTests
                     }
                 }
 
-                Box(id: 2).Height(1000).Shrink(false);
+                Box(id: 2).Height(1000).KeepSize();
             }
 
             if (AskOpen)

@@ -1124,7 +1124,7 @@ public static class ElementChecks
                     "lone-item",
                     $"is alone on the last line of {ElementInspection.Describe(in element)}{At(element)}, "
                         + $"under lines of {firstLine}.",
-                    "balance the lines (WrapItems(balance: true)), use a Grid() of Fr columns, "
+                    "balance the lines (WrapItems(Wrapping.Balanced)), use a Grid() of Fr columns, "
                         + "or let the items Grow() to fill each line."));
             }
         }
