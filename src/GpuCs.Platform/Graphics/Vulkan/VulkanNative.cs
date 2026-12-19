@@ -213,6 +213,19 @@ internal static unsafe class Vk
         return function;
     }
 
+    /// <summary>A function of an extension, or 0 where there's none: through the instance, or a device.</summary>
+    public static nint Function(nint instance, ReadOnlySpan<byte> name) => Find(instance, name, needed: false);
+
+    /// <summary>A function of a device's extension, or 0 where the device wasn't made with it.</summary>
+    public static nint DeviceFunction(nint device, ReadOnlySpan<byte> name)
+    {
+        var getDeviceProcAddr = (delegate* unmanaged<nint, byte*, nint>)Find(Gpu.Instance, "vkGetDeviceProcAddr"u8);
+        fixed (byte* text = name)
+        {
+            return getDeviceProcAddr(device, text);
+        }
+    }
+
     /// <summary>Finds everything else, through the instance: it works for any device made from it.</summary>
     public static void LoadInstance(nint instance)
     {

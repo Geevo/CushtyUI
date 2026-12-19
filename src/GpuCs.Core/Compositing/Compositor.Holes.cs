@@ -31,7 +31,7 @@ public sealed partial class Compositor
         {
             HashSet<int> ids = compositor._holeIds ??= [];
             bool changed = command.Value.X != 0 ? ids.Add(command.VisualId) : ids.Remove(command.VisualId);
-            if (changed)
+            if (changed || command.Value.Y != 0) // a new frame of the system's drawing in it
             {
                 compositor.NeedsRedraw = true;
             }

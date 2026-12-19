@@ -21,8 +21,8 @@ public enum NativeViewPresentation
     Layered,
 
     /// <summary>
-    /// Each frame handed over as a GPU texture the renderer draws in the scene as any image: no seam at all, glass
-    /// blurs the page too. A dma-buf imported into Vulkan, from WPE WebKit on Linux.
+    /// Each frame handed over as a GPU texture the renderer draws in the element's hole as any image: no seam at
+    /// all, clipped, faded and covered as the scene is. A dma-buf imported into Vulkan, from WebKitGTK on Linux.
     /// </summary>
     Frames,
 }
@@ -93,6 +93,11 @@ public enum NativeViewNews : byte
     LeftForward = 4,
     /// <summary>Shift+Tab left the view at its start: the focus goes back to the element before it.</summary>
     LeftBackward = 8,
+    /// <summary>
+    /// It drew a new frame for its hole (<see cref="NativeViewPresentation.Frames"/>): the window draws again, and
+    /// nothing is rendered for it.
+    /// </summary>
+    Drawn = 16,
 }
 
 /// <summary>

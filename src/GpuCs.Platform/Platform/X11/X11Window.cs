@@ -16,7 +16,7 @@ public sealed unsafe class X11Window : IPlatformWindow
     private LinuxWebViews? _webViews;
 
     /// <inheritdoc/>
-    IWebViewHost? IWindowControls.WebViews => _webViews ??= new LinuxWebViews();
+    IWebViewHost? IWindowControls.WebViews => _webViews ??= new LinuxWebViews(this);
 
     private static uint s_nextId = 1;
     private static readonly FrameStyle Style = FrameStyle.Current;

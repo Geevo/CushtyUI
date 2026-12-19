@@ -427,6 +427,10 @@ public struct CompositorCommand
     public static CompositorCommand Hole(int id, bool hole, double time) =>
         new() { Kind = CommandKind.SetHole, VisualId = id, Value = new(hole ? 1 : 0, 0, 0, 0), Time = time };
 
+    /// <summary>The system drew a new frame in the visual's place (a web page's): the window draws again.</summary>
+    public static CompositorCommand HoleDrawn(int id, double time) =>
+        new() { Kind = CommandKind.SetHole, VisualId = id, Value = new(1, 1, 0, 0), Time = time };
+
     public static CompositorCommand Text(
         int id, int glyphCount, int font, float size, double time, bool clip = false) =>
         new()

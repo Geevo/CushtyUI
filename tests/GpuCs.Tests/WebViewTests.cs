@@ -836,15 +836,16 @@ public class WebViewTests
     }
 
     [Test]
-    public async Task OnLinuxNoEngineIsMadeAndItSaysWhatItFound()
+    public async Task OnLinuxAWindowNotGpuCsOwnSaysSoRatherThanMakingAnEngine()
     {
         if (!OperatingSystem.IsLinux())
         {
             Skip.Test("Linux only");
         }
 
-        IWebView? view = new LinuxWebViews().CreateWebView(new WebViewState(), new WebViewSettings(), out string? why);
+        var host = new LinuxWebViews(window: null);
+        IWebView? view = host.CreateWebView(new WebViewState(), new WebViewSettings(), out string? why);
         await Assert.That(view).IsNull();
-        await Assert.That(why).Contains("WebKit");
+        await Assert.That(why).Contains("own window");
     }
 }

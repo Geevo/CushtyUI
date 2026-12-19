@@ -23,7 +23,7 @@ public sealed unsafe class Sdl3Window : IPlatformWindow, IWindowsFrameOwner
     {
         if (OperatingSystem.IsLinux())
         {
-            return new LinuxWebViews();
+            return new LinuxWebViews(null);
         }
 
         if (OperatingSystem.IsMacOS())

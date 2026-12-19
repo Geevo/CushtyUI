@@ -14,6 +14,14 @@ internal sealed unsafe class Gpu
     private static readonly Lock InstanceLock = new();
     private static nint s_instance;
 
+    private const int MostExtensions = 8;
+
+    /// <summary>
+    /// The device extensions beyond the swapchain that something the app uses asks for (a web view, for dma-bufs):
+    /// writes up to seven names a device on this GPU has, and says how many. Devices made from then on have them.
+    /// </summary>
+    public static delegate*<nint, byte**, uint> MoreExtensions;
+
     private static readonly Lock WindowsLock = new();
     private static Gpu? s_windows;
 
@@ -34,6 +42,18 @@ internal sealed unsafe class Gpu
     public required string Name { get; init; }
     public bool IsSoftware { get; private init; }
     public uint MaxImageSide { get; private init; }
+
+    /// <summary>The GPU the windows draw with now, or 0 before the first window's.</summary>
+    public static nint WindowsPhysical
+    {
+        get
+        {
+            lock (WindowsLock)
+            {
+                return s_windows?.Physical ?? 0;
+            }
+        }
+    }
 
     /// <summary>
     /// The process's one instance, never destroyed: NVIDIA's driver forgets Wayland's functions, which it keeps once
@@ -315,13 +335,20 @@ internal sealed unsafe class Gpu
         nint device;
         fixed (byte* swapchain = "VK_KHR_swapchain"u8)
         {
-            byte* extension = swapchain;
+            byte** extensions = stackalloc byte*[MostExtensions];
+            extensions[0] = swapchain;
+            uint count = 1;
+            if (MoreExtensions != null)
+            {
+                count += MoreExtensions(physical, extensions + 1);
+            }
+
             var info = new DeviceInfo
             {
                 QueueInfoCount = 1,
                 QueueInfos = &queue,
-                ExtensionCount = 1,
-                Extensions = &extension,
+                ExtensionCount = count,
+                Extensions = extensions,
             };
             Vk.Check(Vk.CreateDevice(physical, &info, 0, &device), "vkCreateDevice");
         }

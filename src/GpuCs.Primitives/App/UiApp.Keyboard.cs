@@ -18,7 +18,7 @@ public abstract partial class UiApp<TMsg>
             return;
         }
 
-        CommandScope.Saved scope = CommandScope.Enter(ui, this, inCommand: true);
+        CommandScope.Saved scope = CommandScope.Enter(ui, this, _sync, inCommand: true);
         try
         {
             OnKeyDown(ui, in platformEvent);

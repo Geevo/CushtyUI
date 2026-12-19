@@ -329,6 +329,10 @@ public sealed unsafe partial class VulkanRenderer : IRenderer
         Texture mainTarget = useSceneTarget ? _sceneTexture! : window;
         FillBuffers(scene);
         DescribeSets(mainTarget);
+        if (scene.HoleCount > 0 || _holes != null)
+        {
+            StartHoles(scene, scale);
+        }
 
         LastLayers = scene.Layers.Length;
         for (int index = 0; index < _plan.PassCount; index++)
@@ -356,6 +360,7 @@ public sealed unsafe partial class VulkanRenderer : IRenderer
         Submit(_slots[_slotCursor].ImageReady, _imagesDrawn[_imageIndex]);
         beforePresent?.Invoke();
         Present();
+        _holes?.Presented();
     }
 
     private void DrawPass(
@@ -395,7 +400,11 @@ public sealed unsafe partial class VulkanRenderer : IRenderer
         LayOut(LayerSource(pass.Target), Vk.LayoutRead);
         LayOut(target, Vk.LayoutTarget);
         BeginPass(pass.Clear ? _programs!.ClearPass : _programs!.LoadPass, target.Framebuffers[0], area, colour);
-        if (pass.End > pass.Start)
+        if (_holes is { Count: > 0 } holes)
+        {
+            holes.DrawPass(pass, scale);
+        }
+        else if (pass.End > pass.Start)
         {
             DrawQuads(pass, scale);
         }

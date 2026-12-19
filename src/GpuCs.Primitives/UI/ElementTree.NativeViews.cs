@@ -42,14 +42,15 @@ public sealed partial class ElementTree<TMsg>
             return made;
         }
 
-        // An update shows the view in the element at node: a view drawn between the window's layers is a hole in the
-        // frame there, and one that no longer is (its engine failed, or it moved to another node) isn't.
+        // An update shows the view in the element at node: a view drawn between the window's layers, or in the scene
+        // from its frames, is a hole in the frame there, and one that no longer is (its engine failed, or it moved to
+        // another node) isn't.
         public void Rendered(NativeViewControl control, ElementTree<TMsg> tree, int node)
         {
             _tree = tree;
             control.Seen = tree._generation;
             control.At = node;
-            int hole = control.View.Presentation == NativeViewPresentation.Layered ? node + 1 : 0;
+            int hole = control.View.Presentation != NativeViewPresentation.Window ? node + 1 : 0;
             if (control.Hole != 0 && control.Hole != hole)
             {
                 tree.Send(CompositorCommand.Hole(control.Hole, false, tree.Now));
@@ -274,6 +275,11 @@ public sealed partial class ElementTree<TMsg>
                 return NativeViewNews.None;
             }
 
+            if ((news & NativeViewNews.Drawn) != 0 && control.Hole != 0)
+            {
+                tree.Send(CompositorCommand.HoleDrawn(control.Hole, now));
+            }
+
             int node = control.At;
             bool here = tree._nodes[node].Alive && tree._focus.Node == node;
             if ((news & NativeViewNews.Focused) != 0 && !here && tree._nodes[node].Alive)
@@ -319,7 +325,7 @@ public sealed partial class ElementTree<TMsg>
                 Send();
             }
 
-            if (news != NativeViewNews.None)
+            if ((news & ~NativeViewNews.Drawn) != NativeViewNews.None)
             {
                 Redraw();
             }
