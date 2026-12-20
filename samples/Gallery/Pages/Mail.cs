@@ -330,7 +330,7 @@ public sealed partial class MailPage(GalleryApp app) : GalleryView
         ColorF fill = open ? Colors.Pressed : ColorF.Transparent;
         ColorF hoverFill = open ? Colors.Pressed : Colors.Hover;
         // Its button, left open for the caller's using to put its menu in.
-        Container drop = Row(id: key, role: Role.Button, label: name)
+        Container drop = Row(id: key, role: Role.Button)
             .MinHeight(32).PadX(8).PadY(4).Gap(6).ItemsCenter()
             .Fill(fill).HoverFill(hoverFill).Radius(Look.ControlRadius)
             .Tooltip(name).OnClick(click).Expanded(open);

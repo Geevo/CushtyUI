@@ -99,7 +99,7 @@ public sealed partial class RichToolbar(GalleryApp app, Func<RichTextState> docu
             iconColor = Colors.Text;
         }
 
-        using (Container button = Column(id: key, role: Role.Button, label: name)
+        using (Container button = Column(id: key, role: Role.Button)
             .Size(34).Center()
             .Fill(fill).HoverFill(on ? fill : Colors.Hover).PressedFill(Colors.Pressed).Radius(8)
             .Tooltip(name).OnClick(click).Checked(on))

@@ -989,7 +989,7 @@ public sealed partial class ChatPage : GalleryView
 
     private void Tool(int key, GpuCs.Imaging.VectorPath icon, string tip, Command click)
     {
-        using (Column(id: key, role: Role.Button, label: tip)
+        using (Column(id: key, role: Role.Button)
             .Size(28).Center()
             .HoverFill(Colors.Hover).PressedFill(Colors.Pressed).Radius(6)
             .Tooltip(tip).OnClick(click))

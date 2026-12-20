@@ -50,7 +50,7 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
     public static readonly DiagnosticDescriptor UnnamedIconButton = new(
         "GPUCS005", "A button with only an icon and no name",
         "{0} shows only an icon, so a screen reader has nothing to say for it and a person nothing to read on hover; "
-            + "add .Label(\"...\") and .Tooltip(\"...\") with what it does",
+            + "add .Tooltip(\"...\") with what it does, which names it too, or label: \"...\" for a name with no hint",
         Category, DiagnosticSeverity.Warning, isEnabledByDefault: true, helpLinkUri: Help + "GPUCS005");
 
     public static readonly DiagnosticDescriptor LambdaEachRender = new(

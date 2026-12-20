@@ -246,7 +246,7 @@ public sealed partial class GlassPage(GalleryApp app) : GalleryView
                 // Folded into the round button they fade out: their icons would show through its glass, and a
                 // liquid shape's fill is its members' fills mixed, so they would water down the round button's
                 // hover. Gone, they are no part of the shape.
-                using (Column(id: i + 1, role: Role.Button, label: ClusterNames[i])
+                using (Column(id: i + 1, role: Role.Button)
                     .Size(48).Center().Absolute(x, y)
                     .Fill(buttonFill).HoverFill(buttonHover).PressedFill(buttonPressed).Radius(24)
                     .Opacity(_cluster ? 1 : 0).Animate(spring)
@@ -261,7 +261,7 @@ public sealed partial class GlassPage(GalleryApp app) : GalleryView
             ColorF mainHover = _solid ? Colors.Accent : buttonHover;
             ColorF mainPressed = _solid ? Colors.Accent : buttonPressed;
             ColorF mainText = _solid ? Colors.OnAccent : Colors.Text;
-            using (Column(role: Role.Button, label: name)
+            using (Column(role: Role.Button)
                 .Size(64).Center().Absolute(CentreX - 32, CentreY - 32)
                 .Fill(mainFill).HoverFill(mainHover).PressedFill(mainPressed).Radius(32)
                 .Tooltip(name).OnClick(ToggleClusterCommand))

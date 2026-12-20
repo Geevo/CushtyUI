@@ -675,7 +675,7 @@ public sealed partial class EditorPage : GalleryView
             ColorF caseFill = _findCase ? Colors.Tint(Colors.Accent, 0.14f) : ColorF.Transparent;
             ColorF caseHover = _findCase ? Colors.Accent.WithAlpha(0.2f) : Colors.Hover;
             ColorF caseText = _findCase ? Colors.AccentText : Colors.Text;
-            using (Column(label: "Match case")
+            using (Column()
                 .Height(30).PadX(10).Center()
                 .Fill(caseFill).HoverFill(caseHover).PressedFill(Colors.Pressed).Radius(8)
                 .Tooltip("Match case").OnClick(ToggleMatchCaseCommand).Role(Role.Checkbox, _findCase).KeepsFocus())
