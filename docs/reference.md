@@ -745,6 +745,28 @@ palette closes and sends its `Run`. A command is found by its name's letters in 
 word's start first, then its `Keywords` and `Group` after every name. With nothing typed, the five taken lately
 come first, "recently used". `PaletteState.Score(text, query)` is the ranking, for a search of the app's own.
 
+A search in place, its results listed below the field rather than in a dialog (a sidebar's search):
+
+```csharp
+readonly ResultsState _results = new();
+
+using (Results(_results).Grow())                                  // the keys in it go to the results first
+{
+    SearchField(_query, "Search pages").OnChange(SearchCommand);
+    using (ResultList(label: "Search results").Grow().ScrollY())
+    {
+        foreach (Match match in _matches)
+        {
+            Result(_results, match.Name, OpenCommand(match.Id), match.Icon, id: match.Id);
+        }
+    }
+}
+```
+
+The field keeps the focus: Down and Up light a result, Enter takes the lit one as a click would, and typing lights
+the first, so Enter takes the best. A result takes no focus of its own, and a screen reader hears the lit one as the
+list's selected option. Headings between results are the app's own, `Text(...).Decorative()`.
+
 A rich-text editor:
 
 ```csharp

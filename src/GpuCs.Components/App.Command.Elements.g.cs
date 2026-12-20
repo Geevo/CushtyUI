@@ -1469,6 +1469,119 @@ public abstract partial class App
             state, commands, close, placeholder, style, words, id: id, role: role, label: label, callerFile: callerFile,
             callerLine: callerLine, callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.Results{TMsg}"/>
+    [Opens]
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected Container<Command> Results(
+        ResultsState state,
+        ElementId? id = null,
+        Role? role = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<Command> label = default,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+        => CurrentUi.Results(
+            state, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
+            callerMember: callerMember);
+
+    /// <inheritdoc cref="UiComponents.ResultList{TMsg}"/>
+    [Opens]
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected Container<Command> ResultList(
+        ElementId? id = null,
+        Role? role = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<Command> label = default,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+        => CurrentUi.ResultList(
+            id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
+            callerMember: callerMember);
+
+    /// <inheritdoc cref="UiComponents.Result{TMsg}(
+    ///     Ui{TMsg},
+    ///     ResultsState,
+    ///     ReadOnlySpan{char},
+    ///     TMsg,
+    ///     VectorPath?,
+    ///     ElementId?,
+    ///     Role?,
+    ///     UiLabel{TMsg},
+    ///     string,
+    ///     int,
+    ///     string)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected Element<Command> Result(
+        ResultsState state,
+        ReadOnlySpan<char> text,
+        Command open,
+        GpuCs.Imaging.VectorPath? icon = null,
+        ElementId? id = null,
+        Role? role = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<Command> label = default,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+        => CurrentUi.Result(
+            state, text, open, icon, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
+            callerMember: callerMember);
+
+    /// <inheritdoc cref="UiComponents.Result{TMsg}(
+    ///     Ui{TMsg},
+    ///     ResultsState,
+    ///     ReadOnlySpan{char},
+    ///     TMsg,
+    ///     VectorPath?,
+    ///     ElementId?,
+    ///     Role?,
+    ///     UiLabel{TMsg},
+    ///     string,
+    ///     int,
+    ///     string)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected Element<Command> Result(
+        ResultsState state,
+        [InterpolatedStringHandlerArgument("")] ref UiTextHandler<Command> text,
+        Command open,
+        GpuCs.Imaging.VectorPath? icon = null,
+        ElementId? id = null,
+        Role? role = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<Command> label = default,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+        => CurrentUi.Result(
+            state, ref text, open, icon, id: id, role: role, label: label, callerFile: callerFile,
+            callerLine: callerLine, callerMember: callerMember);
+
+    /// <inheritdoc cref="UiComponents.Result{TMsg}(
+    ///     Ui{TMsg},
+    ///     ResultsState,
+    ///     ReadOnlySpan{char},
+    ///     TMsg,
+    ///     VectorPath?,
+    ///     ElementId?,
+    ///     Role?,
+    ///     UiLabel{TMsg},
+    ///     string,
+    ///     int,
+    ///     string)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected Element<Command> Result(
+        ResultsState state,
+        Phrase text,
+        Command open,
+        GpuCs.Imaging.VectorPath? icon = null,
+        ElementId? id = null,
+        Role? role = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<Command> label = default,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+        => CurrentUi.Result(
+            state, text, open, icon, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
+            callerMember: callerMember);
+
     /// <inheritdoc cref="UiComponents.Chip{TMsg}(Ui{TMsg}, string, ElementId?, Role?, string, int, string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<Command> Chip(

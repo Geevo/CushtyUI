@@ -2119,6 +2119,189 @@ public static partial class UiComponents
         return element;
     }
 
+    /// <inheritdoc cref="ResultsCore{TMsg}(Ui{TMsg}, ResultsState, string, int, string)"/>
+    /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
+    [Opens]
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static Container<TMsg> Results<TMsg>(
+        this Ui<TMsg> ui,
+        ResultsState state,
+        ElementId? id = null,
+        Role? role = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "") where TMsg : struct
+    {
+        Element<TMsg> element = ResultsCore(ui, state, callerFile, callerLine, callerMember);
+
+        if (id.HasValue)
+        {
+            element.Id(id.Value);
+        }
+
+        if (role.HasValue)
+        {
+            element.Role(role.Value);
+        }
+
+        label.ApplyTo(element);
+
+        return ui.Open(element);
+    }
+
+    /// <inheritdoc cref="ResultListCore{TMsg}(Ui{TMsg}, string, int, string)"/>
+    /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
+    [Opens]
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static Container<TMsg> ResultList<TMsg>(
+        this Ui<TMsg> ui,
+        ElementId? id = null,
+        Role? role = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "") where TMsg : struct
+    {
+        Element<TMsg> element = ResultListCore(ui, callerFile, callerLine, callerMember);
+
+        if (id.HasValue)
+        {
+            element.Id(id.Value);
+        }
+
+        if (role.HasValue)
+        {
+            element.Role(role.Value);
+        }
+
+        label.ApplyTo(element);
+
+        return ui.Open(element);
+    }
+
+    /// <inheritdoc cref="ResultCore{TMsg}(
+    ///     Ui{TMsg},
+    ///     ResultsState,
+    ///     ReadOnlySpan{char},
+    ///     TMsg,
+    ///     VectorPath?,
+    ///     string,
+    ///     int,
+    ///     string)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static Element<TMsg> Result<TMsg>(
+        this Ui<TMsg> ui,
+        ResultsState state,
+        ReadOnlySpan<char> text,
+        TMsg open,
+        GpuCs.Imaging.VectorPath? icon = null,
+        ElementId? id = null,
+        Role? role = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "") where TMsg : struct
+    {
+        Element<TMsg> element = ResultCore(ui, state, text, open, icon, callerFile, callerLine, callerMember);
+
+        if (id.HasValue)
+        {
+            element.Id(id.Value);
+        }
+
+        if (role.HasValue)
+        {
+            element.Role(role.Value);
+        }
+
+        label.ApplyTo(element);
+
+        return element;
+    }
+
+    /// <inheritdoc cref="ResultCore{TMsg}(
+    ///     Ui{TMsg},
+    ///     ResultsState,
+    ///     ReadOnlySpan{char},
+    ///     TMsg,
+    ///     VectorPath?,
+    ///     string,
+    ///     int,
+    ///     string)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static Element<TMsg> Result<TMsg>(
+        this Ui<TMsg> ui,
+        ResultsState state,
+        [InterpolatedStringHandlerArgument("ui")] ref UiTextHandler<TMsg> text,
+        TMsg open,
+        GpuCs.Imaging.VectorPath? icon = null,
+        ElementId? id = null,
+        Role? role = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "") where TMsg : struct
+    {
+        Element<TMsg> element = ResultCore(
+            ui, state, ui.Format(ref text), open, icon, callerFile, callerLine, callerMember);
+
+        if (id.HasValue)
+        {
+            element.Id(id.Value);
+        }
+
+        if (role.HasValue)
+        {
+            element.Role(role.Value);
+        }
+
+        label.ApplyTo(element);
+
+        return element;
+    }
+
+    /// <inheritdoc cref="ResultCore{TMsg}(
+    ///     Ui{TMsg},
+    ///     ResultsState,
+    ///     ReadOnlySpan{char},
+    ///     TMsg,
+    ///     VectorPath?,
+    ///     string,
+    ///     int,
+    ///     string)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static Element<TMsg> Result<TMsg>(
+        this Ui<TMsg> ui,
+        ResultsState state,
+        Phrase text,
+        TMsg open,
+        GpuCs.Imaging.VectorPath? icon = null,
+        ElementId? id = null,
+        Role? role = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "") where TMsg : struct
+    {
+        Element<TMsg> element = ResultCore(
+            ui, state, ui.Format(text), open, icon, callerFile, callerLine, callerMember);
+
+        if (id.HasValue)
+        {
+            element.Id(id.Value);
+        }
+
+        if (role.HasValue)
+        {
+            element.Role(role.Value);
+        }
+
+        label.ApplyTo(element);
+
+        return element;
+    }
+
     /// <inheritdoc cref="ChipCore{TMsg}(Ui{TMsg}, string, string, int, string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Chip<TMsg>(

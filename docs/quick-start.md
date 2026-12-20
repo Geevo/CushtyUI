@@ -151,7 +151,7 @@ means the dialog's element (`click "Refund" button`).
 - Controls: `Button("text", SaveCommand, ButtonKind.Standard|Primary|Destructive|Link|Ghost)`, `Button(Icons.Back, "Orders", BackCommand)`
   (stock `Icons`: `Back Forward ChevronDown ChevronUp Search Close Check Plus Minus Menu More`; with no text,
   `label: "Close"`; a picker showing its value, `Button("Large", PickCommand, label: "Model: Large")`), `Checkbox Switch Radio RadioGroup
-  Segmented Slider Select ComboBox CommandPalette TextField PasswordField SearchField NumberField DateField ColorField Chip
+  Segmented Slider Select ComboBox CommandPalette Results TextField PasswordField SearchField NumberField DateField ColorField Chip
   ChipField Tabs Tab
   TabPanel Menu MenuBar ContextMenu Tooltip Dialog Confirm MessageBox Toasts Banner Progress ProgressRing Spinner
   Skeleton Accordion Expander TreeView Table TableRow Virtualize RichTextEditor Plot Image Icon Paragraph Span Field
@@ -171,6 +171,9 @@ means the dialog's element (`click "Refund" button`).
   taking a command closes it and sends its `Run`, the close command calls `_palette.Close()`. Its look:
   `style: new PaletteStyle { Width = 680, RowHeight = 32, FieldFill = ColorF.Transparent, ... }`. Listing files or
   headings: `words: new PaletteWords { Name = "Files", Search = "Search files", NoMatches = "No files match" }`.
+- A search with its results below it: `using (Results(_results)) { field; using (ResultList(label: "Results")) {
+  Result(_results, name, OpenCommand(id), icon, id: id); } }`; the field keeps the focus, Down and Up light a
+  result, Enter takes it.
 - `MenuButton("Build", _open, ToggleCommand)` holds its `Menu(PopupPlacement.Above)` as a `MenuTitle` does: a
   picker; `color: Colors.MutedText, chevron: 16` restyle its label and chevron. `Theme.KeyCaps` draws shortcuts as a cap a key (menus, palette, tooltips, `ShortcutKeys(chord)`), and a
   tooltip names its element's `Shortcut`.
