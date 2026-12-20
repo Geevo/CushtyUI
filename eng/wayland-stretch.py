@@ -9,7 +9,7 @@ surf = vp = None
 sizes, dest, buf = {}, None, None
 commits = stretched = 0; examples = []
 for line in open(sys.argv[1], errors="replace"):
-    m = re.search(r"get_viewport\(new id wp_viewport#(\d+), wl_surface#(\d+)\)", line)
+    m = re.search(r"get_viewport\(new id (?:wp_viewport|\[unknown\])#(\d+), wl_surface#(\d+)\)", line)
     if m and surf is None: vp, surf = m.group(1), m.group(2)
     m = re.search(r"create_immed\(new id wl_buffer#(\d+), (\d+), (\d+)", line) or \
         re.search(r"create_buffer\(new id wl_buffer#(\d+), -?\d+, (\d+), (\d+)", line)

@@ -167,7 +167,7 @@ public sealed unsafe partial class D3D11Renderer : IRenderer
     /// <summary>
     /// Starts making the device the first renderer will use, on a thread of its own, beside the app's fonts and window.
     /// </summary>
-    public static void StartDevice() => s_startedDevice ??= Task.Run(() => Native.MakeDevice(AdapterUse.Display));
+    public static Task StartDevice() => s_startedDevice ??= Task.Run(() => Native.MakeDevice(AdapterUse.Display));
 
     private static Gpu TakeDevice(bool offscreen, AdapterUse use)
     {

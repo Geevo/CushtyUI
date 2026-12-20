@@ -27,6 +27,31 @@ public partial class ShapingTests
         "ntailu.ttf",
     ];
 
+    // The same for Linux: fonts Fedora's and Debian's packages install under these names, each skipped where it
+    // isn't, found anywhere under the system's font folders.
+    private static readonly string[] LinuxFonts =
+    [
+        "LiberationSans-Regular.ttf", "LiberationSans-Bold.ttf", "LiberationSerif-Regular.ttf",
+        "LiberationSerif-Italic.ttf", "LiberationMono-Regular.ttf", "DejaVuSans.ttf", "DejaVuSerif.ttf",
+        "DejaVuSansMono.ttf", "Cantarell-VF.otf", "NotoSansCJK-VF.ttc", "NotoSansCJK-Regular.ttc",
+        "DroidSansFallbackFull.ttf", "NotoSansArabic[wght].ttf", "NotoSansArabic-Regular.ttf",
+        "NotoNaskhArabic[wght].ttf", "NotoNaskhArabic-Regular.ttf", "DroidKufi-Regular.ttf",
+        "DroidSansHebrew-Regular.ttf", "NotoSansHebrew[wght].ttf", "NotoSansHebrew-Regular.ttf",
+        "NotoSansDevanagari[wght].ttf", "NotoSansDevanagari-Regular.ttf", "NotoSansBengali[wght].ttf",
+        "NotoSansBengali-Regular.ttf", "NotoSansTamil[wght].ttf", "NotoSansTamil-Regular.ttf",
+        "NotoSansTelugu[wght].ttf", "NotoSansTelugu-Regular.ttf", "NotoSansMalayalam[wght].ttf",
+        "NotoSansMalayalam-Regular.ttf", "RIT-Rachana-Regular.otf", "NotoSansKhmer[wght].ttf",
+        "NotoSansKhmer-Regular.ttf", "NotoSerifKhmer[wght].ttf", "Padauk-Regular.ttf", "NotoSansMyanmar[wght].ttf",
+        "NotoSansMyanmar-Regular.ttf", "NotoSansThai[wght].ttf", "NotoSansThai-Regular.ttf", "DroidSansThai.ttf",
+        "NotoSansLao[wght].ttf", "NotoSansLao-Regular.ttf", "NotoSansSinhala[wght].ttf", "NotoSansSinhala-Regular.ttf",
+        "NotoSerifSinhala[wght].ttf", "Jomolhari-alpha3c-0605331.ttf", "NotoSerifTibetan[wght].ttf",
+        "NotoSansJavanese[wght].ttf", "NotoSansJavanese-Regular.ttf", "NotoSansMongolian-Regular.ttf",
+        "NotoSansPhagsPa-Regular.ttf", "NotoSansTaiLe-Regular.ttf", "NotoSansTaiTham[wght].ttf",
+        "NotoSansBalinese[wght].ttf", "NotoSansBalinese-Regular.ttf",
+    ];
+
+    private static readonly string[] LinuxFontFolders = ["/usr/share/fonts", "/usr/local/share/fonts"];
+
     // Text the default shaper takes: Latin with ligatures, kerning and stacked marks, Greek, Cyrillic, CJK, the
     // spaces and ignorables the shaper treats on its own, emoji sequences and a mark with nothing before it.
     private static readonly string[] DefaultTexts =
@@ -143,6 +168,25 @@ public partial class ShapingTests
                 }
             }
         }
+        else if (OperatingSystem.IsLinux())
+        {
+            var installed = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (string folder in LinuxFontFolders.Where(Directory.Exists))
+            {
+                foreach (string path in Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories))
+                {
+                    installed.TryAdd(Path.GetFileName(path), path);
+                }
+            }
+
+            foreach (string file in LinuxFonts)
+            {
+                if (installed.TryGetValue(file, out string? path))
+                {
+                    fonts.Add(new Font(file, File.ReadAllBytes(path)));
+                }
+            }
+        }
 
         return [.. fonts];
     }
@@ -225,7 +269,7 @@ public partial class ShapingTests
 
         Console.WriteLine($"Default shaper: {faces} faces, {differences.Compared} runs");
         differences.AssertNone();
-        await Assert.That(faces).IsGreaterThan(10);
+        await RequireFaces(faces, 10, "Latin, Greek, Cyrillic and CJK");
     }
 
     /// <summary>
@@ -236,7 +280,7 @@ public partial class ShapingTests
     public async Task JoiningAndHebrewScriptsShapeAsHarfBuzzDoes()
     {
         int faces = CompareScriptTexts("Arabic and Hebrew", JoiningAndHebrewTexts, [0x0627, 0x05D0]);
-        await Assert.That(faces).IsGreaterThan(4);
+        await RequireFaces(faces, 4, "Arabic and Hebrew");
     }
 
     /// <summary>
@@ -247,7 +291,7 @@ public partial class ShapingTests
     public async Task IndicScriptsShapeAsHarfBuzzDoes()
     {
         int faces = CompareScriptTexts("Indic", IndicTexts, [0x0915, 0x0995, 0x0B95, 0x0C15, 0x0D15]);
-        await Assert.That(faces).IsGreaterThan(1);
+        await RequireFaces(faces, 1, "Indic");
     }
 
     /// <summary>
@@ -258,7 +302,7 @@ public partial class ShapingTests
     public async Task KhmerAndMyanmarShapeAsHarfBuzzDoes()
     {
         int faces = CompareScriptTexts("Khmer and Myanmar", KhmerAndMyanmarTexts, [0x1780, 0x1000]);
-        await Assert.That(faces).IsGreaterThan(1);
+        await RequireFaces(faces, 1, "Khmer and Myanmar");
     }
 
     /// <summary>
@@ -269,7 +313,7 @@ public partial class ShapingTests
     public async Task ThaiAndHangulShapeAsHarfBuzzDoes()
     {
         int faces = CompareScriptTexts("Thai and Hangul", ThaiAndHangulTexts, [0x0E01, 0x0E81, 0xAC00, 0x1100]);
-        await Assert.That(faces).IsGreaterThan(3);
+        await RequireFaces(faces, 3, "Thai and Hangul");
     }
 
     /// <summary>
@@ -281,7 +325,19 @@ public partial class ShapingTests
     {
         uint[] probes = [0x0D9A, 0x0F40, 0xA98F, 0x1820, 0xA840, 0x1980, 0x1A00, 0x1B13];
         int faces = CompareScriptTexts("Universal Shaping Engine", UseTexts, probes);
-        await Assert.That(faces).IsGreaterThan(3);
+        await RequireFaces(faces, 3, "Universal Shaping Engine");
+    }
+
+    // More than this many faces were compared, or the comparison shows too little to count. Windows has them all; a
+    // Linux machine may have fewer of a script's fonts installed, and is skipped saying so.
+    private static async Task RequireFaces(int faces, int fewest, string scripts)
+    {
+        if (faces <= fewest && !OperatingSystem.IsWindows())
+        {
+            Skip.Test($"{faces} faces for {scripts} are installed here, too few to count: more than {fewest} needed");
+        }
+
+        await Assert.That(faces).IsGreaterThan(fewest);
     }
 
     // Each text on each face that has a glyph for one of the probe characters, at each size; returns the faces.

@@ -41,12 +41,12 @@ internal static unsafe class WaylandProtocols
         ShmPool = Core(library, "wl_shm_pool_interface");
         Buffer = Core(library, "wl_buffer_interface");
 
-        WmBase = Wl.Interface("xdg_wm_base", 5,
+        WmBase = Wl.Interface("xdg_wm_base", 6,
             ["destroy:", "create_positioner:n", "get_xdg_surface:no", "pong:u"], ["ping:u"]);
-        XdgSurface = Wl.Interface("xdg_surface", 5,
+        XdgSurface = Wl.Interface("xdg_surface", 6,
             ["destroy:", "get_toplevel:n", "get_popup:n?oo", "set_window_geometry:iiii", "ack_configure:u"],
             ["configure:u"]);
-        XdgToplevel = Wl.Interface("xdg_toplevel", 5,
+        XdgToplevel = Wl.Interface("xdg_toplevel", 6,
             [
                 "destroy:", "set_parent:?o", "set_title:s", "set_app_id:s", "show_window_menu:ouii", "move:ou",
                 "resize:ouu", "set_max_size:ii", "set_min_size:ii", "set_maximized:", "unset_maximized:",

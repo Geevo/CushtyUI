@@ -29,6 +29,9 @@ internal static class RendererFactory
     private static Task<RendererBackend>? s_linuxDefault;
     private static readonly Lock LinuxDefaultLock = new();
 
+    // The device StartDevice began making, on a thread of its own.
+    private static Task? s_deviceStarting;
+
     // On Linux, in gpu-cs's own windows and headless unless SDL's were asked for, Vulkan and OpenGL ES both draw:
     // OpenGL ES where a virtual machine, an older GPU or a remote session has no Vulkan on a GPU.
     private static bool BothOnLinux => OperatingSystem.IsLinux() && (OwnWindows || OwnAskedOnLinux);
@@ -88,7 +91,7 @@ internal static class RendererFactory
                 RendererBackend picked = LinuxOrder(VulkanRenderer.Probe(), GlesRenderer.Probe);
                 if (picked == RendererBackend.Vulkan)
                 {
-                    VulkanRenderer.StartDevice();
+                    Volatile.Write(ref s_deviceStarting, VulkanRenderer.StartDevice());
                 }
 
                 return picked;
@@ -180,20 +183,31 @@ internal static class RendererFactory
             return;
         }
 
-        switch (Choose(requested, out _))
+        Task? starting = Choose(requested, out _) switch
         {
-            case RendererBackend.D3D11:
-                D3D11Renderer.StartDevice();
-                break;
-            case RendererBackend.Vulkan:
-                VulkanRenderer.StartDevice();
-                break;
-            case RendererBackend.Metal when OperatingSystem.IsMacOS():
-                MetalRenderer.StartDevice();
-                break;
-            case RendererBackend.SdlGpu when !OwnWindows:
-                SdlGpuRenderer.StartDevice();
-                break;
+            RendererBackend.D3D11 => D3D11Renderer.StartDevice(),
+            RendererBackend.Vulkan => VulkanRenderer.StartDevice(),
+            RendererBackend.Metal when OperatingSystem.IsMacOS() => MetalRenderer.StartDevice(),
+            RendererBackend.SdlGpu when !OwnWindows => SdlGpuRenderer.StartDevice(),
+            _ => null,
+        };
+        Volatile.Write(ref s_deviceStarting, starting);
+    }
+
+    /// <summary>
+    /// Waits for the device <see cref="StartDevice"/> began, made or failed, for an app that leaves before its first
+    /// window takes it: one leaving while NVIDIA's Linux driver was still making it crashed as the process exited.
+    /// </summary>
+    public static void FinishStartingDevice()
+    {
+        try
+        {
+            s_linuxDefault?.Wait();
+            Volatile.Read(ref s_deviceStarting)?.Wait();
+        }
+        catch (AggregateException)
+        {
+            // A device that couldn't be made is the window's to report, and this app has none.
         }
     }
 

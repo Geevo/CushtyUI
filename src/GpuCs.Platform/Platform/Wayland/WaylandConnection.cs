@@ -204,7 +204,8 @@ internal static unsafe partial class WaylandConnection
         }
         else if (Wl.Is(interfaceName, "xdg_wm_base"u8))
         {
-            WmBase = Bind(name, WaylandProtocols.WmBase, version, 5);
+            // 6 for the suspended state, which says the window can't be seen (minimised, say).
+            WmBase = Bind(name, WaylandProtocols.WmBase, version, 6);
             Listen(WmBase, WaylandObject.WmBase);
         }
         else if (Wl.Is(interfaceName, "wl_seat"u8) && Seat == 0)

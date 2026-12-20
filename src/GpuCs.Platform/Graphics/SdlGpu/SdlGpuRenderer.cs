@@ -228,12 +228,14 @@ public sealed unsafe partial class SdlGpuRenderer : IRenderer
     /// the app loads its fonts and opens its window; the first renderer made takes it. Nothing where SDL won't use
     /// D3D12.
     /// </summary>
-    public static void StartDevice()
+    public static Task? StartDevice()
     {
         if (WillUseD3D12() && s_startedDevice == null)
         {
             s_startedDevice = Task.Run(D3D12DeviceHold.Make);
         }
+
+        return s_startedDevice;
     }
 
     private static bool WillUseD3D12()
