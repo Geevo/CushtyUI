@@ -32,6 +32,13 @@ internal sealed class MixerPage : Page
 
         Text("Drag the volume to hear it.");
         Slider(Volume, label: "Volume").Width(200);
+        // A take in a frame that clips it, as a picture's frame does.
+        using (Row().PadStart(24))
+        using (Column().Size(160, 40).PadStart(20).Clip())
+        {
+            Text("Solo take").FillWidth().FillHeight();
+        }
+
         for (int row = 0; row < 10; row++)
         {
             Text($"Send {row}", id: row + 100).Height(30);
@@ -46,6 +53,7 @@ internal sealed partial class SearchApp : App
     public readonly SearchIndex Words = new();
     public readonly List<SearchHit> Hits = [];
     public readonly MixerPage Mixer = new();
+    public string Query = "volume";
     private bool _mixer;
 
     protected override void Render()
@@ -74,7 +82,7 @@ internal sealed partial class SearchApp : App
     {
         Index(Mixer, Words, group: 1);
         Hits.Clear();
-        Words.Find("volume", Hits);
+        Words.Find(Query, Hits);
     }
 
     [Command]
@@ -142,6 +150,33 @@ public class SearchIndexTests
         int frames = host.FramesRendered;
         host.Advance(2);
         await Assert.That(host.FramesRendered - frames).IsEqualTo(0).Because("nothing is left to draw");
+    }
+
+    // A match in a box that clips it is lit round the box: the glow shows past the box's edge while it's lit, and
+    // is gone after.
+    [Test]
+    public async Task AMatchInABoxThatClipsItIsLitRoundTheBox()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new SearchApp { Query = "solo" };
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 300, Fonts = fonts });
+        host.Settle();
+        host.Click("Find volume", Role.Button);
+        host.Click("Open first", Role.Button);
+        host.Settle();
+        host.Advance(0.5);
+        host.Settle();
+        RectF take = host.Find("Solo take").Bounds;
+        int x = (int)take.X - 20 - 3; // the frame's edge is 20 before the text
+        int y = (int)(take.Y + (take.Height / 2));
+        byte[] lit = host.Capture().Pixel(x, y).ToArray();
+
+        host.Advance(UiComponents.FoundSeconds + 0.5);
+        host.Settle();
+        byte[] after = host.Capture().Pixel(x, y).ToArray();
+        int difference = Math.Abs(lit[0] - after[0]) + Math.Abs(lit[1] - after[1]) + Math.Abs(lit[2] - after[2]);
+        await Assert.That(difference).IsGreaterThan(30).Because($"lit {string.Join(',', lit)}, after "
+            + string.Join(',', after));
     }
 
     // Finding allocates nothing once the list has room.

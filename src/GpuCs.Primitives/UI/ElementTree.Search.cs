@@ -75,12 +75,17 @@ public sealed partial class ElementTree<TMsg>
     /// <summary>
     /// Draws <paramref name="glow"/> round <paramref name="node"/> in place of its own shadow, springing in, until
     /// -1 (or another node) is marked, when it fades out on the element's spring. A mark on an element that goes goes
-    /// with it.
+    /// with it. In a box that clips what's in it (a picture's frame), the glow goes round the box, where it shows.
     /// </summary>
     public void Mark(int node, BoxShadow glow)
     {
         int was = MarkedNode;
         bool lives = node >= 0 && node < _nodes.Capacity && _nodes[node].Alive;
+        if (lives)
+        {
+            node = OutsideClips(node);
+        }
+
         _marked = lives ? node : -1;
         _markedMade = lives ? _nodes[node].Made : 0;
         _markGlow = glow;
@@ -93,6 +98,20 @@ public sealed partial class ElementTree<TMsg>
         {
             SyncPaint(_marked, interaction: false);
         }
+    }
+
+    // The element itself, or the outermost box round it that clips without scrolling, whose edge would cut its glow.
+    // A scroller's edge stays: the element is scrolled clear of it.
+    private int OutsideClips(int node)
+    {
+        int parent = _nodes[node].Parent;
+        while (parent >= 0 && _nodes[parent].Layout.Clip && _nodes[parent].Layout.Scroll == ScrollMode.None)
+        {
+            node = parent;
+            parent = _nodes[node].Parent;
+        }
+
+        return node;
     }
 
     /// <summary>The element marked now, -1 for none (for the tests).</summary>
