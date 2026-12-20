@@ -5,11 +5,12 @@ namespace GpuCs.Platform.Cocoa;
 /// <summary>
 /// A window's web views on macOS: WKWebView, from the WebKit the system has, opened as the first web view asks for
 /// it (never linked), so an app that shows none loads none of it.
-/// <para>Each page is an NSView in the window's view, over the Metal layer the app draws into, placed at its
-/// element's rectangle as Windows places its child window (<see cref="NativeViewPresentation.Window"/>): clipped to
-/// what of the element is shown, with holes cut where the app's popups and dialogs lie over it, so they show and take
-/// the clicks there. AppKit gives the page the mouse, the trackpad, keys, the input method, the cursor and drags
-/// itself; Tab goes into it and out of it through the window's key view loop.</para>
+/// <para>Each page is an NSView in the window's view, between the Metal layer the app draws into and a second one
+/// the app draws what comes after the page into (<see cref="NativeViewPresentation.Layered"/>, <see
+/// cref="CocoaLayers"/>), placed at its element's rectangle and clipped to what of the element is shown. The app's
+/// popups, a dialog's scrim and shadows show over it, and take the clicks where they lie. AppKit gives the page the
+/// mouse, the trackpad, keys, the input method, the cursor and drags itself; Tab goes into it and out of it through
+/// the window's key view loop.</para>
 /// <para>What a Mac's WebKit can't do: mute a page or say whether it plays sound (no public call), ask the app for
 /// the location, notifications or reading the clipboard (location and notifications are refused, the clipboard is the
 /// engine's own paste prompt), or say which of the matches Find shows (its count is the page's text, read by a

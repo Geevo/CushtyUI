@@ -5,7 +5,9 @@ namespace GpuCs.Platform.Cocoa;
 
 /// <summary>
 /// A WKWebView in an element's rectangle (<see cref="CocoaWebViews"/>): a view of the engine's own in a clipping
-/// view of gpu-cs's, in the window's view. Called on the main thread, the app's, where WebKit's delegates answer too.
+/// view of gpu-cs's, in the window's view between its layers (<see cref="CocoaLayers"/>), so what the app draws over
+/// the page (popups, a dialog's scrim, shadows) shows over it. Called on the main thread, the app's, where WebKit's
+/// delegates answer too.
 /// </summary>
 [System.Runtime.Versioning.SupportedOSPlatform("macos")]
 internal sealed unsafe partial class CocoaWebView : IWebView
@@ -52,7 +54,7 @@ internal sealed unsafe partial class CocoaWebView : IWebView
         });
     }
 
-    public NativeViewPresentation Presentation => NativeViewPresentation.Window;
+    public NativeViewPresentation Presentation => NativeViewPresentation.Layered;
 
     public WebViewFeatures Features
     {
@@ -120,7 +122,10 @@ internal sealed unsafe partial class CocoaWebView : IWebView
         Objc.Call(_before, Sel("setNextKeyView:"), _webView);
         Objc.Call(_webView, Sel("setNextKeyView:"), _after);
         Objc.Call(_clip, Sel("setHidden:"), 1);
-        Objc.Call(_window.View, Sel("addSubview:"), _clip);
+        CocoaLayers layers = CocoaLayers.For(_window);
+        const nint Below = -1; // NSWindowBelow
+        Objc.Call(_window.View, Sel("addSubview:positioned:relativeTo:"), _clip, Below, layers.Over);
+        layers.AddView();
     }
 
     private nint Edge()
@@ -202,11 +207,10 @@ internal sealed unsafe partial class CocoaWebView : IWebView
             _ = Objc.Send(_webView, Sel("setFrame:"), pageFrame);
         }
 
-        if (moved || coversHash != _coversHash)
+        if (coversHash != _coversHash)
         {
             _coversHash = coversHash;
-            _covers = covers.ToArray();
-            Cut(shown);
+            _covers = covers.ToArray(); // where the page takes no click
         }
 
         Show(true);
@@ -226,89 +230,6 @@ internal sealed unsafe partial class CocoaWebView : IWebView
         }
 
         Objc.Call(_clip, Sel("setHidden:"), visible ? 0 : 1);
-    }
-
-    // The app's popups over the page are holes in the clip's layer, the window's own drawing showing through; with
-    // none, it's whole again.
-    private void Cut(RectF shown)
-    {
-        nint layer = Objc.Send(_clip, Sel("layer"));
-        if (layer == 0)
-        {
-            return;
-        }
-
-        if (_covers.Length == 0)
-        {
-            Objc.Call(layer, Sel("setMask:"), 0);
-            return;
-        }
-
-        nint pool = Objc.PoolPush();
-        nint path = Graphics.CreatePath();
-        var whole = new NSRect(0, 0, shown.Width, shown.Height);
-        // The clip's layer draws flipped, as its view is (measured: a hole at y 0 shows at the top), and its mask
-        // with it.
-        bool flipped = Objc.SendBool(layer, Sel("contentsAreFlipped"));
-        foreach (RectF cell in Uncovered(shown))
-        {
-            double top = cell.Y - shown.Y;
-            double y = flipped ? top : shown.Height - top - cell.Height;
-            Graphics.AddRect(path, null, new NSRect(cell.X - shown.X, y, cell.Width, cell.Height));
-        }
-
-        nint mask = Objc.Send(Objc.Class("CAShapeLayer"), Sel("layer"));
-        _ = Objc.Send(mask, Sel("setFrame:"), whole);
-        Objc.Call(mask, Sel("setPath:"), path);
-        Objc.Call(layer, Sel("setMask:"), mask);
-        Graphics.Release(path);
-        Objc.PoolPop(pool);
-    }
-
-    // The part shown less every cover, as cells of a grid on the covers' edges: where covers overlap, an even-odd
-    // path of them would fill the overlap back in.
-    private List<RectF> Uncovered(RectF shown)
-    {
-        var xs = new SortedSet<float> { shown.X, shown.Right };
-        var ys = new SortedSet<float> { shown.Y, shown.Bottom };
-        foreach (RectF cover in _covers)
-        {
-            xs.Add(Math.Clamp(cover.X, shown.X, shown.Right));
-            xs.Add(Math.Clamp(cover.Right, shown.X, shown.Right));
-            ys.Add(Math.Clamp(cover.Y, shown.Y, shown.Bottom));
-            ys.Add(Math.Clamp(cover.Bottom, shown.Y, shown.Bottom));
-        }
-
-        float[] columns = [.. xs];
-        float[] rows = [.. ys];
-        var cells = new List<RectF>();
-        for (int row = 0; row + 1 < rows.Length; row++)
-        {
-            for (int column = 0; column + 1 < columns.Length; column++)
-            {
-                var cell = new RectF(columns[column], rows[row], columns[column + 1] - columns[column],
-                    rows[row + 1] - rows[row]);
-                if (cell.Width > 0 && cell.Height > 0 && !CoveredAt(cell.Center))
-                {
-                    cells.Add(cell);
-                }
-            }
-        }
-
-        return cells;
-    }
-
-    private bool CoveredAt(Vector2 point)
-    {
-        foreach (RectF cover in _covers)
-        {
-            if (point.X > cover.X && point.X < cover.Right && point.Y > cover.Y && point.Y < cover.Bottom)
-            {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     private static int HashOf(ReadOnlySpan<RectF> covers)
@@ -414,6 +335,7 @@ internal sealed unsafe partial class CocoaWebView : IWebView
         Objc.Call(_webView, Sel("setUIDelegate:"), 0);
         Objc.Call(_webView, Sel("stopLoading"));
         Objc.Call(_clip, Sel("removeFromSuperview"));
+        _window.Layers?.RemoveView();
         ByObject.Remove(_delegate);
         ByObject.Remove(_webView);
         ByObject.Remove(_clip);
@@ -512,27 +434,5 @@ internal sealed unsafe partial class CocoaWebView : IWebView
     {
         Of(self)?.LeftBy(self);
         return 1;
-    }
-
-    // CoreGraphics' paths, for the clip's mask.
-    private static class Graphics
-    {
-        private static readonly nint Library =
-            NativeLibrary.Load("/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics");
-
-        private static readonly delegate* unmanaged<nint> Create =
-            (delegate* unmanaged<nint>)NativeLibrary.GetExport(Library, "CGPathCreateMutable");
-
-        private static readonly delegate* unmanaged<nint, void*, NSRect, void> Add =
-            (delegate* unmanaged<nint, void*, NSRect, void>)NativeLibrary.GetExport(Library, "CGPathAddRect");
-
-        private static readonly delegate* unmanaged<nint, void> Free =
-            (delegate* unmanaged<nint, void>)NativeLibrary.GetExport(Library, "CGPathRelease");
-
-        public static nint CreatePath() => Create();
-
-        public static void AddRect(nint path, void* transform, NSRect rect) => Add(path, transform, rect);
-
-        public static void Release(nint path) => Free(path);
     }
 }

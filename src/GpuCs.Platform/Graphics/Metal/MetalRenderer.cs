@@ -299,16 +299,8 @@ public sealed unsafe partial class MetalRenderer : IRenderer
 
         nint mainTarget = useSceneTarget ? _sceneTexture : IsOffscreen ? _targetTexture : _drawableTexture;
         LastLayers = scene.Layers.Length;
-        for (int index = 0; index < _plan.PassCount; index++)
-        {
-            ref readonly FramePlan.Pass pass = ref _plan.PassAt(index);
-            DrawPass(pass, quads, mainTarget, clear, scale);
-            if (pass.Backdrop >= 0 && !_plan.SegmentAt(pass.Backdrop).Reused)
-            {
-                EncodeBackdrop(mainTarget, pass.Backdrop);
-            }
-        }
-
+        LayerDrawing? layered = LayerHook.Drawing;
+        DrawPasses(quads, mainTarget, layered?.Split(this, scene) ?? int.MaxValue, clear, scale);
         if (!IsOffscreen)
         {
             if (useSceneTarget)
@@ -316,6 +308,7 @@ public sealed unsafe partial class MetalRenderer : IRenderer
                 CopySceneToWindow();
             }
 
+            layered?.Present(this);
             beforePresent?.Invoke();
             Present();
         }

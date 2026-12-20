@@ -219,6 +219,12 @@ jobs:
           fi
           input() { echo "$(date -u +%H:%M:%S) input $*" >> "$OUT/web-steps.txt"; "$RUNNER_TEMP/macinput" "$@" || true; }
           shot() { echo "$(date -u +%H:%M:%S) shot $1" >> "$OUT/web-steps.txt"; screencapture -x "$OUT/web-$1.png" || true; }
+          # Shots 70 ms apart over a second, for a fade: some land in it.
+          burst() {
+            pids=""
+            for frame in $(seq 12); do screencapture -x "$OUT/web-$1-$frame.png" & pids="$pids $!"; sleep 0.07; done
+            wait $pids
+          }
           python3 .github/scripts/webpages.py 8765 "$OUT/web-server.txt" &
           server=$!
           sleep 1
@@ -236,7 +242,7 @@ jobs:
             type "\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\bhttp://127.0.0.1:8765/" cps=100; key enter; wait 3;
             click "Find in the page" textfield; type "needle"; wait 2; window; wait 1;
             click "Zoom in" button; wait 0.5; click "Zoom in" button; wait 2; window; wait 4; key escape; wait 1;
-            click "About the page" button; wait 2; window; wait 1; key escape; wait 1;
+            window; wait 0.5; click "About the page" button; wait 2; window; wait 4;
             click "Print" button; wait 4; window; wait 2; quit' \
             > "$OUT/web.txt" 2>&1 &
           app=$!
@@ -255,8 +261,9 @@ jobs:
           mark 5; shot 5-app-page
           mark 6; shot 6-find
           mark 7; shot 7-zoom; input click Gallery 450 400 right; sleep 1.5; shot 8-menu
-          mark 8; shot 9-dialog
-          mark 9; shot 10-print; input key escape
+          mark 8; burst 9-dialog-opening
+          mark 9; shot 9-dialog; { sleep 0.3; input key escape; } & burst 9-dialog-closing
+          mark 10; shot 10-print; input key escape
           wait $app
           status=$?
           kill $server 2>/dev/null || true

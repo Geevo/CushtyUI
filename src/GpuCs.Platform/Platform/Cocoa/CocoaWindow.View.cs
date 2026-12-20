@@ -14,6 +14,12 @@ public sealed unsafe partial class CocoaWindow
     private bool _leftHeld;
     private PointerButton _leftAs = PointerButton.Left; // a Control-click is a right click, down and up
 
+    /// <summary>The CAMetalLayer the renderer draws into.</summary>
+    internal nint Layer => _layer;
+
+    /// <summary>The layers its web pages are drawn between, once the first is shown.</summary>
+    internal CocoaLayers? Layers { get; set; }
+
     private void MakeView()
     {
         NSRect bounds = Objc.SendRect(Objc.Send(_window, Objc.Sel("contentView")), Sels.Bounds);

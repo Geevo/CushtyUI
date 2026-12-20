@@ -335,6 +335,8 @@ public sealed unsafe partial class CocoaWindow : IPlatformWindow
             {
                 Objc.Call(_layer, Objc.Sel("setContentsScale:"), (double)scale);
             }
+
+            Layers?.Scaled(scale);
         }
 
         if (IsShown)

@@ -474,8 +474,9 @@ A dialog's scrim leaves the page undimmed, a transform or a spring moving the el
 lands, and its corners are square. Headless, it shows its address and starts nothing; an app that never shows one
 keeps none of it (2 KB in the Notes app's NativeAOT executable).
 
-On macOS (12 or later) the page is a `WKWebView` placed on the element in the window's own view, cut round what is
-drawn over it, with the same Tab order, focus, menus, downloads, sign-in, certificates, find, zoom, print, PDF,
+On macOS (12 or later) the page is a `WKWebView` placed on the element in the window's own view, between the
+window's Metal layer and a second one over it where the app draws what comes after the page (popups, a dialog's
+scrim, shadows), so they dim and fade over it as over the rest; with the same Tab order, focus, menus, downloads, sign-in, certificates, find, zoom, print, PDF,
 cookies and the app's own address (`gpucs-app://app/`). WebKit is opened only when a page is first shown. What the
 Mac can't do: `SetMuted` and the audio state (WebKit has no call for them); location, notification and clipboard
 asks (it answers them itself); `Find` counts its matches by a script in the page, and the active one as the
