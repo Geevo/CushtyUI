@@ -74,6 +74,7 @@ public class CommandGeneratorTests
     {
         const string Wrong = """
             using GpuCs.UI;
+            using System.Threading.Tasks;
             public sealed class NotPartial
             {
                 [Command] private void Save() { }
@@ -85,6 +86,7 @@ public class CommandGeneratorTests
                 [Command] private void Three(int row, int column, int span) { }
                 [Command] private void Words(string first, string second) { }
                 [Command] private void Wide(long at, int by) { }
+                [Command] private async Task Load() => await Task.Yield();
             }
             """;
         (_, ImmutableArray<Diagnostic> found) = Run(Wrong);
@@ -94,13 +96,14 @@ public class CommandGeneratorTests
                 .Where(diagnostic => diagnostic.Id == "GPUCS006")
                 .Select(diagnostic => diagnostic.GetMessage()),
         ];
-        await Assert.That(messages.Length).IsEqualTo(6).Because(string.Join("\n", messages));
+        await Assert.That(messages.Length).IsEqualTo(7).Because(string.Join("\n", messages));
         await Assert.That(messages.Any(message => message.Contains("isn't partial"))).IsTrue();
         await Assert.That(messages.Any(message => message.Contains("static"))).IsTrue();
         await Assert.That(messages.Any(message => message.Contains("returns a value"))).IsTrue();
         await Assert.That(messages.Any(message => message.Contains("more than two values"))).IsTrue();
         await Assert.That(messages.Any(message => message.Contains("both its values are references"))).IsTrue();
         await Assert.That(messages.Any(message => message.Contains("more than 8 bytes together"))).IsTrue();
+        await Assert.That(messages.Any(message => message.Contains("returns a Task; make it async void"))).IsTrue();
     }
 
     // C# reports a constant and a method of one name as CS0102 at whichever it meets second, which names the

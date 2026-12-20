@@ -98,7 +98,8 @@ gpu-cs's own native libraries: in a worktree, link the checkout's `native/out`.
   its themes as `AppColors`, read with `Colors.App<MyColors>()`.
 - Text with numbers in it: `Text($"{n} items")`, `MenuItem($"Add {word}", AddCommand)`, any control taking one
   text; `Format($"...")` for the rest (a `? :`, a local, `Confirm`'s several). A format
-  goes after a colon in the hole and a culture first, `Text(culture, $"{date:dddd d MMMM}")`, never
+  goes after a colon in the hole and a culture first, `Text(culture, $"{date:dddd d MMMM}")` (another call takes
+  `Format(culture, $"...")`), never
   `{x.ToString(...)}`, which makes a string each render (GPUCS001 says so).
 - Keys one at a time, each with its command: `.OnKey(Keys.Enter, OpenCommand).OnKey(Keys.Escape, CloseCommand)`.
   A key not bound goes on by itself; `.OnKey(KeyState, ...)` is for a control that reads every key.

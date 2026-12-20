@@ -117,8 +117,10 @@ the state changes, so none re-runs `Render`.
   `settle` doesn't wait on it (`wait "Reply" 5` waits for what it brings). `Started(ui)` runs once before the first
   render as a command does, so the first load awaits there, not in the constructor (GPUCS014).
   `Run(async () => await Fetch(), result => LoadedCommand, e => FailedCommand)` runs the work on the thread pool
-  and runs the command on the app thread.
-- **An `await` in a command carries on on the app thread**, and the window renders again after it:
+  and runs the command on the app thread. A page has these as the app does (`Post`, `Run`, `TrackWork` for work
+  begun and not awaited, `WaitingOnUser`), as it has every call a command makes that finds an element by id
+  (`Focus`, `ScrollIntoView`, `ScrollTo`, `BoundsOf`), each taking a number, a string or a `Guid`.
+- **An `await` in a command carries on on the app thread**, as an event handler's does, and the window renders again after it:
   `[Command] async void Refresh() { _loading = true; _files = await LoadAsync(); _loading = false; }`. So never
   wait on a task on the app thread (`.Result`, `.Wait()`, `.GetAwaiter().GetResult()`): its await waits for the
   thread the wait holds and the window hangs (GPUCS015); await it. Only change the page's state there; a field set from another thread is a race nothing reports. Two searches in
@@ -1657,7 +1659,7 @@ compiler and the editor report these at the line:
 | GPUCS003 | warning | `.Width(1).Grow()` and the like along the line's axis, a basis of one pixel to make growing elements equal: use `.Share()` |
 | GPUCS004 | warning | an element made in a loop with no `Id()`, where neither it nor a parent with an id inside the loop says which one it is; calls marked `[SetsId]` give themselves one (`TableRow`) |
 | GPUCS005 | warning | a clickable element holding only icons, or `Button("", SaveCommand)` / `Button(icon, SaveCommand)`, with no `.Label()` or `.Tooltip()`, so a screen reader has nothing to say. A tooltip names an element with no label of its own, so `.Tooltip("Larger text")` alone does both; a `label:` beside it is only for a name that differs |
-| GPUCS006 | error | a `[Command]` method that can't be made a command: static, returning a value, generic, taking more than two values, two references or two values over 8 bytes together, or a `ref`, or in a class that isn't `partial` |
+| GPUCS006 | error | a `[Command]` method that can't be made a command: static, returning a value (an `async Task` one is made `async void`), generic, taking more than two values, two references or two values over 8 bytes together, or a `ref`, or in a class that isn't `partial` |
 | GPUCS007 | warning | a lambda in a method taking a `Ui` that captures something: capturing a local, its closure is made where the local's scope starts, every render, whether or not the lambda's line runs; capturing the page, a new delegate each time it runs. Use a loop for `Find` or `Any`, a `[Command]` for a click, or move the code into a method of its own |
 | GPUCS009 | warning | a container that opens made as a statement of its own, `Row().Gap(8);`, with nothing to close it: what follows goes in it to the end of the render and the frame ends with "Unbalanced Open/Dispose". Put a `using` round it; its block is what goes in it |
 | GPUCS011 | warning | a page's field, property, event or nested type named as one of its calls (a `TableState` called `Table`, a `bool Menu`): in the page the name finds the member, so `Table(...)` fails at every call. Name it for what it holds (`TableState`, `OpenMenu`) |
