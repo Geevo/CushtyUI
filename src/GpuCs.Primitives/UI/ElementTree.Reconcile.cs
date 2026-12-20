@@ -667,7 +667,10 @@ public sealed partial class ElementTree<TMsg>
         _nodes.MarkDirty(index);
     }
 
-    // A field that numbers its lines has their gutter in its padding at the left.
+    // A field that numbers its lines has their gutter added to its padding at the left, or, asked to, in it: there
+    // the padding stays unless the gutter and this much room before it don't fit.
+    private const float LeastRoomBeforeNumbers = 8;
+
     private void TakeLineNumbers(int index, ref ElementDesc<TMsg> desc)
     {
         ref readonly FieldDesc field = ref _render.Fields[desc.Field];
@@ -680,7 +683,10 @@ public sealed partial class ElementTree<TMsg>
         if (gutter > 0)
         {
             Edges padding = desc.Layout.Padding;
-            desc.Layout.Padding = padding with { Start = padding.Start + gutter };
+            float start = field.NumbersInPadding
+                ? MathF.Max(padding.Start, gutter + LeastRoomBeforeNumbers)
+                : padding.Start + gutter;
+            desc.Layout.Padding = padding with { Start = start };
             _render.Fields.Of(ref desc.Field, ref desc.Parts).NumbersTaken = true;
         }
     }

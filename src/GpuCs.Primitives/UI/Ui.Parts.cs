@@ -262,6 +262,7 @@ internal struct FieldDesc
     public bool EscapeClears;                     // a text field: Escape empties it before it leaves it
     public bool Spellcheck;                       // a TextField or RichTextEditor whose words are checked
     public bool LineNumbers;                      // LineNumbers(): a multiline field numbers its lines in a gutter
+    public bool NumbersInPadding;                 // LineNumbers(inPadding:): the gutter in the padding, not added
     public bool NumbersTaken;                     // the gutter is in the padding: met again, it isn't added twice
     public IReadOnlyList<StyledRun>? ColorRuns;   // TextColors(): a field's coloured stretches
     public int InkStart, InkCount;                // and their colours, in the pass's ink arena

@@ -425,11 +425,15 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// Numbers a multiline text field's lines in a gutter at its left, the caret's line in the accent colour, as a
     /// code editor does. A line is the text between line breaks: one wrapped onto several rows has one number. The
     /// numbers are drawn with the field's text, scrolling with it, and aren't text: not selected, copied or read.
-    /// Code runs left to right in every language, so the field does too, its gutter at the left.
+    /// Code runs left to right in every language, so the field does too, its gutter at the left. The gutter is added
+    /// to the padding at the left; with <paramref name="inPadding"/> it goes in that padding instead, so the text
+    /// starts in the same place with the numbers shown or not (as a page of the same text beside it does), the
+    /// padding growing only where they don't fit with 8 px before them.
     /// </summary>
-    public Element<TMsg> LineNumbers(bool on = true)
+    public Element<TMsg> LineNumbers(bool on = true, bool inPadding = false)
     {
         FieldPart.LineNumbers = on;
+        FieldPart.NumbersInPadding = inPadding;
         if (on)
         {
             Desc.Layout.Flow = Flow.LeftToRight;

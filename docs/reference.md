@@ -844,6 +844,9 @@ The Gallery's Fields page fills `_runs` from `CodeTokenizer` and `kinds` from `C
 on the field makes it a code viewer: it is still focused, selected, copied from (without its numbers) and scrolled,
 but typing, pasting, cutting, deleting, undo and a drop change nothing, and it draws no caret;
 `_code.SetText(...)` still sets it.
+The numbers' gutter is added to the padding at the left; `.LineNumbers(on, inPadding: true)` puts it in that padding,
+so the text starts in the same place with the numbers shown or not, lined up with a page of the same text beside it
+(`.PadStart(48).LineNumbers(_numbers, inPadding: true)`).
 A find box beside a field finds the matches itself and gives them to `TextMatches`, highlighted behind the text in the
 theme's `Match` colour, the current one twice as strong; selecting the current one (`_code.Select(start, end)`) shows
 it too, since a field's selection stays, paler, while the focus is in the find box, as an editor's does.
