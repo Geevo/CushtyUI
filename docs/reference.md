@@ -764,8 +764,9 @@ using (Results(_results).Grow())                                  // the keys in
 ```
 
 The field keeps the focus: Down and Up light a result, Enter takes the lit one as a click would, and typing lights
-the first, so Enter takes the best. A result takes no focus of its own, and a screen reader hears the lit one as the
-list's selected option. Headings between results are the app's own, `Text(...).Decorative()`.
+the first, so Enter takes the best, also when the results come renders later (a search that waits, then runs). A
+result `.Disabled()` is passed over. A result takes no focus of its own, and a screen reader hears the lit one as
+the list's selected option. Headings between results are the app's own, `Text(...).Decorative()`.
 
 A rich-text editor:
 

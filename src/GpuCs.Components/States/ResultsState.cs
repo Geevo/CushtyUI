@@ -5,7 +5,8 @@ namespace GpuCs.UI;
 /// <summary>
 /// App-owned state of <c>Results</c>: a search field and the list of what it found, the keys staying in the field.
 /// Down and Up light a result, Enter takes the lit one as a click on it would, and typing lights the first again, so
-/// Enter takes the best. Keep one per search and pass it to <c>Results</c> and each <c>Result</c> every render.
+/// Enter takes the best. A disabled result is passed over. Keep one per search and pass it to <c>Results</c> and each
+/// <c>Result</c> every render.
 /// </summary>
 public sealed class ResultsState : ControlState
 {
@@ -21,8 +22,8 @@ public sealed class ResultsState : ControlState
     // The results made so far in this render, each given the next number.
     private int _made;
 
-    // Typed since the keys or a click last lit one: the first is lit when there are results, as many renders on as
-    // they take to come (a search that runs while the app waits lists none at first).
+    // Typed since the keys or a click last lit one: the first is lit whenever none is, through as many renders as the
+    // results take to come. A search that waits before it runs lists the old results, then none, then the new.
     private bool _firstWanted;
 
     // The first lit by typing is brought into view even where it was lit already.
@@ -39,20 +40,18 @@ public sealed class ResultsState : ControlState
         _firstWanted = false;
     }
 
-    // What the app shows now is known. Whenever this changes which is lit, the one lit now is brought into view and
-    // drawn lit next frame: what Enter takes is always the one shown lit. After typing it's the first, once there's
-    // one; with fewer results than the one lit, the last.
+    // What the app shows now is known. The one lit stays lit if it can be taken; if not (gone past the end, or
+    // disabled), the next that can, else the one before; with none lit after typing, the first. Whenever this changes
+    // which is lit, it's brought into view and drawn lit next frame: what Enter takes is always the one shown lit.
     protected override void OnRendered()
     {
         Count = _made;
-        int lit = Active;
-        if (_firstWanted && Count > 0)
+        int lit = Active >= 0 ? PartAfter(Active - 1, 1) ?? PartAfter(Active, -1) ?? -1 : -1;
+        if (lit < 0 && _firstWanted)
         {
-            lit = 0;
-            _firstWanted = false;
+            lit = PartAfter(null, 1) ?? -1;
         }
 
-        lit = Math.Min(lit, Count - 1);
         bool changed = lit != Active;
         if (lit >= 0 && (changed || _revealFirst))
         {
@@ -96,13 +95,13 @@ public sealed class ResultsState : ControlState
         switch (key)
         {
             case Keys.Down:
-                return Light(Active + 1);
+                return Light(Step(1, 1));
             case Keys.Up:
-                return Light(Math.Max(Active - 1, 0));
+                return Light(Step(-1, 1));
             case Keys.PageDown:
-                return Light(Math.Max(Active, 0) + PageRows);
+                return Light(Step(1, PageRows));
             case Keys.PageUp:
-                return Light(Math.Max(Active - PageRows, 0));
+                return Light(Step(-1, PageRows));
             case Keys.Enter or Keys.KeypadEnter when Active >= 0:
                 ClickOn(Active);
                 return true;
@@ -111,12 +110,33 @@ public sealed class ResultsState : ControlState
         }
     }
 
+    // The result that can be taken `rows` on from the one lit, down or up, stopping at the ends; from none, the first.
+    private int Step(int step, int rows)
+    {
+        if (Active < 0)
+        {
+            return PartAfter(null, 1) ?? -1;
+        }
+
+        int at = Active;
+        for (int row = 0; row < rows && PartAfter(at, step) is { } next; row++)
+        {
+            at = next;
+        }
+
+        return at;
+    }
+
     private bool Light(int result)
     {
         _firstWanted = false;
-        Active = Math.Clamp(result, 0, Count - 1);
-        RevealPart(Active);
-        Redraw();
+        if (result >= 0)
+        {
+            Active = result;
+            RevealPart(Active);
+            Redraw();
+        }
+
         return true;
     }
 }

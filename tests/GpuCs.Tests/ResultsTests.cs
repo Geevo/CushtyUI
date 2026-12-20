@@ -13,6 +13,7 @@ internal sealed partial class FindApp : App
     public int Opened = -1;
     public int Narrow = 2;
     public bool Waiting;
+    public int Disabled = -1;
 
     protected override void Render()
     {
@@ -26,7 +27,7 @@ internal sealed partial class FindApp : App
                 for (int i = 0; i < shown; i++)
                 {
                     int item = Items[i];
-                    Result(Found, $"Item {item}", OpenCommand(item), id: item);
+                    Result(Found, $"Item {item}", OpenCommand(item), id: item).Disabled(item == Disabled);
                 }
             }
         }
@@ -145,6 +146,50 @@ public class ResultsTests
         host.Key(Keys.Enter);
         host.Settle();
         await Assert.That(app.Opened).IsEqualTo(0);
+    }
+
+    // A search that waits before it runs: the old results stay as it's typed, go while it runs, and the new come.
+    // The first of the new is lit, as typing asked.
+    [Test]
+    public async Task ResultsAfterADebouncedSearchLightTheFirst()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new FindApp();
+        using HeadlessHost host = Open(app, fonts);
+        host.Type("t");
+        host.Settle();
+        app.Waiting = true;
+        host.Resize(601, 400);
+        host.Settle();
+        app.Waiting = false;
+        host.Resize(602, 400);
+        host.Settle();
+        await Assert.That(Lit(host)?.Name).IsEqualTo("Item 0");
+
+        host.Key(Keys.Enter);
+        host.Settle();
+        await Assert.That(app.Opened).IsEqualTo(0);
+    }
+
+    // A result that can't be taken is passed over: typing lights the first that can, and the keys go round it.
+    [Test]
+    public async Task ADisabledResultIsNeverLit()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new FindApp { Disabled = 0 };
+        using HeadlessHost host = Open(app, fonts);
+        await Assert.That(Lit(host)?.Name).IsEqualTo("Item 1");
+
+        host.Key(Keys.Up);
+        host.Settle();
+        await Assert.That(Lit(host)?.Name).IsEqualTo("Item 1");
+
+        app.Disabled = 2;
+        host.Resize(601, 400);
+        host.Settle();
+        host.Key(Keys.Down);
+        host.Settle();
+        await Assert.That(Lit(host)?.Name).IsEqualTo("Item 3");
     }
 
     // The results put in another order with one lit: what Enter takes is the one lit, whichever it is now.
