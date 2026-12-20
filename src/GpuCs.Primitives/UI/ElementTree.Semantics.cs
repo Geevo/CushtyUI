@@ -275,7 +275,7 @@ public sealed partial class ElementTree<TMsg>
     {
         ref Node node = ref _nodes[index];
         if (node.Role != Role.None
-            || _labels[index] != null
+            || HasLabel(index)
             || _a11y[index].LabelledBy != 0
             || node.IsSpan
             || node.Overlay)
@@ -361,7 +361,7 @@ public sealed partial class ElementTree<TMsg>
         }
         // A number, password or search field's box is not a group: its text field carries the box's name.
         bool emit = role != Role.Group
-            || (_labels[node] != null && !FramesText(node))
+            || (HasLabel(node) && !FramesText(node))
             || CardTitle(node) >= 0;
         int self = parent;
         if (emit)
@@ -453,7 +453,7 @@ public sealed partial class ElementTree<TMsg>
         // A field's text inside a number or password box is named by the box.
         int named = index;
         int box = RingOwner(index);
-        if (box != index && (_labels[box] != null || _a11y[box].LabelledBy != 0))
+        if (box != index && (HasLabel(box) || _a11y[box].LabelledBy != 0))
         {
             named = box;
         }
@@ -694,7 +694,7 @@ public sealed partial class ElementTree<TMsg>
             value.Caret = document.Caret;
             value.Anchor = document.Anchor;
             value.Runs = _misspellings.FoldInto(Documents.Runs(document), index, document.Length);
-            if (document.IsEmpty && _labels[index] != null)
+            if (document.IsEmpty && HasLabel(index))
             {
                 value.State |= SemanticState.Placeholder;
             }
@@ -743,13 +743,27 @@ public sealed partial class ElementTree<TMsg>
         return value;
     }
 
+    // Whether the element was given a name, kept or formatted.
+    private bool HasLabel(int index) => _labels[index] != null || _labelLengths[index] > 0;
+
+    // The name the element was given, a formatted one made a string now and kept until it changes; null for none.
+    private string? LabelOf(int index)
+    {
+        if (_labels[index] == null && _labelLengths[index] > 0)
+        {
+            _labels[index] = new string(_labelChars[index]!, 0, _labelLengths[index]);
+        }
+
+        return _labels[index];
+    }
+
     // Names, strongest first: Label(), LabelledBy(), a text field's placeholder, a menu's opener, the element's own
     // text, and for a control with no text, its tooltip. The name of what it's in is parentName.
     private string NameOf(int index, int named, int labelledBy, Role role, string? parentName, StringBuilder name)
     {
         ref Node node = ref _nodes[index];
         string label;
-        if (_labels[named] is { } explicitLabel && !_a11y[named].LabelIsFallback)
+        if (LabelOf(named) is { } explicitLabel && !_a11y[named].LabelIsFallback)
         {
             label = explicitLabel;
         }
@@ -757,11 +771,11 @@ public sealed partial class ElementTree<TMsg>
         {
             label = words;
         }
-        else if (_labels[named] is { } fallback)
+        else if (LabelOf(named) is { } fallback)
         {
             label = fallback;
         }
-        else if (_labels[index] is { } own)
+        else if (LabelOf(index) is { } own)
         {
             label = own; // the box had a LabelledBy that found nothing
         }
@@ -928,7 +942,7 @@ public sealed partial class ElementTree<TMsg>
     /// <summary>What an element says when another names or describes itself by it: its label, else its text.</summary>
     private string WordsOf(int node, StringBuilder builder)
     {
-        if (_labels[node] is { } label && !_a11y[node].LabelIsFallback)
+        if (LabelOf(node) is { } label && !_a11y[node].LabelIsFallback)
         {
             return label;
         }

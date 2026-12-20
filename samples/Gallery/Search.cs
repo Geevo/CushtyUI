@@ -125,7 +125,7 @@ public sealed partial class GalleryApp
 
             if (count > limit)
             {
-                Result(_results, Format($"{count - limit} more"), AllHitsCommand(page), Look.Chevron, id: 900 + page);
+                Result(_results, $"{count - limit} more", AllHitsCommand(page), Look.Chevron, id: 900 + page);
             }
 
             shown += count;

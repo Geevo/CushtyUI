@@ -161,7 +161,16 @@ public sealed partial class ElementTree<TMsg> : IControlHost<TMsg>, IControlElem
 
     void IControlHost.RevealPart(int node, int part)
     {
-        if (_parts.FindFocusable(node, part) is >= 0 and int found)
+        if (_parts.FindFocusable(node, part) is not (>= 0 and int found))
+        {
+            return;
+        }
+
+        if (_controlsRendering)
+        {
+            _revealNew.Add(found);
+        }
+        else
         {
             RevealInScroller(found);
         }
