@@ -971,8 +971,8 @@ private void OpenSettings() =>
 private void AskDelete() =>
     OpenWindow(new ConfirmApp(), new WindowOptions { Title = "Delete?", Modal = true });
 
-[Command]
-private void OpenFiles()
+[Command]                  // the answer comes back to the line after the await, on the app's thread
+private async void OpenFiles()
 {
     var dialog = new FileDialog
     {
@@ -980,17 +980,13 @@ private void OpenFiles()
         AllowMany = true,
         Filters = [new FileFilter("Images", "png;jpg")],
     };
-    ShowFileDialog(dialog, OpenedCommand);
-}
-
-[Command]
-private void Opened()
-{
-    foreach (string path in FileDialogAnswer.Paths)  // empty if cancelled
+    FileDialogResult answer = await ShowFileDialog(dialog);
+    foreach (string path in answer.Paths)  // empty if cancelled
     {
         Load(path);
     }
 }
+// ShowFileDialog(dialog, OpenedCommand) runs a command with the answer instead, read there as FileDialogAnswer.
 
 [Command]
 internal void Applied() { }
