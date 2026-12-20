@@ -265,7 +265,14 @@ internal sealed class Marks(Nodes nodes, Sender sender)
             lastLine = Math.Min(lastLine, layout.LineOf(end));
         }
 
-        ReadOnlySpan<LayoutGlyph> glyphs = layout.GlyphsThrough(lastLine);
+        if (lastLine < firstLine)
+        {
+            return 0;
+        }
+
+        // The glyphs of just these lines, from the first line's: a long document lays out only what's read.
+        ReadOnlySpan<LayoutGlyph> glyphs = layout.LineGlyphs(firstLine, lastLine + 1);
+        int glyphBase = lines[firstLine].Start;
 
         for (int lineIndex = firstLine; lineIndex <= lastLine; lineIndex++)
         {
@@ -280,8 +287,8 @@ internal sealed class Marks(Nodes nodes, Sender sender)
             float left = box.X + layout.AlignOffset(lineIndex, box.Z);
             float top = box.Y + offsetY + line.Top;
             float squiggleY = box.Y + offsetY + line.Baseline + below;
-            int lineEnd = line.Start + line.Count;
-            for (int glyph = line.Start; glyph < lineEnd;)
+            int lineEnd = line.Start + line.Count - glyphBase;
+            for (int glyph = line.Start - glyphBase; glyph < lineEnd;)
             {
                 if (!IsIn(glyphs[glyph].Cluster, start, end, in line))
                 {

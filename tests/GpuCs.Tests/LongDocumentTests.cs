@@ -32,6 +32,31 @@ public class LongDocumentTests
         await Assert.That(layout.ShapedLast).IsEqualTo(2);
     }
 
+    // A long document keeps its placed glyphs only for the lines read, as a field reads what it draws: laying out
+    // 20,000 lines and reading forty of them costs the shaped glyphs and little more, and the forty read are the
+    // glyphs the whole layout gives them.
+    [Test]
+    [NotInParallel] // allocation counters
+    public async Task ALongDocumentPlacesOnlyTheLinesRead()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        using FontShaper shaper = fonts.CreateShaper();
+        var style = new TextStyle { Font = FontId.Monospace, Size = 13, Wrap = false };
+        IEnumerable<string> lines = Enumerable.Range(0, 20_000)
+            .Select(line => $"    int value{line} = Compute({line});");
+        string text = string.Join("\n", lines);
+        var layout = new TextLayout();
+        layout.Layout(shaper, "warm", style, 0);
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        layout.Layout(shaper, text, style, 0);
+        LayoutGlyph[] read = layout.LineGlyphs(10_000, 10_040).ToArray();
+        long perGlyph = (GC.GetAllocatedBytesForCurrentThread() - before) / layout.GlyphCount;
+
+        LayoutGlyph[] whole = layout.Glyphs.Slice(layout.Lines[10_000].Start, read.Length).ToArray();
+        await Assert.That(perGlyph).IsLessThan(40);
+        await Assert.That(read.SequenceEqual(whole)).IsTrue();
+    }
+
     // Whatever an edit does (typing, deleting across lines, a line break added or taken away, right-to-left words,
     // tabs, at the start, the end or the middle), the layout it leaves is the one the edited text lays out to afresh:
     // wrapped, not wrapped (as code is), and with a line height of its own.

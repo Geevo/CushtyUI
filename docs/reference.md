@@ -860,8 +860,10 @@ A long document in a field stays quick: an edit shapes and breaks again only the
 it are moved along only as far as they're read, and a field of more than 10,000 glyphs places and sends only the lines
 within a screen of what's shown, sending more as it's scrolled. Its colour runs are compared as bytes, so half a
 million of them are checked each render in well under a millisecond. A typed letter in an 85,000-line (3.4 MB)
-highlighted field takes about 10 ms of the app's thread, 12 ms from key to screen; the field holds about 260 MB, its
-glyphs laid out whole. `ScrollToRow("code", line - 1)` is an editor's Go to line: a field's rows are its text's lines.
+highlighted field takes about 10 ms of the app's thread, 12 ms from key to screen. The text is shaped whole, about
+34 bytes a glyph (100 MB for that file), but glyphs are placed only for the lines read, as a field reads what it draws:
+`LineGlyphs(first, end)` gives a range of lines' glyphs, and `Glyphs`, all of them, places the whole text.
+A text replaced for the most part (a file loaded into a field) is shaped afresh, not as an edit. `ScrollToRow("code", line - 1)` is an editor's Go to line: a field's rows are its text's lines.
 
 Spellchecking:
 
