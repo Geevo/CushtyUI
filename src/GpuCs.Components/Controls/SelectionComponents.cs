@@ -237,9 +237,10 @@ public static partial class UiComponents
                 return tab;
             }
 
+            // A label too long for the sidebar ends in "…" rather than running out under its edge.
             ui.Text(label, id: 2)
                 .Grow()
-                .FontSize(fontSize).TextColor(theme.Text).Bold(selected);
+                .FontSize(fontSize).TextColor(theme.Text).Bold(selected).Ellipsis();
             if (count > 0)
             {
                 ui.Text($"{count:N0}", id: 3, role: Role.Decoration)

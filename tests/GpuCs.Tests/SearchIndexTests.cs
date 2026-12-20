@@ -1,0 +1,150 @@
+using GpuCs.Hosting;
+using GpuCs.Text;
+using GpuCs.UI;
+
+namespace GpuCs.Tests;
+
+// A page not shown, with a heading, a slider far down it with more below, and a line of text that says the same word.
+internal sealed class MixerPage : Page
+{
+    public readonly SliderState Volume = new(0, 10, 4);
+
+    protected override void Render()
+    {
+        Text("Mixer").Title().HeadingLevel(1);
+        for (int row = 0; row < 40; row++)
+        {
+            Text($"Track {row}", id: row + 1).Height(30);
+        }
+
+        Text("Drag the volume to hear it.");
+        Slider(Volume, label: "Volume").Width(200);
+        for (int row = 0; row < 10; row++)
+        {
+            Text($"Send {row}", id: row + 100).Height(30);
+        }
+    }
+}
+
+// Two pages, one shown at a time; the other searched without being shown, and a match picked opens it and shows the
+// match.
+internal sealed partial class SearchApp : App
+{
+    public readonly SearchIndex Words = new();
+    public readonly List<SearchHit> Hits = [];
+    public readonly MixerPage Mixer = new();
+    private bool _mixer;
+
+    protected override void Render()
+    {
+        using (Row().Gap(8).Pad(8))
+        {
+            Button("Find volume", FindCommand);
+            Button("Open first", OpenCommand);
+        }
+
+        using (Content("Search").ScrollY())
+        {
+            if (_mixer)
+            {
+                Place(Mixer);
+            }
+            else
+            {
+                Text("Nothing open");
+            }
+        }
+    }
+
+    [Command]
+    private void Find()
+    {
+        Index(Mixer, Words, group: 1);
+        Hits.Clear();
+        Words.Find("volume", Hits);
+    }
+
+    [Command]
+    private void Open()
+    {
+        _mixer = true;
+        Reveal(Hits[0].Element);
+    }
+}
+
+public class SearchIndexTests
+{
+    // A view that was never placed is described off screen: the slider is found by its label, ranked as a name above
+    // the line of text that says the same word, and found by what it is too.
+    [Test]
+    public async Task AViewNotShownIsFoundByWhatItSays()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new SearchApp();
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 300, Fonts = fonts });
+        host.Settle();
+        host.Click("Find volume", Role.Button);
+        await Assert.That(app.Hits.Count).IsEqualTo(2);
+        await Assert.That(app.Hits[0].Text).IsEqualTo("Volume");
+        await Assert.That(app.Hits[0].Role).IsEqualTo(Role.Slider);
+        await Assert.That(app.Hits[0].Rank).IsEqualTo(SearchRank.Name);
+        await Assert.That(app.Hits[1].Rank).IsEqualTo(SearchRank.Text);
+        await Assert.That(app.Hits[1].At).IsEqualTo(9);
+
+        var found = new List<SearchHit>();
+        app.Words.Find("SLIDER", found);
+        await Assert.That(found.Count).IsEqualTo(1);
+        await Assert.That(found[0].At).IsEqualTo(-1).Because("what it is matched, not its words");
+        found.Clear();
+        app.Words.Find("mixer", found);
+        await Assert.That(found[0].Rank).IsEqualTo(SearchRank.Title);
+        await Assert.That(host.Semantics().Any(node => node.Name == "Mixer")).IsFalse().Because("never placed");
+    }
+
+    // Picked, the match's page is placed and the slider, 40 rows down it, is scrolled into the window and lit; the
+    // light goes once its time is up, and the window rests.
+    [Test]
+    public async Task AMatchPickedIsScrolledIntoViewAndLitAWhile()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new SearchApp();
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 300, Fonts = fonts });
+        host.Settle();
+        host.Click("Find volume", Role.Button);
+        host.Click("Open first", Role.Button);
+        host.Settle();
+        SemanticNode slider = host.Find("Volume", Role.Slider);
+        float middle = slider.Bounds.Y + (slider.Bounds.Height / 2);
+        await Assert.That(middle).IsGreaterThan(150).And.IsLessThan(200)
+            .Because($"scrolled to the middle of the page under the bar, at {slider.Bounds}");
+        int marked = app.Tree.MarkedElement;
+        await Assert.That(marked).IsEqualTo(app.Tree.Locate(app.Hits[0].Element));
+        await Assert.That(marked).IsGreaterThanOrEqualTo(0);
+
+        host.Advance(UiComponents.FoundSeconds + 0.5);
+        host.Settle();
+        await Assert.That(app.Tree.MarkedElement).IsEqualTo(-1);
+        int frames = host.FramesRendered;
+        host.Advance(2);
+        await Assert.That(host.FramesRendered - frames).IsEqualTo(0).Because("nothing is left to draw");
+    }
+
+    // Finding allocates nothing once the list has room.
+    [Test]
+    public async Task FindingAllocatesNothing()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new SearchApp();
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 300, Fonts = fonts });
+        host.Settle();
+        host.Click("Find volume", Role.Button);
+        var found = new List<SearchHit>(8);
+        app.Words.Find("track", found);
+        found.Clear();
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        app.Words.Find("track", found);
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        await Assert.That(found.Count).IsEqualTo(40);
+        await Assert.That(allocated).IsEqualTo(0);
+    }
+}

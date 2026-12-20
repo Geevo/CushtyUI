@@ -15,6 +15,16 @@ public abstract partial class App<TMsg> : UiApp<TMsg> where TMsg : struct
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") =>
         CurrentUi.WindowButtons(side, minimize, maximize, callerFile, callerLine, callerMember);
+
+    /// <summary>
+    /// Shows an element a search found (<see cref="SearchHit.Element"/>), its view placed by the same command: scrolls
+    /// it to the middle of what scrolls it and lights it with a glow of the accent that fades after a moment.
+    /// </summary>
+    protected void Reveal(ElementLocator element)
+    {
+        ScrollIntoView(element);
+        Highlight(element, UiComponents.FoundGlow(Colors), UiComponents.FoundSeconds);
+    }
 }
 
 /// <summary>
@@ -29,4 +39,14 @@ public abstract partial class App : UiApp
         [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") =>
         CurrentUi.WindowButtons(side, minimize, maximize, callerFile, callerLine, callerMember);
+
+    /// <summary>
+    /// Shows an element a search found (<see cref="SearchHit.Element"/>), its view placed by the same command: scrolls
+    /// it to the middle of what scrolls it and lights it with a glow of the accent that fades after a moment.
+    /// </summary>
+    protected void Reveal(ElementLocator element)
+    {
+        ScrollIntoView(element);
+        Highlight(element, UiComponents.FoundGlow(Colors), UiComponents.FoundSeconds);
+    }
 }
