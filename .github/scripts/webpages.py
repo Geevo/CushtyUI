@@ -22,14 +22,21 @@ def png(size, rgb):
 
 INDEX = b"""<!doctype html><html><head><meta charset="utf-8"><title>Local test page</title>
 <link rel="icon" href="/icon.png">
-<style>body { font: 16px system-ui; margin: 24px; } p { max-width: 40em; }</style></head><body>
+<style>body { font: 16px system-ui; margin: 24px; } p { max-width: 40em; }
+#pad { position: fixed; top: 8px; right: 8px; padding: 8px 12px; border: 2px solid #888; background: #eee; }
+#pad:hover { background: #fc0; border-color: #c60; }</style></head><body>
 <h2>A page served from 127.0.0.1</h2>
 <p>A needle in the first line, a second needle here, and the third needle at the end.</p>
 <p><a href="/file.csv">A file to download</a> &middot; <a href="/auth">A page behind a sign-in</a></p>
 <p><input id="field" placeholder="A field to type in"></p>
 <p id="where"></p>
+<div id="pad">Pointer: <span id="moves">0</span> moves, <span id="clicks">0</span> clicks, <span id="wheels">0</span> wheels</div>
 <script>
   document.getElementById('where').textContent = 'Opened at ' + location.href;
+  const pad = document.getElementById('pad');
+  for (const [kind, id] of [['mousemove', 'moves'], ['click', 'clicks'], ['wheel', 'wheels']]) {
+    pad.addEventListener(kind, () => { const n = document.getElementById(id); n.textContent = +n.textContent + 1; });
+  }
   if (location.search === '?download') setTimeout(() => { location.href = '/file.csv'; }, 300);
 </script>
 </body></html>"""

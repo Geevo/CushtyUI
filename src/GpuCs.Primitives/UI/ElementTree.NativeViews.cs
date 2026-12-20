@@ -103,10 +103,36 @@ public sealed partial class ElementTree<TMsg>
 
                 ReadOnlySpan<RectF> covers = System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_covers);
                 control.View.Place(node + 1, bounds, visible, covers, showing);
-                control.View.UnderModal(_underModal);
+                if (control.UnderModal != _underModal)
+                {
+                    Modal(control, _underModal);
+                }
             }
 
             SyncFocus();
+        }
+
+        // A dialog opened over the view, or closed: under one it has no pointer (it leaves now, not at the next move)
+        // and no keys, till a real move after it closes.
+        private void Modal(NativeViewControl control, bool under)
+        {
+            control.UnderModal = under;
+            control.View.UnderModal(under);
+            if (!under)
+            {
+                return;
+            }
+
+            if (_held == control)
+            {
+                _held = null;
+                _buttons = 0;
+            }
+
+            if (_under == control)
+            {
+                Leave(new PlatformEvent { Kind = PlatformEventKind.PointerLeave });
+            }
         }
 
         private void Gone(NativeViewControl control)
@@ -264,6 +290,11 @@ public sealed partial class ElementTree<TMsg>
         private bool Pointer(UiContext window, in PlatformEvent input)
         {
             NativeViewControl? over = _held ?? Over(window.HitTest(input.X, input.Y));
+            if (over is { UnderModal: true })
+            {
+                over = null; // the dialog over it has the pointer
+            }
+
             if (over != _under)
             {
                 Leave(in input);
@@ -313,7 +344,7 @@ public sealed partial class ElementTree<TMsg>
         {
             foreach (NativeViewControl control in _shown)
             {
-                if (!control.HasKeyboard || control.View is not INativeViewInput taker)
+                if (!control.HasKeyboard || control.UnderModal || control.View is not INativeViewInput taker)
                 {
                     continue;
                 }
@@ -522,6 +553,7 @@ public sealed partial class ElementTree<TMsg>
         public int At;           // the node it's shown in, as of that update
         public int Hole;         // the visual its hole was asked for in, or 0
         public RectF Bounds;     // its element's box as last placed, logical px
+        public bool UnderModal;  // a dialog is open over it: it takes no input
 
         protected override void OnRendered() => places.Rendered(this, (ElementTree<TMsg>)Host!, Node);
 

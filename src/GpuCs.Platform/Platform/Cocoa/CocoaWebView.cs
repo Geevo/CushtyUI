@@ -27,6 +27,7 @@ internal sealed unsafe partial class CocoaWebView : IWebView
     private int _coversHash;
     private RectF[] _covers = [];
     private Vector2 _placedAt;
+    private nint[] _tracking = []; // WebKit's tracking areas, taken off the page while a dialog is over it
 
     public CocoaWebView(CocoaWindow window, IWebViewEvents events, WebViewSettings settings)
     {
@@ -226,10 +227,91 @@ internal sealed unsafe partial class CocoaWebView : IWebView
         }
 
         _underModal = under;
+        if (_webView == 0)
+        {
+            return;
+        }
+
+        nint pool = Objc.PoolPush();
         if (under)
         {
             GiveUpFocus();
+            PointerGone();
+            TakeTracking();
         }
+        else
+        {
+            GiveTrackingBack();
+        }
+
+        Objc.PoolPop(pool);
+    }
+
+    // WebKit follows the pointer by tracking areas of its own, which the hit test doesn't stop: it's told the pointer
+    // moved off the page and left it, so nothing in it stays hovered.
+    private void PointerGone()
+    {
+        nint window = Objc.Send(_window.View, Sels.Window);
+        if (window == 0)
+        {
+            return;
+        }
+
+        nint number = Objc.Send(window, Sel("windowNumber"));
+        var away = new NSPoint(-10000, -10000);
+        var mouse = (delegate* unmanaged<nint, nint, nint, NSPoint, nuint, double, nint, nint, nint, nint, float, nint>)
+            Objc.SendAddress;
+        const nint Moved = 5; // NSEventTypeMouseMoved
+        nint moved = mouse(
+            Objc.Class("NSEvent"),
+            Sel("mouseEventWithType:location:modifierFlags:timestamp:windowNumber:context:eventNumber:clickCount:"
+                + "pressure:"),
+            Moved, away, 0, 0, number, 0, 0, 0, 0);
+        if (moved != 0)
+        {
+            Objc.Call(_webView, Sel("mouseMoved:"), moved);
+        }
+
+        var enterExit = (delegate* unmanaged<nint, nint, nint, NSPoint, nuint, double, nint, nint, nint, nint, nint,
+            nint>)Objc.SendAddress;
+        const nint Exited = 9; // NSEventTypeMouseExited
+        nint exited = enterExit(
+            Objc.Class("NSEvent"),
+            Sel("enterExitEventWithType:location:modifierFlags:timestamp:windowNumber:context:eventNumber:"
+                + "trackingNumber:userData:"),
+            Exited, away, 0, 0, number, 0, 0, 0, 0);
+        if (exited != 0)
+        {
+            Objc.Call(_webView, Sel("mouseExited:"), exited);
+        }
+    }
+
+    // The page's tracking areas off it till the dialog closes, so no move, entry or exit reaches WebKit; then back.
+    private void TakeTracking()
+    {
+        nint areas = Objc.Send(_webView, Sel("trackingAreas"));
+        int count = (int)Objc.Send(areas, Sel("count"));
+        _tracking = new nint[count];
+        for (int i = 0; i < count; i++)
+        {
+            _tracking[i] = Objc.Retain(Objc.Send(areas, Sel("objectAtIndex:"), i));
+        }
+
+        foreach (nint area in _tracking)
+        {
+            Objc.Call(_webView, Sel("removeTrackingArea:"), area);
+        }
+    }
+
+    private void GiveTrackingBack()
+    {
+        for (int i = 0; i < _tracking.Length; i++)
+        {
+            Objc.Call(_webView, Sel("addTrackingArea:"), _tracking[i]);
+            Objc.Release(ref _tracking[i]);
+        }
+
+        _tracking = [];
     }
 
     private void Show(bool visible)
@@ -356,6 +438,7 @@ internal sealed unsafe partial class CocoaWebView : IWebView
         Objc.Call(_webView, Sel("setNavigationDelegate:"), 0);
         Objc.Call(_webView, Sel("setUIDelegate:"), 0);
         Objc.Call(_webView, Sel("stopLoading"));
+        GiveTrackingBack();
         Objc.Call(_clip, Sel("removeFromSuperview"));
         _window.Layers?.RemoveView();
         ByObject.Remove(_delegate);

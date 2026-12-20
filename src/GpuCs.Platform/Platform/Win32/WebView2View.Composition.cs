@@ -29,6 +29,7 @@ internal sealed unsafe partial class WebView2View
     private NativeRect _pageOnWindow, _shownOnWindow;
     private readonly List<NativeRect> _coversOnWindow = [];
     private uint _touchFrame;
+    private bool _underModal; // a dialog is open over the page
 
     // The composition controller asked for, the page's visual its root: false where the runtime has none (too old),
     // and the page goes into a child window instead.
@@ -247,9 +248,35 @@ internal sealed unsafe partial class WebView2View
 
     public nint Cursor => _cursor;
 
+    // A dialog over the page holds the pointer: it goes to the window, and the page has the pointer leave it now
+    // (the window looks again at what's under a pointer that hasn't moved) rather than at the next move. A page in a
+    // child window of its own is disabled till the dialog closes.
+    public void UnderModal(bool under)
+    {
+        if (under == _underModal)
+        {
+            return;
+        }
+
+        _underModal = under;
+        if (under)
+        {
+            GiveUpFocus();
+        }
+
+        if (_container != 0)
+        {
+            _ = Win32.EnableWindow(_container, under ? 0 : 1);
+        }
+        else if (_composition != 0)
+        {
+            _window.CoversChanged();
+        }
+    }
+
     public bool Shows(int x, int y)
     {
-        if (!_visible || _composition == 0 || !Holds(_shownOnWindow, x, y))
+        if (!_visible || _underModal || _composition == 0 || !Holds(_shownOnWindow, x, y))
         {
             return false;
         }

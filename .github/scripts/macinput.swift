@@ -3,6 +3,7 @@
 // one). The job compiles it once: swiftc -O macinput.swift -o macinput.
 //
 //   macinput window <owner>                    prints the window's bounds: x y width height
+//   macinput move <owner> <x> <y>              the pointer moved to a point of the window
 //   macinput click <owner> <x> <y> [right]     a click at a point of the window
 //   macinput double <owner> <x> <y>            a double click
 //   macinput drag <owner> <x> <y> <dx> <dy>    a press, a drag by dx dy in steps, and a release
@@ -161,6 +162,8 @@ case "window":
     } else {
         print("none")
     }
+case "move":
+    mouse(.mouseMoved, at(args[2], number(3), number(4)))
 case "click":
     click(at(args[2], number(3), number(4)), right: args.count > 5 && args[5] == "right")
 case "double":

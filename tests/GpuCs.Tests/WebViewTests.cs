@@ -26,6 +26,7 @@ public class WebViewTests
         public bool Badges;
         public bool Scrolled; // all of it in a scroller, a screen down
         public bool Asking; // a dialog open over the page
+        public bool AskOnChange; // the page's news opens the dialog, the pointer where it was
         public int Changes;
 
         protected override void Render()
@@ -97,6 +98,7 @@ public class WebViewTests
                     break;
                 case Act.Changed:
                     Changes++;
+                    Asking |= AskOnChange;
                     break;
                 case Act.Ask:
                     Asking = !Asking;
@@ -372,6 +374,43 @@ public class WebViewTests
         host.Key('b');
         await Assert.That(view.Input).DoesNotContain("KeyDown 98");
         await Assert.That(view.Calls).Contains("give up");
+    }
+
+    [Test]
+    public async Task UnderADialogThePageHasNoPointerOrKeysTillItCloses()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new BrowserApp { AskOnChange = true };
+        var view = new FramesView();
+        var engine = new FakeHost(view: view);
+        using HeadlessHost host = WithEngine(app, engine, fonts);
+        RectF element = host.Find("Web page", Role.Group).Bounds;
+        float x = element.X + 30;
+        float y = element.Y + 40;
+        host.Click(x, y); // the pointer over the page, and the keyboard in it
+
+        // The page asks for a dialog: it opens with the pointer still over the page, which is told it left.
+        view.Input.Clear();
+        view.Tell(NativeViewNews.Changed);
+        host.Settle();
+        await Assert.That(app.Asking).IsTrue();
+        await Assert.That(view.UnderModal).IsTrue();
+        await Assert.That(string.Join(", ", view.Input)).IsEqualTo("PointerLeave 0 0 0");
+
+        // Moves, presses, the wheel and keys over it while the dialog is open: none reach the page.
+        view.Input.Clear();
+        host.PointerMove(x + 5, y);
+        host.Click(x, y);
+        host.Wheel(x, y, 0, 120);
+        host.Key('a');
+        await Assert.That(view.Input).IsEmpty();
+
+        // Closed: the next move over the page is the page's again.
+        host.Click("Close", Role.Button);
+        host.Settle();
+        await Assert.That(view.UnderModal).IsFalse();
+        host.PointerMove(x, y);
+        await Assert.That(view.Input).Contains("PointerMove 30 40 0");
     }
 
     [Test]
