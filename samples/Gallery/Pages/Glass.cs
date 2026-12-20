@@ -301,13 +301,21 @@ public sealed partial class GlassPage(GalleryApp app) : GalleryView
         (470, 90, 1.2f), (40, 130, 1f), (280, 150, 1.1f),
     ];
 
+    private const int HillsDetail = 2;
+    private const int HillsWidth = 640 * HillsDetail;
+    private const int HillsHeight = 400 * HillsDetail;
+
+    // Painted when first drawn, so the page described for the sidebar's search doesn't paint it.
+    private static ImageSource PaintHills(Palette palette) =>
+        ImageSource.Paint(HillsWidth, HillsHeight, () => HillPixels(palette), density: 2 * HillsDetail);
+
     // Hills under a low sun, painted into pixels: a sky, the sun with its glow, three ridges and the stars. Laid out
     // on a 640 by 400 picture and painted at twice that, so it stays sharp filling the page.
-    private static ImageSource PaintHills(Palette palette)
+    private static byte[] HillPixels(Palette palette)
     {
-        const int Detail = 2;
-        const int Width = 640 * Detail;
-        const int Height = 400 * Detail;
+        const int Detail = HillsDetail;
+        const int Width = HillsWidth;
+        const int Height = HillsHeight;
         const float SunX = 185f;
         const float SunY = 235f;
         const float GlowRadius = 150f;
@@ -363,7 +371,7 @@ public sealed partial class GlassPage(GalleryApp app) : GalleryView
             }
         }
 
-        return ImageSource.FromPixels(Width, Height, pixels, density: 2 * Detail);
+        return pixels;
     }
 
     private static (float, float, float) Rgb(int rgb) =>

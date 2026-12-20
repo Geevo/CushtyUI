@@ -30,8 +30,10 @@ public abstract partial class UiView<TMsg> : IUiHost<TMsg> where TMsg : struct
     protected Ui<TMsg> CurrentUi =>
         _ui ?? throw new InvalidOperationException("UI builders can only be called during Render().");
 
-    /// <summary>The resolved theme colours for this render pass.</summary>
-    protected Theme Colors => CurrentUi.Theme;
+    /// <summary>
+    /// The resolved theme colours: this render pass's, or in a command the window's as it last rendered.
+    /// </summary>
+    protected Theme Colors => (_ui ?? ((IUiHost<TMsg>)RunningApp).CurrentUi).Theme;
 
     /// <summary>The window's root element.</summary>
     protected Element<TMsg> Root => CurrentUi.Root;
@@ -155,6 +157,16 @@ public abstract partial class UiView<TMsg> : IUiHost<TMsg> where TMsg : struct
 
     /// <inheritdoc cref="UiApp{TMsg}.ScrollIntoView(string)"/>
     protected void ScrollIntoView(string id) => RunningApp.ScrollIntoView(id);
+
+    /// <inheritdoc cref="UiApp{TMsg}.ScrollIntoView(ElementLocator)"/>
+    protected void ScrollIntoView(ElementLocator element) => RunningApp.ScrollIntoView(element);
+
+    /// <inheritdoc cref="UiApp{TMsg}.Highlight(ElementLocator, BoxShadow, double)"/>
+    protected void Highlight(ElementLocator element, BoxShadow glow, double seconds) =>
+        RunningApp.Highlight(element, glow, seconds);
+
+    /// <inheritdoc cref="UiApp{TMsg}.Index(UiView{TMsg}, SearchIndex, int)"/>
+    protected void Index(UiView<TMsg> view, SearchIndex into, int group) => RunningApp.Index(view, into, group);
 
     /// <inheritdoc cref="UiApp{TMsg}.SelectAllText(string)"/>
     protected void SelectAllText(string id) => RunningApp.SelectAllText(id);

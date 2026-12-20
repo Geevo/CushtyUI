@@ -146,7 +146,7 @@ public sealed partial class GalleryApp : App
                 .Morph(1).Transition(PageTransition()))
             using (Column().MaxWidth(1060).FillWidth().Gap(28))
             {
-                ShowPage();
+                Place(ViewOf(_page));
             }
         }
 
@@ -244,87 +244,35 @@ public sealed partial class GalleryApp : App
         }
     }
 
-    private void ShowPage()
+    // The view of a page, made the first time it's asked for.
+    private UiView ViewOf(Screen page) => page switch
     {
-        switch (_page)
-        {
-            case Screen.Home:
-                Place(_home ??= new HomePage(this));
-                break;
-            case Screen.Text:
-                Place(_text ??= new TextPage());
-                break;
-            case Screen.Buttons:
-                Place(_buttons ??= new ButtonsPage(this));
-                break;
-            case Screen.Fields:
-                Place(_fields ??= new FieldsPage());
-                break;
-            case Screen.Rich:
-                Place(_rich ??= new RichPage(this));
-                break;
-            case Screen.Lists:
-                Place(Lists);
-                break;
-            case Screen.Layout:
-                Place(_layout ??= new LayoutPage(this));
-                break;
-            case Screen.Menus:
-                Place(_menus ??= new MenusPage());
-                break;
-            case Screen.Dialogs:
-                Place(Dialogs);
-                break;
-            case Screen.Drawing:
-                Place(_drawing ??= new DrawingPage(this));
-                break;
-            case Screen.Motion:
-                Place(_motionPage ??= new MotionPage(this));
-                break;
-            case Screen.Drag:
-                Place(_drag ??= new DragPage(Drag));
-                break;
-            case Screen.Custom:
-                Place(Custom);
-                break;
-            case Screen.Board:
-                Place(_board ??= new BoardPage(this));
-                break;
-            case Screen.Inbox:
-                Place(_inbox ??= new InboxPage());
-                break;
-            case Screen.Files:
-                Place(_files ??= new FilesPage(this));
-                break;
-            case Screen.Editor:
-                Place(_editor ??= new EditorPage(this));
-                break;
-            case Screen.Stocks:
-                Place(_stocks ??= new StocksPage(_toasts, Tree, Drag));
-                break;
-            case Screen.Rmm:
-                Place(_rmm ??= new RmmPage(_toasts, ScrollToRow));
-                break;
-            case Screen.Chat:
-                Place(_chat ??= new ChatPage(this));
-                break;
-            case Screen.Mail:
-                Place(Mail);
-                break;
-            case Screen.Settings:
-                Place(_settings ??= new SettingsPage(_toasts));
-                break;
-            case Screen.Glass:
-                Place(_glass ??= new GlassPage(this));
-                break;
-            case Screen.Springs:
-                Place(_springs ??= new SpringsPage(this));
-                break;
-            case Screen.Web:
-                Place(_web ??= new WebPage());
-                break;
-        }
-    }
+        Screen.Text => _text ??= new TextPage(),
+        Screen.Buttons => _buttons ??= new ButtonsPage(this),
+        Screen.Fields => _fields ??= new FieldsPage(),
+        Screen.Rich => _rich ??= new RichPage(this),
+        Screen.Lists => Lists,
+        Screen.Layout => _layout ??= new LayoutPage(this),
+        Screen.Menus => _menus ??= new MenusPage(),
+        Screen.Dialogs => Dialogs,
+        Screen.Drawing => _drawing ??= new DrawingPage(this),
+        Screen.Motion => _motionPage ??= new MotionPage(this),
+        Screen.Drag => _drag ??= new DragPage(Drag),
+        Screen.Custom => Custom,
+        Screen.Board => _board ??= new BoardPage(this),
+        Screen.Inbox => _inbox ??= new InboxPage(),
+        Screen.Files => _files ??= new FilesPage(this),
+        Screen.Editor => _editor ??= new EditorPage(this),
+        Screen.Stocks => _stocks ??= new StocksPage(_toasts, Tree, Drag),
+        Screen.Rmm => _rmm ??= new RmmPage(_toasts, ScrollToRow),
+        Screen.Chat => _chat ??= new ChatPage(this),
+        Screen.Mail => Mail,
+        Screen.Settings => _settings ??= new SettingsPage(_toasts),
+        Screen.Glass => _glass ??= new GlassPage(this),
+        Screen.Springs => _springs ??= new SpringsPage(this),
+        Screen.Web => _web ??= new WebPage(),
+        _ => _home ??= new HomePage(this),
+    };
 
     // Down the sidebar the new page comes up from below; back up it, down from above.
     private Transition PageTransition()
@@ -404,65 +352,6 @@ public sealed partial class GalleryApp : App
         }
     }
 
-    private void SearchBox()
-    {
-        using (Row()
-            .Height(34).PadX(10).Gap(8).ItemsCenter()
-            .Fill(Colors.Well).Radius(Look.ControlRadius).Border(1, Colors.Border).RingsFocus())
-        {
-            Icon(Look.Search).Decorative().Size(15).Muted();
-            // Escape clears the search, and with nothing to clear leaves the field, as a field's Escape does.
-            Command? clear = _search.Text.Length > 0 ? ClearSearchCommand : null;
-            TextField(_search, "Search pages", id: "search", label: "Search pages")
-                .Grow().PadX(0).PadY(6)
-                .Fill(ColorF.Transparent).Border(0, ColorF.Transparent)
-                .OnKey(Keys.Enter, OpenFirstMatchCommand).OnKey(Keys.Escape, clear);
-            if (_search.Text.Length == 0)
-            {
-                Text(SearchKeys).Decorative()
-                    .PadX(6).PadY(1)
-                    .Radius(6).Border(1, Colors.Border).FontSize(Look.Caption - 1).Muted();
-            }
-        }
-    }
-
-    // The pages, by group: a quiet heading over each group, the page shown tinted in the accent.
-    private void PageList()
-    {
-        using (Tabs(TabLook.Sidebar, label: "Pages").Grow().Gap(1).ScrollY())
-        {
-            ReadOnlySpan<char> query = _search.Text.Trim();
-            string group = "";
-            int shown = 0;
-            for (int i = 0; i < Pages.Length; i++)
-            {
-                Entry entry = Pages[i];
-                if (query.Length > 0 && !entry.Name.AsSpan().Contains(query, StringComparison.OrdinalIgnoreCase))
-                {
-                    continue;
-                }
-
-                if (entry.Group != group)
-                {
-                    group = entry.Group;
-                    Text(group, id: 500 + i).Decorative()
-                        .PadX(10).PadTop(16).PadBottom(4)
-                        .Caption().Muted();
-                }
-
-                Tab(entry.Name, entry.Page == _page, GoCommand(entry.Page), entry.Icon, id: entry.Key).PadY(7);
-                shown++;
-            }
-
-            if (shown == 0)
-            {
-                Text("No page matches.")
-                    .PadX(10).PadY(8)
-                    .Small().Muted();
-            }
-        }
-    }
-
     // The look at the sidebar's foot: a button naming the mode, with the accent beside it, that opens the pickers for
     // light, dark or system, the page transition and the accent.
     private void LookButton()
@@ -531,25 +420,6 @@ public sealed partial class GalleryApp : App
     [Command]
     private void ToggleDrawer() => _drawer.Toggle();
 
-    // Enter in the search opens the first page that matches.
-    [Command]
-    private void OpenFirstMatch()
-    {
-        ReadOnlySpan<char> query = _search.Text.Trim();
-        for (int i = 0; i < Pages.Length; i++)
-        {
-            if (Pages[i].Name.AsSpan().Contains(query, StringComparison.OrdinalIgnoreCase))
-            {
-                Go(Pages[i].Page);
-                _search.SetText("");
-                return;
-            }
-        }
-    }
-
-    [Command]
-    private void ClearSearch() => _search.SetText("");
-
     [Command]
     internal void Go(Screen page)
     {
@@ -565,7 +435,7 @@ public sealed partial class GalleryApp : App
         {
             _drawer.Open = false;
         }
-        else if (_drawer.Open)
+        else if (_drawer.Open && _search.Text.Length == 0)
         {
             ScrollIntoView(KeyOf(page));
         }

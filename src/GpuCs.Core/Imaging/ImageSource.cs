@@ -61,6 +61,9 @@ public sealed class ImageSource : IDisposable
     private volatile ImageState _state;
     private ImageLevel[] _levels = [];
     private readonly ManualResetEventSlim _done = new(false);
+    private volatile Func<byte[]>? _paint; // set until a painted image is painted
+    private int _paintWidth;
+    private int _paintHeight;
 
     private ImageSource(float density, string? path)
     {
@@ -149,7 +152,19 @@ public sealed class ImageSource : IDisposable
     /// <summary>The file it was loaded from, if any (for messages).</summary>
     public string? Path { get; }
 
-    public ImageState State => _state;
+    /// <summary>Loading, ready or failed; an image made by <see cref="Paint"/> is painted by the first read.</summary>
+    public ImageState State
+    {
+        get
+        {
+            if (_paint != null)
+            {
+                PaintNow();
+            }
+
+            return _state;
+        }
+    }
 
     /// <summary>Why loading failed, or null.</summary>
     public string? Error { get; private set; }
@@ -170,7 +185,7 @@ public sealed class ImageSource : IDisposable
     public bool IsDisposed { get; private set; }
 
     /// <summary>The mip chain, largest first; empty until <see cref="ImageState.Ready"/>.</summary>
-    public ReadOnlySpan<ImageLevel> Levels => _state == ImageState.Ready ? _levels : [];
+    public ReadOnlySpan<ImageLevel> Levels => State == ImageState.Ready ? _levels : [];
 
     /// <summary>Starts loading <paramref name="path"/> in the background.</summary>
     public static ImageSource Load(string path, float density = 1)
@@ -207,12 +222,52 @@ public sealed class ImageSource : IDisposable
     }
 
     /// <summary>
+    /// An image painted in code into straight-alpha RGBA pixels (width × height × 4 bytes), painted the first time
+    /// something asks whether it is ready: when it is first drawn, on that thread. A view described only to be
+    /// searched never paints it.
+    /// </summary>
+    public static ImageSource Paint(int width, int height, Func<byte[]> paint, float density = 1)
+    {
+        ArgumentNullException.ThrowIfNull(paint);
+        if (width <= 0 || height <= 0)
+        {
+            throw new ArgumentException($"Expected a positive size, got {width}x{height}.");
+        }
+
+        return new ImageSource(density, null) { _paint = paint, _paintWidth = width, _paintHeight = height };
+    }
+
+    private void PaintNow()
+    {
+        lock (_done)
+        {
+            Func<byte[]>? paint = _paint;
+            if (paint == null)
+            {
+                return;
+            }
+
+            byte[] rgba = paint();
+            if (rgba.Length < (long)_paintWidth * _paintHeight * 4)
+            {
+                Finish(null, $"painted {rgba.Length} bytes for {_paintWidth}x{_paintHeight}", notify: false);
+            }
+            else
+            {
+                Finish(BuildLevels(_paintWidth, _paintHeight, rgba), null, notify: false);
+            }
+
+            _paint = null; // volatile: after the state it publishes
+        }
+    }
+
+    /// <summary>
     /// Blocks until loading has finished (tests, tools). Returns false on timeout. If no host has chosen a decoder
     /// yet, held loads start now with the current one, rather than waiting for a host that may never come.
     /// </summary>
     public bool Wait(TimeSpan timeout)
     {
-        if (!_done.IsSet)
+        if (!_done.IsSet && State == ImageState.Loading)
         {
             ReleaseHeld();
         }
