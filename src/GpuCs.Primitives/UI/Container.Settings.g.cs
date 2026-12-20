@@ -11,30 +11,6 @@ namespace GpuCs.UI;
 
 public readonly partial struct Container<TMsg>
 {
-    /// <inheritdoc cref="Element{TMsg}.Id(int)"/>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> Id(int id)
-    {
-        _element.Id(id);
-        return this;
-    }
-
-    /// <inheritdoc cref="Element{TMsg}.Id(string)"/>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> Id(string id)
-    {
-        _element.Id(id);
-        return this;
-    }
-
-    /// <inheritdoc cref="Element{TMsg}.Id(long)"/>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> Id(long id)
-    {
-        _element.Id(id);
-        return this;
-    }
-
     /// <inheritdoc cref="Element{TMsg}.Id(ElementId)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> Id(ElementId id)
@@ -916,17 +892,9 @@ public readonly partial struct Container<TMsg>
         return this;
     }
 
-    /// <inheritdoc cref="Element{TMsg}.Morph(int)"/>
+    /// <inheritdoc cref="Element{TMsg}.Morph(ElementId)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> Morph(int key)
-    {
-        _element.Morph(key);
-        return this;
-    }
-
-    /// <inheritdoc cref="Element{TMsg}.Morph(string)"/>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> Morph(string key)
+    public Container<TMsg> Morph(ElementId key)
     {
         _element.Morph(key);
         return this;
@@ -1236,33 +1204,17 @@ public readonly partial struct Container<TMsg>
         return this;
     }
 
-    /// <inheritdoc cref="Element{TMsg}.LabelledBy(int)"/>
+    /// <inheritdoc cref="Element{TMsg}.LabelledBy(ElementId)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> LabelledBy(int id)
+    public Container<TMsg> LabelledBy(ElementId id)
     {
         _element.LabelledBy(id);
         return this;
     }
 
-    /// <inheritdoc cref="Element{TMsg}.LabelledBy(string)"/>
+    /// <inheritdoc cref="Element{TMsg}.DescribedBy(ElementId)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> LabelledBy(string id)
-    {
-        _element.LabelledBy(id);
-        return this;
-    }
-
-    /// <inheritdoc cref="Element{TMsg}.DescribedBy(int)"/>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> DescribedBy(int id)
-    {
-        _element.DescribedBy(id);
-        return this;
-    }
-
-    /// <inheritdoc cref="Element{TMsg}.DescribedBy(string)"/>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> DescribedBy(string id)
+    public Container<TMsg> DescribedBy(ElementId id)
     {
         _element.DescribedBy(id);
         return this;

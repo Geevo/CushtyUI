@@ -104,7 +104,6 @@ public sealed partial class RmmPage : GalleryView
     ];
 
     private readonly ToastState _toasts;
-    private readonly Action<string, int> _scrollToRow;
     private readonly Device[] _devices;
     private readonly int[] _rows = new int[DeviceCount];
     private int _rowCount;
@@ -212,10 +211,9 @@ public sealed partial class RmmPage : GalleryView
     }
 
     // The devices, a minute of their history, and the alerts and log entries from before the console opened.
-    public RmmPage(ToastState toasts, Action<string, int> scrollToRow)
+    public RmmPage(ToastState toasts)
     {
         _toasts = toasts;
-        _scrollToRow = scrollToRow;
         // Name, client, operating system, kind, who uses it, the IP address's last part, memory and disks in GB,
         // the usual processor and memory load in percent, how full the disks are, and updates waiting.
         _devices =
@@ -1662,7 +1660,7 @@ public sealed partial class RmmPage : GalleryView
         }
 
         Rebuild();
-        _scrollToRow("rm-table", Array.IndexOf(_rows, _selected, 0, _rowCount));
+        ScrollToRow("rm-table", Array.IndexOf(_rows, _selected, 0, _rowCount));
     }
 
     [Command]

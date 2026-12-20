@@ -182,7 +182,7 @@ internal sealed class BackgroundWorkApp : App
     private void Refresh()
     {
         Status = "Refreshing";
-        Track(RefreshAsync());
+        TrackWork(RefreshAsync());
     }
 
     private async Task RefreshAsync()
@@ -209,7 +209,7 @@ internal sealed class BackgroundWorkApp : App
     private void Copy()
     {
         Status = "Copying";
-        Track(CopyAsync());
+        TrackWork(CopyAsync());
     }
 
     private async Task CopyAsync()

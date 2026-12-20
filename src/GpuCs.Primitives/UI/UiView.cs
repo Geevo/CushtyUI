@@ -76,6 +76,7 @@ public abstract partial class UiView<TMsg> : IUiHost<TMsg> where TMsg : struct
     {
         Ui<TMsg>? previous = _ui;
         _ui = ui;
+        _shownBy = CommandScope.App as UiApp<TMsg> ?? _shownBy;
         try
         {
             Render();
@@ -96,6 +97,9 @@ public abstract partial class UiView<TMsg> : IUiHost<TMsg> where TMsg : struct
 
     private static UiApp<TMsg> RunningApp => CommandScope.App as UiApp<TMsg>
         ?? throw new InvalidOperationException("A view reaches its app in a command, an Update or a render.");
+
+    // The app that last rendered this view: where a Post from another thread goes, which has no command running.
+    private UiApp<TMsg>? _shownBy;
 
     /// <summary>
     /// The window's context, in a command or a render, for what has no bare call of its own (its size, the
@@ -149,14 +153,11 @@ public abstract partial class UiView<TMsg> : IUiHost<TMsg> where TMsg : struct
     /// <inheritdoc cref="UiContext.Quit"/>
     protected void Quit() => Running.Quit();
 
-    /// <inheritdoc cref="UiApp{TMsg}.Focus(string)"/>
-    protected void Focus(string id) => RunningApp.Focus(id);
+    /// <inheritdoc cref="UiApp{TMsg}.Focus(ElementId)"/>
+    protected void Focus(ElementId id) => RunningApp.Focus(id);
 
-    /// <inheritdoc cref="UiApp{TMsg}.Focus(int)"/>
-    protected void Focus(int id) => RunningApp.Focus(id);
-
-    /// <inheritdoc cref="UiApp{TMsg}.ScrollIntoView(string)"/>
-    protected void ScrollIntoView(string id) => RunningApp.ScrollIntoView(id);
+    /// <inheritdoc cref="UiApp{TMsg}.ScrollIntoView(ElementId)"/>
+    protected void ScrollIntoView(ElementId id) => RunningApp.ScrollIntoView(id);
 
     /// <inheritdoc cref="UiApp{TMsg}.ScrollIntoView(ElementLocator)"/>
     protected void ScrollIntoView(ElementLocator element) => RunningApp.ScrollIntoView(element);
@@ -168,41 +169,64 @@ public abstract partial class UiView<TMsg> : IUiHost<TMsg> where TMsg : struct
     /// <inheritdoc cref="UiApp{TMsg}.Index(UiView{TMsg}, SearchIndex, int)"/>
     protected void Index(UiView<TMsg> view, SearchIndex into, int group) => RunningApp.Index(view, into, group);
 
-    /// <inheritdoc cref="UiApp{TMsg}.SelectAllText(string)"/>
-    protected void SelectAllText(string id) => RunningApp.SelectAllText(id);
+    /// <inheritdoc cref="UiApp{TMsg}.SelectAllText(ElementId)"/>
+    protected void SelectAllText(ElementId id) => RunningApp.SelectAllText(id);
 
-    /// <inheritdoc cref="UiApp{TMsg}.ScrollToRow(string, int)"/>
-    protected void ScrollToRow(string listId, int row) => RunningApp.ScrollToRow(listId, row);
+    /// <inheritdoc cref="UiApp{TMsg}.ScrollToRow(ElementId, int)"/>
+    protected void ScrollToRow(ElementId listId, int row) => RunningApp.ScrollToRow(listId, row);
 
-    /// <inheritdoc cref="UiApp{TMsg}.ScrollToRow(string, int)"/>
-    protected void ScrollToRow(string listId, int row, bool centred) => RunningApp.ScrollToRow(listId, row, centred);
+    /// <inheritdoc cref="UiApp{TMsg}.ScrollToRow(ElementId, int)"/>
+    protected void ScrollToRow(ElementId listId, int row, bool centred) => RunningApp.ScrollToRow(listId, row, centred);
 
-    /// <inheritdoc cref="UiApp{TMsg}.ScrollOffsetOf(string)"/>
-    protected Vector2 ScrollOffsetOf(string id) => RunningApp.ScrollOffsetOf(id);
+    /// <inheritdoc cref="UiApp{TMsg}.ScrollOffsetOf(ElementId)"/>
+    protected Vector2 ScrollOffsetOf(ElementId id) => RunningApp.ScrollOffsetOf(id);
 
-    /// <inheritdoc cref="UiApp{TMsg}.ScrollRangeOf(string)"/>
-    protected Vector2 ScrollRangeOf(string id) => RunningApp.ScrollRangeOf(id);
+    /// <inheritdoc cref="UiApp{TMsg}.ScrollRangeOf(ElementId)"/>
+    protected Vector2 ScrollRangeOf(ElementId id) => RunningApp.ScrollRangeOf(id);
 
-    /// <inheritdoc cref="UiApp{TMsg}.ScrollTo(string, float, float)"/>
-    protected void ScrollTo(string id, float y, float x = float.NaN) => RunningApp.ScrollTo(id, y, x);
+    /// <inheritdoc cref="UiApp{TMsg}.ScrollTo(ElementId, float, float)"/>
+    protected void ScrollTo(ElementId id, float y, float x = float.NaN) => RunningApp.ScrollTo(id, y, x);
 
-    /// <inheritdoc cref="UiApp{TMsg}.BoundsOf(string)"/>
-    protected RectF BoundsOf(string id) => RunningApp.BoundsOf(id);
+    /// <inheritdoc cref="UiApp{TMsg}.BoundsOf(ElementId)"/>
+    protected RectF BoundsOf(ElementId id) => RunningApp.BoundsOf(id);
 
-    /// <inheritdoc cref="UiApp{TMsg}.BoundsOf(int)"/>
-    protected RectF BoundsOf(int id) => RunningApp.BoundsOf(id);
+    /// <inheritdoc cref="UiApp{TMsg}.PointerIsIn(ElementId)"/>
+    protected bool PointerIsIn(ElementId id) => RunningApp.PointerIsIn(id);
 
-    /// <inheritdoc cref="UiApp{TMsg}.PointerIsIn(string)"/>
-    protected bool PointerIsIn(string id) => RunningApp.PointerIsIn(id);
+    /// <inheritdoc cref="UiApp{TMsg}.FocusIsIn(ElementId)"/>
+    protected bool FocusIsIn(ElementId id) => RunningApp.FocusIsIn(id);
 
-    /// <inheritdoc cref="UiApp{TMsg}.PointerIsIn(int)"/>
-    protected bool PointerIsIn(int id) => RunningApp.PointerIsIn(id);
+    /// <summary>
+    /// Queues a command for the app that shows this view, run after the current batch of events: safe from any
+    /// thread once the view has been shown, as a task on the thread pool handing back what it read
+    /// (<c>Post(ArrivedCommand(item))</c>). See <see cref="UiApp{TMsg}.Post(TMsg)"/>.
+    /// </summary>
+    protected void Post(TMsg message) => (CommandScope.App as UiApp<TMsg> ?? _shownBy
+        ?? throw new InvalidOperationException("A view posts once it has been shown.")).Post(message);
 
-    /// <inheritdoc cref="UiApp{TMsg}.FocusIsIn(string)"/>
-    protected bool FocusIsIn(string id) => RunningApp.FocusIsIn(id);
+    /// <inheritdoc cref="UiApp{TMsg}.Run{T}(Func{Task{T}}, Func{T, TMsg}, Func{Exception, TMsg})"/>
+    protected void Run<T>(Func<Task<T>> work, Func<T, TMsg> done, Func<Exception, TMsg> failed) =>
+        RunningApp.Run(work, done, failed);
 
-    /// <inheritdoc cref="UiApp{TMsg}.FocusIsIn(int)"/>
-    protected bool FocusIsIn(int id) => RunningApp.FocusIsIn(id);
+    /// <inheritdoc cref="UiApp{TMsg}.Run(Func{Task}, TMsg, Func{Exception, TMsg})"/>
+    protected void Run(Func<Task> work, TMsg done, Func<Exception, TMsg> failed) => RunningApp.Run(work, done, failed);
+
+    /// <inheritdoc cref="UiApp{TMsg}.TrackWork(Task)"/>
+    protected void TrackWork(Task task) => RunningApp.TrackWork(task);
+
+    /// <inheritdoc cref="UiApp{TMsg}.WaitingOnUser{T}(Task{T})"/>
+    protected Task<T> WaitingOnUser<T>(Task<T> answer) => RunningApp.WaitingOnUser(answer);
+
+    /// <inheritdoc cref="UiApp{TMsg}.WaitingOnUser(Task)"/>
+    protected Task WaitingOnUser(Task answer) => RunningApp.WaitingOnUser(answer);
+
+    /// <summary>Whether the window has reduced motion on (<see cref="UiApp{TMsg}.ReducedMotion"/>): a page's own
+    /// animation, run on a timer, snaps to its end.</summary>
+    protected bool ReducedMotion => RunningApp.ReducedMotion;
+
+    /// <summary>Whether the window has reduced transparency on:
+    /// <see cref="UiApp{TMsg}.ReducedTransparency"/>.</summary>
+    protected bool ReducedTransparency => RunningApp.ReducedTransparency;
 
     /// <inheritdoc cref="UiApp{TMsg}.Modifiers"/>
     protected KeyModifiers Modifiers => RunningApp.Modifiers;
@@ -239,7 +263,7 @@ public abstract partial class UiView<TMsg> : IUiHost<TMsg> where TMsg : struct
     protected T ByWidth<T>(float at, T narrow, float at2, T medium, T wide) =>
         CurrentUi.ByWidth(at, narrow, at2, medium, wide);
 
-    /// <inheritdoc cref="Ui{TMsg}.WindowTitle(string)"/>
+    /// <inheritdoc cref="Ui{TMsg}.WindowTitle(ElementId)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected void WindowTitle(string title) => CurrentUi.WindowTitle(title);
 

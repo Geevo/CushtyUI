@@ -68,6 +68,15 @@ public sealed class CommandGenerator : IIncrementalGenerator
             return "it is static; a command calls a method of the page";
         }
 
+        // A click has no one to await the task, as an event has none: the app counts an async void command
+        // while it runs and shows what it throws, so that's the form, not an async Task one.
+        if (method.ReturnType.Name is "Task" or "ValueTask" && method.ReturnType.ContainingNamespace?.ToDisplayString()
+            == "System.Threading.Tasks")
+        {
+            return $"it returns a {method.ReturnType.Name}; make it async void, as an event handler is: nothing awaits "
+                + "a click, and the app counts the command while it runs and shows what it throws";
+        }
+
         if (!method.ReturnsVoid)
         {
             return "it returns a value; a command's method returns void";

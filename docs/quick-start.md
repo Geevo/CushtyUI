@@ -353,7 +353,8 @@ means the dialog's element (`click "Refund" button`).
 - Text with values in it, formatted into the render's own text with nothing allocated: `Text($"{n} items")`, and
   any control taking one text, `MenuItem($"Add {word}", AddCommand)`, `DialogTitle($"Save {name}?")`, and a name,
   `label: $"Remove {name}"` (one chosen between two, `.Label(busy ? "..." : Format($"..."))`); a format
-  after a colon, `{date:d MMM}`, and a culture first, `Text(culture, $"...")`. `Format($"...")` gives a span for the
+  after a colon, `{date:d MMM}`, and a culture first, `Text(culture, $"...")`, or in any other call
+  `Button(Format(culture, $"..."), SaveCommand)`. `Format($"...")` gives a span for the
   rest (a `? :`, a local, `Confirm`, a helper returning it). A record or a tuple in a hole makes a string each render: its parts go in.
 - Other languages: `Strings/en.txt` declares keys, `Save = Save`, `RemoveNote(string name) = Remove {name}`, a
   plural's forms on indented lines (`one {count} file`, `other {count} files`); `Strings/fr.txt` translates them

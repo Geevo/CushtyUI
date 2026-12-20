@@ -163,39 +163,25 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// switch. The nearest element with that id counts: the first inside this one's parent, else inside its
     /// grandparent, and so on, so each copy of a component finds its own. <see cref="Label"/> wins.
     /// </summary>
-    public Element<TMsg> LabelledBy(int id)
+    public Element<TMsg> LabelledBy(ElementId id)
     {
-        SemanticsPart.LabelledBy = ElementIds.Of(id);
-        return this;
-    }
-
-    /// <inheritdoc cref="LabelledBy(int)"/>
-    public Element<TMsg> LabelledBy(string id)
-    {
-        SemanticsPart.LabelledBy = ElementIds.Of(id);
+        SemanticsPart.LabelledBy = id.Value;
         return this;
     }
 
     /// <summary>
     /// Described by another element's text (ARIA <c>aria-describedby</c>): the hint under a field, the
-    /// explanation beside a switch. Found as <see cref="LabelledBy(int)"/> finds its element.
+    /// explanation beside a switch. Found as <see cref="LabelledBy(ElementId)"/> finds its element.
     /// </summary>
-    public Element<TMsg> DescribedBy(int id)
+    public Element<TMsg> DescribedBy(ElementId id)
     {
-        SemanticsPart.DescribedBy = ElementIds.Of(id);
-        return this;
-    }
-
-    /// <inheritdoc cref="DescribedBy(int)"/>
-    public Element<TMsg> DescribedBy(string id)
-    {
-        SemanticsPart.DescribedBy = ElementIds.Of(id);
+        SemanticsPart.DescribedBy = id.Value;
         return this;
     }
 
     /// <summary>
     /// What a screen reader says after the name and role, for a hint that isn't on screen. Beats
-    /// <see cref="DescribedBy(int)"/>; without either, a tooltip describes the element.
+    /// <see cref="DescribedBy(ElementId)"/>; without either, a tooltip describes the element.
     /// </summary>
     public Element<TMsg> Description(string description)
     {

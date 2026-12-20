@@ -3,7 +3,7 @@ using System.Collections.Concurrent;
 namespace GpuCs.UI;
 
 /// <summary>
-/// Where an <c>await</c> in a command carries on: back on the app thread, so the code after
+/// Where an <c>await</c> in a command carries on: back on the app thread, as an event handler's does, so the code after
 /// it can change the page's state, and the window renders again after it. A command can be <c>async void</c>:
 /// <code>
 /// [Command]

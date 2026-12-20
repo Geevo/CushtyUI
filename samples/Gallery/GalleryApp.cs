@@ -265,7 +265,7 @@ public sealed partial class GalleryApp : App
         Screen.Files => _files ??= new FilesPage(this),
         Screen.Editor => _editor ??= new EditorPage(this),
         Screen.Stocks => _stocks ??= new StocksPage(_toasts, Tree, Drag),
-        Screen.Rmm => _rmm ??= new RmmPage(_toasts, ScrollToRow),
+        Screen.Rmm => _rmm ??= new RmmPage(_toasts),
         Screen.Chat => _chat ??= new ChatPage(this),
         Screen.Mail => Mail,
         Screen.Settings => _settings ??= new SettingsPage(_toasts),
