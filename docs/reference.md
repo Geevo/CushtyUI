@@ -576,6 +576,23 @@ button Enter presses in its window while no dialog or popup is open: the OK of a
 the hover of what the pointer rests on until the pointer moves, so only what Enter takes is lit. Screen readers get a menu bar, menus, check menu
 items, a dialog or alert named by its title, and the default button.
 
+A sidebar that closes is a `Drawer`: the panel, then the page, in its `using`. Wide, the page widens on a spring as
+the panel slides away; under `overlayBelow` the panel starts closed and opens over the page, with a shade that closes
+it, as Escape does. `DrawerButton` opens and closes it, read as expanded, with Ctrl+B (⌘B on a Mac):
+
+```csharp
+readonly DrawerState _drawer = new(width: 260, overlayBelow: 1000);  // the wide window's choice is kept
+
+[Command] void ToggleDrawer() => _drawer.Toggle();
+
+DrawerButton(_drawer, ToggleDrawerCommand);                           // in the title bar, after WindowButtons(Start)
+using (Drawer(_drawer, ToggleDrawerCommand))
+{
+    using (Column(role: Role.Navigation, label: "Pages")) { ... }    // the panel
+    using (Content("Inbox")) { ... }                                  // the page beside it, or under it when narrow
+}
+```
+
 Splitters, trees and tables:
 
 ```csharp

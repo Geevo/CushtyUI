@@ -1836,6 +1836,37 @@ public abstract partial class View
             state, changed, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.Drawer{TMsg}"/>
+    [Opens]
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected Container<Command> Drawer(
+        DrawerState state,
+        Command toggle,
+        ElementId? id = null,
+        Role? role = null,
+        string? label = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+        => CurrentUi.Drawer(
+            state, toggle, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
+            callerMember: callerMember);
+
+    /// <inheritdoc cref="UiComponents.DrawerButton{TMsg}"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected Element<Command> DrawerButton(
+        DrawerState state,
+        Command toggle,
+        ElementId? id = null,
+        Role? role = null,
+        string? label = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+        => CurrentUi.DrawerButton(
+            state, toggle, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
+            callerMember: callerMember);
+
     /// <inheritdoc cref="UiComponents.Expander{TMsg}(
     ///     Ui{TMsg},
     ///     ReadOnlySpan{char},

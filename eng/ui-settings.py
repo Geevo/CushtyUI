@@ -69,7 +69,7 @@ COMPONENT_NAMES = {
     "Expander", "Accordion", "Banner", "BannerWithContent", "Toasts",
     "Select", "ComboBox", "Chip", "ChipField", "CommandPalette",
     "NumberField", "PasswordField", "SearchField", "DateField", "ColorField", "Field",
-    "Split", "TreeView", "Table", "TableRow",
+    "Split", "TreeView", "Table", "TableRow", "Drawer", "DrawerButton",
     "RichText", "CodeBlock", "MarkdownTable", "Markdown", "RichTextEditor",
 }
 
@@ -183,6 +183,8 @@ CALLS = [
     ("Table", "TableState state, int count, TMsg changed", "state, count, changed", True),
     ("TableRow", "TableState state, int row", "state, row", True),
     ("Split", "SplitState state, TMsg changed", "state, changed", True),
+    ("Drawer", "DrawerState state, TMsg toggle", "state, toggle", True),
+    ("DrawerButton", "DrawerState state, TMsg toggle", "state, toggle", False),
     ("Expander", "ReadOnlySpan<char> title, bool open, TMsg toggle", "open, toggle, title", True),
     ("Accordion", "", "", True),
     ("Toasts", "ToastState state, TMsg changed", "state, changed", False),
