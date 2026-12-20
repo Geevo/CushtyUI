@@ -5,7 +5,8 @@ namespace GpuCs.Tests;
 
 // An app draws with its OS's own API, D3D11 on Windows and Vulkan on Linux, and one that can't start gets the
 // fallback instead of no window: SDL_GPU in SDL's windows, Vulkan in gpu-cs's own (the Gallery's on Windows, built
-// with them as an app is, and Linux's by default, so a Linux test of SDL_GPU asks for SDL's windows).
+// with them as an app is, and Linux's by default, so a Linux test of SDL_GPU asks for SDL's windows). A Mac app draws
+// with Metal, which alone draws into its windows.
 // The Gallery runs in a process of its own, as the choice is kept for the life of one. GPUCS_TEST_D3D11_FAILS has
 // D3D11 fail making its device, or once its swapchain is on the window, which SDL_GPU can't draw to until that is let
 // go of; GPUCS_TEST_VULKAN_FAILS=device has Vulkan fail making its device, and GPUCS_TEST_GLES_FAILS=device OpenGL ES
@@ -17,6 +18,8 @@ public class DefaultRendererTests
     private const string FallbackDrawn = "via gpu-cs/vulkan";
 
     private const string GaveWay = "drawing with Vulkan instead";
+
+    private const string MetalFails = "GPUCS_TEST_METAL_FAILS";
 
     private static async Task<(int ExitCode, string Printed)> RunGallery(
         string renderer, string fails, bool headless, string failsVariable = "GPUCS_TEST_D3D11_FAILS",
@@ -101,6 +104,14 @@ public class DefaultRendererTests
         }
     }
 
+    private static void MacOnly()
+    {
+        if (!OperatingSystem.IsMacOS())
+        {
+            Skip.Test("Metal is the default on macOS only");
+        }
+    }
+
     private static void LinuxOnly()
     {
         if (!OperatingSystem.IsLinux())
@@ -142,6 +153,36 @@ public class DefaultRendererTests
         (int exitCode, string printed) = await RunGallery(renderer: "d3d11", fails: "device", headless: false);
         await Assert.That(exitCode).IsNotEqualTo(0);
         await Assert.That(printed).DoesNotContain(GaveWay);
+    }
+
+    // A Mac app in gpu-cs's own windows, as one is built, draws with Metal whatever it names: nothing else draws there.
+    [Test]
+    [Arguments(false), Arguments(true)]
+    public async Task AMacAppDrawsWithMetal(bool headless)
+    {
+        MacOnly();
+        (int exitCode, string printed) = await RunGallery(renderer: "", fails: "", headless, MetalFails);
+        await Assert.That(exitCode).IsEqualTo(0).Because(printed);
+        await Assert.That(printed).Contains("via gpu-cs/metal");
+
+        (exitCode, printed) = await RunGallery(renderer: "sdl", fails: "", headless, MetalFails);
+        await Assert.That(exitCode).IsEqualTo(0).Because(printed);
+        await Assert.That(printed).Contains("via gpu-cs/metal");
+    }
+
+    [Test]
+    [Arguments(false), Arguments(true)]
+    public async Task WhereMetalCannotStartAMacAppSaysWhy(bool headless)
+    {
+        MacOnly();
+        (int exitCode, string printed) = await RunGallery(renderer: "", fails: "device", headless, MetalFails);
+        await Assert.That(exitCode).IsNotEqualTo(0).Because(printed);
+        await Assert.That(printed).Contains("GPUCS_TEST_METAL_FAILS=device");
+        await Assert.That(printed).DoesNotContain("SDL_GPU/");
+        if (!headless)
+        {
+            await Assert.That(printed).Contains("couldn't start Metal to draw its window");
+        }
     }
 
     [Test]
@@ -272,11 +313,14 @@ public class DefaultRendererTests
         await Assert.That(linux).EndsWith("GPUCS_PLATFORM=sdl to draw with SDL_GPU in SDL's window.");
         string waylandOnly = GpuCs.Hosting.RendererFactory.CannotDraw("no device", linux: true, sdlLinked: false);
         await Assert.That(waylandOnly).DoesNotContain("GPUCS_PLATFORM");
-        string windows = GpuCs.Hosting.RendererFactory.CannotDraw("no device", linux: false, sdlLinked: false);
-        await Assert.That(windows).Contains("graphics driver");
+        string notLinux = GpuCs.Hosting.RendererFactory.CannotDraw("no device", linux: false, sdlLinked: false);
+        string expected = OperatingSystem.IsMacOS() ? "couldn't start Metal" : "graphics driver";
+        await Assert.That(notLinux).Contains(expected);
         string both = GpuCs.Hosting.RendererFactory.CannotDraw(
             "no context", linux: true, sdlLinked: false, glesTried: true);
         await Assert.That(both)
             .StartsWith("gpu-cs couldn't start Vulkan or OpenGL ES to draw its window (no context).");
+        string mac = GpuCs.Hosting.RendererFactory.CannotDrawOnAMac("no device");
+        await Assert.That(mac).StartsWith("gpu-cs couldn't start Metal to draw its window (no device).");
     }
 }

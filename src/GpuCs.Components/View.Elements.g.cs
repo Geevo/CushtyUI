@@ -1754,6 +1754,21 @@ public abstract partial class View<TMsg>
             buffer, colors, font, bold, fontSize, cursor, id: id, role: role, label: label, callerFile: callerFile,
             callerLine: callerLine, callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.WebView{TMsg}"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected Element<TMsg> WebView(
+        WebViewState state,
+        TMsg changed,
+        ElementId? id = null,
+        Role? role = null,
+        string? label = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+        => CurrentUi.WebView(
+            state, changed, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
+            callerMember: callerMember);
+
     /// <inheritdoc cref="UiComponents.TreeView{TMsg}"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<TMsg> TreeView(
@@ -1819,6 +1834,37 @@ public abstract partial class View<TMsg>
         [CallerMemberName] string callerMember = "")
         => CurrentUi.Split(
             state, changed, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
+            callerMember: callerMember);
+
+    /// <inheritdoc cref="UiComponents.Drawer{TMsg}"/>
+    [Opens]
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected Container<TMsg> Drawer(
+        DrawerState state,
+        TMsg toggle,
+        ElementId? id = null,
+        Role? role = null,
+        string? label = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+        => CurrentUi.Drawer(
+            state, toggle, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
+            callerMember: callerMember);
+
+    /// <inheritdoc cref="UiComponents.DrawerButton{TMsg}"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected Element<TMsg> DrawerButton(
+        DrawerState state,
+        TMsg toggle,
+        ElementId? id = null,
+        Role? role = null,
+        string? label = null,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+        => CurrentUi.DrawerButton(
+            state, toggle, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
     /// <inheritdoc cref="UiComponents.Expander{TMsg}(

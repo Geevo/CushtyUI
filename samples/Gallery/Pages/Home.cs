@@ -8,8 +8,6 @@ using GpuCs.UI;
 public sealed partial class HomePage(GalleryApp app) : GalleryView
 {
     private readonly GalleryApp _app = app;
-    private readonly SliderState _heroLevel = new(0, 100, 68, step: 1);
-    private bool _heroOn = true;
 
     private readonly record struct Feature(string Title, string Text, VectorPath Icon, Screen Page);
 
@@ -76,16 +74,14 @@ public sealed partial class HomePage(GalleryApp app) : GalleryView
     private void Hero()
     {
         ColorF white = new(1, 1, 1);
-        Axis direction = ByWidth(GalleryApp.Wide, Axis.Column, Axis.Row);
-        Align align = ByWidth(GalleryApp.Wide, Align.Start, Align.Center);
         ColorF from = Colors.Accent.ReadableOn(white, 7f);
         ColorF to = Look.Partner(_app.Accent).ReadableOn(white, 7f);
         ColorF shadow = Colors.Accent.WithAlpha(Colors.IsDark ? 0.30f : 0.28f);
         using (Column()
-            .Pad(52).PadEnd(40).Gap(40).AlignItems(align)
-            .Radius(28).Clip().Direction(direction).LinearGradient(from, to, 125).Shadow(0, 24, 60, shadow))
+            .Pad(52).PadEnd(40).Gap(40)
+            .Radius(28).Clip().LinearGradient(from, to, 125).Shadow(0, 24, 60, shadow))
         {
-            // Light in the gradient, for the glass to bend: a bright pool, a dark one, and two rings.
+            // Light in the gradient: a bright pool, a dark one, and two rings.
             ColorF dusk = new(0.05f, 0.02f, 0.2f, 0.35f);
             Box().Decorative()
                 .Size(420).Absolute(560, -140)
@@ -130,48 +126,6 @@ public sealed partial class HomePage(GalleryApp app) : GalleryView
                         white,
                         white.WithAlpha(0.35f));
                 }
-            }
-
-            // Real controls on glass: they work, and the glass bends the light behind them.
-            GlassStyle heroGlass = Colors.Glass with
-            {
-                Tint = new ColorF(1, 1, 1, 0.14f),
-                Rim = new ColorF(1, 1, 1, 0.6f),
-                Shadow = new BoxShadow(0, 18, 40, new ColorF(0.05f, 0.02f, 0.15f, 0.30f)),
-            };
-            using (Column().Width(300).Pad(22).Gap(18).Radius(24).Glass(heroGlass))
-            {
-                using (Row().Gap(12).ItemsCenter())
-                {
-                    using (Column().Decorative()
-                        .Size(40).Center()
-                        .Fill(white.WithAlpha(0.22f)).Radius(12))
-                    {
-                        Icon(Look.Bolt).Size(20).TextColor(white);
-                    }
-
-                    using (Column().Grow().Gap(2))
-                    {
-                        Text("Boost").Bold().TextColor(white);
-                        string state = _heroOn ? "On, at full speed" : "Off";
-                        Text(state).Caption().TextColor(white.WithAlpha(0.9f));
-                    }
-
-                    Switch(_heroOn, BoostCommand, label: "Boost");
-                }
-
-                using (Column().Gap(10))
-                {
-                    using (Row())
-                    {
-                        Text("Level").Grow().Small().TextColor(white.WithAlpha(0.92f));
-                        Text($"{_heroLevel.Value:0}%").Small().Bold().TextColor(white);
-                    }
-
-                    Slider(_heroLevel, label: "Level").FillWidth();
-                }
-
-                Progress((float)(_heroLevel.Value / 100), label: "Level shown as progress").FillWidth();
             }
         }
     }
@@ -296,7 +250,4 @@ public sealed partial class HomePage(GalleryApp app) : GalleryView
 
     [Command]
     private void Go(Screen page) => _app.Go(page);
-
-    [Command]
-    private void Boost() => _heroOn = !_heroOn;
 }

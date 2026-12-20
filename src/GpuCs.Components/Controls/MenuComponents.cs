@@ -24,14 +24,22 @@ public static partial class UiComponents
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
     {
-        return ui.Box(callerFile: callerFile, callerLine: callerLine, callerMember: callerMember)
+        Element<TMsg> bar = ui.Box(callerFile: callerFile, callerLine: callerLine, callerMember: callerMember)
+            .Role(Role.MenuBar)
+            .Control<MenuBarState>();
+        if (UiContext.SystemMenuBar)
+        {
+            // The system's menu bar shows it (a Mac's): here it takes no room and draws nothing, its titles and their
+            // menus still in the tree, where the host reads them.
+            return bar.Absolute(0, 0).Size(0, 0).Clip();
+        }
+
+        return bar
             .Direction(Axis.Row)
             .Gap(2)
             .PadX(4).PadY(3)
             .Fill(ui.Theme.Surface)
             .AlignItems(Align.Center)
-            .Role(Role.MenuBar)
-            .Control<MenuBarState>()
             .FocusKey(new KeyChord(Keys.F10));
     }
 

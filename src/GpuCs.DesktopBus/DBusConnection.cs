@@ -33,6 +33,7 @@ public sealed unsafe partial class DBusConnection : IDisposable
     private const byte FieldDestination = 6;
     private const byte FieldSender = 7;
     private const byte FieldSignature = 8;
+    private const byte FieldUnixFds = 9;
 
     // yyyyuua(yv): the header, read with the same reader as a body.
     private static readonly byte[] HeaderSignature = "yyyyuua(yv)"u8.ToArray();
@@ -164,9 +165,45 @@ public sealed unsafe partial class DBusConnection : IDisposable
     /// answer is an error or none comes within <paramref name="timeoutMs"/>. Other messages that arrive meanwhile
     /// are kept for <see cref="TryTake"/>.
     /// </summary>
-    public DBusMessage? Call(DBusMessage call, int timeoutMs, out string? error)
+    public DBusMessage? Call(DBusMessage call, int timeoutMs, out string? error) =>
+        Answer(Send(call), timeoutMs, out error);
+
+    /// <summary>
+    /// <see cref="Call(DBusMessage, int, out string?)"/> with file descriptors passed along, which the call's
+    /// arguments name by their place (<see cref="DBusWriter.UnixFd"/>). The connection must have been opened to pass
+    /// them, and the bus have agreed (<see cref="PassesFds"/>); the descriptors stay open here.
+    /// </summary>
+    public DBusMessage? Call(DBusMessage call, ReadOnlySpan<int> fds, int timeoutMs, out string? error)
     {
-        uint serial = Send(call);
+        if (!_unixFds)
+        {
+            error = "org.freedesktop.DBus.Error.NotSupported: the bus doesn't pass file descriptors here";
+            return null;
+        }
+
+        if (++_lastSerial == 0)
+        {
+            _lastSerial = 1;
+        }
+
+        call.Serial = _lastSerial;
+        WriteHeader(call, (uint)fds.Length);
+        bool sent = IsConnected && SendWithFds(_header.Body.AsSpan(0, _header.BodyLength), fds)
+            && SendAll(call.Body.AsSpan(0, call.BodyLength));
+        if (!sent)
+        {
+            Close();
+        }
+
+        return Answer(call.Serial, timeoutMs, out error);
+    }
+
+    /// <summary>Whether the bus agreed to pass file descriptors on this connection.</summary>
+    public bool PassesFds => _unixFds;
+
+    // Waits for the answer to the call sent as serial.
+    private DBusMessage? Answer(uint serial, int timeoutMs, out string? error)
+    {
         long deadline = Stopwatch.GetTimestamp() + (Stopwatch.Frequency * timeoutMs / 1000);
         int examined = _received.Count;
         while (IsConnected)
@@ -542,6 +579,43 @@ public sealed unsafe partial class DBusConnection : IDisposable
         return false;
     }
 
+    // sendmsg: the first bytes with the descriptors beside them (SCM_RIGHTS), then the rest as any other.
+    private bool SendWithFds(ReadOnlySpan<byte> bytes, ReadOnlySpan<int> fds)
+    {
+        const int MostFds = 16;
+        if (fds.Length > MostFds)
+        {
+            return false;
+        }
+
+        int controlSize = 16 + (((4 * fds.Length) + 7) & ~7);
+        byte* control = stackalloc byte[16 + (4 * MostFds)];
+        new Span<byte>(control, controlSize).Clear();
+        *(nuint*)control = (nuint)(16 + (4 * fds.Length)); // cmsg_len: the header and the descriptors
+        *(int*)(control + 8) = Native.SocketLevel;
+        *(int*)(control + 12) = Native.Rights;
+        fds.CopyTo(new Span<int>(control + 16, fds.Length));
+        fixed (byte* start = bytes)
+        {
+            var part = new Native.BufferPart { Base = start, Length = (nuint)bytes.Length };
+            var header = new Native.MessageHeader
+            {
+                Parts = &part,
+                PartCount = 1,
+                Control = control,
+                ControlLength = (nuint)controlSize,
+            };
+            nint wrote;
+            do
+            {
+                wrote = Native.sendmsg(_socket, &header, Native.NoSignal);
+            }
+            while (wrote < 0 && Marshal.GetLastPInvokeError() == Native.Interrupted);
+
+            return wrote > 0 && SendAll(bytes[(int)wrote..]);
+        }
+    }
+
     private bool SendAll(ReadOnlySpan<byte> bytes)
     {
         fixed (byte* start = bytes)
@@ -568,7 +642,7 @@ public sealed unsafe partial class DBusConnection : IDisposable
     }
 
     // The header, in the order libdbus writes its fields, padded to the boundary the body starts on.
-    private void WriteHeader(DBusMessage message)
+    private void WriteHeader(DBusMessage message, uint fds = 0)
     {
         _header.BodyLength = 0;
         _header.SignatureLength = 0;
@@ -603,6 +677,14 @@ public sealed unsafe partial class DBusConnection : IDisposable
             _writer.Close();
         }
 
+        if (fds > 0)
+        {
+            _writer.Open(DBusType.Struct);
+            _writer.Byte(FieldUnixFds);
+            _writer.VariantUInt32(fds);
+            _writer.Close();
+        }
+
         _writer.Close();
         _writer.Align(8);
     }
@@ -632,10 +714,10 @@ public sealed unsafe partial class DBusConnection : IDisposable
     }
 
     /// <summary>The bytes a message goes out as: its header and its body. For the tests.</summary>
-    internal byte[] ToBytes(DBusMessage message, uint serial)
+    internal byte[] ToBytes(DBusMessage message, uint serial, uint fds = 0)
     {
         message.Serial = serial;
-        WriteHeader(message);
+        WriteHeader(message, fds);
         return [.. _header.Body.AsSpan(0, _header.BodyLength), .. message.Body.AsSpan(0, message.BodyLength)];
     }
 
@@ -841,6 +923,9 @@ public sealed unsafe partial class DBusConnection : IDisposable
             public nuint ControlLength;
             public int Flags;
         }
+
+        [LibraryImport("libc", SetLastError = true)]
+        public static partial nint sendmsg(int socket, MessageHeader* message, int flags);
 
         [LibraryImport("libc", SetLastError = true)]
         public static partial nint recvmsg(int socket, MessageHeader* message, int flags);

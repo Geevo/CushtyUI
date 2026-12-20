@@ -608,9 +608,7 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
     // this thread. The thread's own is put back after: a headless host runs on its caller's thread (a test's).
     private void Deliver(UiContext ui, TMsg message)
     {
-        SynchronizationContext? outer = SynchronizationContext.Current;
-        SynchronizationContext.SetSynchronizationContext(_sync);
-        CommandScope.Saved scope = CommandScope.Enter(ui, this, inCommand: true);
+        CommandScope.Saved scope = CommandScope.Enter(ui, this, _sync, inCommand: true);
         long started = System.Diagnostics.Stopwatch.GetTimestamp();
         try
         {
@@ -619,7 +617,6 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
         finally
         {
             CommandScope.Leave(scope);
-            SynchronizationContext.SetSynchronizationContext(outer);
             long took = System.Diagnostics.Stopwatch.GetTimestamp() - started;
             TMsg named = ForReport(message);
             if (took > _slowestUpdate)
@@ -643,7 +640,7 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
     private void TimedRender()
     {
         long started = System.Diagnostics.Stopwatch.GetTimestamp();
-        CommandScope.Saved scope = CommandScope.Enter(_context, this, inCommand: false);
+        CommandScope.Saved scope = CommandScope.Enter(_context, this, _sync, inCommand: false);
         try
         {
             Render();
@@ -783,9 +780,7 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
             return false;
         }
 
-        SynchronizationContext? outer = SynchronizationContext.Current;
-        SynchronizationContext.SetSynchronizationContext(_sync);
-        CommandScope.Saved scope = CommandScope.Enter(_context, this, inCommand: true);
+        CommandScope.Saved scope = CommandScope.Enter(_context, this, _sync, inCommand: true);
         try
         {
             return _sync.RunQueued();
@@ -793,7 +788,6 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
         finally
         {
             CommandScope.Leave(scope);
-            SynchronizationContext.SetSynchronizationContext(outer);
         }
     }
 
@@ -958,9 +952,7 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
             Spelling = _spelling,
         };
         _tree.Attach(_ui);
-        SynchronizationContext? outer = SynchronizationContext.Current;
-        SynchronizationContext.SetSynchronizationContext(_sync);
-        CommandScope.Saved scope = CommandScope.Enter(ui, this, inCommand: true);
+        CommandScope.Saved scope = CommandScope.Enter(ui, this, _sync, inCommand: true);
         try
         {
             Started(ui);
@@ -968,7 +960,6 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
         finally
         {
             CommandScope.Leave(scope);
-            SynchronizationContext.SetSynchronizationContext(outer);
         }
 
         Rebuild(ui, animate: false);
@@ -979,7 +970,7 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
         // A resize renders as it comes and a move shows nothing; anything else (state, focus, scale) a view may read.
         const WindowChanges Rendered = WindowChanges.Size | WindowChanges.Position;
         _invalid |= (changes & ~Rendered) != 0;
-        CommandScope.Saved scope = CommandScope.Enter(ui, this, inCommand: true);
+        CommandScope.Saved scope = CommandScope.Enter(ui, this, _sync, inCommand: true);
         try
         {
             OnWindowChanged(ui, changes);
@@ -1976,6 +1967,8 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
         {
             return;
         }
+
+        Tree.NativeViews?.Place(ui); // the web views where their elements are now
 
         // The render may have changed the cursor under the pointer (a knob pressed shows Grabbing): the pointer
         // event's own sync ran before it, so another move would be needed to show it. An element it put under the

@@ -1,0 +1,368 @@
+# macOS on Metal: one job, run by hand, that keeps everything it saw. Each step goes on after a failure, so a single
+# run reports as many problems as it can; every log, picture and golden difference is uploaded at the end.
+name: mac
+
+on:
+  workflow_dispatch:
+    inputs:
+      tests:
+        description: "Test filter (blank runs the whole suite)"
+        default: ""
+      runner:
+        description: "Which Mac: macos-15 (Apple Silicon) or macos-15-intel"
+        default: macos-15
+      aot:
+        description: "Publish the Gallery with NativeAOT and run that too"
+        type: boolean
+        default: false
+      aot-tests:
+        description: "Test filter to run again published with NativeAOT, where 0 B checks count (blank: none)"
+        default: ""
+      web-only:
+        description: "Of the Gallery's runs, only the web view's"
+        type: boolean
+        default: false
+
+# A new run of a branch stops that branch's run still going: only its latest code's results are worth the minutes.
+concurrency:
+  group: mac-${{ github.ref }}-${{ inputs.runner }}
+  cancel-in-progress: true
+
+jobs:
+  metal:
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 40
+    env:
+      DOTNET_NOLOGO: "1"
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+      HOMEBREW_NO_INSTALL_CLEANUP: "1"
+      DYLD_FALLBACK_LIBRARY_PATH: /opt/homebrew/lib:/usr/local/lib:/usr/lib
+      GPUCS_GPU_DEBUG: "1"
+      OUT: ${{ github.workspace }}/mac-out
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Machine
+        run: |
+          mkdir -p "$OUT"
+          { sw_vers; uname -m; sysctl -n machdep.cpu.brand_string; system_profiler SPDisplaysDataType; dotnet --info; } \
+            > "$OUT/machine.txt" 2>&1
+          cat "$OUT/machine.txt"
+
+      # Only the SDL fallback and its tests need them: gpu-cs's own window, Metal and the Mac's fonts are the system's.
+      - name: Libraries
+        if: inputs.runner != 'macos-15-intel'
+        run: brew install sdl3 sdl3_image freetype harfbuzz 2>&1 | tail -5
+
+      - name: Build
+        run: |
+          # Once more if it fails: two projects building the analyzers at once can race for its deps.json.
+          status=0
+          if ! dotnet build GpuCs.slnx -c Release -v:q -nologo > "$OUT/build.txt" 2>&1; then
+            dotnet build GpuCs.slnx -c Release -v:q -nologo >> "$OUT/build.txt" 2>&1 || status=$?
+          fi
+          grep -E "error|warning" "$OUT/build.txt" | sort -u | head -40 || true
+          exit $status
+
+      - name: Fonts
+        if: always()
+        continue-on-error: true
+        run: ls /System/Library/Fonts /System/Library/Fonts/Supplemental /Library/Fonts > "$OUT/fonts.txt" 2>&1
+
+      - name: Gallery, headless
+        if: always() && !inputs.web-only
+        continue-on-error: true
+        timeout-minutes: 5
+        run: |
+          # Metal's validation on for this one run: a wrong call is said, with what it was, rather than drawn.
+          MTL_DEBUG_LAYER=1 dotnet run --project samples/Gallery -c Release --no-build -- --headless \
+            -c "size 1000 640; shot $OUT/gallery.png; check; dump" > "$OUT/gallery.txt" 2>&1
+          status=$?
+          grep -h "\[gpu-cs\]" "$OUT/gallery.txt" || true
+          tail -40 "$OUT/gallery.txt"
+          exit $status
+
+      - name: Gallery, every page
+        if: always() && !inputs.web-only && inputs.runner != 'macos-15-intel'
+        continue-on-error: true
+        timeout-minutes: 8
+        run: |
+          dotnet run --project samples/Gallery -c Release --no-build -- --shot "$OUT/pages" > "$OUT/pages.txt" 2>&1
+          status=$?
+          grep -h "\[gpu-cs\]" "$OUT/pages.txt" || true
+          tail -20 "$OUT/pages.txt"
+          exit $status
+
+      - name: Gallery, in a window
+        if: always() && !inputs.web-only
+        continue-on-error: true
+        timeout-minutes: 7
+        run: |
+          # gpu-cs's own AppKit window, drawn by Metal, driven by the system's own mouse, trackpad and keyboard events
+          # (CGEvent) as a person would, with the screen taken after each step. Points are the window's, at the
+          # 1000x640 the script gives it, where the headless shot has them.
+          swiftc -O .github/scripts/macinput.swift -o "$RUNNER_TEMP/macinput" 2>&1 | tail -5
+          input() { "$RUNNER_TEMP/macinput" "$@" || true; }
+          shot() { screencapture -x "$OUT/window-$1.png" || true; }
+          ready() {
+            for second in $(seq 40); do
+              grep -q "\[gpu-cs\] display" "$1" && return 0
+              sleep 1
+            done
+            return 1
+          }
+          dotnet run --project samples/Gallery -c Release --no-build -- \
+            --live 'wait 2; window normal; wait 1; window bounds 12 40 1000 640; wait 1; window; wait 45; window;
+              measure; wait 2; quit' \
+            > "$OUT/window.txt" 2>&1 &
+          app=$!
+          ready "$OUT/window.txt"
+          sleep 7
+          echo "window at $(input window Gallery)"
+          shot 1-start
+          input click Gallery 120 150; sleep 0.5
+          input type fiel; sleep 1
+          shot 2-typed
+          input key cmd+a; input key cmd+c; input key backspace; input key cmd+v; input type ds; sleep 1
+          shot 2-pasted
+          input key cmd+a; input key backspace; input key escape; sleep 0.5
+          input key cmd+k; sleep 0.3; input type layo; sleep 1
+          shot 3-cmd-k
+          input key escape; input key escape
+          input click Gallery 85 343; sleep 2
+          shot 4-fields
+          input scroll Gallery 600 400 0 -900; sleep 1.5
+          shot 5-scrolled
+          input wheel Gallery 600 400 4; sleep 1
+          shot 6-wheel
+          input click Gallery 115 511; sleep 1.5
+          shot 7-dark
+          input click Gallery 85 343 right; sleep 1
+          shot 8-right-click
+          input key escape
+          input drag Gallery 1002 320 -200 0; sleep 1.5
+          shot 9-resized-edge
+          input drag Gallery 997 637 -100 -100; sleep 1.5
+          shot 9-resized-corner
+          wait $app
+          status=$?
+          cat "$OUT/window.txt"
+
+          # The window API asked through the script: states, bounds, top-most, as the system answers.
+          dotnet run --project samples/Gallery -c Release --no-build -- --live 'wait 3; window; window maximized;
+            wait 2; window; window normal; wait 2; window; window fullscreen; wait 4; window; window normal; wait 4;
+            window; window minimized; wait 2; window; window normal; wait 2; window; window top on; wait 1; window;
+            quit' > "$OUT/window-states.txt" 2>&1 &
+          app=$!
+          ready "$OUT/window-states.txt"
+          sleep 4.5; shot s1-maximized
+          sleep 4.5; shot s2-fullscreen
+          sleep 6; shot s3-minimized
+          wait $app
+          cat "$OUT/window-states.txt"
+
+          # ⌘Q from the app's menu asks its window to close, as its close button does: the app ends long before 30 s.
+          dotnet run --project samples/Gallery -c Release --no-build -- --live 'wait 30; quit' \
+            > "$OUT/window-quit.txt" 2>&1 &
+          app=$!
+          ready "$OUT/window-quit.txt"
+          sleep 3
+          started=$(date +%s)
+          input key cmd+q
+          wait $app
+          quit_status=$?
+          echo "⌘Q: the app ended $(( $(date +%s) - started )) s after, status $quit_status" \
+            | tee -a "$OUT/window-quit.txt"
+
+          # Dark mode heard live: the appearance set and announced as System Settings does, the Gallery on System.
+          dotnet run --project samples/Gallery -c Release --no-build -- --live 'wait 20; quit' \
+            > "$OUT/window-theme.txt" 2>&1 &
+          app=$!
+          ready "$OUT/window-theme.txt"
+          appearance() {
+            # System Events switches it as System Settings does; where it may not (no automation rights), the
+            # setting is written and announced by hand.
+            perl -e 'alarm 15; exec @ARGV' osascript -e \
+              "tell application \"System Events\" to tell appearance preferences to set dark mode to $1" \
+              >> "$OUT/window-theme.txt" 2>&1 && return 0
+            if [ "$1" = true ]; then
+              defaults write -g AppleInterfaceStyle -string Dark
+            else
+              defaults delete -g AppleInterfaceStyle
+            fi
+
+            input notify AppleInterfaceThemeChangedNotification
+          }
+          sleep 3; shot t1-light
+          appearance true; sleep 2; shot t2-dark
+          echo "style: $(defaults read -g AppleInterfaceStyle 2>&1)" >> "$OUT/window-theme.txt"
+          appearance false; sleep 2; shot t3-light
+          wait $app
+          exit $status
+
+      - name: Web view
+        if: always() && inputs.runner != 'macos-15-intel'
+        continue-on-error: true
+        timeout-minutes: 6
+        run: |
+          # WebKit's page in the Gallery's window: pages served from this runner only (127.0.0.1), the system's own
+          # mouse and keys for what a person does, the app's script for its buttons, the screen taken after each.
+          if [ ! -x "$RUNNER_TEMP/macinput" ]; then
+            swiftc -O .github/scripts/macinput.swift -o "$RUNNER_TEMP/macinput" 2>&1 | tail -5
+          fi
+          input() { echo "$(date -u +%H:%M:%S) input $*" >> "$OUT/web-steps.txt"; "$RUNNER_TEMP/macinput" "$@" || true; }
+          shot() { echo "$(date -u +%H:%M:%S) shot $1" >> "$OUT/web-steps.txt"; screencapture -x "$OUT/web-$1.png" || true; }
+          # Shots 70 ms apart over a second, for a fade: some land in it.
+          burst() {
+            pids=""
+            for frame in $(seq 12); do screencapture -x "$OUT/web-$1-$frame.png" & pids="$pids $!"; sleep 0.07; done
+            wait $pids
+          }
+          python3 .github/scripts/webpages.py 8765 "$OUT/web-server.txt" &
+          server=$!
+          sleep 1
+          curl -s -o /dev/null -w "server: %{http_code}\n" http://127.0.0.1:8765/
+          # The app's script types and clicks its own controls; each bare `window` it prints is a mark the steps
+          # here wait for, to take the screen or move the system's own mouse over the page.
+          dotnet run --project samples/Gallery -c Release --no-build -- --live 'wait 1; window bounds 12 40 1000 700;
+            wait 1; click "Web view" tab; wait 6; window; wait 1;
+            click "Address" textfield; key end;
+            type "\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\bhttp://127.0.0.1:8765/?download" cps=100; key enter; wait 2; window;
+            wait 1; click "Save to Downloads" button; wait 3; window; wait 1;
+            click "Places" button; wait 1; window; wait 1; click "A page from the app'"'"'s own address" menuitem;
+            wait 3; window; wait 1;
+            click "Address" textfield; key end;
+            type "\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\bhttp://127.0.0.1:8765/" cps=100; key enter; wait 3;
+            click "Find in the page" textfield; type "needle"; wait 2; window; wait 1;
+            click "Zoom in" button; wait 0.5; click "Zoom in" button; wait 2; window; wait 4; key escape; wait 1;
+            window; wait 3; click "About the page" button; wait 2; window; wait 7;
+            click "Print" button; wait 4; window; wait 2; click "A second page" button; wait 4; window; wait 1; quit' \
+            > "$OUT/web.txt" 2>&1 &
+          app=$!
+          mark() {
+            for tenth in $(seq 300); do
+              [ "$(grep -c '^\[live\] window ' "$OUT/web.txt")" -ge "$1" ] && return 0
+              kill -0 $app 2>/dev/null || break
+              sleep 0.1
+            done
+            echo "mark $1 not reached" >> "$OUT/web-steps.txt"
+          }
+          mark 1; shot 1-talk
+          mark 2; shot 2-download
+          mark 3; shot 3-saved
+          mark 4; shot 4-places
+          mark 5; shot 5-app-page
+          mark 6; shot 6-find
+          mark 7; shot 7-zoom; input click Gallery 450 400 right; sleep 1.5; shot 8-menu
+          # The page's pad (top right) counts the moves, clicks and wheel it has, and is yellow while hovered: before
+          # the dialog it has them, under it none (nor its hover), and after it, at the next move, again.
+          mark 8; input move Gallery 900 165; input click Gallery 900 165; input wheel Gallery 900 165 -2
+          sleep 0.8; shot 9-hover
+          mark 9; shot 9-dialog; input move Gallery 905 165; input click Gallery 905 165
+          input wheel Gallery 905 165 -2; sleep 1; shot 9-dialog-input
+          { sleep 0.3; input key escape; } & burst 9-dialog-closing
+          input move Gallery 900 165; sleep 0.7; shot 9-after-close
+          mark 10; shot 10-print; input key escape
+          mark 11; shot 11-two-pages
+          wait $app
+          status=$?
+          kill $server 2>/dev/null || true
+          { ls -l ~/Downloads; } >> "$OUT/web.txt" 2>&1
+          cat "$OUT/web.txt" "$OUT/web-server.txt"
+          exit $status
+
+      - name: Gallery, NativeAOT
+        if: always() && inputs.aot
+        continue-on-error: true
+        timeout-minutes: 12
+        run: |
+          # As it was, in SDL's window (GpuCsPlatform=sdl), and as it is, in gpu-cs's own: the size, the libraries
+          # it links, and SDL's names in it. The own one runs with no Homebrew library to be found.
+          # An Intel Mac publishes osx-x64, as its own SDK does by itself, and has no SDL to compare with.
+          builds="aot-sdl aot"
+          if [ "$(uname -m)" = x86_64 ]; then
+            builds="aot"
+          else
+            dotnet publish samples/Gallery -c Release -p:GpuCsPlatform=sdl -o "$RUNNER_TEMP/aot-sdl" -v:q -nologo \
+              > "$OUT/aot-build.txt" 2>&1
+          fi
+
+          dotnet publish samples/Gallery -c Release -o "$RUNNER_TEMP/aot" -v:q -nologo >> "$OUT/aot-build.txt" 2>&1
+          for build in $builds; do
+            exe="$RUNNER_TEMP/$build/Gallery"
+            {
+              echo "== $build"
+              ls -l "$RUNNER_TEMP/$build"
+              file "$exe"
+              otool -L "$exe"
+              echo "SDL_ names in it: $(strings "$exe" | grep -c 'SDL_')"
+              echo "libSDL3 names in it: $(strings "$exe" | grep -c 'libSDL3')"
+            } >> "$OUT/aot-size.txt" 2>&1
+          done
+          cat "$OUT/aot-size.txt"
+          DYLD_FALLBACK_LIBRARY_PATH=/usr/lib "$RUNNER_TEMP/aot/Gallery" --headless \
+            -c "size 1000 640; shot $OUT/aot.png; check" > "$OUT/aot.txt" 2>&1
+          DYLD_FALLBACK_LIBRARY_PATH=/usr/lib "$RUNNER_TEMP/aot/Gallery" --live 'wait 4; measure; wait 3; quit' \
+            > "$OUT/aot-window.txt" 2>&1 &
+          app=$!
+          sleep 6
+          screencapture -x "$OUT/aot-window.png" || true
+          wait $app
+          status=$?
+          cat "$OUT/aot.txt" "$OUT/aot-window.txt"
+          exit $status
+
+      - name: Tests
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 15
+        run: |
+          filter="${{ inputs.tests }}"
+          args=(--no-progress)
+          if [ -n "$filter" ]; then
+            args+=(--treenode-filter "$filter")
+          fi
+
+          dotnet run --project tests/GpuCs.Tests -c Release --no-build -- "${args[@]}" > "$OUT/tests.txt" 2>&1
+          status=$?
+          grep -E "^failed |^\s*(total|failed|succeeded|skipped):" "$OUT/tests.txt" | tail -80
+          exit $status
+
+      - name: Tests, NativeAOT
+        if: always() && inputs.aot-tests != ''
+        continue-on-error: true
+        timeout-minutes: 20
+        run: |
+          # What claims to allocate nothing is measured where it counts: the published native build.
+          if ! dotnet publish tests/GpuCs.Tests -c Release -o "$RUNNER_TEMP/tests-aot" -v:q -nologo \
+              > "$OUT/tests-aot-build.txt" 2>&1; then
+            tail -40 "$OUT/tests-aot-build.txt"
+            exit 1
+          fi
+
+          ls -l "$RUNNER_TEMP/tests-aot/GpuCs.Tests"
+          "$RUNNER_TEMP/tests-aot/GpuCs.Tests" --no-progress --treenode-filter "${{ inputs.aot-tests }}" \
+            > "$OUT/tests-aot.txt" 2>&1
+          status=$?
+          grep -E "^failed |^\s*(total|failed|succeeded|skipped):" "$OUT/tests-aot.txt" | tail -40
+          exit $status
+
+      - name: Keep what it saw
+        if: always()
+        run: |
+          find tests/GpuCs.Tests/bin -type d -name golden-failures -exec cp -R {} "$OUT/" \; 2>/dev/null || true
+          find ~/Library/Logs/DiagnosticReports -newer "$OUT/machine.txt" -type f -exec cp {} "$OUT/" \; 2>/dev/null || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mac-out
+          path: mac-out
+          retention-days: 14

@@ -53,6 +53,16 @@ public sealed class Scene
     /// <summary>Groups drawn into a texture of their own and then at their opacity, in the order they ended.</summary>
     public ReadOnlySpan<LayerSpan> Layers => _layers.AsSpan(0, _layerCount);
 
+    /// <summary>
+    /// Where the system draws in the scene's place (a web page), in the order they're drawn; null until the first.
+    /// </summary>
+    public SceneHoles? Holes { get; set; }
+
+    /// <summary>How many of <see cref="Holes"/> are this frame's.</summary>
+    public int HoleCount { get; internal set; }
+
+    internal int LastHole; // the quad the last of this frame's holes is drawn under
+
     /// <summary>Stamped on every quad <see cref="AddQuad"/> returns (an index into <see cref="Transforms"/>).</summary>
     public int CurrentTransform { get; set; }
 
@@ -67,6 +77,7 @@ public sealed class Scene
         _liquidCount = 0;
         _layerCount = 0;
         _openLayers = 0;
+        HoleCount = 0;
         CurrentTransform = 0;
         CurrentClipRadii = default;
     }
@@ -138,7 +149,10 @@ public sealed class Scene
         // Layers already ended inside this one draw as one part each, their composite quad. They are the last ones
         // recorded; those not inside another of them, in start order, are what this group skips over.
         int outer = OutermostSince(start);
-        if (opacity < 1 && _openLayers < MaxLayerDepth && _layerCount < MaxLayers
+        // A hole in the group (a web page) is drawn between the window's layers, which a layer of its own can't be
+        // split across: what's drawn after it, over the page, would go under it. Its parts are each faded instead.
+        bool holed = HoleCount > 0 && LastHole >= start;
+        if (opacity < 1 && _openLayers < MaxLayerDepth && _layerCount < MaxLayers && !holed
             && Bounds(start, outer, out RectF box, out bool overlap) && overlap)
         {
             int composite = QuadCount;

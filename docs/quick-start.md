@@ -1,8 +1,8 @@
 # gpu-cs
 
 > A minimal, NativeAOT-first, GPU-accelerated UI framework for C#/.NET 10. Its own windows on Windows and Linux
-> (Wayland, X11), SDL3's elsewhere, D3D11 to draw on Windows, Vulkan on Linux and SDL_GPU elsewhere, springs on a
-> render thread.
+> (Wayland, X11), SDL3's elsewhere, D3D11 to draw on Windows, Vulkan on Linux, Metal on macOS and SDL_GPU elsewhere,
+> springs on a render thread.
 > Apps describe the window from state in `Render()`, a container's children nested in its `using` block and its
 > settings chained after the call, and change state in `[Command]` methods; steady frames allocate nothing.
 
@@ -108,7 +108,7 @@ means the dialog's element (`click "Refund" button`).
 
 ## What there is
 
-- Layout: `Row Column Box Grid Spacer Split`, `.Scroll()` on a column to scroll it; `Gap Pad PadX PadY PadTop PadBottom PadStart PadEnd Margin Size Width
+- Layout: `Row Column Box Grid Spacer Split Drawer`, `.Scroll()` on a column to scroll it; `Gap Pad PadX PadY PadTop PadBottom PadStart PadEnd Margin Size Width
   Height Min/MaxWidth Grow Share Shrink KeepSize FillWidth Justify AlignItems Wrap WrapItems Direction(Axis.Row|Column)`
   (`.PadX(12).PadY(8)`, `.PadTop(8)` for one side, `.Pad(12).PadTop(16)` for all but one, each changing only its
   sides; `.Margin(new Edges(Top: 16))` for room above one child of a column, on top of its gap); a column stretches
@@ -153,6 +153,8 @@ means the dialog's element (`click "Refund" button`).
   TabPanel Menu MenuBar ContextMenu Tooltip Dialog Confirm MessageBox Toasts Banner Progress ProgressRing Spinner
   Skeleton Accordion Expander TreeView Table TableRow Virtualize RichTextEditor Plot Image Icon Paragraph Span Field
   Badge(text, NoticeKind.Success|Warning|Error|Info|Neutral) Avatar(name, color, size)`.
+- A web page: `readonly WebViewState _web = new(address);` then `WebView(_web, ChangedCommand).Grow()`; the page's
+  `gpucs.postMessage(text)` arrives as `_web.TryTakeMessage(out text)`, `_web.PostMessage(text)` answers.
 - A sidebar: `using (Tabs(TabLook.Sidebar, label: "Folders")) { Tab("Inbox", on, PickCommand(0), icon, count: n); }`;
   `TabLook.Rail` shows the icons alone (add `.Tooltip(name)` to each tab).
 - Open documents: `Tab(name, on, SelectCommand(i), CloseCommand(i), unsaved: dirty)` adds a close button, a dot

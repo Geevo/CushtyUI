@@ -190,6 +190,8 @@ public static class Look
     public static readonly VectorPath Drop = Stroke("M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z");
     public static readonly VectorPath Spring =
         Stroke("M3 12c0-3 2.5-3 2.5 0s2.5 3 2.5 0 2.5-3 2.5 0 2.5 3 2.5 0 2.5-3 2.5 0 2.5 3 2.5 0 2-3 3-3");
+    public static readonly VectorPath Globe =
+        Stroke("M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18");
     public static readonly VectorPath Search = Stroke("M11 4a7 7 0 1 1 0 14 7 7 0 0 1 0-14zM20 20l-4-4");
     public static readonly VectorPath Arrow = Stroke("M5 12h14M13 6l6 6-6 6").Directional();
     public static readonly VectorPath Plus = Stroke("M12 5v14M5 12h14");

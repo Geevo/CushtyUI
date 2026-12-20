@@ -195,6 +195,11 @@ public sealed class FontLibrary : IDisposable
     /// </summary>
     public static FontLibrary? CreateDefault(UiFontFiles? app)
     {
+        if (OperatingSystem.IsMacOS())
+        {
+            app = MacSystemFaces(app);
+        }
+
         string? regular = Pick("GPUCS_FONT", app?.Regular) ?? FirstExisting(RegularCandidates);
         if (regular == null)
         {
@@ -214,13 +219,19 @@ public sealed class FontLibrary : IDisposable
         library.AddFace(bold, oblique: false, boldWeight);
         library.AddFace(italic, oblique: false, weight);
         library.AddFace(boldItalic, oblique: false, boldWeight);
-        library.AddMonospace(
-            monospace,
-            Pick("GPUCS_FONT_MONO_BOLD", app?.MonospaceBold),
-            Pick("GPUCS_FONT_MONO_ITALIC", app?.MonospaceItalic),
-            Pick("GPUCS_FONT_MONO_BOLD_ITALIC", app?.MonospaceBoldItalic));
+        if (!OperatingSystem.IsMacOS() || Pick("GPUCS_FONT_MONO", app?.Monospace) != null
+            || !library.AddSanFranciscoMono())
+        {
+            library.AddMonospace(
+                monospace,
+                Pick("GPUCS_FONT_MONO_BOLD", app?.MonospaceBold),
+                Pick("GPUCS_FONT_MONO_ITALIC", app?.MonospaceItalic),
+                Pick("GPUCS_FONT_MONO_BOLD_ITALIC", app?.MonospaceBoldItalic));
+        }
+
         library.DiscoverFallbacks = Environment.GetEnvironmentVariable("GPUCS_FONT_FALLBACK") != "0";
-        if (library.DiscoverFallbacks && NativeResolver.Has("fontconfig"))
+        // A Mac's own text system says which of its fonts draws a character, so fontconfig isn't asked there.
+        if (library.DiscoverFallbacks && !OperatingSystem.IsMacOS() && NativeResolver.Has("fontconfig"))
         {
             // Started now, fontconfig is ready by the time a page first shows a character the UI faces lack.
             library._fontConfig = FontConfig.SystemFonts;
@@ -279,6 +290,56 @@ public sealed class FontLibrary : IDisposable
             Path.Combine(folder, $"{stem}-{dejaVu}{extension}"),
             Path.Combine(folder, $"{name}{consolas}{extension}"),
         ];
+    }
+
+    // A Mac's UI font, San Francisco: one variable file upright and one leaning, at the weights the system draws its
+    // text and its bold with (semibold, as Segoe's and Noto's bold here are). An app's own faces keep their places.
+    [System.Runtime.Versioning.SupportedOSPlatform("macos")]
+    private static UiFontFiles? MacSystemFaces(UiFontFiles? app)
+    {
+        const string Upright = "/System/Library/Fonts/SFNS.ttf";
+        const string Leaning = "/System/Library/Fonts/SFNSItalic.ttf";
+        const float Regular = 400;
+        const float Semibold = 600;
+        if (!File.Exists(Upright))
+        {
+            return app;
+        }
+
+        string italic = File.Exists(Leaning) ? Leaning : Upright;
+        UiFontFiles faces = app ?? new UiFontFiles();
+        return faces with
+        {
+            Regular = faces.Regular ?? Upright,
+            Bold = faces.Bold ?? Upright,
+            Italic = faces.Italic ?? italic,
+            BoldItalic = faces.BoldItalic ?? italic,
+            Weight = faces.Weight == 0 ? Regular : faces.Weight,
+            BoldWeight = faces.BoldWeight == 0 ? Semibold : faces.BoldWeight,
+        };
+    }
+
+    // A Mac's monospace font where it has it, SF Mono: one variable file upright and one leaning, at the regular and
+    // bold weights. False where it hasn't, and Menlo is taken.
+    [System.Runtime.Versioning.SupportedOSPlatform("macos")]
+    private bool AddSanFranciscoMono()
+    {
+        const string Upright = "/System/Library/Fonts/SFNSMono.ttf";
+        const string Leaning = "/System/Library/Fonts/SFNSMonoItalic.ttf";
+        const float Regular = 400;
+        const float Bold = 700;
+        if (!File.Exists(Upright))
+        {
+            return false;
+        }
+
+        bool leans = File.Exists(Leaning);
+        string italic = leans ? Leaning : Upright;
+        AddCore(Upright, faceIndex: 0, fallback: false, oblique: false, reuse: false, weight: Regular);
+        AddCore(Upright, faceIndex: 0, fallback: false, oblique: false, reuse: false, weight: Bold);
+        AddCore(italic, faceIndex: 0, fallback: false, oblique: !leans, reuse: false, weight: Regular);
+        AddCore(italic, faceIndex: 0, fallback: false, oblique: !leans, reuse: false, weight: Bold);
+        return true;
     }
 
     private static string? Pick(string variable, string? app) =>
@@ -382,7 +443,7 @@ public sealed class FontLibrary : IDisposable
             }
 
             int before = _count;
-            if (_fontConfig == null && NativeResolver.Has("fontconfig"))
+            if (_fontConfig == null && !OperatingSystem.IsMacOS() && NativeResolver.Has("fontconfig"))
             {
                 _fontConfig = FontConfig.SystemFonts;
                 _configGeneration = _fontConfig.Generation;
@@ -392,7 +453,7 @@ public sealed class FontLibrary : IDisposable
             {
                 FontConfigLookup(_fontConfig, codepoint);
             }
-            else if (!_candidatesAdded)
+            else if (!FoundByTheSystem(codepoint) && !_candidatesAdded)
             {
                 _candidatesAdded = true;
                 if (ColorGlyphsSupported)
@@ -477,6 +538,80 @@ public sealed class FontLibrary : IDisposable
         if (config.Match(codepoint, emoji, color: false, out path, out faceIndex))
         {
             AddCore(path!, faceIndex, fallback: true, emoji);
+        }
+    }
+
+    // On a Mac, the font its own text system draws the character with, registered; the well-known fonts are then the
+    // last word, for a character it has no font for.
+    private bool FoundByTheSystem(uint codepoint) => OperatingSystem.IsMacOS() && CoreTextLookup(codepoint);
+
+    // The font a Mac draws the character with, as its own text does: the system font's cascade for it, learnt as a file
+    // and a face read by gpu-cs's own font code. False where the system has none, or isn't to be asked.
+    [System.Runtime.Versioning.SupportedOSPlatform("macos")]
+    private bool CoreTextLookup(uint codepoint)
+    {
+        if (!CoreTextFonts.Match(codepoint, out string? path, out string? postScriptName))
+        {
+            return false;
+        }
+
+        bool emoji = IsEmoji(codepoint);
+        int faceIndex = FaceWith(path!, postScriptName, codepoint);
+        if (faceIndex < 0)
+        {
+            return false;
+        }
+
+        // Apple Color Emoji is colour bitmaps alone: with colour off it has nothing to draw.
+        if (emoji && !HasDrawableColor(path!, faceIndex))
+        {
+            return false;
+        }
+
+        return AddCore(path!, faceIndex, fallback: true, emoji) >= 0;
+    }
+
+    // Which face of a file (a .ttc holds several) has the character: the one named where it does, else the first
+    // that does; -1 where none does or the file can't be read, and the well-known fonts are asked instead.
+    private static int FaceWith(string path, string? postScriptName, uint codepoint)
+    {
+        const int MostFaces = 64;
+        if (MappedFontFile.Open(path) is not { } file)
+        {
+            return -1;
+        }
+
+        try
+        {
+            int first = -1;
+            for (int index = 0; index < MostFaces; index++)
+            {
+                if (FontFace.Open(file.Memory, index, out _) is not { } face)
+                {
+                    break;
+                }
+
+                if (face.GlyphIndex(codepoint) == 0)
+                {
+                    continue;
+                }
+
+                if (face.PostScriptName == postScriptName)
+                {
+                    return index;
+                }
+
+                if (first < 0)
+                {
+                    first = index;
+                }
+            }
+
+            return first;
+        }
+        finally
+        {
+            file.Release();
         }
     }
 
@@ -590,7 +725,9 @@ public sealed class FontLibrary : IDisposable
         "/System/Library/Fonts/Apple Color Emoji.ttc",
     ];
 
-    // Used where fontconfig is not available (Windows, macOS): unverified paths, registered on first need.
+    // Used where fontconfig is not available (Windows, macOS), registered on first need, the first that has a
+    // character drawing it. On macOS the CJK fonts come before Arial Unicode, which covers CJK too but with Arial's
+    // line height and its own designs, so it is left the characters no other font has.
     private static readonly string[] FallbackCandidates =
     [
         @"C:\Windows\Fonts\seguisym.ttf",
@@ -601,11 +738,12 @@ public sealed class FontLibrary : IDisposable
         @"C:\Windows\Fonts\Nirmala.ttc",
         @"C:\Windows\Fonts\tahoma.ttf",
         "/System/Library/Fonts/Apple Symbols.ttf",
-        "/System/Library/Fonts/Supplemental/Arial Unicode.ttf",
         "/System/Library/Fonts/PingFang.ttc",
         "/System/Library/Fonts/Hiragino Sans GB.ttc",
+        "/System/Library/Fonts/AppleSDGothicNeo.ttc",
         "/System/Library/Fonts/Supplemental/GeezaPro.ttc",
         "/System/Library/Fonts/Supplemental/Devanagari Sangam MN.ttc",
+        "/System/Library/Fonts/Supplemental/Arial Unicode.ttf",
     ];
 
     /// <summary>Creates a shaper for one thread (the application thread).</summary>

@@ -75,6 +75,19 @@ public sealed class UiContext : ICompositorSink
     public GpuCs.UI.SystemTheme SystemTheme { get; set; }
 
     /// <summary>
+    /// The accent colour the user picked for the whole system, where there is one (Windows, macOS), null elsewhere;
+    /// kept current by the host as <see cref="SystemTheme"/> is, a change heard as it is.
+    /// <c>Theme = Theme.System.WithAccent(colour)</c> takes it.
+    /// </summary>
+    public ColorF? SystemAccent { get; set; }
+
+    /// <summary>
+    /// True where the system shows a window's <c>MenuBar</c> in a menu bar of its own (a Mac's): there the bar takes
+    /// no room in the window and isn't drawn, and its menus are read from the tree. Set by the host as it starts.
+    /// </summary>
+    public static bool SystemMenuBar { get; set; }
+
+    /// <summary>
     /// Reduced-motion preference: when true, animated property changes snap instead. True while the OS asks for it
     /// (<see cref="SystemReducedMotion"/>) or the window is drawn on the CPU (<see cref="SoftwareRendering"/>),
     /// whatever the app set.
@@ -306,6 +319,14 @@ public sealed class UiContext : ICompositorSink
         host.Show(dialog, id, result => DeliverFileDialog?.Invoke(this, result));
         return id;
     }
+
+    // Web views -------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// Web views to use in place of the window's (a test's stand-in engine); null for the window's own, made by the
+    /// first web view.
+    /// </summary>
+    internal GpuCs.Platform.IWebViewHost? WebViews { get; set; }
 
     // Links ----------------------------------------------------------------------------------------
 

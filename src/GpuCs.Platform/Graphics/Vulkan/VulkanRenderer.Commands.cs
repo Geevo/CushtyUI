@@ -242,7 +242,7 @@ public sealed unsafe partial class VulkanRenderer
     private void FillBuffers(Scene.Scene scene)
     {
         int draws = _plan.PassCount + (_plan.SegmentCount * FramePlan.PassesPerSegment);
-        EnsureCapacity(ref _quadCapacity, LeastQuads, scene.Quads.Length);
+        EnsureCapacity(ref _quadCapacity, LeastQuads, scene.Quads.Length + scene.HoleCount);
         EnsureCapacity(ref _transformCapacity, LeastTransforms, Math.Max(1, scene.Transforms.Length));
         EnsureCapacity(ref _glassCapacity, LeastGlasses, Math.Max(1, _plan.Glasses.Length));
         EnsureCapacity(ref _liquidCapacity, LeastLiquids, Math.Max(1, scene.LiquidShapes.Length));

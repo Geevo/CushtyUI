@@ -2,6 +2,7 @@ using System.Diagnostics;
 using GpuCs.Diagnostics;
 using GpuCs.Platform;
 using GpuCs.Platform.AtSpi;
+using GpuCs.Platform.Cocoa;
 using GpuCs.Platform.Portal;
 using GpuCs.Platform.Uia;
 using GpuCs.UI;
@@ -31,6 +32,8 @@ internal sealed class DesktopLoop : IDisposable
     private readonly SystemPreferences _preferences;
     private readonly AtSpiBridge? _atSpi;
     private readonly UiaBridge? _uia;
+    private readonly CocoaAccessibilityBridge? _cocoa;
+    private readonly CocoaMenuBar? _menuBar;
     private readonly ShutdownWatch? _shutdown;
     private LiveScript? _live; // a --live script, from the start of Run
 
@@ -73,6 +76,12 @@ internal sealed class DesktopLoop : IDisposable
                 WindowHooks.GetObject = _uia.TryHandleGetObject;
             }
         }
+        else if (OperatingSystem.IsMacOS() && DesktopPlatform.UsesCocoa)
+        {
+            // NSAccessibility, answered from each window's view as AppKit asks, on this thread.
+            _cocoa = CocoaAccessibilityBridge.Start(windows, wake);
+            _menuBar = CocoaMenuBar.Start(windows, wake);
+        }
     }
 
     /// <summary>Whether the main window's display isn't known yet, and is printed once it is.</summary>
@@ -92,6 +101,10 @@ internal sealed class DesktopLoop : IDisposable
         _shutdown?.Dispose();
         _uia?.Dispose();
         _atSpi?.Dispose();
+        if (OperatingSystem.IsMacOS())
+        {
+            _cocoa?.Dispose();
+        }
     }
 
     /// <summary>Runs until the app quits or a window can't draw.</summary>
@@ -100,6 +113,11 @@ internal sealed class DesktopLoop : IDisposable
         if (OperatingSystem.IsWindows())
         {
             FollowSizeLoop();
+        }
+        else if (DesktopPlatform.UsesCocoa)
+        {
+            // AppKit holds the thread while a window's edge is dragged, as Windows does, but resizes it itself.
+            WindowHooks.ModalPump = PumpInSizeLoop;
         }
 
         _live = DevTools.IsEnabled ? LiveScript.FromCommandLine()?.Bind(_main.App, _main.Render) : null;
@@ -211,10 +229,22 @@ internal sealed class DesktopLoop : IDisposable
         DeliverPosted();
         _atSpi?.Pump();
         _uia?.Pump();
+        if (OperatingSystem.IsMacOS())
+        {
+            _cocoa?.Pump();
+            _menuBar?.Pump();
+        }
+
         Publish();
         _windows.ApplyPending();
         _atSpi?.AfterCommit();
         _uia?.AfterCommit();
+        if (OperatingSystem.IsMacOS())
+        {
+            _cocoa?.AfterCommit();
+            _menuBar?.AfterCommit();
+        }
+
         if (ResizeTrace.Enabled && got)
         {
             ResizeTrace.Log("main", "committed");
@@ -230,6 +260,7 @@ internal sealed class DesktopLoop : IDisposable
             for (int i = 0; i < open.Count; i++)
             {
                 open[i].HadEvents = true;
+                open[i].Ui.SystemAccent = DesktopPlatform.SystemAccent; // a change of accent comes as this too
                 WindowEvents.Deliver(open[i].App, open[i].Ui, in platformEvent);
             }
 
@@ -285,6 +316,10 @@ internal sealed class DesktopLoop : IDisposable
         if (platformEvent.Kind == PlatformEventKind.Activated)
         {
             _preferences.Refresh(); // Windows: no message says its settings changed
+            if (OperatingSystem.IsMacOS())
+            {
+                _preferences.ReadMac(); // nor a Mac's Reduce motion
+            }
         }
     }
 

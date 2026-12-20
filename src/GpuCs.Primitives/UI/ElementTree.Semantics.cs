@@ -968,4 +968,100 @@ public sealed partial class ElementTree<TMsg>
             }
         }
     }
+
+    /// <inheritdoc/>
+    public long MenuBarSignature
+    {
+        get
+        {
+            if (_nodes.HighWater <= 0 || !_nodes[0].Alive)
+            {
+                return 0;
+            }
+
+            int bar = FindMenuBar(0);
+            if (bar < 0)
+            {
+                return 0;
+            }
+
+            var hash = new HashCode();
+            int titles = HashTitles(bar, ref hash);
+            return ((long)titles << 32) | (uint)hash.ToHashCode();
+        }
+    }
+
+    // The first menu bar, in the order the tree describes it.
+    private int FindMenuBar(int node)
+    {
+        if (_nodes[node].Inert)
+        {
+            return -1;
+        }
+
+        if (EffectiveRole(node, inMenu: false) == Role.MenuBar)
+        {
+            return node;
+        }
+
+        for (int child = _nodes[node].FirstChild; child >= 0; child = _nodes[child].NextSibling)
+        {
+            int found = FindMenuBar(child);
+            if (found >= 0)
+            {
+                return found;
+            }
+        }
+
+        return -1;
+    }
+
+    // The titles under a bar into the hash, each one's text: what its menus open from, not what they hold.
+    private int HashTitles(int node, ref HashCode hash)
+    {
+        int titles = 0;
+        for (int child = _nodes[node].FirstChild; child >= 0; child = _nodes[child].NextSibling)
+        {
+            if (_nodes[child].Overlay || _nodes[child].Inert)
+            {
+                continue;
+            }
+
+            Role role = EffectiveRole(child, inMenu: false);
+            if (role is Role.MenuItem or Role.CheckMenuItem)
+            {
+                HashText(child, ref hash);
+                hash.Add('\n');
+                titles++;
+            }
+            else if (role != Role.Menu)
+            {
+                titles += HashTitles(child, ref hash);
+            }
+        }
+
+        return titles;
+    }
+
+    // A node's text as AppendText reads it, into a hash.
+    private void HashText(int node, ref HashCode hash)
+    {
+        if (_nodes[node].Role == Role.Decoration)
+        {
+            return;
+        }
+
+        if (_nodes[node].HasText && _nodes[node].TextLayout is { } layout && !_nodes[node].ShowsPlaceholder)
+        {
+            hash.Add(string.GetHashCode(layout.Text.Trim()));
+        }
+
+        for (int child = _nodes[node].FirstChild; child >= 0; child = _nodes[child].NextSibling)
+        {
+            if (!_nodes[child].Overlay && !IsOwnControl(child))
+            {
+                HashText(child, ref hash);
+            }
+        }
+    }
 }

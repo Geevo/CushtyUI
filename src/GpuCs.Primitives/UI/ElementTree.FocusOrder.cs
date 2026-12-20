@@ -48,6 +48,7 @@ public sealed partial class ElementTree<TMsg> : IFocusable
     {
         Now = now;
         LastCommands = 0;
+        _focusBackward = backward;
         return FocusNextWithin(0, -1, backward);
     }
 

@@ -1,3 +1,6 @@
+// Ported by hand from quad.hlsl, which it follows function for function; after a change there, port it
+// here and give the HLSL's new digest (MslShaderTests).
+// sha256 a2c3fe13554ddc230214de99b6c6ef354a0a009bf5e7b6b89040dc48d817ff79
 #include <metal_stdlib>
 using namespace metal;
 
@@ -54,8 +57,8 @@ vertex VsOut vs_main(
     VsOut output;
     float2 pixel;
     if (ti == 0u) {
-        float2 p0 = (glyph ? round(q.bounds.xy * s) : q.bounds.xy * s) - float2(fringe, fringe);
-        float2 p1 = p0 + (glyph ? round(q.bounds.zw * s) : q.bounds.zw * s) + float2(2.0 * fringe, 2.0 * fringe);
+        float2 p0 = (glyph ? rint(q.bounds.xy * s) : q.bounds.xy * s) - float2(fringe, fringe);
+        float2 p1 = p0 + (glyph ? rint(q.bounds.zw * s) : q.bounds.zw * s) + float2(2.0 * fringe, 2.0 * fringe);
         float2 c0 = floor(q.clip.xy * s);
         float2 c1 = ceil((q.clip.xy + q.clip.zw) * s);
         p0 = max(p0, c0);

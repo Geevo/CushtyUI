@@ -78,6 +78,10 @@ public sealed partial class Compositor
                 }
 
                 break;
+            case CommandKind.SetHole:
+                s_holes?.Set(this, command);
+
+                break;
             case CommandKind.SetScrollFollow:
                 if (_indexById.TryGetValue(command.VisualId, out int followIndex))
                 {

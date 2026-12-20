@@ -637,7 +637,8 @@ internal sealed class RenderLoop
         //    Wayland: held, the frame of the new size came a frame later, the frame of the old size before it took
         //    SDL's ack of the new size's configure, and with none left to ack KWin moved the window by its centre
         //    (a fast drag of the right edge left it at 3 positions, 145, 100 and 60 px; held only here, at one).
-        bool holdResize = OperatingSystem.IsWindows();
+        //    Nor on a Mac, where Metal's drawable is taken at the size before, as on Windows.
+        bool holdResize = OperatingSystem.IsWindows() || OperatingSystem.IsMacOS();
         _pendingInput = Drain(renderer, _pendingInput, committedOnly: true, holdResize);
         // What this frame shows is taken: a render that asked to be woken once it was is answered now, rather
         // than after the present, so the next has the whole frame to be made in.

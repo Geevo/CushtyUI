@@ -17,7 +17,7 @@ public enum FrameEdge : byte { None, TopLeft, Top, TopRight, Right, BottomRight,
 /// </summary>
 public sealed class FrameStyle
 {
-    /// <summary>"breeze", "adwaita" or "windows".</summary>
+    /// <summary>"breeze", "adwaita", "windows" or "macos".</summary>
     public required string Name { get; init; }
 
     /// <summary>
@@ -155,7 +155,7 @@ public sealed class FrameStyle
 
     /// <summary>The desktop's style: Windows' on Windows, Breeze from the user's KDE settings under Plasma, Adwaita
     /// elsewhere, or as GPUCS_FRAME_STYLE (breeze, adwaita, windows) says.</summary>
-    public static FrameStyle Current => s_current ??= Detect(
+    public static FrameStyle Current => s_current ??= OperatingSystem.IsMacOS() ? MacOS() : Detect(
         Environment.GetEnvironmentVariable("GPUCS_FRAME_STYLE") ?? (OperatingSystem.IsWindows() ? "windows" : null),
         Desktop());
     private static FrameStyle? s_current;
@@ -422,6 +422,22 @@ public sealed class FrameStyle
         ButtonSidePad = 6, // the header bar's 7 px padding, less its -1 px margin each side
         ButtonTopPad = 6,
         ButtonsEnd = [WindowPart.Close],
+    };
+
+    /// <summary>
+    /// A Mac's frame, drawn by AppKit round a window whose content fills it: the shadow, corners and edge are the
+    /// system's, and so are the close, minimise and zoom buttons (the traffic lights), left at the start of the
+    /// app's title bar, which draws none of its own and leaves them their room. The bar is as high as a system
+    /// window's, 28 pt, the lights centred in it. Made where it's taken, so no other system's app carries it.
+    /// </summary>
+    internal static FrameStyle MacOS() => new()
+    {
+        Name = "macos",
+        Active = [],
+        Inactive = [],
+        Margin = 0,
+        TitleBarHeight = 28,
+        ButtonsEnd = [],
     };
 
     /// <summary>

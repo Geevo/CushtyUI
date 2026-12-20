@@ -1,7 +1,7 @@
 # gpu-cs reference
 
 A minimal, NativeAOT-first, GPU-accelerated UI framework for C# and .NET (10 and 11).
-The windows and input are gpu-cs's own: on user32 on Windows, and on Linux Wayland in a Wayland session, else X11, with SDL3's only where neither answers. Elsewhere SDL3 handles them. A Windows app has no SDL in it and ships no `SDL3.dll` unless it asks with `-p:GpuCsPlatform=sdl`; `-p:GpuCsPlatform=any` keeps every window system in, and `GPUCS_PLATFORM=win32`, `wayland`, `x11` or `sdl` then picks one as the app starts (on Linux it does without asking). gpu-cs draws with D3D11 itself on Windows and Vulkan or OpenGL ES 3.0 itself on Linux, and through SDL3's GPU API (`SDL_GPU`: Metal on macOS & iOS) elsewhere, with precompiled offline shaders and no bundled graphics runtime.
+The windows and input are gpu-cs's own: on user32 on Windows, and on Linux Wayland in a Wayland session, else X11, with SDL3's only where neither answers. Elsewhere SDL3 handles them. A Windows app has no SDL in it and ships no `SDL3.dll` unless it asks with `-p:GpuCsPlatform=sdl`; `-p:GpuCsPlatform=any` keeps every window system in, and `GPUCS_PLATFORM=win32`, `wayland`, `x11` or `sdl` then picks one as the app starts (on Linux it does without asking). gpu-cs draws with D3D11 itself on Windows, Vulkan or OpenGL ES 3.0 itself on Linux and Metal itself on macOS, and through SDL3's GPU API (`SDL_GPU`) elsewhere and where those can't start, with precompiled offline shaders and no bundled graphics runtime.
 Animation runs on a render thread that owns analytic springs, so the app never re-runs to advance motion.
 
 ![The Gallery's home page](../tests/GpuCs.Tests/Goldens/page-home-dark@1x.png)
@@ -440,6 +440,48 @@ An app decodes every format. One that knows which it shows can list them, and th
 executable (about 140 KB for all six): `<GpuCsImageFormats>png;jpeg</GpuCsImageFormats>` (`webp`, `gif`, `bmp`,
 `qoi`, `tga`; PNG and SVG always). A GIF in an app that listed only those fails with an `Error` that says so.
 
+Web pages, drawn by the browser engine the system has (WebView2 on Windows, WKWebView on macOS; gpu-cs ships none):
+
+```csharp
+private readonly WebViewState _web = new("https://gpucs.test/");    // or new() and _web.ShowHtml(html)
+
+WebView(_web, ChangedCommand).Grow();       // ChangedCommand runs when its address, title, loading or history change
+
+[Command]
+private void Changed()
+{
+    while (_web.TryTakeMessage(out string text)) { /* what the page sent: text, parsed, never run */ }
+}
+// _web.Navigate(address), GoBack(), GoForward(), Reload(), Stop(), PostMessage(text), RunScript(js);
+// _web.Address, Title, IsLoading, CanGoBack, CanGoForward, Error, Status, Problem read back
+// _web.AllowNavigation = address => ...;   // false cancels; _web.NewWindow = address => ... (true: the app took it)
+```
+
+In the page, `gpucs.postMessage(text)` sends the app a message and `gpucs.addEventListener('message', e => ...)`
+hears `PostMessage`'s. The page is untrusted: it shows http, https, about and data addresses, `file:` only with
+`new WebViewSettings { Files = true }`, and an app's own schemes (`Schemes = ["myapp"]`) go to `AllowNavigation`
+and nowhere else; a link the page opens in a new window goes to the system's browser when the person clicked it and
+`Links.CanOpen` passes it, and a download is cancelled unless `Downloads`. `Scripts`, `DevTools`, `ContextMenu`,
+`Dark` (the app's light or dark by default) and `DataFolder` (`%LOCALAPPDATA%\<app id>\WebView2`) are the rest.
+
+On Windows the page is a child window placed on the element, moved with its scrollers, cut round the popups and
+pinned elements drawn over it and hidden with the window minimized: input, the input method, drag and drop and the
+page's accessibility tree are the system's own. Tab goes into it and out at its ends, a key the window binds (a
+`Shortcut`) reaches the window from inside it, and a press outside gives the keyboard back. The runtime is found in
+the registry (or `WEBVIEW2_BROWSER_EXECUTABLE_FOLDER`) and called with no loader DLL; with none installed, and on
+Linux (the WebKitGTK design is in `LinuxWebViews`) and the web, the element says why and the app goes on.
+A dialog's scrim leaves the page undimmed, a transform or a spring moving the element moves the page to where it
+lands, and its corners are square. Headless, it shows its address and starts nothing; an app that never shows one
+keeps none of it (2 KB in the Notes app's NativeAOT executable).
+
+On macOS (12 or later) the page is a `WKWebView` placed on the element in the window's own view, between the
+window's Metal layer and a second one over it where the app draws what comes after the page (popups, a dialog's
+scrim, shadows), so they dim and fade over it as over the rest; with the same Tab order, focus, menus, downloads, sign-in, certificates, find, zoom, print, PDF,
+cookies and the app's own address (`gpucs-app://app/`). WebKit is opened only when a page is first shown. What the
+Mac can't do: `SetMuted` and the audio state (WebKit has no call for them); location, notification and clipboard
+asks (it answers them itself); `Find` counts its matches by a script in the page, and the active one as the
+person steps; the page's corners and a fade are not followed, only where its rectangle moves.
+
 Context menus and shortcuts:
 
 ```csharp
@@ -533,6 +575,23 @@ button Enter presses in its window while no dialog or popup is open: the OK of a
 `MessageBox(title, text, ok)` is the one-button helper. A key moving the focus in a menu or a list clears
 the hover of what the pointer rests on until the pointer moves, so only what Enter takes is lit. Screen readers get a menu bar, menus, check menu
 items, a dialog or alert named by its title, and the default button.
+
+A sidebar that closes is a `Drawer`: the panel, then the page, in its `using`. Wide, the page widens on a spring as
+the panel slides away; under `overlayBelow` the panel starts closed and opens over the page, with a shade that closes
+it, as Escape does. `DrawerButton` opens and closes it, read as expanded, with Ctrl+B (⌘B on a Mac):
+
+```csharp
+readonly DrawerState _drawer = new(width: 260, overlayBelow: 1000);  // the wide window's choice is kept
+
+[Command] void ToggleDrawer() => _drawer.Toggle();
+
+DrawerButton(_drawer, ToggleDrawerCommand);                           // in the title bar, after WindowButtons(Start)
+using (Drawer(_drawer, ToggleDrawerCommand))
+{
+    using (Column(role: Role.Navigation, label: "Pages")) { ... }    // the panel
+    using (Content("Inbox")) { ... }                                  // the page beside it, or under it when narrow
+}
+```
 
 Splitters, trees and tables:
 
@@ -1155,12 +1214,16 @@ its title bar (`WindowFrame.None` opens it with no title bar either: a splash sc
 ```csharp
 using (TitleBar())                             // drags, double click maximises, right click opens the window menu
 {
-    WindowButtons(TitleBarSide.Start);         // the buttons the desktop puts on the left, if any
+    WindowButtons(TitleBarSide.Start);         // the desktop's on the left, if any; a Mac's traffic lights' room
     Text("Notes").Grow().PadX(12);
     Button("Share", ShareCommand);             // anything clickable in the bar keeps its click
     WindowButtons();                           // and on the right: minimise, maximise or restore, close
 }
 ```
+
+On a Mac the close, minimise and zoom buttons stay the system's, at the start of the bar over the page: there
+`WindowButtons(TitleBarSide.Start)` leaves them their room and `WindowButtons()` draws nothing, the bar is a system
+title bar's 28 pt high, and a double click on it zooms the window as the system's does.
 
 Alt+Space opens the window menu. `Window.Frame`, `Window.State` and `Window.IsActive` say how the window stands;
 `.WindowResize(FrameEdge.Right)` on an element makes it a handle that resizes the window from that edge, and
@@ -1328,7 +1391,7 @@ Japanese, Chinese, Korean, Vietnamese, Thai, Indonesian and Malay.
 | .NET SDK | 10 or 11 |
 | SDL3 | 3.2+ shared library on the loader path (tested 3.4.20, Fedora `SDL3` package). No headers needed. |
 | Images | None: PNG, JPEG, WebP, GIF, BMP, QOI, TGA and SVG are decoded in C# (`BuiltInDecoder`); all of them unless the project lists fewer in `GpuCsImageFormats` |
-| GPU | D3D11 (Windows; where it can't start, Vulkan, or `SDL_GPU`'s D3D12 in an app built with SDL's windows), Vulkan or OpenGL ES 3.0 (Linux, gpu-cs's own), Metal (macOS), WebGPU or WebGL 2 (browsers). On Linux a GPU comes before the CPU whichever API reaches it: Vulkan on a GPU, then OpenGL ES on a GPU (a virtual machine, an older GPU or a remote session with no Vulkan driver for it), then Vulkan on the CPU (lavapipe), then OpenGL ES on it (llvmpipe), and the other API where the one picked can't start; on the CPU motion is reduced. `GPUCS_RENDERER=vulkan` or `gles` names one. In a browser WebGL 2 draws where WebGPU can't start (`?webgl` in the page's address asks for it). Tried on NVIDIA under Windows and on NVIDIA and Intel under Linux, not yet on AMD. `GPUCS_RENDERER=sdl` draws with `SDL_GPU` on Windows too in an app built with SDL's windows (`-p:GpuCsPlatform=sdl`), should D3D11 draw something wrong |
+| GPU | D3D11 (Windows; where it can't start, Vulkan, or `SDL_GPU`'s D3D12 in an app built with SDL's windows), Vulkan or OpenGL ES 3.0 (Linux, gpu-cs's own), Metal (macOS, gpu-cs's own, off screen and in SDL's windows; where it can't start, `SDL_GPU`'s Metal), WebGPU or WebGL 2 (browsers). On Linux a GPU comes before the CPU whichever API reaches it: Vulkan on a GPU, then OpenGL ES on a GPU (a virtual machine, an older GPU or a remote session with no Vulkan driver for it), then Vulkan on the CPU (lavapipe), then OpenGL ES on it (llvmpipe), and the other API where the one picked can't start; on the CPU motion is reduced. `GPUCS_RENDERER=vulkan`, `gles` or `metal` names one. In a browser WebGL 2 draws where WebGPU can't start (`?webgl` in the page's address asks for it). Tried on NVIDIA under Windows and on NVIDIA and Intel under Linux, not yet on AMD. `GPUCS_RENDERER=sdl` draws with `SDL_GPU` on Windows too in an app built with SDL's windows (`-p:GpuCsPlatform=sdl`), should D3D11 draw something wrong |
 | Fonts and shaping | None: reading, hinting, rasterizing, colour glyphs and shaping are in C# (`GpuCs.Text.Fonts`) |
 | Bidi, line and word breaking | None: UAX #9, #14 and #29 are in C# (`GpuCs.Text.Unicode`, Unicode 17.0.0) |
 | ICU, fontconfig | Optional system libraries for Thai, Lao, Khmer and Myanmar word breaking and for font fallback (`libicuuc.so.NN`, `libfontconfig.so.1`). Without them those scripts break at spaces and fallback fonts come from a fixed list. `GPUCS_FONT_FALLBACK=0` turns fallback discovery off; `GPUCS_ICU=0` turns ICU off; `GPUCS_COLOR_EMOJI=0` turns colour emoji off |
@@ -1376,8 +1439,8 @@ dotnet publish tests/GpuCs.Tests -c Release -p:GpuCsStaticNative=true -o artifac
 
 `samples/Gallery` is the one sample: a page for each area of the framework (Text, Buttons and choices, Fields,
 Rich editor, Lists and data, Layout, Menus, Dialogs, Drawing, Motion, Drag and drop, Custom controls) and
-showcase apps built from them (Board, Inbox, Files, Editor, Stocks, RMM, Chat, Mail, Settings, Glass, Springs),
-in a window drawing its own frame. Ctrl+K searches the pages. `GALLERY_PAGE=Inbox` opens on a page;
+showcase apps built from them (Board, Inbox, Files, Editor, Stocks, RMM, Chat, Mail, Settings, Glass, Springs,
+Web view), in a window drawing its own frame. Ctrl+K searches the pages. `GALLERY_PAGE=Inbox` opens on a page;
 `--shot <dir> [2x]` writes every page in light and dark. Each page's golden, which the tests compare against:
 
 | Page | Light | Dark |
@@ -1406,6 +1469,7 @@ in a window drawing its own frame. Ctrl+K searches the pages. `GALLERY_PAGE=Inbo
 | Settings | [light](../tests/GpuCs.Tests/Goldens/page-settings-light@1x.png) | [dark](../tests/GpuCs.Tests/Goldens/page-settings-dark@1x.png) |
 | Glass | [light](../tests/GpuCs.Tests/Goldens/page-glass-light@1x.png) | [dark](../tests/GpuCs.Tests/Goldens/page-glass-dark@1x.png) |
 | Springs | [light](../tests/GpuCs.Tests/Goldens/page-springs-light@1x.png) | [dark](../tests/GpuCs.Tests/Goldens/page-springs-dark@1x.png) |
+| Web view | [light](../tests/GpuCs.Tests/Goldens/page-web-light@1x.png) | [dark](../tests/GpuCs.Tests/Goldens/page-web-dark@1x.png) |
 
 ## Live: drive the real window
 

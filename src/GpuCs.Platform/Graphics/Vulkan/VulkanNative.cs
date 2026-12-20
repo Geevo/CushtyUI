@@ -23,6 +23,7 @@ internal static unsafe class Vk
     public const int FormatRgba16Float = 97;
 
     public const int LayoutUndefined = 0;
+    public const int LayoutGeneral = 1;
     public const int LayoutTarget = 2;
     public const int LayoutRead = 5;
     public const int LayoutCopySource = 6;
@@ -211,6 +212,19 @@ internal static unsafe class Vk
         }
 
         return function;
+    }
+
+    /// <summary>A function of an extension, or 0 where there's none: through the instance, or a device.</summary>
+    public static nint Function(nint instance, ReadOnlySpan<byte> name) => Find(instance, name, needed: false);
+
+    /// <summary>A function of a device's extension, or 0 where the device wasn't made with it.</summary>
+    public static nint DeviceFunction(nint device, ReadOnlySpan<byte> name)
+    {
+        var getDeviceProcAddr = (delegate* unmanaged<nint, byte*, nint>)Find(Gpu.Instance, "vkGetDeviceProcAddr"u8);
+        fixed (byte* text = name)
+        {
+            return getDeviceProcAddr(device, text);
+        }
     }
 
     /// <summary>Finds everything else, through the instance: it works for any device made from it.</summary>

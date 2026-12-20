@@ -140,6 +140,11 @@ public struct PlatformEvent
     /// <summary>Platform key code (SDL keycode for the SDL backend; letters are lower-case ASCII).</summary>
     public int Key;
     public KeyModifiers Modifiers;
+    /// <summary>
+    /// KeyDown and KeyUp: where the key is on the keyboard, as the system numbers it (an evdev code on Linux), whatever
+    /// the layout makes of it; 0 where not known.
+    /// </summary>
+    public uint ScanCode;
     public float DeltaX;
     public float DeltaY;
     /// <summary>When the OS produced the event, as a <see cref="System.Diagnostics.Stopwatch"/> timestamp.</summary>
@@ -372,12 +377,20 @@ public readonly record struct KeyChord(int Key, KeyModifiers Modifiers = KeyModi
 
     public bool Matches(int key, KeyModifiers modifiers) => Key != 0 && key == Key && modifiers == Modifiers;
 
-    /// <summary>"Ctrl+Shift+S": for a menu row or a tooltip. Allocates; keep the result.</summary>
+    /// <summary>
+    /// "Ctrl+Shift+S", on a Mac "⇧⌘S": for a menu row or a tooltip. Allocates; keep the result.
+    /// </summary>
     public override string ToString()
     {
         if (Key == 0)
         {
             return "";
+        }
+
+        if (MacStyle)
+        {
+            Span<char> signs = stackalloc char[MacLength];
+            return new string(signs[..FormatMac(signs)]);
         }
 
         string text = "";
@@ -405,14 +418,20 @@ public readonly record struct KeyChord(int Key, KeyModifiers Modifiers = KeyModi
     }
 
     /// <summary>
-    /// Writes "Ctrl+Shift+S" into <paramref name="destination"/> without allocating (32 chars is always enough) and
-    /// returns its length: for menu rows.
+    /// Writes "Ctrl+Shift+S", on a Mac "⇧⌘S", into <paramref name="destination"/> without allocating (32 chars is
+    /// always enough) and returns its length: for menu rows.
     /// </summary>
     public int Format(Span<char> destination)
     {
         if (Key == 0)
         {
             return 0;
+        }
+
+        // A key alone with no sign of its own is the same either way, and is written here for the Mac's too.
+        if (MacStyle && (Modifiers != KeyModifiers.None || MacKeySign(Key) != null))
+        {
+            return FormatMac(destination);
         }
 
         int length = 0;
@@ -458,6 +477,79 @@ public readonly record struct KeyChord(int Key, KeyModifiers Modifiers = KeyModi
                 return Append(destination, length, Keys.Name(Key)); // the named keys are literals: no allocation
         }
     }
+
+    /// <summary>
+    /// Whether keys are a Mac's: shortcuts shown as "⇧⌘S", and a text field's ⌥ and ⌘ arrows. On a Mac, but in a
+    /// test that asked for a PC's.
+    /// </summary>
+    public static bool MacStyle => OperatingSystem.IsMacOS() && !CtrlStyleOnMac;
+
+    /// <summary>Set by a test run on a Mac, whose keys, pictures and text are a PC's.</summary>
+    internal static bool CtrlStyleOnMac { get; set; }
+
+    // The most a Mac chord takes: four signs and the longest key name.
+    private const int MacLength = 32;
+
+    /// <summary>
+    /// A Mac's way, which <see cref="Format"/> takes there: the signs in the Mac's order, ⌃⌥⇧⌘, with no "+", and
+    /// signs for the keys that have them, "⇧⌘S" and "⌘↩". ⌘ is Ctrl, as a Mac's window reports it, and ⌃ Meta.
+    /// </summary>
+    internal int FormatMac(Span<char> destination)
+    {
+        if (Key == 0)
+        {
+            return 0;
+        }
+
+        int length = 0;
+        foreach (KeyModifiers modifier in MacOrder)
+        {
+            if ((Modifiers & modifier) != 0)
+            {
+                length = Append(destination, length, MacModifierName(modifier));
+            }
+        }
+
+        string? sign = MacKeySign(Key);
+        if (sign != null)
+        {
+            return Append(destination, length, sign);
+        }
+
+        return length + new KeyChord(Key).Format(destination[length..]);
+    }
+
+    /// <summary>The modifiers in the order a Mac shows them: ⌃ ⌥ ⇧ ⌘.</summary>
+    internal static ReadOnlySpan<KeyModifiers> MacOrder =>
+        [KeyModifiers.Meta, KeyModifiers.Alt, KeyModifiers.Shift, KeyModifiers.Ctrl];
+
+    /// <summary>A modifier's sign on a Mac: ⌘ for Ctrl, ⌃ for Meta, ⌥ for Alt and ⇧ for Shift.</summary>
+    internal static string MacModifierName(KeyModifiers modifier) => modifier switch
+    {
+        KeyModifiers.Ctrl => "⌘",
+        KeyModifiers.Alt => "⌥",
+        KeyModifiers.Shift => "⇧",
+        _ => "⌃",
+    };
+
+    // The keys a Mac's menus show as a sign; null for the rest, which show their names.
+    private static string? MacKeySign(int key) => key switch
+    {
+        Keys.Enter or Keys.KeypadEnter => "↩",
+        Keys.Backspace => "⌫",
+        Keys.Delete => "⌦",
+        Keys.Escape => "⎋",
+        Keys.Tab => "⇥",
+        Keys.Left => "←",
+        Keys.Right => "→",
+        Keys.Up => "↑",
+        Keys.Down => "↓",
+        Keys.PageUp => "⇞",
+        Keys.PageDown => "⇟",
+        Keys.Home => "↖",
+        Keys.End => "↘",
+        _ => null,
+    };
 
     private static int Append(Span<char> destination, int at, string text)
     {

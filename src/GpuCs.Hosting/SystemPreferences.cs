@@ -56,6 +56,10 @@ internal sealed class SystemPreferences : IDisposable
         {
             ReadWindows();
         }
+        else if (OperatingSystem.IsMacOS())
+        {
+            ReadMac();
+        }
     }
 
     /// <summary>Starts reading; <paramref name="wake"/> wakes the app's loop when a value changes.</summary>
@@ -114,6 +118,28 @@ internal sealed class SystemPreferences : IDisposable
         if (OperatingSystem.IsWindows())
         {
             ReadWindows();
+        }
+    }
+
+    /// <summary>A Mac's Reduce motion, read as it starts and again as a window is activated.</summary>
+    [System.Runtime.Versioning.SupportedOSPlatform("macos")]
+    public void ReadMac()
+    {
+        if (!DesktopPlatform.UsesCocoa)
+        {
+            return;
+        }
+
+        bool animationsOff = GpuCs.Platform.Cocoa.CocoaWindow.ReducedMotion;
+        lock (_gate)
+        {
+            if (animationsOff == _animationsOff)
+            {
+                return;
+            }
+
+            _animationsOff = animationsOff;
+            _version++;
         }
     }
 

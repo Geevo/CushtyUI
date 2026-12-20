@@ -1,0 +1,474 @@
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+
+namespace GpuCs.Platform.Cocoa;
+
+/// <summary>
+/// The app as AppKit knows it, on the main thread: NSApplication with a delegate of gpu-cs's own, the menu bar (the
+/// app's menu and an Edit menu), and the wait for events. AppKit's events are sent on to the windows, whose views
+/// turn them into <see cref="PlatformEvent"/>s, queued here. Another thread wakes the wait by posting an event of the
+/// app's own.
+/// </summary>
+[System.Runtime.Versioning.SupportedOSPlatform("macos")]
+internal static unsafe class CocoaApp
+{
+    private static readonly nuint AnyEvent = nuint.MaxValue;
+    private const nint ApplicationDefined = 15; // NSEventTypeApplicationDefined
+    private const short WakeSubtype = 0x6763; // "gc"
+
+    public static readonly Queue<PlatformEvent> Pending = new();
+    private static readonly List<CocoaWindow> Windows = [];
+    private static readonly Queue<Action> MainThreadWork = new();
+    private static readonly Lock WorkLock = new();
+    private static int s_wakePosted;
+    private static bool s_started, s_failed;
+
+    /// <summary>NSApp.</summary>
+    public static nint App { get; private set; }
+
+    private static nint s_delegate, s_defaultMode, s_distantFuture, s_distantPast, s_dateClass;
+    private static nint s_cursor, s_otherEvent;
+    private static PointerCursor s_cursorShape = (PointerCursor)255;
+
+    /// <summary>The name the menus give the app: its bundle's or its process's.</summary>
+    public static string AppName { get; set; } = Process.GetCurrentProcess().ProcessName;
+
+    /// <summary>Starts AppKit once, on the main thread; false where it can't (off it, or no window server).</summary>
+    public static bool Start()
+    {
+        if (s_started || s_failed)
+        {
+            return s_started;
+        }
+
+        if (!Objc.Load())
+        {
+            s_failed = true;
+            return false;
+        }
+
+        // AppKit's windows and events are the main thread's alone: asked from another, there are none.
+        if (!Objc.SendBool(Objc.Class("NSThread"), Objc.Sel("isMainThread")))
+        {
+            return false;
+        }
+
+        nint pool = Objc.PoolPush();
+        App = Objc.Send(Objc.Class("NSApplication"), Objc.Sel("sharedApplication"));
+        const nint Regular = 0; // NSApplicationActivationPolicyRegular: a Dock icon and a menu bar
+        Objc.Send(App, Objc.Sel("setActivationPolicy:"), Regular);
+        // No tabs of windows, and no View menu items AppKit would add for them.
+        Objc.Call(Objc.Class("NSWindow"), Objc.Sel("setAllowsAutomaticWindowTabbing:"), 0);
+        s_delegate = Objc.Send(Objc.Send(AppDelegateClass(), Sels.Alloc), Sels.Init);
+        Objc.Call(App, Objc.Sel("setDelegate:"), s_delegate);
+        Objc.Call(App, Objc.Sel("setMainMenu:"), CocoaMenus.MakeMainMenu(AppName));
+        s_otherEvent = Objc.Sel(
+            "otherEventWithType:location:modifierFlags:timestamp:windowNumber:context:subtype:data1:data2:");
+        s_defaultMode = Objc.Retain(Objc.String("kCFRunLoopDefaultMode"));
+        s_dateClass = Objc.Class("NSDate");
+        s_distantFuture = Objc.Retain(Objc.Send(s_dateClass, Objc.Sel("distantFuture")));
+        s_distantPast = Objc.Retain(Objc.Send(s_dateClass, Objc.Sel("distantPast")));
+        Objc.Call(App, Objc.Sel("finishLaunching"));
+        WatchTheme();
+        Objc.PoolPop(pool);
+        s_started = true;
+        return true;
+    }
+
+    // The app delegate: Quit (⌘Q, the Dock's menu, logging out) asks each window, as its close button does, and
+    // the app decides; a click on the Dock icon brings the windows back.
+    private static nint AppDelegateClass()
+    {
+        nint type = Objc.NewClass("NSObject", "GpuCsAppDelegate");
+        Objc.AddMethod(
+            type, "applicationShouldTerminate:", (delegate* unmanaged<nint, nint, nint, nint>)&ShouldTerminate,
+            "Q@:@");
+        Objc.AddMethod(type, "themeChanged:", (delegate* unmanaged<nint, nint, nint, void>)&ThemeChanged, "v@:@");
+        Objc.AddMethod(
+            type, "applicationShouldHandleReopen:hasVisibleWindows:",
+            (delegate* unmanaged<nint, nint, nint, byte, byte>)&Reopen, "c@:@c");
+        Objc.Register(type);
+        return type;
+    }
+
+    [UnmanagedCallersOnly]
+    private static nint ShouldTerminate(nint self, nint selector, nint sender)
+    {
+        foreach (CocoaWindow window in Windows)
+        {
+            Pending.Enqueue(new PlatformEvent { Kind = PlatformEventKind.CloseRequested, WindowId = window.Id });
+        }
+
+        const nint Cancel = 0; // NSTerminateCancel: the app closes its windows and returns from Main itself
+        return Cancel;
+    }
+
+    [UnmanagedCallersOnly]
+    private static byte Reopen(nint self, nint selector, nint sender, byte visible) => 1;
+
+    // Light or dark, as the system says it now: AppleInterfaceStyle is "Dark" while dark, unset while light.
+    private static void WatchTheme()
+    {
+        nint center = Objc.Send(Objc.Class("NSDistributedNotificationCenter"), Objc.Sel("defaultCenter"));
+        Objc.Send(
+            center, Objc.Sel("addObserver:selector:name:object:"), s_delegate, Objc.Sel("themeChanged:"),
+            Objc.String("AppleInterfaceThemeChangedNotification"), 0);
+
+        // The accent colour (System Settings, Appearance): AppKit says so as its colours change.
+        nint local = Objc.Send(Objc.Class("NSNotificationCenter"), Objc.Sel("defaultCenter"));
+        Objc.Send(
+            local, Objc.Sel("addObserver:selector:name:object:"), s_delegate, Objc.Sel("themeChanged:"),
+            Objc.String("NSSystemColorsDidChangeNotification"), 0);
+    }
+
+    /// <summary>The accent colour the user picked (System Settings, Appearance), in sRGB; null off a Mac.</summary>
+    public static ColorF? AccentColor
+    {
+        get
+        {
+            if (!Objc.Load())
+            {
+                return null;
+            }
+
+            nint pool = Objc.PoolPush();
+            nint accent = Objc.Send(Objc.Class("NSColor"), Objc.Sel("controlAccentColor"));
+            nint srgb = Objc.Send(Objc.Class("NSColorSpace"), Objc.Sel("sRGBColorSpace"));
+            nint color = accent == 0 ? 0 : Objc.Send(accent, Objc.Sel("colorUsingColorSpace:"), srgb);
+            ColorF? read = null;
+            if (color != 0)
+            {
+                read = new ColorF(
+                    (float)Objc.SendDouble(color, Objc.Sel("redComponent")),
+                    (float)Objc.SendDouble(color, Objc.Sel("greenComponent")),
+                    (float)Objc.SendDouble(color, Objc.Sel("blueComponent")),
+                    (float)Objc.SendDouble(color, Objc.Sel("alphaComponent")));
+            }
+
+            Objc.PoolPop(pool);
+            return read;
+        }
+    }
+
+    [UnmanagedCallersOnly]
+    private static void ThemeChanged(nint self, nint selector, nint notification)
+    {
+        Pending.Enqueue(new PlatformEvent { Kind = PlatformEventKind.SystemThemeChanged, SystemTheme = Theme });
+        // Heard inside the wait, which goes on waiting for an event: one of the app's own ends it.
+        WakeFromAnyThread();
+    }
+
+    /// <summary>The system's light or dark appearance.</summary>
+    public static UI.SystemTheme Theme
+    {
+        get
+        {
+            if (!Start())
+            {
+                return UI.SystemTheme.Unknown;
+            }
+
+            nint pool = Objc.PoolPush();
+            nint defaults = Objc.Send(Objc.Class("NSUserDefaults"), Objc.Sel("standardUserDefaults"));
+            nint style = Objc.Send(defaults, Objc.Sel("stringForKey:"), Objc.String("AppleInterfaceStyle"));
+            bool dark = style != 0 && Objc.Text(style).Equals("Dark", StringComparison.OrdinalIgnoreCase);
+            Objc.PoolPop(pool);
+            return dark ? UI.SystemTheme.Dark : UI.SystemTheme.Light;
+        }
+    }
+
+    /// <summary>Whether the system asks for less motion (Accessibility, Display, Reduce motion).</summary>
+    public static bool ReducedMotion
+    {
+        get
+        {
+            if (!Start())
+            {
+                return false;
+            }
+
+            nint workspace = Objc.Send(Objc.Class("NSWorkspace"), Objc.Sel("sharedWorkspace"));
+            return Objc.SendBool(workspace, Objc.Sel("accessibilityDisplayShouldReduceMotion"));
+        }
+    }
+
+    public static void AddWindow(CocoaWindow window) => Windows.Add(window);
+
+    public static void RemoveWindow(CocoaWindow window) => Windows.Remove(window);
+
+    public static CocoaWindow? Find(uint id)
+    {
+        foreach (CocoaWindow window in Windows)
+        {
+            if (window.Id == id)
+            {
+                return window;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>Work for the main thread's next wait, such as a dialog, whose own loop mustn't run inside a call.
+    /// </summary>
+    public static void RunSoon(Action work)
+    {
+        lock (WorkLock)
+        {
+            MainThreadWork.Enqueue(work);
+        }
+
+        WakeFromAnyThread();
+    }
+
+    // ---- The wait --------------------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// Thread-safe: wakes the main thread's wait with an event of the app's own, posted once until the wait takes it
+    /// (a window's wakes are flags it reads then).
+    /// </summary>
+    public static void WakeFromAnyThread()
+    {
+        if (Interlocked.Exchange(ref s_wakePosted, 1) == 1 || App == 0)
+        {
+            return;
+        }
+
+        nint pool = Objc.PoolPush();
+        var make = (delegate* unmanaged<nint, nint, nint, NSPoint, nint, double, nint, nint, short, nint, nint, nint>)
+            Objc.SendAddress;
+        nint wake = make(
+            Objc.Class("NSEvent"), s_otherEvent, ApplicationDefined, default, 0, 0, 0, 0, WakeSubtype, 0, 0);
+        Objc.Call(App, Sels.PostEvent, wake, 1);
+        Objc.PoolPop(pool);
+    }
+
+    /// <summary>Blocks until an event of any window arrives or the timeout passes (negative: none).</summary>
+    public static bool WaitAny(out PlatformEvent platformEvent, int timeoutMs)
+    {
+        long deadline = timeoutMs < 0 ? long.MaxValue
+            : Stopwatch.GetTimestamp() + (timeoutMs * Stopwatch.Frequency / 1000);
+        while (true)
+        {
+            if (TakeQueued(out platformEvent))
+            {
+                return true;
+            }
+
+            long now = Stopwatch.GetTimestamp();
+            if (now >= deadline)
+            {
+                return false;
+            }
+
+            double seconds = deadline == long.MaxValue ? -1 : (double)(deadline - now) / Stopwatch.Frequency;
+            PumpOne(seconds);
+        }
+    }
+
+    /// <summary>The next pending event of any window, if there is one, without waiting.</summary>
+    public static bool PollAny(out PlatformEvent platformEvent)
+    {
+        while (true)
+        {
+            if (TakeQueued(out platformEvent))
+            {
+                return true;
+            }
+
+            if (!PumpOne(0))
+            {
+                return false;
+            }
+        }
+    }
+
+    private static bool TakeQueued(out PlatformEvent platformEvent)
+    {
+        RunMainThreadWork();
+        foreach (CocoaWindow window in Windows)
+        {
+            window.TakeWakes();
+        }
+
+        return Pending.TryDequeue(out platformEvent);
+    }
+
+    private static void RunMainThreadWork()
+    {
+        while (true)
+        {
+            Action? work;
+            lock (WorkLock)
+            {
+                if (!MainThreadWork.TryDequeue(out work))
+                {
+                    return;
+                }
+            }
+
+            work();
+        }
+    }
+
+    // Takes one of AppKit's events, waiting up to the seconds given (negative: as long as it takes), and sends it on
+    // to its window. False when none came.
+    private static bool PumpOne(double seconds)
+    {
+        nint pool = Objc.PoolPush();
+        nint until = seconds switch
+        {
+            < 0 => s_distantFuture,
+            0 => s_distantPast,
+            _ => Objc.Send(s_dateClass, Objc.Sel("dateWithTimeIntervalSinceNow:"), seconds),
+        };
+        nint next = Objc.Send(App, Sels.NextEvent, (nint)AnyEvent, until, s_defaultMode, 1);
+        if (next != 0)
+        {
+            bool wake = Objc.Send(next, Sels.Type) == ApplicationDefined
+                && (short)Objc.Send(next, Sels.Subtype) == WakeSubtype;
+            if (wake)
+            {
+                Volatile.Write(ref s_wakePosted, 0);
+            }
+            else
+            {
+                Objc.Call(App, Sels.SendEvent, next);
+            }
+        }
+
+        Objc.PoolPop(pool);
+        return next != 0;
+    }
+
+    // ---- What every window shares: the pointer's shape, the clipboard and links ------------------------------------
+
+    /// <summary>The pointer's shape over the app's windows.</summary>
+    public static void SetCursor(PointerCursor cursor)
+    {
+        if (cursor == s_cursorShape)
+        {
+            return;
+        }
+
+        s_cursorShape = cursor;
+        nint type = Objc.Class("NSCursor");
+        string name = cursor switch
+        {
+            PointerCursor.Text => "IBeamCursor",
+            PointerCursor.ResizeHorizontal => "resizeLeftRightCursor",
+            PointerCursor.ResizeVertical => "resizeUpDownCursor",
+            PointerCursor.Pointer => "pointingHandCursor",
+            PointerCursor.Grab or PointerCursor.Move => "openHandCursor",
+            PointerCursor.Grabbing => "closedHandCursor",
+            PointerCursor.Crosshair => "crosshairCursor",
+            PointerCursor.NotAllowed => "operationNotAllowedCursor",
+            PointerCursor.ResizeDiagonalDown => "_windowResizeNorthWestSouthEastCursor",
+            PointerCursor.ResizeDiagonalUp => "_windowResizeNorthEastSouthWestCursor",
+            _ => "arrowCursor",
+        };
+        nint selector = Objc.Sel(name);
+        if (!Objc.SendBool(type, Sels.RespondsTo, selector))
+        {
+            selector = Objc.Sel("arrowCursor");
+        }
+
+        s_cursor = Objc.Send(type, selector);
+        ApplyCursor();
+    }
+
+    /// <summary>Shows the app's pointer shape again, as the pointer comes over a window.</summary>
+    public static void ApplyCursor()
+    {
+        if (s_cursor != 0)
+        {
+            Objc.Call(s_cursor, Sels.Set);
+        }
+    }
+
+    private static nint GeneralPasteboard() =>
+        Objc.Send(Objc.Class("NSPasteboard"), Objc.Sel("generalPasteboard"));
+
+    private const string PlainText = "public.utf8-plain-text", Html = "public.html";
+
+    public static void SetClipboard(ReadOnlySpan<char> text, ReadOnlySpan<char> html)
+    {
+        nint pool = Objc.PoolPush();
+        nint board = GeneralPasteboard();
+        Objc.Send(board, Objc.Sel("clearContents"));
+        nint setString = Objc.Sel("setString:forType:");
+        Objc.Send(board, setString, Objc.String(text), Objc.String(PlainText));
+        if (!html.IsEmpty)
+        {
+            Objc.Send(board, setString, Objc.String(html), Objc.String(Html));
+        }
+
+        Objc.PoolPop(pool);
+    }
+
+    public static int GetClipboard(ref char[] buffer, bool html)
+    {
+        nint pool = Objc.PoolPush();
+        nint text = Objc.Send(GeneralPasteboard(), Objc.Sel("stringForType:"), Objc.String(html ? Html : PlainText));
+        int length = 0;
+        if (text != 0)
+        {
+            length = (int)Objc.Send(text, Sels.Length);
+            if (buffer.Length < length)
+            {
+                buffer = new char[Math.Max(length, buffer.Length * 2)];
+            }
+
+            fixed (char* into = buffer)
+            {
+                Objc.Call(text, Sels.GetCharacters, (nint)into, new NSRange(0, (nuint)length));
+            }
+        }
+
+        Objc.PoolPop(pool);
+        return length;
+    }
+
+    /// <summary>Opens a web or mail link with the app the system has for it.</summary>
+    public static bool OpenUrl(string url)
+    {
+        if (!Links.CanOpen(url) || !Start())
+        {
+            return false;
+        }
+
+        nint pool = Objc.PoolPush();
+        nint address = Objc.Send(Objc.Class("NSURL"), Objc.Sel("URLWithString:"), Objc.String(url));
+        nint workspace = Objc.Send(Objc.Class("NSWorkspace"), Objc.Sel("sharedWorkspace"));
+        bool opened = address != 0 && Objc.SendBool(workspace, Objc.Sel("openURL:"), address);
+        Objc.PoolPop(pool);
+        return opened;
+    }
+
+    /// <summary>The app's icon, in the Dock and the app switcher: a Mac's windows have none of their own.</summary>
+    public static bool SetIcon(int width, int height, ReadOnlySpan<byte> rgba)
+    {
+        nint pool = Objc.PoolPush();
+        nint image = CocoaImages.FromRgba(width, height, rgba);
+        if (image != 0)
+        {
+            Objc.Call(App, Objc.Sel("setApplicationIconImage:"), image);
+        }
+
+        Objc.PoolPop(pool);
+        return image != 0;
+    }
+
+    /// <summary>Bounces the Dock icon once, until the app is activated.</summary>
+    public static void RequestAttention()
+    {
+        const nint Informational = 10; // NSInformationalRequest
+        Objc.Send(App, Objc.Sel("requestUserAttention:"), Informational);
+    }
+
+    /// <summary>Brings the app in front of the others, as a window of it is shown.</summary>
+    public static void Activate()
+    {
+        Objc.Call(App, Objc.Sel("activateIgnoringOtherApps:"), 1);
+    }
+}

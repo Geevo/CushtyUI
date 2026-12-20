@@ -105,6 +105,13 @@ public sealed class DBusReader
         return ToUInt32(Fixed(DBusType.UInt32, 4));
     }
 
+    /// <summary>A file descriptor's place among those the message came with (<see cref="DBusConnection.TryTakeFd"/>).
+    /// </summary>
+    public uint UnixFd()
+    {
+        return ToUInt32(Fixed(DBusType.UnixFd, 4));
+    }
+
     public long Int64()
     {
         return (long)ToUInt64(Fixed(DBusType.Int64, 8));

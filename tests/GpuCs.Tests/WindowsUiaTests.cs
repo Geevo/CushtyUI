@@ -14,12 +14,15 @@ public class WindowsUiaTests
     // The Gallery's executable, built beside the tests (the solution builds it): a process of its own, so that nothing
     // it sets (the Gallery keeps its fonts' ids in statics, and the host sets others) leaks into the tests that run
     // after.
+    // The app host the build leaves beside the Gallery's dll: an exe on Windows, a bare name elsewhere.
+    private static readonly string GalleryName = OperatingSystem.IsWindows() ? "Gallery.exe" : "Gallery";
+
     internal static string? GalleryExe()
     {
         string dir = AppContext.BaseDirectory;
         for (int up = 0; up < 10 && dir != null; up++, dir = Path.GetDirectoryName(dir)!)
         {
-            string candidate = Path.Combine(dir, "samples", "Gallery", "bin", "Release", "net10.0", "Gallery.exe");
+            string candidate = Path.Combine(dir, "samples", "Gallery", "bin", "Release", "net10.0", GalleryName);
             if (File.Exists(candidate))
             {
                 return candidate;

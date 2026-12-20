@@ -263,6 +263,12 @@ internal sealed class DesktopWindows(
         WindowEvents.Resize(ui, pixelWidth, pixelHeight, window.Scale, window.Inset);
         ui.SetBackground(new ColorF(0.07f, 0.07f, 0.09f));
         ui.SystemTheme = DesktopPlatform.SystemTheme;
+        ui.SystemAccent = DesktopPlatform.SystemAccent;
+        if (OperatingSystem.IsMacOS() && DesktopPlatform.UsesCocoa)
+        {
+            UiContext.SystemMenuBar = true;
+        }
+
         Preferences?.ApplyTo(ui);
         LaunchTimeline.Mark("ui");
         handle.App.OnStart(ui);

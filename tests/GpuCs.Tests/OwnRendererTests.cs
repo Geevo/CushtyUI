@@ -1,5 +1,6 @@
 using GpuCs.Diagnostics;
 using GpuCs.Graphics.D3D11;
+using GpuCs.Graphics.Metal;
 using GpuCs.Graphics.Vulkan;
 using GpuCs.Hosting;
 using GpuCs.Rendering;
@@ -9,8 +10,8 @@ using VulkanGpu = GpuCs.Graphics.Vulkan.Gpu;
 
 namespace GpuCs.Tests;
 
-// gpu-cs's own renderers, D3D11's, Vulkan's and OpenGL ES's, draw what the SDL_GPU one draws, and go on drawing it
-// after their device is replaced.
+// gpu-cs's own renderers, D3D11's, Vulkan's, OpenGL ES's and Metal's, draw what the SDL_GPU one draws, and go on
+// drawing it after their device is replaced.
 public class OwnRendererTests
 {
     private const int Size = 220;
@@ -21,6 +22,7 @@ public class OwnRendererTests
         {
             RendererBackend.D3D11 => OperatingSystem.IsWindows(),
             RendererBackend.Gles => OperatingSystem.IsLinux(),
+            RendererBackend.Metal => OperatingSystem.IsMacOS(),
             _ => OperatingSystem.IsWindows() || OperatingSystem.IsLinux(),
         };
         if (!isHere)
@@ -29,9 +31,12 @@ public class OwnRendererTests
         }
     }
 
-    private static int OffscreenDevices(RendererBackend backend) => backend == RendererBackend.D3D11
-        ? D3D11Renderer.OffscreenDeviceCount
-        : VulkanRenderer.OffscreenDeviceCount;
+    private static int OffscreenDevices(RendererBackend backend) => backend switch
+    {
+        RendererBackend.D3D11 => D3D11Renderer.OffscreenDeviceCount,
+        RendererBackend.Metal => MetalRenderer.OffscreenDeviceCount,
+        _ => VulkanRenderer.OffscreenDeviceCount,
+    };
 
     // Text, a gradient, glass over stripes and a faded group: each kind of pass, shader path and texture.
     private static SceneApp Scene() => new(ui =>
@@ -75,6 +80,7 @@ public class OwnRendererTests
     {
         RendererBackend.D3D11 => "gpu-cs/direct3d11",
         RendererBackend.Gles => "gpu-cs/opengles",
+        RendererBackend.Metal => "gpu-cs/metal",
         _ => "gpu-cs/vulkan",
     };
 
@@ -83,6 +89,7 @@ public class OwnRendererTests
     [Arguments(RendererBackend.D3D11)]
     [Arguments(RendererBackend.Vulkan)]
     [Arguments(RendererBackend.Gles)]
+    [Arguments(RendererBackend.Metal)]
     public async Task ItDrawsWhatTheSdlRendererDraws(RendererBackend backend)
     {
         SkipWithout(backend);
@@ -145,6 +152,7 @@ public class OwnRendererTests
     [Arguments(RendererBackend.D3D11)]
     [Arguments(RendererBackend.Vulkan)]
     [Arguments(RendererBackend.Gles)]
+    [Arguments(RendererBackend.Metal)]
     public async Task ItDrawsTheSameAfterItsDeviceIsReplacedInSoftwareAndOnTheGpu(RendererBackend backend)
     {
         SkipWithout(backend);
@@ -178,6 +186,7 @@ public class OwnRendererTests
     [NotInParallel]
     [Arguments(RendererBackend.D3D11)]
     [Arguments(RendererBackend.Vulkan)]
+    [Arguments(RendererBackend.Metal)]
     public async Task AClosedRenderersOffscreenDeviceIsReusedByTheNextOne(RendererBackend backend)
     {
         SkipWithout(backend);

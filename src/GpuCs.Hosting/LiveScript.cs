@@ -17,11 +17,12 @@ internal sealed class LiveScript
     public const string Help = """
         Live script commands (a real window, real time; names as the headless script finds them):
           wait <seconds>                    let it run
-          click "name" [role]               move there and click its middle
+          click "name" [role] [dx=0] [dy=0] move there and click its middle, or dx and dy px from it
+          menu "name" [role] [dx=0] [dy=0]  the same with the right button, as for a context menu
           key <combo>                       press and release, e.g. end, ctrl+a, alt+down
           wheel "name" <seconds> [dy=60] [hz=60] [flip=1.5]
                                             wheel ticks over its middle, dy each, turning round every flip seconds
-          type "text" <seconds> [cps=30]    type the text over and over into what has focus (\b is Backspace)
+          type "text" [seconds] [cps=30]    type the text once, or over and over for the seconds (\b is Backspace)
           drag "name" <dx> <dy> <seconds> [hz=1000]
                                             hold its middle and move there and back once a second, a move each 1/hz s
           thumb "name" <seconds> [hz=1000]  hold a scroller's vertical thumb (at the top) and drag it to the end and
@@ -213,7 +214,7 @@ internal sealed class LiveScript
             _retrying = false;
             // A role after the name narrows it, and the numbers after it keep their places.
             _role = Role.None;
-            bool findsElement = _command is "click" or "wheel" or "drag" or "thumb";
+            bool findsElement = _command is "click" or "menu" or "wheel" or "drag" or "thumb";
             if (findsElement && _words.Count > 2 && Semantics.TryParseRole(_words[2], out Role role))
             {
                 _role = role;
@@ -293,14 +294,17 @@ internal sealed class LiveScript
                 _due = now + HeadlessScript.Num(words[HeadlessScript.Arg(words, 1)]);
                 _command = "";
                 return true;
-            case "click":
+            case "click" or "menu":
                 {
                     Middle(Find(words, 1), out float x, out float y);
+                    x += Option(words, "dx", 0);
+                    y += Option(words, "dy", 0);
+                    PointerButton button = _command == "menu" ? PointerButton.Right : PointerButton.Left;
                     ui.PostEvent(new PlatformEvent { Kind = PlatformEventKind.PointerMove, X = x, Y = y });
                     ui.PostEvent(new PlatformEvent
                     {
                         Kind = PlatformEventKind.PointerDown,
-                        Button = PointerButton.Left,
+                        Button = button,
                         X = x,
                         Y = y,
                         Clicks = 1,
@@ -308,7 +312,7 @@ internal sealed class LiveScript
                     ui.PostEvent(new PlatformEvent
                     {
                         Kind = PlatformEventKind.PointerUp,
-                        Button = PointerButton.Left,
+                        Button = button,
                         X = x,
                         Y = y,
                         Clicks = 1,
@@ -329,14 +333,17 @@ internal sealed class LiveScript
                 _flip = Option(words, "flip", 1.5f);
                 return true;
             case "type":
-                int first = HeadlessScript.Arg(words, 1);
-                _text = string.Join(' ', words.GetRange(first, words.Count - first)).Replace("\\b", "\b");
+                _text = words[HeadlessScript.Arg(words, 1)].Replace("\\b", "\b");
                 if (_text.Length == 0)
                 {
                     throw new ArgumentException("nothing to type");
                 }
 
-                Timed(now, 2, Option(words, "cps", 30));
+                float rate = Option(words, "cps", 30);
+                bool once = words.Count < 3 || words[2].Contains('=', StringComparison.Ordinal);
+                // With no seconds it has no end on the clock: it ends on its last character, however slow the frames.
+                Timed(now, once ? double.PositiveInfinity : HeadlessScript.Num(words[2]), rate);
+
                 _tickAlloc = GC.GetAllocatedBytesForCurrentThread();
                 return true;
             case "drag":
@@ -500,6 +507,12 @@ internal sealed class LiveScript
         }
 
         _ticks++;
+        if (_command == "type" && double.IsPositiveInfinity(_end) && _ticks >= _text.Length)
+        {
+            _command = "";
+            return true;
+        }
+
         _due = Math.Max(_due + _step, now); // keep the pace without catching up in a burst
         return false;
     }
@@ -603,14 +616,18 @@ internal sealed class LiveScript
     }
 
     // A command over t[secondsAt] seconds, a tick each 1/hz s, the first now.
-    private void Timed(double now, int secondsAt, float hz)
+    private void Timed(double now, int secondsAt, float hz) =>
+        Timed(now, HeadlessScript.Num(_words[HeadlessScript.Arg(_words, secondsAt)]), hz);
+
+    // A command over the seconds given, a tick each 1/hz s, the first now.
+    private void Timed(double now, double seconds, float hz)
     {
         if (hz <= 0)
         {
             throw new ArgumentException("the rate must be above 0");
         }
 
-        _end = now + HeadlessScript.Num(_words[HeadlessScript.Arg(_words, secondsAt)]);
+        _end = now + seconds;
         _step = 1 / hz;
         _due = now;
     }

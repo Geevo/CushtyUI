@@ -331,12 +331,19 @@ public sealed unsafe partial class D3D11Renderer : IRenderer
         ImageCache? images = null,
         Action? beforePresent = null)
     {
+        if (LayerHook.Drawing is { } layers
+            && layers.EndFrame(this, scene, in clear, scale, glyphs, images, beforePresent))
+        {
+            return;
+        }
+
         if (!_inFrame)
         {
             return;
         }
 
         _inFrame = false;
+
         ReadOnlySpan<QuadPrimitive> quads = scene.Quads;
         ReadOnlySpan<TransformPrimitive> transforms = scene.Transforms;
         EnsureQuadCapacity(quads.Length);

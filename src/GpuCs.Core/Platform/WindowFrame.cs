@@ -103,6 +103,12 @@ public interface IWindowControls
     WindowBounds Bounds => RestoredBounds;
 
     /// <summary>
+    /// The window's web views, drawn by the system's engine, made as the first web view asks; null where there are
+    /// none. Asked only by a web view, so an app that shows none keeps none of it.
+    /// </summary>
+    IWebViewHost? WebViews => null;
+
+    /// <summary>
     /// Moves or resizes the window (a null X or Y keeps the position); on a maximised or full-screen window, the
     /// bounds it restores to. A position is ignored where windows can't be placed (Wayland).
     /// </summary>

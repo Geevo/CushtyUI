@@ -348,12 +348,15 @@ public sealed unsafe partial class Win32Window
             return;
         }
 
+        // A change of accent comes as one of the colour set too.
         UI.SystemTheme theme = ReadSystemTheme();
-        if (theme == s_theme)
+        ColorF? accent = ReadAccent();
+        if (theme == s_theme && accent == s_accent)
         {
             return; // every window hears it; the app once
         }
 
+        s_accent = accent;
         s_theme = theme;
         Win32DarkMenus.ThemeChanged();
         foreach (Win32Window open in OpenWindows.Values)

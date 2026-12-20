@@ -396,7 +396,10 @@ public sealed unsafe partial class Win32Window
         }
 
         s_cursor = cursor;
-        Win32.SetCursor(CursorHandle(cursor)); // the app asks while the pointer is over it
+        if (s_pointerInView != _hwnd)
+        {
+            Win32.SetCursor(CursorHandle(cursor)); // the app asks while the pointer is over it
+        }
     }
 
     /// <inheritdoc/>
