@@ -21,6 +21,9 @@ public sealed class ResultsState : ControlState
     // The results made so far in this render, each given the next number.
     private int _made;
 
+    // The lit one is to be brought into view once the results for what was typed are made.
+    private bool _reveal;
+
     internal void Begin() => _made = 0;
 
     internal int Next() => _made++;
@@ -31,20 +34,30 @@ public sealed class ResultsState : ControlState
         Active = -1;
     }
 
-    // What the app shows now is known: a lit result past the end goes to the last.
+    // What the app shows now is known. A lit result past the end goes to the last, drawn lit next frame: what
+    // Enter takes is always the one shown lit. After typing, the first is brought into view.
     protected override void OnRendered()
     {
         Count = _made;
         if (Active >= Count)
         {
             Active = Count - 1;
+            Redraw();
         }
+
+        if (_reveal && Active >= 0)
+        {
+            RevealPart(Active);
+        }
+
+        _reveal = false;
     }
 
     // Typing lights the first result, whatever the list will be for the new text.
     protected override void OnEdited()
     {
         Active = 0;
+        _reveal = true;
         Redraw();
     }
 
