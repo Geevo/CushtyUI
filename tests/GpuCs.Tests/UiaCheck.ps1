@@ -47,10 +47,10 @@ $homeTab.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pat
 $cb = $win.FindFirst($TS::Descendants, (Prop $AE::ControlTypeProperty $CT::CheckBox))
 if ($cb) { $tg = $cb.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern); $before = $tg.Current.ToggleState; $tg.Toggle(); Start-Sleep -Milliseconds 500; $after = $tg.Current.ToggleState; $tg.Toggle(); Start-Sleep -Milliseconds 500
   Check ($before -ne $after -and $tg.Current.ToggleState -eq $before) "a checkbox toggles through UI Automation and back" } else { Check $false "a checkbox is there" }
-# RangeValue: the slider on Home
-$win.FindFirst($TS::Descendants, (New-Object System.Windows.Automation.AndCondition (Prop $AE::NameProperty 'Home'), (Prop $AE::ControlTypeProperty $CT::TabItem))).GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select(); Start-Sleep -Milliseconds 500
+# RangeValue: the width slider on Text
+$win.FindFirst($TS::Descendants, (New-Object System.Windows.Automation.AndCondition (Prop $AE::NameProperty 'Text'), (Prop $AE::ControlTypeProperty $CT::TabItem))).GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select(); Start-Sleep -Milliseconds 500
 $sl = $win.FindFirst($TS::Descendants, (Prop $AE::ControlTypeProperty $CT::Slider))
-if ($sl) { $rv = $sl.GetCurrentPattern([System.Windows.Automation.RangeValuePattern]::Pattern); $rv.SetValue(10); Start-Sleep -Milliseconds 500; Check ([int]$rv.Current.Value -eq 10) "a slider is set through RangeValue ($($rv.Current.Value))" } else { Check $false "a slider is there" }
+if ($sl) { $rv = $sl.GetCurrentPattern([System.Windows.Automation.RangeValuePattern]::Pattern); $rv.SetValue(300); Start-Sleep -Milliseconds 500; Check ([int]$rv.Current.Value -eq 300) "a slider is set through RangeValue ($($rv.Current.Value))" } else { Check $false "a slider is there" }
 # Value, focus and its event, and hit testing
 [System.Windows.Automation.Automation]::AddAutomationFocusChangedEventHandler([System.Windows.Automation.AutomationFocusChangedEventHandler]([Ev].GetMethod('OnFocus')).CreateDelegate([System.Windows.Automation.AutomationFocusChangedEventHandler])); Start-Sleep -Milliseconds 500
 $edit = $win.FindFirst($TS::Descendants, (Prop $AE::NameProperty 'Search pages'))
