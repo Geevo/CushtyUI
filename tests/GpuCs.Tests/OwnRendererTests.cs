@@ -117,7 +117,9 @@ public class OwnRendererTests
         {
             using HeadlessHost window = Open(Scene(), fonts, RendererBackend.Gles);
             await Assert.That(window.LastBackdropSegments).IsEqualTo(1);
-            await Assert.That(LargestDifference(texture.Capture(), window.Capture())).IsEqualTo(0);
+            // A frame or its glass turned over differs by far more. NVIDIA's driver blurs the glass's copy of the
+            // window a level apart from the texture's, in 2 of the picture's 193,600 values.
+            await Assert.That(LargestDifference(texture.Capture(), window.Capture())).IsLessThanOrEqualTo(1);
         }
         finally
         {
