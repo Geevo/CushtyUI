@@ -77,7 +77,6 @@ public sealed partial class StocksPage : GalleryView
     ];
 
     private readonly ToastState _toasts;
-    private readonly ElementTree<Command> _tree;
     private readonly DragState _drag;
     private readonly float[][][] _history; // [stock][range - 1][point]
     private readonly float[][] _day = new float[StockCount][];  // each stock's bars today
@@ -153,10 +152,9 @@ public sealed partial class StocksPage : GalleryView
     }
 
     // The market's past year, today so far, and what's held to begin with.
-    public StocksPage(ToastState toasts, ElementTree<Command> tree, DragState drag)
+    public StocksPage(ToastState toasts, DragState drag)
     {
         _toasts = toasts;
-        _tree = tree;
         _drag = drag;
         // The trading days of the past year, oldest first, up to today, Monday 16 November 2026.
         _tradeDays = new DateTime[YearDays];
@@ -1559,10 +1557,8 @@ public sealed partial class StocksPage : GalleryView
     [Command]
     private void ChartResized()
     {
-        if (_tree.TryGetLaidOutBounds("stocks.chart", out RectF chart))
-        {
-            _chartW = chart.Width;
-        }
+        float chart = LaidOutBoundsOf("stocks.chart").Width;
+        _chartW = chart > 0 ? chart : _chartW;
     }
 
     [Command]
@@ -1701,7 +1697,7 @@ public sealed partial class StocksPage : GalleryView
             ChartRetarget(Now, rescale: true);
         }
 
-        _tree.FocusById(RowKeys[stock], Now);
+        Focus(RowKeys[stock]);
     }
 
     [Command]
@@ -1714,6 +1710,6 @@ public sealed partial class StocksPage : GalleryView
 
         int stock = _watch[at];
         Reorder.Move(_watch.AsSpan(), at, to);
-        _tree.FocusById(RowKeys[stock], Now);
+        Focus(RowKeys[stock]);
     }
 }

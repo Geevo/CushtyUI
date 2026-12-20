@@ -568,15 +568,11 @@ public sealed partial class LayoutPage(GalleryApp app) : GalleryView
     [Command]
     private void MeasureRoom()
     {
-        if (_app.Tree.TryGetLaidOutBounds("layout.stage", out RectF stage))
-        {
-            _stageWidth = stage.Width;
-        }
-
-        if (_app.Tree.TryGetLaidOutBounds("layout.wrap.room", out RectF room))
-        {
-            _wrapRoom = room.Width;
-        }
+        // Either is missing (empty) while it's off the page: keep what it last measured.
+        float stage = LaidOutBoundsOf("layout.stage").Width;
+        float room = LaidOutBoundsOf("layout.wrap.room").Width;
+        _stageWidth = stage > 0 ? stage : _stageWidth;
+        _wrapRoom = room > 0 ? room : _wrapRoom;
     }
 
     [Command]

@@ -190,6 +190,15 @@ public abstract partial class UiView<TMsg> : IUiHost<TMsg> where TMsg : struct
     /// <inheritdoc cref="UiApp{TMsg}.BoundsOf(ElementId)"/>
     protected RectF BoundsOf(ElementId id) => RunningApp.BoundsOf(id);
 
+    /// <inheritdoc cref="UiApp{TMsg}.LaidOutBoundsOf(ElementId)"/>
+    protected RectF LaidOutBoundsOf(ElementId id) => RunningApp.LaidOutBoundsOf(id);
+
+    /// <inheritdoc cref="UiApp{TMsg}.HasTextSelection"/>
+    protected bool HasTextSelection => RunningApp.HasTextSelection;
+
+    /// <inheritdoc cref="UiApp{TMsg}.SelectedText(ref char[])"/>
+    protected int SelectedText(ref char[] buffer) => RunningApp.SelectedText(ref buffer);
+
     /// <inheritdoc cref="UiApp{TMsg}.PointerIsIn(ElementId)"/>
     protected bool PointerIsIn(ElementId id) => RunningApp.PointerIsIn(id);
 
@@ -203,6 +212,12 @@ public abstract partial class UiView<TMsg> : IUiHost<TMsg> where TMsg : struct
     /// </summary>
     protected void Post(TMsg message) => (CommandScope.App as UiApp<TMsg> ?? _shownBy
         ?? throw new InvalidOperationException("A view posts once it has been shown.")).Post(message);
+
+    /// <summary>
+    /// Renders the window showing this view again, after the current batch of events; safe from any thread, as
+    /// work finishing on the thread pool asks. Nothing before the view is first shown: that render draws it anyway.
+    /// </summary>
+    protected void Invalidate() => (CommandScope.App as UiApp<TMsg> ?? _shownBy)?.Invalidate();
 
     /// <inheritdoc cref="UiApp{TMsg}.Run{T}(Func{Task{T}}, Func{T, TMsg}, Func{Exception, TMsg})"/>
     protected void Run<T>(Func<Task<T>> work, Func<T, TMsg> done, Func<Exception, TMsg> failed) =>

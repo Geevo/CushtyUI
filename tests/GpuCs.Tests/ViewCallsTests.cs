@@ -1,4 +1,6 @@
 using System.Reflection;
+using GpuCs.Hosting;
+using GpuCs.Text;
 using GpuCs.UI;
 
 namespace GpuCs.Tests;
@@ -10,11 +12,11 @@ namespace GpuCs.Tests;
 public class ViewCallsTests
 {
     // The app's alone: its settings for the window (a page reads Colors, not Theme), the tree and what a host,
-    // the inspector or a screen reader drives, and Invalidate, which a command needs no more than a page does.
+    // the inspector or a screen reader drives.
     private static readonly HashSet<string> AppsOwn =
     [
         "Theme", "FollowsSystemTheme", "Motion", "TooltipDelay", "MiddleClickScrolls", "RightClickGoesOnPastMenus",
-        "Spelling", "Tree", "SemanticTree", "SemanticActions", "RenderStats", "Invalidate",
+        "Spelling", "Tree", "SemanticTree", "SemanticActions", "RenderStats",
         "Inspector", "InspectorShortcut", "OpenInspector", "CloseInspector",
     ];
 
@@ -61,5 +63,139 @@ public class ViewCallsTests
         }
 
         return $"{method.Name}({string.Join(", ", values.Select(value => value.ParameterType.Name))})";
+    }
+}
+
+// A reader made a View, as an app's dialogs and viewers are: its text parsed on another thread, Copy greyed with no
+// selection, and its rows fitted to the height it's been given.
+internal sealed partial class ReaderView : View
+{
+    public string Body = "Loading";
+    public bool CanCopy, HadSelection;
+    public string Copied = "";
+    public float LaidOutHeight, ShownHeight;
+    private char[] _copy = new char[8];
+
+    protected override void Render()
+    {
+        CanCopy = HasTextSelection;
+        Button("Select all", SelectAllCommand);
+        Button("Copy", CopyCommand);
+        using (Column(id: "reader").Grow().Selectable().OnResize(FitRowsCommand))
+        {
+            Text(Body, id: "body");
+        }
+    }
+
+    // The parse ends on the thread pool, and asks for a render.
+    public void Parsed(string body)
+    {
+        Body = body;
+        Invalidate();
+    }
+
+    [Command]
+    private void SelectAll() => SelectAllText("reader");
+
+    [Command]
+    private void Copy()
+    {
+        HadSelection = HasTextSelection;
+        int length = SelectedText(ref _copy);
+        Copied = new string(_copy, 0, length);
+    }
+
+    [Command]
+    private void FitRows()
+    {
+        LaidOutHeight = LaidOutBoundsOf("reader").Height;
+        ShownHeight = BoundsOf("reader").Height;
+    }
+}
+
+internal sealed partial class ReaderApp : App
+{
+    public readonly ReaderView Reader = new();
+
+    protected override void Render()
+    {
+        using (Content("Reader"))
+        {
+            Place(Reader);
+        }
+    }
+}
+
+public class ViewGapsTests
+{
+    // Work finishing on another thread asks for a render, and the window draws what it left; before the view is
+    // shown it asks nothing (the first render draws it anyway).
+    [Test]
+    public async Task AViewsWorkOnAnotherThreadRendersItAgain()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new ReaderApp();
+        app.Reader.Parsed("Early");
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 300, Fonts = fonts });
+        host.Settle();
+        await Assert.That(host.Find("Early", Role.Text).Name).IsEqualTo("Early");
+
+        var worker = new Thread(() => app.Reader.Parsed("Parsed on a worker"));
+        worker.Start();
+        worker.Join();
+        host.Settle();
+        await Assert.That(host.Find("Parsed on a worker", Role.Text).Name).IsEqualTo("Parsed on a worker");
+    }
+
+    // Copy finds nothing selected, then the selection once there is one.
+    [Test]
+    public async Task AViewReadsTheSelectedText()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new ReaderApp();
+        app.Reader.Body = "Read me";
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 300, Fonts = fonts });
+        host.Settle();
+        await Assert.That(app.Reader.CanCopy).IsFalse();
+
+        host.Click("Copy", Role.Button);
+        await Assert.That(app.Reader.HadSelection).IsFalse();
+        await Assert.That(app.Reader.Copied).IsEqualTo("");
+
+        host.Click("Select all", Role.Button);
+        host.Settle();
+        host.Click("Copy", Role.Button);
+        await Assert.That(app.Reader.HadSelection).IsTrue();
+        await Assert.That(app.Reader.Copied).IsEqualTo("Read me");
+    }
+
+    // Text selected with the pointer renders the page again, so a Copy greyed by HasTextSelection lights up.
+    [Test]
+    public async Task SelectingWithThePointerRendersThePageAgain()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new ReaderApp();
+        app.Reader.Body = "Read me please";
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 300, Fonts = fonts });
+        host.Settle();
+        RectF body = host.Find("Read me please", Role.Text).Bounds;
+        host.DragTo(body.X + 1, body.Y + (body.Height / 2), body.Right - 1, body.Y + (body.Height / 2));
+        host.Settle();
+        await Assert.That(app.Reader.CanCopy).IsTrue();
+    }
+
+    // A resize command reads the height the layout just gave, where the frame on screen still has the old one.
+    [Test]
+    public async Task AViewsResizeCommandReadsItsNewSize()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new ReaderApp();
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 300, Fonts = fonts });
+        host.Settle();
+        float before = app.Reader.LaidOutHeight;
+        host.Resize(400, 500);
+        host.Settle();
+        await Assert.That(app.Reader.LaidOutHeight).IsEqualTo(before + 200).Within(1f);
+        await Assert.That(app.Reader.ShownHeight).IsEqualTo(before).Within(1f);
     }
 }

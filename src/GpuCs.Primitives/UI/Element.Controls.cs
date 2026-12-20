@@ -905,7 +905,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
 
     /// <summary>
     /// <paramref name="message"/> is sent after a layout gives this element a size other than the one last reported
-    /// (its first layout included): read it with <c>Tree.TryGetLaidOutBounds</c> to fit the content to it, as a toolbar
+    /// (its first layout included): read it with <c>LaidOutBoundsOf(id)</c> to fit the content to it, as a toolbar
     /// putting what doesn't fit under More (<c>TryGetBounds</c> still gives the size on screen from before). The app
     /// describes again after it, before the frame is shown.
     /// </summary>
