@@ -143,7 +143,7 @@ public class GalleryTests
         host.Type("slider");
         host.Settle();
         Console.WriteLine($"indexed 25 pages in {app.IndexMilliseconds:0.0} ms");
-        SemanticNode width = host.Semantics().First(node => node.Name == "Width · slider" && node.Role == Role.Tab);
+        SemanticNode width = host.Semantics().First(node => node.Name == "Width · slider" && node.Role == Role.Option);
         await Assert.That(host.Check().Count).IsEqualTo(0).Because(string.Join("\n", host.Check()));
 
         host.Click(Centre(width).X, Centre(width).Y);
@@ -159,6 +159,46 @@ public class GalleryTests
         host.Settle();
         await Assert.That(app.CurrentPage).IsEqualTo(Screen.Text);
     }
+
+    // The keys stay in the search: Down lights each match in turn and Enter takes the lit one. On a page's "N more"
+    // Enter shows the rest there, the first of them lit, and the next Down goes on from it, not back to the top.
+    [Test]
+    public async Task TheArrowsLightTheMatchesWithTheFocusInTheSearch()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = App(Screen.Home);
+        using HeadlessHost host = Open(app, fonts);
+        host.Settle();
+        host.Click("Search pages", Role.TextField);
+        host.Type("button");
+        host.Settle();
+        SemanticNode more = host.Semantics().First(node => node.Role == Role.Option && node.Name.EndsWith(" more"));
+        SemanticNode? lit = Lit(host);
+        for (int press = 0; press < 12 && lit?.Name != more.Name; press++)
+        {
+            host.Key(Keys.Down);
+            host.Settle();
+            lit = Lit(host);
+        }
+
+        await Assert.That(lit?.Name).IsEqualTo(more.Name);
+        await Assert.That(host.Focused?.Role).IsEqualTo(Role.TextField);
+
+        host.Key(Keys.Enter);
+        host.Settle();
+        lit = Lit(host);
+        await Assert.That(app.CurrentPage).IsEqualTo(Screen.Home);
+        await Assert.That(host.Semantics().Any(node => node.Name == more.Name)).IsFalse();
+        await Assert.That(lit!.Bounds.Y).IsEqualTo(more.Bounds.Y).Because($"the first of the rest, lit {lit.Name}");
+
+        host.Key(Keys.Down);
+        host.Settle();
+        await Assert.That(Lit(host)!.Bounds.Y).IsGreaterThan(more.Bounds.Y);
+        await Assert.That(host.Check().Count).IsEqualTo(0).Because(string.Join("\n", host.Check()));
+    }
+
+    private static SemanticNode? Lit(HeadlessHost host) =>
+        host.Semantics().FirstOrDefault(node => node.Role == Role.Option && node.Is(SemanticState.Selected));
 
     // ---- Mail: the composer ----------------------------------------------------------------------------------------
 

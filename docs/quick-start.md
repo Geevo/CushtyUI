@@ -57,12 +57,15 @@ public sealed partial class NotesApp : App
         {
             Text("Notes").Title().Bold();
             Text($"{_notes.Count} to do").Muted();
-            foreach ((int id, string text) in _notes)
+            using (Column().Grow().Gap(8).ScrollY())     // the list scrolls; the button under it stays in view
             {
-                using (Row(id: id).PadX(12).PadY(8).Gap(8).Fill(Colors.Surface).Radius(8))
+                foreach ((int id, string text) in _notes)
                 {
-                    Text(text).Grow();
-                    Button("Remove", RemoveCommand(id), ButtonKind.Link).Label($"Remove {text}");
+                    using (Row(id: id).PadX(12).PadY(8).Gap(8).Fill(Colors.Surface).Radius(8))
+                    {
+                        Text(text).Grow().Wrap();
+                        Button("Remove", RemoveCommand(id), ButtonKind.Link, label: $"Remove {text}");
+                    }
                 }
             }
 
@@ -148,7 +151,7 @@ means the dialog's element (`click "Refund" button`).
 - Controls: `Button("text", SaveCommand, ButtonKind.Standard|Primary|Destructive|Link|Ghost)`, `Button(Icons.Back, "Orders", BackCommand)`
   (stock `Icons`: `Back Forward ChevronDown ChevronUp Search Close Check Plus Minus Menu More`; with no text,
   `label: "Close"`; a picker showing its value, `Button("Large", PickCommand, label: "Model: Large")`), `Checkbox Switch Radio RadioGroup
-  Segmented Slider Select ComboBox CommandPalette TextField PasswordField SearchField NumberField DateField ColorField Chip
+  Segmented Slider Select ComboBox CommandPalette Results TextField PasswordField SearchField NumberField DateField ColorField Chip
   ChipField Tabs Tab
   TabPanel Menu MenuBar ContextMenu Tooltip Dialog Confirm MessageBox Toasts Banner Progress ProgressRing Spinner
   Skeleton Accordion Expander TreeView Table TableRow Virtualize RichTextEditor Plot Image Icon Paragraph Span Field
@@ -168,6 +171,9 @@ means the dialog's element (`click "Refund" button`).
   taking a command closes it and sends its `Run`, the close command calls `_palette.Close()`. Its look:
   `style: new PaletteStyle { Width = 680, RowHeight = 32, FieldFill = ColorF.Transparent, ... }`. Listing files or
   headings: `words: new PaletteWords { Name = "Files", Search = "Search files", NoMatches = "No files match" }`.
+- A search with its results below it: `using (Results(_results)) { field; using (ResultList(label: "Results")) {
+  Result(_results, name, OpenCommand(id), icon, id: id); } }`; the field keeps the focus, Down and Up light a
+  result, Enter takes it.
 - `MenuButton("Build", _open, ToggleCommand)` holds its `Menu(PopupPlacement.Above)` as a `MenuTitle` does: a
   picker; `color: Colors.MutedText, chevron: 16` restyle its label and chevron. `Theme.KeyCaps` draws shortcuts as a cap a key (menus, palette, tooltips, `ShortcutKeys(chord)`), and a
   tooltip names its element's `Shortcut`.
@@ -345,8 +351,8 @@ means the dialog's element (`click "Refund" button`).
   the app's own ride on each: `myLight = Theme.Light with { AppColors = MyColors.Light }`, read in a render as
   `Colors.App<MyColors>().Faint`.
 - Text with values in it, formatted into the render's own text with nothing allocated: `Text($"{n} items")`, and
-  any control taking one text, `MenuItem($"Add {word}", AddCommand)`, `DialogTitle($"Save {name}?")`, and a name
-  chained, `.Label($"Remove {name}")` (not `label:`, where it's a string first); a format
+  any control taking one text, `MenuItem($"Add {word}", AddCommand)`, `DialogTitle($"Save {name}?")`, and a name,
+  `label: $"Remove {name}"` (one chosen between two, `.Label(busy ? "..." : Format($"..."))`); a format
   after a colon, `{date:d MMM}`, and a culture first, `Text(culture, $"...")`. `Format($"...")` gives a span for the
   rest (a `? :`, a local, `Confirm`, a helper returning it). A record or a tuple in a hole makes a string each render: its parts go in.
 - Other languages: `Strings/en.txt` declares keys, `Save = Save`, `RemoveNote(string name) = Remove {name}`, a

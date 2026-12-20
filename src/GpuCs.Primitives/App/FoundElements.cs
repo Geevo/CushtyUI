@@ -42,8 +42,16 @@ internal sealed class FoundElements<TMsg> where TMsg : struct
 
         if (double.IsNaN(_until))
         {
+            // Not there (a row not realised, a view not placed): nothing to light, so no time to keep.
+            int found = tree.Locate(_highlight);
+            if (found < 0)
+            {
+                _highlight = default;
+                return;
+            }
+
             _until = now + _seconds;
-            tree.Mark(tree.Locate(_highlight), _glow);
+            tree.Mark(found, _glow);
             KeepTime(ui);
         }
         else if (now >= _until)

@@ -15,7 +15,7 @@ public sealed partial class Ui<TMsg>
     public Element<TMsg> Box(
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -32,10 +32,7 @@ public sealed partial class Ui<TMsg>
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return element;
     }
@@ -44,7 +41,7 @@ public sealed partial class Ui<TMsg>
     public Element<TMsg> Divider(
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -61,10 +58,7 @@ public sealed partial class Ui<TMsg>
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return element;
     }
@@ -74,7 +68,7 @@ public sealed partial class Ui<TMsg>
         KeyChord chord,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -91,10 +85,7 @@ public sealed partial class Ui<TMsg>
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return element;
     }
@@ -103,7 +94,7 @@ public sealed partial class Ui<TMsg>
     public Element<TMsg> VDivider(
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -120,10 +111,7 @@ public sealed partial class Ui<TMsg>
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return element;
     }
@@ -134,7 +122,7 @@ public sealed partial class Ui<TMsg>
     public Container<TMsg> Row(
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -151,10 +139,7 @@ public sealed partial class Ui<TMsg>
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return Open(element);
     }
@@ -165,7 +150,7 @@ public sealed partial class Ui<TMsg>
     public Container<TMsg> Column(
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -182,10 +167,7 @@ public sealed partial class Ui<TMsg>
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return Open(element);
     }
@@ -197,7 +179,7 @@ public sealed partial class Ui<TMsg>
         string title,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -214,10 +196,7 @@ public sealed partial class Ui<TMsg>
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return Open(element);
     }
@@ -227,7 +206,7 @@ public sealed partial class Ui<TMsg>
         string text,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -244,10 +223,7 @@ public sealed partial class Ui<TMsg>
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return element;
     }
@@ -257,7 +233,7 @@ public sealed partial class Ui<TMsg>
         ReadOnlySpan<char> text,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -274,10 +250,7 @@ public sealed partial class Ui<TMsg>
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return element;
     }
@@ -287,7 +260,7 @@ public sealed partial class Ui<TMsg>
         [InterpolatedStringHandlerArgument("")] ref UiTextHandler<TMsg> text,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -304,10 +277,7 @@ public sealed partial class Ui<TMsg>
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return element;
     }
@@ -318,7 +288,7 @@ public sealed partial class Ui<TMsg>
         [InterpolatedStringHandlerArgument("", "provider")] ref UiTextHandler<TMsg> text,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -335,10 +305,7 @@ public sealed partial class Ui<TMsg>
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return element;
     }
@@ -348,7 +315,7 @@ public sealed partial class Ui<TMsg>
         Phrase text,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -365,10 +332,7 @@ public sealed partial class Ui<TMsg>
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return element;
     }
@@ -378,7 +342,7 @@ public sealed partial class Ui<TMsg>
         GpuCs.Imaging.VectorPath path,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -395,10 +359,7 @@ public sealed partial class Ui<TMsg>
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return element;
     }
@@ -409,7 +370,7 @@ public sealed partial class Ui<TMsg>
         string? placeholder = null,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -426,10 +387,7 @@ public sealed partial class Ui<TMsg>
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return element;
     }
@@ -440,7 +398,7 @@ public sealed partial class Ui<TMsg>
     public Container<TMsg> Grid(
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -457,10 +415,7 @@ public sealed partial class Ui<TMsg>
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return Open(element);
     }
@@ -471,7 +426,7 @@ public sealed partial class Ui<TMsg>
     public Container<TMsg> Paragraph(
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -488,10 +443,7 @@ public sealed partial class Ui<TMsg>
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return Open(element);
     }
@@ -502,7 +454,7 @@ public sealed partial class Ui<TMsg>
         ReadOnlySpan<SpanLook> looks,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -519,10 +471,7 @@ public sealed partial class Ui<TMsg>
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return StyledSpans(element, text, looks);
     }
@@ -532,7 +481,7 @@ public sealed partial class Ui<TMsg>
         string text,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -549,10 +498,7 @@ public sealed partial class Ui<TMsg>
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return element;
     }
@@ -562,7 +508,7 @@ public sealed partial class Ui<TMsg>
         ReadOnlySpan<char> text,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -579,10 +525,7 @@ public sealed partial class Ui<TMsg>
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return element;
     }
@@ -592,7 +535,7 @@ public sealed partial class Ui<TMsg>
         [InterpolatedStringHandlerArgument("")] ref UiTextHandler<TMsg> text,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -609,10 +552,7 @@ public sealed partial class Ui<TMsg>
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return element;
     }
@@ -622,7 +562,7 @@ public sealed partial class Ui<TMsg>
         Phrase text,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -639,10 +579,7 @@ public sealed partial class Ui<TMsg>
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return element;
     }
@@ -652,7 +589,7 @@ public sealed partial class Ui<TMsg>
         float weight = 1,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -669,10 +606,7 @@ public sealed partial class Ui<TMsg>
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return element;
     }
@@ -682,7 +616,7 @@ public sealed partial class Ui<TMsg>
         ImageSource source,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -699,10 +633,7 @@ public sealed partial class Ui<TMsg>
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return element;
     }
@@ -714,7 +645,7 @@ public sealed partial class Ui<TMsg>
         float area = 0,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -731,10 +662,7 @@ public sealed partial class Ui<TMsg>
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return element;
     }
@@ -746,7 +674,7 @@ public sealed partial class Ui<TMsg>
         PopupPlacement placement = PopupPlacement.Below,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -763,10 +691,7 @@ public sealed partial class Ui<TMsg>
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return Open(element);
     }
@@ -777,7 +702,7 @@ public sealed partial class Ui<TMsg>
     public Container<TMsg> Dialog(
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -794,10 +719,7 @@ public sealed partial class Ui<TMsg>
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return Open(element);
     }
@@ -808,7 +730,7 @@ public sealed partial class Ui<TMsg>
     public Container<TMsg> DragPreview(
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -825,10 +747,7 @@ public sealed partial class Ui<TMsg>
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return Open(element);
     }
@@ -837,7 +756,7 @@ public sealed partial class Ui<TMsg>
     public Element<TMsg> DropGap(
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -854,10 +773,7 @@ public sealed partial class Ui<TMsg>
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return element;
     }

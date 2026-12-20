@@ -337,6 +337,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
         LastCommands = 0;
         _generation++;
         _nodes[0].Generation = _generation;
+        _focus.NotePlace();
         _chars = ui.Chars;
         _renderTracks = ui.Tracks;
         _render = ui;

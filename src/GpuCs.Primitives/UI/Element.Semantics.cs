@@ -92,13 +92,17 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// button's <c>.Label($"More options for {provider}")</c>, a row's <c>.Label($"{name}, {count} unread")</c>.
     /// It allocates nothing while it stays the same.
     /// </summary>
-    public Element<TMsg> Label([InterpolatedStringHandlerArgument("")] ref UiTextHandler<TMsg> label)
+    public Element<TMsg> Label([InterpolatedStringHandlerArgument("")] ref UiTextHandler<TMsg> label) =>
+        LabelAt(label.Start, _ui.CharCount - label.Start);
+
+    // The accessible name already in this render's text, as a label formatted there was.
+    internal Element<TMsg> LabelAt(int start, int length)
     {
         ref ElementDesc<TMsg> desc = ref Desc;
         ref SemanticsDesc semantics = ref _ui.Semantics.Of(ref desc.Semantics, ref desc.Parts);
-        semantics.LabelStart = label.Start;
-        semantics.LabelLength = _ui.CharCount - label.Start;
-        semantics.Label = semantics.LabelLength == 0 ? "" : null;
+        semantics.LabelStart = start;
+        semantics.LabelLength = length;
+        semantics.Label = length == 0 ? "" : null;
         semantics.LabelIsFallback = false;
         return this;
     }

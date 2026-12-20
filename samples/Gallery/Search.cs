@@ -34,9 +34,7 @@ public sealed partial class GalleryApp
                 .Grow().PadX(0).PadY(6)
                 .Fill(ColorF.Transparent).Border(0, ColorF.Transparent)
                 .OnChange(SearchCommand)
-                .OnKey(Keys.Enter, OpenFirstMatchCommand)
-                .OnKey(Keys.Escape, clear)
-                .OnKey(Keys.Down, FirstMatchCommand);
+                .OnKey(Keys.Escape, clear);
             if (_search.Text.Length == 0)
             {
                 Text(SearchKeys).Decorative()
@@ -46,23 +44,22 @@ public sealed partial class GalleryApp
         }
     }
 
-    // The pages, by group: a quiet heading over each group, the page shown tinted in the accent. With a search, the
-    // pages whose names match, then what's in the pages that does.
+    // The pages, by group: a quiet heading over each group, the page shown tinted in the accent. With a search, what
+    // it found instead.
     private void PageList()
     {
+        if (_search.Text.Trim().Length > 0)
+        {
+            Found();
+            return;
+        }
+
         using (Tabs(TabLook.Sidebar, label: "Pages").Grow().Gap(1).ScrollY())
         {
-            ReadOnlySpan<char> query = _search.Text.Trim();
             string group = "";
-            int shown = 0;
             for (int i = 0; i < Pages.Length; i++)
             {
                 Entry entry = Pages[i];
-                if (query.Length > 0 && !entry.Name.AsSpan().Contains(query, StringComparison.OrdinalIgnoreCase))
-                {
-                    continue;
-                }
-
                 if (entry.Group != group)
                 {
                     group = entry.Group;
@@ -72,14 +69,27 @@ public sealed partial class GalleryApp
                 }
 
                 Tab(entry.Name, entry.Page == _page, GoCommand(entry.Page), entry.Icon, id: entry.Key).PadY(7);
-                shown++;
             }
+        }
+    }
 
-            if (query.Length > 0)
+    // What a search found: the pages whose names match, then what's in the pages that does.
+    private void Found()
+    {
+        using (ResultList(label: "Search results").Grow().ScrollY())
+        {
+            ReadOnlySpan<char> query = _search.Text.Trim();
+            int shown = 0;
+            foreach (Entry entry in Pages)
             {
-                shown += Hits();
+                if (entry.Name.AsSpan().Contains(query, StringComparison.OrdinalIgnoreCase))
+                {
+                    Result(_results, entry.Name, GoCommand(entry.Page), entry.Icon, id: entry.Key);
+                    shown++;
+                }
             }
 
+            shown += Hits();
             if (shown == 0)
             {
                 Text("Nothing matches.")
@@ -104,7 +114,7 @@ public sealed partial class GalleryApp
             }
 
             int count = end - hit;
-            Text(NameOf((Screen)page), id: 700 + page)
+            Text(NameOf((Screen)page), id: 700 + page).Decorative()
                 .PadX(10).PadTop(16).PadBottom(4)
                 .Caption().Muted();
             int limit = page == _allHitsOf ? count : Math.Min(count, HitsShown);
@@ -115,8 +125,7 @@ public sealed partial class GalleryApp
 
             if (count > limit)
             {
-                Tab(Format($"{count - limit} more"), false, AllHitsCommand(page), Look.Chevron, id: 900 + page)
-                    .PadY(5);
+                Result(_results, Format($"{count - limit} more"), AllHitsCommand(page), Look.Chevron, id: 900 + page);
             }
 
             shown += count;
@@ -140,7 +149,7 @@ public sealed partial class GalleryApp
             label = Format($"…{found.Text.AsSpan(WordBefore(found.Text, found.At))}");
         }
 
-        Tab(label, false, OpenHitCommand(hit), IconOf(found), id: 1000 + hit).PadY(6);
+        Result(_results, label, OpenHitCommand(hit), IconOf(found), id: 1000 + hit);
     }
 
     // Where the word before the one at `at` starts.
@@ -209,47 +218,6 @@ public sealed partial class GalleryApp
         _indexed = true;
     }
 
-    // Enter in the search opens the first page that matches, or the first thing in a page that does.
-    [Command]
-    private void OpenFirstMatch()
-    {
-        ReadOnlySpan<char> query = _search.Text.Trim();
-        for (int i = 0; i < Pages.Length; i++)
-        {
-            if (Pages[i].Name.AsSpan().Contains(query, StringComparison.OrdinalIgnoreCase))
-            {
-                Go(Pages[i].Page);
-                ClearSearch();
-                return;
-            }
-        }
-
-        if (_hits.Count > 0)
-        {
-            OpenHit(0);
-        }
-    }
-
-    // Down in the search goes to the first match, and the arrows on through them.
-    [Command]
-    private void FirstMatch()
-    {
-        ReadOnlySpan<char> query = _search.Text.Trim();
-        foreach (Entry entry in Pages)
-        {
-            if (entry.Name.AsSpan().Contains(query, StringComparison.OrdinalIgnoreCase))
-            {
-                Focus(entry.Key);
-                return;
-            }
-        }
-
-        if (_hits.Count > 0)
-        {
-            Focus(1000);
-        }
-    }
-
     // A match picked: its page opened, and it scrolled to and lit there. The search stays, to try the next.
     [Command]
     private void OpenHit(int hit)
@@ -259,6 +227,7 @@ public sealed partial class GalleryApp
         Reveal(found.Element);
     }
 
+    // The rest of a page's matches, in place of the row that showed them: the one lit there is the first of the rest.
     [Command]
     private void AllHits(int page) => _allHitsOf = page;
 

@@ -201,14 +201,30 @@ public sealed partial class ElementTree<TMsg>
         }
     }
 
-    // After an update the focused element went in (a layout dropping it at a narrow width, a step of a form): the
-    // focus goes to the first thing that takes it in the nearest of what held it that has one.
+    // After an update the focused element went in (a row removed, a layout dropping it at a narrow width, a step of a
+    // form): the focus goes to what takes it after where that was, else before it, in the nearest of what held it
+    // that's still there; else to the first thing that takes it there.
     private void FindFocusAHome()
     {
-        foreach (long path in _focus.TakeLost(out bool quiet))
+        foreach (LostPlace place in _focus.TakeLost(out bool quiet))
         {
-            int around = _nodes.WithPath(path);
-            int home = around >= 0 ? FirstFocusableIn(around) : -1;
+            int around = _nodes.WithPath(place.Around);
+            if (around < 0)
+            {
+                continue;
+            }
+
+            int home = FocusableFrom(around, place.After, forward: true);
+            if (home < 0)
+            {
+                home = FocusableFrom(around, place.Before, forward: false);
+            }
+
+            if (home < 0)
+            {
+                home = FirstFocusableIn(around);
+            }
+
             if (home < 0)
             {
                 continue;
@@ -222,6 +238,44 @@ public sealed partial class ElementTree<TMsg>
 
             return;
         }
+    }
+
+    // In <paramref name="around"/>, the first thing that takes the focus from the element with path
+    // <paramref name="path"/> on, or with <paramref name="forward"/> false the last up to the end of it; a group's
+    // entry for one in another group. -1 for none, or where that element has gone too.
+    private int FocusableFrom(int around, long path, bool forward)
+    {
+        int from = path == LostPlace.None ? -1 : _nodes.WithPath(path);
+        if (from < 0 || _nodes[from].Parent != around)
+        {
+            return -1;
+        }
+
+        int found = -1;
+        int start = forward ? from : _nodes[around].FirstChild;
+        int end = forward ? _nodes.NextOutside(around) : _nodes.NextOutside(from);
+        for (int node = start; node >= 0 && node != end; node = _nodes.Next(node))
+        {
+            if (!IsFocusable(node) || OverlayAbove(node) != OverlayAbove(around))
+            {
+                continue;
+            }
+
+            found = node;
+            if (forward)
+            {
+                break;
+            }
+        }
+
+        if (found < 0)
+        {
+            return -1;
+        }
+
+        int group = _groups.Of(found);
+        bool another = group >= 0 && group != around && _nodes.IsInside(group, around);
+        return another ? _groups.EntryOf(group) : found;
     }
 
     // The first thing inside an element that takes the focus, or a group's entry for one in a group; not into a popup

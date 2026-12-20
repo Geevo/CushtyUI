@@ -11,14 +11,14 @@ namespace GpuCs.UI;
 
 public abstract partial class View<TMsg>
 {
-    /// <inheritdoc cref="UiComponents.Card{TMsg}(Ui{TMsg}, Axis, ElementId?, Role?, string?, string, int, string)"/>
+    /// <inheritdoc cref="UiComponents.Card{TMsg}"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Container<TMsg> Card(
         Axis direction = Axis.Column,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -26,14 +26,14 @@ public abstract partial class View<TMsg>
             direction, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
-    /// <inheritdoc cref="UiComponents.Tabs{TMsg}(Ui{TMsg}, TabLook, ElementId?, Role?, string?, string, int, string)"/>
+    /// <inheritdoc cref="UiComponents.Tabs{TMsg}"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Container<TMsg> Tabs(
         TabLook look = TabLook.Underline,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -41,13 +41,13 @@ public abstract partial class View<TMsg>
             look, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
-    /// <inheritdoc cref="UiComponents.TabPanel{TMsg}(Ui{TMsg}, ElementId?, Role?, string?, string, int, string)"/>
+    /// <inheritdoc cref="UiComponents.TabPanel{TMsg}"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Container<TMsg> TabPanel(
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -62,7 +62,7 @@ public abstract partial class View<TMsg>
         TransitionEdge edge = TransitionEdge.Bottom,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -70,13 +70,13 @@ public abstract partial class View<TMsg>
             edge, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
-    /// <inheritdoc cref="UiComponents.Segmented{TMsg}(Ui{TMsg}, ElementId?, Role?, string?, string, int, string)"/>
+    /// <inheritdoc cref="UiComponents.Segmented{TMsg}"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Container<TMsg> Segmented(
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -91,7 +91,7 @@ public abstract partial class View<TMsg>
     ///     ButtonKind,
     ///     ElementId?,
     ///     Role?,
-    ///     string?,
+    ///     UiLabel{TMsg},
     ///     string,
     ///     int,
     ///     string)"/>
@@ -102,7 +102,7 @@ public abstract partial class View<TMsg>
         ButtonKind kind = ButtonKind.Standard,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -117,7 +117,7 @@ public abstract partial class View<TMsg>
     ///     ButtonKind,
     ///     ElementId?,
     ///     Role?,
-    ///     string?,
+    ///     UiLabel{TMsg},
     ///     string,
     ///     int,
     ///     string)"/>
@@ -128,7 +128,7 @@ public abstract partial class View<TMsg>
         ButtonKind kind = ButtonKind.Standard,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -143,7 +143,7 @@ public abstract partial class View<TMsg>
     ///     ButtonKind,
     ///     ElementId?,
     ///     Role?,
-    ///     string?,
+    ///     UiLabel{TMsg},
     ///     string,
     ///     int,
     ///     string)"/>
@@ -154,7 +154,7 @@ public abstract partial class View<TMsg>
         ButtonKind kind = ButtonKind.Standard,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -170,7 +170,7 @@ public abstract partial class View<TMsg>
     ///     ButtonKind,
     ///     ElementId?,
     ///     Role?,
-    ///     string?,
+    ///     UiLabel{TMsg},
     ///     string,
     ///     int,
     ///     string)"/>
@@ -182,7 +182,7 @@ public abstract partial class View<TMsg>
         ButtonKind kind = ButtonKind.Standard,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -198,7 +198,7 @@ public abstract partial class View<TMsg>
     ///     ButtonKind,
     ///     ElementId?,
     ///     Role?,
-    ///     string?,
+    ///     UiLabel{TMsg},
     ///     string,
     ///     int,
     ///     string)"/>
@@ -210,7 +210,7 @@ public abstract partial class View<TMsg>
         ButtonKind kind = ButtonKind.Standard,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -226,7 +226,7 @@ public abstract partial class View<TMsg>
     ///     ButtonKind,
     ///     ElementId?,
     ///     Role?,
-    ///     string?,
+    ///     UiLabel{TMsg},
     ///     string,
     ///     int,
     ///     string)"/>
@@ -238,7 +238,7 @@ public abstract partial class View<TMsg>
         ButtonKind kind = ButtonKind.Standard,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -253,7 +253,7 @@ public abstract partial class View<TMsg>
     ///     ButtonKind,
     ///     ElementId?,
     ///     Role?,
-    ///     string?,
+    ///     UiLabel{TMsg},
     ///     string,
     ///     int,
     ///     string)"/>
@@ -264,7 +264,7 @@ public abstract partial class View<TMsg>
         ButtonKind kind = ButtonKind.Standard,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -526,7 +526,7 @@ public abstract partial class View<TMsg>
     ///     SwitchStyle?,
     ///     ElementId?,
     ///     Role?,
-    ///     string?,
+    ///     UiLabel{TMsg},
     ///     string,
     ///     int,
     ///     string)"/>
@@ -538,7 +538,7 @@ public abstract partial class View<TMsg>
         SwitchStyle? style = null,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -554,7 +554,7 @@ public abstract partial class View<TMsg>
     ///     SwitchStyle?,
     ///     ElementId?,
     ///     Role?,
-    ///     string?,
+    ///     UiLabel{TMsg},
     ///     string,
     ///     int,
     ///     string)"/>
@@ -566,7 +566,7 @@ public abstract partial class View<TMsg>
         SwitchStyle? style = null,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -582,7 +582,7 @@ public abstract partial class View<TMsg>
     ///     SwitchStyle?,
     ///     ElementId?,
     ///     Role?,
-    ///     string?,
+    ///     UiLabel{TMsg},
     ///     string,
     ///     int,
     ///     string)"/>
@@ -594,7 +594,7 @@ public abstract partial class View<TMsg>
         SwitchStyle? style = null,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -609,7 +609,7 @@ public abstract partial class View<TMsg>
     ///     SwitchStyle?,
     ///     ElementId?,
     ///     Role?,
-    ///     string?,
+    ///     UiLabel{TMsg},
     ///     string,
     ///     int,
     ///     string)"/>
@@ -620,7 +620,7 @@ public abstract partial class View<TMsg>
         SwitchStyle? style = null,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -634,7 +634,7 @@ public abstract partial class View<TMsg>
     ///     string?,
     ///     ElementId?,
     ///     Role?,
-    ///     string?,
+    ///     UiLabel{TMsg},
     ///     string,
     ///     int,
     ///     string)"/>
@@ -644,7 +644,7 @@ public abstract partial class View<TMsg>
         string? placeholder = null,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -660,7 +660,7 @@ public abstract partial class View<TMsg>
     ///     TMsg,
     ///     ElementId?,
     ///     Role?,
-    ///     string?,
+    ///     UiLabel{TMsg},
     ///     string,
     ///     int,
     ///     string)"/>
@@ -672,7 +672,7 @@ public abstract partial class View<TMsg>
         TMsg toggleReveal,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -687,7 +687,7 @@ public abstract partial class View<TMsg>
         string? placeholder = null,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -702,7 +702,7 @@ public abstract partial class View<TMsg>
         TMsg changed,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -717,7 +717,7 @@ public abstract partial class View<TMsg>
         TMsg changed,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -732,7 +732,7 @@ public abstract partial class View<TMsg>
         TMsg changed,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -745,7 +745,7 @@ public abstract partial class View<TMsg>
     ///     float,
     ///     ElementId?,
     ///     Role?,
-    ///     string?,
+    ///     UiLabel{TMsg},
     ///     string,
     ///     int,
     ///     string)"/>
@@ -754,7 +754,7 @@ public abstract partial class View<TMsg>
         float fraction,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -762,12 +762,19 @@ public abstract partial class View<TMsg>
             fraction, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
-    /// <inheritdoc cref="UiComponents.Progress{TMsg}(Ui{TMsg}, ElementId?, Role?, string?, string, int, string)"/>
+    /// <inheritdoc cref="UiComponents.Progress{TMsg}(
+    ///     Ui{TMsg},
+    ///     ElementId?,
+    ///     Role?,
+    ///     UiLabel{TMsg},
+    ///     string,
+    ///     int,
+    ///     string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<TMsg> Progress(
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -785,7 +792,7 @@ public abstract partial class View<TMsg>
         ColorF? to = null,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -793,12 +800,12 @@ public abstract partial class View<TMsg>
             fraction, thickness, from, to, id: id, role: role, label: label, callerFile: callerFile,
             callerLine: callerLine, callerMember: callerMember);
 
-    /// <inheritdoc cref="UiComponents.Spinner{TMsg}(Ui{TMsg}, ElementId?, Role?, string?, string, int, string)"/>
+    /// <inheritdoc cref="UiComponents.Spinner{TMsg}(Ui{TMsg}, ElementId?, Role?, UiLabel{TMsg}, string, int, string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<TMsg> Spinner(
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -806,12 +813,12 @@ public abstract partial class View<TMsg>
             id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
-    /// <inheritdoc cref="UiComponents.Skeleton{TMsg}(Ui{TMsg}, ElementId?, Role?, string?, string, int, string)"/>
+    /// <inheritdoc cref="UiComponents.Skeleton{TMsg}"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<TMsg> Skeleton(
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -825,7 +832,7 @@ public abstract partial class View<TMsg>
     ///     NoticeKind,
     ///     ElementId?,
     ///     Role?,
-    ///     string?,
+    ///     UiLabel{TMsg},
     ///     string,
     ///     int,
     ///     string)"/>
@@ -835,7 +842,7 @@ public abstract partial class View<TMsg>
         NoticeKind kind = NoticeKind.Info,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -849,7 +856,7 @@ public abstract partial class View<TMsg>
     ///     NoticeKind,
     ///     ElementId?,
     ///     Role?,
-    ///     string?,
+    ///     UiLabel{TMsg},
     ///     string,
     ///     int,
     ///     string)"/>
@@ -859,7 +866,7 @@ public abstract partial class View<TMsg>
         NoticeKind kind = NoticeKind.Info,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -873,7 +880,7 @@ public abstract partial class View<TMsg>
     ///     NoticeKind,
     ///     ElementId?,
     ///     Role?,
-    ///     string?,
+    ///     UiLabel{TMsg},
     ///     string,
     ///     int,
     ///     string)"/>
@@ -883,7 +890,7 @@ public abstract partial class View<TMsg>
         NoticeKind kind = NoticeKind.Info,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -899,7 +906,7 @@ public abstract partial class View<TMsg>
     ///     AvatarLook,
     ///     ElementId?,
     ///     Role?,
-    ///     string?,
+    ///     UiLabel{TMsg},
     ///     string,
     ///     int,
     ///     string)"/>
@@ -911,7 +918,7 @@ public abstract partial class View<TMsg>
         AvatarLook look = AvatarLook.Solid,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -927,7 +934,7 @@ public abstract partial class View<TMsg>
     ///     AvatarLook,
     ///     ElementId?,
     ///     Role?,
-    ///     string?,
+    ///     UiLabel{TMsg},
     ///     string,
     ///     int,
     ///     string)"/>
@@ -939,7 +946,7 @@ public abstract partial class View<TMsg>
         AvatarLook look = AvatarLook.Solid,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -955,7 +962,7 @@ public abstract partial class View<TMsg>
     ///     AvatarLook,
     ///     ElementId?,
     ///     Role?,
-    ///     string?,
+    ///     UiLabel{TMsg},
     ///     string,
     ///     int,
     ///     string)"/>
@@ -967,7 +974,7 @@ public abstract partial class View<TMsg>
         AvatarLook look = AvatarLook.Solid,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -981,7 +988,7 @@ public abstract partial class View<TMsg>
     ///     ReadOnlySpan{char},
     ///     ElementId?,
     ///     Role?,
-    ///     string?,
+    ///     UiLabel{TMsg},
     ///     string,
     ///     int,
     ///     string)"/>
@@ -991,7 +998,7 @@ public abstract partial class View<TMsg>
         ReadOnlySpan<char> text,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -1005,7 +1012,7 @@ public abstract partial class View<TMsg>
     ///     ReadOnlySpan{char},
     ///     ElementId?,
     ///     Role?,
-    ///     string?,
+    ///     UiLabel{TMsg},
     ///     string,
     ///     int,
     ///     string)"/>
@@ -1015,7 +1022,7 @@ public abstract partial class View<TMsg>
         [InterpolatedStringHandlerArgument("")] ref UiTextHandler<TMsg> text,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -1029,7 +1036,7 @@ public abstract partial class View<TMsg>
     ///     ReadOnlySpan{char},
     ///     ElementId?,
     ///     Role?,
-    ///     string?,
+    ///     UiLabel{TMsg},
     ///     string,
     ///     int,
     ///     string)"/>
@@ -1039,7 +1046,7 @@ public abstract partial class View<TMsg>
         Phrase text,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -1054,7 +1061,7 @@ public abstract partial class View<TMsg>
     ///     TMsg,
     ///     ElementId?,
     ///     Role?,
-    ///     string?,
+    ///     UiLabel{TMsg},
     ///     string,
     ///     int,
     ///     string)"/>
@@ -1065,7 +1072,7 @@ public abstract partial class View<TMsg>
         TMsg close,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -1080,7 +1087,7 @@ public abstract partial class View<TMsg>
     ///     TMsg,
     ///     ElementId?,
     ///     Role?,
-    ///     string?,
+    ///     UiLabel{TMsg},
     ///     string,
     ///     int,
     ///     string)"/>
@@ -1091,7 +1098,7 @@ public abstract partial class View<TMsg>
         TMsg close,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -1106,7 +1113,7 @@ public abstract partial class View<TMsg>
     ///     TMsg,
     ///     ElementId?,
     ///     Role?,
-    ///     string?,
+    ///     UiLabel{TMsg},
     ///     string,
     ///     int,
     ///     string)"/>
@@ -1117,7 +1124,7 @@ public abstract partial class View<TMsg>
         TMsg close,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -1130,7 +1137,7 @@ public abstract partial class View<TMsg>
     ///     NoticeKind,
     ///     ElementId?,
     ///     Role?,
-    ///     string?,
+    ///     UiLabel{TMsg},
     ///     string,
     ///     int,
     ///     string)"/>
@@ -1139,7 +1146,7 @@ public abstract partial class View<TMsg>
         NoticeKind kind,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -1153,7 +1160,7 @@ public abstract partial class View<TMsg>
     ///     TMsg,
     ///     ElementId?,
     ///     Role?,
-    ///     string?,
+    ///     UiLabel{TMsg},
     ///     string,
     ///     int,
     ///     string)"/>
@@ -1163,7 +1170,7 @@ public abstract partial class View<TMsg>
         TMsg close,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -1180,7 +1187,7 @@ public abstract partial class View<TMsg>
         TMsg? close = null,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -1266,7 +1273,7 @@ public abstract partial class View<TMsg>
     ///     TMsg,
     ///     ElementId?,
     ///     Role?,
-    ///     string?,
+    ///     UiLabel{TMsg},
     ///     string,
     ///     int,
     ///     string)"/>
@@ -1276,7 +1283,7 @@ public abstract partial class View<TMsg>
         TMsg toggle,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -1284,13 +1291,13 @@ public abstract partial class View<TMsg>
             isChecked, toggle, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
-    /// <inheritdoc cref="UiComponents.RadioGroup{TMsg}(Ui{TMsg}, ElementId?, Role?, string?, string, int, string)"/>
+    /// <inheritdoc cref="UiComponents.RadioGroup{TMsg}"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Container<TMsg> RadioGroup(
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -1376,7 +1383,7 @@ public abstract partial class View<TMsg>
     ///     TMsg,
     ///     ElementId?,
     ///     Role?,
-    ///     string?,
+    ///     UiLabel{TMsg},
     ///     string,
     ///     int,
     ///     string)"/>
@@ -1386,7 +1393,7 @@ public abstract partial class View<TMsg>
         TMsg select,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -1401,7 +1408,7 @@ public abstract partial class View<TMsg>
         TMsg changed,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -1417,7 +1424,7 @@ public abstract partial class View<TMsg>
         TMsg changed,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -1435,7 +1442,7 @@ public abstract partial class View<TMsg>
         IReadOnlyList<string>? descriptions = null,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -1454,13 +1461,126 @@ public abstract partial class View<TMsg>
         PaletteWords words = default,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
         => CurrentUi.CommandPalette(
             state, commands, close, placeholder, style, words, id: id, role: role, label: label, callerFile: callerFile,
             callerLine: callerLine, callerMember: callerMember);
+
+    /// <inheritdoc cref="UiComponents.Results{TMsg}"/>
+    [Opens]
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected Container<TMsg> Results(
+        ResultsState state,
+        ElementId? id = null,
+        Role? role = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+        => CurrentUi.Results(
+            state, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
+            callerMember: callerMember);
+
+    /// <inheritdoc cref="UiComponents.ResultList{TMsg}"/>
+    [Opens]
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected Container<TMsg> ResultList(
+        ElementId? id = null,
+        Role? role = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+        => CurrentUi.ResultList(
+            id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
+            callerMember: callerMember);
+
+    /// <inheritdoc cref="UiComponents.Result{TMsg}(
+    ///     Ui{TMsg},
+    ///     ResultsState,
+    ///     ReadOnlySpan{char},
+    ///     TMsg,
+    ///     VectorPath?,
+    ///     ElementId?,
+    ///     Role?,
+    ///     UiLabel{TMsg},
+    ///     string,
+    ///     int,
+    ///     string)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected Element<TMsg> Result(
+        ResultsState state,
+        ReadOnlySpan<char> text,
+        TMsg open,
+        GpuCs.Imaging.VectorPath? icon = null,
+        ElementId? id = null,
+        Role? role = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+        => CurrentUi.Result(
+            state, text, open, icon, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
+            callerMember: callerMember);
+
+    /// <inheritdoc cref="UiComponents.Result{TMsg}(
+    ///     Ui{TMsg},
+    ///     ResultsState,
+    ///     ReadOnlySpan{char},
+    ///     TMsg,
+    ///     VectorPath?,
+    ///     ElementId?,
+    ///     Role?,
+    ///     UiLabel{TMsg},
+    ///     string,
+    ///     int,
+    ///     string)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected Element<TMsg> Result(
+        ResultsState state,
+        [InterpolatedStringHandlerArgument("")] ref UiTextHandler<TMsg> text,
+        TMsg open,
+        GpuCs.Imaging.VectorPath? icon = null,
+        ElementId? id = null,
+        Role? role = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+        => CurrentUi.Result(
+            state, ref text, open, icon, id: id, role: role, label: label, callerFile: callerFile,
+            callerLine: callerLine, callerMember: callerMember);
+
+    /// <inheritdoc cref="UiComponents.Result{TMsg}(
+    ///     Ui{TMsg},
+    ///     ResultsState,
+    ///     ReadOnlySpan{char},
+    ///     TMsg,
+    ///     VectorPath?,
+    ///     ElementId?,
+    ///     Role?,
+    ///     UiLabel{TMsg},
+    ///     string,
+    ///     int,
+    ///     string)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected Element<TMsg> Result(
+        ResultsState state,
+        Phrase text,
+        TMsg open,
+        GpuCs.Imaging.VectorPath? icon = null,
+        ElementId? id = null,
+        Role? role = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+        => CurrentUi.Result(
+            state, text, open, icon, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
+            callerMember: callerMember);
 
     /// <inheritdoc cref="UiComponents.Chip{TMsg}(Ui{TMsg}, string, ElementId?, Role?, string, int, string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -1497,7 +1617,7 @@ public abstract partial class View<TMsg>
         string? placeholder = null,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -1513,7 +1633,7 @@ public abstract partial class View<TMsg>
     ///     string?,
     ///     ElementId?,
     ///     Role?,
-    ///     string?,
+    ///     UiLabel{TMsg},
     ///     string,
     ///     int,
     ///     string)"/>
@@ -1525,7 +1645,7 @@ public abstract partial class View<TMsg>
         string? placeholder = null,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -1542,7 +1662,7 @@ public abstract partial class View<TMsg>
     ///     string?,
     ///     ElementId?,
     ///     Role?,
-    ///     string?,
+    ///     UiLabel{TMsg},
     ///     string,
     ///     int,
     ///     string)"/>
@@ -1555,7 +1675,7 @@ public abstract partial class View<TMsg>
         string? placeholder = null,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -1569,7 +1689,7 @@ public abstract partial class View<TMsg>
     ///     RichTextStyle,
     ///     ElementId?,
     ///     Role?,
-    ///     string?,
+    ///     UiLabel{TMsg},
     ///     string,
     ///     int,
     ///     string)"/>
@@ -1579,7 +1699,7 @@ public abstract partial class View<TMsg>
         RichTextStyle style = default,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -1594,7 +1714,7 @@ public abstract partial class View<TMsg>
     ///     RichTextStyle,
     ///     ElementId?,
     ///     Role?,
-    ///     string?,
+    ///     UiLabel{TMsg},
     ///     string,
     ///     int,
     ///     string)"/>
@@ -1605,7 +1725,7 @@ public abstract partial class View<TMsg>
         RichTextStyle style = default,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -1621,7 +1741,7 @@ public abstract partial class View<TMsg>
     ///     bool}?,
     ///     ElementId?,
     ///     Role?,
-    ///     string?,
+    ///     UiLabel{TMsg},
     ///     string,
     ///     int,
     ///     string)"/>
@@ -1632,7 +1752,7 @@ public abstract partial class View<TMsg>
         Func<MarkdownPart, bool>? codeBlocks = null,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -1649,7 +1769,7 @@ public abstract partial class View<TMsg>
     ///     bool}?,
     ///     ElementId?,
     ///     Role?,
-    ///     string?,
+    ///     UiLabel{TMsg},
     ///     string,
     ///     int,
     ///     string)"/>
@@ -1661,7 +1781,7 @@ public abstract partial class View<TMsg>
         Func<MarkdownPart, bool>? codeBlocks = null,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -1677,7 +1797,7 @@ public abstract partial class View<TMsg>
         RichTextStyle style = default,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -1691,7 +1811,7 @@ public abstract partial class View<TMsg>
     ///     RichTextStyle,
     ///     ElementId?,
     ///     Role?,
-    ///     string?,
+    ///     UiLabel{TMsg},
     ///     string,
     ///     int,
     ///     string)"/>
@@ -1701,7 +1821,7 @@ public abstract partial class View<TMsg>
         RichTextStyle style = default,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -1716,7 +1836,7 @@ public abstract partial class View<TMsg>
     ///     RichTextStyle,
     ///     ElementId?,
     ///     Role?,
-    ///     string?,
+    ///     UiLabel{TMsg},
     ///     string,
     ///     int,
     ///     string)"/>
@@ -1727,7 +1847,7 @@ public abstract partial class View<TMsg>
         RichTextStyle style = default,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -1746,7 +1866,7 @@ public abstract partial class View<TMsg>
         bool cursor = true,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -1761,7 +1881,7 @@ public abstract partial class View<TMsg>
         TMsg changed,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -1778,7 +1898,7 @@ public abstract partial class View<TMsg>
         TMsg changed,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -1795,7 +1915,7 @@ public abstract partial class View<TMsg>
         TMsg changed,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -1812,7 +1932,7 @@ public abstract partial class View<TMsg>
         int row,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -1828,7 +1948,7 @@ public abstract partial class View<TMsg>
         TMsg changed,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -1844,7 +1964,7 @@ public abstract partial class View<TMsg>
         TMsg toggle,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -1859,7 +1979,7 @@ public abstract partial class View<TMsg>
         TMsg toggle,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -1874,7 +1994,7 @@ public abstract partial class View<TMsg>
     ///     TMsg,
     ///     ElementId?,
     ///     Role?,
-    ///     string?,
+    ///     UiLabel{TMsg},
     ///     string,
     ///     int,
     ///     string)"/>
@@ -1886,7 +2006,7 @@ public abstract partial class View<TMsg>
         TMsg toggle,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -1901,7 +2021,7 @@ public abstract partial class View<TMsg>
     ///     TMsg,
     ///     ElementId?,
     ///     Role?,
-    ///     string?,
+    ///     UiLabel{TMsg},
     ///     string,
     ///     int,
     ///     string)"/>
@@ -1913,7 +2033,7 @@ public abstract partial class View<TMsg>
         TMsg toggle,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -1928,7 +2048,7 @@ public abstract partial class View<TMsg>
     ///     TMsg,
     ///     ElementId?,
     ///     Role?,
-    ///     string?,
+    ///     UiLabel{TMsg},
     ///     string,
     ///     int,
     ///     string)"/>
@@ -1940,7 +2060,7 @@ public abstract partial class View<TMsg>
         TMsg toggle,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -1948,13 +2068,13 @@ public abstract partial class View<TMsg>
             title, open, toggle, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
-    /// <inheritdoc cref="UiComponents.Accordion{TMsg}(Ui{TMsg}, ElementId?, Role?, string?, string, int, string)"/>
+    /// <inheritdoc cref="UiComponents.Accordion{TMsg}"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Container<TMsg> Accordion(
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -1969,7 +2089,7 @@ public abstract partial class View<TMsg>
         TMsg changed,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -1977,13 +2097,13 @@ public abstract partial class View<TMsg>
             state, changed, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
-    /// <inheritdoc cref="UiComponents.ContextMenu{TMsg}(Ui{TMsg}, ElementId?, Role?, string?, string, int, string)"/>
+    /// <inheritdoc cref="UiComponents.ContextMenu{TMsg}"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Container<TMsg> ContextMenu(
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -1996,7 +2116,7 @@ public abstract partial class View<TMsg>
     ///     ReadOnlySpan{char},
     ///     ElementId?,
     ///     Role?,
-    ///     string?,
+    ///     UiLabel{TMsg},
     ///     string,
     ///     int,
     ///     string)"/>
@@ -2005,7 +2125,7 @@ public abstract partial class View<TMsg>
         ReadOnlySpan<char> title,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -2018,7 +2138,7 @@ public abstract partial class View<TMsg>
     ///     ReadOnlySpan{char},
     ///     ElementId?,
     ///     Role?,
-    ///     string?,
+    ///     UiLabel{TMsg},
     ///     string,
     ///     int,
     ///     string)"/>
@@ -2027,7 +2147,7 @@ public abstract partial class View<TMsg>
         [InterpolatedStringHandlerArgument("")] ref UiTextHandler<TMsg> title,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -2040,7 +2160,7 @@ public abstract partial class View<TMsg>
     ///     ReadOnlySpan{char},
     ///     ElementId?,
     ///     Role?,
-    ///     string?,
+    ///     UiLabel{TMsg},
     ///     string,
     ///     int,
     ///     string)"/>
@@ -2049,7 +2169,7 @@ public abstract partial class View<TMsg>
         Phrase title,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -2057,13 +2177,13 @@ public abstract partial class View<TMsg>
             title, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
-    /// <inheritdoc cref="UiComponents.MenuBar{TMsg}(Ui{TMsg}, ElementId?, Role?, string?, string, int, string)"/>
+    /// <inheritdoc cref="UiComponents.MenuBar{TMsg}(Ui{TMsg}, ElementId?, Role?, UiLabel{TMsg}, string, int, string)"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Container<TMsg> MenuBar(
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -2240,7 +2360,7 @@ public abstract partial class View<TMsg>
         PopupPlacement placement = PopupPlacement.Below,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -2415,7 +2535,7 @@ public abstract partial class View<TMsg>
     ///     ReadOnlySpan{char},
     ///     ElementId?,
     ///     Role?,
-    ///     string?,
+    ///     UiLabel{TMsg},
     ///     string,
     ///     int,
     ///     string)"/>
@@ -2424,7 +2544,7 @@ public abstract partial class View<TMsg>
         ReadOnlySpan<char> heading,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -2437,7 +2557,7 @@ public abstract partial class View<TMsg>
     ///     ReadOnlySpan{char},
     ///     ElementId?,
     ///     Role?,
-    ///     string?,
+    ///     UiLabel{TMsg},
     ///     string,
     ///     int,
     ///     string)"/>
@@ -2446,7 +2566,7 @@ public abstract partial class View<TMsg>
         [InterpolatedStringHandlerArgument("")] ref UiTextHandler<TMsg> heading,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -2459,7 +2579,7 @@ public abstract partial class View<TMsg>
     ///     ReadOnlySpan{char},
     ///     ElementId?,
     ///     Role?,
-    ///     string?,
+    ///     UiLabel{TMsg},
     ///     string,
     ///     int,
     ///     string)"/>
@@ -2468,7 +2588,7 @@ public abstract partial class View<TMsg>
         Phrase heading,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -2476,12 +2596,12 @@ public abstract partial class View<TMsg>
             heading, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
-    /// <inheritdoc cref="UiComponents.MenuSeparator{TMsg}(Ui{TMsg}, ElementId?, Role?, string?, string, int, string)"/>
+    /// <inheritdoc cref="UiComponents.MenuSeparator{TMsg}"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<TMsg> MenuSeparator(
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -2570,13 +2690,13 @@ public abstract partial class View<TMsg>
             label, open, toggle, icon, id: id, role: role, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
-    /// <inheritdoc cref="UiComponents.TitleBar{TMsg}(Ui{TMsg}, ElementId?, Role?, string?, string, int, string)"/>
+    /// <inheritdoc cref="UiComponents.TitleBar{TMsg}"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Container<TMsg> TitleBar(
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -2584,13 +2704,13 @@ public abstract partial class View<TMsg>
             id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
-    /// <inheritdoc cref="UiComponents.ListBox{TMsg}(Ui{TMsg}, ElementId?, Role?, string?, string, int, string)"/>
+    /// <inheritdoc cref="UiComponents.ListBox{TMsg}(Ui{TMsg}, ElementId?, Role?, UiLabel{TMsg}, string, int, string)"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Container<TMsg> ListBox(
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -2606,7 +2726,7 @@ public abstract partial class View<TMsg>
         TMsg select,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -2638,7 +2758,7 @@ public abstract partial class View<TMsg>
         TMsg ok,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -2657,7 +2777,7 @@ public abstract partial class View<TMsg>
         ButtonKind kind = ButtonKind.Primary,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")

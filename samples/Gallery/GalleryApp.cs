@@ -70,6 +70,7 @@ public sealed partial class GalleryApp : App
     private int _accent;
     private int _motion = 1;
     private readonly TextEditor _search = new();
+    private readonly ResultsState _results = new();
     private bool _lookOpen;
 
     // The sidebar: beside the page, closed and opened by its button in the title bar or Ctrl B, which the session
@@ -343,8 +344,13 @@ public sealed partial class GalleryApp : App
         using (Column(role: Role.Navigation, label: "Gallery").Pad(10).PadTop(2))
         using (Column().Grow().Pad(10).Gap(10).Radius(Look.PanelRadius).Glass())
         {
-            SearchBox();
-            PageList();
+            // The keys stay in the search: Down and Up light what it found, Enter opens it.
+            using (Results(_results).Grow().Gap(10))
+            {
+                SearchBox();
+                PageList();
+            }
+
             using (Column().PadTop(8).BorderTop(1, Colors.Border))
             {
                 LookButton();
