@@ -231,7 +231,7 @@ jobs:
           curl -s -o /dev/null -w "server: %{http_code}\n" http://127.0.0.1:8765/
           # The app's script types and clicks its own controls; each bare `window` it prints is a mark the steps
           # here wait for, to take the screen or move the system's own mouse over the page.
-          dotnet run --project samples/Gallery -c Release --no-build -- --live 'wait 1; window bounds 12 40 1000 640;
+          dotnet run --project samples/Gallery -c Release --no-build -- --live 'wait 1; window bounds 12 40 1000 700;
             wait 1; click "Web view" tab; wait 6; window; wait 1;
             click "Address" textfield; key end;
             type "\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\bhttp://127.0.0.1:8765/?download" cps=100; key enter; wait 2; window;
@@ -242,8 +242,8 @@ jobs:
             type "\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\b\bhttp://127.0.0.1:8765/" cps=100; key enter; wait 3;
             click "Find in the page" textfield; type "needle"; wait 2; window; wait 1;
             click "Zoom in" button; wait 0.5; click "Zoom in" button; wait 2; window; wait 4; key escape; wait 1;
-            window; wait 0.5; click "About the page" button; wait 2; window; wait 4;
-            click "Print" button; wait 4; window; wait 2; quit' \
+            window; wait 0.5; click "About the page" button; wait 2; window; wait 7;
+            click "Print" button; wait 4; window; wait 2; click "A second page" button; wait 4; window; wait 1; quit' \
             > "$OUT/web.txt" 2>&1 &
           app=$!
           mark() {
@@ -262,8 +262,12 @@ jobs:
           mark 6; shot 6-find
           mark 7; shot 7-zoom; input click Gallery 450 400 right; sleep 1.5; shot 8-menu
           mark 8; burst 9-dialog-opening
-          mark 9; shot 9-dialog; { sleep 0.3; input key escape; } & burst 9-dialog-closing
+          # Under the dialog the page takes no click or wheel: a double click on its last line selects nothing, and
+          # the wheel scrolls nothing.
+          mark 9; shot 9-dialog; input double Gallery 360 452; input wheel Gallery 480 452 -5; sleep 1
+          shot 9-dialog-input; { sleep 0.3; input key escape; } & burst 9-dialog-closing
           mark 10; shot 10-print; input key escape
+          mark 11; shot 11-two-pages
           wait $app
           status=$?
           kill $server 2>/dev/null || true

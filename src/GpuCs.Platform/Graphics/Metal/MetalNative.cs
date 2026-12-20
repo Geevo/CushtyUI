@@ -314,6 +314,7 @@ internal static class Mtl
     public const nint Triangles = 3;
     public const nint TriangleStrip = 4;
 
+    public const nint BlendZero = 0;
     public const nint BlendOne = 1;
     public const nint BlendOneMinusSourceAlpha = 5;
 

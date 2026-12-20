@@ -16,7 +16,7 @@ namespace GpuCs.Tests;
 /// </summary>
 public class WebViewTests
 {
-    private enum Act { Show, Toggle, Changed, Pick }
+    private enum Act { Show, Toggle, Changed, Pick, Ask }
 
     private sealed class BrowserApp : App<Act>
     {
@@ -25,6 +25,7 @@ public class WebViewTests
         public bool MenuOpen;
         public bool Badges;
         public bool Scrolled; // all of it in a scroller, a screen down
+        public bool Asking; // a dialog open over the page
         public int Changes;
 
         protected override void Render()
@@ -64,6 +65,7 @@ public class WebViewTests
             }
 
             Button("After", Act.Pick, id: 3);
+            Button("Ask", Act.Ask, id: 4);
             if (Scrolled)
             {
                 Box(role: Role.Decoration).Height(500);
@@ -72,6 +74,14 @@ public class WebViewTests
             if (Badges)
             {
                 Box(role: Role.Image, label: "Badge over").Absolute(100, 80).Size(30, 30); // drawn after: over it
+            }
+
+            if (Asking)
+            {
+                using (Dialog().OnDismiss(Act.Ask).Label("Asked"))
+                {
+                    Button("Close", Act.Ask);
+                }
             }
         }
 
@@ -88,6 +98,9 @@ public class WebViewTests
                 case Act.Changed:
                     Changes++;
                     break;
+                case Act.Ask:
+                    Asking = !Asking;
+                    break;
             }
         }
     }
@@ -98,6 +111,7 @@ public class WebViewTests
         public RectF[] Covers = [];
         public bool Visible;
         public int Places, Visual;
+        public bool UnderModal;
         public readonly List<string> Calls = [];
         public NativeViewNews News;
         public INativeViewSite? Site;
@@ -113,6 +127,8 @@ public class WebViewTests
             Visible = visible;
             Places++;
         }
+
+        void INativeView.UnderModal(bool under) => UnderModal = under;
 
         public void TakeFocus(bool forward) => Calls.Add(forward ? "focus forward" : "focus backward");
 
@@ -516,6 +532,22 @@ public class WebViewTests
         bool coversItem = cover.X <= item.X && cover.Right >= item.Right && cover.Bottom >= item.Bottom
             && cover.Y <= item.Bottom;
         await Assert.That(coversItem).IsTrue().Because($"{cover} round {item}");
+    }
+
+    [Test]
+    public async Task ADialogOverThePageTakesItsInputTillItCloses()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new BrowserApp();
+        var engine = new FakeHost();
+        using HeadlessHost host = WithEngine(app, engine, fonts);
+        await Assert.That(engine.View.UnderModal).IsFalse();
+        host.Click("Ask", Role.Button);
+        host.Settle();
+        await Assert.That(engine.View.UnderModal).IsTrue();
+        host.Click("Close", Role.Button);
+        host.Settle();
+        await Assert.That(engine.View.UnderModal).IsFalse();
     }
 
     [Test]

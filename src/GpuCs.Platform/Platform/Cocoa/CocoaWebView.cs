@@ -22,7 +22,7 @@ internal sealed unsafe partial class CocoaWebView : IWebView
     private nint _webView, _clip, _delegate, _before, _after;
     private INativeViewSite? _site;
     private NativeViewNews _news;
-    private bool _visible, _closed;
+    private bool _visible, _closed, _underModal;
     private NSRect _shownFrame, _pageFrame;
     private int _coversHash;
     private RectF[] _covers = [];
@@ -216,6 +216,22 @@ internal sealed unsafe partial class CocoaWebView : IWebView
         Show(true);
     }
 
+    // A dialog over the page holds the input: AppKit's clicks and wheel go to the window's view (the hit test), and
+    // the keyboard leaves the page.
+    public void UnderModal(bool under)
+    {
+        if (under == _underModal)
+        {
+            return;
+        }
+
+        _underModal = under;
+        if (under)
+        {
+            GiveUpFocus();
+        }
+    }
+
     private void Show(bool visible)
     {
         if (visible == _visible || _clip == 0)
@@ -247,9 +263,15 @@ internal sealed unsafe partial class CocoaWebView : IWebView
     private static bool Same(NSRect a, NSRect b) =>
         a.X == b.X && a.Y == b.Y && a.Width == b.Width && a.Height == b.Height;
 
-    // Whether a point in the window's view is under one of the app's popups, where the page takes no click.
+    // Whether a point in the window's view is under one of the app's popups, or anywhere while a dialog is open over
+    // the page: the page takes no click or wheel there.
     private bool Covered(NSPoint point)
     {
+        if (_underModal)
+        {
+            return true;
+        }
+
         foreach (RectF cover in _covers)
         {
             if (point.X >= cover.X && point.X < cover.X + cover.Width && point.Y >= cover.Y
@@ -267,7 +289,7 @@ internal sealed unsafe partial class CocoaWebView : IWebView
     // Into the page as Tab or Shift+Tab goes: AppKit tells WebKit which way, and it focuses the first or last field.
     public void TakeFocus(bool forward)
     {
-        if (_webView == 0 || !_visible)
+        if (_webView == 0 || !_visible || _underModal)
         {
             return;
         }

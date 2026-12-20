@@ -300,7 +300,7 @@ public sealed unsafe partial class MetalRenderer : IRenderer
         nint mainTarget = useSceneTarget ? _sceneTexture : IsOffscreen ? _targetTexture : _drawableTexture;
         LastLayers = scene.Layers.Length;
         LayerDrawing? layered = LayerHook.Drawing;
-        DrawPasses(quads, mainTarget, layered?.Split(this, scene) ?? int.MaxValue, clear, scale);
+        DrawPasses(scene, quads, mainTarget, layered?.Split(this, scene) ?? int.MaxValue, clear, scale);
         if (!IsOffscreen)
         {
             if (useSceneTarget)
@@ -372,7 +372,8 @@ public sealed unsafe partial class MetalRenderer : IRenderer
         return width > 0 && height > 0;
     }
 
-    private void DrawQuads(nint encoder, in FramePlan.Pass pass, float scale)
+    // The pass's quads, or with an erase shape, that one shape cleared out of the target.
+    private void DrawQuads(nint encoder, in FramePlan.Pass pass, float scale, QuadPrimitive* erase = null)
     {
         var globals = new Globals
         {
@@ -383,12 +384,21 @@ public sealed unsafe partial class MetalRenderer : IRenderer
             OriginX = Origin,
             OriginY = Origin,
         };
-        ObjC.Call(encoder, Sel.SetPipeline, _gpu!.Pipeline(Shader.Quad, _format));
+        ObjC.Call(encoder, Sel.SetPipeline, _gpu!.Pipeline(erase != null ? Shader.Erase : Shader.Quad, _format));
         ObjC.Call(encoder, Sel.SetVertexBytes, (nint)(&globals), sizeof(Globals), 0);
-        ObjC.Call(encoder, Sel.SetVertexBuffer, _quadBuffers[_slot], 0, 1);
-        ObjC.Call(encoder, Sel.SetVertexBuffer, _transformBuffers[_slot], 0, 2);
         ObjC.Call(encoder, Sel.SetFragmentBytes, (nint)(&globals), sizeof(Globals), 0);
-        ObjC.Call(encoder, Sel.SetFragmentBuffer, _quadBuffers[_slot], 0, 1);
+        if (erase != null)
+        {
+            ObjC.Call(encoder, Sel.SetVertexBytes, (nint)erase, sizeof(QuadPrimitive), 1);
+            ObjC.Call(encoder, Sel.SetFragmentBytes, (nint)erase, sizeof(QuadPrimitive), 1);
+        }
+        else
+        {
+            ObjC.Call(encoder, Sel.SetVertexBuffer, _quadBuffers[_slot], 0, 1);
+            ObjC.Call(encoder, Sel.SetFragmentBuffer, _quadBuffers[_slot], 0, 1);
+        }
+
+        ObjC.Call(encoder, Sel.SetVertexBuffer, _transformBuffers[_slot], 0, 2);
         ObjC.Call(encoder, Sel.SetFragmentBuffer, _transformBuffers[_slot], 0, 2);
         ObjC.Call(encoder, Sel.SetFragmentBuffer, _glassBuffers[_slot], 0, 3);
         ObjC.Call(encoder, Sel.SetFragmentBuffer, _liquidBuffers[_slot], 0, 4);

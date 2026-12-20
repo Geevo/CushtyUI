@@ -2,8 +2,11 @@ using System.Diagnostics;
 
 namespace GpuCs.Graphics.Metal;
 
-/// <summary>What a program draws: the quads, the glass's blur, or a layer's area cleared.</summary>
-internal enum Shader : byte { Quad, Blur, Clear }
+/// <summary>
+/// What a program draws: the quads, the glass's blur, a layer's area cleared, or a quad's shape cleared out of what's
+/// drawn (the quads' shaders, blended to clear: a web page after the first, out of the layer over the pages).
+/// </summary>
+internal enum Shader : byte { Quad, Blur, Clear, Erase }
 
 /// <summary>
 /// A Metal device and what every renderer on it shares: the shaders, compiled from their MSL as the device is made
@@ -20,7 +23,7 @@ internal sealed unsafe class Gpu
     private readonly Lock _lock = new();
     private readonly nint[] _vertex = new nint[3];
     private readonly nint[] _fragment = new nint[3];
-    private readonly nint[] _pipelines = new nint[3 * Formats];
+    private readonly nint[] _pipelines = new nint[4 * Formats];
     private readonly Stack<nint> _freeQueues = new();
 
     public nint Device;
@@ -194,8 +197,9 @@ internal sealed unsafe class Gpu
         try
         {
             nint descriptor = ObjC.Send(ObjC.Send(ObjC.PipelineDescriptorClass, Sel.Alloc), Sel.Init);
-            ObjC.Call(descriptor, Sel.SetVertexFunction, _vertex[(int)program]);
-            ObjC.Call(descriptor, Sel.SetFragmentFunction, _fragment[(int)program]);
+            int functions = program == Shader.Erase ? (int)Shader.Quad : (int)program;
+            ObjC.Call(descriptor, Sel.SetVertexFunction, _vertex[functions]);
+            ObjC.Call(descriptor, Sel.SetFragmentFunction, _fragment[functions]);
             nint colour = ObjC.Send(ObjC.Send(descriptor, Sel.ColorAttachments), Sel.ObjectAtIndex, 0);
             ObjC.Call(colour, Sel.SetPixelFormat, format);
             if (program == Shader.Quad)
@@ -205,6 +209,15 @@ internal sealed unsafe class Gpu
                 ObjC.Call(colour, Sel.SetSourceRgb, Mtl.BlendOne);
                 ObjC.Call(colour, Sel.SetDestinationRgb, Mtl.BlendOneMinusSourceAlpha);
                 ObjC.Call(colour, Sel.SetSourceAlpha, Mtl.BlendOne);
+                ObjC.Call(colour, Sel.SetDestinationAlpha, Mtl.BlendOneMinusSourceAlpha);
+            }
+            else if (program == Shader.Erase)
+            {
+                // What's there times one less the shape's coverage.
+                ObjC.Call(colour, Sel.SetBlending, 1);
+                ObjC.Call(colour, Sel.SetSourceRgb, Mtl.BlendZero);
+                ObjC.Call(colour, Sel.SetDestinationRgb, Mtl.BlendOneMinusSourceAlpha);
+                ObjC.Call(colour, Sel.SetSourceAlpha, Mtl.BlendZero);
                 ObjC.Call(colour, Sel.SetDestinationAlpha, Mtl.BlendOneMinusSourceAlpha);
             }
 

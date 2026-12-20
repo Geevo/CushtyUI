@@ -22,6 +22,7 @@ public sealed partial class ElementTree<TMsg>
     {
         private readonly List<NativeViewControl> _shown = []; // each view an element shows, or showed till now
         private readonly List<RectF> _covers = [];
+        private bool _underModal; // a dialog is open over the view the covers are of
         private ElementTree<TMsg>? _tree;
 
         public override bool HasViews => _shown.Count > 0;
@@ -102,6 +103,7 @@ public sealed partial class ElementTree<TMsg>
 
                 ReadOnlySpan<RectF> covers = System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_covers);
                 control.View.Place(node + 1, bounds, visible, covers, showing);
+                control.View.UnderModal(_underModal);
             }
 
             SyncFocus();
@@ -141,6 +143,7 @@ public sealed partial class ElementTree<TMsg>
         {
             ElementTree<TMsg> tree = _tree!;
             _covers.Clear();
+            _underModal = false;
             int own = -1; // the popup the element is in: those after it are over it
             for (int i = 0; i < tree._popups.Open.Count; i++)
             {
@@ -159,6 +162,7 @@ public sealed partial class ElementTree<TMsg>
                     continue;
                 }
 
+                _underModal |= over.Modal;
                 if (over.Scrim)
                 {
                     for (int child = over.FirstChild; child >= 0; child = tree._nodes[child].NextSibling)

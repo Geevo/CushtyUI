@@ -23,6 +23,7 @@ public sealed partial class WebPage : GalleryView
         AppPages = OwnPages.Serve,
     });
 
+    private readonly WebViewState _second = new();
     private readonly TextEditor _address = new(2048);
     private readonly TextEditor _find = new(200);
     private string? _heard; // what the page said last, the engine's own string
@@ -31,8 +32,13 @@ public sealed partial class WebPage : GalleryView
     private bool _addressShown;
     private bool _aboutOpen;
     private bool _nudged;
+    private bool _secondShown;
 
-    public WebPage() => _web.ShowHtml(OwnPages.Talk);
+    public WebPage()
+    {
+        _web.ShowHtml(OwnPages.Talk);
+        _second.ShowHtml(OwnPages.Form);
+    }
 
     protected override void Render()
     {
@@ -77,6 +83,13 @@ public sealed partial class WebPage : GalleryView
                 Text(heard).Small().Muted();
                 Button("Move it on a spring", NudgeCommand);
                 Button("About the page", OpenAboutCommand);
+            }
+
+            // A second page: what's drawn between the two is taken out of the layer over them where the second lies.
+            Button(_secondShown ? "Hide the second page" : "A second page", ToggleSecondCommand).SelfStart();
+            if (_secondShown)
+            {
+                WebView(_second, ChangedCommand, id: "second").FillWidth().Height(160).Radius(12);
             }
 
             FindAndZoom();
@@ -334,6 +347,9 @@ public sealed partial class WebPage : GalleryView
 
     [Command]
     private void OpenAbout() => _aboutOpen = true;
+
+    [Command]
+    private void ToggleSecond() => _secondShown = !_secondShown;
 
     [Command]
     private void CloseAbout() => _aboutOpen = false;

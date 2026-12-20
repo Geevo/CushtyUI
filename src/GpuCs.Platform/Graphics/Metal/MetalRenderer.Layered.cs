@@ -6,7 +6,7 @@ namespace GpuCs.Graphics.Metal;
 // A window with the system's own views between its layers (a web page): what the frame draws after the first view
 // goes into a second CAMetalLayer over the views, so a dialog's scrim, a popup's shadow or glass show over the page as
 // over anything else. Set up by the first such view, so an app that never shows one keeps one layer and none of this.
-public sealed partial class MetalRenderer
+public sealed unsafe partial class MetalRenderer
 {
     // Its own class, with no static constructor to run first, so the frame asks for it at the cost of a load.
     private static class LayerHook
@@ -140,7 +140,7 @@ public sealed partial class MetalRenderer
 
     // The passes of a frame split at the first view: what comes after it drawn into the layer over the views.
     private void DrawPasses(
-        ReadOnlySpan<QuadPrimitive> quads, nint mainTarget, int split, ColorF clear, float scale)
+        Scene.Scene scene, ReadOnlySpan<QuadPrimitive> quads, nint mainTarget, int split, ColorF clear, float scale)
     {
         for (int index = 0; index < _plan.PassCount; index++)
         {
@@ -160,7 +160,7 @@ public sealed partial class MetalRenderer
                 above.Clear = false;
                 if (over != 0)
                 {
-                    DrawPass(above, quads, over, clear, scale);
+                    DrawOver(above, quads, scene.Holes!.Of(scene), split, over, clear, scale);
                 }
             }
 
@@ -169,6 +169,52 @@ public sealed partial class MetalRenderer
                 EncodeBackdrop(mainTarget, pass.Backdrop); // glass over the page blurs what's under the page
             }
         }
+    }
+
+    // What's over the views: one layer is over all of them, so a view after the first is drawn under it, and what the
+    // layer has from before that view is cleared out of it where the view is (the page covers that) before what comes
+    // after is drawn over it.
+    private void DrawOver(
+        FramePlan.Pass above, ReadOnlySpan<QuadPrimitive> quads, ReadOnlySpan<HolePrimitive> holes, int split,
+        nint over, ColorF clear, float scale)
+    {
+        foreach (HolePrimitive hole in holes)
+        {
+            if (hole.Quad <= split || hole.Quad <= above.Start || hole.Quad > above.End)
+            {
+                continue;
+            }
+
+            FramePlan.Pass before = above;
+            before.End = hole.Quad;
+            DrawPass(before, quads, over, clear, scale);
+            Erase(hole, over, scale);
+            above.Start = hole.Quad;
+        }
+
+        DrawPass(above, quads, over, clear, scale);
+    }
+
+    // A view's shape cleared out of the layer over the views.
+    private void Erase(in HolePrimitive hole, nint over, float scale)
+    {
+        var shape = new QuadPrimitive
+        {
+            Bounds = hole.Bounds,
+            CornerRadii = hole.CornerRadii,
+            Clip = hole.Clip,
+            ClipRadii = hole.ClipRadii,
+            Transform = hole.Transform,
+            Background = new System.Numerics.Vector4(0, 0, 0, 1),
+            Opacity = 1,
+            Kind = QuadPrimitive.KindRect,
+        };
+        nint encoder = BeginPass(over, 0, clear: false, default);
+        SetViewport(encoder, _width, _height);
+        SetScissor(encoder, 0, 0, (int)_width, (int)_height);
+        var one = new FramePlan.Pass { Start = 0, End = 1, Area = -1, Backdrop = -1 };
+        DrawQuads(encoder, one, scale, &shape);
+        ObjC.Call(encoder, Sel.EndEncoding);
     }
 
     // The first quad drawn over the first view: after the whole of a group it's in, which is drawn as one.

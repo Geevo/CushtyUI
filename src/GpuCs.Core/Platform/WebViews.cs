@@ -49,6 +49,15 @@ public interface INativeView
     void Place(int visual, RectF bounds, RectF shown, ReadOnlySpan<RectF> covers, bool visible);
 
     /// <summary>
+    /// Whether a modal dialog is open over the view, after each <see cref="Place"/>: the view takes no clicks, wheel or
+    /// keys till it closes. Only a view the system gives input to itself (macOS) needs it; where the window carries
+    /// the input to the view, the dialog already holds it.
+    /// </summary>
+    void UnderModal(bool under)
+    {
+    }
+
+    /// <summary>
     /// The focus came to the element: the view takes the keyboard, at its first part for <paramref name="forward"/>
     /// (Tab), its last for Shift+Tab.
     /// </summary>
