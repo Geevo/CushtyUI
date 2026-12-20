@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using GpuCs.Platform.Linux;
 
 namespace GpuCs.Platform.Wayland;
@@ -31,6 +30,10 @@ public sealed unsafe class WaylandWindow : IPlatformWindow
     private float _margin; // the shadow's margin round it, logical px; 0 while maximized, tiled or full screen
     private float _scale = 1;
     private bool _maximized, _fullscreen, _resizing, _maximizeAfterFirstFrame, _closed;
+
+    // Hidden: suspended by the compositor, or minimised by the app and not yet made active again. xdg-shell says
+    // nothing of minimising, and KWin suspends a window only once its animation of it has ended, a quarter second on.
+    private bool _hidden, _minimised;
     private int _maxWidth, _maxHeight; // logical px, 0 for none
     private nint _output;
     private int _wakes; // WakePresentation | WakePlain, set from any thread
@@ -192,7 +195,8 @@ public sealed unsafe class WaylandWindow : IPlatformWindow
                 (_configureWidth, _configureHeight) = (args[0].Int, args[1].Int);
                 var states = (WlArray*)args[2].Pointer;
                 var values = new ReadOnlySpan<uint>(states->Data, (int)(states->Size / sizeof(uint)));
-                const uint Maximized = 1, Fullscreen = 2, Resizing = 3, TiledLeft = 5, TiledBottom = 8;
+                const uint Maximized = 1, Fullscreen = 2, Resizing = 3, Activated = 4, TiledLeft = 5, TiledBottom = 8;
+                const uint Suspended = 9;
                 bool maximized = values.Contains(Maximized), fullscreen = values.Contains(Fullscreen), tiled = false;
                 bool resizing = values.Contains(Resizing);
                 foreach (uint state in values)
@@ -211,6 +215,13 @@ public sealed unsafe class WaylandWindow : IPlatformWindow
                         WindowId = Id,
                     });
                 }
+
+                if (values.Contains(Activated))
+                {
+                    _minimised = false;
+                }
+
+                SetHidden(values.Contains(Suspended) || _minimised);
 
                 break;
             case 1: // close
@@ -348,6 +359,11 @@ public sealed unsafe class WaylandWindow : IPlatformWindow
         bool unchanged = width == _lastWidth && height == _lastHeight && scale == _lastScale && inset == _lastInset;
         if (unchanged && !force)
         {
+            if (_hidden)
+            {
+                return; // the first frame once it's shown acks it
+            }
+
             // A configure at the same size still wants a frame: the frame acks it.
             platformEvent.Kind = PlatformEventKind.Exposed;
             WaylandConnection.Enqueue(platformEvent);
@@ -872,7 +888,27 @@ public sealed unsafe class WaylandWindow : IPlatformWindow
         }
     }
 
-    public void Minimize() => Wl.Request(_toplevel, 13);
+    public void Minimize()
+    {
+        Wl.Request(_toplevel, 13);
+        if ((_compositorCapabilities & WindowCapabilities.Minimize) != 0)
+        {
+            _minimised = true;
+            SetHidden(true);
+        }
+    }
+
+    // Nothing drawn hidden is seen: the app draws no more until it's shown again.
+    private void SetHidden(bool hidden)
+    {
+        if (hidden != _hidden && IsShown)
+        {
+            PlatformEventKind kind = hidden ? PlatformEventKind.Hidden : PlatformEventKind.Shown;
+            WaylandConnection.Enqueue(new PlatformEvent { Kind = kind, WindowId = Id });
+        }
+
+        _hidden = hidden;
+    }
 
     public void ToggleMaximize() => Wl.Request(_toplevel, _maximized ? 10u : 9u);
 
