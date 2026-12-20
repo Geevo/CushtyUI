@@ -6,9 +6,9 @@ using GpuCs.UI;
 namespace GpuCs.Tests;
 
 // A name with a value in it given in the call, label: $"Remove {name}", is formatted into the render's text as
-// .Label($"...") chained after it is: the same name, nothing allocated while it stays the same (a name that changes
-// each render costs 56 B a render either way). A call whose own text is formatted too keeps its text and its name
-// apart, in either order, and a plain string, null or none still name it as before.
+// .Label($"...") chained after it is: the same name, and nothing allocated, a name that changes each render (a count)
+// too. A call whose own text is formatted too keeps its text and its name apart, in either order, and a plain string,
+// null or none still name it as before.
 public class LabelArgumentTests
 {
     [Test]
@@ -23,7 +23,7 @@ public class LabelArgumentTests
         await Assert.That(host.Find("Remove Grace", Role.Button)).IsNotNull();
         await Assert.That(host.Find("Close", Role.Button)).IsNotNull();
         await Assert.That(host.Find("Add pear to the list", Role.Button)).IsNotNull();
-        await Assert.That(host.Find("Removed from 2 people", Role.None)).IsNotNull();
+        await Assert.That(host.Find("Removed 0 times from 2 people", Role.None)).IsNotNull();
         await Assert.That(host.Find("Keep the pear", Role.Button)).IsNotNull();
         await Assert.That(host.Find("Unnamed", Role.Button)).IsNotNull();
 
@@ -68,6 +68,7 @@ public class LabelArgumentTests
 
         await Assert.That(app.Removed).IsEqualTo(20);
         await Assert.That(host.ElementDump()).Contains("\"20 removed\"");
+        await Assert.That(host.Find("Removed 20 times from 2 people", Role.None)).IsNotNull();
         await Allocations.AssertNone(bytes);
     }
 }
@@ -98,7 +99,7 @@ internal sealed partial class LabelArgumentApp : App
 
             Button(GpuCs.UI.Icons.Close, AddCommand, label: "Close");
             Button($"Add {_fruit}", AddCommand, label: $"Add {_fruit} to the list");
-            Text($"{Removed} removed", label: $"Removed from {People.Length} people");
+            Text($"{Removed} removed", label: $"Removed {Removed} times from {People.Length} people");
             Button(label: $"Keep the {_fruit}", text: $"Keep {_fruit}", click: AddCommand);
             Button("Unnamed", AddCommand, label: null);
         }

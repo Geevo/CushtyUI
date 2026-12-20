@@ -191,7 +191,12 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
     private ImageSource?[] _tooltipImages = new ImageSource?[256];
     private float[] _tooltipImageSizes = new float[256];
     private object?[] _tags = new object?[256]; // what Tag put on each, or a document's state
+    // Each element's name: the app's string, or one formatted in a render, kept as characters in _labelChars (as
+    // many as _labelLengths) and made a string only when a screen reader or a check reads it, so a name that
+    // changes each render (a count, a time) allocates nothing; the string made is kept until the name changes.
     private string?[] _labels = new string?[256];
+    private char[]?[] _labelChars = new char[]?[256];
+    private int[] _labelLengths = new int[256];
     private SourceRef[] _sources = new SourceRef[256]; // the app's line that described each element (for the inspector)
     private ImageSource?[] _images = new ImageSource?[256];
     private A11y[] _a11y = new A11y[256]; // relations and description: read only when semantics are built
@@ -935,6 +940,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
         Array.Resize(ref _inputs, size);
         Array.Resize(ref _tags, size);
         Array.Resize(ref _labels, size);
+        Array.Resize(ref _labelChars, size);
+        Array.Resize(ref _labelLengths, size);
         Array.Resize(ref _sources, size);
         Array.Resize(ref _a11y, size);
         Array.Resize(ref _images, size);
@@ -960,6 +967,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
         DropInput(index);
         _tags[index] = null;
         _labels[index] = null;
+        _labelLengths[index] = 0;
         _sources[index] = default;
         _a11y[index] = default;
         _images[index] = null;
@@ -1227,6 +1235,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
         _tags[index] = null;
         _images[index] = null;
         _labels[index] = null;
+        _labelLengths[index] = 0;
         _a11y[index] = default;
         node.IconPath = null;
         _marks.Forget(index);

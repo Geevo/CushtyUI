@@ -347,16 +347,24 @@ public sealed partial class ElementTree<TMsg>
     {
         if (semantics.Label == null && semantics.LabelLength > 0)
         {
-            // A name formatted this render: a string only when it changed.
+            // A name formatted this render: its characters kept, the string made from them forgotten if it changed.
             ReadOnlySpan<char> label = _chars.AsSpan(semantics.LabelStart, semantics.LabelLength);
-            if (!label.SequenceEqual(_labels[index]))
+            if (!label.SequenceEqual(_labelChars[index].AsSpan(0, _labelLengths[index])))
             {
-                _labels[index] = new string(label);
+                if ((_labelChars[index]?.Length ?? 0) < label.Length)
+                {
+                    _labelChars[index] = new char[Math.Max(label.Length, 2 * (_labelChars[index]?.Length ?? 0))];
+                }
+
+                label.CopyTo(_labelChars[index]);
+                _labelLengths[index] = label.Length;
+                _labels[index] = null;
             }
         }
         else
         {
             _labels[index] = semantics.Label;
+            _labelLengths[index] = 0;
         }
 
         _a11y[index] = new A11y

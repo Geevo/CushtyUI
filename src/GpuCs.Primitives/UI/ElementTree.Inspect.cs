@@ -591,7 +591,7 @@ public sealed partial class ElementTree<TMsg> : IElementInspector
             OnScreen(in node),
             node.Paint,
             node.Role,
-            _labels[id],
+            LabelOf(id),
             layout?.Text.ToString(),
             _tooltips[id],
             flags,
@@ -721,7 +721,7 @@ public sealed partial class ElementTree<TMsg> : IElementInspector
 
         for (int child = node.FirstChild; child >= 0; child = _nodes[child].NextSibling)
         {
-            if (_sources[child].File == null && _labels[child] is not { Length: > 0 } && !_nodes[child].Disabled)
+            if (_sources[child].File == null && LabelOf(child) is not { Length: > 0 } && !_nodes[child].Disabled)
             {
                 ActionsOf(child, into, own: true);
             }
