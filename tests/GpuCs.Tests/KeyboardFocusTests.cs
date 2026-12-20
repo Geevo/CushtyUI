@@ -83,7 +83,7 @@ public class KeyboardFocusTests
         nodes.Remove(chain[3]);
 
         focus.Leave(list: -1);
-        string lost = string.Join(' ', focus.TakeLost(out bool quiet).ToArray());
+        string lost = string.Join(' ', focus.TakeLost(out bool quiet).ToArray().Select(place => place.Around));
 
         await Assert.That(focus.Node).IsEqualTo(-1);
         await Assert.That(lost).IsEqualTo("102 101 100");

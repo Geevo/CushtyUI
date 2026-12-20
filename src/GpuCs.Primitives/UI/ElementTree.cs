@@ -1144,6 +1144,12 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
 
     private void RemoveSubtree(int index)
     {
+        // The outermost element going with the focus in it: what's beside it is noted while it's still linked.
+        if (_focus.Node >= 0 && !_focus.HasNoted && _nodes.IsInside(_focus.Node, index))
+        {
+            _focus.NoteGoing(index);
+        }
+
         _pageSelection.Leave(index);
 
         // A presented popup fades out under ghost ids in the compositor; the removals below then miss.

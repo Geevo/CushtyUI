@@ -10,10 +10,11 @@ internal sealed class KeyboardFocus(Nodes nodes, Func<int, bool> hears)
 {
     private const int MostLost = 16;
 
-    // What held the element that went with the focus, as identity paths, nearest first.
-    private readonly long[] _lost = new long[MostLost];
+    // What held the element that went with the focus, nearest first, with what was after and before it there.
+    private readonly LostPlace[] _lost = new LostPlace[MostLost];
     private int _lostCount;
     private bool _lostQuiet;
+    private bool _noted;
 
     private int _told = -1;         // where the focus was when its listeners were last told,
     private List<int> _around = []; // and those round it then
@@ -110,31 +111,67 @@ internal sealed class KeyboardFocus(Nodes nodes, Func<int, bool> hears)
     /// </summary>
     public void Leave(int list)
     {
+        bool noted = _noted;
+        _noted = false;
         int parent = nodes[Node].Parent;
         Node = list;
         // What was in a virtual list and scrolled out of its window isn't gone: focusing another would scroll back.
         if (list >= 0 || (parent >= 0 && nodes[parent].Virtual))
         {
+            _lostCount = 0;
             return;
         }
 
         _lostQuiet = IsQuiet;
+        if (noted)
+        {
+            return;
+        }
+
         _lostCount = 0;
         for (int above = parent; above >= 0 && _lostCount < MostLost; above = nodes[above].Parent)
         {
             if (nodes[above].Alive)
             {
-                _lost[_lostCount++] = nodes[above].Path;
+                _lost[_lostCount++] = new LostPlace(nodes[above].Path, LostPlace.None, LostPlace.None);
             }
         }
     }
+
+    /// <summary>
+    /// <paramref name="going"/>, with the focus in it, is about to go: what holds it, and what's after and before it
+    /// there, is noted while they're still linked, for <see cref="Leave"/> to keep.
+    /// </summary>
+    public void NoteGoing(int going)
+    {
+        _noted = true;
+        _lostCount = 0;
+        int child = going;
+        for (int above = nodes[going].Parent; above >= 0 && _lostCount < MostLost; above = nodes[above].Parent)
+        {
+            int before = -1;
+            for (int sibling = nodes[above].FirstChild; sibling >= 0 && sibling != child;
+                sibling = nodes[sibling].NextSibling)
+            {
+                before = sibling;
+            }
+
+            _lost[_lostCount++] = new LostPlace(nodes[above].Path, PathOf(nodes[child].NextSibling), PathOf(before));
+            child = above;
+        }
+    }
+
+    /// <summary>Whether what's round the focus was noted for an element that's going.</summary>
+    public bool HasNoted => _noted;
+
+    private long PathOf(int node) => node >= 0 ? nodes[node].Path : LostPlace.None;
 
     /// <summary>
     /// Once after its element went, the paths of what that was in, nearest first, for the focus to go to the nearest
     /// still there rather than nowhere, where Tab would start again from the top of the window. Empty when something
     /// has it already: a dialog that shut gave it back to its opener.
     /// </summary>
-    public ReadOnlySpan<long> TakeLost(out bool quiet)
+    public ReadOnlySpan<LostPlace> TakeLost(out bool quiet)
     {
         int count = Node >= 0 ? 0 : _lostCount;
         _lostCount = 0;
@@ -183,4 +220,14 @@ internal sealed class KeyboardFocus(Nodes nodes, Func<int, bool> hears)
         (_around, _aroundNow) = (_aroundNow, _around);
         return _changed;
     }
+}
+
+/// <summary>
+/// Where an element that had the focus was: what held it, and what came after and before it there (or what held
+/// them), as identity paths; <see cref="None"/> for none.
+/// </summary>
+internal readonly record struct LostPlace(long Around, long After, long Before)
+{
+    /// <summary>No element.</summary>
+    public const long None = long.MinValue;
 }
