@@ -34,6 +34,7 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="..\..\samples\Gallery\GalleryApp.cs" Link="Gallery\GalleryApp.cs" />
+    <Compile Include="..\..\samples\Gallery\Search.cs" Link="Gallery\Search.cs" />
     <Compile Include="..\..\samples\Gallery\Look.cs" Link="Gallery\Look.cs" />
     <Compile Include="..\..\samples\Gallery\Parts.cs" Link="Gallery\Parts.cs" />
     <Compile Include="..\..\samples\Gallery\SampleData.cs" Link="Gallery\SampleData.cs" />

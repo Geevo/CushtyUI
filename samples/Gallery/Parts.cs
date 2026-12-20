@@ -26,7 +26,7 @@ public abstract class GalleryView : Page
                 CodeButton(2, spot);
             }
 
-            Text(title).Title().Bold().LineHeight(1.1f);
+            Text(title).Title().Bold().LineHeight(1.1f).HeadingLevel(1);
             Text(text).MaxWidth(680).Lead().Muted().Wrap().LineHeight(1.45f);
         }
     }
@@ -47,7 +47,7 @@ public abstract class GalleryView : Page
         {
             using (Column().Grow().Gap(4))
             {
-                Text(title).Lead().Bold();
+                Text(title).Lead().Bold().HeadingLevel(2);
                 Text(text).Small().Muted().Wrap().LineHeight(1.4f);
             }
 

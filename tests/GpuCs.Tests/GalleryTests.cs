@@ -128,6 +128,38 @@ public class GalleryTests
         await Assert.That(log).Contains("OK");
     }
 
+    // ---- Search ----------------------------------------------------------------------------------------------------
+
+    // The sidebar's search finds what's inside the pages, those not opened yet too: "slider" lists the Text page's
+    // Width slider, and picking it opens Text with the slider scrolled into view and lit. Enter opens the first match.
+    [Test]
+    public async Task SearchFindsWhatIsInsideThePages()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = App(Screen.Home);
+        using HeadlessHost host = Open(app, fonts);
+        host.Settle();
+        host.Click("Search pages", Role.TextField);
+        host.Type("slider");
+        host.Settle();
+        Console.WriteLine($"indexed 25 pages in {app.IndexMilliseconds:0.0} ms");
+        SemanticNode width = host.Semantics().First(node => node.Name == "Width · slider" && node.Role == Role.Tab);
+        await Assert.That(host.Check().Count).IsEqualTo(0).Because(string.Join("\n", host.Check()));
+
+        host.Click(Centre(width).X, Centre(width).Y);
+        host.Settle();
+        await Assert.That(app.CurrentPage).IsEqualTo(Screen.Text);
+        SemanticNode slider = host.Find("Width", Role.Slider);
+        await Assert.That(slider.Bounds.Y).IsGreaterThan(0).And.IsLessThan(GalleryApp.Height - slider.Bounds.Height);
+
+        host.Click("Search pages", Role.TextField);
+        host.Key(Keys.A, KeyModifiers.Ctrl);
+        host.Type("reflow");
+        host.Key(Keys.Enter);
+        host.Settle();
+        await Assert.That(app.CurrentPage).IsEqualTo(Screen.Text);
+    }
+
     // ---- Mail: the composer ----------------------------------------------------------------------------------------
 
     private static HeadlessHost OpenMail(GalleryApp app, FontLibrary fonts)

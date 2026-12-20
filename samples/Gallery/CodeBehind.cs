@@ -38,7 +38,7 @@ internal static class CodeBehind
         {
             return SpotIds.GetOrAdd((callerFile, line), place =>
             {
-                string label = place.Line == 0 ? "The code of the page " + title : "The code of " + title;
+                string label = place.Line == 0 ? "The code of the page " + title : CodeLabel + title;
                 Spots.Add(new Spot(Path.GetFileName(place.File), place.Line, title, label));
                 return Spots.Count - 1;
             });
@@ -67,6 +67,9 @@ internal static class CodeBehind
 
     /// <summary>What the button that shows a spot's code is called.</summary>
     internal static string LabelOf(int id) => SpotFor(id).Label;
+
+    /// <summary>How each code button's name starts: "The code of Type scale".</summary>
+    internal const string CodeLabel = "The code of ";
 
     /// <summary>A page file's lines as they were built into the app.</summary>
     internal static string[] Lines(string file) => Files.GetOrAdd(file, static name =>
