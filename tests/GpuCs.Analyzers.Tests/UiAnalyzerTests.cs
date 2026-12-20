@@ -196,6 +196,40 @@ public class UiAnalyzerTests
         await Assert.That(found[0].GetMessage()).Contains(".Label(busy ?");
     }
 
+    // Each form of code a message suggests compiles, and is found clean: a fix that doesn't build is worse than none.
+    // A message changed to suggest another form gets its line here.
+    [Test]
+    public Task TheCodeTheAdviceSuggestsCompiles() => Check("""
+        var culture = System.Globalization.CultureInfo.InvariantCulture;
+        ui.Text(culture, $"{_count:C}").Id(1);
+        ui.Button(ui.Format(culture, $"{_count:C}"), default).Id(2);
+        ui.Button($"{_count}%", default).Id(3);
+        ui.Box().Id(4).Label(_busy ? "Working" : ui.Format($"Remove {_word}"));
+        if (_busy) ui.Text("Saving").Id(5); else ui.Text($"{_count} saved").Id(5);
+        ui.Text($"Total: {_count}").Id(6);
+        ui.Box(id: Guid.Empty);
+        ui.Button(Gear, default).Id(7).Tooltip("Settings");
+        ui.Box(label: "Settings").Id(8);
+        """);
+
+    // The culture's form for the call it's in: Text takes it first, any other call a Format of it.
+    [Test]
+    public async Task TheCultureAdviceNamesAFormTheCallTakes()
+    {
+        ImmutableArray<Diagnostic> found = await Diagnostics("""
+            var culture = System.Globalization.CultureInfo.InvariantCulture;
+            ui.Button(_count.ToString("C", culture), default).Id(1);
+            ui.Text(_count.ToString("C", culture)).Id(2);
+            ui.Button($"{_count.ToString("C", culture)}", default).Id(3);
+            """);
+        string[] messages = [.. found.OrderBy(diagnostic => diagnostic.Location.SourceSpan.Start)
+            .Select(diagnostic => diagnostic.GetMessage())];
+        await Assert.That(messages.Length).IsEqualTo(3);
+        await Assert.That(messages[0]).Contains("Button(Format(culture, $\"...\"), ...)");
+        await Assert.That(messages[1]).Contains("Text(culture, $\"...\")");
+        await Assert.That(messages[2]).Contains("Button(Format(culture, $\"...\"), ...)");
+    }
+
     // An id made a string each render, id: key.ToString(): the id is the value itself, a Guid among them.
     [Test]
     public async Task AnIdMadeAStringSaysToPassTheValue()

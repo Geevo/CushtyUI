@@ -524,8 +524,8 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
         }
         else if (TakesSpan(call.TargetMethod, argument.Parameter) || name is "Text" or "Span")
         {
-            how = $"pass the $\"...\" itself, {name}($\"{{n}}%\"), with a culture first if it needs one, "
-                + $"{name}(culture, $\"...\"), and it is formatted into the render's own text";
+            how = $"pass the $\"...\" itself, {name}($\"{{n}}%\"), or with a culture, {WithCulture(name)}, and it is "
+                + "formatted into the render's own text";
         }
         else
         {
@@ -549,6 +549,12 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
         return (type == "string" && method.Name is "Format" or "Concat" or "Join")
             || (type == "System.FormattableString" && method.Name is "Invariant" or "CurrentCulture");
     }
+
+    // How a call takes a $"..." formatted in a culture: Text takes the culture first, the rest a Format of it.
+    // UiAnalyzerTests.TheCodeTheAdviceSuggestsCompiles compiles each form.
+    private static string WithCulture(string name) => name == "Text"
+        ? "Text(culture, $\"...\")"
+        : $"{name}(Format(culture, $\"...\"), ...)";
 
     // GPUCS001 too: {x.ToString(...)} in a hole of a $"..." the UI formats itself makes the string the handler is
     // there to avoid; the hole takes the format after a colon, and a culture goes first: ui.Text(culture, $"{x:N1}").
@@ -601,8 +607,8 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
 
             string how = made.Arguments.Length == 0
                 ? "put the value itself in the hole, {value}, and it is formatted into the render's own text"
-                : "put the value in the hole with its format after a colon, {value:format}, and a culture first, "
-                    + "ui.Text(culture, $\"...\"), and it is formatted into the render's own text";
+                : "put the value in the hole with its format after a colon, {value:format}, with a culture "
+                    + $"{WithCulture(call.TargetMethod.Name)}, and it is formatted into the render's own text";
             string what = $"{made.Syntax} in $\"...\" passed to {call.TargetMethod.Name}";
             context.ReportDiagnostic(Diagnostic.Create(StringEachRender, made.Syntax.GetLocation(), what, how));
         }
