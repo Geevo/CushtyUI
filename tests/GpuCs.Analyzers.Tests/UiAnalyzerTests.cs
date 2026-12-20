@@ -588,6 +588,119 @@ public class UiAnalyzerTests
         }
         """);
 
+    // Two that can't both run in one render, a branch each, are a page that shows one or the other, as a view
+    // showing its loading state first does: in an if and its else, two cases of a switch, the two sides of a ?:,
+    // or one before a return and one after it.
+    [Test]
+    public Task ContentsInAnIfAndItsElseAreLeft() => Check("""
+        if (_busy)
+        {
+            using (ui.Content("Loading"))
+            {
+                ui.Text("Loading");
+            }
+        }
+        else
+        {
+            using (ui.Content("Inbox"))
+            {
+                ui.Text("Mail");
+            }
+        }
+        """);
+
+    [Test]
+    public Task ContentsInTwoCasesOfASwitchAreLeft() => Check("""
+        switch (_count)
+        {
+            case 0:
+                using (ui.Content("Empty"))
+                {
+                    ui.Text("Nothing yet");
+                }
+
+                break;
+            default:
+                using (ui.Content("Items"))
+                {
+                    ui.Text("Items");
+                }
+
+                break;
+        }
+        """);
+
+    [Test]
+    public Task ContentsOnTheTwoSidesOfAConditionalAreLeft() => Check("""
+        using (_busy ? ui.Content("Saving") : ui.Content("Saved"))
+        {
+            ui.Text("Draft");
+        }
+        """);
+
+    [Test]
+    public Task AContentBeforeAReturnAndOneAfterItAreLeft() => Check("""
+        if (_word.Length == 0)
+        {
+            using (ui.Content("Blank"))
+            {
+                ui.Text("Nothing to show");
+            }
+
+            return;
+        }
+
+        using (ui.Content("Word"))
+        {
+            ui.Text(_word);
+        }
+        """);
+
+    // One that runs whenever another has, or after it on every path, is a second in the same render.
+    [Test]
+    public Task AContentInABranchAfterOneThatRanIsFound() => Check("""
+        using (ui.Content("Inbox"))
+        {
+            ui.Text("Mail");
+        }
+
+        if (_busy)
+        {
+            using (ui.Content("Busy")) // GPUCS016
+            {
+                ui.Text("Busy");
+            }
+        }
+        """);
+
+    [Test]
+    public Task AContentAfterABranchThatHadOneIsFound() => Check("""
+        if (_busy)
+        {
+            using (ui.Content("Busy"))
+            {
+                ui.Text("Busy");
+            }
+        }
+
+        using (ui.Content("Inbox")) // GPUCS016
+        {
+            ui.Text("Mail");
+        }
+        """);
+
+    // A loop runs it again: one Content in a loop is a second on the second time round.
+    [Test]
+    public Task AContentInALoopIsFound() => Check("""
+        foreach (string name in Names)
+        {
+            using (ui.Content(name, id: name)) // GPUCS016
+            {
+                ui.Text(name);
+            }
+        }
+        """);
+
     // GPUCS012: a container kept in an Element local can't go in the using that closes it and has no RowsOnScreen.
     // Passing one where an element is asked for, or returning one after its using, is what the conversion is for.
     [Test]

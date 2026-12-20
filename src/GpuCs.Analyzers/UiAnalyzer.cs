@@ -6,6 +6,7 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Diagnostics;
+using Microsoft.CodeAnalysis.FlowAnalysis;
 using Microsoft.CodeAnalysis.Operations;
 
 namespace GpuCs.Analyzers;
@@ -181,8 +182,7 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
             start.RegisterSymbolAction(context => HidesCall(context, types), SymbolKind.NamedType);
             start.RegisterOperationAction(context => KeptAsElement(context, types), OperationKind.Conversion);
             start.RegisterOperationAction(context => StartedInConstructor(context, types), OperationKind.Invocation);
-            start.RegisterSyntaxNodeAction(
-                context => TwoContents(context, types), SyntaxKind.MethodDeclaration);
+            start.RegisterOperationAction(context => TwoContents(context, types), OperationKind.MethodBody);
             start.RegisterOperationAction(
                 Waits, OperationKind.Invocation, OperationKind.PropertyReference);
             INamedTypeSymbol? command = start.Compilation.GetTypeByMetadataName("GpuCs.UI.CommandAttribute");
@@ -1123,33 +1123,112 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
         }
     }
 
-    // GPUCS016: two of gpu-cs's Content(...) calls in one method. A window has one content, its main landmark and
-    // the source of its title; a second in another view's render is the check rule two-content's to find.
-    private static void TwoContents(SyntaxNodeAnalysisContext context, Types types)
+    // GPUCS016: two of gpu-cs's Content(...) calls that both run in one pass of a method. A window has one content,
+    // its main landmark and the source of its title; a second in another view's render is the check rule
+    // two-content's to find. A method may make one of two by state (an if and its else, two cases of a switch, the
+    // sides of a ?:, one before an early return), so a call is found only where the method's flow graph says it runs
+    // with another surely: after one that runs on every path to it, before one that runs on every path from it, or
+    // in a loop, which runs it again. Two that may both run on some path, by conditions the graph can't weigh, are
+    // left to the check rule. One in a lambda or local function is in another graph and left too.
+    private static void TwoContents(OperationAnalysisContext context, Types types)
     {
-        bool seen = false;
-        foreach (InvocationExpressionSyntax call in context.Node.DescendantNodes().OfType<InvocationExpressionSyntax>())
+        var body = (IMethodBodyOperation)context.Operation;
+        if (!body.Descendants().Any(operation => IsContent(operation, types)))
         {
-            string? name = call.Expression switch
+            return;
+        }
+
+        var graph = ControlFlowGraph.Create(body, context.CancellationToken);
+        var calls = new System.Collections.Generic.List<(int Block, int Position, SyntaxNode Syntax)>();
+        foreach (BasicBlock block in graph.Blocks)
+        {
+            System.Collections.Generic.IEnumerable<IOperation> operations = block.BranchValue is { } branch
+                ? block.Operations.Append(branch)
+                : block.Operations;
+            foreach (IOperation operation in operations)
             {
-                IdentifierNameSyntax identifier => identifier.Identifier.Text,
-                MemberAccessExpressionSyntax access => access.Name.Identifier.Text,
-                _ => null,
-            };
-            if (name != "Content"
-                || context.SemanticModel.GetSymbolInfo(call, context.CancellationToken).Symbol
-                    is not IMethodSymbol { ContainingType: { } owner }
-                || !types.IsUi(owner))
+                foreach (IOperation call in operation.DescendantsAndSelf().Where(each => IsContent(each, types)))
+                {
+                    calls.Add((block.Ordinal, call.Syntax.SpanStart, call.Syntax));
+                }
+            }
+        }
+
+        const int Entry = 0, Nowhere = -1;
+        int exit = graph.Blocks.Length - 1;
+        foreach ((int block, int position, SyntaxNode syntax) in calls)
+        {
+            bool second = Reaches(graph, block, block, Nowhere);
+            foreach ((int otherBlock, int otherPosition, _) in calls)
+            {
+                if (second)
+                {
+                    break;
+                }
+
+                if (otherBlock == block)
+                {
+                    second = otherPosition < position;
+                }
+                else if (Reaches(graph, Entry, otherBlock, Nowhere) && Reaches(graph, Entry, block, Nowhere))
+                {
+                    // The other on every path to this one, or this one on every path on from the other.
+                    bool otherRanFirst = !Reaches(graph, Entry, block, avoid: otherBlock);
+                    bool runsAfterOther = !Reaches(graph, otherBlock, exit, avoid: block);
+                    second = otherRanFirst || runsAfterOther;
+                }
+            }
+
+            if (second)
+            {
+                context.ReportDiagnostic(Diagnostic.Create(SecondContent, syntax.GetLocation()));
+            }
+        }
+    }
+
+    private static bool IsContent(IOperation operation, Types types) =>
+        operation is IInvocationOperation { TargetMethod: { Name: "Content", ContainingType: { } owner } }
+        && types.IsUi(owner);
+
+    // Whether a path in the flow graph goes on from block from to block to without passing through block avoid. A
+    // branch with no destination (a throw, the end of a finally) leaves the method: it reaches the exit block, the
+    // graph's last.
+    private static bool Reaches(ControlFlowGraph graph, int from, int to, int avoid)
+    {
+        int exit = graph.Blocks.Length - 1;
+        bool[] seen = new bool[graph.Blocks.Length];
+        var pending = new System.Collections.Generic.Stack<int>();
+        Next(graph.Blocks[from]);
+        while (pending.Count > 0)
+        {
+            int block = pending.Pop();
+            if (block == avoid || seen[block])
             {
                 continue;
             }
 
-            if (seen)
+            if (block == to)
             {
-                context.ReportDiagnostic(Diagnostic.Create(SecondContent, call.GetLocation()));
+                return true;
             }
 
-            seen = true;
+            seen[block] = true;
+            Next(graph.Blocks[block]);
+        }
+
+        return false;
+
+        void Next(BasicBlock block)
+        {
+            if (block.ConditionalSuccessor is { } conditional)
+            {
+                pending.Push(conditional.Destination?.Ordinal ?? exit);
+            }
+
+            if (block.FallThroughSuccessor is { } fallThrough)
+            {
+                pending.Push(fallThrough.Destination?.Ordinal ?? exit);
+            }
         }
     }
 
