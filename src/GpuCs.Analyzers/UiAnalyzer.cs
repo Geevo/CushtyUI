@@ -549,9 +549,10 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
         }
     }
 
-    // A value the text handler formats through its ToString, where that builds a string each time: a record's, a
-    // tuple's and an anonymous type's, and a struct's with no ToString of its own (boxed to call object's). A class's
-    // own ToString may return a kept string, and a number or a date formats into the text itself.
+    // A value the text handler formats through its ToString, where that builds a string each time: the one the
+    // compiler writes for a record, a tuple's and an anonymous type's, and a struct's with no ToString of its own
+    // (boxed to call object's). A class's or a record's own ToString may return a kept string, and a number or a date
+    // formats into the text itself.
     private static bool MakesAString(ITypeSymbol type)
     {
         if (type is not INamedTypeSymbol named
@@ -567,8 +568,28 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
             return MakesAString(named.TypeArguments[0]);
         }
 
-        return named.IsRecord || named.IsTupleType || named.IsAnonymousType
-            || (named.IsValueType && !OwnToString(named));
+        return (named.IsRecord && CompilerWritesToString(named))
+            || named.IsTupleType
+            || named.IsAnonymousType
+            || (named.IsValueType && !named.IsRecord && !OwnToString(named));
+    }
+
+    // A record's ToString the compiler wrote, listing its members, not one written for it: that may return a kept
+    // string, as a class's own may. The nearest in the record or a record it derives from is the one called (a
+    // derived record writes none past a base's sealed one).
+    private static bool CompilerWritesToString(INamedTypeSymbol record)
+    {
+        for (INamedTypeSymbol? type = record; type is { IsRecord: true }; type = type.BaseType)
+        {
+            IMethodSymbol? toString = type.GetMembers("ToString").OfType<IMethodSymbol>()
+                .FirstOrDefault(method => method.Parameters.Length == 0);
+            if (toString != null)
+            {
+                return toString.IsImplicitlyDeclared;
+            }
+        }
+
+        return true;
     }
 
     private static bool OwnToString(INamedTypeSymbol type) =>

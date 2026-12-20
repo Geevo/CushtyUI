@@ -135,10 +135,11 @@ public class UiAnalyzerTests
         ui.Box().Id(17).Label(ui.Format($"Remove {_word}"));
         """);
 
-    // A hole the handler can't format into the render's text calls the value's ToString: a record's, a tuple's and
-    // an anonymous type's build a string each time (a record's, 272 B a hole a render), and a struct without its own
-    // is boxed. Numbers, dates, enums, bool, char and strings format with nothing made; a class's own ToString may
-    // return a kept string (a Uri's does), and an object, an interface or a T may hold a number, so they pass.
+    // A hole the handler can't format into the render's text calls the value's ToString: the one the compiler
+    // writes for a record, a tuple's and an anonymous type's build a string each time (a record's, 272 B a hole a
+    // render), and a struct without its own is boxed. Numbers, dates, enums, bool, char and strings format with
+    // nothing made; a class's or a record's own ToString may return a kept string (a Uri's does), and an object, an
+    // interface or a T may hold a number, so they pass.
     [Test]
     public Task AHoleWhoseValueMakesAStringIsFound() => Check("""
         var point = new Point(1, 2);
@@ -150,8 +151,15 @@ public class UiAnalyzerTests
         ui.Text($"{(_count, 2)}").Id(6); // GPUCS001
         ui.Text($"{new Size()} {new Named()}").Id(7); // GPUCS001
         ui.Text($"{new { A = 1 }}").Id(8); // GPUCS001
+        ui.Text($"{new Cell(1)}").Id(9); // GPUCS001
+        ui.Text($"{new Tag("a")} {new Spot(1)} {new Derived(1, 2)}").Id(10);
         """, helpers: """
         public record Point(int X, int Y);
+        public readonly record struct Cell(int X);
+        public record Tag(string Name) { public override string ToString() => Name; }
+        public record struct Spot(int X) { public override readonly string ToString() => "spot"; }
+        public record Base(int A) { public sealed override string ToString() => "base"; }
+        public record Derived(int A, int B) : Base(A);
         public struct Size { public int Width; }
         public struct Named { public override string ToString() => "named"; }
         """);

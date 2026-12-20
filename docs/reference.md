@@ -232,7 +232,7 @@ the state changes, so none re-runs `Render`.
   span: a `? :` choosing between texts, a local, `Confirm`'s title and text, a helper's return
   (`ReadOnlySpan<char> Activity() => Format($"{shells} shells")`), held until the next render. A `string` built with `$""` and passed
   anywhere else allocates on every render. A hole is formatted into the text itself when its value is a number, a
-  date, an enum, a `bool` or text; a record, a tuple or a struct with no `ToString` of its own makes a string, and
+  date, an enum, a `bool` or text; a tuple, or a record or a struct with no `ToString` of its own, makes a string, and
   GPUCS001 says so.
 - **Opacity fades the whole element.** `.Opacity(0.5f)` (and a disabled control's dimming) fades an element and
   everything in it as one picture, as CSS's `opacity` does: a faded card's fill doesn't show through its text.
