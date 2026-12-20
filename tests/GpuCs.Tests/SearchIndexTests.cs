@@ -131,6 +131,7 @@ public class SearchIndexTests
 
     // Finding allocates nothing once the list has room.
     [Test]
+    [NotInParallel]
     public async Task FindingAllocatesNothing()
     {
         using FontLibrary fonts = Headless.BundledFonts();
