@@ -566,7 +566,7 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
     /// while it runs: a headless <c>settle</c>, and so a script's next command, waits for it. For work a command
     /// starts and doesn't await, such as a refresh begun with <c>_ = RefreshAsync()</c>.
     /// </summary>
-    public void Track(Task task)
+    public void TrackWork(Task task)
     {
         ArgumentNullException.ThrowIfNull(task);
         if (_sync is not { } sync || task.IsCompleted)
@@ -587,7 +587,7 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
     /// Awaits <paramref name="answer"/>, something only the user gives (a dialog's choice), without counting the wait
     /// as the app's work: a headless <c>settle</c> returns while the question is open rather than timing out, and
     /// waits again once it is answered. Call it from work that is counted, an <c>async void</c> command or a task
-    /// given to <see cref="Track"/>: <c>bool replace = await WaitingOnUser(_conflict.Task);</c>.
+    /// given to <see cref="TrackWork"/>: <c>bool replace = await WaitingOnUser(_conflict.Task);</c>.
     /// </summary>
     public async Task<T> WaitingOnUser<T>(Task<T> answer)
     {
@@ -1501,8 +1501,8 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
     /// Puts the scroller with the id <paramref name="id"/> at <paramref name="y"/> (and <paramref name="x"/>) from its
     /// start, as <see cref="ScrollOffsetOf"/> read it, after this update's render, at once and as far as it goes. A
     /// table opened on other rows in this update is scrolled once it has them. It comes after a
-    /// <see cref="Focus(ElementId)"/> in the same update, so a field focused and scrolled back to where it was left stays
-    /// there, its caret not scrolled to.
+    /// <see cref="Focus(ElementId)"/> in the same update, so a field focused and scrolled back to where it was left
+    /// stays there, its caret not scrolled to.
     /// </summary>
     public void ScrollTo(ElementId id, float y, float x = float.NaN)
     {
@@ -1619,7 +1619,8 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
                 RequestMissed($"ScrollIntoView({id}): no element has that id{VirtualHint}");
                 break;
             case 3:
-                RequestMissed($"SelectAllText({id}): no text field, rich-text editor or Selectable() text has that id");
+                RequestMissed(
+                    $"SelectAllText({id}): no text field, rich-text editor or Selectable() text has that id");
                 break;
             default:
                 RequestMissed($"ScrollToRow({id}, {row}): no Virtualize list has that id, or it has no row {row}");
