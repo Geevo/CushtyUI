@@ -41,6 +41,8 @@
     <Compile Include="..\..\samples\Gallery\CodeBehind.cs" Link="Gallery\CodeBehind.cs" />
     <EmbeddedResource Include="..\..\samples\Gallery\Pages\*.cs" LogicalName="Pages/%(Filename)%(Extension)" Link="Gallery\Pages\%(Filename)%(Extension)" />
     <Compile Include="..\..\samples\Gallery\Pages\*.cs" Link="Gallery\Pages\%(Filename)%(Extension)" />
+    <!-- The app `dotnet new gpucs` makes, as it's written: QuickStartTests runs it at a small window's size. -->
+    <Compile Include="..\..\templates\app\MainApp.cs" Link="Templates\MainApp.cs" />
     <!-- The Gallery's words, for its pages: the generator makes their Strings class here as in the Gallery. -->
     <AdditionalFiles Include="..\..\samples\Gallery\Strings\*.txt" GpuCsStrings="Strings" />
   </ItemGroup>
