@@ -104,7 +104,7 @@ public sealed partial class GalleryApp
             }
 
             int count = end - hit;
-            Text(NameOf((Screen)page), id: 700 + page)
+            Text(NameOf((Screen)page), id: 700 + page).Decorative()
                 .PadX(10).PadTop(16).PadBottom(4)
                 .Caption().Muted();
             int limit = page == _allHitsOf ? count : Math.Min(count, HitsShown);
@@ -115,8 +115,10 @@ public sealed partial class GalleryApp
 
             if (count > limit)
             {
+                // Shows the rest here rather than opening a page: a button among the tabs.
                 Tab(Format($"{count - limit} more"), false, AllHitsCommand(page), Look.Chevron, id: 900 + page)
-                    .PadY(5);
+                    .PadY(5)
+                    .Role(Role.Button);
             }
 
             shown += count;
@@ -259,8 +261,21 @@ public sealed partial class GalleryApp
         Reveal(found.Element);
     }
 
+    // The rest of a page's matches, with the focus on the first of them: the row that showed them goes, and the arrow
+    // keys that came to it go on down from there.
     [Command]
-    private void AllHits(int page) => _allHitsOf = page;
+    private void AllHits(int page)
+    {
+        _allHitsOf = page;
+        for (int hit = 0; hit < _hits.Count; hit++)
+        {
+            if (_hits[hit].Group == page)
+            {
+                Focus(1000 + hit + HitsShown);
+                return;
+            }
+        }
+    }
 
     [Command]
     private void ClearSearch()

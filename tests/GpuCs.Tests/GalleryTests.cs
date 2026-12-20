@@ -160,6 +160,39 @@ public class GalleryTests
         await Assert.That(app.CurrentPage).IsEqualTo(Screen.Text);
     }
 
+    // Down goes through the matches and past a page's "N more" row: it shows the rest, and the next Down goes on to
+    // the match after rather than back to the top.
+    [Test]
+    public async Task DownGoesOnPastAPagesMoreRow()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = App(Screen.Home);
+        using HeadlessHost host = Open(app, fonts);
+        host.Settle();
+        host.Click("Search pages", Role.TextField);
+        host.Type("button");
+        host.Settle();
+        SemanticNode more = host.Semantics().First(node => node.Role == Role.Button && node.Name.EndsWith(" more"));
+        await Assert.That(more.Bounds.Y).IsGreaterThan(0);
+        string? last = null;
+        for (int press = 0; press < 12 && last != more.Name; press++)
+        {
+            host.Key(Keys.Down);
+            host.Settle();
+            last = host.Focused?.Name;
+            if (host.Focused?.Role == Role.Tab && host.Focused.Bounds.Y > more.Bounds.Y)
+            {
+                break;
+            }
+        }
+
+        SemanticNode? focused = host.Focused;
+        await Assert.That(focused?.Role).IsEqualTo(Role.Tab);
+        await Assert.That(focused!.Bounds.Y).IsGreaterThan(more.Bounds.Y - 1)
+            .Because($"after the more row, on {focused.Name} at {focused.Bounds}");
+        await Assert.That(host.Semantics().Any(node => node.Name == more.Name)).IsFalse();
+    }
+
     // ---- Mail: the composer ----------------------------------------------------------------------------------------
 
     private static HeadlessHost OpenMail(GalleryApp app, FontLibrary fonts)
