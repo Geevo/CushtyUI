@@ -21,7 +21,7 @@ public static class QuietComponents
         NumberState state,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<Command> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -40,7 +40,7 @@ public static class QuietComponents
         DateState state,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<Command> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -59,7 +59,7 @@ public static class QuietComponents
         ColorState state,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<Command> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -78,7 +78,7 @@ public static class QuietComponents
         SliderState state,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<Command> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -97,7 +97,7 @@ public static class QuietComponents
         SelectState state, SelectOption[] options,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<Command> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -117,7 +117,7 @@ public static class QuietComponents
         SplitState state,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<Command> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -137,7 +137,7 @@ public static class QuietComponents
         TableState state, int count,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<Command> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -156,7 +156,7 @@ public static class QuietComponents
         WebViewState state,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<Command> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")

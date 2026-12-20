@@ -135,10 +135,11 @@ public class UiAnalyzerTests
         ui.Box().Id(17).Label(ui.Format($"Remove {_word}"));
         """);
 
-    // A hole the handler can't format into the render's text calls the value's ToString: a record's, a tuple's and
-    // an anonymous type's build a string each time (a record's, 272 B a hole a render), and a struct without its own
-    // is boxed. Numbers, dates, enums, bool, char and strings format with nothing made; a class's own ToString may
-    // return a kept string (a Uri's does), and an object, an interface or a T may hold a number, so they pass.
+    // A hole the handler can't format into the render's text calls the value's ToString: the one the compiler
+    // writes for a record, a tuple's and an anonymous type's build a string each time (a record's, 272 B a hole a
+    // render), and a struct without its own is boxed. Numbers, dates, enums, bool, char and strings format with
+    // nothing made; a class's or a record's own ToString may return a kept string (a Uri's does), and an object, an
+    // interface or a T may hold a number, so they pass.
     [Test]
     public Task AHoleWhoseValueMakesAStringIsFound() => Check("""
         var point = new Point(1, 2);
@@ -150,23 +151,32 @@ public class UiAnalyzerTests
         ui.Text($"{(_count, 2)}").Id(6); // GPUCS001
         ui.Text($"{new Size()} {new Named()}").Id(7); // GPUCS001
         ui.Text($"{new { A = 1 }}").Id(8); // GPUCS001
+        ui.Text($"{new Cell(1)}").Id(9); // GPUCS001
+        ui.Text($"{new Tag("a")} {new Spot(1)} {new Derived(1, 2)}").Id(10);
         """, helpers: """
         public record Point(int X, int Y);
+        public readonly record struct Cell(int X);
+        public record Tag(string Name) { public override string ToString() => Name; }
+        public record struct Spot(int X) { public override readonly string ToString() => "spot"; }
+        public record Base(int A) { public sealed override string ToString() => "base"; }
+        public record Derived(int A, int B) : Base(A);
         public struct Size { public int Width; }
         public struct Named { public override string ToString() => "named"; }
         """);
 
-    // A name per row, "Remove Ada", is formatted into the render's text by .Label($"..."); given as label: it's a
-    // string first, and the rule says to chain it, not to keep a field per row.
+    // A name per row, "Remove Ada", is formatted into the render's text by label: $"..." as by .Label($"..."); one
+    // chosen between two in a ?: is a string first, and the rule says to chain the choice.
     [Test]
     public async Task ALabelBuiltEachRenderSaysToChainIt()
     {
         ImmutableArray<Diagnostic> found = await Diagnostics("""
             ui.Box(label: $"Remove {_word}").Id(1);
             ui.Box().Id(2).Label($"Remove {_word}");
+            ui.Box(label: _busy ? "Working" : $"Remove {_word}").Id(3);
+            ui.Box().Id(4).Label(_busy ? "Working" : ui.Format($"Remove {_word}"));
             """);
         await Assert.That(found.Length).IsEqualTo(1);
-        await Assert.That(found[0].GetMessage()).Contains(".Label($");
+        await Assert.That(found[0].GetMessage()).Contains(".Label(busy ?");
     }
 
     [Test]
@@ -585,6 +595,119 @@ public class UiAnalyzerTests
         using (ui.Content("Sent")) // GPUCS016
         {
             ui.Text("Sent mail");
+        }
+        """);
+
+    // Two that can't both run in one render, a branch each, are a page that shows one or the other, as a view
+    // showing its loading state first does: in an if and its else, two cases of a switch, the two sides of a ?:,
+    // or one before a return and one after it.
+    [Test]
+    public Task ContentsInAnIfAndItsElseAreLeft() => Check("""
+        if (_busy)
+        {
+            using (ui.Content("Loading"))
+            {
+                ui.Text("Loading");
+            }
+        }
+        else
+        {
+            using (ui.Content("Inbox"))
+            {
+                ui.Text("Mail");
+            }
+        }
+        """);
+
+    [Test]
+    public Task ContentsInTwoCasesOfASwitchAreLeft() => Check("""
+        switch (_count)
+        {
+            case 0:
+                using (ui.Content("Empty"))
+                {
+                    ui.Text("Nothing yet");
+                }
+
+                break;
+            default:
+                using (ui.Content("Items"))
+                {
+                    ui.Text("Items");
+                }
+
+                break;
+        }
+        """);
+
+    [Test]
+    public Task ContentsOnTheTwoSidesOfAConditionalAreLeft() => Check("""
+        using (_busy ? ui.Content("Saving") : ui.Content("Saved"))
+        {
+            ui.Text("Draft");
+        }
+        """);
+
+    [Test]
+    public Task AContentBeforeAReturnAndOneAfterItAreLeft() => Check("""
+        if (_word.Length == 0)
+        {
+            using (ui.Content("Blank"))
+            {
+                ui.Text("Nothing to show");
+            }
+
+            return;
+        }
+
+        using (ui.Content("Word"))
+        {
+            ui.Text(_word);
+        }
+        """);
+
+    // One that runs whenever another has, or after it on every path, is a second in the same render.
+    [Test]
+    public Task AContentInABranchAfterOneThatRanIsFound() => Check("""
+        using (ui.Content("Inbox"))
+        {
+            ui.Text("Mail");
+        }
+
+        if (_busy)
+        {
+            using (ui.Content("Busy")) // GPUCS016
+            {
+                ui.Text("Busy");
+            }
+        }
+        """);
+
+    [Test]
+    public Task AContentAfterABranchThatHadOneIsFound() => Check("""
+        if (_busy)
+        {
+            using (ui.Content("Busy"))
+            {
+                ui.Text("Busy");
+            }
+        }
+
+        using (ui.Content("Inbox")) // GPUCS016
+        {
+            ui.Text("Mail");
+        }
+        """);
+
+    // A loop runs it again: one Content in a loop is a second on the second time round.
+    [Test]
+    public Task AContentInALoopIsFound() => Check("""
+        foreach (string name in Names)
+        {
+            using (ui.Content(name, id: name)) // GPUCS016
+            {
+                ui.Text(name);
+            }
         }
         """);
 

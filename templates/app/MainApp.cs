@@ -23,12 +23,15 @@ public sealed partial class MainApp : App
                 }
             }
 
-            foreach ((int id, string name) in _items)
+            using (Column().Grow().Gap(8).ScrollY())     // the list scrolls; the field above it stays in view
             {
-                using (Row(id: id).PadX(12).PadY(8).Gap(8).ItemsCenter().Fill(Colors.Surface).Radius(8))
+                foreach ((int id, string name) in _items)
                 {
-                    Text(name).Grow();
-                    Button("Remove", RemoveCommand(id), ButtonKind.Link).Label($"Remove {name}");
+                    using (Row(id: id).PadX(12).PadY(8).Gap(8).ItemsCenter().Fill(Colors.Surface).Radius(8))
+                    {
+                        Text(name).Grow().Wrap();
+                        Button("Remove", RemoveCommand(id), ButtonKind.Link, label: $"Remove {name}");
+                    }
                 }
             }
         }

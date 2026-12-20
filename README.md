@@ -39,12 +39,15 @@ public sealed partial class NotesApp : App
         {
             Text("Notes").Title().Bold();
             Text($"{_notes.Count} to do").Muted();
-            foreach ((int id, string text) in _notes)
+            using (Column().Grow().Gap(8).ScrollY())     // the list scrolls; the button under it stays in view
             {
-                using (Row(id: id).PadX(12).PadY(8).Gap(8).Fill(Colors.Surface).Radius(8))
+                foreach ((int id, string text) in _notes)
                 {
-                    Text(text).Grow();
-                    Button("Remove", RemoveCommand(id), ButtonKind.Link).Label($"Remove {text}");
+                    using (Row(id: id).PadX(12).PadY(8).Gap(8).Fill(Colors.Surface).Radius(8))
+                    {
+                        Text(text).Grow().Wrap();
+                        Button("Remove", RemoveCommand(id), ButtonKind.Link, label: $"Remove {text}");
+                    }
                 }
             }
 

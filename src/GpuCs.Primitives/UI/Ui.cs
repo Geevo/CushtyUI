@@ -454,6 +454,8 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         _reached = Count;
         Count = 0;
         CharCount = 0;
+        LabelStart = -1;
+        LabelEnd = -1;
         InkCount = 0;
         TrackCount = 0;
         ShortcutCount = 0;
@@ -1072,51 +1074,13 @@ public readonly ref struct UiTextHandler<TMsg> where TMsg : struct
     public readonly void AppendFormatted(ReadOnlySpan<char> value) => _ui.AppendChars(value);
 
     /// <summary>A phrase of the app's in a sentence of the page's: <c>$"{Strings.Due(date)} · {project}"</c>.</summary>
-    public readonly void AppendFormatted(Phrase value)
-    {
-        int written;
-        while (!value.TryFormat(_ui.FreeChars, out written, _provider))
-        {
-            _ui.GrowChars();
-        }
-
-        _ui.CharCount += written;
-    }
+    public readonly void AppendFormatted(Phrase value) => _ui.AppendPhrase(value, _provider);
 
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-    public void AppendFormatted<T>(T value) => AppendFormatted(value, null);
+    public void AppendFormatted<T>(T value) => _ui.AppendValue(value, null, _provider);
 
-    // AggressiveOptimization: the box-free `is ISpanFormattable` pattern relies on the optimising
-    // compiler; tier-0 JIT code would box every value type (24 bytes each). NativeAOT is unaffected.
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-    public readonly void AppendFormatted<T>(T value, string? format)
-    {
-        // An enum is ISpanFormattable but boxed to be formatted through it, 24 B a hole: a named value is written
-        // from its type's names, kept once. A combination of flags or a number with no name goes on as before.
-        if (typeof(T).IsEnum && format == null && EnumNames<T>.Name(value) is string name)
-        {
-            _ui.AppendChars(name);
-            return;
-        }
-
-        // Value types implementing ISpanFormattable (numbers, dates, ...) format without boxing.
-        if (value is ISpanFormattable)
-        {
-            while (true)
-            {
-                if (((ISpanFormattable)value).TryFormat(_ui.FreeChars, out int written, format, _provider))
-                {
-                    _ui.CharCount += written;
-                    return;
-                }
-
-                _ui.GrowChars();
-            }
-        }
-
-        _ui.AppendChars(
-            value is IFormattable formattable ? formattable.ToString(format, _provider) : value?.ToString());
-    }
+    public readonly void AppendFormatted<T>(T value, string? format) => _ui.AppendValue(value, format, _provider);
 }
 
 // The arrows of the mark a middle press scrolls from, along the axes it scrolls, round a dot where it was pressed.

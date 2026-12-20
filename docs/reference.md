@@ -227,12 +227,13 @@ the state changes, so none re-runs `Render`.
   growing child) holds its size with `KeepSize()`, and its siblings give way instead.
 - **Text built each render.** `Text($"{n} items")` writes into the frame's own buffer and allocates
   nothing, and so does a control taking one text: `MenuItem($"Add {word} to the dictionary", LearnCommand)`,
-  `DialogTitle($"Save {name}?")`, `Avatar($"{first} {last}", tone)`, and a name, `.Label($"More options for {name}")`
-  (as `label:` it's a string first: chain it). Elsewhere `Format($"...")` gives the same as a
+  `DialogTitle($"Save {name}?")`, `Avatar($"{first} {last}", tone)`, and a name, `label: $"More options for {name}"`
+  in the call or `.Label($"...")` after it (a name chosen between two is chained, `.Label(busy ? "..." :
+  Format($"..."))`). Elsewhere `Format($"...")` gives the same as a
   span: a `? :` choosing between texts, a local, `Confirm`'s title and text, a helper's return
   (`ReadOnlySpan<char> Activity() => Format($"{shells} shells")`), held until the next render. A `string` built with `$""` and passed
   anywhere else allocates on every render. A hole is formatted into the text itself when its value is a number, a
-  date, an enum, a `bool` or text; a record, a tuple or a struct with no `ToString` of its own makes a string, and
+  date, an enum, a `bool` or text; a tuple, or a record or a struct with no `ToString` of its own, makes a string, and
   GPUCS001 says so.
 - **Opacity fades the whole element.** `.Opacity(0.5f)` (and a disabled control's dimming) fades an element and
   everything in it as one picture, as CSS's `opacity` does: a faded card's fill doesn't show through its text.
@@ -985,8 +986,8 @@ takes the chain as any (`using (Content(folder.Name).Pad(24).Gap(12))`), the win
 reader, named after it, and the window's title, in its title bar and the task switcher. An app that shows one page at
 a time places the page (`Place(_inbox)`, a `Page`) and each page has its own `Content`, so the title follows the
 page; a render with none gives the window back its `Title`. `WindowTitle(text)` alone renames the window without a
-landmark (a dirty marker on a document's name). A second `Content` in one render is GPUCS016, and one anywhere in
-the window `check`'s `two-content`. A mouse's side buttons
+landmark (a dirty marker on a document's name). A second `Content` in one render is GPUCS016 (one in an if and one in its else, or in two cases, is a page
+showing one or the other), and one anywhere in the window `check`'s `two-content`. A mouse's side buttons
 come as the keys `Keys.BrowserBack` and `Keys.BrowserForward`, as a keyboard's Back and Forward keys do, so
 `Shortcut(Keys.BrowserBack, KeyModifiers.None, BackCommand)` takes both, a focused text field too.
 
@@ -1642,6 +1643,7 @@ compiler and the editor report these at the line:
 | GPUCS013 | warning | a page's `[Command]` method taking a `UiContext`, `void Copy(UiContext ui)`: the page's bare calls reach the window the command runs for (`Now`, `Focus("id")`, `SetClipboard(text)`, `OpenWindow(...)`, `Context` for the rest), so drop the parameter |
 | GPUCS014 | warning | a page's constructor starting async work, `LoadSessions()` an `async void` or `_ = LoadAsync()`: nothing awaits it there and its awaits carry on on the thread pool, writing state the render reads; start it in `Started(ui)`, which runs as a command does |
 | GPUCS015 | warning | waiting on a task on the app thread, `task.Result`, `task.Wait()`, `task.GetAwaiter().GetResult()` or `Task.WaitAll`, in a page or a class it calls: an await in the task carries on on the app thread, which the wait holds, so the window hangs; `await` it in an async command or `Run(...)` it. `Main`, a lambda, `Task.Run(...)`'s task and one awaited or checked `IsCompleted` first are left alone |
+| GPUCS016 | warning | a second `Content(...)` in one render: after one that runs on every path to it, before one on every path from it, or in a loop; two in an if and its else, two cases of a switch or the sides of a `?:` are one or the other and left alone |
 | GPUCS017 | error | a key in a translation (`Strings/fr.txt`) that the source language's file doesn't declare: a typo, or a key renamed there; the message names the nearest key |
 | GPUCS018 | error | a line of a `Strings` file it can't use: no `=`, a hole the key doesn't take (`{nmae}`), a hole of a type a phrase can't hold, more than four holes, a translation declaring holes, a plural with no `other` form, a key twice |
 | GPUCS019 | warning | a translation lacking keys the source has, counted and named once a file: they show in the source language until translated |

@@ -16,7 +16,7 @@ public abstract partial class App
         NumberState state,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<Command> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -35,7 +35,7 @@ public abstract partial class App
         DateState state,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<Command> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -54,7 +54,7 @@ public abstract partial class App
         ColorState state,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<Command> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -73,7 +73,7 @@ public abstract partial class App
         SliderState state,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<Command> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -93,7 +93,7 @@ public abstract partial class App
         SelectOption[] options,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<Command> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -113,7 +113,7 @@ public abstract partial class App
         SplitState state,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<Command> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -134,7 +134,7 @@ public abstract partial class App
         int count,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<Command> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -153,7 +153,7 @@ public abstract partial class App
         WebViewState state,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<Command> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
