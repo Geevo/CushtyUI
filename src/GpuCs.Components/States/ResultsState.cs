@@ -21,43 +21,59 @@ public sealed class ResultsState : ControlState
     // The results made so far in this render, each given the next number.
     private int _made;
 
-    // The lit one is to be brought into view once the results for what was typed are made.
-    private bool _reveal;
+    // Typed since the keys or a click last lit one: the first is lit when there are results, as many renders on as
+    // they take to come (a search that runs while the app waits lists none at first).
+    private bool _firstWanted;
+
+    // The first lit by typing is brought into view even where it was lit already.
+    private bool _revealFirst;
 
     internal void Begin() => _made = 0;
 
     internal int Next() => _made++;
 
-    /// <summary>Lights none: the keys go back to moving in the field.</summary>
+    /// <summary>Lights none, and none is lit until the keys or a click light one.</summary>
     public void Clear()
     {
         Active = -1;
+        _firstWanted = false;
     }
 
-    // What the app shows now is known. A lit result past the end goes to the last, drawn lit next frame: what
-    // Enter takes is always the one shown lit. After typing, the first is brought into view.
+    // What the app shows now is known. Whenever this changes which is lit, the one lit now is brought into view and
+    // drawn lit next frame: what Enter takes is always the one shown lit. After typing it's the first, once there's
+    // one; with fewer results than the one lit, the last.
     protected override void OnRendered()
     {
         Count = _made;
-        if (Active >= Count)
+        int lit = Active;
+        if (_firstWanted && Count > 0)
         {
-            Active = Count - 1;
+            lit = 0;
+            _firstWanted = false;
+        }
+
+        lit = Math.Min(lit, Count - 1);
+        bool changed = lit != Active;
+        if (lit >= 0 && (changed || _revealFirst))
+        {
+            RevealPart(lit);
+        }
+
+        if (changed)
+        {
+            Active = lit;
             Redraw();
         }
 
-        if (_reveal && Active >= 0)
-        {
-            RevealPart(Active);
-        }
-
-        _reveal = false;
+        _revealFirst = false;
     }
 
-    // Typing lights the first result, whatever the list will be for the new text.
+    // Typing lights the first result, whatever the list will be for the new text, and brings it into view.
     protected override void OnEdited()
     {
         Active = 0;
-        _reveal = true;
+        _firstWanted = true;
+        _revealFirst = true;
         Redraw();
     }
 
@@ -65,6 +81,7 @@ public sealed class ResultsState : ControlState
     protected override void OnClick(int part)
     {
         Active = part;
+        _firstWanted = false;
         Redraw();
     }
 
@@ -96,6 +113,7 @@ public sealed class ResultsState : ControlState
 
     private bool Light(int result)
     {
+        _firstWanted = false;
         Active = Math.Clamp(result, 0, Count - 1);
         RevealPart(Active);
         Redraw();

@@ -328,6 +328,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
     public int LayoutPasses => _layout.ExtraPasses;
 
     private readonly List<int> _revealNew = []; // elements to scroll into view once they are laid out
+    private bool _controlsRendering;
 
     /// <summary>
     /// Reconciles <paramref name="ui"/> into the tree and lays it out. With <paramref name="animate"/>
@@ -377,7 +378,10 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
         CheckHeld();
         RestoreListFocus();
         RingChosenCell();
+        // A control told it was rendered lays out nothing yet: what it brings into view is, once laid out.
+        _controlsRendering = true;
         _controls.Rendered();
+        _controlsRendering = false;
         if (themeChanged)
         {
             RepaintAll();

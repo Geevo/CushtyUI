@@ -4,13 +4,15 @@ using GpuCs.UI;
 
 namespace GpuCs.Tests;
 
-// A search over fifty things, more than its list shows; under 500 px wide it lists two.
+// A search over fifty things, more than its list shows; under 500 px wide it lists fewer, and while it waits, none.
 internal sealed partial class FindApp : App
 {
     public readonly TextEditor Query = new();
     public readonly ResultsState Found = new();
     public readonly List<int> Items = [.. Enumerable.Range(0, 50)];
     public int Opened = -1;
+    public int Narrow = 2;
+    public bool Waiting;
 
     protected override void Render()
     {
@@ -18,7 +20,7 @@ internal sealed partial class FindApp : App
         using (Results(Found).Grow().Gap(8))
         {
             SearchField(Query, "Find").OnChange(FindCommand);
-            int shown = Below(500) ? 2 : Items.Count;
+            int shown = Waiting ? 0 : Below(500) ? Narrow : Items.Count;
             using (ResultList(label: "Found").Grow().ScrollY())
             {
                 for (int i = 0; i < shown; i++)
@@ -41,9 +43,9 @@ internal sealed partial class FindApp : App
 
 public class ResultsTests
 {
-    private static HeadlessHost Open(FindApp app, FontLibrary fonts)
+    private static HeadlessHost Open(FindApp app, FontLibrary fonts, int height = 400)
     {
-        var host = new HeadlessHost(app, new HeadlessOptions { Width = 600, Height = 400, Fonts = fonts });
+        var host = new HeadlessHost(app, new HeadlessOptions { Width = 600, Height = height, Fonts = fonts });
         host.Settle();
         host.Click("Find", Role.TextField);
         host.Type("i");
@@ -103,6 +105,46 @@ public class ResultsTests
         host.Key(Keys.Enter);
         host.Settle();
         await Assert.That(app.Opened).IsEqualTo(1);
+    }
+
+    // Fewer results than the one lit in a smaller window, the last of them below the list: it's lit and brought into
+    // view.
+    [Test]
+    public async Task FewerResultsBringTheLastLitIntoView()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new FindApp { Narrow = 23 };
+        using HeadlessHost host = Open(app, fonts, height: 900);
+        host.Key(Keys.PageDown);
+        host.Key(Keys.PageDown);
+        host.Key(Keys.PageDown);
+        host.Settle();
+        await Assert.That(Lit(host)?.Name).IsEqualTo("Item 24");
+
+        host.Resize(400, 400);
+        host.Settle();
+        SemanticNode lit = Lit(host)!;
+        await Assert.That(lit.Name).IsEqualTo("Item 22");
+        await Assert.That(InView(host, lit)).IsTrue().Because($"lit at {lit.Bounds}");
+    }
+
+    // Results that come after the typing, none listed while the search runs: the first is lit when they come.
+    [Test]
+    public async Task ResultsThatComeLaterLightTheFirst()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new FindApp { Waiting = true };
+        using HeadlessHost host = Open(app, fonts);
+        await Assert.That(Lit(host)).IsNull();
+
+        app.Waiting = false;
+        host.Resize(601, 400);
+        host.Settle();
+        await Assert.That(Lit(host)?.Name).IsEqualTo("Item 0");
+
+        host.Key(Keys.Enter);
+        host.Settle();
+        await Assert.That(app.Opened).IsEqualTo(0);
     }
 
     // The results put in another order with one lit: what Enter takes is the one lit, whichever it is now.
