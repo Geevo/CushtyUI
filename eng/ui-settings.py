@@ -17,8 +17,19 @@ import pathlib
 SETTINGS = [
     ("id", "ElementId?", "element.SetId(id.Value.Value)"),
     ("role", "Role?", "element.Role(role.Value)"),
-    ("label", "string?", "element.Label(label)"),
+    ("label", "UiLabel<TMsg>", "label.ApplyTo(element)"),  # does nothing when none was given
 ]
+
+
+def setting_parameter(setting, type_, msg_type="TMsg", owner='""'):
+    """
+    A setting's parameter, left out by default. A label takes a string or $"..." formatted into the render's text,
+    label: $"Remove {name}", from the Ui its handler is made with: the method's own (owner "") or its ui parameter.
+    """
+    declared = type_.replace("TMsg", msg_type)
+    if type_.startswith("UiLabel"):
+        return f"[InterpolatedStringHandlerArgument({owner})] {declared} {setting} = default"
+    return f"{declared} {setting} = {'false' if type_ == 'bool' else 'null'}"
 
 # An element call: its name, its own parameters (declaration, then how they're passed on), whether it opens, and
 # the attributes its first parameter carries. Each one's body is the method named <Name>Core.
@@ -401,7 +412,7 @@ def main():
         own = own_names(declaration)
         settings = [s for s in SETTINGS if s[0] not in own]
         parameters = split_parameters(declaration)
-        parameters += [f"{type_} {setting} = {'false' if type_ == 'bool' else 'null'}" for setting, type_, _ in settings]
+        parameters += [setting_parameter(setting, type_) for setting, type_, _ in settings]
         parameters += caller
         core_args = (forward + ", " if forward else "") + "callerFile, callerLine, callerMember"
         # Kept to 120 columns: the file's own usings name VectorPath, and a call made once needs no parameter types.
@@ -429,6 +440,9 @@ def main():
         for setting, type_, action in settings:
             test = f"{setting} != null" if type_ == "string?" else f"{setting}.HasValue"
             write("")
+            if type_.startswith("UiLabel"):
+                write(f"        {action};")
+                continue
             write(f"        if ({test})")
             write("        {")
             write(f"            {action};")
@@ -555,8 +569,7 @@ def write_components(root, calls):
         settings = [s for s in SETTINGS if s[0] not in own]
         parameters = ["this Ui<TMsg> ui"]
         parameters += [part.replace('Argument("")', 'Argument("ui")') for part in split_parameters(declaration)]
-        parameters += [f"{type_} {setting} = {'false' if type_ == 'bool' else 'null'}"
-                       for setting, type_, _ in settings]
+        parameters += [setting_parameter(setting, type_, owner='"ui"') for setting, type_, _ in settings]
         parameters += CALLER_PARTS
         core_args = "ui, " + re.sub(r"\bFormat\(", "ui.Format(", forward) + (", " if forward else "")
         core_args += "callerFile, callerLine, callerMember"
@@ -584,6 +597,9 @@ def write_components(root, calls):
             comp_action = "element.Id(id.Value)" if setting == "id" else action
             test = f"{setting} != null" if type_ == "string?" else f"{setting}.HasValue"
             w("")
+            if type_.startswith("UiLabel"):
+                w(f"        {comp_action};")
+                continue
             w(f"        if ({test})")
             w("        {")
             w(f"            {comp_action};")
@@ -625,8 +641,7 @@ def write_host_elements(root, rel_path, namespace, class_decl, target, extra_usi
         own = own_names(declaration)
         settings = [s for s in SETTINGS if s[0] not in own]
         parameters = [p.replace("TMsg", msg_type) for p in split_parameters(declaration)]
-        parameters += [f"{type_.replace('TMsg', msg_type)} {setting} = {'false' if type_ == 'bool' else 'null'}"
-                       for setting, type_, _ in settings]
+        parameters += [setting_parameter(setting, type_, msg_type) for setting, type_, _ in settings]
         parameters += CALLER_PARTS
         args = declaration_args(declaration)
         args += [f"{setting}: {setting}" for setting, _, _ in settings]
@@ -683,8 +698,7 @@ def write_host_quiet(root, rel_path, class_decl, target, entries):
         own = own_names(declaration)
         settings = [s for s in SETTINGS if s[0] not in own]
         parameters = split_parameters(declaration)
-        parameters += [f"{type_.replace('TMsg', 'Command')} {setting} = {'false' if type_ == 'bool' else 'null'}"
-                       for setting, type_, _ in settings]
+        parameters += [setting_parameter(setting, type_, "Command") for setting, type_, _ in settings]
         parameters += CALLER_PARTS
         named = [f"{setting}: {setting}" for setting, _, _ in settings]
         named += ["callerFile: callerFile", "callerLine: callerLine", "callerMember: callerMember"]
@@ -733,8 +747,7 @@ def write_quiet(root, rel_path, class_name, entries):
         own = own_names(declaration)
         settings = [s for s in SETTINGS if s[0] not in own]
         parameters = ["this Ui<Command> ui", declaration]
-        parameters += [f"{type_.replace('TMsg', 'Command')} {setting} = {'false' if type_ == 'bool' else 'null'}"
-                       for setting, type_, _ in settings]
+        parameters += [setting_parameter(setting, type_, "Command", '"ui"') for setting, type_, _ in settings]
         parameters += CALLER_PARTS
         named = [f"{setting}: {setting}" for setting, _, _ in settings]
         named += ["callerFile: callerFile", "callerLine: callerLine", "callerMember: callerMember"]

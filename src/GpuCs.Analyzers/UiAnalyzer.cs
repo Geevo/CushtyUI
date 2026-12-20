@@ -408,8 +408,8 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
         }
         else if (argument.Parameter?.Name == "label" && !span)
         {
-            how = "an optional argument can't take $\"...\" without making a string, so chain the name instead: "
-                + $"{name}(...).Label($\"...\") formats into the render's own text";
+            how = "label: formats $\"...\" into the render's own text only when the $\"...\" is its whole argument, "
+                + $"so chain a name chosen between two: {name}(...).Label(busy ? \"...\" : Format($\"...\"))";
         }
         else if (span)
         {
@@ -664,12 +664,14 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
         }
     }
 
-    // A call's argument for the parameter named so is missing, empty or null: the icon-only Button has no text, and
-    // label: left out is null.
+    // A call's argument for the parameter named so is missing, left out, empty or null: the icon-only Button has no
+    // text, and label: left out is its default.
     private static bool SaysNothing(IInvocationOperation call, string parameter)
     {
         IArgumentOperation? argument = call.Arguments.FirstOrDefault(given => given.Parameter?.Name == parameter);
-        return argument == null || Unwrap(argument.Value).ConstantValue is { HasValue: true, Value: "" or null };
+        return argument == null
+            || argument.ArgumentKind == ArgumentKind.DefaultValue
+            || Unwrap(argument.Value).ConstantValue is { HasValue: true, Value: "" or null };
     }
 
     // GPUCS002: ColorF made from literals, passed straight to an element.

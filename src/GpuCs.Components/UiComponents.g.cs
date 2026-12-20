@@ -20,7 +20,7 @@ public static partial class UiComponents
         Axis direction = Axis.Column,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
@@ -37,10 +37,7 @@ public static partial class UiComponents
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return ui.Open(element);
     }
@@ -54,7 +51,7 @@ public static partial class UiComponents
         TabLook look = TabLook.Underline,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
@@ -71,10 +68,7 @@ public static partial class UiComponents
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return ui.Open(element);
     }
@@ -87,7 +81,7 @@ public static partial class UiComponents
         this Ui<TMsg> ui,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
@@ -104,10 +98,7 @@ public static partial class UiComponents
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return ui.Open(element);
     }
@@ -121,7 +112,7 @@ public static partial class UiComponents
         TransitionEdge edge = TransitionEdge.Bottom,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
@@ -138,10 +129,7 @@ public static partial class UiComponents
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return ui.Open(element);
     }
@@ -154,7 +142,7 @@ public static partial class UiComponents
         this Ui<TMsg> ui,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
@@ -171,10 +159,7 @@ public static partial class UiComponents
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return ui.Open(element);
     }
@@ -188,7 +173,7 @@ public static partial class UiComponents
         ButtonKind kind = ButtonKind.Standard,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
@@ -205,10 +190,7 @@ public static partial class UiComponents
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return element;
     }
@@ -222,7 +204,7 @@ public static partial class UiComponents
         ButtonKind kind = ButtonKind.Standard,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
@@ -239,10 +221,7 @@ public static partial class UiComponents
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return element;
     }
@@ -256,7 +235,7 @@ public static partial class UiComponents
         ButtonKind kind = ButtonKind.Standard,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
@@ -273,10 +252,7 @@ public static partial class UiComponents
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return element;
     }
@@ -299,7 +275,7 @@ public static partial class UiComponents
         ButtonKind kind = ButtonKind.Standard,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
@@ -316,10 +292,7 @@ public static partial class UiComponents
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return element;
     }
@@ -342,7 +315,7 @@ public static partial class UiComponents
         ButtonKind kind = ButtonKind.Standard,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
@@ -360,10 +333,7 @@ public static partial class UiComponents
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return element;
     }
@@ -386,7 +356,7 @@ public static partial class UiComponents
         ButtonKind kind = ButtonKind.Standard,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
@@ -404,10 +374,7 @@ public static partial class UiComponents
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return element;
     }
@@ -429,7 +396,7 @@ public static partial class UiComponents
         ButtonKind kind = ButtonKind.Standard,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
@@ -446,10 +413,7 @@ public static partial class UiComponents
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return element;
     }
@@ -803,7 +767,7 @@ public static partial class UiComponents
         SwitchStyle? style = null,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
@@ -820,10 +784,7 @@ public static partial class UiComponents
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return element;
     }
@@ -846,7 +807,7 @@ public static partial class UiComponents
         SwitchStyle? style = null,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
@@ -864,10 +825,7 @@ public static partial class UiComponents
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return element;
     }
@@ -890,7 +848,7 @@ public static partial class UiComponents
         SwitchStyle? style = null,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
@@ -908,10 +866,7 @@ public static partial class UiComponents
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return element;
     }
@@ -933,7 +888,7 @@ public static partial class UiComponents
         SwitchStyle? style = null,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
@@ -950,10 +905,7 @@ public static partial class UiComponents
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return element;
     }
@@ -966,7 +918,7 @@ public static partial class UiComponents
         string? placeholder = null,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
@@ -983,10 +935,7 @@ public static partial class UiComponents
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return element;
     }
@@ -1001,7 +950,7 @@ public static partial class UiComponents
         TMsg toggleReveal,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
@@ -1019,10 +968,7 @@ public static partial class UiComponents
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return element;
     }
@@ -1035,7 +981,7 @@ public static partial class UiComponents
         string? placeholder = null,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
@@ -1052,10 +998,7 @@ public static partial class UiComponents
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return element;
     }
@@ -1068,7 +1011,7 @@ public static partial class UiComponents
         TMsg changed,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
@@ -1085,10 +1028,7 @@ public static partial class UiComponents
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return element;
     }
@@ -1101,7 +1041,7 @@ public static partial class UiComponents
         TMsg changed,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
@@ -1118,10 +1058,7 @@ public static partial class UiComponents
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return element;
     }
@@ -1134,7 +1071,7 @@ public static partial class UiComponents
         TMsg changed,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
@@ -1151,10 +1088,7 @@ public static partial class UiComponents
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return element;
     }
@@ -1166,7 +1100,7 @@ public static partial class UiComponents
         float fraction,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
@@ -1183,10 +1117,7 @@ public static partial class UiComponents
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return element;
     }
@@ -1197,7 +1128,7 @@ public static partial class UiComponents
         this Ui<TMsg> ui,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
@@ -1214,10 +1145,7 @@ public static partial class UiComponents
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return element;
     }
@@ -1234,7 +1162,7 @@ public static partial class UiComponents
         ColorF? to = null,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
@@ -1252,10 +1180,7 @@ public static partial class UiComponents
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return ui.Open(element);
     }
@@ -1266,7 +1191,7 @@ public static partial class UiComponents
         this Ui<TMsg> ui,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
@@ -1283,10 +1208,7 @@ public static partial class UiComponents
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return element;
     }
@@ -1297,7 +1219,7 @@ public static partial class UiComponents
         this Ui<TMsg> ui,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
@@ -1314,10 +1236,7 @@ public static partial class UiComponents
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return element;
     }
@@ -1330,7 +1249,7 @@ public static partial class UiComponents
         NoticeKind kind = NoticeKind.Info,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
@@ -1347,10 +1266,7 @@ public static partial class UiComponents
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return element;
     }
@@ -1363,7 +1279,7 @@ public static partial class UiComponents
         NoticeKind kind = NoticeKind.Info,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
@@ -1380,10 +1296,7 @@ public static partial class UiComponents
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return element;
     }
@@ -1396,7 +1309,7 @@ public static partial class UiComponents
         NoticeKind kind = NoticeKind.Info,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
@@ -1413,10 +1326,7 @@ public static partial class UiComponents
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return element;
     }
@@ -1439,7 +1349,7 @@ public static partial class UiComponents
         AvatarLook look = AvatarLook.Solid,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
@@ -1456,10 +1366,7 @@ public static partial class UiComponents
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return element;
     }
@@ -1482,7 +1389,7 @@ public static partial class UiComponents
         AvatarLook look = AvatarLook.Solid,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
@@ -1500,10 +1407,7 @@ public static partial class UiComponents
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return element;
     }
@@ -1526,7 +1430,7 @@ public static partial class UiComponents
         AvatarLook look = AvatarLook.Solid,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
@@ -1544,10 +1448,7 @@ public static partial class UiComponents
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return element;
     }
@@ -1560,7 +1461,7 @@ public static partial class UiComponents
         ReadOnlySpan<char> text,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
@@ -1577,10 +1478,7 @@ public static partial class UiComponents
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return element;
     }
@@ -1593,7 +1491,7 @@ public static partial class UiComponents
         [InterpolatedStringHandlerArgument("ui")] ref UiTextHandler<TMsg> text,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
@@ -1610,10 +1508,7 @@ public static partial class UiComponents
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return element;
     }
@@ -1626,7 +1521,7 @@ public static partial class UiComponents
         Phrase text,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
@@ -1643,10 +1538,7 @@ public static partial class UiComponents
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return element;
     }
@@ -1660,7 +1552,7 @@ public static partial class UiComponents
         TMsg close,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
@@ -1677,10 +1569,7 @@ public static partial class UiComponents
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return element;
     }
@@ -1694,7 +1583,7 @@ public static partial class UiComponents
         TMsg close,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
@@ -1711,10 +1600,7 @@ public static partial class UiComponents
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return element;
     }
@@ -1728,7 +1614,7 @@ public static partial class UiComponents
         TMsg close,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
@@ -1745,10 +1631,7 @@ public static partial class UiComponents
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return element;
     }
@@ -1760,7 +1643,7 @@ public static partial class UiComponents
         NoticeKind kind,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
@@ -1777,10 +1660,7 @@ public static partial class UiComponents
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return element;
     }
@@ -1793,7 +1673,7 @@ public static partial class UiComponents
         TMsg close,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
@@ -1810,10 +1690,7 @@ public static partial class UiComponents
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return element;
     }
@@ -1829,7 +1706,7 @@ public static partial class UiComponents
         TMsg? close = null,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
@@ -1846,10 +1723,7 @@ public static partial class UiComponents
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return ui.Open(element);
     }
@@ -1948,7 +1822,7 @@ public static partial class UiComponents
         TMsg toggle,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
@@ -1965,10 +1839,7 @@ public static partial class UiComponents
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return element;
     }
@@ -1981,7 +1852,7 @@ public static partial class UiComponents
         this Ui<TMsg> ui,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
@@ -1998,10 +1869,7 @@ public static partial class UiComponents
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return ui.Open(element);
     }
@@ -2099,7 +1967,7 @@ public static partial class UiComponents
         TMsg select,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
@@ -2116,10 +1984,7 @@ public static partial class UiComponents
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return element;
     }
@@ -2132,7 +1997,7 @@ public static partial class UiComponents
         TMsg changed,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
@@ -2149,10 +2014,7 @@ public static partial class UiComponents
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return element;
     }
@@ -2166,7 +2028,7 @@ public static partial class UiComponents
         TMsg changed,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
@@ -2183,10 +2045,7 @@ public static partial class UiComponents
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return element;
     }
@@ -2202,7 +2061,7 @@ public static partial class UiComponents
         IReadOnlyList<string>? descriptions = null,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
@@ -2220,10 +2079,7 @@ public static partial class UiComponents
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return element;
     }
@@ -2240,7 +2096,7 @@ public static partial class UiComponents
         PaletteWords words = default,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
@@ -2258,10 +2114,7 @@ public static partial class UiComponents
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return element;
     }
@@ -2329,7 +2182,7 @@ public static partial class UiComponents
         string? placeholder = null,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
@@ -2347,10 +2200,7 @@ public static partial class UiComponents
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return element;
     }
@@ -2373,7 +2223,7 @@ public static partial class UiComponents
         string? placeholder = null,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
@@ -2391,10 +2241,7 @@ public static partial class UiComponents
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return element;
     }
@@ -2419,7 +2266,7 @@ public static partial class UiComponents
         string? placeholder = null,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
@@ -2437,10 +2284,7 @@ public static partial class UiComponents
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return element;
     }
@@ -2453,7 +2297,7 @@ public static partial class UiComponents
         RichTextStyle style = default,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
@@ -2470,10 +2314,7 @@ public static partial class UiComponents
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return element;
     }
@@ -2487,7 +2328,7 @@ public static partial class UiComponents
         RichTextStyle style = default,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
@@ -2504,10 +2345,7 @@ public static partial class UiComponents
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return element;
     }
@@ -2529,7 +2367,7 @@ public static partial class UiComponents
         Func<MarkdownPart, bool>? codeBlocks = null,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
@@ -2546,10 +2384,7 @@ public static partial class UiComponents
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return element;
     }
@@ -2573,7 +2408,7 @@ public static partial class UiComponents
         Func<MarkdownPart, bool>? codeBlocks = null,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
@@ -2591,10 +2426,7 @@ public static partial class UiComponents
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return element;
     }
@@ -2608,7 +2440,7 @@ public static partial class UiComponents
         RichTextStyle style = default,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
@@ -2625,10 +2457,7 @@ public static partial class UiComponents
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return element;
     }
@@ -2641,7 +2470,7 @@ public static partial class UiComponents
         RichTextStyle style = default,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
@@ -2658,10 +2487,7 @@ public static partial class UiComponents
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return element;
     }
@@ -2675,7 +2501,7 @@ public static partial class UiComponents
         RichTextStyle style = default,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
@@ -2692,10 +2518,7 @@ public static partial class UiComponents
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return element;
     }
@@ -2712,7 +2535,7 @@ public static partial class UiComponents
         bool cursor = true,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
@@ -2730,10 +2553,7 @@ public static partial class UiComponents
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return element;
     }
@@ -2746,7 +2566,7 @@ public static partial class UiComponents
         TMsg changed,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
@@ -2763,10 +2583,7 @@ public static partial class UiComponents
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return element;
     }
@@ -2781,7 +2598,7 @@ public static partial class UiComponents
         TMsg changed,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
@@ -2798,10 +2615,7 @@ public static partial class UiComponents
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return element;
     }
@@ -2817,7 +2631,7 @@ public static partial class UiComponents
         TMsg changed,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
@@ -2834,10 +2648,7 @@ public static partial class UiComponents
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return ui.Open(element);
     }
@@ -2853,7 +2664,7 @@ public static partial class UiComponents
         int row,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
@@ -2870,10 +2681,7 @@ public static partial class UiComponents
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return ui.Open(element);
     }
@@ -2888,7 +2696,7 @@ public static partial class UiComponents
         TMsg changed,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
@@ -2905,10 +2713,7 @@ public static partial class UiComponents
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return ui.Open(element);
     }
@@ -2923,7 +2728,7 @@ public static partial class UiComponents
         TMsg toggle,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
@@ -2940,10 +2745,7 @@ public static partial class UiComponents
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return ui.Open(element);
     }
@@ -2956,7 +2758,7 @@ public static partial class UiComponents
         TMsg toggle,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
@@ -2973,10 +2775,7 @@ public static partial class UiComponents
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return element;
     }
@@ -2992,7 +2791,7 @@ public static partial class UiComponents
         TMsg toggle,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
@@ -3009,10 +2808,7 @@ public static partial class UiComponents
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return ui.Open(element);
     }
@@ -3028,7 +2824,7 @@ public static partial class UiComponents
         TMsg toggle,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
@@ -3046,10 +2842,7 @@ public static partial class UiComponents
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return ui.Open(element);
     }
@@ -3065,7 +2858,7 @@ public static partial class UiComponents
         TMsg toggle,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
@@ -3082,10 +2875,7 @@ public static partial class UiComponents
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return ui.Open(element);
     }
@@ -3098,7 +2888,7 @@ public static partial class UiComponents
         this Ui<TMsg> ui,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
@@ -3115,10 +2905,7 @@ public static partial class UiComponents
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return ui.Open(element);
     }
@@ -3131,7 +2918,7 @@ public static partial class UiComponents
         TMsg changed,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
@@ -3148,10 +2935,7 @@ public static partial class UiComponents
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return element;
     }
@@ -3164,7 +2948,7 @@ public static partial class UiComponents
         this Ui<TMsg> ui,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
@@ -3181,10 +2965,7 @@ public static partial class UiComponents
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return ui.Open(element);
     }
@@ -3196,7 +2977,7 @@ public static partial class UiComponents
         ReadOnlySpan<char> title,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
@@ -3213,10 +2994,7 @@ public static partial class UiComponents
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return element;
     }
@@ -3228,7 +3006,7 @@ public static partial class UiComponents
         [InterpolatedStringHandlerArgument("ui")] ref UiTextHandler<TMsg> title,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
@@ -3245,10 +3023,7 @@ public static partial class UiComponents
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return element;
     }
@@ -3260,7 +3035,7 @@ public static partial class UiComponents
         Phrase title,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
@@ -3277,10 +3052,7 @@ public static partial class UiComponents
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return element;
     }
@@ -3293,7 +3065,7 @@ public static partial class UiComponents
         this Ui<TMsg> ui,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
@@ -3310,10 +3082,7 @@ public static partial class UiComponents
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return ui.Open(element);
     }
@@ -3544,7 +3313,7 @@ public static partial class UiComponents
         PopupPlacement placement = PopupPlacement.Below,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
@@ -3561,10 +3330,7 @@ public static partial class UiComponents
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return ui.Open(element);
     }
@@ -3809,7 +3575,7 @@ public static partial class UiComponents
         ReadOnlySpan<char> heading,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
@@ -3826,10 +3592,7 @@ public static partial class UiComponents
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return element;
     }
@@ -3841,7 +3604,7 @@ public static partial class UiComponents
         [InterpolatedStringHandlerArgument("ui")] ref UiTextHandler<TMsg> heading,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
@@ -3858,10 +3621,7 @@ public static partial class UiComponents
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return element;
     }
@@ -3873,7 +3633,7 @@ public static partial class UiComponents
         Phrase heading,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
@@ -3890,10 +3650,7 @@ public static partial class UiComponents
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return element;
     }
@@ -3904,7 +3661,7 @@ public static partial class UiComponents
         this Ui<TMsg> ui,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
@@ -3921,10 +3678,7 @@ public static partial class UiComponents
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return element;
     }
@@ -4056,7 +3810,7 @@ public static partial class UiComponents
         this Ui<TMsg> ui,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
@@ -4073,10 +3827,7 @@ public static partial class UiComponents
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return ui.Open(element);
     }
@@ -4089,7 +3840,7 @@ public static partial class UiComponents
         this Ui<TMsg> ui,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
@@ -4106,10 +3857,7 @@ public static partial class UiComponents
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return ui.Open(element);
     }
@@ -4124,7 +3872,7 @@ public static partial class UiComponents
         TMsg select,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
@@ -4141,10 +3889,7 @@ public static partial class UiComponents
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return ui.Open(element);
     }
@@ -4188,7 +3933,7 @@ public static partial class UiComponents
         TMsg ok,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
@@ -4205,10 +3950,7 @@ public static partial class UiComponents
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return element;
     }
@@ -4225,7 +3967,7 @@ public static partial class UiComponents
         ButtonKind kind = ButtonKind.Primary,
         ElementId? id = null,
         Role? role = null,
-        string? label = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
@@ -4243,10 +3985,7 @@ public static partial class UiComponents
             element.Role(role.Value);
         }
 
-        if (label != null)
-        {
-            element.Label(label);
-        }
+        label.ApplyTo(element);
 
         return element;
     }

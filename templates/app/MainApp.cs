@@ -30,7 +30,7 @@ public sealed partial class MainApp : App
                     using (Row(id: id).PadX(12).PadY(8).Gap(8).ItemsCenter().Fill(Colors.Surface).Radius(8))
                     {
                         Text(name).Grow().Wrap();
-                        Button("Remove", RemoveCommand(id), ButtonKind.Link).Label($"Remove {name}");
+                        Button("Remove", RemoveCommand(id), ButtonKind.Link, label: $"Remove {name}");
                     }
                 }
             }

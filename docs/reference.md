@@ -227,8 +227,9 @@ the state changes, so none re-runs `Render`.
   growing child) holds its size with `KeepSize()`, and its siblings give way instead.
 - **Text built each render.** `Text($"{n} items")` writes into the frame's own buffer and allocates
   nothing, and so does a control taking one text: `MenuItem($"Add {word} to the dictionary", LearnCommand)`,
-  `DialogTitle($"Save {name}?")`, `Avatar($"{first} {last}", tone)`, and a name, `.Label($"More options for {name}")`
-  (as `label:` it's a string first: chain it). Elsewhere `Format($"...")` gives the same as a
+  `DialogTitle($"Save {name}?")`, `Avatar($"{first} {last}", tone)`, and a name, `label: $"More options for {name}"`
+  in the call or `.Label($"...")` after it (a name chosen between two is chained, `.Label(busy ? "..." :
+  Format($"..."))`). Elsewhere `Format($"...")` gives the same as a
   span: a `? :` choosing between texts, a local, `Confirm`'s title and text, a helper's return
   (`ReadOnlySpan<char> Activity() => Format($"{shells} shells")`), held until the next render. A `string` built with `$""` and passed
   anywhere else allocates on every render. A hole is formatted into the text itself when its value is a number, a

@@ -46,7 +46,7 @@ public sealed partial class NotesApp : App
                     using (Row(id: id).PadX(12).PadY(8).Gap(8).Fill(Colors.Surface).Radius(8))
                     {
                         Text(text).Grow().Wrap();
-                        Button("Remove", RemoveCommand(id), ButtonKind.Link).Label($"Remove {text}");
+                        Button("Remove", RemoveCommand(id), ButtonKind.Link, label: $"Remove {text}");
                     }
                 }
             }

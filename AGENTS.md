@@ -118,7 +118,7 @@ gpu-cs's own native libraries: in a worktree, link the checkout's `native/out`.
   knows the breakpoint. One that changes with the room its container is given (a panel beside a sidebar):
   `panel.Below(600)` on the container, open in its `using`, which `sweep` finds too.
 - Name every control a screen reader would meet: its own text, `label: "..."` or `.LabelledBy(id)`; a name with
-  a value in it chained, `.Label($"Remove {name}")`, which formats into the render's text where `label:` can't.
+  a value in it, `label: $"Remove {name}"`, formats into the render's text as `Text($"...")` does.
 
 ## Writing code people can read
 

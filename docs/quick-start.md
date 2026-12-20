@@ -64,7 +64,7 @@ public sealed partial class NotesApp : App
                     using (Row(id: id).PadX(12).PadY(8).Gap(8).Fill(Colors.Surface).Radius(8))
                     {
                         Text(text).Grow().Wrap();
-                        Button("Remove", RemoveCommand(id), ButtonKind.Link).Label($"Remove {text}");
+                        Button("Remove", RemoveCommand(id), ButtonKind.Link, label: $"Remove {text}");
                     }
                 }
             }
@@ -348,8 +348,8 @@ means the dialog's element (`click "Refund" button`).
   the app's own ride on each: `myLight = Theme.Light with { AppColors = MyColors.Light }`, read in a render as
   `Colors.App<MyColors>().Faint`.
 - Text with values in it, formatted into the render's own text with nothing allocated: `Text($"{n} items")`, and
-  any control taking one text, `MenuItem($"Add {word}", AddCommand)`, `DialogTitle($"Save {name}?")`, and a name
-  chained, `.Label($"Remove {name}")` (not `label:`, where it's a string first); a format
+  any control taking one text, `MenuItem($"Add {word}", AddCommand)`, `DialogTitle($"Save {name}?")`, and a name,
+  `label: $"Remove {name}"` (one chosen between two, `.Label(busy ? "..." : Format($"..."))`); a format
   after a colon, `{date:d MMM}`, and a culture first, `Text(culture, $"...")`. `Format($"...")` gives a span for the
   rest (a `? :`, a local, `Confirm`, a helper returning it). A record or a tuple in a hole makes a string each render: its parts go in.
 - Other languages: `Strings/en.txt` declares keys, `Save = Save`, `RemoveNote(string name) = Remove {name}`, a

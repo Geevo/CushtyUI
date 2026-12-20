@@ -164,17 +164,19 @@ public class UiAnalyzerTests
         public struct Named { public override string ToString() => "named"; }
         """);
 
-    // A name per row, "Remove Ada", is formatted into the render's text by .Label($"..."); given as label: it's a
-    // string first, and the rule says to chain it, not to keep a field per row.
+    // A name per row, "Remove Ada", is formatted into the render's text by label: $"..." as by .Label($"..."); one
+    // chosen between two in a ?: is a string first, and the rule says to chain the choice.
     [Test]
     public async Task ALabelBuiltEachRenderSaysToChainIt()
     {
         ImmutableArray<Diagnostic> found = await Diagnostics("""
             ui.Box(label: $"Remove {_word}").Id(1);
             ui.Box().Id(2).Label($"Remove {_word}");
+            ui.Box(label: _busy ? "Working" : $"Remove {_word}").Id(3);
+            ui.Box().Id(4).Label(_busy ? "Working" : ui.Format($"Remove {_word}"));
             """);
         await Assert.That(found.Length).IsEqualTo(1);
-        await Assert.That(found[0].GetMessage()).Contains(".Label($");
+        await Assert.That(found[0].GetMessage()).Contains(".Label(busy ?");
     }
 
     [Test]

@@ -14,7 +14,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// so a helper can return it: <c>ReadOnlySpan&lt;char&gt; Activity() =&gt; Format($"{shells} shells");</c>
     /// </summary>
     public ReadOnlySpan<char> Format([InterpolatedStringHandlerArgument("")] scoped ref UiTextHandler<TMsg> text)
-        => Chars.AsSpan(text.Start, CharCount - text.Start);
+        => Chars.AsSpan(text.Start, TextEnd(text.Start) - text.Start);
 
     /// <summary>
     /// Formats an interpolated string straight into the arena: <c>ui.Text($"{count} items")</c> allocates nothing.
@@ -64,6 +64,58 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         CharCount += written;
     }
 
+    internal void AppendPhrase(scoped in Phrase phrase, IFormatProvider? provider)
+    {
+        int written;
+        while (!phrase.TryFormat(FreeChars, out written, provider))
+        {
+            GrowChars();
+        }
+
+        CharCount += written;
+    }
+
+    // A hole of $"..." formatted into the arena. AggressiveOptimization: the box-free `is ISpanFormattable` pattern
+    // relies on the optimising compiler; tier-0 JIT code would box every value type (24 bytes each). NativeAOT is
+    // unaffected.
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    internal void AppendValue<T>(T value, string? format, IFormatProvider? provider)
+    {
+        // An enum is ISpanFormattable but boxed to be formatted through it, 24 B a hole: a named value is written
+        // from its type's names, kept once. A combination of flags or a number with no name goes on as before.
+        if (typeof(T).IsEnum && format == null && EnumNames<T>.Name(value) is string name)
+        {
+            AppendChars(name);
+            return;
+        }
+
+        // Value types implementing ISpanFormattable (numbers, dates, ...) format without boxing.
+        if (value is ISpanFormattable)
+        {
+            while (true)
+            {
+                if (((ISpanFormattable)value).TryFormat(FreeChars, out int written, format, provider))
+                {
+                    CharCount += written;
+                    return;
+                }
+
+                GrowChars();
+            }
+        }
+
+        AppendChars(value is IFormattable formattable ? formattable.ToString(format, provider) : value?.ToString());
+    }
+
+    // A label: $"..." being formatted, from where it starts to where it has reached, until its element takes it; -1
+    // when there is none. A call's text formatted before it ends where the label starts: in
+    // Button($"Add {word}", AddCommand, label: $"Add {word} to the list") the label's words follow the button's.
+    internal int LabelStart = -1;
+    internal int LabelEnd = -1;
+
+    // Where a text formatted from start ends: the arena's end, or a label's start that came after it.
+    private int TextEnd(int start) => LabelStart >= start && LabelEnd > LabelStart ? LabelStart : CharCount;
+
     /// <summary>A phrase of the app's in the language shown, <c>Text(Strings.NewMessages(count))</c>: 0 B.</summary>
     private Element<TMsg> TextCore(
         Phrase text, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
@@ -79,7 +131,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     public ReadOnlySpan<char> Format(
         IFormatProvider? provider,
         [InterpolatedStringHandlerArgument("", "provider")] scoped ref UiTextHandler<TMsg> text)
-        => Chars.AsSpan(text.Start, CharCount - text.Start);
+        => Chars.AsSpan(text.Start, TextEnd(text.Start) - text.Start);
 
     /// <summary>
     /// A paragraph of styled runs, open as it's made: describe its text in its <c>using</c> as
@@ -338,7 +390,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         desc.HasText = true;
         Spans.Of(ref desc.Span, ref desc.Parts).IsSpan = true;
         desc.TextStart = start;
-        desc.TextLength = CharCount - start;
+        desc.TextLength = TextEnd(start) - start;
         desc.Text = parentDesc.Text;
         desc.Decoration = parentDesc.Decoration;
         desc.Paint.TextColor = parentDesc.Paint.TextColor;
@@ -357,7 +409,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         ref ElementDesc<TMsg> desc = ref Items[element.Index];
         desc.HasText = true;
         desc.TextStart = start;
-        desc.TextLength = CharCount - start;
+        desc.TextLength = TextEnd(start) - start;
         desc.Text.Size = Theme.FontSize * TextScale;
         if (desc.Text.Language == 0)
         {
