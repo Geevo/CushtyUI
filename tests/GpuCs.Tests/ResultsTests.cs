@@ -14,6 +14,7 @@ internal sealed partial class FindApp : App
     public int Narrow = 2;
     public bool Waiting;
     public int Disabled = -1;
+    public bool AllDisabled;
 
     protected override void Render()
     {
@@ -21,13 +22,19 @@ internal sealed partial class FindApp : App
         using (Results(Found).Grow().Gap(8))
         {
             SearchField(Query, "Find").OnChange(FindCommand);
-            int shown = Waiting ? 0 : Below(500) ? Narrow : Items.Count;
+            int shown = ByWidth(500, Narrow, Items.Count);
+            if (Waiting)
+            {
+                shown = 0;
+            }
+
             using (ResultList(label: "Found").Grow().ScrollY())
             {
                 for (int i = 0; i < shown; i++)
                 {
                     int item = Items[i];
-                    Result(Found, $"Item {item}", OpenCommand(item), id: item).Disabled(item == Disabled);
+                    bool disabled = AllDisabled || item == Disabled;
+                    Result(Found, $"Item {item}", OpenCommand(item), id: item).Disabled(disabled);
                 }
             }
         }
@@ -190,6 +197,45 @@ public class ResultsTests
         host.Key(Keys.Down);
         host.Settle();
         await Assert.That(Lit(host)?.Name).IsEqualTo("Item 3");
+    }
+
+    // New results put straight in place of the old, the old one's first disabled so its second was lit: the new
+    // first is lit, as typing asked, not the one in the old one's place.
+    [Test]
+    public async Task ResultsReplacedInPlaceLightTheNewFirst()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new FindApp { Disabled = 0 };
+        using HeadlessHost host = Open(app, fonts);
+        await Assert.That(Lit(host)?.Name).IsEqualTo("Item 1");
+
+        for (int i = 0; i < app.Items.Count; i++)
+        {
+            app.Items[i] += 100;
+        }
+
+        host.Resize(601, 400);
+        host.Settle();
+        await Assert.That(Lit(host)?.Name).IsEqualTo("Item 100");
+    }
+
+    // Down with no result that can be taken lights none and leaves typing's wish: the first lit when there is one.
+    [Test]
+    public async Task DownWithNoneToTakeKeepsTheFirstWanted()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new FindApp { AllDisabled = true };
+        using HeadlessHost host = Open(app, fonts);
+        host.Key(Keys.Down);
+        host.Settle();
+        await Assert.That(Lit(host)).IsNull();
+
+        app.AllDisabled = false;
+        host.Resize(601, 400);
+        host.Settle();
+        host.Key(Keys.Enter);
+        host.Settle();
+        await Assert.That(app.Opened).IsEqualTo(0);
     }
 
     // The results put in another order with one lit: what Enter takes is the one lit, whichever it is now.
