@@ -665,18 +665,35 @@ public readonly record struct GradientFill(
 /// </summary>
 public readonly struct ElementId
 {
-    private ElementId(long value)
+    private ElementId(long value, string? text = null)
     {
         Value = value;
+        Text = text;
     }
 
     internal long Value { get; }
+
+    // A string id as it was given, kept for what's said when nothing has it; the rest are read back from Value.
+    internal string? Text { get; }
 
     public static implicit operator ElementId(int id) => new(ElementIds.Of(id));
 
     public static implicit operator ElementId(long id) => new(ElementIds.Of(id));
 
-    public static implicit operator ElementId(string id) => new(ElementIds.Of(id));
+    public static implicit operator ElementId(string id) => new(ElementIds.Of(id), id);
 
     public static implicit operator ElementId(Guid id) => new(ElementIds.Of(id));
+
+    /// <summary>The id as it's written in code: <c>"email"</c>, <c>12</c>, or <c>a Guid</c>, for a message.</summary>
+    public override string ToString()
+    {
+        ulong kind = (ulong)Value >> 62;
+        return kind switch
+        {
+            1 => ((int)(uint)Value).ToString(System.Globalization.CultureInfo.InvariantCulture),
+            3 => (Value & 0x3FFF_FFFF_FFFF_FFFFL).ToString(System.Globalization.CultureInfo.InvariantCulture),
+            _ when Text != null => $"\"{Text}\"",
+            _ => "a Guid",
+        };
+    }
 }

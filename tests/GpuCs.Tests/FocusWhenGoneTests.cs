@@ -60,8 +60,62 @@ internal sealed partial class GuidChoresApp : App
     private void Done(string name) => Chores.RemoveAll(chore => chore.Name == name);
 }
 
+// One Guid used everywhere an id goes: a row's id, a field's LabelledBy, Focus, FocusIsIn and ScrollIntoView.
+internal sealed partial class GuidEverywhereApp : App
+{
+    public readonly Guid[] Rows = [.. Enumerable.Range(0, 40).Select(_ => Guid.NewGuid())];
+    public readonly Guid Title = Guid.NewGuid();
+    public readonly TextEditor Note = new();
+    public bool InLast;
+
+    protected override void Render()
+    {
+        using (Content("Rows").Pad(12).Gap(8))
+        {
+            Text("Note", id: Title);
+            TextField(Note, "").LabelledBy(Title);
+            using (Column(id: "rows").Height(200).ScrollY().Gap(4))
+            {
+                for (int row = 0; row < Rows.Length; row++)
+                {
+                    Button("Open", OpenCommand(row), id: Rows[row]).Label("Row");
+                }
+            }
+        }
+    }
+
+    [Command]
+    private void Open(int row) => InLast = FocusIsIn(Rows[row]);
+
+    public void FocusLast()
+    {
+        Focus(Rows[^1]);
+        ScrollIntoView(Rows[^1]);
+    }
+}
+
 public class FocusWhenGoneTests
 {
+    // A Guid that's an element's id finds it in every call that takes an id, as a string or a number does.
+    [Test]
+    public async Task AGuidIdWorksInEveryCallThatTakesAnId()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new GuidEverywhereApp();
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 300, Fonts = fonts });
+        host.Settle();
+        await Assert.That(host.Find("Note", Role.TextField).Role).IsEqualTo(Role.TextField);
+
+        app.FocusLast();
+        host.Settle();
+        SemanticNode last = host.Focused!;
+        await Assert.That(last.Bounds.Bottom).IsLessThanOrEqualTo(300f);
+        host.Key(Keys.Enter);
+        host.Settle();
+        await Assert.That(app.InLast).IsTrue();
+        await Assert.That(app.BoundsOf(app.Rows[^1])).IsEqualTo(last.Bounds);
+    }
+
     // Rows keyed by Guid keep their own state when one before them goes: the focus stays on its row's button.
     [Test]
     public async Task RowsKeyedByGuidKeepTheirFocusWhenOneBeforeGoes()

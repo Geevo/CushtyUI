@@ -93,9 +93,9 @@ public sealed partial class ElementTree<TMsg>
     /// the top, as far as the scroll goes: for an outline that jumps to a heading. False if there is no such block
     /// shown.
     /// </summary>
-    public bool ScrollToBlock(string key, int block, double now)
+    public bool ScrollToBlock(ElementId key, int block, double now)
     {
-        int root = WithKey(ElementIds.Of(key));
+        int root = WithKey(key.Value);
         if (root < 0 || _nodes[root].Part != DocumentPart.Document)
         {
             return false;

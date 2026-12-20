@@ -97,16 +97,9 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// fade out over it and the new one's fade in. The two can be anywhere in the tree. Without a match, the
     /// element just comes or goes.
     /// </summary>
-    public Element<TMsg> Morph(int key)
+    public Element<TMsg> Morph(ElementId key)
     {
-        Desc.Paint.Morph = ElementIds.Of(key);
-        return this;
-    }
-
-    /// <inheritdoc cref="Morph(int)"/>
-    public Element<TMsg> Morph(string key)
-    {
-        Desc.Paint.Morph = ElementIds.Of(key);
+        Desc.Paint.Morph = key.Value;
         return this;
     }
 

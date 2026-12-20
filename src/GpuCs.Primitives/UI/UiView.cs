@@ -149,14 +149,11 @@ public abstract partial class UiView<TMsg> : IUiHost<TMsg> where TMsg : struct
     /// <inheritdoc cref="UiContext.Quit"/>
     protected void Quit() => Running.Quit();
 
-    /// <inheritdoc cref="UiApp{TMsg}.Focus(string)"/>
-    protected void Focus(string id) => RunningApp.Focus(id);
+    /// <inheritdoc cref="UiApp{TMsg}.Focus(ElementId)"/>
+    protected void Focus(ElementId id) => RunningApp.Focus(id);
 
-    /// <inheritdoc cref="UiApp{TMsg}.Focus(int)"/>
-    protected void Focus(int id) => RunningApp.Focus(id);
-
-    /// <inheritdoc cref="UiApp{TMsg}.ScrollIntoView(string)"/>
-    protected void ScrollIntoView(string id) => RunningApp.ScrollIntoView(id);
+    /// <inheritdoc cref="UiApp{TMsg}.ScrollIntoView(ElementId)"/>
+    protected void ScrollIntoView(ElementId id) => RunningApp.ScrollIntoView(id);
 
     /// <inheritdoc cref="UiApp{TMsg}.ScrollIntoView(ElementLocator)"/>
     protected void ScrollIntoView(ElementLocator element) => RunningApp.ScrollIntoView(element);
@@ -168,41 +165,32 @@ public abstract partial class UiView<TMsg> : IUiHost<TMsg> where TMsg : struct
     /// <inheritdoc cref="UiApp{TMsg}.Index(UiView{TMsg}, SearchIndex, int)"/>
     protected void Index(UiView<TMsg> view, SearchIndex into, int group) => RunningApp.Index(view, into, group);
 
-    /// <inheritdoc cref="UiApp{TMsg}.SelectAllText(string)"/>
-    protected void SelectAllText(string id) => RunningApp.SelectAllText(id);
+    /// <inheritdoc cref="UiApp{TMsg}.SelectAllText(ElementId)"/>
+    protected void SelectAllText(ElementId id) => RunningApp.SelectAllText(id);
 
-    /// <inheritdoc cref="UiApp{TMsg}.ScrollToRow(string, int)"/>
-    protected void ScrollToRow(string listId, int row) => RunningApp.ScrollToRow(listId, row);
+    /// <inheritdoc cref="UiApp{TMsg}.ScrollToRow(ElementId, int)"/>
+    protected void ScrollToRow(ElementId listId, int row) => RunningApp.ScrollToRow(listId, row);
 
-    /// <inheritdoc cref="UiApp{TMsg}.ScrollToRow(string, int)"/>
-    protected void ScrollToRow(string listId, int row, bool centred) => RunningApp.ScrollToRow(listId, row, centred);
+    /// <inheritdoc cref="UiApp{TMsg}.ScrollToRow(ElementId, int)"/>
+    protected void ScrollToRow(ElementId listId, int row, bool centred) => RunningApp.ScrollToRow(listId, row, centred);
 
-    /// <inheritdoc cref="UiApp{TMsg}.ScrollOffsetOf(string)"/>
-    protected Vector2 ScrollOffsetOf(string id) => RunningApp.ScrollOffsetOf(id);
+    /// <inheritdoc cref="UiApp{TMsg}.ScrollOffsetOf(ElementId)"/>
+    protected Vector2 ScrollOffsetOf(ElementId id) => RunningApp.ScrollOffsetOf(id);
 
-    /// <inheritdoc cref="UiApp{TMsg}.ScrollRangeOf(string)"/>
-    protected Vector2 ScrollRangeOf(string id) => RunningApp.ScrollRangeOf(id);
+    /// <inheritdoc cref="UiApp{TMsg}.ScrollRangeOf(ElementId)"/>
+    protected Vector2 ScrollRangeOf(ElementId id) => RunningApp.ScrollRangeOf(id);
 
-    /// <inheritdoc cref="UiApp{TMsg}.ScrollTo(string, float, float)"/>
-    protected void ScrollTo(string id, float y, float x = float.NaN) => RunningApp.ScrollTo(id, y, x);
+    /// <inheritdoc cref="UiApp{TMsg}.ScrollTo(ElementId, float, float)"/>
+    protected void ScrollTo(ElementId id, float y, float x = float.NaN) => RunningApp.ScrollTo(id, y, x);
 
-    /// <inheritdoc cref="UiApp{TMsg}.BoundsOf(string)"/>
-    protected RectF BoundsOf(string id) => RunningApp.BoundsOf(id);
+    /// <inheritdoc cref="UiApp{TMsg}.BoundsOf(ElementId)"/>
+    protected RectF BoundsOf(ElementId id) => RunningApp.BoundsOf(id);
 
-    /// <inheritdoc cref="UiApp{TMsg}.BoundsOf(int)"/>
-    protected RectF BoundsOf(int id) => RunningApp.BoundsOf(id);
+    /// <inheritdoc cref="UiApp{TMsg}.PointerIsIn(ElementId)"/>
+    protected bool PointerIsIn(ElementId id) => RunningApp.PointerIsIn(id);
 
-    /// <inheritdoc cref="UiApp{TMsg}.PointerIsIn(string)"/>
-    protected bool PointerIsIn(string id) => RunningApp.PointerIsIn(id);
-
-    /// <inheritdoc cref="UiApp{TMsg}.PointerIsIn(int)"/>
-    protected bool PointerIsIn(int id) => RunningApp.PointerIsIn(id);
-
-    /// <inheritdoc cref="UiApp{TMsg}.FocusIsIn(string)"/>
-    protected bool FocusIsIn(string id) => RunningApp.FocusIsIn(id);
-
-    /// <inheritdoc cref="UiApp{TMsg}.FocusIsIn(int)"/>
-    protected bool FocusIsIn(int id) => RunningApp.FocusIsIn(id);
+    /// <inheritdoc cref="UiApp{TMsg}.FocusIsIn(ElementId)"/>
+    protected bool FocusIsIn(ElementId id) => RunningApp.FocusIsIn(id);
 
     /// <inheritdoc cref="UiApp{TMsg}.Modifiers"/>
     protected KeyModifiers Modifiers => RunningApp.Modifiers;
@@ -239,7 +227,7 @@ public abstract partial class UiView<TMsg> : IUiHost<TMsg> where TMsg : struct
     protected T ByWidth<T>(float at, T narrow, float at2, T medium, T wide) =>
         CurrentUi.ByWidth(at, narrow, at2, medium, wide);
 
-    /// <inheritdoc cref="Ui{TMsg}.WindowTitle(string)"/>
+    /// <inheritdoc cref="Ui{TMsg}.WindowTitle(ElementId)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected void WindowTitle(string title) => CurrentUi.WindowTitle(title);
 

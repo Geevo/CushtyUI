@@ -46,9 +46,9 @@ public sealed partial class ElementTree<TMsg>
     /// The bounds of the first element with this key, a control's own part too (a table's selection box): for tests of
     /// the controls, which no page can find by its key.
     /// </summary>
-    internal bool TryGetPartBounds(string key, out RectF bounds)
+    internal bool TryGetPartBounds(ElementId key, out RectF bounds)
     {
-        long elementKey = ElementIds.Of(key);
+        long elementKey = key.Value;
         for (int node = 0; node < _nodes.HighWater; node++)
         {
             if (_nodes[node].Alive && _nodes[node].Key == elementKey)
@@ -66,10 +66,7 @@ public sealed partial class ElementTree<TMsg>
     /// Where the elements of the last render with this id are, in the app's source (<c>Board.cs:40</c>), when more
     /// than one has it, so a lookup by it (<c>Focus(1)</c>) took the first: empty when one or none has it.
     /// </summary>
-    internal string SharedIdLines(int key) => SharedKeyLines(ElementIds.Of(key));
-
-    /// <inheritdoc cref="SharedIdLines(int)"/>
-    internal string SharedIdLines(string key) => SharedKeyLines(ElementIds.Of(key));
+    internal string SharedIdLines(ElementId key) => SharedKeyLines(key.Value);
 
     private string SharedKeyLines(long key)
     {

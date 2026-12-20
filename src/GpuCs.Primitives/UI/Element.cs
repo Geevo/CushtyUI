@@ -43,17 +43,9 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// find it by (<c>Focus</c>, <c>LabelledBy</c>). Ids are per parent, so <c>Id(1)</c> in each row doesn't clash.
     /// Without one, an element is known by the line that made it, and among elements from that line (a loop) by
     /// which one it is, so one shown or hidden above it doesn't move it. On a control that hands back its body to fill
-    /// (<c>Expander</c>, <c>Table</c>), it names the whole control.
+    /// (<c>Expander</c>, <c>Table</c>), it names the whole control. A number, a string or a <see cref="Guid"/>: the
+    /// same id every call that finds an element takes (<c>Focus</c>, <c>ScrollIntoView</c>, <c>LabelledBy</c>).
     /// </summary>
-    public Element<TMsg> Id(int id) => SetId(ElementIds.Of(id));
-
-    /// <inheritdoc cref="Id(int)"/>
-    public Element<TMsg> Id(string id) => SetId(ElementIds.Of(id));
-
-    /// <summary>An id from a 62-bit number, a database row's: never the same as an int or a string id.</summary>
-    public Element<TMsg> Id(long id) => SetId(ElementIds.Of(id));
-
-    /// <summary>Gives the element a stable identity across renders.</summary>
     public Element<TMsg> Id(ElementId id) => SetId(id.Value);
 
     internal Element<TMsg> SetId(long key)
