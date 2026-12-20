@@ -35,8 +35,50 @@ internal sealed partial class ChoresApp : App
     private void Remove(int id) => Chores.RemoveAll(chore => chore.Id == id);
 }
 
+// The same rows keyed by Guid, as a database's rows often are: id: chore.Id takes it with no string made.
+internal sealed partial class GuidChoresApp : App
+{
+    public readonly List<(Guid Id, string Name)> Chores =
+        [(Guid.NewGuid(), "Dishes"), (Guid.NewGuid(), "Laundry"), (Guid.NewGuid(), "Bins")];
+
+    protected override void Render()
+    {
+        using (Content("Chores").Pad(12).Gap(8))
+        {
+            foreach ((Guid id, string name) in Chores)
+            {
+                using (Row(id: id).Gap(8).ItemsCenter())
+                {
+                    Text(name).Grow();
+                    Button("Done", DoneCommand(name)).Label($"Done {name}");
+                }
+            }
+        }
+    }
+
+    [Command]
+    private void Done(string name) => Chores.RemoveAll(chore => chore.Name == name);
+}
+
 public class FocusWhenGoneTests
 {
+    // Rows keyed by Guid keep their own state when one before them goes: the focus stays on its row's button.
+    [Test]
+    public async Task RowsKeyedByGuidKeepTheirFocusWhenOneBeforeGoes()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new GuidChoresApp();
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 300, Fonts = fonts });
+        host.Settle();
+        host.Focus("Done Laundry", Role.Button);
+        host.Settle();
+        app.Chores.RemoveAt(0);
+        app.Invalidate();
+        host.Settle();
+        await Assert.That(host.Focused?.Name).IsEqualTo("Done Laundry");
+        await Assert.That(ElementIds.Of(app.Chores[0].Id)).IsNotEqualTo(ElementIds.Of(app.Chores[1].Id));
+    }
+
     // A row removed with its own button: the focus goes to the next row's button, not back to the top of the window,
     // and from the last row to the one before.
     [Test]
