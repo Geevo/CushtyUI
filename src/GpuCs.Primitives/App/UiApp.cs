@@ -650,10 +650,7 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
             CommandScope.Leave(scope);
         }
 
-        if (!_highlight.IsNone && double.IsFinite(_highlightUntil))
-        {
-            _ui.RenderAt(_highlightUntil); // to take it off
-        }
+        _found?.KeepTime(_ui);
 
         long took = System.Diagnostics.Stopwatch.GetTimestamp() - started;
         RenderStats.AppRenderSeconds += took / (double)System.Diagnostics.Stopwatch.Frequency;
@@ -1412,7 +1409,7 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
     /// </summary>
     public void ScrollIntoView(ElementLocator element)
     {
-        _reveals.Add(element);
+        (_found ??= new()).Reveal(element);
         Invalidate();
     }
 
@@ -1423,10 +1420,7 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
     /// </summary>
     public void Highlight(ElementLocator element, BoxShadow glow, double seconds)
     {
-        _highlight = element;
-        _highlightGlow = glow;
-        _highlightFor = seconds;
-        _highlightUntil = double.NaN; // from the render that finds it
+        (_found ??= new()).Highlight(element, glow, seconds);
         Invalidate();
     }
 
@@ -1453,11 +1447,7 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
     }
 
     private Ui<TMsg>? _indexUi;
-    private readonly List<ElementLocator> _reveals = [];
-    private ElementLocator _highlight;
-    private BoxShadow _highlightGlow;
-    private double _highlightFor;
-    private double _highlightUntil = double.NaN;
+    private FoundElements<TMsg>? _found;
 
     /// <summary>Scrolls row <paramref name="row"/> of the <c>Virtualize</c> list with the id <paramref name="listId"/>
     /// into view, after this update's render; the row needn't be realised (a key moving the selection past the
@@ -1565,16 +1555,7 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
         }
 
         _requests.Clear();
-        foreach (ElementLocator element in _reveals)
-        {
-            if (!Tree.RevealCentred(Tree.Locate(element), ui.Now))
-            {
-                RequestMissed("ScrollIntoView(element): the element isn't in the window");
-            }
-        }
-
-        _reveals.Clear();
-        MarkHighlight(ui.Now);
+        _found?.Run(Tree, _ui, ui.Now, RequestMissed);
         // After the focus: focusing a field shows its caret, scrolling to it, and a ScrollTo in the same command (back
         // to where a document was left) is what was asked.
         foreach ((string id, float x, float y) in _scrolls)
@@ -1590,28 +1571,6 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
         if (_retries.Count > 0)
         {
             Invalidate();
-        }
-    }
-
-    // The highlight: put on the element once a render has placed it, taken off when its time is up.
-    private void MarkHighlight(double now)
-    {
-        if (_highlight.IsNone)
-        {
-            return;
-        }
-
-        if (double.IsNaN(_highlightUntil))
-        {
-            int node = Tree.Locate(_highlight);
-            _highlightUntil = now + _highlightFor;
-            Tree.Mark(node, _highlightGlow);
-            _ui.RenderAt(_highlightUntil); // to take it off: asked again by each render until then
-        }
-        else if (now >= _highlightUntil)
-        {
-            _highlight = default;
-            Tree.Mark(-1, default);
         }
     }
 
