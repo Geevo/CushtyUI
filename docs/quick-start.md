@@ -252,10 +252,10 @@ means the dialog's element (`click "Refund" button`).
   page or a class it calls: its await waits for the thread the wait holds and the window hangs (GPUCS015); await it. A stream that never ends (a server's events) runs on a task of its own,
   `_ = Task.Run(() => ReadEvents())`, that hands what comes to the app with `Post(EventCommand(item))`, safe from
   any thread; a headless `wait "Reply" 5` lets real time pass for it.
-- Files and popups: `ShowFileDialog(new FileDialog { Kind = FileDialogKind.Open, AllowMany = true },
-  OpenedCommand)`, then `FileDialogAnswer.Paths` in that command (empty if cancelled; headless `dialog a.txt b.txt`
-  answers it). `using (Popup(PopupPlacement.AboveEnd).OnDismiss(CloseCommand))` inside the button it opens from
-  (`Below Above Left Right BelowEnd AboveEnd`). An app styled like a web page sets
+- Files and popups: `FileDialogResult answer = await ShowFileDialog(new FileDialog { Kind = FileDialogKind.Open,
+  AllowMany = true })` in an `async void` command, then `answer.Paths` (empty if cancelled; headless `dialog a.txt
+  b.txt` answers it). `using (Popup(PopupPlacement.AboveEnd).OnDismiss(CloseCommand))` inside the button it opens from
+  (`Below Above Start End BelowEnd AboveEnd`). An app styled like a web page sets
   `ClickCursor = PointerCursor.Pointer` for the hand over what can be clicked; a chromeless top bar takes
   `.WindowDrag()`. A dialog that closes on a press outside it, as a picker does: `Dialog().OnDismiss(CloseCommand)
   .DismissOnScrim()` (the command palette does). A light through a text's glyphs, for "Working…":

@@ -50,7 +50,7 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
     public static readonly DiagnosticDescriptor UnnamedIconButton = new(
         "GPUCS005", "A button with only an icon and no name",
         "{0} shows only an icon, so a screen reader has nothing to say for it and a person nothing to read on hover; "
-            + "add .Label(\"...\") and .Tooltip(\"...\") with what it does",
+            + "add .Tooltip(\"...\") with what it does, which names it too, or label: \"...\" for a name with no hint",
         Category, DiagnosticSeverity.Warning, isEnabledByDefault: true, helpLinkUri: Help + "GPUCS005");
 
     public static readonly DiagnosticDescriptor LambdaEachRender = new(
@@ -169,6 +169,7 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
 
             start.RegisterOperationAction(context => Invocation(context, types), OperationKind.Invocation);
             start.RegisterOperationAction(context => Concatenation(context, types), OperationKind.Binary);
+            start.RegisterOperationAction(context => FormattedByACall(context, types), OperationKind.Invocation);
             if (color != null)
             {
                 start.RegisterOperationAction(
@@ -489,6 +490,47 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
         Location location = binary.Syntax.GetLocation();
         string what = $"{binary.Syntax} passed to {name}";
         context.ReportDiagnostic(Diagnostic.Create(StringEachRender, location, what, how));
+    }
+
+    // GPUCS001 too: a call that formats a string, passed straight to the UI: n.ToString(), string.Format,
+    // string.Concat, string.Join, FormattableString.Invariant. Only these, by name: a method of the app's own may
+    // return a kept string, and following it in would be a guess. A string's ToString is itself and an enum's a
+    // kept name, so they pass.
+    private static void FormattedByACall(OperationAnalysisContext context, Types types)
+    {
+        var made = (IInvocationOperation)context.Operation;
+        IMethodSymbol method = made.TargetMethod;
+        if (method.ReturnType.SpecialType != SpecialType.System_String || !Formats(made))
+        {
+            return;
+        }
+
+        if (UiArgument(types, made, out _) is not { Parent: IInvocationOperation call } argument)
+        {
+            return;
+        }
+
+        string name = call.TargetMethod.Name;
+        string how = TakesSpan(call.TargetMethod, argument.Parameter) || name is "Text" or "Span"
+            ? $"pass the $\"...\" itself, {name}($\"{{n}}%\"), with a culture first if it needs one, "
+                + $"{name}(culture, $\"...\"), and it is formatted into the render's own text"
+            : $"{name} keeps a string, so make it once: a field set when the value changes";
+        string what = $"{made.Syntax} passed to {name}";
+        context.ReportDiagnostic(Diagnostic.Create(StringEachRender, made.Syntax.GetLocation(), what, how));
+    }
+
+    private static bool Formats(IInvocationOperation made)
+    {
+        IMethodSymbol method = made.TargetMethod;
+        if (method.Name == "ToString")
+        {
+            ITypeSymbol? value = made.Instance?.Type;
+            return value != null && value.SpecialType != SpecialType.System_String && value.TypeKind != TypeKind.Enum;
+        }
+
+        string type = method.ContainingType.ToDisplayString();
+        return (type == "string" && method.Name is "Format" or "Concat" or "Join")
+            || (type == "System.FormattableString" && method.Name is "Invariant" or "CurrentCulture");
     }
 
     // GPUCS001 too: {x.ToString(...)} in a hole of a $"..." the UI formats itself makes the string the handler is

@@ -344,6 +344,7 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
     // an answer. The queue only allocates when it outgrows its segment, so a warm one posts for free.
     private readonly System.Collections.Concurrent.ConcurrentQueue<TMsg> _posted = new();
     private readonly List<(int Id, TMsg Message)> _dialogs = [];
+    private readonly List<(int Id, TaskCompletionSource<FileDialogResult> Answer)> _awaitedDialogs = [];
     private FileDialogResult? _dialogResult;
     private int _appThread = -1;
 
@@ -423,6 +424,20 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
     /// </summary>
     public void ShowFileDialog(UiContext ui, FileDialog dialog, TMsg onAnswer)
         => _dialogs.Add((ui.ShowFileDialog(dialog), onAnswer));
+
+    /// <summary>
+    /// Shows a native file dialog over this window, for an <c>async</c> command to await: the answer comes back to
+    /// the line after, on the app's thread, <c>FileDialogResult answer = await ShowFileDialog(dialog);</c>, with no
+    /// paths if the user cancelled. A headless <c>settle</c> doesn't wait on the user (see
+    /// <see cref="WaitingOnUser{T}(Task{T})"/>). A window closed with it open never answers it.
+    /// </summary>
+    public Task<FileDialogResult> ShowFileDialog(UiContext ui, FileDialog dialog)
+    {
+        ArgumentNullException.ThrowIfNull(ui);
+        var answer = new TaskCompletionSource<FileDialogResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _awaitedDialogs.Add((ui.ShowFileDialog(dialog), answer));
+        return WaitingOnUser(answer.Task);
+    }
 
     /// <summary>
     /// The file dialog answer being delivered: read it while <see cref="Update"/> handles the dialog's message.
@@ -509,6 +524,17 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
 
     public sealed override void OnFileDialog(UiContext ui, FileDialogResult result)
     {
+        for (int i = 0; i < _awaitedDialogs.Count; i++)
+        {
+            if (_awaitedDialogs[i].Id == result.Id)
+            {
+                TaskCompletionSource<FileDialogResult> answer = _awaitedDialogs[i].Answer;
+                _awaitedDialogs.RemoveAt(i);
+                answer.SetResult(result);
+                return;
+            }
+        }
+
         for (int i = 0; i < _dialogs.Count; i++)
         {
             if (_dialogs[i].Id != result.Id)
@@ -1811,6 +1837,9 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
 
     /// <inheritdoc cref="ShowFileDialog(UiContext, FileDialog, TMsg)"/>
     public void ShowFileDialog(FileDialog dialog, TMsg onAnswer) => ShowFileDialog(Context, dialog, onAnswer);
+
+    /// <inheritdoc cref="ShowFileDialog(UiContext, FileDialog)"/>
+    public Task<FileDialogResult> ShowFileDialog(FileDialog dialog) => ShowFileDialog(Context, dialog);
 
     /// <inheritdoc cref="DragOut(UiContext, DragOutData, TMsg)"/>
     public bool DragOut(DragOutData data, TMsg ended) => DragOut(Context, data, ended);

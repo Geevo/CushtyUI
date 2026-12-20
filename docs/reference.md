@@ -844,6 +844,9 @@ The Gallery's Fields page fills `_runs` from `CodeTokenizer` and `kinds` from `C
 on the field makes it a code viewer: it is still focused, selected, copied from (without its numbers) and scrolled,
 but typing, pasting, cutting, deleting, undo and a drop change nothing, and it draws no caret;
 `_code.SetText(...)` still sets it.
+The numbers' gutter is added to the padding at the left; `.LineNumbers(on, inPadding: true)` puts it in that padding,
+so the text starts in the same place with the numbers shown or not, lined up with a page of the same text beside it
+(`.PadStart(48).LineNumbers(_numbers, inPadding: true)`).
 A find box beside a field finds the matches itself and gives them to `TextMatches`, highlighted behind the text in the
 theme's `Match` colour, the current one twice as strong; selecting the current one (`_code.Select(start, end)`) shows
 it too, since a field's selection stays, paler, while the focus is in the find box, as an editor's does.
@@ -971,8 +974,8 @@ private void OpenSettings() =>
 private void AskDelete() =>
     OpenWindow(new ConfirmApp(), new WindowOptions { Title = "Delete?", Modal = true });
 
-[Command]
-private void OpenFiles()
+[Command]                  // the answer comes back to the line after the await, on the app's thread
+private async void OpenFiles()
 {
     var dialog = new FileDialog
     {
@@ -980,17 +983,13 @@ private void OpenFiles()
         AllowMany = true,
         Filters = [new FileFilter("Images", "png;jpg")],
     };
-    ShowFileDialog(dialog, OpenedCommand);
-}
-
-[Command]
-private void Opened()
-{
-    foreach (string path in FileDialogAnswer.Paths)  // empty if cancelled
+    FileDialogResult answer = await ShowFileDialog(dialog);
+    foreach (string path in answer.Paths)  // empty if cancelled
     {
         Load(path);
     }
 }
+// ShowFileDialog(dialog, OpenedCommand) runs a command with the answer instead, read there as FileDialogAnswer.
 
 [Command]
 internal void Applied() { }
@@ -1653,11 +1652,11 @@ compiler and the editor report these at the line:
 
 | Rule | Severity | Finds |
 |---|---|---|
-| GPUCS001 | warning | a `string` built with `$""` each render and passed to a `Ui` or `Element` call, or chosen by `? :` before `Text`; the message says which fix (`Text` in each branch, `Format`, a field) |
+| GPUCS001 | warning | a `string` built with `$""` each render and passed to a `Ui` or `Element` call, or chosen by `? :` before `Text`, or made by a call passed straight in (`n.ToString()`, `string.Format`, `string.Join`, `FormattableString.Invariant`); a helper of the app's own isn't followed; the message says which fix (`Text` in each branch, `Format`, a field) |
 | GPUCS002 | info | a literal colour (`new ColorF(...)`, `ColorF.FromRgb(0x...)`) passed to a fill, border or text colour, where a theme colour follows light and dark; shadows are left alone |
 | GPUCS003 | warning | `.Width(1).Grow()` and the like along the line's axis, a basis of one pixel to make growing elements equal: use `.Share()` |
 | GPUCS004 | warning | an element made in a loop with no `Id()`, where neither it nor a parent with an id inside the loop says which one it is; calls marked `[SetsId]` give themselves one (`TableRow`) |
-| GPUCS005 | warning | a clickable element holding only icons, or `Button("", SaveCommand)` / `Button(icon, SaveCommand)`, with no `.Label()` or `.Tooltip()`, so a screen reader has nothing to say |
+| GPUCS005 | warning | a clickable element holding only icons, or `Button("", SaveCommand)` / `Button(icon, SaveCommand)`, with no `.Label()` or `.Tooltip()`, so a screen reader has nothing to say. A tooltip names an element with no label of its own, so `.Tooltip("Larger text")` alone does both; a `label:` beside it is only for a name that differs |
 | GPUCS006 | error | a `[Command]` method that can't be made a command: static, returning a value, generic, taking more than two values, two references or two values over 8 bytes together, or a `ref`, or in a class that isn't `partial` |
 | GPUCS007 | warning | a lambda in a method taking a `Ui` that captures something: capturing a local, its closure is made where the local's scope starts, every render, whether or not the lambda's line runs; capturing the page, a new delegate each time it runs. Use a loop for `Find` or `Any`, a `[Command]` for a click, or move the code into a method of its own |
 | GPUCS009 | warning | a container that opens made as a statement of its own, `Row().Gap(8);`, with nothing to close it: what follows goes in it to the end of the render and the frame ends with "Unbalanced Open/Dispose". Put a `using` round it; its block is what goes in it |

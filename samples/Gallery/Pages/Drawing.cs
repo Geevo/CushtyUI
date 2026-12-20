@@ -243,7 +243,7 @@ public sealed partial class DrawingPage(GalleryApp app) : GalleryView
                     bool on = i == _icon;
                     ColorF fill = on ? selected : ColorF.Transparent;
                     ColorF hoverFill = on ? selected : Colors.Hover;
-                    using (Column(id: i + 1, label: Icons[i].Name)
+                    using (Column(id: i + 1)
                         .Size(44).Center()
                         .Fill(fill).HoverFill(hoverFill).Radius(Look.ControlRadius)
                         .Tooltip(Icons[i].Name).OnClick(PickIconCommand(i)).Role(Role.RadioButton, on))

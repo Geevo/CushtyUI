@@ -176,6 +176,9 @@ public sealed record Theme
     /// <summary>The shadow under a <c>Card</c>: a faint one, as a card sits on the page rather than over it.</summary>
     public BoxShadow CardShadow { get; init; }
 
+    /// <summary>The shadow under a menu, a context menu among them: deeper than a card's, over the page.</summary>
+    public BoxShadow PopupShadow { get; init; }
+
     /// <summary>
     /// Font size (logical px) of text that doesn't set <c>FontSize</c>, the body of the type scale that
     /// <c>.Caption()</c>, <c>.Small()</c>, <c>.Body()</c>, <c>.Lead()</c>, <c>.Heading()</c>, <c>.Title()</c> and
@@ -238,6 +241,7 @@ public sealed record Theme
         Knob = new(0.96f, 0.96f, 0.98f),
         KnobShadow = ColorF.Transparent,
         CardShadow = new BoxShadow(0, 1, 2, new ColorF(0, 0, 0, 0.25f)),
+        PopupShadow = new BoxShadow(0, 6, 18, new ColorF(0, 0, 0, 0.45f)),
         Hover = new(1, 1, 1, 0.05f),
         Well = new(1, 1, 1, 0.05f),
         Pressed = new(1, 1, 1, 0.10f),
@@ -287,6 +291,7 @@ public sealed record Theme
         Knob = new(1f, 1f, 1f),
         KnobShadow = new(0f, 0f, 0f, 0.30f),
         CardShadow = new BoxShadow(0, 1, 2, new ColorF(0, 0, 0, 0.04f)),
+        PopupShadow = new BoxShadow(0, 6, 18, new ColorF(0, 0, 0, 0.18f)),
         Hover = new(0, 0, 0, 0.05f),
         Well = new(0, 0, 0, 0.04f),
         Pressed = new(0, 0, 0, 0.10f),

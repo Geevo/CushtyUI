@@ -242,7 +242,7 @@ internal sealed class BackgroundWorkApp : App
 
 /// <summary>
 /// A page whose command awaits: what it loads arrives on another thread, and the code after the await changes the
-/// page, as after loading from a server.
+/// page, as a page would after loading from a server.
 /// </summary>
 internal sealed class AsyncCommandApp : App
 {
@@ -365,6 +365,40 @@ internal sealed class LoadingApp : App
     protected override void Render()
     {
         Text(Status);
+    }
+}
+
+/// <summary>
+/// A page that awaits a file dialog in its command, as ordinary async code, the answer coming back to the line after.
+/// </summary>
+internal sealed class AwaitedDialogApp : App
+{
+    private static readonly Action<AwaitedDialogApp> OpenAction = static app => app.Open();
+
+    public string Shown = "";
+    public int Answers;
+    private string _status = "None";
+
+    private Command OpenCommand => Command.Of(this, OpenAction);
+
+    private async void Open()
+    {
+        FileDialogResult answer = await ShowFileDialog(new FileDialog
+        {
+            Kind = FileDialogKind.Open,
+            Title = "Open image",
+            Filters = [new FileFilter("Images", "png;jpg")],
+        });
+        Answers++;
+        _status = answer.Path ?? "Cancelled";
+    }
+
+    protected override void Render()
+    {
+        Shown = _status;
+        Root.Pad(16).Gap(8);
+        Button("Open", OpenCommand);
+        Text(_status);
     }
 }
 
@@ -535,6 +569,30 @@ public class CommandTests
         host.Click("Replace", Role.Button);
         host.Settle(maxSeconds: 2);
         await Assert.That(app.Status).IsEqualTo("Copied, notes.txt replaced");
+    }
+
+    // A file dialog awaited in a command: settle doesn't wait on the user, and the answer comes back to the line
+    // after the await, on the app's thread, and the window renders it.
+    [Test]
+    public async Task AFileDialogCanBeAwaitedInACommand()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new AwaitedDialogApp();
+        using HeadlessHost host = Open(app, fonts);
+        host.Click("Open", Role.Button);
+        host.Settle();
+        await Assert.That(host.FileDialogs.Count).IsEqualTo(1);
+        await Assert.That(host.FileDialogs.Pending[0].Title).IsEqualTo("Open image");
+
+        host.AnswerFileDialog("/tmp/a.png");
+        host.Settle();
+        await Assert.That((app.Answers, app.Shown)).IsEqualTo((1, "/tmp/a.png"));
+
+        host.Click("Open", Role.Button);
+        host.Settle();
+        host.CancelFileDialog();
+        host.Settle();
+        await Assert.That((app.Answers, app.Shown, host.FileDialogs.Count)).IsEqualTo((2, "Cancelled", 0));
     }
 
     [Test]

@@ -197,7 +197,7 @@ public static partial class UiComponents
             WindowPart.Menu => (GpuCsWords.WindowMenu, "gpu-cs.window.menu"),
             _ => (GpuCsWords.Close, "gpu-cs.window.close"),
         };
-        return ui.Box(id: key, role: Role.Button, label: label)
+        return ui.Box(id: key, role: Role.Button)
             .Size(width, size)
             .OnClick(default)
             .TabIndex(-1)

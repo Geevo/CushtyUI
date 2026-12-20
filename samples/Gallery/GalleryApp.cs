@@ -408,7 +408,7 @@ public sealed partial class GalleryApp : App
                     bool on = accent == _accent;
                     ColorF ring = on ? Colors.Text : ColorF.Transparent;
                     string name = Look.AccentNames[accent];
-                    using (Column(id: accent + 1, label: name)
+                    using (Column(id: accent + 1)
                         .Size(28).Center()
                         .Radius(14).Border(2, ring)
                         .Tooltip(name).OnClick(PickAccentCommand(accent)).Role(Role.RadioButton, on))

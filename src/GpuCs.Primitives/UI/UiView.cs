@@ -210,6 +210,9 @@ public abstract partial class UiView<TMsg> : IUiHost<TMsg> where TMsg : struct
     /// <inheritdoc cref="UiApp{TMsg}.ShowFileDialog(UiContext, FileDialog, TMsg)"/>
     protected void ShowFileDialog(FileDialog dialog, TMsg onAnswer) => RunningApp.ShowFileDialog(dialog, onAnswer);
 
+    /// <inheritdoc cref="UiApp{TMsg}.ShowFileDialog(UiContext, FileDialog)"/>
+    protected Task<FileDialogResult> ShowFileDialog(FileDialog dialog) => RunningApp.ShowFileDialog(dialog);
+
     /// <inheritdoc cref="UiApp{TMsg}.DragOut(UiContext, DragOutData, TMsg)"/>
     protected bool DragOut(DragOutData data, TMsg ended) => RunningApp.DragOut(data, ended);
 

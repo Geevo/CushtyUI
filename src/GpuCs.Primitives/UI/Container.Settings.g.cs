@@ -1556,11 +1556,11 @@ public readonly partial struct Container<TMsg>
         return this;
     }
 
-    /// <inheritdoc cref="Element{TMsg}.LineNumbers(bool)"/>
+    /// <inheritdoc cref="Element{TMsg}.LineNumbers(bool, bool)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> LineNumbers(bool on = true)
+    public Container<TMsg> LineNumbers(bool on = true, bool inPadding = false)
     {
-        _element.LineNumbers(on);
+        _element.LineNumbers(on, inPadding);
         return this;
     }
 

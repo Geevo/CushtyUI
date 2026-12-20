@@ -139,7 +139,7 @@ public static partial class UiComponents
         return ui.Popup(
                 placement, callerFile: callerFile, callerLine: callerLine, callerMember: callerMember)
             .MinWidth(200)
-            .Shadow(0, 6, 18, new ColorF(0, 0, 0, ui.Theme.IsDark ? 0.45f : 0.18f))
+            .Shadow(ui.Theme.PopupShadow)
             .MatchAnchorWidth(false)
             .Control<MenuState>()
             .PressGoesOn()
@@ -387,6 +387,7 @@ public static partial class UiComponents
         return ui.Popup(callerFile: callerFile, callerLine: callerLine, callerMember: callerMember)
             .At(ui.ContextPoint.X, ui.ContextPoint.Y)
             .MinWidth(160)
+            .Shadow(ui.Theme.PopupShadow)
             .Control<MenuState>()
             .PressGoesOn()
             .OnClose(AlignMenu)

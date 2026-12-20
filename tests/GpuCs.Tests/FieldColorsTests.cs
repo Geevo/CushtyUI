@@ -105,6 +105,41 @@ public class FieldColorsTests
         await Assert.That(host.Check()).IsEmpty();
     }
 
+    // Numbers in the padding leave the text where the padding puts it, as a page of the same text beside it without
+    // numbers: the caret at the start of a line is where it was with none. A padding too narrow for them grows to fit
+    // them, with room before them.
+    [Test]
+    public async Task NumbersInThePaddingLeaveTheTextWhereItWas()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var code = new TextEditor() { Multiline = true };
+        code.SetText("one\ntwo\nthree");
+        bool numbered = false;
+        float start = 60;
+        var app = new SceneApp(ui =>
+        {
+            ui.TextField(code, "Code").Id(1).Size(300, 200).Label("Code").PadStart(start)
+                .LineNumbers(numbered, inPadding: true);
+        });
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 260, Fonts = fonts });
+        host.Settle();
+        host.TypeInto("Code", "");
+        host.Key(Keys.Home, KeyModifiers.Ctrl);
+        host.Settle();
+        float plain = CaretAt(host).X;
+
+        numbered = true;
+        app.Rerender();
+        host.Settle();
+        await Assert.That(CaretAt(host).X).IsEqualTo(plain);
+
+        start = 2;
+        app.Rerender();
+        host.Settle();
+        float field = host.Find("Code", Role.TextField).Bounds.X;
+        await Assert.That(CaretAt(host).X - field).IsGreaterThan(20f);
+    }
+
     private static RectF CaretAt(HeadlessHost host)
     {
         host.Compositor.TryGetCaret(out _, out System.Numerics.Vector3 caret);

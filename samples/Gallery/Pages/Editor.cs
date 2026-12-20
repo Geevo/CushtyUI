@@ -140,8 +140,6 @@ public sealed partial class EditorPage : GalleryView
 
     private int _closing = -1;    // the tab the Save / Don't save / Cancel dialog asks about
     private bool _closeAfterSave; // Save in that dialog went to a save dialog first
-    private int _saving = -1;     // the tab a save dialog is open for
-    private int _export = -1;     // the format that dialog exports to, or -1 to save the document itself
     private bool _keysOpen;
     private bool _aboutOpen;
 
@@ -675,7 +673,7 @@ public sealed partial class EditorPage : GalleryView
             ColorF caseFill = _findCase ? Colors.Tint(Colors.Accent, 0.14f) : ColorF.Transparent;
             ColorF caseHover = _findCase ? Colors.Accent.WithAlpha(0.2f) : Colors.Hover;
             ColorF caseText = _findCase ? Colors.AccentText : Colors.Text;
-            using (Column(label: "Match case")
+            using (Column()
                 .Height(30).PadX(10).Center()
                 .Fill(caseFill).HoverFill(caseHover).PressedFill(Colors.Pressed).Radius(8)
                 .Tooltip("Match case").OnClick(ToggleMatchCaseCommand).Role(Role.Checkbox, _findCase).KeepsFocus())
@@ -1182,12 +1180,11 @@ public sealed partial class EditorPage : GalleryView
         return true;
     }
 
-    // A save dialog for the document at `at` (or an export of it, in format `export`), in its own format first.
-    private void AskPath(int at, int export)
+    // A save dialog for the document at `at` (or an export of it, in format `export`), in its own format first, and
+    // the document saved where it says, or exported.
+    private async void AskPath(int at, int export)
     {
         Document doc = _documents[at];
-        _saving = at;
-        _export = export;
         bool exporting = export >= 0;
         int format = exporting ? export : FormatOf(doc.Name);
         string name = System.IO.Path.ChangeExtension(doc.Name, Extensions[format]);
@@ -1221,7 +1218,35 @@ public sealed partial class EditorPage : GalleryView
             Location = System.IO.Path.Combine(folder, name),
             Filters = filters,
         };
-        ShowFileDialog(dialog, SavedCommand);
+        FileDialogResult answer = await ShowFileDialog(dialog);
+        CloseMenus();
+        if (answer.Error is { } saveError)
+        {
+            _app.Notices.Show("The dialog couldn't open: " + saveError, NoticeKind.Error);
+        }
+
+        if (answer.Path is not { } path || !HasDocument(at))
+        {
+            _closeAfterSave = false;
+            return;
+        }
+
+        // No extension typed: the format the dialog had chosen. An export is written in the format asked for,
+        // whatever the name typed.
+        if (!System.IO.Path.HasExtension(path))
+        {
+            path += Extensions[format];
+        }
+        else
+        {
+            format = FormatOf(path);
+        }
+
+        int written = exporting ? export : format;
+        if (SaveTo(_documents[at], path, !exporting, written) && _closeAfterSave)
+        {
+            CloseNow(at);
+        }
     }
 
     private void SaveTab(int at)
@@ -1312,7 +1337,7 @@ public sealed partial class EditorPage : GalleryView
     }
 
     [Command]
-    private void OpenFiles()
+    private async void OpenFiles()
     {
         CloseMenus();
         var dialog = new FileDialog
@@ -1322,14 +1347,8 @@ public sealed partial class EditorPage : GalleryView
             AllowMany = true,
             Filters = Filters,
         };
-        ShowFileDialog(dialog, OpenedCommand);
-    }
-
-    [Command]
-    private void Opened()
-    {
+        FileDialogResult answer = await ShowFileDialog(dialog);
         CloseMenus();
-        FileDialogResult answer = FileDialogAnswer;
         foreach (string path in answer.Paths)
         {
             OpenFile(path);
@@ -1382,45 +1401,6 @@ public sealed partial class EditorPage : GalleryView
         if (Current != null)
         {
             AskPath(_tab, format);
-        }
-    }
-
-    // A save dialog's answer: the document saved there, or exported.
-    [Command]
-    private void Saved()
-    {
-        CloseMenus();
-        FileDialogResult answer = FileDialogAnswer;
-        int at = _saving;
-        _saving = -1;
-        if (answer.Error is { } saveError)
-        {
-            _app.Notices.Show("The dialog couldn't open: " + saveError, NoticeKind.Error);
-        }
-
-        if (answer.Path is not { } path || !HasDocument(at))
-        {
-            _closeAfterSave = false;
-            return;
-        }
-
-        // No extension typed: the format the dialog had chosen, else the document's own.
-        bool exporting = _export >= 0;
-        int format = exporting ? _export : FormatOf(_documents[at].Name);
-        if (!System.IO.Path.HasExtension(path))
-        {
-            path += Extensions[format];
-        }
-        else
-        {
-            format = FormatOf(path);
-        }
-
-        // An export is written in the format asked for, whatever the name typed.
-        int written = exporting ? _export : format;
-        if (SaveTo(_documents[at], path, !exporting, written) && _closeAfterSave)
-        {
-            CloseNow(at);
         }
     }
 

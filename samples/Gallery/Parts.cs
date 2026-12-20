@@ -60,7 +60,7 @@ public abstract class GalleryView : Page
     /// <summary>An icon button sized 36x36 with hover/pressed feedback and tooltip.</summary>
     protected Element IconButton(int key, VectorPath icon, string tip, ColorF colour, Command click)
     {
-        using (Container button = Column(id: key, role: Role.Button, label: tip)
+        using (Container button = Column(id: key, role: Role.Button)
             .Size(36).Center()
             .HoverFill(Colors.Hover).PressedFill(Colors.Pressed).Radius(8)
             .Tooltip(tip).OnClick(click))

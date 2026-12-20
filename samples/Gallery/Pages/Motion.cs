@@ -153,7 +153,7 @@ public sealed partial class MotionPage(GalleryApp app) : GalleryView
                     Text("A round button opens into a panel and closes back into it.")
                         .Width(260).Absolute(0, 72)
                         .Small().Muted().Wrap();
-                    using (Column(role: Role.Button, label: "Open the note")
+                    using (Column(role: Role.Button)
                         .Size(56).Center().Absolute(0, 0)
                         .Fill(Colors.Accent).Radius(28).Shadow(0, 6, 16, Colors.Accent.WithAlpha(0.35f))
                         .Morph(7002)
@@ -326,7 +326,7 @@ public sealed partial class MotionPage(GalleryApp app) : GalleryView
                 if (_cluster)
                 {
                     action.OnClick(PickActionCommand(i))
-                        .Role(Role.Button).Label(ClusterNames[i]).Tooltip(ClusterNames[i]);
+                        .Role(Role.Button).Tooltip(ClusterNames[i]);
                 }
                 else
                 {

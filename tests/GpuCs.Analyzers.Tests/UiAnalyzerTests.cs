@@ -135,6 +135,23 @@ public class UiAnalyzerTests
         ui.Box().Id(17).Label(ui.Format($"Remove {_word}"));
         """);
 
+    // A call that formats a string, passed straight to the UI: a new string each render, where the $"..." the UI
+    // takes formats into the render's own text. A string's own ToString and an enum's are kept strings, and pass.
+    [Test]
+    public Task AStringFormattedByACallIsFound() => Check("""
+        ui.Text(FormattableString.Invariant($"{_count}%")).Id(1); // GPUCS001
+        ui.Text(string.Format("{0} items", _count)).Id(2); // GPUCS001
+        ui.Text(_count.ToString()).Id(3); // GPUCS001
+        ui.Box().Id(4).Label(_count.ToString("N0")); // GPUCS001
+        ui.Text(_busy ? "None" : _count.ToString()).Id(5); // GPUCS001
+        ui.Text(string.Concat("a", _word)).Id(6); // GPUCS001
+        ui.Text(_word.ToString()).Id(7);
+        ui.Text(DayOfWeek.Monday.ToString()).Id(8);
+        ui.Text(string.Join(", ", Names)).Id(9); // GPUCS001
+        ui.Text($"{_count}%").Id(10);
+        string kept = _count.ToString();
+        """);
+
     // A hole the handler can't format into the render's text calls the value's ToString: the one the compiler
     // writes for a record, a tuple's and an anonymous type's build a string each time (a record's, 272 B a hole a
     // render), and a struct without its own is boxed. Numbers, dates, enums, bool, char and strings format with

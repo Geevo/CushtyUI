@@ -134,6 +134,24 @@ public class ContextMenuAndShortcutTests
 
     private static SemanticNode Menu(HeadlessHost host) => host.Semantics().First(node => node.Role == Role.Menu);
 
+    // A context menu floats over the page as a menu does, with the theme's shadow under it, not flat on it.
+    [Test]
+    public async Task AContextMenuHasTheThemesPopupShadow()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var (host, _) = Make(fonts);
+        using (host)
+        {
+            SemanticNode row = host.Find("Message 5");
+            host.ContextClick(row.Bounds.X + 40, row.Bounds.Y + 10);
+            host.Settle();
+            int menu = host.Elements.ElementOfVisual(Menu(host).VisualId);
+            BoxShadow shadow = host.Elements.TryInspect(menu, out ElementInfo info) ? info.Paint.Shadow : default;
+            bool themes = shadow == Theme.Dark.PopupShadow || shadow == Theme.Light.PopupShadow;
+            await Assert.That(themes && !shadow.IsNone).IsTrue().Because($"{shadow}");
+        }
+    }
+
     [Test]
     public async Task RightClickOpensTheMenuAtThePointer()
     {
