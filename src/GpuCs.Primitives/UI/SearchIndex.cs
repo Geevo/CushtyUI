@@ -24,7 +24,16 @@ public readonly struct ElementLocator : IEquatable<ElementLocator>
     public override bool Equals(object? obj) => obj is ElementLocator other && Equals(other);
 
     /// <inheritdoc/>
-    public override int GetHashCode() => _keys is { Length: > 0 } keys ? keys[^1].GetHashCode() : 0;
+    public override int GetHashCode()
+    {
+        var hash = default(HashCode);
+        foreach (long key in Keys)
+        {
+            hash.Add(key);
+        }
+
+        return hash.ToHashCode();
+    }
 
     /// <summary>Whether two name the same element.</summary>
     public static bool operator ==(ElementLocator left, ElementLocator right) => left.Equals(right);

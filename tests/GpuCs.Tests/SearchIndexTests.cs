@@ -93,6 +93,85 @@ internal sealed partial class SearchApp : App
     }
 }
 
+// A page with a box that scrolls inside the page that scrolls, the knob at the box's foot; and two lists that make
+// their items on one line, so the items' own keys are the same and only what they're in tells them apart.
+internal sealed class DeskPage : Page
+{
+    public readonly SliderState Knob = new(0, 10, 4);
+
+    protected override void Render()
+    {
+        for (int row = 0; row < 12; row++)
+        {
+            Text($"Above {row}", id: row + 1).Height(30);
+        }
+
+        using (Column().Height(90).ScrollY())
+        {
+            for (int row = 0; row < 20; row++)
+            {
+                Text($"Inside {row}", id: row + 100).Height(30);
+            }
+
+            Slider(Knob, label: "Deep knob").Width(200);
+        }
+
+        for (int row = 0; row < 12; row++)
+        {
+            Text($"Below {row}", id: row + 200).Height(30);
+        }
+
+        using (Column())
+        {
+            Item("Left take");
+        }
+
+        using (Column())
+        {
+            Item("Right take");
+        }
+    }
+
+    private void Item(string name) => Text(name, id: 1);
+}
+
+internal sealed partial class DeskApp : App
+{
+    public readonly SearchIndex Words = new();
+    public readonly List<SearchHit> Hits = [];
+    public readonly DeskPage Desk = new();
+    public string Query = "deep";
+    public bool Shown = true;
+
+    protected override void Render()
+    {
+        using (Row().Gap(8).Pad(8))
+        {
+            Button("Find", FindCommand);
+            Button("Open first", OpenCommand);
+        }
+
+        using (Content("Desk").ScrollY())
+        {
+            if (Shown)
+            {
+                Place(Desk);
+            }
+        }
+    }
+
+    [Command]
+    private void Find()
+    {
+        Index(Desk, Words, group: 1);
+        Hits.Clear();
+        Words.Find(Query, Hits);
+    }
+
+    [Command]
+    private void Open() => Reveal(Hits[0].Element);
+}
+
 public class SearchIndexTests
 {
     // A view that was never placed is described off screen: the slider is found by its label, ranked as a name above
@@ -177,6 +256,58 @@ public class SearchIndexTests
         int difference = Math.Abs(lit[0] - after[0]) + Math.Abs(lit[1] - after[1]) + Math.Abs(lit[2] - after[2]);
         await Assert.That(difference).IsGreaterThan(30).Because($"lit {string.Join(',', lit)}, after "
             + string.Join(',', after));
+    }
+
+    // A match in a box that scrolls inside the page that scrolls: the box brings it to its middle, and the page
+    // brings the box's middle, where the match now is, to the window's.
+    [Test]
+    public async Task AMatchInAScrollerInAScrollerIsBroughtIntoView()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new DeskApp();
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 300, Fonts = fonts });
+        host.Settle();
+        host.Click("Find", Role.Button);
+        host.Click("Open first", Role.Button);
+        host.Settle();
+        host.Advance(1);
+        host.Settle();
+        RectF knob = host.Find("Deep knob", Role.Slider).Bounds;
+        await Assert.That(knob.Y).IsGreaterThan(48).Because($"under the bar, at {knob}");
+        await Assert.That(knob.Bottom).IsLessThan(300).Because($"inside the window, at {knob}");
+    }
+
+    // A match that isn't there to light (its view not placed) keeps no time: nothing renders after.
+    [Test]
+    public async Task AMatchNotThereKeepsNoTime()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new DeskApp { Shown = false };
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 300, Fonts = fonts });
+        host.Settle();
+        host.Click("Find", Role.Button);
+        host.Click("Open first", Role.Button);
+        host.Settle();
+        await Assert.That(app.Tree.MarkedElement).IsEqualTo(-1);
+        int renders = app.RenderStats.RenderCount;
+        host.Advance(UiComponents.FoundSeconds + 1);
+        host.Settle();
+        await Assert.That(app.RenderStats.RenderCount - renders).IsEqualTo(0).Because("no glow waits to fade");
+    }
+
+    // Two items made on one line in two lists differ only in what they're in, and hash apart.
+    [Test]
+    public async Task ElementsMadeOnOneLineInTwoPlacesHashApart()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new DeskApp { Query = "take" };
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 300, Fonts = fonts });
+        host.Settle();
+        host.Click("Find", Role.Button);
+        await Assert.That(app.Hits.Count).IsEqualTo(2);
+        ElementLocator left = app.Hits[0].Element, right = app.Hits[1].Element;
+        await Assert.That(left == right).IsFalse();
+        await Assert.That(left.GetHashCode()).IsNotEqualTo(right.GetHashCode());
     }
 
     // Finding allocates nothing once the list has room.

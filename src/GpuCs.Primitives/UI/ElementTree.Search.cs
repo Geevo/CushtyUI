@@ -67,9 +67,19 @@ public sealed partial class ElementTree<TMsg>
             scroller = _scrollers.Above(_nodes[scroller].Parent))
         {
             _scrollers.Show(scroller, area, centred: true);
+            // Once this one brings it to its middle, that's where it is for the one this scrolls in.
+            area = CentredIn(_nodes[scroller].Rect, area);
         }
 
         return true;
+    }
+
+    // An area of the size of <paramref name="area"/>, no larger than <paramref name="view"/>, in its middle.
+    private static RectF CentredIn(RectF view, RectF area)
+    {
+        float width = Math.Min(area.Width, view.Width);
+        float height = Math.Min(area.Height, view.Height);
+        return new RectF(view.X + ((view.Width - width) / 2), view.Y + ((view.Height - height) / 2), width, height);
     }
 
     /// <summary>
