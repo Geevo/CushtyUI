@@ -256,7 +256,6 @@ internal sealed class Marks(Nodes nodes, Sender sender)
         Vector4 box = node.SentTextBox;
         float offsetY = layout.PlaceOffsetY(box.W);
         ReadOnlySpan<TextLine> lines = layout.Lines;
-        ReadOnlySpan<LayoutGlyph> glyphs = layout.Glyphs;
         int rects = 0;
         // The line before too: a selection from its end shows the break there.
         int firstLine = Math.Max(node.FirstSentLine, layout.LineOf(start) - 1);
@@ -265,6 +264,8 @@ internal sealed class Marks(Nodes nodes, Sender sender)
         {
             lastLine = Math.Min(lastLine, layout.LineOf(end));
         }
+
+        ReadOnlySpan<LayoutGlyph> glyphs = layout.GlyphsThrough(lastLine);
 
         for (int lineIndex = firstLine; lineIndex <= lastLine; lineIndex++)
         {

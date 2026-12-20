@@ -33,20 +33,24 @@ public class LongDocumentTests
     }
 
     // Whatever an edit does (typing, deleting across lines, a line break added or taken away, right-to-left words,
-    // tabs, at the start, the end or the middle), the layout it leaves is the one the edited text lays out to afresh.
+    // tabs, at the start, the end or the middle), the layout it leaves is the one the edited text lays out to afresh:
+    // wrapped, not wrapped (as code is), and with a line height of its own.
     [Test]
-    public async Task AnEditedLayoutIsTheLayoutOfTheEditedText()
+    [Arguments(true, 0f)]
+    [Arguments(false, 0f)]
+    [Arguments(false, 1.4f)]
+    public async Task AnEditedLayoutIsTheLayoutOfTheEditedText(bool wrap, float lineHeight)
     {
         using FontLibrary fonts = Headless.BundledFonts();
         using FontShaper shaper = fonts.CreateShaper();
-        var style = new TextStyle { Font = FontId.Regular, Size = 14, Wrap = true };
+        var style = new TextStyle { Font = FontId.Regular, Size = 14, Wrap = wrap, LineHeight = lineHeight };
         string[] pieces = ["a", "word ", "\n", "\t", "שלום ", "longer stretch of words ", "\n\n", "."];
         var random = new Random(7);
         string text = "first line\nsecond שלום line\n\tthird, tabbed\nlast";
         var layout = new TextLayout();
         layout.Layout(shaper, text, style, 160);
         var mismatches = new List<string>();
-        for (int step = 0; step < 300; step++)
+        for (int step = 0; step < 1200; step++)
         {
             int at = random.Next(text.Length + 1);
             if (random.Next(3) == 0 && text.Length > 0)
@@ -61,6 +65,14 @@ public class LongDocumentTests
             }
 
             layout.Layout(shaper, text, style, 160);
+            if (step % 4 != 3)
+            {
+                // Between comparisons only a line is read, as a caret is placed: what's past it is read later.
+                int line = random.Next(layout.LineCount);
+                layout.CaretX(layout.Lines[line].CharStart, line);
+                continue;
+            }
+
             var fresh = new TextLayout();
             fresh.Layout(shaper, text, style, 160);
             string difference = Difference(layout, fresh);
@@ -130,10 +142,17 @@ public class LongDocumentTests
         {
             TextLine mine = edited.Lines[line], theirs = fresh.Lines[line];
             if (mine.CharStart != theirs.CharStart || mine.CharEnd != theirs.CharEnd || mine.Count != theirs.Count
-                || MathF.Abs(mine.Width - theirs.Width) > 0.01f || MathF.Abs(mine.Top - theirs.Top) > 0.01f)
+                || mine.Start != theirs.Start || mine.Rtl != theirs.Rtl
+                || MathF.Abs(mine.Width - theirs.Width) > 0.01f || MathF.Abs(mine.Top - theirs.Top) > 0.01f
+                || MathF.Abs(mine.Height - theirs.Height) > 0.01f || MathF.Abs(mine.Baseline - theirs.Baseline) > 0.01f)
             {
                 return $"line {line} differs";
             }
+        }
+
+        if (MathF.Abs(edited.Width - fresh.Width) > 0.01f || MathF.Abs(edited.Height - fresh.Height) > 0.01f)
+        {
+            return $"{edited.Width} by {edited.Height}, not {fresh.Width} by {fresh.Height}";
         }
 
         for (int glyph = 0; glyph < fresh.GlyphCount; glyph++)
@@ -147,5 +166,49 @@ public class LongDocumentTests
         }
 
         return MathF.Abs(edited.MaxContentWidth - fresh.MaxContentWidth) > 0.01f ? "widest line differs" : "";
+    }
+
+    private sealed class EditorApp : App<SubMsg>
+    {
+        public readonly TextEditor Code = new() { Multiline = true };
+
+        public EditorApp() =>
+            Code.SetText(string.Join("\n", Enumerable.Range(1, 400).Select(line => $"line {line} of the file")));
+
+        protected override void Render() =>
+            TextField(Code, id: "code", label: "Code").Size(300, 200).LineNumbers();
+
+        public void GoTo(int line, bool centred) => ScrollToRow("code", line - 1, centred);
+
+        public float Scrolled => ScrollOffsetOf("code").Y;
+
+        protected override void Update(UiContext ui, SubMsg message) { }
+    }
+
+    // An editor's Go to line scrolls its field's line into view as a list's row is: to the nearer edge from where it
+    // is, or the middle, whichever lines it wraps onto and whatever height they have.
+    [Test]
+    public async Task ScrollToRowBringsAFieldsLineIntoView()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new EditorApp();
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 300, Fonts = fonts });
+        host.Settle();
+        TextLayout layout = app.Tree.GetTextLayout(host.Find("Code", Role.TextField).VisualId)!;
+        TextLine line = layout.Lines[299];
+        await Assert.That(line.CharStart).IsEqualTo(app.Code.Text.IndexOf("line 300 ", StringComparison.Ordinal));
+
+        // From the top it comes up from below, to the bottom edge.
+        app.GoTo(300, centred: false);
+        host.Settle();
+        float shown = 200 - 2 * 8;
+        await Assert.That(app.Scrolled).IsGreaterThan(line.Top - shown).And.IsLessThanOrEqualTo(line.Top + 8);
+
+        // Centred, it's in the middle.
+        app.GoTo(100, centred: true);
+        host.Settle();
+        TextLine hundredth = layout.Lines[99];
+        float middle = app.Scrolled + 100;
+        await Assert.That(hundredth.Top + (hundredth.Height / 2) + 8).IsEqualTo(middle).Within(hundredth.Height);
     }
 }

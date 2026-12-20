@@ -1,6 +1,7 @@
 using System.Numerics;
 using GpuCs.Compositing;
 using GpuCs.Platform;
+using GpuCs.Text;
 
 namespace GpuCs.UI;
 
@@ -625,6 +626,12 @@ public sealed partial class ElementTree<TMsg>
     public bool RevealRow(ElementId listKey, int row, double now, bool centred = false)
     {
         int node = InnerPart(WithKey(listKey.Value));
+        if (node >= 0 && _nodes[node] is { Virtual: false, Field: not null, TextLayout: { } layout } && row >= 0)
+        {
+            RevealLine(node, layout, row, now, centred);
+            return true;
+        }
+
         if (node < 0 || !_nodes[node].Virtual || row < 0 || row >= _nodes[node].VCount)
         {
             return false;
@@ -632,6 +639,21 @@ public sealed partial class ElementTree<TMsg>
 
         RevealRowOf(node, row, now, centred);
         return true;
+    }
+
+    // A text field's row is a line of its text, as an editor's gutter numbers them: its first line laid out shows.
+    private void RevealLine(int field, TextLayout layout, int row, double now, bool centred)
+    {
+        ref Node node = ref _nodes[field];
+        if (layout.LineCount == 0)
+        {
+            return;
+        }
+
+        TextLine line = layout.Lines[layout.FirstLineOf(row)];
+        float top = node.Layout.Padding.Top + line.Top;
+        var rect = new RectF(0, top, node.Rect.Width, line.Height);
+        Send(CompositorCommand.Reveal(field + 1, rect, now, centred));
     }
 
     private void RevealRowOf(int list, int row, double now, bool centred = false)

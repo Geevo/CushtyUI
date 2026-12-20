@@ -1501,7 +1501,9 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
     /// <summary>Scrolls row <paramref name="row"/> of the <c>Virtualize</c> list with the id <paramref name="listId"/>
     /// into view, after this update's render; the row needn't be realised (a key moving the selection past the
     /// rows on screen). It comes to the nearer edge, or with <paramref name="centred"/> to the middle, so what's round
-    /// it shows (a row picked from elsewhere); a row already in view stays where it is.</summary>
+    /// it shows (a row picked from elsewhere); a row already in view stays where it is. A multiline text field's
+    /// rows are the lines of its text, as its gutter numbers them from 1: an editor's Go to line is row number -
+    /// 1.</summary>
     public void ScrollToRow(ElementId listId, int row) => ScrollToRow(listId, row, centred: false);
 
     /// <inheritdoc cref="ScrollToRow(ElementId, int)"/>

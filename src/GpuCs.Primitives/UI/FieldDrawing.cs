@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Runtime.InteropServices;
 using GpuCs.Compositing;
 using GpuCs.Text;
 
@@ -11,6 +12,10 @@ namespace GpuCs.UI;
 internal sealed class DrawnField
 {
     public IReadOnlyList<StyledRun>? Runs; // TextColors(): its coloured stretches
+    public StyledRun[] KeptRuns = [];      // and a copy of them, to see an app's list filled again with others
+    public int KeptRunCount;
+    public int RunsVersion;
+    public StyledRun[] GivenRuns = [];     // runs given in a list of another kind, read into this
     public ColorF[] Inks = [];             // and their colours, InkCount of them
     public int InkCount;
     public int InkHash;                    // what the runs and colours came to, and the hash they were last sent with
@@ -123,13 +128,8 @@ internal sealed class FieldDrawing(
             hash.Add(ink);
         }
 
-        int count = runs?.Count ?? 0;
-        hash.Add(count);
-        for (int run = 0; run < count; run++)
-        {
-            hash.Add(runs![run]);
-        }
-
+        DrawnField drawn = Drawn(index);
+        hash.Add(KeepRuns(drawn, runs));
         if (field.LineNumbers)
         {
             // the numbers' colours: a new theme sends them again
@@ -137,7 +137,46 @@ internal sealed class FieldDrawing(
             hash.Add(theme.Accent);
         }
 
-        return SetColors(Drawn(index), runs, inks, hash.ToHashCode());
+        return SetColors(drawn, runs, inks, hash.ToHashCode());
+    }
+
+    // A number that changes when the runs do: they're compared with a copy kept of them, as bytes when they're in a
+    // list or an array, so a highlighted document of half a million runs is checked in well under a millisecond.
+    private static int KeepRuns(DrawnField drawn, IReadOnlyList<StyledRun>? runs)
+    {
+        ReadOnlySpan<StyledRun> given = runs switch
+        {
+            List<StyledRun> list => CollectionsMarshal.AsSpan(list),
+            StyledRun[] array => array,
+            _ => default
+        };
+        int count = runs?.Count ?? 0;
+        if (given.Length != count)
+        {
+            // Another kind of list: read through it into a buffer of its own.
+            drawn.GivenRuns = drawn.GivenRuns.Length >= count ? drawn.GivenRuns : new StyledRun[count];
+            for (int run = 0; run < count; run++)
+            {
+                drawn.GivenRuns[run] = runs![run];
+            }
+
+            given = drawn.GivenRuns.AsSpan(0, count);
+        }
+
+        ReadOnlySpan<StyledRun> kept = drawn.KeptRuns.AsSpan(0, drawn.KeptRunCount);
+        if (MemoryMarshal.AsBytes(given).SequenceEqual(MemoryMarshal.AsBytes(kept)))
+        {
+            return drawn.RunsVersion;
+        }
+
+        if (drawn.KeptRuns.Length < count)
+        {
+            drawn.KeptRuns = new StyledRun[count + (count / 4)];
+        }
+
+        given.CopyTo(drawn.KeptRuns);
+        drawn.KeptRunCount = count;
+        return ++drawn.RunsVersion;
     }
 
     private static bool SetColors(
@@ -191,6 +230,7 @@ internal sealed class FieldDrawing(
         }
 
         drawn.Runs = null;
+        drawn.KeptRunCount = 0;
         drawn.InkCount = drawn.InkHash = drawn.SentInkHash = 0;
         drawn.Gutter = 0;
         drawn.SentCaretLine = drawn.SentNumbers = 0;
@@ -221,15 +261,15 @@ internal sealed class FieldDrawing(
             || drawn.SentCaretLine != NumberedCaretLine(index, drawn, layout));
 
     /// <summary>
-    /// Sends the glyphs of field <paramref name="index"/> as <paramref name="layout"/> placed them, each in its run's
-    /// colour, with each line's number when it numbers them. <paramref name="lineEnds"/> has where each line's glyphs
-    /// end, and <paramref name="box"/> is where the text goes.
+    /// Places and sends the glyphs of field <paramref name="index"/>'s lines that are sent (a long document's near
+    /// what's shown), each in its run's colour, with each line's number when it numbers them, placed in
+    /// <paramref name="placed"/> and <paramref name="lineEnds"/>; <paramref name="box"/> is where the text goes.
     /// </summary>
     public void Send(
         int index,
         TextLayout layout,
-        ReadOnlySpan<LayoutGlyph> placed,
-        ReadOnlySpan<int> lineEnds,
+        ref LayoutGlyph[] placed,
+        ref int[]? lineEnds,
         Vector4 box,
         ITextShaper shaper,
         Theme theme)
@@ -237,9 +277,8 @@ internal sealed class FieldDrawing(
         ref Node node = ref nodes[index];
         (int first, int end) = LinesToSend(index, layout);
         (node.FirstSentLine, node.EndSentLine) = (first, end);
-        int from = first == 0 ? 0 : lineEnds[first - 1];
-        int to = end == layout.LineCount ? placed.Length : lineEnds[end - 1];
-        ReadOnlySpan<LayoutGlyph> glyphs = placed[from..to];
+        int count = layout.Place(shaper, box.Z, box.W, ref placed, ref lineEnds, first, end);
+        ReadOnlySpan<LayoutGlyph> glyphs = placed.AsSpan(0, count);
         DrawnField? drawn = node.Drawn;
         int numbers = drawn is { Gutter: > 0 } ? NumberGlyphs(layout, first, end) : 0;
         TextStyle style = layout.Style;
