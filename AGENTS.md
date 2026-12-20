@@ -154,4 +154,8 @@ say in the commit what was measured.
   (`dotnet publish tests/GpuCs.Tests -c Release -p:GpuCsStaticNative=true`), where the 0 B checks count.
 - Analyzer tests: `dotnet run --project tests/GpuCs.Analyzers.Tests -c Release`.
 - Breaking API changes are fine; there are no outside users yet.
+- Which library builds on which, and which sees another's internals, is in `ArchitectureTests`: a new reference or
+  friend assembly goes there with its reason, or it doesn't go in. New behaviour that needs only part of
+  `ElementTree`'s state goes in a type of its own (as `ElementLayout`, `KeyboardFocus`), not another partial, and
+  nothing of one app's goes in a static.
 - Measure before claiming: a number from a run, a screenshot looked at, a test that fails without the fix.
