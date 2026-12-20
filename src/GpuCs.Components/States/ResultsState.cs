@@ -22,8 +22,8 @@ public sealed class ResultsState : ControlState
     // The results made so far in this render, each given the next number.
     private int _made;
 
-    // Typed since the keys or a click last lit one: the first is lit whenever none is, through as many renders as the
-    // results take to come. A search that waits before it runs lists the old results, then none, then the new.
+    // Typed since the keys or a click last lit one: the first that can be taken is lit, each render, until one is
+    // chosen. A search that waits before it runs lists the old results, then none or straight away the new.
     private bool _firstWanted;
 
     // The first lit by typing is brought into view even where it was lit already.
@@ -40,16 +40,21 @@ public sealed class ResultsState : ControlState
         _firstWanted = false;
     }
 
-    // What the app shows now is known. The one lit stays lit if it can be taken; if not (gone past the end, or
-    // disabled), the next that can, else the one before; with none lit after typing, the first. Whenever this changes
-    // which is lit, it's brought into view and drawn lit next frame: what Enter takes is always the one shown lit.
+    // What the app shows now is known. After typing, the first that can be taken is lit; after a choice, the one
+    // chosen stays lit if it can be taken, and if not (gone past the end, or disabled) the next that can, else the one
+    // before. Whenever this changes which is lit, it's brought into view and drawn lit next frame: what Enter takes
+    // is always the one shown lit.
     protected override void OnRendered()
     {
         Count = _made;
-        int lit = Active >= 0 ? PartAfter(Active - 1, 1) ?? PartAfter(Active, -1) ?? -1 : -1;
-        if (lit < 0 && _firstWanted)
+        int lit = -1;
+        if (_firstWanted)
         {
             lit = PartAfter(null, 1) ?? -1;
+        }
+        else if (Active >= 0)
+        {
+            lit = PartAfter(Active - 1, 1) ?? PartAfter(Active, -1) ?? -1;
         }
 
         bool changed = lit != Active;
@@ -127,11 +132,12 @@ public sealed class ResultsState : ControlState
         return at;
     }
 
+    // A key that finds none to light leaves typing's wish for the first.
     private bool Light(int result)
     {
-        _firstWanted = false;
         if (result >= 0)
         {
+            _firstWanted = false;
             Active = result;
             RevealPart(Active);
             Redraw();
