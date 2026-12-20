@@ -1743,7 +1743,11 @@ runs an app of each kind.
 ## Layout
 
 ```
-src/GpuCs.Core             pure engine (zero dependencies): geometry, Motion (SpringSpec, Spring, SpringTrack,
+src/GpuCs.Imaging.Codecs   the image decoders (PNG, JPEG, GIF, BMP, QOI, WebP and the rest), depending on nothing
+src/GpuCs.Text.Unicode     Unicode's bidi, line breaking and character tables, depending on nothing
+src/GpuCs.Text.Fonts       font files read in C#: outlines, CFF, colour glyphs, character maps (on Unicode, Codecs)
+src/GpuCs.DesktopBus       D-Bus for Linux's desktop services, depending on nothing
+src/GpuCs.Core             pure engine (on Imaging.Codecs alone): geometry, Motion (SpringSpec, Spring, SpringTrack,
                            clocks), Scene, Compositing (commands, SPSC queue, Compositor, PresentationSnapshot),
                            Text (ITextShaper/IGlyphRasterizer, TextLayout, GlyphCache), Diagnostics
 src/GpuCs.Primitives       UI primitives (Ui/Element fluent builder, ElementTree reconciliation, flex/grid layout,
@@ -1754,7 +1758,8 @@ src/GpuCs.Hosting          what runs an app: DesktopHost in its windows, Headles
                            thread, and the platform's screen-reader bridges, which read the UI:
   Platform/Uia             the accessibility tree over UI Automation (Windows)
   Platform/AtSpi           the accessibility tree over AT-SPI (D-Bus), and the settings portal
-src/GpuCs.Platform         what's asked of the system and the GPU, knowing Core only; no folder names another's:
+src/GpuCs.Platform         what's asked of the system and the GPU, knowing Core, the text libraries and DesktopBus,
+                           never the UI; no folder names another's:
   Platform/Sdl3            hand-written SDL3 LibraryImport bindings, window, event translation, frame pacing
   Graphics/D3D11           Direct3D 11 renderer, the default on Windows
   Graphics/Vulkan          Vulkan renderer
@@ -1767,7 +1772,10 @@ src/GpuCs.Web              shared WebGPU (WebGL 2 where there's none) + Canvas2D
                            accessibility tree as hidden DOM elements over the canvas (WebSemantics)
 src/GpuCs.Web.BrowserWasm  .NET browser-wasm provider
 src/GpuCs.Web.NetWasm      NetWasm.Sdk provider
-src/GpuCs.Analyzers        Roslyn analyzers (GPUCS001 to 015) every app builds with
+src/GpuCs.Analyzers        Roslyn analyzers (GPUCS001 to 015) every app builds with, never shipped in one
+
+Which project may reference which, and which may see another's internals, is held by ArchitectureTests: a new
+reference or friend assembly is added there, on purpose, with the reason.
 packaging                  the NuGet package, GpuCs, made from the libraries above
 samples/Gallery            every control and showcase app, the benchmarks' target (--live)
 tests/GpuCs.Tests          TUnit tests (also run under NativeAOT)

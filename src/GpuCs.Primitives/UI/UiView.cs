@@ -33,7 +33,11 @@ public abstract partial class UiView<TMsg> : IUiHost<TMsg> where TMsg : struct
     /// <summary>
     /// The resolved theme colours: this render pass's, or in a command the window's as it last rendered.
     /// </summary>
-    protected Theme Colors => (_ui ?? ((IUiHost<TMsg>)RunningApp).CurrentUi).Theme;
+    protected Theme Colors => Rendered.Theme;
+
+    // This render pass's builder, or in a command the window's as it last rendered: what a value a command reads
+    // too (the colours, the drag, where the context menu was asked for) comes from.
+    private Ui<TMsg> Rendered => _ui ?? ((IUiHost<TMsg>)RunningApp).CurrentUi;
 
     /// <summary>The window's root element.</summary>
     protected Element<TMsg> Root => CurrentUi.Root;
@@ -60,16 +64,16 @@ public abstract partial class UiView<TMsg> : IUiHost<TMsg> where TMsg : struct
     protected Container<TMsg> Within(Element<TMsg> element) => CurrentUi.Open(element);
 
     /// <summary>The system text scale factor.</summary>
-    protected float TextScale => CurrentUi.TextScale;
+    protected float TextScale => Rendered.TextScale;
 
     /// <summary>Whether dragging files out to other applications is supported on this platform.</summary>
     protected bool CanDragOut => _ui != null ? _ui.CanDragOut : Running.CanDragOut;
 
     /// <summary>Where the last context menu was requested, in logical pixels.</summary>
-    protected Vector2 ContextPoint => CurrentUi.ContextPoint;
+    protected Vector2 ContextPoint => Rendered.ContextPoint;
 
     /// <summary>The drag in progress, if any: what it carries, how big its source was, where it would land.</summary>
-    protected DragState Drag => CurrentUi.Drag;
+    protected DragState Drag => Rendered.Drag;
 
     /// <summary>Renders this view into <paramref name="ui"/>.</summary>
     public void Render(Ui<TMsg> ui)

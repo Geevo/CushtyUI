@@ -1,3 +1,4 @@
+using System.Numerics;
 using System.Reflection;
 using GpuCs.Hosting;
 using GpuCs.Text;
@@ -184,6 +185,23 @@ public class ViewGapsTests
         await Assert.That(app.Reader.CanCopy).IsTrue();
     }
 
+    // A drop command in a view reads the drag it ends, and a context menu's where it was asked for, as one in the
+    // app does: no render is running then.
+    [Test]
+    public async Task AViewsDropCommandReadsTheDrag()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new BoardApp();
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 300, Fonts = fonts });
+        host.Settle();
+        host.Drag("Build", "Done");
+        await Assert.That(string.Join(",", app.Board.Done)).IsEqualTo("Build");
+
+        RectF ship = host.Find("Ship", Role.Text).Bounds;
+        host.ContextClick(ship.X + 4, ship.Y + 4);
+        await Assert.That(app.Board.MenuAt).IsEqualTo(new Vector2(ship.X + 4, ship.Y + 4));
+    }
+
     // A resize command reads the height the layout just gave, where the frame on screen still has the old one.
     [Test]
     public async Task AViewsResizeCommandReadsItsNewSize()
@@ -197,5 +215,48 @@ public class ViewGapsTests
         host.Settle();
         await Assert.That(app.Reader.LaidOutHeight).IsEqualTo(before + 200).Within(1f);
         await Assert.That(app.Reader.ShownHeight).IsEqualTo(before).Within(1f);
+    }
+}
+
+// A board made a View: its drop command reads what's dragged, as an app's does, outside any render.
+internal sealed partial class BoardView : View
+{
+    public readonly List<string> Done = [];
+    public Vector2 MenuAt;
+    private static readonly string[] Cards = ["Plan", "Build", "Ship"];
+
+    protected override void Render()
+    {
+        using (Row().Gap(40).Pad(20))
+        {
+            using (Column(id: "todo", role: Role.List, label: "To do").Width(120).Gap(8))
+            {
+                for (int card = 0; card < Cards.Length; card++)
+                {
+                    Text(Cards[card], id: card).Pad(6).Draggable(card).OnContextMenu(MenuCommand);
+                }
+            }
+
+            Box(id: "done", role: Role.List, label: "Done").Width(120).Height(200).OnDrop(DroppedCommand);
+        }
+    }
+
+    [Command]
+    private void Dropped() => Done.Add(Cards[(int)Drag.Payload]);
+
+    [Command]
+    private void Menu() => MenuAt = ContextPoint;
+}
+
+internal sealed partial class BoardApp : App
+{
+    public readonly BoardView Board = new();
+
+    protected override void Render()
+    {
+        using (Content("Board"))
+        {
+            Place(Board);
+        }
     }
 }
