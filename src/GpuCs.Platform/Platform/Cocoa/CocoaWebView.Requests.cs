@@ -376,9 +376,9 @@ internal sealed unsafe partial class CocoaWebView
     // The engine's menu, about to open: emptied, so none shows, and its commands the app's own menu's
     // (WebAsks.ContextMenu); emptied too where the page has none (ContextMenu off), and left as it is otherwise.
     [UnmanagedCallersOnly]
-    private static void WillOpenMenu(nint self, nint selector, nint menu, nint nsEvent)
+    private static void WillOpenMenu(nint self, nint selector, nint menu, nint cocoaEvent)
     {
-        Objc.CallSuper(self, Objc.Class("WKWebView"), selector, menu, nsEvent);
+        Objc.CallSuper(self, Objc.Class("WKWebView"), selector, menu, cocoaEvent);
         if (Of(self) is not { } page)
         {
             return;
@@ -398,7 +398,7 @@ internal sealed unsafe partial class CocoaWebView
             return;
         }
 
-        NSPoint inWindow = Objc.SendPoint(nsEvent, Sels.LocationInWindow);
+        NSPoint inWindow = Objc.SendPoint(cocoaEvent, Sels.LocationInWindow);
         NSPoint at = Objc.SendPoint(page._window.View, Sels.ConvertPointFromView, inWindow, 0);
         page._events.ContextMenuRequested(new WebContextMenu(
             (float)at.X, (float)at.Y, page._menuTarget, page._menuLink, page._menuSource, page._menuSelection, commands,

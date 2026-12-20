@@ -59,7 +59,7 @@ public static class CocoaKeys
     /// The key a US layout has at a key code that types a character: what a key comes as where the layout in use
     /// says nothing for it.
     /// </summary>
-    public static int UsLayout(ushort keyCode) => keyCode switch
+    public static int UnitedStatesLayout(ushort keyCode) => keyCode switch
     {
         0x00 => 'a',
         0x01 => 's',
@@ -128,7 +128,7 @@ public static class CocoaKeys
             return char.ToLowerInvariant(unmodified);
         }
 
-        return UsLayout(keyCode);
+        return UnitedStatesLayout(keyCode);
     }
 
     /// <summary>

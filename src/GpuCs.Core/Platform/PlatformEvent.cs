@@ -482,10 +482,10 @@ public readonly record struct KeyChord(int Key, KeyModifiers Modifiers = KeyModi
     /// Whether keys are a Mac's: shortcuts shown as "⇧⌘S", and a text field's ⌥ and ⌘ arrows. On a Mac, but in a
     /// test that asked for a PC's.
     /// </summary>
-    public static bool MacStyle => OperatingSystem.IsMacOS() && !PcStyleOnMac;
+    public static bool MacStyle => OperatingSystem.IsMacOS() && !CtrlStyleOnMac;
 
     /// <summary>Set by a test run on a Mac, whose keys, pictures and text are a PC's.</summary>
-    internal static bool PcStyleOnMac { get; set; }
+    internal static bool CtrlStyleOnMac { get; set; }
 
     // The most a Mac chord takes: four signs and the longest key name.
     private const int MacLength = 32;

@@ -104,7 +104,7 @@ internal sealed unsafe partial class WebCompositor
         }
 
         int* pair = stackalloc int[2];
-        if (socketpair(AfUnix, SockStream | SockCloexec, 0, pair) != 0)
+        if (socketpair(AddressFamilyUnix, SockStream | SockCloexec, 0, pair) != 0)
         {
             Failure = "no socket pair for the web compositor";
             return null;
@@ -117,7 +117,7 @@ internal sealed unsafe partial class WebCompositor
         return compositor;
     }
 
-    private const int AfUnix = 1, SockStream = 1, SockCloexec = 0x80000;
+    private const int AddressFamilyUnix = 1, SockStream = 1, SockCloexec = 0x80000;
 
     [LibraryImport("libc")]
     private static partial int socketpair(int domain, int type, int protocol, int* fds);

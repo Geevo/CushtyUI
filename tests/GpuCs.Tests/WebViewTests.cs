@@ -247,9 +247,9 @@ public class WebViewTests
     }
 
     // Layout's fraction of a pixel against the rounded bounds the semantics report.
-    private static bool Near(RectF a, RectF b) =>
-        MathF.Abs(a.X - b.X) < 0.5f && MathF.Abs(a.Y - b.Y) < 0.5f
-        && MathF.Abs(a.Width - b.Width) < 0.5f && MathF.Abs(a.Height - b.Height) < 0.5f;
+    private static bool Near(RectF laidOut, RectF reported) =>
+        MathF.Abs(laidOut.X - reported.X) < 0.5f && MathF.Abs(laidOut.Y - reported.Y) < 0.5f
+        && MathF.Abs(laidOut.Width - reported.Width) < 0.5f && MathF.Abs(laidOut.Height - reported.Height) < 0.5f;
 
     [Test]
     public async Task HeadlessItIsUnavailableSaysWhyAndShowsItsAddress()

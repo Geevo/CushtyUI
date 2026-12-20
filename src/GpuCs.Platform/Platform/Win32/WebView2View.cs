@@ -767,8 +767,8 @@ internal sealed unsafe partial class WebView2View : IWebView, IComposedView, ICh
         Bottom = (int)MathF.Round((rect.Y + rect.Height) * scale),
     };
 
-    private static bool Same(NativeRect a, NativeRect b) =>
-        a.Left == b.Left && a.Top == b.Top && a.Right == b.Right && a.Bottom == b.Bottom;
+    private static bool Same(NativeRect rect, NativeRect other) =>
+        rect.Left == other.Left && rect.Top == other.Top && rect.Right == other.Right && rect.Bottom == other.Bottom;
 
     // The keyboard ---------------------------------------------------------------------------------------------------
 

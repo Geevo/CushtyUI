@@ -254,7 +254,7 @@ public sealed unsafe partial class VulkanRenderer
     }
 
     [StructLayout(LayoutKind.Sequential)]
-    private struct FdProperties()
+    private struct FileDescriptorProperties()
     {
         public int Type = 1000074001;
         public void* Next;
@@ -276,7 +276,7 @@ public sealed unsafe partial class VulkanRenderer
         private static bool s_renewed;
 
         private readonly VulkanRenderer _renderer;
-        private readonly delegate* unmanaged<nint, uint, int, FdProperties*, int> _fdProperties;
+        private readonly delegate* unmanaged<nint, uint, int, FileDescriptorProperties*, int> _fileDescriptorProperties;
         private readonly ulong _pool;
         private readonly ulong[][] _sets; // a frame slot's quad sets, one for each hole
         private readonly List<(IHolePicture Picture, HoleFrame Frame)>[] _reading; // by each slot's last frame
@@ -291,9 +291,9 @@ public sealed unsafe partial class VulkanRenderer
         {
             _renderer = renderer;
             Gpu gpu = renderer._gpu!;
-            _fdProperties = (delegate* unmanaged<nint, uint, int, FdProperties*, int>)
+            _fileDescriptorProperties = (delegate* unmanaged<nint, uint, int, FileDescriptorProperties*, int>)
                 Vk.DeviceFunction(gpu.Device, "vkGetMemoryFdPropertiesKHR"u8);
-            Renew = _fdProperties == null && !s_renewed && !renderer.IsOffscreen;
+            Renew = _fileDescriptorProperties == null && !s_renewed && !renderer.IsOffscreen;
             const uint Sets = FramesInFlight * MostHoles;
             DescriptorPoolSize* sizes = stackalloc DescriptorPoolSize[2];
             sizes[0] = new DescriptorPoolSize { Type = Vk.DescriptorStorage, Count = Sets * Programs.QuadBuffers };
@@ -665,8 +665,8 @@ public sealed unsafe partial class VulkanRenderer
 
         private bool Imported(HoleFrame frame, Texture texture)
         {
-            if (_fdProperties == null || Planes == null || !Planes.TryGetValue(frame.Modifier, out int count)
-                || count != frame.Planes || !OneBuffer(frame))
+            if (_fileDescriptorProperties == null || Planes == null
+                || !Planes.TryGetValue(frame.Modifier, out int count) || count != frame.Planes || !OneBuffer(frame))
             {
                 return false; // planes in buffers of their own (disjoint) aren't read
             }
@@ -706,10 +706,10 @@ public sealed unsafe partial class VulkanRenderer
             }
 
             int fd = Dup(frame.Fds[0]);
-            var properties = new FdProperties();
+            var properties = new FileDescriptorProperties();
             MemoryRequirements needs;
             Vk.GetImageMemoryRequirements(device, image, &needs);
-            if (fd < 0 || _fdProperties(device, HandleDmaBuf, fd, &properties) < 0)
+            if (fd < 0 || _fileDescriptorProperties(device, HandleDmaBuf, fd, &properties) < 0)
             {
                 Vk.DestroyImage(device, image, 0);
                 Close(fd);

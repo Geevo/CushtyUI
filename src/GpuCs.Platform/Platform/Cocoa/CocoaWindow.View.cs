@@ -141,26 +141,26 @@ public sealed unsafe partial class CocoaWindow
     // ---- The mouse and the trackpad -------------------------------------------------------------------------------
 
     // Where an event is in the view, in points from its top-left: gpu-cs's logical pixels.
-    private (float X, float Y) InView(nint nsEvent)
+    private (float X, float Y) InView(nint cocoaEvent)
     {
-        NSPoint inWindow = Objc.SendPoint(nsEvent, Sels.LocationInWindow);
+        NSPoint inWindow = Objc.SendPoint(cocoaEvent, Sels.LocationInWindow);
         NSPoint inView = Objc.SendPoint(_view, Sels.ConvertPointFromView, inWindow, 0);
         return ((float)inView.X, (float)inView.Y);
     }
 
-    private PlatformEvent PointerEvent(PlatformEventKind kind, nint nsEvent)
+    private PlatformEvent PointerEvent(PlatformEventKind kind, nint cocoaEvent)
     {
-        (float x, float y) = InView(nsEvent);
+        (float x, float y) = InView(cocoaEvent);
         return new PlatformEvent
         {
             Kind = kind,
             X = x,
             Y = y,
-            Modifiers = CocoaKeys.Modifiers((ulong)Objc.Send(nsEvent, Sels.ModifierFlags)),
+            Modifiers = CocoaKeys.Modifiers((ulong)Objc.Send(cocoaEvent, Sels.ModifierFlags)),
         };
     }
 
-    private static PointerButton ButtonOf(nint nsEvent) => Objc.Send(nsEvent, Sels.ButtonNumber) switch
+    private static PointerButton ButtonOf(nint cocoaEvent) => Objc.Send(cocoaEvent, Sels.ButtonNumber) switch
     {
         0 => PointerButton.Left,
         1 => PointerButton.Right,
@@ -171,15 +171,15 @@ public sealed unsafe partial class CocoaWindow
     };
 
     [UnmanagedCallersOnly]
-    private static void MouseDown(nint self, nint selector, nint nsEvent)
+    private static void MouseDown(nint self, nint selector, nint cocoaEvent)
     {
         if (ViewOf(self) is not { } window)
         {
             return;
         }
 
-        PlatformEvent down = window.PointerEvent(PlatformEventKind.PointerDown, nsEvent);
-        down.Button = ButtonOf(nsEvent);
+        PlatformEvent down = window.PointerEvent(PlatformEventKind.PointerDown, cocoaEvent);
+        down.Button = ButtonOf(cocoaEvent);
         if (down.Button == PointerButton.Left)
         {
             // A Control-click is the Mac's right click, for a one-button mouse or trackpad.
@@ -194,22 +194,22 @@ public sealed unsafe partial class CocoaWindow
             return;
         }
 
-        down.Clicks = (byte)Math.Clamp(Objc.Send(nsEvent, Sels.ClickCount), 1, 255);
+        down.Clicks = (byte)Math.Clamp(Objc.Send(cocoaEvent, Sels.ClickCount), 1, 255);
         Objc.Release(ref window._lastPress);
-        window._lastPress = Objc.Retain(nsEvent);
+        window._lastPress = Objc.Retain(cocoaEvent);
         window.Enqueue(down);
     }
 
     [UnmanagedCallersOnly]
-    private static void MouseUp(nint self, nint selector, nint nsEvent)
+    private static void MouseUp(nint self, nint selector, nint cocoaEvent)
     {
         if (ViewOf(self) is not { } window)
         {
             return;
         }
 
-        PlatformEvent up = window.PointerEvent(PlatformEventKind.PointerUp, nsEvent);
-        up.Button = ButtonOf(nsEvent);
+        PlatformEvent up = window.PointerEvent(PlatformEventKind.PointerUp, cocoaEvent);
+        up.Button = ButtonOf(cocoaEvent);
         if (up.Button == PointerButton.Left)
         {
             up.Button = window._leftAs;
@@ -223,26 +223,26 @@ public sealed unsafe partial class CocoaWindow
     }
 
     [UnmanagedCallersOnly]
-    private static void MouseMoved(nint self, nint selector, nint nsEvent)
+    private static void MouseMoved(nint self, nint selector, nint cocoaEvent)
     {
         if (ViewOf(self) is { } window)
         {
-            window.Enqueue(window.PointerEvent(PlatformEventKind.PointerMove, nsEvent));
+            window.Enqueue(window.PointerEvent(PlatformEventKind.PointerMove, cocoaEvent));
         }
     }
 
     [UnmanagedCallersOnly]
-    private static void MouseEntered(nint self, nint selector, nint nsEvent)
+    private static void MouseEntered(nint self, nint selector, nint cocoaEvent)
     {
         if (ViewOf(self) is { } window)
         {
             CocoaApp.ApplyCursor();
-            window.Enqueue(window.PointerEvent(PlatformEventKind.PointerMove, nsEvent));
+            window.Enqueue(window.PointerEvent(PlatformEventKind.PointerMove, cocoaEvent));
         }
     }
 
     [UnmanagedCallersOnly]
-    private static void MouseExited(nint self, nint selector, nint nsEvent)
+    private static void MouseExited(nint self, nint selector, nint cocoaEvent)
     {
         if (ViewOf(self) is { } window)
         {
@@ -251,28 +251,28 @@ public sealed unsafe partial class CocoaWindow
     }
 
     [UnmanagedCallersOnly]
-    private static void CursorUpdate(nint self, nint selector, nint nsEvent) => CocoaApp.ApplyCursor();
+    private static void CursorUpdate(nint self, nint selector, nint cocoaEvent) => CocoaApp.ApplyCursor();
 
     // A trackpad's precise deltas are points, as they are; a wheel's are lines, a notch each.
     [UnmanagedCallersOnly]
-    private static void ScrollWheel(nint self, nint selector, nint nsEvent)
+    private static void ScrollWheel(nint self, nint selector, nint cocoaEvent)
     {
         if (ViewOf(self) is not { } window)
         {
             return;
         }
 
-        double across = Objc.SendDouble(nsEvent, Sels.ScrollingDeltaX);
-        double down = Objc.SendDouble(nsEvent, Sels.ScrollingDeltaY);
+        double across = Objc.SendDouble(cocoaEvent, Sels.ScrollingDeltaX);
+        double down = Objc.SendDouble(cocoaEvent, Sels.ScrollingDeltaY);
         if (across == 0 && down == 0)
         {
             return;
         }
 
-        float perUnit = Objc.SendBool(nsEvent, Sels.HasPreciseScrollingDeltas)
+        float perUnit = Objc.SendBool(cocoaEvent, Sels.HasPreciseScrollingDeltas)
             ? 1
             : WheelStep.NotchPixels(WheelStep.DefaultLines, 0);
-        PlatformEvent wheel = window.PointerEvent(PlatformEventKind.Wheel, nsEvent);
+        PlatformEvent wheel = window.PointerEvent(PlatformEventKind.Wheel, cocoaEvent);
         // AppKit's deltas are how far the content moves, down and right positive; gpu-cs's how far it scrolls.
         wheel.DeltaX = (float)(-across * perUnit);
         wheel.DeltaY = (float)(-down * perUnit);
@@ -282,20 +282,20 @@ public sealed unsafe partial class CocoaWindow
     // A pinch on the trackpad comes as the wheel with Ctrl held, as a pinch on a PC's touchpad does and as an app
     // zooms on: spread apart zooms in (the wheel turned up), each event's change in scale a fraction of a notch.
     [UnmanagedCallersOnly]
-    private static void Magnify(nint self, nint selector, nint nsEvent)
+    private static void Magnify(nint self, nint selector, nint cocoaEvent)
     {
         if (ViewOf(self) is not { } window)
         {
             return;
         }
 
-        double magnification = Objc.SendDouble(nsEvent, Objc.Sel("magnification"));
+        double magnification = Objc.SendDouble(cocoaEvent, Objc.Sel("magnification"));
         if (magnification == 0)
         {
             return;
         }
 
-        PlatformEvent wheel = window.PointerEvent(PlatformEventKind.Wheel, nsEvent);
+        PlatformEvent wheel = window.PointerEvent(PlatformEventKind.Wheel, cocoaEvent);
         wheel.Modifiers |= KeyModifiers.Ctrl;
         wheel.DeltaY = (float)(-magnification * WheelStep.NotchPixels(WheelStep.DefaultLines, 0));
         window.Enqueue(wheel);
@@ -309,13 +309,13 @@ public sealed unsafe partial class CocoaWindow
     private float _caretX;
     private readonly List<PlatformEvent> _typed = [];
 
-    private PlatformEvent KeyEvent(PlatformEventKind kind, nint nsEvent)
+    private PlatformEvent KeyEvent(PlatformEventKind kind, nint cocoaEvent)
     {
-        ushort code = (ushort)Objc.Send(nsEvent, Sels.KeyCode);
+        ushort code = (ushort)Objc.Send(cocoaEvent, Sels.KeyCode);
         char unmodified = '\0';
         if (CocoaKeys.Named(code) == 0)
         {
-            nint characters = Objc.Send(nsEvent, Sels.CharactersByApplyingModifiers, 0);
+            nint characters = Objc.Send(cocoaEvent, Sels.CharactersByApplyingModifiers, 0);
             if (characters != 0 && Objc.Send(characters, Sels.Length) > 0)
             {
                 unmodified = (char)Objc.Send(characters, Objc.Sel("characterAtIndex:"), 0);
@@ -326,20 +326,20 @@ public sealed unsafe partial class CocoaWindow
         {
             Kind = kind,
             Key = CocoaKeys.Key(code, unmodified),
-            Modifiers = CocoaKeys.Modifiers((ulong)Objc.Send(nsEvent, Sels.ModifierFlags)),
-            Repeat = kind == PlatformEventKind.KeyDown && Objc.SendBool(nsEvent, Sels.IsARepeat),
+            Modifiers = CocoaKeys.Modifiers((ulong)Objc.Send(cocoaEvent, Sels.ModifierFlags)),
+            Repeat = kind == PlatformEventKind.KeyDown && Objc.SendBool(cocoaEvent, Sels.IsARepeat),
         };
     }
 
     [UnmanagedCallersOnly]
-    private static void KeyDown(nint self, nint selector, nint nsEvent)
+    private static void KeyDown(nint self, nint selector, nint cocoaEvent)
     {
         if (ViewOf(self) is not { } window)
         {
             return;
         }
 
-        PlatformEvent key = window.KeyEvent(PlatformEventKind.KeyDown, nsEvent);
+        PlatformEvent key = window.KeyEvent(PlatformEventKind.KeyDown, cocoaEvent);
         bool command = (key.Modifiers & KeyModifiers.Ctrl) != 0;
         bool composing = window._marked.Length > 0;
         if (window._textInput && !command)
@@ -349,7 +349,7 @@ public sealed unsafe partial class CocoaWindow
             window._composedInKey = false;
             window._typed.Clear();
             nint pool = Objc.PoolPush();
-            nint events = Objc.Send(Objc.Class("NSArray"), Sels.ArrayWithObject, nsEvent);
+            nint events = Objc.Send(Objc.Class("NSArray"), Sels.ArrayWithObject, cocoaEvent);
             Objc.Call(self, Sels.InterpretKeyEvents, events);
             Objc.PoolPop(pool);
             window._inKeyDown = false;
@@ -374,11 +374,11 @@ public sealed unsafe partial class CocoaWindow
     }
 
     [UnmanagedCallersOnly]
-    private static void KeyUp(nint self, nint selector, nint nsEvent)
+    private static void KeyUp(nint self, nint selector, nint cocoaEvent)
     {
         if (ViewOf(self) is { } window)
         {
-            PlatformEvent key = window.KeyEvent(PlatformEventKind.KeyUp, nsEvent);
+            PlatformEvent key = window.KeyEvent(PlatformEventKind.KeyUp, cocoaEvent);
             if (key.Key != 0)
             {
                 window.Enqueue(key);
@@ -388,21 +388,21 @@ public sealed unsafe partial class CocoaWindow
 
     // A modifier key alone: down where its own flag is now set, up where it's clear.
     [UnmanagedCallersOnly]
-    private static void FlagsChanged(nint self, nint selector, nint nsEvent)
+    private static void FlagsChanged(nint self, nint selector, nint cocoaEvent)
     {
         if (ViewOf(self) is not { } window)
         {
             return;
         }
 
-        ushort code = (ushort)Objc.Send(nsEvent, Sels.KeyCode);
+        ushort code = (ushort)Objc.Send(cocoaEvent, Sels.KeyCode);
         int key = CocoaKeys.Named(code);
         if (!Keys.IsModifier(key))
         {
             return;
         }
 
-        ulong flags = (ulong)Objc.Send(nsEvent, Sels.ModifierFlags);
+        ulong flags = (ulong)Objc.Send(cocoaEvent, Sels.ModifierFlags);
         bool down = CocoaKeys.ModifierDown(code, flags);
         window.Enqueue(new PlatformEvent
         {

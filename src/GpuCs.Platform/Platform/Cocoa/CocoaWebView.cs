@@ -342,8 +342,8 @@ internal sealed unsafe partial class CocoaWebView : IWebView
         return hash.ToHashCode();
     }
 
-    private static bool Same(NSRect a, NSRect b) =>
-        a.X == b.X && a.Y == b.Y && a.Width == b.Width && a.Height == b.Height;
+    private static bool Same(NSRect rect, NSRect other) =>
+        rect.X == other.X && rect.Y == other.Y && rect.Width == other.Width && rect.Height == other.Height;
 
     // Whether a point in the window's view is under one of the app's popups, or anywhere while a dialog is open over
     // the page: the page takes no click or wheel there.
