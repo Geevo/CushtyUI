@@ -1653,7 +1653,7 @@ compiler and the editor report these at the line:
 
 | Rule | Severity | Finds |
 |---|---|---|
-| GPUCS001 | warning | a `string` built with `$""` each render and passed to a `Ui` or `Element` call, or chosen by `? :` before `Text`; the message says which fix (`Text` in each branch, `Format`, a field) |
+| GPUCS001 | warning | a `string` built with `$""` each render and passed to a `Ui` or `Element` call, or chosen by `? :` before `Text`, or made by a call passed straight in (`n.ToString()`, `string.Format`, `string.Join`, `FormattableString.Invariant`); a helper of the app's own isn't followed; the message says which fix (`Text` in each branch, `Format`, a field) |
 | GPUCS002 | info | a literal colour (`new ColorF(...)`, `ColorF.FromRgb(0x...)`) passed to a fill, border or text colour, where a theme colour follows light and dark; shadows are left alone |
 | GPUCS003 | warning | `.Width(1).Grow()` and the like along the line's axis, a basis of one pixel to make growing elements equal: use `.Share()` |
 | GPUCS004 | warning | an element made in a loop with no `Id()`, where neither it nor a parent with an id inside the loop says which one it is; calls marked `[SetsId]` give themselves one (`TableRow`) |
