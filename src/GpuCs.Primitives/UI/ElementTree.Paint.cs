@@ -60,9 +60,10 @@ public sealed partial class ElementTree<TMsg>
             SendPaint(index, VisualProperty.BorderLine, new Vector4((float)look.Line, 0, 0, 0));
         }
 
-        if (first || node.SentRadius != paint.Radius)
+        float radius = RadiusOf(index);
+        if (first || node.SentRadius != radius)
         {
-            SendPaint(index, VisualProperty.CornerRadius, new Vector4(paint.Radius, 0, 0, 0), in motion);
+            SendPaint(index, VisualProperty.CornerRadius, new Vector4(radius, 0, 0, 0), in motion);
         }
 
         if (first && node.Overlay && PopupTransitions)
@@ -91,9 +92,10 @@ public sealed partial class ElementTree<TMsg>
             SendTransform(index, in motion);
         }
 
-        if (first ? !paint.Shadow.IsNone : !SameBits(in node.SentShadow, in paint.Shadow))
+        BoxShadow shadow = ShadowOf(index);
+        if (first ? !shadow.IsNone : !SameBits(in node.SentShadow, in shadow))
         {
-            SendShadow(index, first, in motion);
+            SendShadow(index, first, in shadow, in motion);
         }
 
         bool gradientChanged = first
@@ -125,7 +127,7 @@ public sealed partial class ElementTree<TMsg>
         node.SentBorderWidth = look.BorderWidth;
         node.SentBorderSides = look.Sides;
         node.SentBorderLine = look.Line;
-        node.SentRadius = paint.Radius;
+        node.SentRadius = radius;
         node.SentOpacity = look.Opacity;
         node.HasSentPaint = true;
         node.IsNew = false;
@@ -284,10 +286,9 @@ public sealed partial class ElementTree<TMsg>
         node.SentTransform = paintTransform;
     }
 
-    private void SendShadow(int index, bool first, in PaintMotion motion)
+    private void SendShadow(int index, bool first, in BoxShadow shadow, in PaintMotion motion)
     {
         ref Node node = ref _nodes[index];
-        ref readonly BoxShadow shadow = ref node.Paint.Shadow;
         // Fading a shadow in or out keeps its geometry: only the colour animates from or to transparent.
         BoxShadow geometry = shadow.IsNone && !first ? node.SentShadow : shadow;
         bool animShadow = motion.Animate && !node.SentShadow.IsNone;

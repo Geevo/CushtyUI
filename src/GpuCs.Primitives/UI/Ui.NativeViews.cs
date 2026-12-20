@@ -10,10 +10,20 @@ public sealed partial class Ui<TMsg>
 
     /// <summary>
     /// The window's web views, made over it by the system's engine as the first is asked for; null where there are
-    /// none (headless, the web host).
+    /// none (headless, the web host, a view described for a <see cref="SearchIndex"/>).
     /// </summary>
-    public IWebViewHost? WebViews =>
-        CommandScope.Context is { } window ? window.WebViews ?? window.WindowControls?.WebViews : null;
+    public IWebViewHost? WebViews
+    {
+        get
+        {
+            if (Offscreen || CommandScope.Context is not { } window)
+            {
+                return null;
+            }
+
+            return window.WebViews ?? window.WindowControls?.WebViews;
+        }
+    }
 
     /// <summary>
     /// Shows <paramref name="view"/> in <paramref name="element"/>'s place, placed after layout and moved by its

@@ -650,6 +650,11 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
             CommandScope.Leave(scope);
         }
 
+        if (!_highlight.IsNone && double.IsFinite(_highlightUntil))
+        {
+            _ui.RenderAt(_highlightUntil); // to take it off
+        }
+
         long took = System.Diagnostics.Stopwatch.GetTimestamp() - started;
         RenderStats.AppRenderSeconds += took / (double)System.Diagnostics.Stopwatch.Frequency;
         if (took > _slowestRender)
@@ -1401,6 +1406,59 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
         Invalidate();
     }
 
+    /// <summary>
+    /// Scrolls the element <paramref name="element"/> names (a <see cref="SearchHit"/>'s) to the middle of each
+    /// scroller it is in, after this update's render: one picked from a search, its view placed by the same command.
+    /// </summary>
+    public void ScrollIntoView(ElementLocator element)
+    {
+        _reveals.Add(element);
+        Invalidate();
+    }
+
+    /// <summary>
+    /// Draws <paramref name="glow"/> round the element <paramref name="element"/> names in place of its own shadow,
+    /// from this update's render for <paramref name="seconds"/>, then fades it out: what a search found, shown where
+    /// it is. One element at a time; another highlight, or <c>default</c>, takes it off sooner.
+    /// </summary>
+    public void Highlight(ElementLocator element, BoxShadow glow, double seconds)
+    {
+        _highlight = element;
+        _highlightGlow = glow;
+        _highlightFor = seconds;
+        _highlightUntil = double.NaN; // from the render that finds it
+        Invalidate();
+    }
+
+    /// <summary>
+    /// Describes <paramref name="view"/> as it would show in this window now, off screen, with no layout or drawing,
+    /// and puts what it says in <paramref name="into"/> as <paramref name="group"/>, in place of what that held: what
+    /// a search of views that aren't shown finds. A view's render shouldn't change its state; one that does, as it
+    /// would on screen, changes it here. Call it from a command or a render.
+    /// </summary>
+    public void Index(UiView<TMsg> view, SearchIndex into, int group)
+    {
+        ArgumentNullException.ThrowIfNull(view);
+        ArgumentNullException.ThrowIfNull(into);
+        Ui<TMsg> scratch = _indexUi ??= new Ui<TMsg> { Offscreen = true };
+        scratch.Theme = _ui.Theme;
+        scratch.TextScale = _ui.TextScale;
+        scratch.ReducedTransparency = _ui.ReducedTransparency;
+        scratch.Reset(_ui.Width, _ui.Height);
+        scratch.Now = _ui.Now;
+        view.Render(scratch);
+        scratch.Finish();
+        into.Remove(group);
+        scratch.Gather(into, group);
+    }
+
+    private Ui<TMsg>? _indexUi;
+    private readonly List<ElementLocator> _reveals = [];
+    private ElementLocator _highlight;
+    private BoxShadow _highlightGlow;
+    private double _highlightFor;
+    private double _highlightUntil = double.NaN;
+
     /// <summary>Scrolls row <paramref name="row"/> of the <c>Virtualize</c> list with the id <paramref name="listId"/>
     /// into view, after this update's render; the row needn't be realised (a key moving the selection past the
     /// rows on screen). It comes to the nearer edge, or with <paramref name="centred"/> to the middle, so what's round
@@ -1507,6 +1565,16 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
         }
 
         _requests.Clear();
+        foreach (ElementLocator element in _reveals)
+        {
+            if (!Tree.RevealCentred(Tree.Locate(element), ui.Now))
+            {
+                RequestMissed("ScrollIntoView(element): the element isn't in the window");
+            }
+        }
+
+        _reveals.Clear();
+        MarkHighlight(ui.Now);
         // After the focus: focusing a field shows its caret, scrolling to it, and a ScrollTo in the same command (back
         // to where a document was left) is what was asked.
         foreach ((string id, float x, float y) in _scrolls)
@@ -1522,6 +1590,28 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
         if (_retries.Count > 0)
         {
             Invalidate();
+        }
+    }
+
+    // The highlight: put on the element once a render has placed it, taken off when its time is up.
+    private void MarkHighlight(double now)
+    {
+        if (_highlight.IsNone)
+        {
+            return;
+        }
+
+        if (double.IsNaN(_highlightUntil))
+        {
+            int node = Tree.Locate(_highlight);
+            _highlightUntil = now + _highlightFor;
+            Tree.Mark(node, _highlightGlow);
+            _ui.RenderAt(_highlightUntil); // to take it off: asked again by each render until then
+        }
+        else if (now >= _highlightUntil)
+        {
+            _highlight = default;
+            Tree.Mark(-1, default);
         }
     }
 
