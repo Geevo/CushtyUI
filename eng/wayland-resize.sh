@@ -45,8 +45,7 @@ position=100,100
 positionrule=2
 size=1000,640
 sizerule=3
-wmclass=gpucs-resize
-wmclassmatch=1
+wmclassmatch=0
 
 [General]
 Order=1

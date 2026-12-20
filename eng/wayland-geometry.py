@@ -10,9 +10,9 @@ surf = xdg = vp = None
 sizes, geo, dest, buf = {}, None, None, None
 commits = bad = 0; examples = []; verbose = "-v" in sys.argv
 for line in open(sys.argv[1], errors="replace"):
-    m = re.search(r"get_xdg_surface\(new id xdg_surface#(\d+), wl_surface#(\d+)\)", line)
+    m = re.search(r"get_xdg_surface\(new id (?:xdg_surface|\[unknown\])#(\d+), wl_surface#(\d+)\)", line)
     if m and xdg is None: xdg, surf = m.group(1), m.group(2)
-    m = re.search(r"get_viewport\(new id wp_viewport#(\d+), wl_surface#(\d+)\)", line)
+    m = re.search(r"get_viewport\(new id (?:wp_viewport|\[unknown\])#(\d+), wl_surface#(\d+)\)", line)
     if m and vp is None: vp = m.group(1)
     m = re.search(r"create_immed\(new id wl_buffer#(\d+), (\d+), (\d+)", line) or \
         re.search(r"create_buffer\(new id wl_buffer#(\d+), -?\d+, (\d+), (\d+)", line)

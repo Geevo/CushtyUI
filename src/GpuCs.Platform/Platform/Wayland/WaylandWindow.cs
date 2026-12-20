@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using GpuCs.Platform.Linux;
 
 namespace GpuCs.Platform.Wayland;
@@ -21,8 +22,15 @@ public sealed unsafe class WaylandWindow : IPlatformWindow
     private static uint s_nextId = 1;
     private static readonly FrameStyle Style = FrameStyle.Current;
 
-    /// <summary>The app's identifier for the desktop (xdg_toplevel's app_id), set before the first window.</summary>
+    /// <summary>
+    /// The app's identifier for the desktop (xdg_toplevel's app_id), set before the first window; null for the
+    /// executable's name.
+    /// </summary>
     public static string? AppId { get; set; }
+
+    // X11's WM_CLASS falls back the same way. With no app_id the desktop can't match a window to the app's .desktop
+    // file, and a script or rule that picks windows by it finds none.
+    private static string DesktopAppId => AppId is { Length: > 0 } id ? id : Process.GetCurrentProcess().ProcessName;
 
     private readonly nint _surface, _xdgSurface, _toplevel, _decoration, _viewport, _fractionalScale;
     private readonly bool _ownShadow, _resizable;
@@ -118,10 +126,7 @@ public sealed unsafe class WaylandWindow : IPlatformWindow
         _toplevel = Wl.Create(_xdgSurface, 1, WaylandProtocols.XdgToplevel, [default]);
         WaylandConnection.Listen(_toplevel, WaylandObject.XdgToplevel, Id);
         SetTitle(title);
-        if (AppId is { Length: > 0 } appId)
-        {
-            Wl.RequestText(_toplevel, 3, appId);
-        }
+        Wl.RequestText(_toplevel, 3, DesktopAppId);
 
         if (WaylandConnection.DecorationManager != 0)
         {
@@ -554,10 +559,7 @@ public sealed unsafe class WaylandWindow : IPlatformWindow
             Wl.Request(token, SetSerial, serial);
         }
 
-        if (AppId is { Length: > 0 } appId)
-        {
-            Wl.RequestText(token, SetAppId, appId);
-        }
+        Wl.RequestText(token, SetAppId, DesktopAppId);
 
         nint focused = WaylandConnection.FocusedSurface;
         Wl.Request(token, SetSurface, [WlArgument.Of(focused != 0 ? focused : _surface)]);

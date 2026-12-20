@@ -6,7 +6,8 @@ import re
 import sys
 
 ATTACHED = re.compile(r"-> .*?(wl_surface#\d+)\.attach\(wl_buffer#")
-MADE = re.compile(r"-> .*get_xdg_surface\(new id (xdg_surface#\d+), (wl_surface#\d+)\)")
+# gpu-cs's own Wayland window names no interface for its new ids, so the trace shows them as [unknown]#N.
+MADE = re.compile(r"-> .*get_xdg_surface\(new id (?:xdg_surface|\[unknown\])#(\d+), (wl_surface#\d+)\)")
 ACKED = re.compile(r"-> .*?(xdg_surface#\d+)\.ack_configure")
 ENDED = re.compile(r"(xdg_\w+|wl_\w+)#\d+: error ")
 
@@ -19,7 +20,7 @@ for line in open(sys.argv[1], errors="replace"):
         if found[1] not in configured:
             early.add(found[1])
     elif found := MADE.search(line):
-        toplevels[found[1]] = found[2]
+        toplevels["xdg_surface#" + found[1]] = found[2]
     elif (found := ACKED.search(line)) and found[1] in toplevels:
         configured.add(toplevels[found[1]])
     elif ENDED.match(line):

@@ -53,8 +53,9 @@ public partial class WaylandResizeTests
         string printed = await Resize("min", renderer);
         Match left = Left().Match(printed);
         await Assert.That(left.Success).IsTrue().Because(printed);
-        // At the minimum, give or take a step KWin hadn't taken yet under the suite's load (1020 once): not 1156.
-        await Assert.That(int.Parse(left.Groups[1].Value)).IsBetween(1000, 1100).Because(printed);
+        // At the Gallery's minimum, 760, give or take a step KWin hadn't taken yet under the suite's load: not 916, the
+        // minimum with the shadow's margin. The drag ends at 750.
+        await Assert.That(int.Parse(left.Groups[1].Value)).IsBetween(760, 860).Because(printed);
         await Assert.That(int.Parse(left.Groups[2].Value)).IsEqualTo(640).Because(printed);
         await Assert.That(int.Parse(Placed().Match(printed).Groups[1].Value)).IsEqualTo(1).Because(printed);
     }
@@ -97,10 +98,13 @@ public partial class WaylandResizeTests
         Match counted = Counted().Match(printed), placed = Placed().Match(printed);
         bool cameUp = counted.Success && int.Parse(counted.Groups[1].Value) >= 5;
         bool scriptRan = placed.Success && int.Parse(placed.Groups[1].Value) != 0;
-        if (!cameUp || !scriptRan)
+        if (!cameUp)
         {
-            Skip.Test("the window didn't come up in the nested KWin, or KWin's script didn't run: " + printed);
+            Skip.Test("the window didn't come up in the nested KWin: " + printed);
         }
+
+        // KWin's script missed gpu-cs's own Wayland window, which sent no app_id, and the test was skipped.
+        await Assert.That(scriptRan).IsTrue().Because("KWin's script found no window: " + printed);
 
         return printed;
     }
