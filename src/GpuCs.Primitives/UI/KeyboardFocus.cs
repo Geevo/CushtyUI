@@ -14,7 +14,9 @@ internal sealed class KeyboardFocus(Nodes nodes, Func<int, bool> hears)
     private readonly LostPlace[] _lost = new LostPlace[MostLost];
     private int _lostCount;
     private bool _lostQuiet;
-    private bool _noted;
+    private readonly LostPlace[] _place = new LostPlace[MostLost]; // where the focus was before this update
+    private int _placeCount;
+    private int _placeOf = -1;
 
     private int _told = -1;         // where the focus was when its listeners were last told,
     private List<int> _around = []; // and those round it then
@@ -111,8 +113,7 @@ internal sealed class KeyboardFocus(Nodes nodes, Func<int, bool> hears)
     /// </summary>
     public void Leave(int list)
     {
-        bool noted = _noted;
-        _noted = false;
+        bool noted = _placeOf == Node && _placeCount > 0;
         int parent = nodes[Node].Parent;
         Node = list;
         // What was in a virtual list and scrolled out of its window isn't gone: focusing another would scroll back.
@@ -125,6 +126,8 @@ internal sealed class KeyboardFocus(Nodes nodes, Func<int, bool> hears)
         _lostQuiet = IsQuiet;
         if (noted)
         {
+            _place.AsSpan(0, _placeCount).CopyTo(_lost);
+            _lostCount = _placeCount;
             return;
         }
 
@@ -139,15 +142,20 @@ internal sealed class KeyboardFocus(Nodes nodes, Func<int, bool> hears)
     }
 
     /// <summary>
-    /// <paramref name="going"/>, with the focus in it, is about to go: what holds it, and what's after and before it
-    /// there, is noted while they're still linked, for <see cref="Leave"/> to keep.
+    /// Before an update, notes where the element with the focus is while the tree is as it was: what holds it, and
+    /// what's after and before it there, for <see cref="Leave"/> to keep if the update takes it away.
     /// </summary>
-    public void NoteGoing(int going)
+    public void NotePlace()
     {
-        _noted = true;
-        _lostCount = 0;
-        int child = going;
-        for (int above = nodes[going].Parent; above >= 0 && _lostCount < MostLost; above = nodes[above].Parent)
+        _placeOf = Node;
+        _placeCount = 0;
+        if (Node < 0 || !nodes[Node].Alive)
+        {
+            return;
+        }
+
+        int child = Node;
+        for (int above = nodes[Node].Parent; above >= 0 && _placeCount < MostLost; above = nodes[above].Parent)
         {
             int before = -1;
             for (int sibling = nodes[above].FirstChild; sibling >= 0 && sibling != child;
@@ -156,13 +164,10 @@ internal sealed class KeyboardFocus(Nodes nodes, Func<int, bool> hears)
                 before = sibling;
             }
 
-            _lost[_lostCount++] = new LostPlace(nodes[above].Path, PathOf(nodes[child].NextSibling), PathOf(before));
+            _place[_placeCount++] = new LostPlace(nodes[above].Path, PathOf(nodes[child].NextSibling), PathOf(before));
             child = above;
         }
     }
-
-    /// <summary>Whether what's round the focus was noted for an element that's going.</summary>
-    public bool HasNoted => _noted;
 
     private long PathOf(int node) => node >= 0 ? nodes[node].Path : LostPlace.None;
 
