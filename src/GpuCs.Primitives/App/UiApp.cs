@@ -197,8 +197,27 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
     {
     }
 
-    /// <summary>Requests a re-render after the current event batch.</summary>
-    public void Invalidate() => _invalid = true;
+    /// <summary>
+    /// Requests a re-render after the current event batch. Safe from any thread, as <see cref="Post"/> is: work
+    /// finishing on the thread pool (a parse, a load into a field the page reads) wakes the window for it.
+    /// </summary>
+    public void Invalidate()
+    {
+        if (Environment.CurrentManagedThreadId == _appThread || _context is not { } ui)
+        {
+            _invalid = true;
+            return;
+        }
+
+        Volatile.Write(ref _invalidFromAnyThread, true);
+        ui.WakeFromAnyThread();
+    }
+
+    // Invalidate from another thread, taken up with the posted messages.
+    private bool _invalidFromAnyThread;
+
+    // Whether text was selected as of the last events handled.
+    private bool _hadTextSelection;
 
     /// <summary>
     /// The window's theme: <see cref="GpuCs.UI.Theme.System"/> to follow the OS (the default),
@@ -1027,6 +1046,18 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
             _invalid = true;
         }
 
+        if (Interlocked.Exchange(ref _invalidFromAnyThread, false))
+        {
+            _invalid = true;
+        }
+
+        // Text came to be selected, or none is now: a page greying its Copy by HasTextSelection renders again.
+        if (tree.HasTextSelection != _hadTextSelection)
+        {
+            _hadTextSelection = tree.HasTextSelection;
+            _invalid = true;
+        }
+
         // Update may post more: they are delivered in this pass too.
         while (_posted.TryDequeue(out TMsg posted))
         {
@@ -1633,6 +1664,23 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
     /// placing a popup or a drop line from <see cref="Update"/>. Empty if no element has the id.
     /// </summary>
     public RectF BoundsOf(ElementId id) => Tree.TryGetBounds(id, out RectF bounds) ? bounds : default;
+
+    /// <summary>
+    /// An element's rectangle from the layout that just ran, found by its id: what an <c>OnResize</c> command fits
+    /// its content to, where <see cref="BoundsOf"/> still gives the frame on screen from before the resize. Empty if
+    /// no element has the id.
+    /// </summary>
+    public RectF LaidOutBoundsOf(ElementId id) => Tree.TryGetLaidOutBounds(id, out RectF bounds) ? bounds : default;
+
+    /// <summary>Whether text is selected on the page (labels, paragraphs, <c>Selectable()</c> text): a Copy
+    /// command's to grey when there's none.</summary>
+    public bool HasTextSelection => Tree.HasTextSelection;
+
+    /// <summary>
+    /// The selected text, labels and paragraphs on lines of their own, into <paramref name="buffer"/>, grown if it's
+    /// too small; returns its length. <c>SetClipboard(buffer.AsSpan(0, length))</c> copies it.
+    /// </summary>
+    public int SelectedText(ref char[] buffer) => Tree.GetSelectedText(ref buffer);
 
     /// <summary>
     /// Whether the pointer is over the element with the id <paramref name="id"/> or anything inside it: a panel that
