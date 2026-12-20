@@ -47,7 +47,7 @@ var window = new WindowOptions
     Title = "gpu-cs · Gallery",
     Width = GalleryApp.Width,
     Height = GalleryApp.Height,
-    MinWidth = 1000,
+    MinWidth = 760,
     MinHeight = 640,
     Frame = WindowFrame.Custom,
 };
