@@ -318,7 +318,7 @@ public sealed partial class DrawingPage(GalleryApp app) : GalleryView
                     }
                 }
 
-                ColorF noteColor = Picture.State == ImageState.Failed ? Colors.Error : Colors.MutedText;
+                ColorF noteColor = _ownPicture?.State == ImageState.Failed ? Colors.Error : Colors.MutedText;
                 PictureNote().Wrap().MaxWidth(300).Small().TextColor(noteColor);
             }
         }
@@ -438,10 +438,16 @@ public sealed partial class DrawingPage(GalleryApp app) : GalleryView
         _ => "None: its own size, centred.",
     };
 
-    // Written straight into the text, so a render builds no string.
+    // Written straight into the text, so a render builds no string. The drawing's size is known before it's painted,
+    // so the note doesn't paint it.
     private Element PictureNote()
     {
-        ImageSource picture = Picture;
+        if (_ownPicture is not { } picture)
+        {
+            return Text($"Hills at dusk, painted pixel by pixel in code: "
+                + $"{HillsWidth} × {HillsHeight} px at twice the density.");
+        }
+
         if (picture.State == ImageState.Failed)
         {
             return Text($"It couldn't be read: {picture.Error}");
@@ -450,12 +456,6 @@ public sealed partial class DrawingPage(GalleryApp app) : GalleryView
         if (picture.State != ImageState.Ready)
         {
             return Text("Decoding…");
-        }
-
-        if (_ownPicture == null)
-        {
-            return Text($"Hills at dusk, painted pixel by pixel in code: "
-                + $"{picture.PixelWidth} × {picture.PixelHeight} px at twice the density.");
         }
 
         return Text($"{_pictureName}, {picture.PixelWidth} × {picture.PixelHeight} px.");
@@ -536,11 +536,17 @@ public sealed partial class DrawingPage(GalleryApp app) : GalleryView
     [Command]
     private void Press() => _presses++;
 
+    private const int HillsWidth = 640;
+    private const int HillsHeight = 400;
+
+    // Painted when first drawn, so the page described for the sidebar's search doesn't paint it.
+    private static ImageSource PaintHills() => ImageSource.Paint(HillsWidth, HillsHeight, HillPixels, density: 2);
+
     // Hills at dusk, painted into pixels: a sky, a low sun with a glow, three ridges, each a gradient, and stars.
-    private static ImageSource PaintHills()
+    private static byte[] HillPixels()
     {
-        const int Width = 640;
-        const int Height = 400;
+        const int Width = HillsWidth;
+        const int Height = HillsHeight;
         const float SunX = 420f;
         const float SunY = 250f;
         const float GlowRadius = 120f;
@@ -594,7 +600,7 @@ public sealed partial class DrawingPage(GalleryApp app) : GalleryView
             }
         }
 
-        return ImageSource.FromPixels(Width, Height, pixels, density: 2);
+        return pixels;
     }
 
     private static readonly (float X, float Y, float R)[] Stars =

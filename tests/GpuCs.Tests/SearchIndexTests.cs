@@ -1,17 +1,30 @@
 using GpuCs.Hosting;
+using GpuCs.Imaging;
 using GpuCs.Text;
 using GpuCs.UI;
 
 namespace GpuCs.Tests;
 
-// A page not shown, with a heading, a slider far down it with more below, and a line of text that says the same word.
+// A page not shown, with a heading, a picture painted in code, a slider far down it with more below, and a line of
+// text that says the same word.
 internal sealed class MixerPage : Page
 {
     public readonly SliderState Volume = new(0, 10, 4);
+    public readonly ImageSource Cover;
+    public int CoverPaints;
+
+    public MixerPage() => Cover = ImageSource.Paint(4, 4, PaintCover);
+
+    private byte[] PaintCover()
+    {
+        CoverPaints++;
+        return new byte[4 * 4 * 4];
+    }
 
     protected override void Render()
     {
         Text("Mixer").Title().HeadingLevel(1);
+        Image(Cover, label: "Cover").Size(40, 40);
         for (int row = 0; row < 40; row++)
         {
             Text($"Track {row}", id: row + 1).Height(30);
@@ -99,6 +112,7 @@ public class SearchIndexTests
         app.Words.Find("mixer", found);
         await Assert.That(found[0].Rank).IsEqualTo(SearchRank.Title);
         await Assert.That(host.Semantics().Any(node => node.Name == "Mixer")).IsFalse().Because("never placed");
+        await Assert.That(app.Mixer.CoverPaints).IsEqualTo(0).Because("a picture is painted when drawn, not searched");
     }
 
     // Picked, the match's page is placed and the slider, 40 rows down it, is scrolled into the window and lit; the
@@ -117,6 +131,7 @@ public class SearchIndexTests
         float middle = slider.Bounds.Y + (slider.Bounds.Height / 2);
         await Assert.That(middle).IsGreaterThan(150).And.IsLessThan(200)
             .Because($"scrolled to the middle of the page under the bar, at {slider.Bounds}");
+        await Assert.That(app.Mixer.CoverPaints).IsEqualTo(1).Because("placed, the picture is drawn and so painted");
         int marked = app.Tree.MarkedElement;
         await Assert.That(marked).IsEqualTo(app.Tree.Locate(app.Hits[0].Element));
         await Assert.That(marked).IsGreaterThanOrEqualTo(0);
