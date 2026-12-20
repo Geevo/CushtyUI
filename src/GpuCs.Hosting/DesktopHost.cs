@@ -118,6 +118,7 @@ public static class DesktopHost
         catch (Exception error) when (error is RendererUnavailableException or DisplayUnavailableException)
         {
             Console.Error.WriteLine("[gpu-cs] " + error.Message);
+            RendererFactory.FinishStartingDevice();
             return CannotStartExit;
         }
 

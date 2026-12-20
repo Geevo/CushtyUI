@@ -143,7 +143,7 @@ public sealed unsafe partial class MetalRenderer : IRenderer
     /// <summary>
     /// Starts making the device and compiling the shaders, on a thread of its own, beside the app's fonts and window.
     /// </summary>
-    public static void StartDevice() => s_startedDevice ??= Task.Run(Gpu.Take);
+    public static Task StartDevice() => s_startedDevice ??= Task.Run(Gpu.Take);
 
     // ---- Glyphs and images -------------------------
 

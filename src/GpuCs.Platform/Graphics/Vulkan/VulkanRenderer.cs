@@ -146,7 +146,7 @@ public sealed unsafe partial class VulkanRenderer : IRenderer
     /// Starts making the device the first renderer will use, and a window's pipelines on it, on a thread of its own,
     /// beside the app's fonts and window.
     /// </summary>
-    public static void StartDevice() => s_startedDevice ??= Task.Run(() =>
+    public static Task StartDevice() => s_startedDevice ??= Task.Run(() =>
     {
         Gpu gpu = Gpu.Make(AdapterUse.Display);
         gpu.ProgramsFor(Vk.FormatBgra8);
