@@ -659,7 +659,10 @@ public readonly record struct GradientFill(
         new(GradientKind.Checker, first, second, 0, size);
 }
 
-/// <summary>An element's id, <c>id: row.Id</c> or <c>id: "header"</c>: which one it is among its siblings.</summary>
+/// <summary>
+/// An element's id, <c>id: row.Id</c> or <c>id: "header"</c>: which one it is among its siblings. A number, a string
+/// or a <see cref="Guid"/>, as a row's key in a database often is, taken as it is with nothing made.
+/// </summary>
 public readonly struct ElementId
 {
     private ElementId(long value)
@@ -674,4 +677,6 @@ public readonly struct ElementId
     public static implicit operator ElementId(long id) => new(ElementIds.Of(id));
 
     public static implicit operator ElementId(string id) => new(ElementIds.Of(id));
+
+    public static implicit operator ElementId(Guid id) => new(ElementIds.Of(id));
 }

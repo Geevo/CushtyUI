@@ -511,10 +511,27 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
         }
 
         string name = call.TargetMethod.Name;
-        string how = TakesSpan(call.TargetMethod, argument.Parameter) || name is "Text" or "Span"
-            ? $"pass the $\"...\" itself, {name}($\"{{n}}%\"), with a culture first if it needs one, "
-                + $"{name}(culture, $\"...\"), and it is formatted into the render's own text"
-            : $"{name} keeps a string, so make it once: a field set when the value changes";
+        string how;
+        ITypeSymbol? taken = argument.Parameter?.Type;
+        if (taken is INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T } nullable)
+        {
+            taken = nullable.TypeArguments[0];
+        }
+
+        if (taken?.Name == "ElementId")
+        {
+            how = "pass the value itself, id: row.Id: a number, a string or a Guid is an id with nothing made";
+        }
+        else if (TakesSpan(call.TargetMethod, argument.Parameter) || name is "Text" or "Span")
+        {
+            how = $"pass the $\"...\" itself, {name}($\"{{n}}%\"), with a culture first if it needs one, "
+                + $"{name}(culture, $\"...\"), and it is formatted into the render's own text";
+        }
+        else
+        {
+            how = $"{name} keeps a string, so make it once: a field set when the value changes";
+        }
+
         string what = $"{made.Syntax} passed to {name}";
         context.ReportDiagnostic(Diagnostic.Create(StringEachRender, made.Syntax.GetLocation(), what, how));
     }

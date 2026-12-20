@@ -988,6 +988,18 @@ internal static class ElementIds
 
         return (long)((2UL << 62) | (hash & 0x3FFF_FFFF_FFFF_FFFFUL));
     }
+
+    // A Guid's 128 bits folded to the 62 an id has, in the strings' space: its halves mixed, so two that differ in
+    // either half differ here but for a chance as small as two strings' hashes meeting.
+    public static long Of(Guid id)
+    {
+        Span<byte> bytes = stackalloc byte[16];
+        id.TryWriteBytes(bytes);
+        ulong low = System.Buffers.Binary.BinaryPrimitives.ReadUInt64LittleEndian(bytes);
+        ulong high = System.Buffers.Binary.BinaryPrimitives.ReadUInt64LittleEndian(bytes[8..]);
+        ulong mixed = (low * 0x9E37_79B9_7F4A_7C15UL) ^ high;
+        return (long)((2UL << 62) | (mixed & 0x3FFF_FFFF_FFFF_FFFFUL));
+    }
 }
 
 /// <summary>An enum type's names by value, read once: a hole holding one writes its name, not boxing it.</summary>

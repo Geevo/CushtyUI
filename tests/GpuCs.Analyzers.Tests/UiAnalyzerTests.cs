@@ -196,6 +196,19 @@ public class UiAnalyzerTests
         await Assert.That(found[0].GetMessage()).Contains(".Label(busy ?");
     }
 
+    // An id made a string each render, id: key.ToString(): the id is the value itself, a Guid among them.
+    [Test]
+    public async Task AnIdMadeAStringSaysToPassTheValue()
+    {
+        ImmutableArray<Diagnostic> found = await Diagnostics("""
+            var key = Guid.NewGuid();
+            ui.Box(id: key.ToString());
+            ui.Box(id: key);
+            """);
+        await Assert.That(found.Length).IsEqualTo(1);
+        await Assert.That(found[0].GetMessage()).Contains("id: row.Id");
+    }
+
     [Test]
     public Task ALiteralColourIsFound() => Check("""
         ui.Box().Id(1).Fill(ColorF.FromRgb(0x14A894)); // GPUCS002

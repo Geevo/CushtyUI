@@ -158,7 +158,7 @@ the state changes, so none re-runs `Render`.
 - **Ids.** An element is known by the line that made it, and among elements from one line (a loop) by which
   one it is, so a part shown or hidden above it doesn't move it and most elements need no id. Give one to
   - a loop's rows that can be added, removed or moved, so each keeps its focus, typed text and motion
-    (`id: order.Id`; GPUCS004 and `check` ask for it);
+    (`id: order.Id`, a number, a string or a `Guid`, taken with nothing made; GPUCS004 and `check` ask for it);
   - anything found by name: `id: "label"` with `LabelledBy("label")`, `Focus("email")`, `ScrollTo("list", y)`;
     `Focus` on what doesn't take the focus (a `Field`, a card) focuses the first thing inside it that does;
   - one element made on two lines (an `if` and its `else`) that should stay one rather than be made again;
