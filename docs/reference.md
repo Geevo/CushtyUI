@@ -1466,7 +1466,7 @@ Japanese, Chinese, Korean, Vietnamese, Thai, Indonesian and Malay.
 
 ```bash
 dotnet build
-dotnet run --project tests/GpuCs.Tests -c Release   # 780 tests (springs, compositor, tree, layout, text, scroll, focus, controls, lists, 0-alloc, goldens, semantics, AT-SPI)
+dotnet run --project tests/GpuCs.Tests -c Release   # about 2,300 tests (springs, compositor, tree, layout, text, scroll, focus, controls, lists, 0-alloc, goldens, semantics, AT-SPI)
 dotnet run --project tests/GpuCs.Analyzers.Tests -c Release   # the analyzers' rules, under JIT
 dotnet run --project samples/Gallery
 ```
@@ -1482,7 +1482,7 @@ patch up before its next command and says so.
 dotnet watch --project samples/Gallery
 ```
 
-NativeAOT, everything linked into one file (17.2 MB for the Gallery):
+NativeAOT, everything linked into one file (10.2 MB for the Gallery on Windows):
 
 ```bash
 dotnet publish samples/Gallery -c Release -p:GpuCsStaticNative=true -o artifacts/gallery && artifacts/gallery/Gallery
@@ -1569,6 +1569,10 @@ reached the screen in 16.4 ms at 240 Hz (PresentMon); now 8.1 ms, a key 4.7 ms a
 `sample->refresh`. `GPUCS_PACING=fifo` turns the pacing off on either (plain FIFO, still measured).
 
 ## Headless: drive and look at an app with no window
+
+On Windows an app is a `WinExe`, and prints in the terminal it was started from, or to the pipe or file it is given.
+PowerShell doesn't wait for a window app and throws away what `>` should keep: there, use `dotnet run`, or send the
+built app's output on, `Gallery.exe --headless script.txt | Set-Content out.log`.
 
 Any app run through `DesktopHost` can run headless from a script: no window or display, a manual clock,
 frames rendered offscreen. An agent or a person finds elements by role and name in a semantic tree dump,

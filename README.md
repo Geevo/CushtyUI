@@ -12,10 +12,10 @@ NativeAOT and measured on Windows 11 with an RTX 5080:
 
 | | |
 |---|---|
-| Executable | 13.3 MB, one file, nothing to install |
-| Memory | 40 MB at start, 53 MB scrolling the inbox; pushed hard by hand, it stayed under 100 MB |
-| First frame | about 250 ms after launch |
-| Frame CPU time | 0.2 ms typical, 0.5 ms at the 99th percentile |
+| Executable | 10.2 MB, one file, nothing to install |
+| Memory (working set) | 58 MB at start, 70 MB scrolling the inbox |
+| First frame | about 280 ms after launch |
+| Frame CPU time | 0.2 ms typical, 0.4 ms at the 99th percentile |
 | Allocations | 0 bytes in a steady frame |
 | Input to screen | 1 ms typical, 5 ms at the 99th percentile |
 

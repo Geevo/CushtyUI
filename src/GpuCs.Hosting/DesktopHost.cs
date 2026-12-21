@@ -24,6 +24,11 @@ public static class DesktopHost
     /// </summary>
     public static int Run(AppBase app, WindowOptions? window = null, DesktopOptions? options = null)
     {
+        if (OperatingSystem.IsWindows())
+        {
+            TerminalOutput.UseParentTerminal();
+        }
+
         window = MainWindowOf(window ?? new WindowOptions());
         if (!OperatingSystem.IsWindows() || Thread.CurrentThread.GetApartmentState() == ApartmentState.STA)
         {

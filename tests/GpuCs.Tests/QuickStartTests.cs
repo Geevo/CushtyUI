@@ -32,6 +32,19 @@ public class QuickStartTests
             .Because("tests/GpuCs.Tests/QuickStart/NotesApp.cs is the quick start's NotesApp.cs, word for word");
     }
 
+    // A console app waits about half a second for Windows to make its console before its first line runs.
+    [Test]
+    [Arguments("docs/quick-start.md")]
+    [Arguments("templates/app/GpuCsApp.csproj")]
+    [Arguments("samples/Gallery/Gallery.csproj")]
+    public async Task AnAppOpensWithNoConsole(string file)
+    {
+        string project = File.ReadAllText(Path.Combine(Repository.RootOrSkip(), file));
+
+        await Assert.That(project).Contains("<OutputType>WinExe</OutputType>");
+        await Assert.That(project).DoesNotContain("<OutputType>Exe</OutputType>");
+    }
+
     [Test]
     public async Task TheQuickStartsAppKeepsToASmallWindowWithSevenNotes()
     {
