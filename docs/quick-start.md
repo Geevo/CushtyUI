@@ -20,7 +20,7 @@ needs a `using` line and the project no `<Import>`.
 <!-- Notes.csproj -->
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <OutputType>Exe</OutputType>
+    <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -32,6 +32,9 @@ needs a `using` line and the project no `<Import>`.
   </ItemGroup>
 </Project>
 ```
+
+`WinExe` opens the window with no console: on Windows an `Exe` waits about half a second for one. It is the same as
+`Exe` elsewhere.
 
 Beside a checkout of gpu-cs instead, the two projects and the build file: `<ProjectReference
 Include="../gpu-cs/src/GpuCs.Hosting/GpuCs.Hosting.csproj" />`, the same for `GpuCs.Components`, and `<Import
