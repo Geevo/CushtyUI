@@ -134,6 +134,9 @@ public sealed partial class Compositor
     /// <summary>How many visuals, springs and glyphs the arrays hold room for (tests).</summary>
     internal (int Visuals, int Tracks, int Glyphs) Capacity => (_visuals.Length, _tracks.Capacity, _glyphs.Length);
 
+    /// <summary>How many visuals' springs there is room for: the most that moved at once (tests).</summary>
+    internal int SpringCapacity => _tracks.SpringCapacity;
+
     /// <summary>How many times <see cref="Trim"/> ran (tests).</summary>
     internal int Trims { get; private set; }
 

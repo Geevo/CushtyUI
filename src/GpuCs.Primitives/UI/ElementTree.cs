@@ -745,12 +745,50 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
     {
         foreach ((int old, int parent) in _leaving)
         {
+            RectF area = _onScreen.MayShowIn(parent);
+            if (!_onScreen.MayShow(old, in area))
+            {
+                RemoveSubtree(old);
+                continue;
+            }
+
+            RemoveUnseen(old, in area);
             ShrinkOut(old, parent);
             FadeOutSubtree(old, new SpringSpec(_nodes[old].Spring.Duration * RowLeaveFade, 0));
             RemoveSubtree(old);
         }
 
         _leaving.Clear();
+    }
+
+    // What is in an element that fades out but can't be seen goes at once: a page of thousands of rows left fades
+    // the few on screen, not a spring for every element of it.
+    private void RemoveUnseen(int index, in RectF area)
+    {
+        int kept = -1;
+        for (int child = _nodes[index].FirstChild; child >= 0;)
+        {
+            int next = _nodes[child].NextSibling;
+            if (_onScreen.MayShow(child, in area))
+            {
+                RemoveUnseen(child, in area);
+                kept = child;
+            }
+            else
+            {
+                RemoveSubtree(child);
+                if (kept < 0)
+                {
+                    _nodes[index].FirstChild = next;
+                }
+                else
+                {
+                    _nodes[kept].NextSibling = next;
+                }
+            }
+
+            child = next;
+        }
     }
 
     // What goes from a row or column shrinks out of its place along that axis as what follows it moves up into the
@@ -2072,7 +2110,12 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
         bool containerJumps = container >= 0 && _nodes[container].JumpGeneration == _generation;
         bool containerSprings = container >= 0 && _nodes[container].SpringGeneration == _generation;
         Vector2 carried = containerJumps ? _nodes[container].Jump : default;
+        // Out of sight it is just put there: a row added at the top of a long page moves all below it, and a spring
+        // each for the thousands past the window is more than the page itself takes.
+        bool unseen = (animate || containerSprings) && _onScreen.MovesUnseen(index, in rect);
+        animate &= !unseen;
         bool follows = containerSprings
+            && !unseen
             && node.HasSentRect
             && _animateLayout
             && !node.Follow

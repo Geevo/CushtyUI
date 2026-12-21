@@ -240,6 +240,99 @@ internal sealed class OnScreen(Nodes nodes)
         return shown.Intersect(bounds);
     }
 
+    /// <summary>
+    /// What of the space <paramref name="container"/>'s content is laid out in may be seen: what the clips above leave,
+    /// moved by their scrollers as last presented, and as much again as the window on every side, for what is moving
+    /// or scrolls in soon. All of it where that isn't known: nothing presented yet, or something above is transformed.
+    /// </summary>
+    public RectF MayShowIn(int container)
+    {
+        if (Snapshot == null || !nodes[0].HasRect)
+        {
+            return RectF.Infinite;
+        }
+
+        RectF shown = RectF.Infinite;
+        Vector2 scrolledInAll = default;
+        for (int at = container; at >= 0; at = nodes[at].Parent)
+        {
+            ref Node above = ref nodes[at];
+            if (above.TransformGroup || above.Overlay || !above.HasRect)
+            {
+                return RectF.Infinite;
+            }
+
+            if (above.Layout.Scroll != ScrollMode.None)
+            {
+                Vector2 scrolled = ScrollOf(at);
+                scrolledInAll += scrolled;
+                shown = new RectF(shown.X - scrolled.X, shown.Y - scrolled.Y, shown.Width, shown.Height);
+            }
+
+            if (above.Layout.Clip || above.Layout.Scroll != ScrollMode.None || above.Parent < 0)
+            {
+                shown = shown.Intersect(above.Rect);
+            }
+        }
+
+        RectF window = nodes[0].Rect;
+        return new RectF(
+            shown.X + scrolledInAll.X - window.Width,
+            shown.Y + scrolledInAll.Y - window.Height,
+            shown.Width + (2 * window.Width),
+            shown.Height + (2 * window.Height));
+    }
+
+    /// <summary>
+    /// Whether an element or anything in it may be seen in <paramref name="area"/> (<see cref="MayShowIn"/> of what
+    /// it's in): one transformed, or a popup, may be anywhere.
+    /// </summary>
+    public bool MayShow(int index, in RectF area)
+    {
+        ref Node node = ref nodes[index];
+        if (node.TransformGroup || node.Overlay || !node.HasSentRect)
+        {
+            return true;
+        }
+
+        RectF rect = node.SentRect;
+        if (rect.X < area.Right && rect.Right > area.X && rect.Y < area.Bottom && rect.Bottom > area.Y)
+        {
+            return true;
+        }
+
+        for (int child = node.FirstChild; child >= 0; child = nodes[child].NextSibling)
+        {
+            if (MayShow(child, in area))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Whether an element going from where it was sent to <paramref name="rect"/> is out of sight all the way: near
+    /// what may be seen (<see cref="MayShowIn"/>) neither before nor after.
+    /// </summary>
+    public bool MovesUnseen(int index, in RectF rect)
+    {
+        ref Node node = ref nodes[index];
+        if (node.TransformGroup || node.Overlay || !node.HasSentRect || node.Parent < 0)
+        {
+            return false;
+        }
+
+        RectF area = MayShowIn(node.Parent);
+        float top = MathF.Min(rect.Y, node.SentRect.Y);
+        float left = MathF.Min(rect.X, node.SentRect.X);
+        return top >= area.Bottom
+            || left >= area.Right
+            || MathF.Max(rect.Bottom, node.SentRect.Bottom) <= area.Y
+            || MathF.Max(rect.Right, node.SentRect.Right) <= area.X;
+    }
+
     // An element's transform as the compositor draws it: scaled and turned about its origin, then moved.
     private static Matrix3x2 TransformMatrix(in Transform2D transform, RectF rect)
     {
