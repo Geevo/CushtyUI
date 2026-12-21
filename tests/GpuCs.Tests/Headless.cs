@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.IO.Compression;
 using System.Runtime.CompilerServices;
 using GpuCs.Diagnostics;
 using GpuCs.Hosting;
@@ -113,13 +114,29 @@ internal static class Headless
 
     private static readonly Lock ReportGate = new();
 
+    // As small as the runtime's zlib makes it: every version of a golden stays in the repository's history.
+    internal static void SaveGolden(RgbaImage image, string path)
+    {
+        using FileStream file = File.Create(path);
+        Png.Write(image, file, rows =>
+        {
+            var compressed = new MemoryStream();
+            using (var zlib = new ZLibStream(compressed, CompressionLevel.SmallestSize))
+            {
+                zlib.Write(rows);
+            }
+
+            return compressed.ToArray();
+        });
+    }
+
     public static ImageDiff CheckGolden(RgbaImage actual, string name, int tolerance = 2)
     {
         string path = Path.Combine(GoldenDir(), name + ".png");
         bool update = Environment.GetEnvironmentVariable("GPUCS_UPDATE_GOLDENS") == "1";
         if (update || !File.Exists(path))
         {
-            Png.Save(actual, path);
+            SaveGolden(actual, path);
             if (update)
             {
                 return new ImageDiff(true, 0, 0, -1, -1);
