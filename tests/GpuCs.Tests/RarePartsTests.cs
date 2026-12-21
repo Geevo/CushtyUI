@@ -53,4 +53,32 @@ public class RarePartsTests
         await Assert.That(app.Tree.RareParts).IsEqualTo(before);
         await Assert.That(host.Capture().Pixels.AsSpan().SequenceEqual(plain)).IsTrue();
     }
+
+    [Test]
+    public async Task AListLetGoIsTheNextOnesAndBlank()
+    {
+        VirtualList? list = VirtualList.Take();
+        VirtualList first = list;
+        list.Count = list.DataCount = list.HeaderCount = list.First = list.End = list.RowsVersion = 3;
+        list.RowHeight = list.HeaderHeight = 20;
+        list.Headers = [1];
+        list.Rows = new ListRows(20);
+        list.ShiftedUntil = 9;
+        list.RowsSwapped = true;
+        list.Origin = list.SentOrigin = list.SentDocExtent = 1e6;
+        VirtualList.LetGo(ref list);
+        VirtualList next = VirtualList.Take(), another = VirtualList.Take();
+
+        await Assert.That(list).IsNull();
+        await Assert.That(next).IsSameReferenceAs(first);
+        await Assert.That(another).IsNotSameReferenceAs(first);
+        int whole = next.Count + next.DataCount + next.HeaderCount + next.First + next.End + next.RowsVersion;
+        double measures = next.RowHeight + next.HeaderHeight + next.Origin + next.SentOrigin + next.SentDocExtent;
+        await Assert.That(whole).IsEqualTo(0);
+        await Assert.That(measures).IsEqualTo(0);
+        await Assert.That(next.Headers).IsNull();
+        await Assert.That(next.Rows).IsNull();
+        await Assert.That(next.ShiftedUntil).IsEqualTo(0L);
+        await Assert.That(next.RowsSwapped).IsFalse();
+    }
 }

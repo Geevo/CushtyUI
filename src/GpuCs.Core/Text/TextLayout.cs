@@ -133,7 +133,7 @@ public sealed partial class TextLayout
     // PlaceInPassing.
     private LayoutGlyph[] _window = [];
     private int _windowFirst, _windowEnd, _windowBase;
-    private TextLine[] _lines = [];
+    private TextLine[] _lines = new TextLine[1]; // a text not laid out yet reads as one empty line
     private uint _ellipsisGlyph;
     private float _ellipsisAdvance;
     private bool _hasEllipsis;
@@ -1193,7 +1193,7 @@ public sealed partial class TextLayout
         GlyphCount += end - start;
         if (LineCount == _lines.Length)
         {
-            Array.Resize(ref _lines, Math.Max(1, _lines.Length * 2));
+            Array.Resize(ref _lines, _lines.Length * 2);
         }
 
         ref TextLine line = ref _lines[LineCount++];

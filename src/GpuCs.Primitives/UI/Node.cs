@@ -195,90 +195,90 @@ internal struct Node
     public int VCount
     {
         readonly get => (List ?? VirtualList.None).Count;
-        set => (List ??= new VirtualList()).Count = value;
+        set => (List ??= VirtualList.Take()).Count = value;
     }
 
     public int VDataCount
     {
         readonly get => (List ?? VirtualList.None).DataCount;
-        set => (List ??= new VirtualList()).DataCount = value;
+        set => (List ??= VirtualList.Take()).DataCount = value;
     }
 
     public float VRowHeight
     {
         readonly get => (List ?? VirtualList.None).RowHeight;
-        set => (List ??= new VirtualList()).RowHeight = value;
+        set => (List ??= VirtualList.Take()).RowHeight = value;
     }
 
     public int[]? VHeaders
     {
         readonly get => (List ?? VirtualList.None).Headers;
-        set => (List ??= new VirtualList()).Headers = value;
+        set => (List ??= VirtualList.Take()).Headers = value;
     }
 
     public int VHeaderCount
     {
         readonly get => (List ?? VirtualList.None).HeaderCount;
-        set => (List ??= new VirtualList()).HeaderCount = value;
+        set => (List ??= VirtualList.Take()).HeaderCount = value;
     }
 
     public float VHeaderHeight
     {
         readonly get => (List ?? VirtualList.None).HeaderHeight;
-        set => (List ??= new VirtualList()).HeaderHeight = value;
+        set => (List ??= VirtualList.Take()).HeaderHeight = value;
     }
 
     public int VFirst
     {
         readonly get => (List ?? VirtualList.None).First;
-        set => (List ??= new VirtualList()).First = value;
+        set => (List ??= VirtualList.Take()).First = value;
     }
 
     public int VEnd
     {
         readonly get => (List ?? VirtualList.None).End;
-        set => (List ??= new VirtualList()).End = value;
+        set => (List ??= VirtualList.Take()).End = value;
     }
 
     public ListRows? VRows
     {
         readonly get => (List ?? VirtualList.None).Rows;
-        set => (List ??= new VirtualList()).Rows = value;
+        set => (List ??= VirtualList.Take()).Rows = value;
     }
 
     public int VRowsVersion
     {
         readonly get => (List ?? VirtualList.None).RowsVersion;
-        set => (List ??= new VirtualList()).RowsVersion = value;
+        set => (List ??= VirtualList.Take()).RowsVersion = value;
     }
 
     public long ShiftedUntil
     {
         readonly get => (List ?? VirtualList.None).ShiftedUntil;
-        set => (List ??= new VirtualList()).ShiftedUntil = value;
+        set => (List ??= VirtualList.Take()).ShiftedUntil = value;
     }
 
     public bool VRowsSwapped
     {
         readonly get => (List ?? VirtualList.None).RowsSwapped;
-        set => (List ??= new VirtualList()).RowsSwapped = value;
+        set => (List ??= VirtualList.Take()).RowsSwapped = value;
     }
 
     public double VOrigin
     {
         readonly get => (List ?? VirtualList.None).Origin;
-        set => (List ??= new VirtualList()).Origin = value;
+        set => (List ??= VirtualList.Take()).Origin = value;
     }
 
     public double SentOrigin
     {
         readonly get => (List ?? VirtualList.None).SentOrigin;
-        set => (List ??= new VirtualList()).SentOrigin = value;
+        set => (List ??= VirtualList.Take()).SentOrigin = value;
     }
 
     public double SentDocExtent
     {
         readonly get => (List ?? VirtualList.None).SentDocExtent;
-        set => (List ??= new VirtualList()).SentDocExtent = value;
+        set => (List ??= VirtualList.Take()).SentDocExtent = value;
     }
 }

@@ -1326,7 +1326,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
         _documents.Drop(index);
         _matches.Drop(index);
         _misspellings.Drop(index);
-        node.List = null;
+        VirtualList.LetGo(ref node.List);
         ReleaseText(index);
     }
 

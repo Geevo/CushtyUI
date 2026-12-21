@@ -69,6 +69,10 @@ internal sealed class VirtualList
     /// <summary>What an element that isn't a list reads: never set.</summary>
     public static readonly VirtualList None = new();
 
+    // Those of lists gone, blank, for the next: a combo box opened again and again makes no new one.
+    [ThreadStatic] private static VirtualList? s_spare;
+    private VirtualList? _nextSpare;
+
     public int Count;
     public int DataCount;           // without the rows past the data, a loading row
     public float RowHeight;
@@ -87,4 +91,42 @@ internal sealed class VirtualList
     // counts whole pixels however long the document is.
     public double Origin;
     public double SentOrigin, SentDocExtent; // as last sent with SetScrollRange; 0 for none
+
+    /// <summary>A blank one: one a list let go, or a new one.</summary>
+    public static VirtualList Take()
+    {
+        if (s_spare is not { } spare)
+        {
+            return new VirtualList();
+        }
+
+        s_spare = spare._nextSpare;
+        spare._nextSpare = null;
+        return spare;
+    }
+
+    /// <summary>The element is gone: what its list held goes, and the rest waits for the next list.</summary>
+    public static void LetGo(ref VirtualList? list)
+    {
+        if (list is not { } gone)
+        {
+            return;
+        }
+
+        list = null;
+        gone.Clear();
+        gone._nextSpare = s_spare;
+        s_spare = gone;
+    }
+
+    private void Clear()
+    {
+        Count = DataCount = HeaderCount = First = End = RowsVersion = 0;
+        RowHeight = HeaderHeight = 0;
+        Headers = null;
+        Rows = null;
+        ShiftedUntil = 0;
+        RowsSwapped = false;
+        Origin = SentOrigin = SentDocExtent = 0;
+    }
 }
