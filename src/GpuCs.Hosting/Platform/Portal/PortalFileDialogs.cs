@@ -68,10 +68,10 @@ public sealed class PortalFileDialogs(Func<string> parentWindow, string? busAddr
             var reader = new DBusReader();
             reader.Begin(reply);
             string handle = reader.String(); // the request's path; an old portal's may not be the one expected
+
+            // What came in with the reply is looked at before waiting: the answer may already be among it.
             while (bus.IsConnected)
             {
-                bus.Wait(-1);
-                bus.ReadAvailable();
                 while (bus.TryTake(out DBusMessage message))
                 {
                     bool answer = message.Kind == DBusMessageKind.Signal && message.Interface == RequestInterface
@@ -81,6 +81,9 @@ public sealed class PortalFileDialogs(Func<string> parentWindow, string? busAddr
                         return Answer(message, id, dialog.Filters);
                     }
                 }
+
+                bus.Wait(-1);
+                bus.ReadAvailable();
             }
 
             return Failed(id, "the session bus closed before the file dialog answered");
