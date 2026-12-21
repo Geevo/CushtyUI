@@ -9,7 +9,7 @@ namespace GpuCs.UI;
 // the app what came of a press or a key, and reads it out. Messages go out through the field queue.
 public sealed partial class ElementTree<TMsg>
 {
-    private TMsg[] _linkMessages = new TMsg[256];    // a document's link message
+    private readonly NodeStore<TMsg> _linkMessages = new();    // a document's link message
     private readonly Documents _documents;
     private readonly Matches _matches;
 

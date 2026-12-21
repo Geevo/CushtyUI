@@ -32,7 +32,7 @@ public sealed partial class ElementTree<TMsg> : IControlHost<TMsg>, IControlElem
             _controls.Keep(kind: null, had: _inputs[node].Control);
         }
 
-        _inputs[node] = default;
+        _inputs.Drop(node);
     }
 
     /// <summary>Tells the controls what the pointer is over, if that has changed since they were last told.</summary>

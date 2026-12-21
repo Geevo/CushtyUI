@@ -317,10 +317,10 @@ public sealed partial class ElementTree<TMsg>
 
         ControlState? had = _inputs[index].ControlKind != null ? _inputs[index].Control : null;
         ControlState? kept = _controls.Keep(_render.Inputs[desc.Input].ControlKind, had);
-        _inputs[index] = _render.Inputs[desc.Input];
+        _inputs.Set(index, _render.Inputs[desc.Input]);
         if (kept != null)
         {
-            _inputs[index].Control = kept;
+            _inputs.Of(index).Control = kept;
         }
 
         node.HasInput = true;
@@ -777,7 +777,7 @@ public sealed partial class ElementTree<TMsg>
     {
         bool disabledToggled = node.OwnDisabled != desc.Disabled;
         node.HasExtras = desc.Extras > 0;
-        bool extrasChanged = desc.Extras > 0 && TakeExtras(index, desc.Extras);
+        bool extrasChanged = TakeExtras(index, desc.Extras);
         if (node.IsNew || drawnToggled || disabledToggled || extrasChanged
             || !SameBits(in node.Paint, in desc.Paint))
         {

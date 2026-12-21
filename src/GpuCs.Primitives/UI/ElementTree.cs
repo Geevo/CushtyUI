@@ -160,7 +160,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
     }
     private readonly Dictionary<long, int> _virtualByPath = new(4);
     private readonly Nodes _nodes = new();
-    private TMsg[] _clicks = new TMsg[256];
+    private readonly NodeStore<TMsg> _clicks = new();
     private int[] _scratch = new int[256];
     private int _scratchTop;
     private uint _generation;
@@ -172,21 +172,21 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
     // allocate one the first time it holds text, which a long-running list does for a long time.
     private TextLayout[] _spareTexts = new TextLayout[16];
     private int _spareTextCount;
-    private TMsg[] _dismiss = new TMsg[256];
-    private TMsg[] _contextMenus = new TMsg[256];
-    private TMsg[] _middleClicks = new TMsg[256];
-    private TMsg[] _scrolled = new TMsg[256];
+    private readonly NodeStore<TMsg> _dismiss = new();
+    private readonly NodeStore<TMsg> _contextMenus = new();
+    private readonly NodeStore<TMsg> _middleClicks = new();
+    private readonly NodeStore<TMsg> _scrolled = new();
     private readonly List<int> _scrollWatchers = []; // scrollers with OnScroll, as of the last render
     // What went from a parent on screen, and the parent: it goes once the whole tree is matched (Disappears).
     private readonly List<(int Node, int Parent)> _leaving = [];
     private readonly List<int> _stickyOrder = [];    // stickies waiting to be ordered after their scroller's content
-    private TMsg[] _selectAlls = new TMsg[256];
-    private TMsg[] _copies = new TMsg[256];
-    private TMsg[] _changes = new TMsg[256];
-    private TMsg[] _drops = new TMsg[256];
-    private TMsg[] _resizes = new TMsg[256];
-    private TMsg[] _moves = new TMsg[256];
-    private TMsg[] _fileDrops = new TMsg[256];
+    private readonly NodeStore<TMsg> _selectAlls = new();
+    private readonly NodeStore<TMsg> _copies = new();
+    private readonly NodeStore<TMsg> _changes = new();
+    private readonly NodeStore<TMsg> _drops = new();
+    private readonly NodeStore<TMsg> _resizes = new();
+    private readonly NodeStore<TMsg> _moves = new();
+    private readonly NodeStore<TMsg> _fileDrops = new();
     private string?[] _tooltips = new string?[256];
     private ImageSource?[] _tooltipImages = new ImageSource?[256];
     private float[] _tooltipImageSizes = new float[256];
@@ -216,10 +216,10 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
     private char[] _chars = [];
     private Track[] _renderTracks = [];
     private Ui<TMsg> _render = null!; // the last Update's description, for its elements' parts
-    private PaintExtras[] _extras = new PaintExtras[256]; // what Node.Paint says the element has of them
+    private readonly NodeStore<PaintExtras> _extras = new(); // what Node.Paint says the element has of them
     private KeyBinding<TMsg>[] _renderKeyBindings = [];
     // custom controls' handlers and values (Node.HasInput)
-    private InputDesc<TMsg>[] _inputs = new InputDesc<TMsg>[256];
+    private readonly NodeStore<InputDesc<TMsg>> _inputs = new();
 
     // The theme of the last Update (ui.Theme): the focus ring, disabled opacity, and the window's own colours.
     private Theme _theme = Theme.Dark;
@@ -924,24 +924,24 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
     // Every array kept by node index, made the same length: grown as a node is made past the end, shrunk by Trim.
     private void ResizeBeside(int size)
     {
-        Array.Resize(ref _clicks, size);
-        Array.Resize(ref _extras, size);
-        Array.Resize(ref _linkMessages, size);
-        Array.Resize(ref _dismiss, size);
-        Array.Resize(ref _contextMenus, size);
-        Array.Resize(ref _middleClicks, size);
-        Array.Resize(ref _scrolled, size);
-        Array.Resize(ref _selectAlls, size);
-        Array.Resize(ref _copies, size);
-        Array.Resize(ref _changes, size);
-        Array.Resize(ref _drops, size);
-        Array.Resize(ref _resizes, size);
-        Array.Resize(ref _moves, size);
-        Array.Resize(ref _fileDrops, size);
+        _clicks.Resize(size);
+        _extras.Resize(size);
+        _linkMessages.Resize(size);
+        _dismiss.Resize(size);
+        _contextMenus.Resize(size);
+        _middleClicks.Resize(size);
+        _scrolled.Resize(size);
+        _selectAlls.Resize(size);
+        _copies.Resize(size);
+        _changes.Resize(size);
+        _drops.Resize(size);
+        _resizes.Resize(size);
+        _moves.Resize(size);
+        _fileDrops.Resize(size);
         Array.Resize(ref _tooltips, size);
         Array.Resize(ref _tooltipImages, size);
         Array.Resize(ref _tooltipImageSizes, size);
-        Array.Resize(ref _inputs, size);
+        _inputs.Resize(size);
         Array.Resize(ref _tags, size);
         Array.Resize(ref _labels, size);
         Array.Resize(ref _labelChars, size);
@@ -955,7 +955,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
     private int CreateNode(int parent, long key)
     {
         int index = _nodes.Add(parent, key);
-        if (_clicks.Length != _nodes.Capacity)
+        if (_labels.Length != _nodes.Capacity)
         {
             ResizeBeside(_nodes.Capacity);
         }
@@ -1405,17 +1405,23 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
         MemoryMarshal.AsBytes(new ReadOnlySpan<T>(in kept)).SequenceEqual(
             MemoryMarshal.AsBytes(new ReadOnlySpan<T>(in given)));
 
-    // Stores the rarer paint an element has, and says whether it changed. One with none left keeps what it had, which
-    // its paint's flags then say isn't there.
+    // Stores the rarer paint an element has, and says whether it changed. One with none left drops what it had: its
+    // paint's flags, changed too, say so.
     private bool TakeExtras(int index, int slot)
     {
+        if (slot == 0)
+        {
+            _extras.Drop(index);
+            return false;
+        }
+
         ref readonly PaintExtras given = ref _render.Extras[slot];
         if (SameBits(in _extras[index], in given))
         {
             return false;
         }
 
-        _extras[index] = given;
+        _extras.Set(index, given);
         return true;
     }
 
@@ -1428,9 +1434,18 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
         bool isNew = node.IsNew;
         // Stored without asking: a control's own message and a list's edges come with no flag.
         node.HasClick = given.HasClick;
-        _clicks[index] = given.Click;
         node.HasChange = given.HasChange;
-        _changes[index] = given.Change;
+        if (slot == 0)
+        {
+            _clicks.Drop(index);
+            _changes.Drop(index);
+        }
+        else
+        {
+            _clicks.Set(index, given.Click);
+            _changes.Set(index, given.Change);
+        }
+
         KeepHandler(_contextMenus, index, given.ContextMenu, given.HasContextMenu, ref node.HasContextMenu, isNew);
         KeepHandler(_middleClicks, index, given.MiddleClick, given.HasMiddleClick, ref node.HasMiddleClick, isNew);
         KeepHandler(_dismiss, index, given.Dismiss, given.HasDismiss, ref node.HasDismiss, isNew);
@@ -1449,11 +1464,16 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
     }
 
     // Stores the message of one kind, where the element has one or had one to clear, and whether it has one.
-    private static void KeepHandler(TMsg[] handlers, int index, in TMsg handler, bool has, ref bool had, bool isNew)
+    private static void KeepHandler(
+        NodeStore<TMsg> handlers, int index, in TMsg handler, bool has, ref bool had, bool isNew)
     {
-        if (has || had || isNew)
+        if (has)
         {
-            handlers[index] = handler;
+            handlers.Set(index, handler);
+        }
+        else if (had || isNew)
+        {
+            handlers.Drop(index);
         }
 
         had = has;
