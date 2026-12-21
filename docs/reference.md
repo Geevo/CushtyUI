@@ -856,9 +856,15 @@ A find box beside a field finds the matches itself and gives them to `TextMatche
 theme's `Match` colour, the current one twice as strong; selecting the current one (`_code.Select(start, end)`) shows
 it too, since a field's selection stays, paler, while the focus is in the find box, as an editor's does.
 
-A long document in a field stays quick: an edit shapes again only the paragraphs it touched, and a field of more than
-10,000 glyphs sends only the lines within a screen of what's shown, sending more as it's scrolled. A typed letter in a
-20,000-line (1 MB) field takes about 28 ms.
+A long document in a field stays quick: an edit shapes and breaks again only the paragraphs it touched, the glyphs after
+it are moved along only as far as they're read, and a field of more than 10,000 glyphs places and sends only the lines
+within a screen of what's shown, sending more as it's scrolled. Its colour runs are compared as bytes, so half a
+million of them are checked each render in well under a millisecond. A typed letter in an 85,000-line (3.4 MB)
+highlighted field takes about 9 ms of the app's thread, 12 ms from key to screen, and the app holds about 260 MB.
+Glyphs are placed only for the lines read, as a field reads what it draws: `LineGlyphs(first, end)` gives a range of
+lines' glyphs, and `Glyphs`, all of them, lays out the whole text. A long text that isn't wrapped (64K characters or
+more, as a source file in an editor) is shaped lazily too: its lines are estimated from their characters and each is
+shaped when read, taking its real width and height then. `ScrollToRow("code", line - 1)` is an editor's Go to line: a field's rows are its text's lines.
 
 Spellchecking:
 

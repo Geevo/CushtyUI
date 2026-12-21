@@ -219,7 +219,7 @@ means the dialog's element (`click "Refund" button`).
   of your own that takes the focus: `.Focusable()`. From a command, in bare calls as in a
   render: `Focus("id")`, `ScrollIntoView("id")` (an
   error that appears under a field), `ScrollToRow("listId", row)` (a row of a Virtualize list that isn't realised
-  yet), `rows.ShowAtTop(row)` (a `ListRows` list: a line at the top, `rows.TopRow` read in render, the
+  yet, or a line of a text field), `rows.ShowAtTop(row)` (a `ListRows` list: a line at the top, `rows.TopRow` read in render, the
   `Virtualize(rows, edges, moved)` message as it changes; any number of rows, ten million lines or a hex view's
   268 million, to the pixel), `ScrollOffsetOf("id")` and
   `ScrollTo("id", y)` (where a scroller or table is, put back on Back), `ScrollRangeOf("id")` (how far it goes;

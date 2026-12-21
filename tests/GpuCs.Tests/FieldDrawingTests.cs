@@ -64,8 +64,7 @@ public class FieldDrawingTests
         {
             Sent.Commands.Clear();
             var box = new Vector4(50, 0, 1000, 1000);
-            int count = _layout.Place(_shaper, box.Z, box.W, ref _placed, ref _lineEnds);
-            Drawing.Send(Index, _layout, _placed.AsSpan(0, count), _lineEnds, box, _shaper, Theme.Light);
+            Drawing.Send(Index, _layout, ref _placed, ref _lineEnds, box, _shaper, Theme.Light);
         }
     }
 

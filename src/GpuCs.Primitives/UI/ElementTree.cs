@@ -1618,17 +1618,18 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
         }
 
         (node.FirstSentLine, node.EndSentLine) = (0, layout.LineCount);
-        int count = layout.Place(Shaper, box.Z, box.W, ref _placed, ref _lineEnds);
         if (node.IsParagraph)
         {
-            SyncParagraph(index, layout, count, box);
+            SyncParagraph(index, layout, layout.Place(Shaper, box.Z, box.W, ref _placed, ref _lineEnds), box);
         }
         else if (node.Field != null)
         {
-            _fieldDrawing.Send(index, layout, _placed.AsSpan(0, count), _lineEnds, box, Shaper, _theme);
+            // A long document places the lines near what's shown, not all of them.
+            _fieldDrawing.Send(index, layout, ref _placed, ref _lineEnds, box, Shaper, _theme);
         }
         else
         {
+            int count = layout.Place(Shaper, box.Z, box.W, ref _placed, ref _lineEnds);
             Send(CompositorCommand.Text(index + 1, count, layout.Style.Font.Value, layout.Style.Size, Now));
             for (int i = 0; i < count; i++)
             {
