@@ -1,9 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- The GpuCs package: every library src builds for a desktop app, the analyzers and the native libraries. It has no
+  <!-- The GpuCs package: every library src builds for a desktop app, and the analyzers. It has no
        code of its own:
          dotnet pack packaging -c Release
-       puts it in artifacts/packages. The package is laid out as the repository is (build/, native/out/<rid>/), so that
-       build/GpuCs.App.targets is the same file in both. -->
+       puts it in artifacts/packages. The package is laid out so that build/GpuCs.App.targets is the same file
+       in both. -->
   <PropertyGroup>
     <IsPackable>true</IsPackable>
     <PackageId>GpuCs</PackageId>
@@ -15,9 +15,6 @@
     <PackageOutputPath>$(MSBuildThisFileDirectory)../artifacts/packages/</PackageOutputPath>
     <IncludeBuildOutput>false</IncludeBuildOutput>
     <TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);GpuCsPackLibraries</TargetsForTfmSpecificContentInPackage>
-    <!-- NU5100: the native DLLs are outside lib on purpose, where build/GpuCs.App.targets looks for them. -->
-    <NoWarn>$(NoWarn);NU5100</NoWarn>
-    <GpuCsNativeOut>$(MSBuildThisFileDirectory)../native/out/</GpuCsNativeOut>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\src\GpuCs.Components\GpuCs.Components.csproj" PrivateAssets="all" />
@@ -32,13 +29,6 @@
           Pack="true" PackagePath="buildTransitive/" Visible="false" />
     <None Include="..\src\GpuCs.Analyzers\bin\$(Configuration)\netstandard2.0\GpuCs.Analyzers.dll"
           Pack="true" PackagePath="analyzers/dotnet/cs/" Visible="false" />
-    <!-- Whatever native/out holds, a folder per system and processor: the libraries next to an app as it's run, and
-         the static ones NativeAOT links in. Import libraries and the like stay out, and so do the libraries the C#
-         ports replaced, in <rid>-oracle, which only the tests compare with. -->
-    <GpuCsNativeFile Include="$(GpuCsNativeOut)*/*.dll;$(GpuCsNativeOut)*/*.so;$(GpuCsNativeOut)*/*.dylib;$(GpuCsNativeOut)*/*.a"
-                     Exclude="$(GpuCsNativeOut)*-oracle/*" />
-    <GpuCsNativeFile Include="$(GpuCsNativeOut)*-static/*.lib" />
-    <None Include="@(GpuCsNativeFile)" Pack="true" PackagePath="native/out/" Visible="false" />
   </ItemGroup>
   <!-- The libraries, and the XML comments an editor shows of those that build them. -->
   <Target Name="GpuCsPackLibraries" DependsOnTargets="ResolveReferences">
@@ -46,12 +36,5 @@
       <TfmSpecificPackageFile PackagePath="lib/$(TargetFramework)/" Include="@(ReferenceCopyLocalPaths)"
                               Condition="'%(Extension)' == '.dll' or '%(Extension)' == '.xml'" />
     </ItemGroup>
-  </Target>
-  <Target Name="GpuCsSayNativePacked" BeforeTargets="GenerateNuspec">
-    <ItemGroup>
-      <_GpuCsNativeFolder Include="@(GpuCsNativeFile->'%(RecursiveDir)'->Distinct())" />
-    </ItemGroup>
-    <Error Condition="'@(GpuCsNativeFile)' == ''" Text="native/out has no native libraries to pack (eng/native.cs)." />
-    <Message Importance="high" Text="GpuCs has native libraries for: @(_GpuCsNativeFolder, ' ')" />
   </Target>
 </Project>

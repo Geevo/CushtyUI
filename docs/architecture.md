@@ -9,7 +9,7 @@ How gpu-cs is put together. [reference.md](reference.md) is the API; this is wha
 | `GpuCs.Core` | The engine, with no dependencies: geometry, springs, the scene, the compositor and its command queue, the text interfaces and layout |
 | `GpuCs.Primitives` | The element API, the element tree and its reconciliation, flex and grid layout, input, focus, semantics, and the app base classes |
 | `GpuCs.Components` | The themed controls (buttons, fields, tables, trees, menus, rich text, ...), built only on the primitives' public calls |
-| `GpuCs.Platform` | What's asked of the system and the GPU: windows and input (our own on user32, Wayland, X11 and AppKit, or SDL3's), the renderers, and the system's fonts |
+| `GpuCs.Platform` | What's asked of the system and the GPU: windows and input (our own on user32, Wayland, X11 and AppKit), the renderers, and the system's fonts |
 | `GpuCs.Text.Fonts` | Fonts read, hinted and rasterized, and text shaped |
 | `GpuCs.Text.Unicode` | Bidi, line and word breaking and the character tables |
 | `GpuCs.Imaging.Codecs` | The image decoders |
@@ -94,7 +94,6 @@ against them (`tests/GpuCs.Tests/Ports`):
 | OpenGL ES, our own | Linux, where it reaches a GPU and Vulkan doesn't |
 | Metal, our own | The macOS default |
 | WebGPU, or WebGL 2 without it | Browsers |
-| `SDL_GPU` | `GPUCS_RENDERER=sdl`, and the fallback in SDL's windows where the default can't start |
 
 - Shaders are compiled ahead of time and embedded; nothing is compiled at run time.
 - A lost GPU device is recreated and the window drawn again.

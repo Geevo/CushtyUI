@@ -195,18 +195,7 @@ public class DefaultRendererTests
 
         (exitCode, printed) = await RunGallery(renderer: "sdl", fails: "", headless: true, platform: "sdl");
         await Assert.That(exitCode).IsEqualTo(0).Because(printed);
-        await Assert.That(printed).Contains("via SDL_GPU/");
-    }
-
-    [Test]
-    public async Task WhereVulkanCannotStartOnLinuxSdlGpuDraws()
-    {
-        LinuxOnly();
-        (int exitCode, string printed) = await RunGallery(
-            renderer: "", fails: "device", headless: true, failsVariable: "GPUCS_TEST_VULKAN_FAILS", platform: "sdl");
-        await Assert.That(exitCode).IsEqualTo(0).Because(printed);
-        await Assert.That(printed).Contains("Vulkan can't start");
-        await Assert.That(printed).Contains("via SDL_GPU/");
+        await Assert.That(printed).Contains("via gpu-cs/vulkan").Because("no app has SDL");
     }
 
     [Test]
@@ -259,8 +248,8 @@ public class DefaultRendererTests
         await Assert.That(printed).DoesNotContain("Unhandled exception");
     }
 
-    // With no display server to open a window on, the app says how to run it and exits, rather than crash: our own
-    // windows by default, and SDL's when asked for.
+    // With no display server to open a window on, the app says how to run it and exits, rather than crash, and
+    // no less when asked for SDL's, which no app has.
     [Test]
     [Arguments(null)]
     [Arguments("sdl")]
@@ -307,17 +296,14 @@ public class DefaultRendererTests
     [Test]
     public async Task TheMessageForNoRendererNamesWhatToInstall()
     {
-        string linux = GpuCs.Hosting.RendererFactory.CannotDraw("no device", linux: true, sdlLinked: true);
+        string linux = GpuCs.Hosting.RendererFactory.CannotDraw("no device", linux: true);
         await Assert.That(linux).StartsWith("gpu-cs couldn't start Vulkan to draw its window (no device).");
         await Assert.That(linux).Contains("lavapipe");
-        await Assert.That(linux).EndsWith("GPUCS_PLATFORM=sdl to draw with SDL_GPU in SDL's window.");
-        string waylandOnly = GpuCs.Hosting.RendererFactory.CannotDraw("no device", linux: true, sdlLinked: false);
-        await Assert.That(waylandOnly).DoesNotContain("GPUCS_PLATFORM");
-        string notLinux = GpuCs.Hosting.RendererFactory.CannotDraw("no device", linux: false, sdlLinked: false);
+        string notLinux = GpuCs.Hosting.RendererFactory.CannotDraw("no device", linux: false);
         string expected = OperatingSystem.IsMacOS() ? "couldn't start Metal" : "graphics driver";
         await Assert.That(notLinux).Contains(expected);
         string both = GpuCs.Hosting.RendererFactory.CannotDraw(
-            "no context", linux: true, sdlLinked: false, glesTried: true);
+            "no context", linux: true, glesTried: true);
         await Assert.That(both)
             .StartsWith("gpu-cs couldn't start Vulkan or OpenGL ES to draw its window (no context).");
         string mac = GpuCs.Hosting.RendererFactory.CannotDrawOnAMac("no device");

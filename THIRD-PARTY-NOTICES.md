@@ -6,7 +6,7 @@ release named here.
 
 | Library | Release | Used for | Licence |
 |---|---|---|---|
-| [SDL3](https://github.com/libsdl-org/SDL) | 3.4.20 | Windows, input, the `SDL_GPU` renderer | zlib |
+| [SDL3](https://github.com/libsdl-org/SDL) | 3.4.20 | Windows and a renderer in gpu-cs's own tests; no app has it | zlib |
 | [stb_image](https://github.com/nothings/stb) | SDL_image 3.4.8's copy | The C# JPEG decoder's transform, upsampling and colour arithmetic | MIT or public domain |
 | [libwebp](https://chromium.googlesource.com/webm/libwebp) | SDL_image 3.4.8's copy, commit 0b4545ee | The C# WebP decoder's tables, layout and colour arithmetic | BSD 3-Clause |
 | [FreeType](https://gitlab.freedesktop.org/freetype/freetype) | 2.14.3 | Font loading, hinting and rasterizing, ported to C# | FreeType License (FTL) |

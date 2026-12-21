@@ -33,10 +33,9 @@ public partial class WaylandResizeTests
     // With its own Vulkan renderer the first frame was of the page's own size, KWin having given the window another as
     // it came up (the rule in the script, or any window that opens maximized or tiled): one misplaced, every time.
     [Test, NotInParallel("nested-kwin")]
-    [Arguments("vulkan"), Arguments("sdl")]
-    public async Task AFastResizeOnWaylandNeitherMovesNorStretchesTheWindow(string renderer)
+    public async Task AFastResizeOnWaylandNeitherMovesNorStretchesTheWindow()
     {
-        string printed = await Resize("drag", renderer);
+        string printed = await Resize("drag");
         await Assert.That(int.Parse(Misplaced().Match(printed).Groups[1].Value)).IsEqualTo(0).Because(printed);
         Match counted = Counted().Match(printed), placed = Placed().Match(printed);
         await Assert.That(int.Parse(counted.Groups[2].Value)).IsEqualTo(0).Because(printed);
@@ -47,10 +46,9 @@ public partial class WaylandResizeTests
     // sends xdg_toplevel its minimum again from its frame callback before each ack, and it had the surface's, 1156
     // for the Gallery's 1000, which KWin read as the window's; ended at 1156x640 without the fix.
     [Test, NotInParallel("nested-kwin")]
-    [Arguments("vulkan"), Arguments("sdl")]
-    public async Task DraggingPastTheMinimumWidthLeavesTheWindowAtIt(string renderer)
+    public async Task DraggingPastTheMinimumWidthLeavesTheWindowAtIt()
     {
-        string printed = await Resize("min", renderer);
+        string printed = await Resize("min");
         Match left = Left().Match(printed);
         await Assert.That(left.Success).IsTrue().Because(printed);
         // At the Gallery's minimum, 760, give or take a step KWin hadn't taken yet under the suite's load: not 916, the
@@ -86,13 +84,13 @@ public partial class WaylandResizeTests
         await Assert.That(Ended().Match(printed).Groups[1].Value).IsEqualTo("0").Because(printed);
     }
 
-    private static async Task<string> Resize(string action, string renderer)
+    private static async Task<string> Resize(string action)
     {
         var settings = new Dictionary<string, string>
         {
             ["ACTION"] = action,
             ["WAIT"] = "8",
-            ["GPUCS_RENDERER"] = renderer,
+            ["GPUCS_RENDERER"] = "vulkan",
         };
         string printed = await RunNested("samples/Gallery/bin/Release/net10.0/Gallery.dll", settings);
         Match counted = Counted().Match(printed), placed = Placed().Match(printed);

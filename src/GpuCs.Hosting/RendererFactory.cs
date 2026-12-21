@@ -51,7 +51,8 @@ internal static class RendererFactory
     }
 
     private static bool OwnAskedOnLinux =>
-        DesktopPlatform.OwnOnLinux(Environment.GetEnvironmentVariable("GPUCS_PLATFORM")) != (false, false);
+        DesktopPlatform.OwnOnLinux(Environment.GetEnvironmentVariable("GPUCS_PLATFORM"), !DesktopPlatform.SdlLinked)
+        != (false, false);
 
     private static bool OwnWindows =>
         DesktopPlatform.UsesWin32 || DesktopPlatform.UsesWayland || DesktopPlatform.UsesX11
@@ -233,16 +234,15 @@ internal static class RendererFactory
             string reason = error.Message.Split('\n')[0];
             bool bothTried = isDefault && BothOnLinux;
             throw new RendererUnavailableException(
-                CannotDraw(reason, OperatingSystem.IsLinux(), DesktopPlatform.SdlLinked, bothTried), error);
+                CannotDraw(reason, OperatingSystem.IsLinux(), bothTried), error);
         }
     }
 
     /// <summary>
-    /// What an app says when no renderer can draw into its window: why, and what to install. On Linux, the way to
-    /// SDL's window and SDL_GPU when the app has SDL in it (<paramref name="sdlLinked"/>), and both APIs named when
-    /// OpenGL ES was tried after Vulkan (<paramref name="glesTried"/>).
+    /// What an app says when no renderer can draw into its window: why, and what to install. On Linux, both
+    /// APIs named when OpenGL ES was tried after Vulkan (<paramref name="glesTried"/>).
     /// </summary>
-    internal static string CannotDraw(string reason, bool linux, bool sdlLinked, bool glesTried = false)
+    internal static string CannotDraw(string reason, bool linux, bool glesTried = false)
     {
         if (OperatingSystem.IsMacOS() && !linux)
         {
@@ -256,11 +256,10 @@ internal static class RendererFactory
         }
 
         string tried = glesTried ? "Vulkan or OpenGL ES" : "Vulkan";
-        string message = $"gpu-cs couldn't start {tried} to draw its window ({reason}). Install a Vulkan driver: "
+        return $"gpu-cs couldn't start {tried} to draw its window ({reason}). Install a Vulkan driver: "
             + "mesa-vulkan-drivers on Debian, Ubuntu and Fedora (vulkan-intel or vulkan-radeon on Arch), or your "
             + "GPU vendor's. With no GPU, Mesa's lavapipe draws on the CPU (in mesa-vulkan-drivers; vulkan-swrast "
             + "on Arch).";
-        return sdlLinked ? message + " Or run with GPUCS_PLATFORM=sdl to draw with SDL_GPU in SDL's window." : message;
     }
 
     /// <summary>What a Mac app says when Metal can't draw into its window: why, and what it needs.</summary>

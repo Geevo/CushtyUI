@@ -67,8 +67,8 @@ silencing them: a `$""` string each render, a literal colour, `Width(1).Grow()`,
 loop with no id, an icon button with no name, a lambda capturing a local in a render, a container with no `using`,
 page state named as a call (`Table`), a container kept as an `Element`, a command taking a `UiContext`, async work
 begun in a constructor, a wait on a task (`.Result`, `.Wait()`). A `using` round a leaf (a `Box`, a `Text`) doesn't compile: only a
-`Container` (`Row()`, `Column()`, `Card()`, `Within(...)`) goes in one. A GPUCS100 warning means an app
-built for SDL's windows has no SDL3 beside it; no other app needs one.
+`Container` (`Row()`, `Column()`, `Card()`, `Within(...)`) goes in one. An app needs no native library, so
+leave `GpuCsPlatform=sdl` and `any` (GPUCS100) to gpu-cs's own tests.
 
 ## Writing pages
 

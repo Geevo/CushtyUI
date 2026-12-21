@@ -93,19 +93,19 @@
     <RuntimeHostConfigurationOption Include="GpuCs.DevTools.AskFirst" Value="true" />
   </ItemGroup>
 
-  <!-- The window system, fixed at build time: GpuCsPlatform=win32 makes the windows gpu-cs's own on user32, wayland
-       gpu-cs's own on Wayland, x11 on X11, linux either (Wayland in a Wayland session, else X11), the Linux ones with
-       no fallback to SDL, and leaves SDL's windows (and SDL_GPU, which draws only into them) out of a trimmed
-       executable, and SDL3.dll out of a Windows app's folder; cocoa gpu-cs's own on AppKit, with no SDL; sdl the other
-       way round. Unset, a Windows app is win32 and a Mac app cocoa, with no SDL in it unless it asks with sdl. any
-       keeps them all and GPUCS_PLATFORM picks as the app starts (win32, cocoa, wayland, x11, linux or sdl), as unset
-       does elsewhere: Linux is linux (SDL only where no server answers), Windows win32, macOS cocoa. -->
+  <!-- The window system, fixed at build time and gpu-cs's own: win32 on user32, cocoa on AppKit, linux on Wayland in a
+       Wayland session and else X11 (GPUCS_PLATFORM=wayland or x11 picks one as the app starts), wayland or x11 that one
+       alone. Unset, an app gets its system's. The others are left out of a trimmed executable, and so is SDL, which no
+       app has: sdl (SDL's windows, and SDL_GPU, which draws only into them) and any (all of them, GPUCS_PLATFORM
+       picking) are for gpu-cs's own tests. -->
   <PropertyGroup Condition="'$(GpuCsPlatform)' == ''">
     <GpuCsPlatform Condition="$(RuntimeIdentifier.StartsWith('win')) or ('$(RuntimeIdentifier)' == '' and $([MSBuild]::IsOSPlatform('Windows')))">win32</GpuCsPlatform>
     <GpuCsPlatform Condition="$(RuntimeIdentifier.StartsWith('osx')) or ('$(RuntimeIdentifier)' == '' and $([MSBuild]::IsOSPlatform('OSX')))">cocoa</GpuCsPlatform>
+    <GpuCsPlatform Condition="$(RuntimeIdentifier.StartsWith('linux')) or ('$(RuntimeIdentifier)' == '' and $([MSBuild]::IsOSPlatform('Linux')))">linux</GpuCsPlatform>
   </PropertyGroup>
   <PropertyGroup>
     <_GpuCsOwnLinux Condition="'$(GpuCsPlatform)' == 'wayland' or '$(GpuCsPlatform)' == 'x11' or '$(GpuCsPlatform)' == 'linux'">true</_GpuCsOwnLinux>
+    <_GpuCsSdl Condition="'$(GpuCsPlatform)' == 'sdl' or '$(GpuCsPlatform)' == 'any'">true</_GpuCsSdl>
   </PropertyGroup>
   <ItemGroup Condition="'$(GpuCsPlatform)' == 'win32'">
     <RuntimeHostConfigurationOption Include="GpuCs.Platform.Win32" Value="true" Trim="true" />
@@ -120,10 +120,6 @@
   </ItemGroup>
   <ItemGroup Condition="'$(GpuCsPlatform)' == 'x11'">
     <RuntimeHostConfigurationOption Include="GpuCs.Platform.Wayland" Value="false" Trim="true" />
-    <RuntimeHostConfigurationOption Include="GpuCs.Platform.X11" Value="true" Trim="true" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(GpuCsPlatform)' == 'linux'">
-    <RuntimeHostConfigurationOption Include="GpuCs.Platform.Wayland" Value="true" Trim="true" />
     <RuntimeHostConfigurationOption Include="GpuCs.Platform.X11" Value="true" Trim="true" />
   </ItemGroup>
   <ItemGroup Condition="'$(GpuCsPlatform)' == 'cocoa'">
@@ -158,25 +154,23 @@
 
   <!-- The shaders an OS never draws with, left out of its trimmed executable (GpuCs.Platform's
        ILLink.Substitutions.xml): Direct3D's off Windows, OpenGL ES's off Linux, Metal's off Apple's, and Direct3D
-       12's where SDL's windows are left out. GpuCsAllShaders=true keeps them all (the tests read every set). -->
+       12's, which SDL_GPU alone draws with, where SDL is. GpuCsAllShaders=true keeps them all (the tests read every set). -->
   <!-- Items, not properties: an app may import this file before the SDK fills in the runtime identifier (as
        docs/quick-start.md has it), and items are read after every property, the identifier by then the publish's. -->
   <ItemGroup Condition="'$(GpuCsAllShaders)' != 'true' and '$(RuntimeIdentifier)' != ''">
     <RuntimeHostConfigurationOption Include="GpuCs.Shaders.Dxbc" Value="false" Trim="true"
       Condition="!$(RuntimeIdentifier.StartsWith('win'))" />
     <RuntimeHostConfigurationOption Include="GpuCs.Shaders.Dxil" Value="false" Trim="true"
-      Condition="!$(RuntimeIdentifier.StartsWith('win')) or '$(GpuCsPlatform)' == 'win32'" />
+      Condition="!$(RuntimeIdentifier.StartsWith('win')) or '$(_GpuCsSdl)' != 'true'" />
     <RuntimeHostConfigurationOption Include="GpuCs.Shaders.Msl" Value="false" Trim="true"
       Condition="!$(RuntimeIdentifier.StartsWith('osx')) and !$(RuntimeIdentifier.StartsWith('ios')) and !$(RuntimeIdentifier.StartsWith('maccatalyst'))" />
     <RuntimeHostConfigurationOption Include="GpuCs.Shaders.Glsl" Value="false" Trim="true"
       Condition="!$(RuntimeIdentifier.StartsWith('linux'))" />
   </ItemGroup>
 
-  <!-- gpu-cs's own native build, in native/out/<rid> where there is one (eng/native.cs, for those who work on it).
-       Executables get it as libgpucs-native next to them (JIT dev loop and tests), in place of the system
-       libraries. NativeAOT with -p:GpuCsStaticNative=true links it into
-       the executable instead (opt in until every library is covered). Without native/out the system
-       libraries are used, as before. -->
+  <!-- No app has a native library. gpu-cs's own tests have SDL and the libraries its C# replaced, to check the C#
+       against, from native/out/<rid> (eng/native.cs): next to them, or linked in with -p:GpuCsStaticNative=true.
+       For any NativeAOT app that switch puts the C runtime in the executable too. -->
   <PropertyGroup>
     <!-- An executable, console or not: a Windows app is a WinExe, and was given the system's libraries unwarned. -->
     <GpuCsIsExecutable Condition="'$(OutputType)' == 'Exe' or '$(OutputType)' == 'WinExe'">true</GpuCsIsExecutable>
@@ -200,17 +194,16 @@
     <GpuCsFontOracleDir Condition="!Exists('$(GpuCsFontOracleDir)freetype.dll') and !Exists('$(GpuCsFontOracleDir)libfreetype.a')">$(GpuCsNativeDir)</GpuCsFontOracleDir>
     <GpuCsFontOracleStaticDir>$(GpuCsNativeOracleStaticDir)</GpuCsFontOracleStaticDir>
     <GpuCsFontOracleStaticDir Condition="!Exists('$(GpuCsFontOracleStaticDir)freetype.lib')">$(GpuCsNativeStaticDir)</GpuCsFontOracleStaticDir>
-    <!-- An app on the package that publishes with NativeAOT is one executable without asking; dotnet run, which
-         isn't publishing, still loads the libraries next to it. GpuCsStaticNative=false keeps them apart. -->
-    <GpuCsStaticNative Condition="'$(GpuCsStaticNative)' == '' and '$(GpuCsInPackage)' == 'true' and '$(PublishAot)' == 'true' and '$(_IsPublishing)' == 'true' and (Exists('$(GpuCsNativeStaticDir)SDL3.lib') or Exists('$(GpuCsNativeDir)libSDL3.a'))">true</GpuCsStaticNative>
-    <GpuCsNativeShared Condition="'$(GpuCsIsExecutable)' == 'true' and Exists('$(GpuCsNativeDir)libgpucs-native.so')">true</GpuCsNativeShared>
+    <!-- An app on the package that publishes with NativeAOT is one executable without asking. -->
+    <GpuCsStaticNative Condition="'$(GpuCsStaticNative)' == '' and '$(GpuCsInPackage)' == 'true' and '$(PublishAot)' == 'true' and '$(_IsPublishing)' == 'true'">true</GpuCsStaticNative>
+    <GpuCsNativeShared Condition="'$(GpuCsIsExecutable)' == 'true' and '$(_GpuCsSdl)' == 'true' and Exists('$(GpuCsNativeDir)libgpucs-native.so')">true</GpuCsNativeShared>
     <GpuCsNativeShared Condition="'$(PublishAot)' == 'true' and '$(GpuCsStaticNative)' == 'true'">false</GpuCsNativeShared>
-    <GpuCsNativeSharedWin Condition="'$(GpuCsIsExecutable)' == 'true' and $(GpuCsNativeRid.StartsWith('win-')) and Exists('$(GpuCsNativeDir)SDL3.dll')">true</GpuCsNativeSharedWin>
+    <GpuCsNativeSharedWin Condition="'$(GpuCsIsExecutable)' == 'true' and '$(_GpuCsSdl)' == 'true' and $(GpuCsNativeRid.StartsWith('win-')) and Exists('$(GpuCsNativeDir)SDL3.dll')">true</GpuCsNativeSharedWin>
     <GpuCsNativeSharedWin Condition="'$(PublishAot)' == 'true' and '$(GpuCsStaticNative)' == 'true'">false</GpuCsNativeSharedWin>
   </PropertyGroup>
 
   <ItemGroup Condition="'$(GpuCsNativeSharedWin)' == 'true'">
-    <_GpuCsWinNativeDll Include="$(GpuCsNativeDir)SDL3.dll" Condition="Exists('$(GpuCsNativeDir)SDL3.dll') and '$(GpuCsPlatform)' != 'win32'" />
+    <_GpuCsWinNativeDll Include="$(GpuCsNativeDir)SDL3.dll" />
   </ItemGroup>
   <!-- GpuCsNativeOracle=true, which only the tests set: the replaced libraries too, for the ports' comparisons. -->
   <ItemGroup Condition="'$(GpuCsNativeSharedWin)' == 'true' and '$(GpuCsNativeOracle)' == 'true'">
@@ -221,25 +214,11 @@
     <_GpuCsWinNativeDll Include="$(GpuCsNativeOracleDir)unibreak.dll" Condition="Exists('$(GpuCsNativeOracleDir)unibreak.dll')" />
   </ItemGroup>
 
-  <!-- An app built for SDL's windows (GpuCsPlatform=sdl) with no native/out runs on the system's SDL, whose version can
-       differ from gpu-cs's, so the build says so. Any other Linux app has its own windows and only falls back to SDL's,
-       where the system's will do. GpuCsSystemLibraries=true says it's meant. -->
-  <Target Name="GpuCsSaySystemLibraries" BeforeTargets="CoreCompile"
-          Condition="'$(GpuCsInPackage)' != 'true' and '$(GpuCsSystemLibraries)' != 'true' and '$(GpuCsIsExecutable)' == 'true' and '$(GpuCsPlatform)' == 'sdl' and $([MSBuild]::IsOSPlatform('Linux')) and '$(GpuCsNativeShared)' != 'true' and '$(GpuCsStaticNative)' != 'true'">
+  <!-- Said of an app alone: gpu-cs's tests skip what they compare with a library that isn't there. -->
+  <Target Name="GpuCsSayNoSdl" BeforeTargets="CoreCompile"
+          Condition="'$(_GpuCsSdl)' == 'true' and '$(GpuCsIsExecutable)' == 'true' and '$(GpuCsNativeOracle)' != 'true' and '$(GpuCsSystemLibraries)' != 'true' and '$(GpuCsNativeShared)' != 'true' and '$(GpuCsNativeSharedWin)' != 'true' and '$(GpuCsStaticNative)' != 'true'">
     <Warning Code="GPUCS100"
-             Text="$(MSBuildProjectName) is built for SDL's windows and there's no SDL3 in $([System.IO.Path]::GetFullPath('$(GpuCsNativeDir)')), so it runs on the system's. -p:GpuCsSystemLibraries=true if that's meant." />
-  </Target>
-
-  <Target Name="GpuCsSayMissingWindowsNative" BeforeTargets="CoreCompile"
-          Condition="'$(GpuCsInPackage)' != 'true' and '$(GpuCsSystemLibraries)' != 'true' and '$(GpuCsIsExecutable)' == 'true' and $(GpuCsNativeRid.StartsWith('win-')) and '$(GpuCsPlatform)' != 'win32' and '$(GpuCsNativeSharedWin)' != 'true' and '$(GpuCsStaticNative)' != 'true'">
-    <Warning Code="GPUCS100"
-             Text="gpu-cs's Windows native DLL (SDL3.dll) wasn't found in $([System.IO.Path]::GetFullPath('$(GpuCsNativeDir)')), so $(MSBuildProjectName) will fail with DllNotFoundException unless they are on PATH. Put SDL3.dll there, build with -p:GpuCsStaticNative=true, or pass -p:GpuCsSystemLibraries=true if provided externally." />
-  </Target>
-
-  <Target Name="GpuCsSayNotInPackage" BeforeTargets="CoreCompile"
-          Condition="'$(GpuCsInPackage)' == 'true' and '$(GpuCsSystemLibraries)' != 'true' and '$(GpuCsIsExecutable)' == 'true' and '$(GpuCsPlatform)' != 'win32' and '$(GpuCsNativeShared)' != 'true' and '$(GpuCsNativeSharedWin)' != 'true' and '$(GpuCsStaticNative)' != 'true'">
-    <Warning Code="GPUCS100"
-             Text="This GpuCs package has no native libraries for $(GpuCsNativeRid), so $(MSBuildProjectName) won't start there unless the system has SDL3. Build for one it has with -r, such as win-x64; -p:GpuCsSystemLibraries=true if the system's are meant." />
+             Text="GpuCsPlatform=$(GpuCsPlatform) is for gpu-cs's own tests: it brings SDL, which isn't here, so $(MSBuildProjectName) starts only where the system has SDL3. Leave GpuCsPlatform out; -p:GpuCsSystemLibraries=true if it's meant." />
   </Target>
 
   <Target Name="GpuCsCopySharedNative" AfterTargets="CopyFilesToOutputDirectory" Condition="'$(GpuCsNativeShared)' == 'true'">
@@ -287,8 +266,8 @@
   </ItemGroup>
   <ItemGroup Condition="'$(PublishAot)' == 'true' and '$(GpuCsStaticNative)' == 'true' and !$([MSBuild]::IsOSPlatform('Windows'))">
     <RuntimeHostConfigurationOption Include="GpuCs.NativeLinked" Value="true" Trim="true" />
-    <DirectPInvoke Include="SDL3" Condition="'$(_GpuCsOwnLinux)' != 'true'" />
-    <NativeLibrary Include="$(GpuCsNativeDir)libSDL3.a" Condition="'$(_GpuCsOwnLinux)' != 'true'" />
+    <DirectPInvoke Include="SDL3" Condition="'$(_GpuCsSdl)' == 'true'" />
+    <NativeLibrary Include="$(GpuCsNativeDir)libSDL3.a" Condition="'$(_GpuCsSdl)' == 'true'" />
   </ItemGroup>
   <!-- Linux, NativeAOT: the executable runs on glibc 2.34 and later whatever glibc built it (glibc-floor.c says how),
        and the build fails if it wouldn't. GpuCsGlibcFloor=none leaves the build machine's versions in. -->
@@ -335,8 +314,8 @@
            Text="$(TargetName) asks glibc for versions past $(GpuCsGlibcFloor), so it wouldn't start on an older Linux: @(_GpuCsGlibcPast, ', '). Add them to gpu-cs's build/glibc-floor.c and GpuCsGlibcWrapped in GpuCs.App.targets, or set GpuCsGlibcFloor." />
   </Target>
 
-  <!-- Windows: the same libraries as static .lib files, with the C runtime linked into the executable too (StaticallyLinked),
-       so it imports only Windows' own DLLs and needs no redistributable. SDL's Windows backend needs the system import libraries. -->
+  <!-- Windows: the C runtime linked into the executable (StaticallyLinked), so it imports only Windows' own DLLs and needs no
+       redistributable; and the tests' libraries as static .lib files, which need the system import libraries. -->
   <PropertyGroup Condition="'$(PublishAot)' == 'true' and '$(GpuCsStaticNative)' == 'true' and $([MSBuild]::IsOSPlatform('Windows'))">
     <StaticallyLinked>true</StaticallyLinked>
   </PropertyGroup>
@@ -358,9 +337,7 @@
     <NativeLibrary Include="cfgmgr32.lib" />
     <NativeLibrary Include="uuid.lib" />
   </ItemGroup>
-  <!-- SDL, but for an app whose windows are gpu-cs's own (GpuCsPlatform=win32): with D3D11 or Vulkan it calls nothing
-       of SDL's. -->
-  <ItemGroup Condition="'$(PublishAot)' == 'true' and '$(GpuCsStaticNative)' == 'true' and $([MSBuild]::IsOSPlatform('Windows')) and '$(GpuCsPlatform)' != 'win32'">
+  <ItemGroup Condition="'$(PublishAot)' == 'true' and '$(GpuCsStaticNative)' == 'true' and $([MSBuild]::IsOSPlatform('Windows')) and '$(_GpuCsSdl)' == 'true'">
     <DirectPInvoke Include="SDL3" />
     <NativeLibrary Include="$(GpuCsNativeStaticDir)SDL3.lib" />
   </ItemGroup>

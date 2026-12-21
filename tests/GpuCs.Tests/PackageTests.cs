@@ -35,15 +35,14 @@ public class PackageTests
         """;
 
     // The first app is the one in the package's README, so that what it shows builds. [Command] methods need the
-    // generator, and the usings and the native libraries come from the package's build file: an app that runs has had
-    // all three.
+    // generator, and the usings come from the package's build file: an app that runs has had both.
     [Test, NotInParallel("package")] // both pack packaging/ into its obj folder
     public async Task AnAppRunsOnThePackageWithTheComponentsAndWithout()
     {
         string? root = Root();
-        if (root == null || !OperatingSystem.IsWindows() || !File.Exists(Native(root, "win-x64", "SDL3.dll")))
+        if (root == null || !OperatingSystem.IsWindows())
         {
-            Skip.Test("not run from the repository with its Windows native build");
+            Skip.Test("not run from the repository on Windows");
         }
 
         string folder = Path.Combine(Path.GetTempPath(), $"gpucs-packages-{Environment.ProcessId}");
@@ -81,9 +80,9 @@ public class PackageTests
     public async Task TheTemplatesAppBuildsAndChecksClean()
     {
         string? root = Root();
-        if (root == null || !OperatingSystem.IsWindows() || !File.Exists(Native(root, "win-x64", "SDL3.dll")))
+        if (root == null || !OperatingSystem.IsWindows())
         {
-            Skip.Test("not run from the repository with its Windows native build");
+            Skip.Test("not run from the repository on Windows");
         }
 
         string folder = Path.Combine(Path.GetTempPath(), $"gpucs-template-{Environment.ProcessId}");
@@ -152,9 +151,6 @@ public class PackageTests
 
     private static string Output(string folder, string name, string file) =>
         Path.Combine(folder, name, "bin", "Debug", "net10.0", file);
-
-    private static string Native(string root, string system, string file) =>
-        Path.Combine(root, "native", "out", system, file);
 
     // The first code block of the language in the text.
     private static string Block(string markdown, string language)

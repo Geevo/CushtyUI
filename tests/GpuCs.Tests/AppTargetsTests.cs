@@ -37,23 +37,19 @@ public class AppTargetsTests
             .IsEqualTo(folds);
     }
 
-    // A WinExe app, as a Windows app is, was given the system's libraries with no warning:
-    // the targets gave gpu-cs's own native build to an Exe only.
+    // SDL was the fallback on Linux, and its library beside every app. It's for gpu-cs's own tests alone.
     [Test]
     [Arguments("Exe")]
     [Arguments("WinExe")]
-    public async Task AnAppOfEitherOutputTypeIsGivenTheNativeBuild(string outputType)
+    public async Task NoAppIsGivenANativeLibrary(string outputType)
     {
-        string? root = Root();
-        if (root == null || !File.Exists(Path.Combine(root, "native", "out", "linux-x64", "libgpucs-native.so")))
-        {
-            Skip.Test("no native build in this checkout");
-        }
-
         string properties = $"<OutputType>{outputType}</OutputType><PublishAot>false</PublishAot>";
-        JsonElement result = await EvaluateApp("net10.0", properties, ["-getProperty:GpuCsNativeShared"]);
-        await Assert.That(result.GetProperty("Properties").GetProperty("GpuCsNativeShared").GetString())
-            .IsEqualTo("true");
+        JsonElement result = await EvaluateApp("net10.0", properties,
+            ["-getProperty:GpuCsNativeShared", "-getProperty:GpuCsNativeSharedWin", "-getProperty:GpuCsPlatform"]);
+        JsonElement given = result.GetProperty("Properties");
+        await Assert.That(given.GetProperty("GpuCsNativeShared").GetString()).IsNotEqualTo("true");
+        await Assert.That(given.GetProperty("GpuCsNativeSharedWin").GetString()).IsNotEqualTo("true");
+        await Assert.That(given.GetProperty("GpuCsPlatform").GetString()).IsNotEqualTo("");
     }
 
     private static string? Root()

@@ -1,7 +1,7 @@
 # gpu-cs reference
 
 A minimal, NativeAOT-first, GPU-accelerated UI framework for C# and .NET (10 and 11).
-The windows and input are gpu-cs's own: on user32 on Windows, on AppKit on macOS, and on Linux Wayland in a Wayland session, else X11, with SDL3's only where neither answers. A Windows app has no SDL in it and ships no `SDL3.dll` unless it asks with `-p:GpuCsPlatform=sdl`; `-p:GpuCsPlatform=any` keeps every window system in, and `GPUCS_PLATFORM=win32`, `wayland`, `x11` or `sdl` then picks one as the app starts (on Linux it does without asking). gpu-cs draws with D3D11 itself on Windows, Vulkan or OpenGL ES 3.0 itself on Linux and Metal itself on macOS, and through SDL3's GPU API (`SDL_GPU`) elsewhere and where those can't start, with precompiled offline shaders and no bundled graphics runtime.
+The windows and input are gpu-cs's own: on user32 on Windows, on AppKit on macOS, and on Linux Wayland in a Wayland session, else X11 (`GPUCS_PLATFORM=wayland` or `x11` picks one as the app starts). gpu-cs draws with D3D11 itself on Windows, Vulkan or OpenGL ES 3.0 itself on Linux and Metal itself on macOS, with precompiled offline shaders. An app has no native library in it or beside it, and no bundled graphics runtime.
 Animation runs on a render thread that owns analytic springs, so the app never re-runs to advance motion.
 
 ![The Gallery's home page](../tests/GpuCs.Tests/Goldens/page-home-dark@1x.png)
@@ -1243,20 +1243,20 @@ images sharp there; headless, `scale 2` plays it (`host.SetScale(2)`).
 
 A request the platform can't honour does nothing: `Window.Can(WindowCapabilities.Position)` says before asking.
 
-| | Windows | Wayland | X11 | SDL |
-|---|---|---|---|---|
-| `State` (min, max, full screen) | yes | yes (minimised can't be read back) | yes | yes |
-| `Bounds` position | yes | no, the compositor places | yes | yes, not on Wayland |
-| `Bounds` size, min and max size | yes | yes | yes | yes |
-| `TopMost` | yes | no | yes (`_NET_WM_STATE_ABOVE`) | yes, not on Wayland |
-| `Start` centring | primary screen | the compositor places | screen with the pointer | the system's |
-| `SizeToContent` | yes | yes | yes | yes |
-| `MinimizeButton`, `MaximizeButton` | style bits | custom frame only | `_MOTIF_WM_HINTS` | no |
-| `RequestAttention` | flashes the task bar | xdg-activation | `_NET_WM_STATE_DEMANDS_ATTENTION` | yes |
-| `CloseReason.Shutdown`, `LogOff` | `WM_QUERYENDSESSION` | logind (delay inhibitor) | logind (delay inhibitor) | no |
-| `Resizing` | `WM_ENTERSIZEMOVE` | the resizing state | no | no |
-| `.WindowResize(edge)`, `BeginWindowResize` | yes | yes | with `_NET_WM_MOVERESIZE` | no |
-| `WindowFrame.None` | yes | yes | yes | yes |
+| | Windows | Wayland | X11 |
+|---|---|---|---|
+| `State` (min, max, full screen) | yes | yes (minimised can't be read back) | yes |
+| `Bounds` position | yes | no, the compositor places | yes |
+| `Bounds` size, min and max size | yes | yes | yes |
+| `TopMost` | yes | no | yes (`_NET_WM_STATE_ABOVE`) |
+| `Start` centring | primary screen | the compositor places | screen with the pointer |
+| `SizeToContent` | yes | yes | yes |
+| `MinimizeButton`, `MaximizeButton` | style bits | custom frame only | `_MOTIF_WM_HINTS` |
+| `RequestAttention` | flashes the task bar | xdg-activation | `_NET_WM_STATE_DEMANDS_ATTENTION` |
+| `CloseReason.Shutdown`, `LogOff` | `WM_QUERYENDSESSION` | logind (delay inhibitor) | logind (delay inhibitor) |
+| `Resizing` | `WM_ENTERSIZEMOVE` | the resizing state | no |
+| `.WindowResize(edge)`, `BeginWindowResize` | yes | yes | with `_NET_WM_MOVERESIZE` |
+| `WindowFrame.None` | yes | yes | yes |
 
 On Wayland and X11, the window opens on the screen with the pointer, centred where the system lets the app place
 it; on Windows on the primary screen. `Start = WindowStart.CenterOwner` centres another window on the one that opened
@@ -1454,9 +1454,8 @@ Japanese, Chinese, Korean, Vietnamese, Thai, Indonesian and Malay.
 | | Version / note |
 |---|---|
 | .NET SDK | 10 or 11 |
-| SDL3 | For the fallback only: the package brings it; built from source, the system's, 3.2 or later, on Linux |
 | Images | None: PNG, JPEG, WebP, GIF, BMP, QOI, TGA and SVG are decoded in C# (`BuiltInDecoder`); all of them unless the project lists fewer in `GpuCsImageFormats` |
-| GPU | D3D11 (Windows; where it can't start, Vulkan, or `SDL_GPU`'s D3D12 in an app built with SDL's windows), Vulkan or OpenGL ES 3.0 (Linux, gpu-cs's own), Metal (macOS, gpu-cs's own; in SDL's windows, where it can't start, `SDL_GPU`'s Metal), WebGPU or WebGL 2 (browsers). On Linux a GPU comes before the CPU whichever API reaches it: Vulkan on a GPU, then OpenGL ES on a GPU (a virtual machine, an older GPU or a remote session with no Vulkan driver for it), then Vulkan on the CPU (lavapipe), then OpenGL ES on it (llvmpipe), and the other API where the one picked can't start; on the CPU motion is reduced. `GPUCS_RENDERER=vulkan`, `gles` or `metal` names one. In a browser WebGL 2 draws where WebGPU can't start (`?webgl` in the page's address asks for it). Tried on NVIDIA under Windows and on NVIDIA and Intel under Linux, not yet on AMD. `GPUCS_RENDERER=sdl` draws with `SDL_GPU` on Windows too in an app built with SDL's windows (`-p:GpuCsPlatform=sdl`), should D3D11 draw something wrong |
+| GPU | D3D11 (Windows; where it can't start, Vulkan), Vulkan or OpenGL ES 3.0 (Linux, gpu-cs's own), Metal (macOS, gpu-cs's own), WebGPU or WebGL 2 (browsers). On Linux a GPU comes before the CPU whichever API reaches it: Vulkan on a GPU, then OpenGL ES on a GPU (a virtual machine, an older GPU or a remote session with no Vulkan driver for it), then Vulkan on the CPU (lavapipe), then OpenGL ES on it (llvmpipe), and the other API where the one picked can't start; on the CPU motion is reduced. `GPUCS_RENDERER=vulkan`, `gles` or `metal` names one. In a browser WebGL 2 draws where WebGPU can't start (`?webgl` in the page's address asks for it). Tried on NVIDIA under Windows and on NVIDIA and Intel under Linux, not yet on AMD. |
 | Fonts and shaping | None: reading, hinting, rasterizing, colour glyphs and shaping are in C# (`GpuCs.Text.Fonts`) |
 | Bidi, line and word breaking | None: UAX #9, #14 and #29 are in C# (`GpuCs.Text.Unicode`, Unicode 17.0.0) |
 | ICU, fontconfig | Optional system libraries for Thai, Lao, Khmer and Myanmar word breaking and for font fallback (`libicuuc.so.NN`, `libfontconfig.so.1`). Without them those scripts break at spaces and fallback fonts come from a fixed list. `GPUCS_FONT_FALLBACK=0` turns fallback discovery off; `GPUCS_ICU=0` turns ICU off; `GPUCS_COLOR_EMOJI=0` turns colour emoji off |
@@ -1471,8 +1470,8 @@ dotnet run --project tests/GpuCs.Analyzers.Tests -c Release   # the analyzers' r
 dotnet run --project samples/Gallery
 ```
 
-No native library is needed. The tests that compare gpu-cs's C# with the native libraries it replaced skip without
-them: they're a check against drift, kept by those who work on gpu-cs (`eng/native.cs`).
+No native library is needed. The tests that compare gpu-cs's C# with SDL and the libraries it replaced, against drift,
+skip without them; those who work on gpu-cs have them (`eng/native.cs`).
 
 Hot reload: under `dotnet watch`, or an IDE's hot reload, an edit to a page is patched into the running app and
 every open window renders again with it, keeping the page's state. It works in a debug build under JIT, which
@@ -1722,7 +1721,7 @@ compiler and the editor report these at the line:
 | GPUCS021 | warning | a hole's format that doesn't suit its type: a number's (`{name:N0}`) on a string or an enum, a date's letters (`{count:dddd}`) on a number, a number's (`{day:N0}`) on a date, a format .NET can't read |
 | GPUCS022 | info | in an app with a `Strings` folder, words a person reads passed as written, `Text("Save changes")`, `label: "Close"`: shown in English in every language; the message names the file and the key to add (`Strings.SaveChanges`) |
 | GPUCS023 | info | one sentence made of two keys, `$"{Strings.New} {Strings.Messages}"`: another language may need the words in another order, so make it one key with holes |
-| GPUCS100 | warning (build) | an app built for SDL's windows (`-p:GpuCsPlatform=sdl`) with no SDL3 beside it, so on the system's; or the package has no native libraries for the system it's built for; `-p:GpuCsSystemLibraries=true` if that's meant |
+| GPUCS100 | warning (build) | `GpuCsPlatform` is `sdl` or `any`, which bring SDL and are for gpu-cs's own tests: leave it out; `-p:GpuCsSystemLibraries=true` if it's meant |
 
 `<GpuCsAnalyzers>false</GpuCsAnalyzers>` in the project turns GPUCS001 to 005, 007 and 009 to 015 off (the commands are still made), and `<NoWarn>GPUCS002</NoWarn>` or a
 line in `.editorconfig` (`dotnet_diagnostic.GPUCS004.severity = none`) turns one off. They run in the
@@ -1770,19 +1769,17 @@ Automation) and macOS are not done yet.
 
 ## The package
 
-`GpuCs`, not published yet, is the one package: the components, the primitives, the window host, every renderer, the
-analyzers and the native libraries. An app that wants the components inherits `App`; one that makes everything
+`GpuCs`, not published yet, is the one package: the components, the primitives, the window host, every renderer and
+the analyzers. An app that wants the components inherits `App`; one that makes everything
 itself inherits `UiApp`, and NativeAOT leaves out the components it doesn't use.
 
 ```bash
 dotnet pack packaging -c Release   # in artifacts/packages
 ```
 
-The package is laid out as the repository is, with `build/GpuCs.App.targets` the same file in both. It packs each
-system and processor `native/out` has and says which; an app built for another is warned (GPUCS100). `dotnet run` loads
-the shared libraries next to the app, and `dotnet publish` of a `PublishAot` app links the static ones into one
-executable without `GpuCsStaticNative` being set, which only an app on the package does. `PackageTests` packs it and
-runs an app of each kind.
+The package has `build/GpuCs.App.targets`, the same file as the repository's, and no native library, so one package does
+every system and processor. `dotnet publish` of a `PublishAot` app on it makes one executable without
+`GpuCsStaticNative` being set. `PackageTests` packs it and runs an app of each kind.
 
 ## Layout
 
@@ -1807,13 +1804,13 @@ src/GpuCs.Platform         what's asked of the system and the GPU, knowing Core,
   Platform/Win32           gpu-cs's own windows and input on Windows
   Platform/Wayland, X11    the same on Linux, with what the two share in Platform/Linux
   Platform/Cocoa           the same on macOS
-  Platform/Sdl3            SDL3's windows and input, the fallback: LibraryImport bindings, event translation
+  Platform/Sdl3            SDL3's windows and input, in the tests' build alone: LibraryImport bindings, event translation
   Graphics/D3D11           Direct3D 11 renderer, the default on Windows
   Graphics/Vulkan          Vulkan renderer, the default on Linux
   Graphics/Metal           Metal renderer, the default on macOS
   Graphics/Gles            OpenGL ES 3.0 renderer through EGL, its GLSL ES made from the HLSL (eng/gles-shaders.cs);
                            the quads' data in storage buffers under 3.1, in textures under 3.0 and WebGL 2
-  Graphics/SdlGpu          SDL_GPU renderer: one instanced SDF quad pipeline (HLSL, compiled ahead of time)
+  Graphics/SdlGpu          SDL_GPU renderer, in the tests' build alone: one instanced SDF quad pipeline (HLSL, compiled ahead of time)
   Text/FreeType            the app's fonts, mapped from their files; shaper, rasterizer and system font lookup
 src/GpuCs.Web              shared WebGPU (WebGL 2 where there's none) + Canvas2D browser host (WebAppHost,
                            gpucs-web.mjs, gpucs-webgl.mjs), and the

@@ -93,15 +93,28 @@ public class X11WindowTests
     [Arguments("win32", false, false)]
     public async Task NothingAskedForIsOurOwnWindowsOnLinuxAndSdlIsAskedFor(string? asked, bool wayland, bool x11)
     {
-        await Assert.That(OwnOnLinux(asked)).IsEqualTo((wayland, x11));
+        await Assert.That(OwnOnLinux(asked, ownOnly: false)).IsEqualTo((wayland, x11));
+    }
+
+    // GPUCS_PLATFORM=sdl opened SDL's window, or none, in an app with no SDL in it.
+    [Test]
+    [Arguments(null, true, true)]
+    [Arguments("sdl", true, true)]
+    [Arguments("wayland", true, false)]
+    [Arguments("x11", false, true)]
+    public async Task AnAppHasNoSdlToAskFor(string? asked, bool wayland, bool x11)
+    {
+        await Assert.That(OwnOnLinux(asked, ownOnly: true)).IsEqualTo((wayland, x11));
+        LinuxWindows opened = PickLinux(wayland, x11, ownOnly: true, waylandSession: true, () => false, () => false);
+        await Assert.That(opened).IsNotEqualTo(LinuxWindows.Sdl);
     }
 
     [Test]
-    public async Task ByDefaultSdlIsOnlyTheFallbackWhereNeitherServerAnswers()
+    public async Task InTheTestsBuildSdlOpensWhereNeitherServerAnswers()
     {
         static bool Yes() => true;
         static bool No() => false;
-        (bool wayland, bool x11) = OwnOnLinux(null);
+        (bool wayland, bool x11) = OwnOnLinux(null, ownOnly: false);
         await Assert.That(PickLinux(wayland, x11, false, true, Yes, Yes)).IsEqualTo(LinuxWindows.Wayland);
         await Assert.That(PickLinux(wayland, x11, false, waylandSession: false, Yes, Yes)).IsEqualTo(LinuxWindows.X11);
         await Assert.That(PickLinux(wayland, x11, false, waylandSession: true, No, Yes)).IsEqualTo(LinuxWindows.X11);

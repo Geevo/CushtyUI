@@ -98,8 +98,8 @@ screen readers and hot reload come with it.
 ## C# all the way down
 
 The layout, text layout, compositor, animation springs, accessibility bridges, renderers and windows are C#, and so
-is everything that reads a font or an image and shapes text. SDL3 is a fallback: on Linux where neither Wayland nor
-X11 answers, and elsewhere only where an app asks for it.
+is everything that reads a font or an image and shapes text. An app ships no native library: what
+it loads is the system's own.
 
 | Platform | Status |
 |---|---|
