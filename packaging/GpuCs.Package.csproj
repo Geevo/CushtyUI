@@ -51,7 +51,7 @@
     <ItemGroup>
       <_GpuCsNativeFolder Include="@(GpuCsNativeFile->'%(RecursiveDir)'->Distinct())" />
     </ItemGroup>
-    <Error Condition="'@(GpuCsNativeFile)' == ''" Text="native/out has no native libraries to pack (native/README.md says how they are built)." />
+    <Error Condition="'@(GpuCsNativeFile)' == ''" Text="native/out has no native libraries to pack: dotnet run eng/native.cs -- win-x64 linux-x64." />
     <Message Importance="high" Text="GpuCs has native libraries for: @(_GpuCsNativeFolder, ' ')" />
   </Target>
 </Project>

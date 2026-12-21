@@ -3,6 +3,7 @@
 // (afstyles.h) and the adjustment database (afadjust.c). The build's options are applied: AF_CONFIG_OPTION_CJK and
 // AF_CONFIG_OPTION_INDIC on, AF_CONFIG_OPTION_CJK_BLUE_HANI_VERT and FT_CONFIG_OPTION_USE_HARFBUZZ off. The output is
 // checked in, so a build needs neither FreeType's source nor this script. Run from the repository root:
+//   dotnet run eng/native.cs -- scripts     (once, for native/fetch.sh)
 //   native/fetch.sh && dotnet run eng/autofit-tables.cs [freetype-autofit-dir]
 using System.Globalization;
 using System.Text;

@@ -3,6 +3,7 @@
 // The tables are RFC 6386's (sections 13.5, 11.5, 13.4 and 14.1). They are read here from libwebp's source, which
 // native/fetch.sh fetches with SDL_image, so that 2,400 numbers are copied by a program and not by hand. The output is
 // checked in; a build needs neither libwebp nor this script. Run from the repository root:
+//   dotnet run eng/native.cs -- scripts     (once, for native/fetch.sh)
 //   native/fetch.sh && dotnet run eng/vp8-tables.cs [libwebp-src-dir]
 using System.Globalization;
 using System.Text.RegularExpressions;

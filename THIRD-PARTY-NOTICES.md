@@ -2,7 +2,7 @@
 
 gpu-cs links or ships these libraries, or has C# made from them or their data. An app built on gpu-cs that
 it gives to others should include this notice. Each library's full licence text is in its own source, at the
-release `native/pins.sh` names.
+release gpu-cs-native's `pins.sh` names.
 
 | Library | Used for | Licence |
 |---|---|---|

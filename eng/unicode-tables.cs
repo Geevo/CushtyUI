@@ -3,6 +3,7 @@
 // The tables are checked in, so a build needs neither the data files nor this script. Run it again when
 // tests/corpus/pins.sh moves to a new Unicode version; BidiTests and BreakTests then hold the tables to Unicode's own
 // conformance files. From the repository root:
+//   dotnet run eng/native.cs -- scripts     (once, for native/fetch.sh)
 //   tests/corpus/fetch.sh && native/fetch.sh && dotnet run eng/unicode-tables.cs [ucd-dir] [ms-use-dir]
 // ms-use-dir holds the Universal Shaping Engine's additions to the Indic categories, HarfBuzz's src/ms-use.
 using System.Globalization;

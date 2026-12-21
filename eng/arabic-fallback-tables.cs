@@ -5,6 +5,7 @@
 // isolated forms, and the ligatures of two and three letters and of shadda with a vowel mark. This reads those tables
 // and writes them as C# data for ArabicFallback. The output is checked in, so a build needs neither HarfBuzz's source
 // nor this script. Run from the repository root:
+//   dotnet run eng/native.cs -- scripts     (once, for native/fetch.sh)
 //   native/fetch.sh && dotnet run eng/arabic-fallback-tables.cs [harfbuzz-src-dir]
 //
 // A ligature table's rows are padded to the longest with empty entries, which make no ligature (their components are

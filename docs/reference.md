@@ -1719,7 +1719,7 @@ compiler and the editor report these at the line:
 | GPUCS021 | warning | a hole's format that doesn't suit its type: a number's (`{name:N0}`) on a string or an enum, a date's letters (`{count:dddd}`) on a number, a number's (`{day:N0}`) on a date, a format .NET can't read |
 | GPUCS022 | info | in an app with a `Strings` folder, words a person reads passed as written, `Text("Save changes")`, `label: "Close"`: shown in English in every language; the message names the file and the key to add (`Strings.SaveChanges`) |
 | GPUCS023 | info | one sentence made of two keys, `$"{Strings.New} {Strings.Messages}"`: another language may need the words in another order, so make it one key with holes |
-| GPUCS100 | warning (build) | an app built without gpu-cs's own native build (`native/out`), so on the system's SDL; `-p:GpuCsSystemLibraries=true` if that's meant |
+| GPUCS100 | warning (build) | an app built without gpu-cs's own native build (`native/out`), so on the system's SDL: `dotnet run eng/native.cs` downloads it; `-p:GpuCsSystemLibraries=true` if that's meant |
 
 `<GpuCsAnalyzers>false</GpuCsAnalyzers>` in the project turns GPUCS001 to 005, 007 and 009 to 015 off (the commands are still made), and `<NoWarn>GPUCS002</NoWarn>` or a
 line in `.editorconfig` (`dotnet_diagnostic.GPUCS004.severity = none`) turns one off. They run in the
@@ -1776,7 +1776,8 @@ dotnet pack packaging -c Release   # in artifacts/packages
 ```
 
 The package is laid out as the repository is, with `build/GpuCs.App.targets` the same file in both. It packs each
-system and processor `native/out` has and says which; an app built for another is warned (GPUCS100). `dotnet run` loads
+system and processor `native/out` has and says which (`dotnet run eng/native.cs -- win-x64 linux-x64` downloads them
+both); an app built for another is warned (GPUCS100). `dotnet run` loads
 the shared libraries next to the app, and `dotnet publish` of a `PublishAot` app links the static ones into one
 executable without `GpuCsStaticNative` being set, which only an app on the package does. `PackageTests` packs it and
 runs an app of each kind.
