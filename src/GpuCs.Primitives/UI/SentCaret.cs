@@ -12,6 +12,7 @@ internal struct SentCaret
     public int Version;         // the version of the text and caret it was sent for,
     public int TextVersion;     // that of the text's layout,
     public Vector4 Box;         // and where that was
+    public (int First, int End) Lines; // the lines its selection was drawn on: those the text had sent
 
     /// <summary>
     /// Where the input method's window goes: the anchor's line across the element with the caret, which is shown at

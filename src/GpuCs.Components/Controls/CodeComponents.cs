@@ -29,9 +29,11 @@ public static partial class UiComponents
             colors[look] = syntax.Of(CodeHighlighter.TokenOf(look));
         }
 
+        // It gives way to the room there is and scrolls: at its text's height a long file would all be drawn.
         return ui.TextField(
                 state.Editor, callerFile: callerFile, callerLine: callerLine, callerMember: callerMember)
             .Control(state, changed)
+            .Shrink()
             .Font(FontId.Monospace)
             .Wrap(false)
             .LineNumbers()

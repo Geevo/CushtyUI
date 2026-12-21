@@ -254,6 +254,18 @@ public class CodeEditorTests
         await Assert.That(bench.Changes).IsEqualTo(0);
     }
 
+    // Grown in a window it was as tall as its text, so a long file ran out of view and was drawn whole each key.
+    [Test]
+    public async Task ALongFileScrollsInTheRoomThereIs()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var code = new CodeEditorState(string.Concat(Enumerable.Repeat("int a;\n", 500)), "cs");
+        var app = new SceneApp(ui => ui.CodeEditor(code, Msg.Inner).Id(1).Grow().Label("Code"));
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 300, Fonts = fonts });
+        host.Settle();
+        await Assert.That(host.Find("Code", Role.TextField).Bounds.Height).IsEqualTo(300);
+    }
+
     [Test]
     public async Task OpeningATextNormalizesItsLinesAndSaysWhereTheCaretIs()
     {

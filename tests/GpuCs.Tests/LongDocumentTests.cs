@@ -1,4 +1,7 @@
+using System.Diagnostics;
 using GpuCs.Hosting;
+using GpuCs.Diagnostics;
+using GpuCs.Platform;
 using GpuCs.Text;
 using GpuCs.Text.FreeType;
 using GpuCs.UI;
@@ -7,6 +10,50 @@ namespace GpuCs.Tests;
 
 public class LongDocumentTests
 {
+    // Selecting all of a long unwrapped file drew the selection on every line of it, laying out those before each line
+    // again: 29 s for 5,000 lines. It's drawn on the lines sent, and on the others as they're scrolled to.
+    [Test]
+    public async Task SelectingAllOfALongFileDrawsItWhereItIsShown()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        string text = string.Join("\n", Enumerable.Range(0, 5000).Select(line => $"        var value{line} = {line};"));
+        var editor = new TextEditor(text) { Multiline = true };
+        var app = new SceneApp(ui => ui.TextField(editor).Id(1).Size(400, 300).Wrap(false).Label("Code"));
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 300, Fonts = fonts });
+        host.Settle();
+        editor.MoveTo(0);
+        host.Key(Keys.Tab);
+        host.Settle();
+        RgbaImage plain = host.Capture();
+        long started = Stopwatch.GetTimestamp();
+        host.Key('a', KeyModifiers.Ctrl);
+        host.Settle();
+        await Assert.That(Stopwatch.GetElapsedTime(started).TotalSeconds).IsLessThan(5);
+
+        // The caret went to the end, and the view with it; then far up again, past the lines sent there.
+        await Assert.That(SelectedRows(host.Capture(), plain)).IsGreaterThan(200);
+        for (int turn = 0; turn < 20; turn++)
+        {
+            host.Wheel(200, 150, 0, 10);
+            host.Settle();
+        }
+
+        await Assert.That(SelectedRows(host.Capture(), plain)).IsGreaterThan(270);
+    }
+
+    // How many rows of pixels show the selection in the lines' indent, where no letter is.
+    private static int SelectedRows(RgbaImage shown, RgbaImage plain)
+    {
+        int rows = 0;
+        for (int y = 0; y < shown.Height; y++)
+        {
+            int at = ((y * shown.Width) + 20) * 4;
+            rows += shown.Pixels.AsSpan(at, 3).SequenceEqual(plain.Pixels.AsSpan(at, 3)) ? 0 : 1;
+        }
+
+        return rows;
+    }
+
     // An edit shapes again only the paragraphs it touched: typing a letter into one line of a thousand shapes that
     // line, and a line break typed or taken away the two lines either side of it.
     [Test]

@@ -256,7 +256,10 @@ internal sealed class Fields(Nodes nodes, Sender sender, Marks marks, Scrollers 
         Vector2 origin = TextOrigin(in node, field, layout, room);
         var box = new Vector4(origin, room.X, room.Y);
         ref SentCaret sent = ref field.Sent;
+        // Scrolled on, a long field sent other lines: the selection is drawn on those.
+        (int First, int End) lines = (node.FirstSentLine, node.EndSentLine);
         if (sent.Shown
+            && (sent.Lines == lines || !editor.HasSelection)
             && sent.Version == editor.Version
             && sent.TextVersion == node.TextVersion
             && sent.Box == box
@@ -297,6 +300,7 @@ internal sealed class Fields(Nodes nodes, Sender sender, Marks marks, Scrollers 
         sent.Version = editor.Version;
         sent.TextVersion = node.TextVersion;
         sent.Box = box;
+        sent.Lines = lines;
     }
 
     // Keeps the caret visible: in the field itself once its height is bounded, else in a scroll container round it.
