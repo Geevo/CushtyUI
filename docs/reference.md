@@ -846,7 +846,7 @@ TextField(_code, label: "Code")
     .Wrap(_wordWrap);             // false: long lines scroll across, the numbers staying at the left
 ```
 
-The Gallery's Fields page fills `_runs` from `CodeTokenizer` and `kinds` from `CodeColors.For(Colors)`. `.ReadOnly()`
+`CodeEditor` below does this for code; for a language of your own, fill `_runs` from its lexer. `.ReadOnly()`
 on the field makes it a code viewer: it is still focused, selected, copied from (without its numbers) and scrolled,
 but typing, pasting, cutting, deleting, undo and a drop change nothing, and it draws no caret;
 `_code.SetText(...)` still sets it.
@@ -866,6 +866,36 @@ Glyphs are placed only for the lines read, as a field reads what it draws: `Line
 lines' glyphs, and `Glyphs`, all of them, lays out the whole text. A long text that isn't wrapped (64K characters or
 more, as a source file in an editor) is shaped lazily too: its lines are estimated from their characters and each is
 shaped when read, taking its real width and height then. `ScrollToRow("code", line - 1)` is an editor's Go to line: a field's rows are its text's lines.
+
+**A code editor** is `CodeEditor`, a text field with what writing code needs. Its state is the app's, one an open file:
+
+```csharp
+private readonly CodeEditorState _code = new(source, "cs");   // text, and the language as a Markdown fence names it
+
+CodeEditor(_code, ChangedCommand, label: "Code").Grow();      // the command is optional
+Text($"Line {_code.Line}, column {_code.Column}");            // follows the caret
+```
+
+It colours the code from the theme as it's written, reading again only the lines an edit touched, lights the bracket
+that matches the one at the caret, and keeps the indent on Enter, a step further in after an opening bracket (a colon in
+Python). Brackets and quotes close as they're opened, are typed over, and go round a selection
+(`ClosesBrackets = false` stops it). Every command is one undo, and a method too, for a menu or a toolbar:
+
+| Keys | Method | |
+|---|---|---|
+| Tab, Ctrl+] | `IndentLines()` | indents the lines selected; Tab with none goes to the next stop |
+| Shift+Tab, Ctrl+[ | `OutdentLines()` | takes an indent off |
+| Ctrl+/ | `ToggleComment()` | comments the lines out, or back in |
+| Alt+Up, Alt+Down | `MoveLinesUp()`, `MoveLinesDown()` | moves the lines |
+| Alt+Shift+Up, Alt+Shift+Down | `CopyLinesUp()`, `CopyLinesDown()` | copies them |
+| Ctrl+Shift+K | `DeleteLines()` | deletes them |
+| Ctrl+M (Ctrl+Shift+M on a Mac) | `TabMovesFocus` | gives Tab back to the focus, so the keyboard isn't kept in |
+
+`IndentSize` is 4 spaces unless set, `IndentWithTabs` uses tabs, `SetText(...)` opens another text with nothing to undo,
+and `Editor` is the field's own `TextEditor`. The settings above chain on it as on any field: `.TextMarks(problems)`,
+`.ReadOnly()`, `.Wrap()`, and `.TextMatches(found, at)`, which takes the place of the matching brackets while there's a
+find. An edit of your own is `_code.Editor.Replace(start, length, text, anchor, caret)`, one undo that leaves the
+selection from `anchor` to `caret`.
 
 Spellchecking:
 

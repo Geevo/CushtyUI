@@ -35,6 +35,25 @@ public static class QuietComponents
             callerLine: callerLine,
             callerMember: callerMember);
 
+    public static Element<Command> CodeEditor(
+        this Ui<Command> ui,
+        CodeEditorState state,
+        ElementId? id = null,
+        Role? role = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<Command> label = default,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+        => ui.CodeEditor(
+            state,
+            default(Command),
+            id: id,
+            role: role,
+            label: label,
+            callerFile: callerFile,
+            callerLine: callerLine,
+            callerMember: callerMember);
+
     public static Element<Command> DateField(
         this Ui<Command> ui,
         DateState state,

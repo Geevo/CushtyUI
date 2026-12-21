@@ -41,6 +41,7 @@ public sealed class TextEditor(int capacity = 64)
         public int RemovedStart, RemovedLength;     // into _undoChars
         public int InsertedStart, InsertedLength;
         public int CaretBefore, AnchorBefore;
+        public int CaretAfter, AnchorAfter;         // what a redo selects; -1 for the end of what it put in
         public bool Typing;                         // may absorb the next keystroke (coalescing)
         public bool Deleting;                       // a run of Backspace/Delete
     }
@@ -155,7 +156,7 @@ public sealed class TextEditor(int capacity = 64)
     /// and a spelling fix change nothing, where moving, selecting and copying still work. <see cref="SetText"/> still
     /// sets the text, as the app's own.
     /// </summary>
-    internal bool ReadOnly { get; set; }
+    public bool ReadOnly { get; internal set; }
 
     /// <summary>
     /// In a <see cref="Multiline"/> editor, Enter is the app's (its <c>OnKey</c>: send a message, run a command) and
@@ -669,6 +670,36 @@ public sealed class TextEditor(int capacity = 64)
         Changed(text: false);
     }
 
+    /// <summary>
+    /// Puts <paramref name="text"/> in place of <paramref name="length"/> characters from <paramref name="start"/>
+    /// and selects from <paramref name="anchor"/> to <paramref name="caret"/> in the text as it is then: a command's
+    /// edit, lines indented or commented out, which one undo takes back whole. False, with nothing changed, in a
+    /// field that is <see cref="ReadOnly"/> or where the text would pass <see cref="MaxLength"/>.
+    /// </summary>
+    public bool Replace(int start, int length, ReadOnlySpan<char> text, int anchor, int caret)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(start);
+        ArgumentOutOfRangeException.ThrowIfNegative(length);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(length, _length - start);
+        int longer = text.Length - length;
+        if (ReadOnly || (longer > 0 && _length + longer > MaxLength))
+        {
+            return false;
+        }
+
+        Replace(start, length, text, typing: false);
+        Caret = Math.Clamp(caret, 0, _length);
+        Anchor = Math.Clamp(anchor, 0, _length);
+        if (KeepsUndo)
+        {
+            ref Edit edit = ref _edits[_editCount - 1];
+            edit.CaretAfter = Caret;
+            edit.AnchorAfter = Anchor;
+        }
+
+        return true;
+    }
+
     private void Replace(int start, int removeLength, ReadOnlySpan<char> insert, bool typing, bool deleting = false)
     {
         int insertLength = insert.Length; // single-line: line breaks become spaces (same length)
@@ -747,6 +778,7 @@ public sealed class TextEditor(int capacity = 64)
         edit.Pos = start;
         edit.CaretBefore = Caret;
         edit.AnchorBefore = Anchor;
+        edit.CaretAfter = edit.AnchorAfter = -1;
         edit.Typing = typing;
         edit.Deleting = deleting;
         edit.RemovedStart = _undoTop;
@@ -834,7 +866,9 @@ public sealed class TextEditor(int capacity = 64)
 
         ref Edit edit = ref _edits[_editCount - _undone];
         Splice(edit.Pos, edit.RemovedLength, _undoChars.AsSpan(edit.InsertedStart, edit.InsertedLength));
-        Caret = Anchor = edit.Pos + edit.InsertedLength;
+        int end = edit.Pos + edit.InsertedLength;
+        Caret = edit.CaretAfter >= 0 ? edit.CaretAfter : end;
+        Anchor = edit.AnchorAfter >= 0 ? edit.AnchorAfter : end;
         _undone--;
         _coalesce = false;
         Changed(text: true);

@@ -372,7 +372,8 @@ internal sealed class Marks(Nodes nodes, Sender sender)
 
     /// <summary>
     /// The decorations that come and go with the caret, a highlight or a composition's underline: one for each line
-    /// that <paramref name="start"/> to <paramref name="end"/> of text <paramref name="index"/> covers.
+    /// that <paramref name="start"/> to <paramref name="end"/> of text <paramref name="index"/> covers. A long field
+    /// draws only those on the lines it sent.
     /// </summary>
     public void Decorate(
         int index,
@@ -384,9 +385,14 @@ internal sealed class Marks(Nodes nodes, Sender sender)
         float contentW,
         CommandKind kind)
     {
+        ref Node node = ref nodes[index];
         ReadOnlySpan<TextLine> lines = layout.Lines;
+        int firstLine = Math.Max(node.FirstSentLine, layout.LineOf(start) - 1);
+        int endLine = Math.Min(Math.Min(lines.Length, node.EndSentLine), layout.LineOf(end) + 1);
+        // All of them at once: read a line at a time, a long document would lay out those before each again.
+        layout.LineGlyphs(firstLine, endLine);
         float pixel = 1 / sender.PixelScale;
-        for (int i = 0; i < lines.Length; i++)
+        for (int i = firstLine; i < endLine; i++)
         {
             ref readonly TextLine line = ref lines[i];
             float lineHeight = line.Height, top = line.Top;

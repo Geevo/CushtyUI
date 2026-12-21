@@ -27,13 +27,10 @@ public sealed partial class FieldsPage : GalleryView
         Multiline = true,
     };
     private readonly TextEditor _locked = new("Read only, for now");
-    private readonly TextEditor _code = new(
+    private readonly CodeEditorState _code = new(
         "// Coloured as you type, its lines numbered\nvar total = 0;\nforeach (int price in Prices(\"basket\"))\n{\n"
-        + "    total += price * 2;\n}")
-    {
-        Multiline = true,
-    };
-    private readonly List<StyledRun> _codeRuns = [];
+        + "    total += price * 2;\n}",
+        "csharp");
     private readonly List<TextMark> _codeMarks = [];
     private int _codeVersion = -1;
     private const string Undeclared = "Prices";
@@ -56,27 +53,20 @@ public sealed partial class FieldsPage : GalleryView
         Match(Labels, "", _labelMatches, _labels.Chips);
     }
 
-    // The code's runs, a token a run named by its kind, and its marks, a wavy line under each use of a name it
-    // doesn't declare, read again when the text changes.
-    private void HighlightCode()
+    // A wavy line under each use of a name the code doesn't declare, found again when the text changes.
+    private void MarkUndeclared()
     {
-        if (_code.TextVersion == _codeVersion)
+        if (_code.Editor.TextVersion == _codeVersion)
         {
             return;
         }
 
-        _codeVersion = _code.TextVersion;
-        _codeRuns.Clear();
+        _codeVersion = _code.Editor.TextVersion;
         _codeMarks.Clear();
         ReadOnlySpan<char> code = _code.Text;
         for (int at = 0; at < code.Length;)
         {
-            (CodeToken kind, int length) = CodeTokenizer.Next(code, at, "csharp");
-            if (kind != CodeToken.Plain)
-            {
-                _codeRuns.Add(new StyledRun(at, length, (int)kind));
-            }
-
+            int length = CodeTokenizer.Next(code, at, "csharp").Length;
             if (code.Slice(at, length).SequenceEqual(Undeclared))
             {
                 _codeMarks.Add(new TextMark(at, length, NoticeKind.Error));
@@ -136,21 +126,16 @@ public sealed partial class FieldsPage : GalleryView
             }
         }
 
-        using (Card(6, "Code", "Its own colours for each kind of word, a number for each line, and a wavy line under "
-            + "a name it doesn't know."))
+        using (Card(6, "Code", "Colours, indents and brackets as you write, with a wavy line under a name it doesn't "
+            + "know. Ctrl+/ comments a line out, Alt+Up moves it, and Ctrl+M lets Tab leave."))
         {
-            HighlightCode();
-            CodeColors syntax = CodeColors.For(Colors);
-            Span<ColorF> kinds = stackalloc ColorF[(int)CodeToken.Constant + 1];
-            for (int kind = 0; kind < kinds.Length; kind++)
+            MarkUndeclared();
+            CodeEditor(_code, label: "Code").Height(180).FillWidth().TextMarks(_codeMarks);
+            using (Row().Gap(12))
             {
-                kinds[kind] = syntax.Of((CodeToken)kind);
+                Text($"Line {_code.Line}, column {_code.Column}").Small().Muted();
+                Text(_code.TabMovesFocus ? "Tab leaves the editor" : "Tab indents").Small().Muted();
             }
-
-            TextField(_code, label: "Code")
-                .Height(150).FillWidth()
-                .Font(FontId.Monospace)
-                .TextColors(_codeRuns, kinds).TextMarks(_codeMarks).LineNumbers();
         }
 
         using (Grid().Gap(16).Columns(2))
