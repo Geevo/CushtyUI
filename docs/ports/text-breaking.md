@@ -50,7 +50,7 @@ on its own branch.
 **Bidi.** `src/GpuCs.Text.Unicode` is the first port's project, referencing nothing of gpu-cs. `BidiResolver` is
 UAX #9 up to a paragraph's embedding levels (P2, P3, X1 to X10, W1 to W7, N0 to N2, I1, I2, and L1 as
 `ResetLineEnds`), written from the standard, not translated from SheenBidi. Its Bidi_Class and bracket tables are
-`UnicodeTables.Bidi.g.cs`, written by `eng/unicode-tables.py` from the Unicode Character Database 17.0.0 and checked
+`UnicodeTables.Bidi.g.cs`, written by `eng/unicode-tables.cs` from the Unicode Character Database 17.0.0 and checked
 in (111 KB of source; 184 different blocks of 128 code points, the size that makes it smallest).
 `tests/corpus/fetch.sh` fetches the database by pin and checksum into `tests/corpus/data`, ignored by git; a test
 that needs it is skipped where it isn't.

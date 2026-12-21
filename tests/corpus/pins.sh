@@ -1,7 +1,7 @@
 # Pinned test data for the C# ports (docs/ports). Sourced by tests/corpus/fetch.sh.
 # Change a pin here and nowhere else.
 
-# The Unicode Character Database: the properties the ports' tables are generated from (eng/unicode-tables.py) and
+# The Unicode Character Database: the properties the ports' tables are generated from (eng/unicode-tables.cs) and
 # the conformance tests (BidiTest.txt, LineBreakTest.txt, ...). The version HarfBuzz 14.1.0 and SheenBidi 3.0.0 carry.
 UCD_VERSION=17.0.0
 UCD_URL=https://www.unicode.org/Public/17.0.0/ucd/UCD.zip
