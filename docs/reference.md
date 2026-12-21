@@ -860,7 +860,7 @@ A long document in a field stays quick: an edit shapes and breaks again only the
 it are moved along only as far as they're read, and a field of more than 10,000 glyphs places and sends only the lines
 within a screen of what's shown, sending more as it's scrolled. Its colour runs are compared as bytes, so half a
 million of them are checked each render in well under a millisecond. A typed letter in an 85,000-line (3.4 MB)
-highlighted field takes about 9 ms of the app's thread, 12 ms from key to screen, and the app holds about 260 MB.
+highlighted field takes about 9 ms of the app's thread, 12 ms from key to screen, and the app holds about 165 MB.
 Glyphs are placed only for the lines read, as a field reads what it draws: `LineGlyphs(first, end)` gives a range of
 lines' glyphs, and `Glyphs`, all of them, lays out the whole text. A long text that isn't wrapped (64K characters or
 more, as a source file in an editor) is shaped lazily too: its lines are estimated from their characters and each is
