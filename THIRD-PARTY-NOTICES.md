@@ -2,16 +2,16 @@
 
 gpu-cs links or ships these libraries, or has C# made from them or their data. An app built on gpu-cs that
 it gives to others should include this notice. Each library's full licence text is in its own source, at the
-release gpu-cs-native's `pins.sh` names.
+release named here.
 
-| Library | Used for | Licence |
-|---|---|---|
-| [SDL3](https://github.com/libsdl-org/SDL) | Windows, input, the `SDL_GPU` renderer | zlib |
-| [stb_image](https://github.com/nothings/stb) | The C# JPEG decoder's transform, upsampling and colour arithmetic | MIT or public domain |
-| [libwebp](https://chromium.googlesource.com/webm/libwebp) | The C# WebP decoder's tables, layout and colour arithmetic | BSD 3-Clause |
-| [FreeType](https://gitlab.freedesktop.org/freetype/freetype) | Font loading, hinting and rasterizing, ported to C# | FreeType License (FTL) |
-| [HarfBuzz](https://github.com/harfbuzz/harfbuzz) | Text shaping, ported to C#; the C# colour glyph painter follows harfbuzz-raster's | MIT ("Old MIT") |
-| [Unicode Character Database](https://www.unicode.org/ucd/) | The tables bidi, breaking and shaping read | Unicode License V3, below |
+| Library | Release | Used for | Licence |
+|---|---|---|---|
+| [SDL3](https://github.com/libsdl-org/SDL) | 3.4.20 | Windows and a renderer in gpu-cs's own tests; no app has it | zlib |
+| [stb_image](https://github.com/nothings/stb) | SDL_image 3.4.8's copy | The C# JPEG decoder's transform, upsampling and colour arithmetic | MIT or public domain |
+| [libwebp](https://chromium.googlesource.com/webm/libwebp) | SDL_image 3.4.8's copy, commit 0b4545ee | The C# WebP decoder's tables, layout and colour arithmetic | BSD 3-Clause |
+| [FreeType](https://gitlab.freedesktop.org/freetype/freetype) | 2.14.3 | Font loading, hinting and rasterizing, ported to C# | FreeType License (FTL) |
+| [HarfBuzz](https://github.com/harfbuzz/harfbuzz) | 14.1.0 | Text shaping, ported to C#; the C# colour glyph painter follows harfbuzz-raster's | MIT ("Old MIT") |
+| [Unicode Character Database](https://www.unicode.org/ucd/) | 17.0.0 | The tables bidi, breaking and shaping read | Unicode License V3, below |
 
 **FreeType asks for credit** in an app's documentation, in this form, with the year of the FreeType release:
 

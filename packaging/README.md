@@ -2,7 +2,7 @@
 
 Desktop apps in C#, drawn on the GPU and published with NativeAOT as one executable.
 
-One package, with every renderer and the native libraries in it, so there is nothing else to install or build. An app
+One package, with every renderer in it and no native library, so there is nothing else to install or build. An app
 inherits one of:
 
 - `App`, with the components: buttons, fields, lists, dialogs and the rest.
@@ -49,7 +49,7 @@ public sealed partial class HelloApp : App
 }
 ```
 
-`dotnet run` starts it. `dotnet publish -r win-x64` makes one executable with the native libraries linked in, which
+`dotnet run` starts it. `dotnet publish -r win-x64` makes one executable, which
 needs the C++ build tools NativeAOT asks for. Every layout call, control, colour and script command is in
 `docs/gpucs.md` in this package (the first build prints its path): search it rather than reading it whole.
 

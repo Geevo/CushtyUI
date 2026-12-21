@@ -14,10 +14,8 @@ namespace GpuCs.Hosting;
 /// Which window system the desktop's windows are made with: SDL, or gpu-cs's own on user32 (<see cref="Win32Window"/>),
 /// Wayland (<see cref="WaylandWindow"/>), X11 (<see cref="X11Window"/>) or AppKit (<see cref="CocoaWindow"/>). The
 /// windows are gpu-cs's own unless asked otherwise: on Windows user32's, on macOS AppKit's, on Linux Wayland's in a
-/// Wayland session, else X11's, and SDL's only where neither server answers (if SDL is in the app).
-/// <c>GPUCS_PLATFORM=win32</c>, <c>cocoa</c>, <c>wayland</c>, <c>x11</c>, <c>linux</c> or <c>sdl</c> picks at startup
-/// in an app built with <c>-p:GpuCsPlatform=any</c>; one built with another has it fixed and the others left out of
-/// the executable, a Windows app win32 and a Mac app cocoa unless it names one.
+/// Wayland session, else X11's, where <c>GPUCS_PLATFORM=wayland</c> or <c>x11</c> picks one at startup. SDL's are in
+/// gpu-cs's own tests alone, built with <c>-p:GpuCsPlatform=any</c>, where <c>GPUCS_PLATFORM</c> picks any of them.
 /// </summary>
 internal static class DesktopPlatform
 {
@@ -38,18 +36,19 @@ internal static class DesktopPlatform
     private static readonly string? Asked = Environment.GetEnvironmentVariable("GPUCS_PLATFORM");
     private static readonly bool Win32Asked = Asked is null or "" or "win32" or "windows";
 
-    private static readonly (bool Wayland, bool X11) LinuxAsked = OwnOnLinux(Asked);
+    private static readonly (bool Wayland, bool X11) LinuxAsked = OwnOnLinux(Asked, OwnOnly);
 
     /// <summary>
     /// Which of gpu-cs's own Linux windows GPUCS_PLATFORM lets the app open: nothing asked for (or linux) is both,
-    /// Wayland in a Wayland session and X11 elsewhere; sdl, or another system's, neither.
+    /// Wayland in a Wayland session and X11 elsewhere; sdl, or another system's, neither, but both where SDL isn't
+    /// in the app (<paramref name="ownOnly"/>).
     /// </summary>
-    internal static (bool Wayland, bool X11) OwnOnLinux(string? asked) => asked switch
+    internal static (bool Wayland, bool X11) OwnOnLinux(string? asked, bool ownOnly) => asked switch
     {
         null or "" or "linux" => (true, true),
         "wayland" => (true, false),
         "x11" => (false, true),
-        _ => (false, false),
+        _ => (ownOnly, ownOnly),
     };
 
     /// <summary>Whether the windows are gpu-cs's own on Wayland (asked for, and a compositor answered).</summary>
@@ -74,7 +73,11 @@ internal static class DesktopPlatform
     public static bool SdlLinked =>
         !OwnOnly && !(OperatingSystem.IsWindows() && Win32Chosen) && !(OperatingSystem.IsMacOS() && CocoaChosen);
 
-    // Published with GpuCsPlatform=wayland, x11 or linux: no SDL to fall back to.
+    // Thrown before each call of SDL's where it isn't in the app, so that one published without it keeps none of its
+    // code. Never reached: PickLinux gives such an app one of gpu-cs's own.
+    private static InvalidOperationException NoSdl() => new("the app has no window system");
+
+    // Every Linux app, and a Mac's: no SDL to fall back to.
     [FeatureSwitchDefinition(OwnOnlySwitch)]
     private static bool OwnOnly => AppContext.TryGetSwitch(OwnOnlySwitch, out bool on) && on;
 
@@ -176,6 +179,11 @@ internal static class DesktopPlatform
             return x11;
         }
 
+        if (!SdlLinked)
+        {
+            throw NoSdl();
+        }
+
         return new Sdl3Window(title, placement, resizable, frame, maximized, systemPlaces);
     }
 
@@ -199,9 +207,17 @@ internal static class DesktopPlatform
             return CocoaWindow.WaitAny(out platformEvent, timeoutMs);
         }
 
-        return UsesWayland
-            ? WaylandWindow.WaitAny(out platformEvent, timeoutMs)
-            : Sdl3Window.WaitAny(out platformEvent, timeoutMs);
+        if (UsesWayland)
+        {
+            return WaylandWindow.WaitAny(out platformEvent, timeoutMs);
+        }
+
+        if (!SdlLinked)
+        {
+            throw NoSdl();
+        }
+
+        return Sdl3Window.WaitAny(out platformEvent, timeoutMs);
     }
 
     /// <summary>The next pending event of any window, if there is one.</summary>
@@ -222,7 +238,17 @@ internal static class DesktopPlatform
             return CocoaWindow.PollAny(out platformEvent);
         }
 
-        return UsesWayland ? WaylandWindow.PollAny(out platformEvent) : Sdl3Window.PollAny(out platformEvent);
+        if (UsesWayland)
+        {
+            return WaylandWindow.PollAny(out platformEvent);
+        }
+
+        if (!SdlLinked)
+        {
+            throw NoSdl();
+        }
+
+        return Sdl3Window.PollAny(out platformEvent);
     }
 
     /// <summary>
@@ -234,7 +260,7 @@ internal static class DesktopPlatform
         {
             Win32Window.MoveToSizing(id);
         }
-        else if (!UsesWayland && !UsesX11 && !UsesCocoa)
+        else if (SdlLinked && !UsesWayland && !UsesX11 && !UsesCocoa)
         {
             Sdl3Window.MoveToSizing(id);
         }
@@ -261,7 +287,7 @@ internal static class DesktopPlatform
         {
             CocoaWindow.AppId = appId;
         }
-        else
+        else if (SdlLinked)
         {
             Sdl3Window.AppId = appId;
         }
@@ -282,7 +308,7 @@ internal static class DesktopPlatform
                 return CocoaWindow.SystemTheme;
             }
 
-            return UsesWayland || UsesX11 ? PortalTheme() : Sdl3Window.SystemTheme;
+            return UsesWayland || UsesX11 || !SdlLinked ? PortalTheme() : Sdl3Window.SystemTheme;
         }
     }
 
@@ -329,7 +355,7 @@ internal static class DesktopPlatform
                 return CocoaWindow.OpenUrl;
             }
 
-            return UsesWayland || UsesX11 ? Platform.Linux.LinuxUrls.Open : SdlUrls.Open;
+            return UsesWayland || UsesX11 || !SdlLinked ? Platform.Linux.LinuxUrls.Open : SdlUrls.Open;
         }
     }
 
@@ -354,6 +380,11 @@ internal static class DesktopPlatform
         if (UsesCocoa)
         {
             return $"gpu-cs Cocoa ({surface})";
+        }
+
+        if (!SdlLinked)
+        {
+            throw NoSdl();
         }
 
         // SDL packs its version as major * 1000000 + minor * 1000 + micro.

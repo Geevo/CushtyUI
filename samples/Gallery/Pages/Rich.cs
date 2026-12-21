@@ -51,7 +51,7 @@ public sealed partial class RichPage : GalleryView
         new("A README",
             "## Building\n\nYou need the **.NET 10 SDK**. Then, from the repo's root:\n\n"
             + "```sh\ndotnet publish -c Release\n```\n\n"
-            + "* Runs on _Linux_ and Windows\n* Draws with [SDL3](https://libsdl.org)\n"
+            + "* Runs on _Linux_ and Windows\n* Draws with [Vulkan](https://vulkan.org)\n"
             + "  1. Direct3D 11\n  2. Vulkan\n\n"
             + "> Text placed as `RichTextState` holds it.",
             Markdown: true),

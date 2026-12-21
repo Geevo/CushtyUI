@@ -1,6 +1,7 @@
-// Downloads gpu-cs's native libraries, built, into native/out: SDL3, the fallback for windows and input, and the
-// libraries the C# replaced, for the tests to compare it with. The scripts that build them, and the built ones, are in
-// a repository of their own, gpu-cs-native: beside this one's origin, or where GPUCS_NATIVE_REPOSITORY says.
+// Downloads the native libraries gpu-cs's tests check its C# against, built, into native/out: SDL3 and the others the
+// C# replaced. No app has any of them. The scripts that build them, and the built ones, are in
+// a repository of their own, gpu-cs-native: beside this one's origin, or where GPUCS_NATIVE_REPOSITORY says. It's
+// private, a reference to catch drift; building gpu-cs or an app needs none of it.
 //   dotnet run eng/native.cs                   this machine's
 //   dotnet run eng/native.cs -- win-x64        another's, or several
 //   dotnet run eng/native.cs -- scripts        the scripts, in native: to change a library, or for the generators in

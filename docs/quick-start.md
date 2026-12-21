@@ -12,7 +12,7 @@ drive them, check a page for problems with file and line, and look at screenshot
 ## A new app
 
 A folder with three files, below. (`dotnet new install GpuCs.Templates` adds a template, `dotnet new gpucs -n
-Notes`, that writes them with an `AGENTS.md`; it isn't needed.) The package brings the analyzers, the native libraries,
+Notes`, that writes them with an `AGENTS.md`; it isn't needed.) The package brings the analyzers,
 NativeAOT and the usings (`GpuCs.UI`, `GpuCs.Text`, `GpuCs.Text.FreeType`, `GpuCs.Hosting`) by itself, so no file
 needs a `using` line and the project no `<Import>`.
 

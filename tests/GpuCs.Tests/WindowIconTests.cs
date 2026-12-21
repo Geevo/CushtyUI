@@ -55,6 +55,7 @@ public class WindowIconTests
             Skip.Test("SDL_APP_ID in the environment wins");
         }
 
+        GpuCs.Tests.Ports.Oracle.RequireSdl();
         Sdl3Window.AppId = "org.example.IconTest";
         string? set = Sdl3Window.AppId;
         Sdl3Window.AppId = null;

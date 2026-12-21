@@ -39,7 +39,21 @@ internal static partial class Oracle
     {
         if (!Available)
         {
-            Skip.Test("no native build next to the tests: dotnet run eng/native.cs, then build");
+            Skip.Test("no native libraries to compare with, which only those who work on gpu-cs have (eng/native.cs)");
+        }
+    }
+
+    /// <summary>
+    /// Skips the running test where SDL can't be loaded: its windows and renderer are in gpu-cs's tests alone, and
+    /// only those who work on gpu-cs have the library.
+    /// </summary>
+    public static void RequireSdl()
+    {
+        bool here = GpuCsNative.Linked
+            || PlatformLibraries.Resolve("SDL3", typeof(Oracle).Assembly, null) != 0;
+        if (!here)
+        {
+            Skip.Test("no SDL3 to load, which only those who work on gpu-cs have (eng/native.cs)");
         }
     }
 

@@ -37,6 +37,7 @@ public class AdapterChoiceTests
     [Test]
     public async Task ARendererIsRecreatedOnTheAdapterItStartedOn()
     {
+        GpuCs.Tests.Ports.Oracle.RequireSdl();
         using SdlGpuRenderer renderer = SdlGpuRenderer.CreateOffscreen(64, 64);
         string first = $"{renderer.AdapterName} {renderer.IsSoftware}";
         renderer.RecreateDevice(AdapterUse.GpuOnly);

@@ -87,7 +87,7 @@ public class LinuxPrintPortalTests
             return;
         }
 
-        string pdf = Path.Combine(Path.GetTempPath(), $"gpucs-print-test-{Environment.ProcessId}.pdf");
+        string pdf = Path.Combine(Path.GetTempPath(), $"gpucs-print-test-{Environment.ProcessId}-{response}.pdf");
         File.WriteAllText(pdf, "%PDF-1.4 a page");
         try
         {
