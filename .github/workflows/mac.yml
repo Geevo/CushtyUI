@@ -225,10 +225,10 @@ jobs:
             for frame in $(seq 12); do screencapture -x "$OUT/web-$1-$frame.png" & pids="$pids $!"; sleep 0.07; done
             wait $pids
           }
-          python3 .github/scripts/webpages.py 8765 "$OUT/web-server.txt" &
+          dotnet build eng/web-view-pages.cs -o "$RUNNER_TEMP/pages" -v:q --nologo
+          dotnet "$RUNNER_TEMP/pages/web-view-pages.dll" 8765 "$OUT/web-server.txt" &
           server=$!
-          sleep 1
-          curl -s -o /dev/null -w "server: %{http_code}\n" http://127.0.0.1:8765/
+          curl -s --retry 10 --retry-delay 1 --retry-connrefused -o /dev/null -w "server: %{http_code}\n" http://127.0.0.1:8765/
           # The app's script types and clicks its own controls; each bare `window` it prints is a mark the steps
           # here wait for, to take the screen or move the system's own mouse over the page.
           dotnet run --project samples/Gallery -c Release --no-build -- --live 'wait 1; window bounds 12 40 1000 700;

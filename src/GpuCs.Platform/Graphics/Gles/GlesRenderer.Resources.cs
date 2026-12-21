@@ -191,7 +191,7 @@ public sealed unsafe partial class GlesRenderer
         return sampler;
     }
 
-    /// <summary>The GLSL ES source of one stage of a program, as translate.py made it.</summary>
+    /// <summary>The GLSL ES source of one stage of a program, as eng/gles-shaders.cs made it.</summary>
     internal static byte[] ShaderSource(string name)
     {
         using Stream stream = typeof(GlesRenderer).Assembly.GetManifestResourceStream($"Shaders/{name}.glsl")

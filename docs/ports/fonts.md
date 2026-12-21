@@ -71,7 +71,7 @@ darkening), with FreeType's own output as the oracle so only the ported part is 
   at a time. Times are below.
 - Hinting (`Hinting/AutoHinter`): `FT_LOAD_TARGET_LIGHT` on a TrueType font is FreeType's auto-hinter, so it is
   ported, light mode only: the style analysis, Latin, dummy, CJK (also the fallback for glyphs no style covers) and
-  Indic. `eng/autofit-tables.py` writes its tables from FreeType's sources. `AutoHinterTests`: 1,190,028 loadings
+  Indic. `eng/autofit-tables.cs` writes its tables from FreeType's sources. `AutoHinterTests`: 1,190,028 loadings
   of fifteen fonts at twelve sizes, every point, tag, metric and side bearing delta the same; a half-pixel CJK
   rounding FreeType keeps inside `#if 0` was the one difference found. 0 B once warm. Hinting all of NotoSans-Regular at
   16 px takes 1.04 times FreeType's time under JIT and 1.13 under NativeAOT (1.08 over a font whose outlines are

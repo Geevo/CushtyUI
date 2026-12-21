@@ -165,7 +165,7 @@ decoder, segments, the token tree with its probabilities, the 4 x 4 transforms a
 intra predictor, and both loop filters. The format fixes all of that to the bit. Where the RFC leaves a choice of
 how, the decoder is laid out as libwebp's is (BSD), so a file libwebp refuses as cut short is refused at the same
 point. Its 2,416 numbers of probability and quantizer tables are written into `Vp8Tables.g.cs` by
-`eng/vp8-tables.py`, from libwebp's source, and checked in. `WebpDecoder` turns the planes to RGB with libwebp's
+`eng/vp8-tables.cs`, from libwebp's source, and checked in. `WebpDecoder` turns the planes to RGB with libwebp's
 own arithmetic (chroma brought to full size by its 9-3-3-1 filter, its fixed-point YUV to RGB), reads the alpha
 plane, raw or as a lossless image, with its three row filters, and for an animation shows the first frame on the
 animation's canvas. No WebP reaches SDL_image or libwebp now.

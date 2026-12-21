@@ -2,7 +2,7 @@ namespace GpuCs.Text.Unicode;
 
 /// <summary>
 /// A character's Bidi_Class (UAX #9, table 4), by Unicode's long names. The order is the generated table's
-/// (eng/unicode-tables.py).
+/// (eng/unicode-tables.cs).
 /// </summary>
 public enum BidiClass : byte
 {

@@ -1,7 +1,5 @@
 #:package Microsoft.CodeAnalysis.CSharp@4.12.0
 #:property ManagePackageVersionsCentrally=false
-#:property GpuCsUsings=false
-#:property GpuCsAnalyzers=false
 // Writes src/GpuCs.Primitives/UI/Container.Settings.g.cs: for each setting on Element<TMsg> (a public instance method
 // returning Element<TMsg>), the same setting on Container<TMsg>, returning the container so a chain that starts at a
 // Row() is still one a using takes. Run from the repository root after changing Element's settings:

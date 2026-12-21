@@ -1,0 +1,8 @@
+<Project>
+  <!-- The scripts here, `dotnet run eng/<name>.cs`, are plain C# programs. This file stands in for the repository's own
+       Directory.Build.targets, which gives an executable what a gpu-cs app needs: the analyzers, native libraries and
+       usings. Nor is a script published, so it needs none of NativeAOT's packages. -->
+  <PropertyGroup>
+    <PublishAot>false</PublishAot>
+  </PropertyGroup>
+</Project>

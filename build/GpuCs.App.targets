@@ -383,7 +383,7 @@
     <NativeLibrary Include="$(GpuCsFontOracleStaticDir)libpng16.lib" />
     <NativeLibrary Include="$(GpuCsFontOracleStaticDir)zlib.lib" />
   </ItemGroup>
-  <!-- -p:GpuCsLinkMap=true: a linker map in obj/, for the size table per component (native/sizes.py). -->
+  <!-- -p:GpuCsLinkMap=true: a linker map in obj/, for the size table per component (eng/link-map-sizes.cs). -->
   <ItemGroup Condition="'$(PublishAot)' == 'true' and '$(GpuCsLinkMap)' == 'true' and !$([MSBuild]::IsOSPlatform('Windows'))">
     <LinkerArg Include="-Wl,-Map=$(MSBuildProjectDirectory)/$(IntermediateOutputPath)native.map" />
   </ItemGroup>

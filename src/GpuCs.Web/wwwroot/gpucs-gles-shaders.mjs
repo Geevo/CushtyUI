@@ -1,8 +1,8 @@
-// Made by src/GpuCs.Platform/Graphics/Gles/Shaders/translate.py from the shaders' HLSL; don't edit.
+// Made by eng/gles-shaders.cs from the shaders' HLSL; don't edit.
 // The WebGL 2 programs, the same GLSL ES 3.00 the desktop OpenGL ES renderer compiles.
 
 export const GLES_QUAD_VERT = `#version 300 es
-// Made by translate.py from quad.hlsl; run it again after a change there, rather than edit this.
+// Made by eng/gles-shaders.cs from quad.hlsl; run it again after a change there, rather than edit this.
 // sha256 262d4bed1f00e72d64693c8587fb4ef3d7c911208bde830365d825ef878c6514
 precision highp float;
 precision highp int;
@@ -228,7 +228,7 @@ void main() {
 `;
 
 export const GLES_QUAD_FRAG = `#version 300 es
-// Made by translate.py from quad.hlsl; run it again after a change there, rather than edit this.
+// Made by eng/gles-shaders.cs from quad.hlsl; run it again after a change there, rather than edit this.
 // sha256 262d4bed1f00e72d64693c8587fb4ef3d7c911208bde830365d825ef878c6514
 precision highp float;
 precision highp int;
@@ -1181,7 +1181,7 @@ void main() {
 `;
 
 export const GLES_BLUR_VERT = `#version 300 es
-// Made by translate.py from blur.hlsl; run it again after a change there, rather than edit this.
+// Made by eng/gles-shaders.cs from blur.hlsl; run it again after a change there, rather than edit this.
 // sha256 f19992a64b2fcc3f535338427eb432e94ff7706766430bb0c58ee337b2c7d035
 precision highp float;
 precision highp int;
@@ -1234,7 +1234,7 @@ void main() {
 `;
 
 export const GLES_BLUR_FRAG = `#version 300 es
-// Made by translate.py from blur.hlsl; run it again after a change there, rather than edit this.
+// Made by eng/gles-shaders.cs from blur.hlsl; run it again after a change there, rather than edit this.
 // sha256 f19992a64b2fcc3f535338427eb432e94ff7706766430bb0c58ee337b2c7d035
 precision highp float;
 precision highp int;
