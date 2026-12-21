@@ -3,7 +3,7 @@ using GpuCs.Motion;
 using GpuCs.Scene;
 using GpuCs.Text;
 using Channel = GpuCs.Compositing.VisualChannels.Channel;
-using Channels = GpuCs.Compositing.VisualChannels.Channels;
+using Reading = GpuCs.Compositing.VisualChannels.Reading;
 
 namespace GpuCs.Compositing;
 
@@ -127,7 +127,7 @@ public sealed partial class Compositor
         int from,
         int to)
     {
-        Channels tracks = _tracks[visual.TrackSlot];
+        Reading tracks = _tracks.Read(visual.TrackSlot);
         Vector4 color = Straight(tracks, TextRed, time);
         if (color.W <= 0)
         {
@@ -244,17 +244,17 @@ public sealed partial class Compositor
     /// <summary>
     /// How far, in device px, a visual's own position spring still has to go to rest (zero when it isn't moving).
     /// </summary>
-    private static Vector2 Glide(Channels tracks, double time, float scale, out bool gliding)
+    private static Vector2 Glide(Reading tracks, double time, float scale, out bool gliding)
     {
-        Channel x = tracks[X], y = tracks[Y];
-        gliding = x.IsActive || y.IsActive;
+        gliding = tracks.IsActive(X) || tracks.IsActive(Y);
         if (!gliding)
         {
             return default;
         }
 
         var distance = new Vector2(
-            (float)((x.Value(time) - x.Target) * scale), (float)((y.Value(time) - y.Target) * scale));
+            (float)((tracks.Value(X, time) - tracks.Target(X)) * scale),
+            (float)((tracks.Value(Y, time) - tracks.Target(Y)) * scale));
         gliding = distance != Vector2.Zero;
         return distance;
     }

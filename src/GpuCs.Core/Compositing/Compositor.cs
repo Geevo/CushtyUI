@@ -292,6 +292,8 @@ public sealed partial class Compositor(GlyphCache? glyphCache = null, ImageCache
         public bool Resample;       // settled since the last sample: sample once more
         public Vector4 Base;        // sampled x, y, w, h (before ancestors' scroll offsets)
         public float BaseOpacity;
+        public float BaseHitOpacity;   // the opacity it is going to
+        public float BaseRadius;
         public Vector2 BaseScroll;       // presented scroll offset (float copy for snapshots)
         // While its scroll moves: how far its content is drawn from where it rests (see Frame.Carry).
         public Vector2 ScrollCarry;

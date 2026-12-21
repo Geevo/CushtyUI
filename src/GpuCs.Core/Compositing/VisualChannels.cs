@@ -19,13 +19,13 @@ internal sealed class VisualChannels(double[] restDelta)
     private const int FirstSprings = 16;
 
     [InlineArray(Count)]
-    private struct Values
+    internal struct Values
     {
         private double _element0;
     }
 
     [InlineArray(Count)]
-    private struct Springs
+    internal struct Springs
     {
         private SpringTrack _element0;
     }
@@ -53,6 +53,15 @@ internal sealed class VisualChannels(double[] restDelta)
     public int Growths { get; private set; }
 
     public Channels this[int slot] => new(this, slot);
+
+    /// <summary>A visual's values to read, found once: what drawing uses, which reads many and changes none.</summary>
+    public Reading Read(int slot)
+    {
+        int lent = _lent[slot];
+        return lent == 0
+            ? new Reading(ref _still[slot], ref Unsafe.NullRef<Springs>())
+            : new Reading(ref _still[slot], ref _springs[lent - 1]);
+    }
 
     /// <summary>A slot whose values are all 0 and still.</summary>
     public int Take()
@@ -213,6 +222,30 @@ internal sealed class VisualChannels(double[] restDelta)
     public readonly struct Channels(VisualChannels store, int slot)
     {
         public Channel this[int channel] => new(store, slot, channel);
+    }
+
+    /// <summary>One visual's values, as they are until something changes one.</summary>
+    public readonly ref struct Reading
+    {
+        private readonly ref Values _still;
+        private readonly ref Springs _springs; // null while it is still
+
+        internal Reading(ref Values still, ref Springs springs)
+        {
+            _still = ref still;
+            _springs = ref springs;
+        }
+
+        /// <summary>Where a channel is at <paramref name="time"/>.</summary>
+        public double Value(int channel, double time) =>
+            Unsafe.IsNullRef(ref _springs) ? _still[channel] : _springs[channel].Value(time);
+
+        /// <summary>Where a channel is, or is going.</summary>
+        public double Target(int channel) =>
+            Unsafe.IsNullRef(ref _springs) ? _still[channel] : _springs[channel].Target;
+
+        /// <summary>Whether a channel is moving.</summary>
+        public bool IsActive(int channel) => !Unsafe.IsNullRef(ref _springs) && _springs[channel].IsActive;
     }
 
     /// <summary>One value of one visual: a <see cref="SpringTrack"/> kept as a number while it is still.</summary>
