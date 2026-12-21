@@ -60,6 +60,7 @@ public partial class WindowsFrameTests
             Skip.Test("Windows only");
         }
 
+        GpuCs.Tests.Ports.Oracle.RequireSdl();
         try
         {
             return new Sdl3Window("frame test", 640, 400, resizable, WindowFrame.Custom);
@@ -221,6 +222,7 @@ public partial class WindowsFrameTests
         const uint EnterSizeMove = 0x0231, ExitSizeMove = 0x0232, Sizing = 0x0214;
         const int Right = 2;
         Sdl3Window sdl;
+        GpuCs.Tests.Ports.Oracle.RequireSdl();
         try
         {
             sdl = new Sdl3Window("frame test", 640, 400, resizable: true, WindowFrame.System);
@@ -272,6 +274,7 @@ public partial class WindowsFrameTests
         const uint EnterSizeMove = 0x0231, ExitSizeMove = 0x0232, Sizing = 0x0214;
         const int Top = 3;
         Sdl3Window sdl;
+        GpuCs.Tests.Ports.Oracle.RequireSdl();
         try
         {
             sdl = new Sdl3Window("frame test", 640, 400, resizable: true, frame);

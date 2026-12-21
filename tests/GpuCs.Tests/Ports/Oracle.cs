@@ -43,6 +43,20 @@ internal static partial class Oracle
         }
     }
 
+    /// <summary>
+    /// Skips the running test where SDL can't be loaded: its windows and renderer are in gpu-cs's tests alone, and
+    /// only those who work on gpu-cs have the library.
+    /// </summary>
+    public static void RequireSdl()
+    {
+        bool here = GpuCsNative.Linked
+            || PlatformLibraries.Resolve("SDL3", typeof(Oracle).Assembly, null) != 0;
+        if (!here)
+        {
+            Skip.Test("no SDL3 to load, which only those who work on gpu-cs have (eng/native.cs)");
+        }
+    }
+
     private static nint Resolve(string name, Assembly assembly, DllImportSearchPath? path)
     {
         bool ours = name is HarfBuzzLibrary or SheenBidiLibrary or UniBreakLibrary or FreeTypeLibrary
