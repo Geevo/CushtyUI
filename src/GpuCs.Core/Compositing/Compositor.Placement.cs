@@ -171,8 +171,8 @@ public sealed partial class Compositor
         public Vector2 Carry;
     }
 
-    // Samples where a visual is, its opacity, corners and scroll offsets from its springs. Whether a spring that places it
-    // is still going; scrollMoved is set when its scroll offset changed.
+    // Samples where a visual is, its opacity, corners and scroll offsets from its springs. Whether a spring that places
+    // it is still going; scrollMoved is set when its scroll offset changed.
     private bool SampleBase(ref Visual visual, double time, ref bool scrollMoved)
     {
         Reading tracks = _tracks.Read(visual.TrackSlot);

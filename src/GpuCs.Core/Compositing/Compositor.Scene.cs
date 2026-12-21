@@ -728,7 +728,9 @@ public sealed partial class Compositor
         ref QuadPrimitive quad = ref scene.AddQuad();
         quad.Bounds = new Vector4(left / scale, top / scale, (right - left) / scale, (bottom - top) / scale);
         float radius = Math.Clamp(
-            (float)_tracks.Read(visual.TrackSlot).Value(Radius, time), 0, MathF.Min(quad.Bounds.Z, quad.Bounds.W) * 0.5f);
+            (float)_tracks.Read(visual.TrackSlot).Value(Radius, time),
+            0,
+            MathF.Min(quad.Bounds.Z, quad.Bounds.W) * 0.5f);
         quad.CornerRadii = new Vector4(radius);
         quad.Background = Vector4.One;
         quad.BorderColor = new Vector4(
