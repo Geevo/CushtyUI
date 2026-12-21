@@ -32,10 +32,13 @@
     <Compile Include="..\Gallery\GalleryApp.cs" Link="GalleryApp.cs" />
     <Compile Include="..\Gallery\Look.cs" Link="Look.cs" />
     <Compile Include="..\Gallery\Parts.cs" Link="Parts.cs" />
+    <Compile Include="..\Gallery\Search.cs" Link="Search.cs" />
     <Compile Include="..\Gallery\SampleData.cs" Link="SampleData.cs" />
     <Compile Include="..\Gallery\CodeBehind.cs" Link="CodeBehind.cs" />
     <Compile Include="..\Gallery\Pages\*.cs" Link="Pages\%(Filename)%(Extension)" />
     <EmbeddedResource Include="..\Gallery\Pages\*.cs" LogicalName="Pages/%(Filename)%(Extension)" Link="Pages\%(Filename)%(Extension)" />
+    <AdditionalFiles Include="..\Gallery\Strings\*.txt" GpuCsStrings="Strings" />
+    <CompilerVisibleItemMetadata Include="AdditionalFiles" MetadataName="GpuCsStrings" />
   </ItemGroup>
   <Target Name="CopyNetWasmWebAssets" AfterTargets="Publish">
     <Copy SourceFiles="wwwroot\index.html;wwwroot\main.mjs;..\..\src\GpuCs.Web\wwwroot\gpucs-web.mjs;..\..\src\GpuCs.Web\wwwroot\gpucs-webgl.mjs;..\..\src\GpuCs.Web\wwwroot\gpucs-gles-shaders.mjs;..\..\src\GpuCs.Web.NetWasm\wwwroot\netwasm-bridge.mjs" DestinationFolder="$(PublishDir)" SkipUnchangedFiles="true" />

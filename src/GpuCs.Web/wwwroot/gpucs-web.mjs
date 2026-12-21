@@ -95,6 +95,8 @@ struct VsOut {
     @location(0) pixel: vec2<f32>,
     @location(1) @interpolate(flat) instance: u32,
     @location(2) local: vec2<f32>,
+    @location(3) @interpolate(flat) plain_area: vec4<f32>,  // where every pixel is plain_color (left, top, right, bottom)
+    @location(4) @interpolate(flat) plain_color: vec4<f32>, // premultiplied
 };
 
 @group(0) @binding(0) var<uniform> globals: Globals;
@@ -107,6 +109,30 @@ struct VsOut {
 @group(0) @binding(7) var<storage, read> glasses: array<Glass>;
 @group(0) @binding(8) var<storage, read> liquids: array<Liquid>;
 @group(0) @binding(9) var backdrop: texture_2d<f32>;
+
+// Where a box is only its fill, as plain_area_of in quad.hlsl: half a pixel or more inside its edges, border and clip,
+// and clear of rounded corners by whole columns (a wide box) or whole rows (a tall one). Empty, right before left,
+// where there is no such part.
+fn plain_area_of(
+    bounds: vec4<f32>, radii: vec4<f32>, border: vec4<f32>, clip: vec4<f32>, clip_radii: vec4<f32>, s: f32) -> vec4<f32> {
+    let along = select(vec2<f32>(0.0, 1.0), vec2<f32>(1.0, 0.0), bounds.z > bounds.w);
+    let corner = max(max(radii.x, radii.y), max(radii.z, radii.w));
+    let corners = min(corner, min(bounds.z, bounds.w) * 0.5) * along;
+    let start = max(max(border.wx, corners), vec2<f32>(0.0)) * s + 0.5;
+    let end = max(max(border.yz, corners), vec2<f32>(0.0)) * s + 0.5;
+
+    let clip_corner = max(max(clip_radii.x, clip_radii.y), max(clip_radii.z, clip_radii.w));
+    var clip_start = vec2<f32>(0.0);
+    var clip_end = vec2<f32>(0.01); // the clip's far edge is outside it
+    if (clip_corner > 0.0) {
+        clip_start = min(clip_corner, min(clip.z, clip.w) * 0.5) * along * s + 0.5;
+        clip_end = clip_start;
+    }
+
+    return vec4<f32>(
+        max(bounds.xy * s + start, clip.xy * s + clip_start),
+        min((bounds.xy + bounds.zw) * s - end, (clip.xy + clip.zw) * s - clip_end));
+}
 
 @vertex
 fn vs_main(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> VsOut {
@@ -150,6 +176,20 @@ fn vs_main(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> 
     out.position = vec4<f32>(ndc.x, -ndc.y, 0.0, 1.0);
     out.pixel = pixel;
     out.instance = qi;
+    out.plain_area = vec4<f32>(1.0, 1.0, 0.0, 0.0);
+    out.plain_color = vec4<f32>(0.0);
+    if (ti == 0u && q.params.z < 0.5) {
+        let border = select(q.params.xxxx, vec4<f32>(q.params.x, q.extra.yzw), q.params.w > 0.5);
+        out.plain_area = plain_area_of(q.bounds, q.radii, border, q.clip, q.clip_radii, s);
+        out.plain_color = vec4<f32>(q.background.rgb * q.background.a, q.background.a) * q.params.y;
+    } else if (ti == 0u && q.params.z > 3.5 && q.params.z < 4.5) {
+        // A shadow draws nothing under its box.
+        let spread = q.border_color.z;
+        let box = vec4<f32>(
+            q.bounds.xy + spread - q.border_color.xy, max(q.bounds.zw - 2.0 * spread, vec2<f32>(0.0)));
+        out.plain_area = plain_area_of(box, q.radii - spread, vec4<f32>(0.0), q.clip, q.clip_radii, s);
+    }
+
     return out;
 }
 
@@ -669,6 +709,10 @@ fn shade(in: VsOut) -> vec4<f32> {
 
 @fragment
 fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
+    if (all(in.local >= in.plain_area.xy) && all(in.local <= in.plain_area.zw)) {
+        return in.plain_color;
+    }
+
     let color = shade(in);
     let q = quads[in.instance];
     if (all(q.clip_radii == vec4<f32>(0.0))) {
