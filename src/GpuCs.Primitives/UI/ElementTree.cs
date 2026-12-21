@@ -980,7 +980,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
         return index;
     }
 
-    /// <summary>Popups fade in when they open and out when they close.</summary>
+    /// <summary>Popups fade in when they open and out when they close, where their motion is on.</summary>
     public bool PopupTransitions { get; set; } = true;
 
     /// <summary>Fade-in of an opening popup.</summary>
@@ -1159,8 +1159,9 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
     {
         _pageSelection.Leave(index);
 
-        // A presented popup fades out under ghost ids in the compositor; the removals below then miss.
-        if (_nodes[index].Overlay && _nodes[index].HasSentPaint && PopupTransitions)
+        // A presented popup fades out under ghost ids in the compositor; the removals below then miss. With its motion
+        // off (MotionMode.Off, Snap) it goes at once, as it came.
+        if (_nodes[index].Overlay && _nodes[index].HasSentPaint && PopupTransitions && _nodes[index].Animated)
         {
             Send(CompositorCommand.Retire(index + 1, Now));
         }

@@ -150,7 +150,8 @@ the state changes, so none re-runs `Render`.
   room made for it, uncovered as it grows, and what goes shrinks out of it, so an expanded section is never drawn
   under what moves aside for it. An element inherits this from its parent: `.Snap()` places it and what
   is inside it at once, and `.Animate(spring)` picks another spring or brings motion back inside a `Snap()`.
-  `Motion = MotionMode.Off` on the app leaves only `.Animate` parts moving, and `ReducedMotion` snaps
+  `Motion = MotionMode.Off` on the app leaves only `.Animate` parts moving (popups, hover and the focus ring
+  change at once too), and `ReducedMotion` snaps
   everything. Placed at once whatever the page says: what follows the pointer (a drag preview, and all an
   `OnDrag`, slider or column edge changes while held), what typing reflows, a virtual list's rows as it
   scrolls or when an update also moves its window, an element's first frame and a window resize. A drag and drop is not a hold: the cards and

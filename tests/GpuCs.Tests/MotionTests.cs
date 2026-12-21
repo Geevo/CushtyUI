@@ -115,6 +115,45 @@ public class MotionTests
         }
     }
 
+    // A dialog fades in as it opens and out as it closes, as all that comes and goes does, and with motion off it
+    // comes and goes at once as the rest does, the focus ring on its first field too (shown after a key): both faded
+    // with motion off, so a page opening a dialog every 50 ms drew every frame (237 a second) where it needed 20.
+    [Test]
+    [Arguments(MotionMode.Full)]
+    [Arguments(MotionMode.Off)]
+    public async Task ADialogFadesOnlyWhenMotionIsOn(MotionMode motion)
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        bool open = false;
+        var editor = new TextEditor("Ada");
+        var app = new SceneApp(ui =>
+        {
+            ui.Text("Settings");
+            if (open)
+            {
+                using (ui.Dialog(label: "Edit profile"))
+                {
+                    ui.TextField(editor, label: "Name");
+                }
+            }
+        })
+        {
+            Motion = motion,
+        };
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 300, Fonts = fonts });
+        host.Key(Keys.Tab); // what has the focus from here on shows the ring
+        host.Settle();
+        bool fades = motion == MotionMode.Full;
+        foreach (bool opening in new[] { true, false })
+        {
+            open = opening;
+            app.Rerender();
+            host.Advance(1 / 60.0);
+            await Assert.That(host.Compositor.IsAnimating).IsEqualTo(fades);
+            host.Settle();
+        }
+    }
+
     [Test]
     public async Task AWindowDrawnOnTheCpuHasItsMotionOff()
     {

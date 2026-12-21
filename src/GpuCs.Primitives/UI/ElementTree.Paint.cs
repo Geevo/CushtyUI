@@ -66,7 +66,7 @@ public sealed partial class ElementTree<TMsg>
             SendPaint(index, VisualProperty.CornerRadius, new Vector4(radius, 0, 0, 0), in motion);
         }
 
-        if (first && node.Overlay && PopupTransitions)
+        if (first && node.Overlay && PopupTransitions && node.Animated)
         {
             SendPaint(index, VisualProperty.Opacity, default);
             SendPaint(index, VisualProperty.Opacity, new Vector4(look.Opacity, 0, 0, 0), true, PopupFadeIn);
@@ -209,7 +209,10 @@ public sealed partial class ElementTree<TMsg>
         ref Node node = ref _nodes[index];
         ref PaintStyle paint = ref node.Paint;
         bool first = !node.HasSentPaint;
-        bool animate = !first && !_snapPaint && (_themeFade || node.Animated || interaction);
+        // Hover, press and the focus ring ease on and off, unless the app turned motion off: then they change at once,
+        // as the rest does, but where an element asks for motion with Animate.
+        bool feedbackEases = interaction && Motion != MotionMode.Off;
+        bool animate = !first && !_snapPaint && (_themeFade || node.Animated || feedbackEases);
         // The theme's spring is for movement; colours change on the quick interaction spring unless asked otherwise.
         SpringSpec spec;
         if (_themeFade)
