@@ -355,7 +355,7 @@ public static class ElementChecks
             bool draws = paint.Fill.A > 0.01f
                 || paint.Gradient != GradientKind.None
                 || paint.BorderWidth > 0 && paint.BorderColor.A > 0.01f
-                || !paint.Shadow.IsNone
+                || paint.HasShadow
                 || (element.Flags & (ElementFlags.Text | ElementFlags.Icon)) != 0
                 || element.Kind is "Image" or "Plot" or "TextField";
             bool takes = (element.Flags & (ElementFlags.Clickable | ElementFlags.Scrolls | ElementFlags.Draggable
@@ -573,7 +573,7 @@ public static class ElementChecks
             ColorF fill = paint.Fill with { A = paint.Fill.A * here.Opacity };
             if (paint.Gradient != GradientKind.None)
             {
-                ColorF farEnd = paint.GradientTo with { A = paint.GradientTo.A * here.Opacity };
+                ColorF farEnd = element.Extras.GradientTo with { A = element.Extras.GradientTo.A * here.Opacity };
                 return here with
                 {
                     Background = ColorF.Over(here.Background, fill),
@@ -763,7 +763,7 @@ public static class ElementChecks
 
                 float alpha = opacity * sibling.Paint.Opacity;
                 ColorF far = sibling.Paint.Gradient != GradientKind.None
-                    ? sibling.Paint.GradientTo
+                    ? sibling.Extras.GradientTo
                     : sibling.Paint.Fill;
                 background = ColorF.Over(background, sibling.Paint.Fill with { A = sibling.Paint.Fill.A * alpha });
                 background2 = ColorF.Over(background2, far with { A = far.A * alpha });

@@ -239,7 +239,7 @@ public sealed partial class ElementTree<TMsg>
             TakeOverlay(ref node, index, in _render.Overlays[desc.Overlay]);
         }
 
-        TakeArrival(ref node, in desc);
+        TakeArrival(ref node, index, in desc);
         TakeClip(ref node, index, in desc, in state);
         if ((parts & Features.Section) != 0)
         {
@@ -484,12 +484,26 @@ public sealed partial class ElementTree<TMsg>
     private void TakeMotion(ref Node node, int index, in ElementDesc<TMsg> desc)
     {
         ref readonly MotionDesc motion = ref _render.Motions[desc.Motion];
-        node.Transition = motion.Transition;
-        if (motion.Loop != node.SentLoop)
+        bool own = motion.Loop != default || motion.Transition != default;
+        if (!own && !node.HasOwnMotion)
         {
-            node.SentLoop = motion.Loop;
+            return;
+        }
+
+        if (motion.Loop != _ownMotions[index].SentLoop)
+        {
             Send(CompositorCommand.Loop(
                 index + 1, (LoopKind)motion.Loop.X, motion.Loop.Y, Now, motion.Loop.Z, motion.Loop.W));
+        }
+
+        node.HasOwnMotion = own;
+        if (own)
+        {
+            _ownMotions.Set(index, new OwnMotion { Transition = motion.Transition, SentLoop = motion.Loop });
+        }
+        else
+        {
+            _ownMotions.Drop(index);
         }
     }
 
@@ -534,7 +548,7 @@ public sealed partial class ElementTree<TMsg>
     }
 
     // How it comes in, if it is new.
-    private void TakeArrival(ref Node node, in ElementDesc<TMsg> desc)
+    private void TakeArrival(ref Node node, int index, in ElementDesc<TMsg> desc)
     {
         // What comes into a parent already on screen fades in, as what moves springs, unless something else
         // brings it: a popup, a morph or transition, a virtual list's rows (EnterRow).
@@ -547,9 +561,12 @@ public sealed partial class ElementTree<TMsg>
                 && !_nodes[node.Parent].Virtual
                 && !node.Overlay
                 && desc.Paint.Morph == 0
-                && node.Transition.Kind == TransitionKind.Morph;
+                && _ownMotions[index].Transition.Kind == TransitionKind.Morph;
         }
     }
+
+    private static bool MovesContents(in OwnMotion motion) =>
+        motion.SentLoop.X != 0 || motion.Transition.Kind != TransitionKind.Morph;
 
     // What clips it and moves it, and whether it groups what it holds.
     private void TakeClip(ref Node node, int index, in ElementDesc<TMsg> desc, in Inherited state)
@@ -568,9 +585,8 @@ public sealed partial class ElementTree<TMsg>
 
         // A loop moves its subtree too, and so does a transition, and so does a sticky element held where it's
         // held: what it holds (a search row's field) moves with it, not with the scroller.
-        bool moves = !desc.Paint.Transform.IsIdentity
-            || node.SentLoop.X != 0
-            || node.Transition.Kind != TransitionKind.Morph
+        bool moves = (desc.Paint.HasTransform && !_render.Extras[desc.Extras].Transform.IsIdentity)
+            || (node.HasOwnMotion && MovesContents(in _ownMotions[index]))
             || node.Sticky;
         if (moves)
         {
@@ -811,12 +827,14 @@ public sealed partial class ElementTree<TMsg>
 
         // A child of a liquid group is one of its shapes.
         int liquidGroup = node.Parent >= 0 && _nodes[node.Parent].Paint.LiquidBlend > 0 ? node.Parent + 1 : 0;
-        if (node.SentLiquidBlend != node.Paint.LiquidBlend || node.SentLiquidGroup != liquidGroup)
+        ref readonly SentEffects sent = ref _sentEffects[index];
+        if (sent.LiquidBlend != node.Paint.LiquidBlend || sent.LiquidGroup != liquidGroup)
         {
             Send(CompositorCommand.Set(index + 1, VisualProperty.Liquid,
                 new Vector4(node.Paint.LiquidBlend, BitConverter.Int32BitsToSingle(liquidGroup), 0, 0), Now));
-            node.SentLiquidBlend = node.Paint.LiquidBlend;
-            node.SentLiquidGroup = liquidGroup;
+            ref SentEffects effects = ref _sentEffects.Of(index);
+            effects.LiquidBlend = node.Paint.LiquidBlend;
+            effects.LiquidGroup = liquidGroup;
         }
     }
 
@@ -846,7 +864,7 @@ public sealed partial class ElementTree<TMsg>
             // tilted pill. The old one shrinks into the new one's box as it fades, and the new one comes in where it
             // is (FinishReplacements). Role alone isn't the test: a password field shown and hidden changes role and
             // keeps its focus.
-            bool loops = met.SentLoop.X != motion.Loop.X;
+            bool loops = _ownMotions[child].SentLoop.X != motion.Loop.X;
             // So is one placed over the window where an element in the flow was, or the other way: a palette's scrim,
             // made on the line of the empty box the palette leaves while shut, took the box's node and, in a page
             // that springs, grew across the window out of the box's place rather than fading in over all of it.
@@ -865,7 +883,7 @@ public sealed partial class ElementTree<TMsg>
             _nodes[child].Path = ElementPath.Mix(_nodes[parent].Path, key);
             if (replaced >= 0)
             {
-                ref Node old = ref _nodes[replaced];
+                ref Arrival old = ref _arrivals.Of(replaced);
                 old.ReplacedBy = child + 1;
                 old.ReplacerLoops = motion.Loop.X != 0;
             }
@@ -901,7 +919,7 @@ public sealed partial class ElementTree<TMsg>
             int old = _scratch[i];
             ref Node node = ref _nodes[old];
             bool stays = node.Generation == _generation || node.StaysGeneration == _generation;
-            if (stays || node.Overlay || node.Paint.Morph != 0 || node.ReplacedBy != 0)
+            if (stays || node.Overlay || node.Paint.Morph != 0 || _arrivals[old].ReplacedBy != 0)
             {
                 continue;
             }
@@ -957,7 +975,7 @@ public sealed partial class ElementTree<TMsg>
             if (_nodes[old].HasSentRect
                 && _nodes[old].HasSentPaint
                 && _animateLayout
-                && (_nodes[old].Paint.Morph != 0 || _nodes[old].ReplacedBy != 0))
+                && (_nodes[old].Paint.Morph != 0 || _arrivals[old].ReplacedBy != 0))
             {
                 AddMorphSource(old);
             }

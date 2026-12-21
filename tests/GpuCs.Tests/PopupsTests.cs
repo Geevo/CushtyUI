@@ -14,7 +14,7 @@ public class PopupsTests
     public PopupsTests()
     {
         _popups = new Popups(_nodes);
-        _bounds = new PopupBounds(_nodes, new OnScreen(_nodes));
+        _bounds = new PopupBounds(_nodes, new OnScreen(_nodes, new()));
         _window = Laid(_nodes.Add(-1, 0), new RectF(0, 0, 400, 300));
     }
 

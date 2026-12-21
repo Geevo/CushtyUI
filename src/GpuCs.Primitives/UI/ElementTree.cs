@@ -217,6 +217,15 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
     private Track[] _renderTracks = [];
     private Ui<TMsg> _render = null!; // the last Update's description, for its elements' parts
     private readonly NodeStore<PaintExtras> _extras = new(); // what Node.Paint says the element has of them
+    private readonly NodeStore<SentEffects> _sentEffects = new(); // for those with Node.HasSentEffects, or in a liquid
+    private readonly NodeStore<OwnMotion> _ownMotions = new(); // for those with Node.HasOwnMotion
+    private readonly NodeStore<SentPicture> _pictures = new(); // for those with Node.HasPicture
+    private readonly NodeStore<Arrival> _arrivals = new();
+
+    /// <summary>How many elements have paint, a picture or motion few do (tests: none once they are gone).</summary>
+    internal int RareParts =>
+        _extras.Count + _sentEffects.Count + _ownMotions.Count + _pictures.Count + _arrivals.Count;
+
     private KeyBinding<TMsg>[] _renderKeyBindings = [];
     // custom controls' handlers and values (Node.HasInput)
     private readonly NodeStore<InputDesc<TMsg>> _inputs = new();
@@ -256,7 +265,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
     public ElementTree(ICompositorSink sink)
     {
         _sender = new Sender(sink);
-        _onScreen = new OnScreen(_nodes);
+        _onScreen = new OnScreen(_nodes, _sentEffects);
         _marks = new Marks(_nodes, _sender);
         _scrollers = new Scrollers(_nodes, _sender);
         _fields = new Fields(_nodes, _sender, _marks, _scrollers);
@@ -282,7 +291,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
         _controls = new Controls(_nodes, _sender, _pointer, _focus, _popups, this, _parts, this);
         _focusAreas = new FocusAreas(_nodes, _focus, this);
         _heldDrag = new HeldDrag(_onScreen);
-        _layout = new ElementLayout(_nodes, _sender, _fields, _popups, _popupBounds, _listPlace, this);
+        _layout = new ElementLayout(
+            _nodes, _sender, _fields, _popups, _popupBounds, _listPlace, _pictures, this);
         _stickies = new StickyElements(_nodes, _sender);
         CreateNode(parent: -1, key: 0); // root = node 0
         _nodes[0].Path = ElementPath.Root;
@@ -496,15 +506,16 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
 
             ref MorphSource src = ref _morphFrom[found];
             src.Matched = true;
-            if (node.Transition.Kind != TransitionKind.Morph)
+            ref readonly Transition transition = ref _ownMotions[index].Transition;
+            if (transition.Kind != TransitionKind.Morph)
             {
                 src.Transitioned = true;
-                src.By = node.Transition;
-                Enter(index, node.Transition, src.Rect);
+                src.By = transition;
+                Enter(index, in transition, src.Rect);
                 continue;
             }
 
-            node.MorphFrom = found + 1;
+            _arrivals.Of(index).MorphFrom = found + 1;
             SpringSpec spec = node.OwnSpring ? node.Spring : MorphSpring;
             Send(CompositorCommand.Set(index + 1, VisualProperty.Fill, src.Fill.ToVector4(), Now));
             Send(CompositorCommand.Animate(index + 1, VisualProperty.Fill, node.SentFill.ToVector4(), spec, Now));
@@ -544,7 +555,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
                 Send(CompositorCommand.Set(index + 1, VisualProperty.BorderWidth, default, Now));
                 Send(CompositorCommand.Set(index + 1, VisualProperty.ShadowColor, default, Now));
                 Send(CompositorCommand.Set(index + 1, VisualProperty.GradientColor, default, Now));
-                if (_nodes[index].SentIsGlass)
+                if (_sentEffects[index].IsGlass)
                 {
                     Send(CompositorCommand.Set(index + 1, VisualProperty.GlassLook, default, Now));
                 }
@@ -662,11 +673,12 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
             return;
         }
 
-        rowNode.EnterGeneration = _generation;
+        ref Arrival arrival = ref _arrivals.Of(child);
+        arrival.EnterGeneration = _generation;
         if (carried != 0)
         {
-            rowNode.EnterShift = carried;
-            rowNode.EnterFades = false;
+            arrival.EnterShift = carried;
+            arrival.EnterFades = false;
             return;
         }
 
@@ -676,8 +688,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
         }
 
         float stride = _nodes[list].VRowHeight + _nodes[list].Layout.Gap;
-        rowNode.EnterShift = RowPlaces.TopOf(ref _nodes[list], run) - stride - RowPlaces.TopOf(ref _nodes[list], row);
-        rowNode.EnterFades = true;
+        arrival.EnterShift = RowPlaces.TopOf(ref _nodes[list], run) - stride - RowPlaces.TopOf(ref _nodes[list], row);
+        arrival.EnterFades = true;
     }
 
     // A row going from a list whose rows move: it and all it places slide by dy and fade out under ghost ids.
@@ -881,7 +893,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
 
         ref Node node = ref _nodes[index];
         // Replaced, it is no morph source for others: it goes into what took its key.
-        int replacer = node.ReplacedBy;
+        int replacer = _arrivals[index].ReplacedBy;
         _morphFrom[_morphFromCount++] = new MorphSource
         {
             Key = replacer != 0 ? 0 : node.Paint.Morph,
@@ -893,9 +905,9 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
             Replacer = replacer,
         };
         // What stopped looping (a spinner that becomes a button again) grows from its box, as a morph does.
-        if (replacer != 0 && !node.ReplacerLoops)
+        if (replacer != 0 && !_arrivals[index].ReplacerLoops)
         {
-            _nodes[replacer - 1].MorphFrom = _morphFromCount;
+            _arrivals.Of(replacer - 1).MorphFrom = _morphFromCount;
         }
     }
 
@@ -935,7 +947,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
                 if (_nodes[replacement].HasSentPaint)
                 {
                     FadeIn(replacement, VisualProperty.Opacity, new Vector4(_nodes[replacement].SentOpacity, 0, 0, 0));
-                    if (_nodes[replacement].SentLoop.X != 0)
+                    if (_ownMotions[replacement].SentLoop.X != 0)
                     {
                         var halfSize = new Vector4(0, 0, 0.5f, 0.5f);
                         int visual = replacement + 1;
@@ -964,6 +976,10 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
     {
         _clicks.Resize(size);
         _extras.Resize(size);
+        _sentEffects.Resize(size);
+        _ownMotions.Resize(size);
+        _pictures.Resize(size);
+        _arrivals.Resize(size);
         _linkMessages.Resize(size);
         _dismiss.Resize(size);
         _contextMenus.Resize(size);
@@ -1063,15 +1079,32 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
         }
     }
 
+    // What it shows as last sent, to change; made for the first it shows.
+    private ref SentPicture PictureOf(ref Node node, int index)
+    {
+        node.HasPicture = true;
+        return ref _pictures.Of(index);
+    }
+
+    // Whether it draws an icon or a plot, in its text's colour.
+    private bool DrawsShape(int index) =>
+        _nodes[index].HasPicture && (_pictures[index].PathId != 0 || _pictures[index].PlotId != 0);
+
     private void SyncImage(ref Node node, int index, ref ElementDesc<TMsg> desc)
     {
         ref readonly PictureDesc picture = ref _render.Pictures[desc.Picture];
         ImageSource? image = picture.Image;
         _images[index] = image;
+        if (image == null && !node.HasPicture)
+        {
+            return;
+        }
+
+        ref SentPicture sent = ref PictureOf(ref node, index);
         int id = image?.Id ?? 0;
         ImageState state = image?.State ?? ImageState.Loading;
-        bool changed = id != node.SentImageId || state != node.SentImageState;
-        if (!changed && (id == 0 || picture.Fit == node.SentFit))
+        bool changed = id != sent.ImageId || state != sent.ImageState;
+        if (!changed && (id == 0 || picture.Fit == sent.Fit))
         {
             return;
         }
@@ -1083,16 +1116,16 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
 
         if (image is { State: ImageState.Ready })
         {
-            node.PictureSize = image.Size;
+            sent.Size = image.Size;
         }
-        else if (node.SentImageState == ImageState.Ready)
+        else if (sent.ImageState == ImageState.Ready)
         {
-            node.PictureSize = default;
+            sent.Size = default;
         }
 
-        node.SentImageId = id;
-        node.SentImageState = state;
-        node.SentFit = picture.Fit;
+        sent.ImageId = id;
+        sent.ImageState = state;
+        sent.Fit = picture.Fit;
         Send(CompositorCommand.Image(index + 1, id, picture.Fit, (int)state, Now));
     }
 
@@ -1102,21 +1135,22 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
     {
         VectorPath? path = _render.Pictures[desc.Picture].IconPath;
         int id = path?.Id ?? 0;
-        if (id == node.SentPathId)
+        if (id == _pictures[index].PathId)
         {
             return false;
         }
 
-        bool toggled = id == 0 != (node.SentPathId == 0);
+        ref SentPicture sent = ref PictureOf(ref node, index);
+        bool toggled = id == 0 != (sent.PathId == 0);
         Vector2 size = path == null ? default : new Vector2(path.ViewBox.Width, path.ViewBox.Height);
-        if (size != node.PictureSize)
+        if (size != sent.Size)
         {
             _nodes.MarkDirty(index);
         }
 
-        node.PictureSize = size;
-        node.SentPathId = id;
-        node.IconPath = path;
+        sent.Size = size;
+        sent.PathId = id;
+        sent.IconPath = path;
         Send(CompositorCommand.Path(index + 1, id, Now));
         return toggled;
     }
@@ -1128,28 +1162,29 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
         ref readonly PictureDesc picture = ref _render.Pictures[desc.Picture];
         PlotSeries? series = picture.Plot;
         int id = series?.Id ?? 0;
-        if (id == 0 && node.SentPlotId == 0)
+        if (id == 0 && _pictures[index].PlotId == 0)
         {
             return false;
         }
 
-        if (id == node.SentPlotId && series!.Version == node.SentPlotVersion && picture.PlotWidth == node.SentPlotWidth
-            && picture.PlotArea == node.SentPlotArea)
+        ref SentPicture sent = ref PictureOf(ref node, index);
+        if (id == sent.PlotId && series!.Version == sent.PlotVersion && picture.PlotWidth == sent.PlotWidth
+            && picture.PlotArea == sent.PlotArea)
         {
             return false;
         }
 
-        bool toggled = id == 0 != (node.SentPlotId == 0);
-        node.SentPlotId = id;
+        bool toggled = id == 0 != (sent.PlotId == 0);
+        sent.PlotId = id;
         if (series == null)
         {
             Send(CompositorCommand.Rects(index + 1, 0, Now));
             return toggled;
         }
 
-        node.SentPlotVersion = series.Version;
-        node.SentPlotWidth = picture.PlotWidth;
-        node.SentPlotArea = picture.PlotArea;
+        sent.PlotVersion = series.Version;
+        sent.PlotWidth = picture.PlotWidth;
+        sent.PlotArea = picture.PlotArea;
         ReadOnlySpan<float> values = series.Values;
         Send(CompositorCommand.Rects(index + 1, values.Length + 1, Now));
         Send(CompositorCommand.Rect(index + 1, CommandKind.PlotStyle, picture.PlotWidth, picture.PlotArea, 0, 0, Now));
@@ -1280,15 +1315,18 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
         _labels[index] = null;
         _labelLengths[index] = 0;
         _a11y[index] = default;
-        node.IconPath = null;
+        _extras.Drop(index);
+        _sentEffects.Drop(index);
+        _ownMotions.Drop(index);
+        _pictures.Drop(index);
+        _arrivals.Drop(index);
         _marks.Forget(index);
         _fields.Drop(index);
         _fieldDrawing.Drop(index);
         _documents.Drop(index);
         _matches.Drop(index);
         _misspellings.Drop(index);
-        node.VHeaders = null;
-        node.VRows = null;
+        node.List = null;
         ReleaseText(index);
     }
 
@@ -1943,7 +1981,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
         {
             for (int node = 0; node < _nodes.HighWater; node++)
             {
-                if (_images[node] is { } image && image.State != _nodes[node].SentImageState)
+                if (_images[node] is { } image && image.State != _pictures[node].ImageState)
                 {
                     return true;
                 }
@@ -1995,14 +2033,14 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
         }
 
         var bounds = new Vector4(rect.X, rect.Y, rect.Width, rect.Height);
-        bool enters = node.EnterGeneration == _generation;
-        bool parentMorphs = node.Parent >= 0 && _nodes[node.Parent].MorphGeneration == _generation;
+        bool enters = _arrivals[index].EnterGeneration == _generation;
+        bool parentMorphs = node.Parent >= 0 && _arrivals[node.Parent].MorphGeneration == _generation;
         bool animate = node.Animated && !node.Follow && _animateLayout && node.HasSentRect;
-        if (!node.HasSentRect && (node.MorphFrom != 0 || enters || parentMorphs))
+        if (!node.HasSentRect && (_arrivals[index].MorphFrom != 0 || enters || parentMorphs))
         {
             StartMorph(index, ref node, rect, bounds, enters);
         }
-        else if (node.MorphGeneration == _generation)
+        else if (_arrivals[index].MorphGeneration == _generation)
         {
             RestartMorph(index, ref node, rect, bounds);
         }
@@ -2025,43 +2063,44 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
     private void StartMorph(int index, ref Node node, RectF rect, Vector4 bounds, bool enters)
     {
         RectF from;
-        if (node.MorphFrom != 0)
+        ref Arrival arrival = ref _arrivals.Of(index);
+        if (arrival.MorphFrom != 0)
         {
-            RectF src = _morphFrom[node.MorphFrom - 1].Rect;
-            node.MorphFrom = 0;
-            node.MorphShift = new Vector2(src.X - rect.X, src.Y - rect.Y);
-            node.MorphSpec = node.OwnSpring ? node.Spring : MorphSpring;
-            node.MorphSource = src;
+            RectF src = _morphFrom[arrival.MorphFrom - 1].Rect;
+            arrival.MorphFrom = 0;
+            arrival.MorphShift = new Vector2(src.X - rect.X, src.Y - rect.Y);
+            arrival.MorphSpec = node.OwnSpring ? node.Spring : MorphSpring;
+            arrival.MorphSource = src;
             from = src;
         }
         else if (enters)
         {
             // A row coming into a list whose rows move: from EnterShift above or below, with its contents.
-            node.MorphSource = default;
-            node.MorphShift = new Vector2(0, node.EnterShift);
-            node.MorphSpec = node.Spring;
-            from = new RectF(rect.X, rect.Y + node.EnterShift, rect.Width, rect.Height);
+            arrival.MorphSource = default;
+            arrival.MorphShift = new Vector2(0, arrival.EnterShift);
+            arrival.MorphSpec = node.Spring;
+            from = new RectF(rect.X, rect.Y + arrival.EnterShift, rect.Width, rect.Height);
         }
         else
         {
-            ref Node parent = ref _nodes[node.Parent];
-            node.MorphSource = default;
-            node.MorphShift = parent.MorphShift;
-            node.MorphSpec = parent.MorphSpec;
-            from = new RectF(rect.X + node.MorphShift.X, rect.Y + node.MorphShift.Y, rect.Width, rect.Height);
+            ref readonly Arrival parent = ref _arrivals[node.Parent];
+            arrival.MorphSource = default;
+            arrival.MorphShift = parent.MorphShift;
+            arrival.MorphSpec = parent.MorphSpec;
+            from = new RectF(rect.X + arrival.MorphShift.X, rect.Y + arrival.MorphShift.Y, rect.Width, rect.Height);
             if (parent.EnterGeneration == _generation)
             {
-                node.EnterGeneration = _generation;
-                node.EnterFades = parent.EnterFades;
+                arrival.EnterGeneration = _generation;
+                arrival.EnterFades = parent.EnterFades;
                 enters = true;
             }
         }
 
-        node.MorphGeneration = _generation;
+        arrival.MorphGeneration = _generation;
         var start = new Vector4(from.X, from.Y, from.Width, from.Height);
         Send(CompositorCommand.Set(index + 1, VisualProperty.Bounds, start, Now));
-        Send(CompositorCommand.Animate(index + 1, VisualProperty.Bounds, bounds, node.MorphSpec, Now));
-        if (enters && node.EnterFades)
+        Send(CompositorCommand.Animate(index + 1, VisualProperty.Bounds, bounds, arrival.MorphSpec, Now));
+        if (enters && arrival.EnterFades)
         {
             FadeIn(index, VisualProperty.Opacity, new Vector4(node.SentOpacity, 0, 0, 0));
         }
@@ -2075,12 +2114,13 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
     // text drawn at that size already and what follows it sliding past.
     private void RestartMorph(int index, ref Node node, RectF rect, Vector4 bounds)
     {
-        RectF from = node.MorphSource.Width > 0 || node.MorphSource.Height > 0
-            ? node.MorphSource
-            : new RectF(rect.X + node.MorphShift.X, rect.Y + node.MorphShift.Y, rect.Width, rect.Height);
+        ref readonly Arrival arrival = ref _arrivals[index];
+        RectF from = arrival.MorphSource.Width > 0 || arrival.MorphSource.Height > 0
+            ? arrival.MorphSource
+            : new RectF(rect.X + arrival.MorphShift.X, rect.Y + arrival.MorphShift.Y, rect.Width, rect.Height);
         var start = new Vector4(from.X, from.Y, from.Width, from.Height);
         Send(CompositorCommand.Set(index + 1, VisualProperty.Bounds, start, Now));
-        Send(CompositorCommand.Animate(index + 1, VisualProperty.Bounds, bounds, node.MorphSpec, Now));
+        Send(CompositorCommand.Animate(index + 1, VisualProperty.Bounds, bounds, arrival.MorphSpec, Now));
         node.SentRect = rect;
     }
 

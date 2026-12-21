@@ -7,7 +7,7 @@ namespace GpuCs.UI;
 /// Where the elements are on the screen now, after scrolling and motion: from what was last presented, or where
 /// nothing was, from where they were sent or laid out.
 /// </summary>
-internal sealed class OnScreen(Nodes nodes)
+internal sealed class OnScreen(Nodes nodes, NodeStore<SentEffects> effects)
 {
     /// <summary>Whether the element is laid out right to left, its start on the right.</summary>
     public bool RightToLeft(int node) => node >= 0 && nodes[node].RightToLeft;
@@ -188,9 +188,10 @@ internal sealed class OnScreen(Nodes nodes)
                 }
             }
 
-            if (!above.SentTransform.IsIdentity)
+            ref readonly SentEffects sent = ref effects[at];
+            if (sent.HasTransform && !sent.Transform.IsIdentity)
             {
-                Matrix3x2 moved = TransformMatrix(above.SentTransform, above.Rect);
+                Matrix3x2 moved = TransformMatrix(in sent.Transform, above.Rect);
                 shown = PresentationSnapshot.TransformBounds(moved, shown);
                 toWindow *= moved;
             }

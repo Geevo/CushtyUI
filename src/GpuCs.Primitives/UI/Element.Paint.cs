@@ -260,13 +260,17 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// </summary>
     public Element<TMsg> Shadow(float offsetX, float offsetY, float blur, ColorF color, float spread = 0)
     {
-        Desc.Paint.Shadow = new BoxShadow(offsetX, offsetY, blur, color, spread);
-        return this;
+        return Shadow(new BoxShadow(offsetX, offsetY, blur, color, spread));
     }
 
     public Element<TMsg> Shadow(in BoxShadow shadow)
     {
-        Desc.Paint.Shadow = shadow;
+        Desc.Paint.HasShadow = !shadow.IsNone;
+        if (Desc.Paint.HasShadow || Desc.Extras != 0)
+        {
+            ExtrasPart.Shadow = shadow;
+        }
+
         return this;
     }
 
@@ -330,12 +334,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
             ExtrasPart.GlassText = _ui.Theme.Text;
         }
 
-        if (Desc.Paint.Shadow.IsNone)
-        {
-            Desc.Paint.Shadow = style.Shadow;
-        }
-
-        return this;
+        return Desc.Paint.HasShadow ? this : Shadow(style.Shadow);
     }
 
     /// <summary>
@@ -348,10 +347,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
         Desc.Paint.BorderWidth = thickness;
         Desc.Paint.BorderColor = track;
         Desc.Paint.Fill = start;
-        Desc.Paint.Gradient = GradientKind.Ring;
-        Desc.Paint.GradientTo = end;
-        Desc.Paint.GradientAngle = angleDegrees;
-        Desc.Paint.StripeWidth = thickness;
+        SetGradient(GradientKind.Ring, end, angleDegrees, thickness);
         return this;
     }
 
@@ -362,9 +358,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     public Element<TMsg> LinearGradient(ColorF from, ColorF to, float angleDegrees = 180)
     {
         Desc.Paint.Fill = from;
-        Desc.Paint.Gradient = GradientKind.Linear;
-        Desc.Paint.GradientTo = to;
-        Desc.Paint.GradientAngle = angleDegrees;
+        SetGradient(GradientKind.Linear, to, angleDegrees);
         return this;
     }
 
@@ -372,11 +366,22 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     public Element<TMsg> Gradient(GradientFill gradient)
     {
         Desc.Paint.Fill = gradient.From;
-        Desc.Paint.Gradient = gradient.Kind;
-        Desc.Paint.GradientTo = gradient.To;
-        Desc.Paint.GradientAngle = gradient.Angle;
-        Desc.Paint.StripeWidth = gradient.Width;
+        SetGradient(gradient.Kind, gradient.To, gradient.Angle, gradient.Width);
         return this;
+    }
+
+    private void SetGradient(GradientKind kind, ColorF to, float angle, float stripeWidth = 0)
+    {
+        Desc.Paint.Gradient = kind;
+        if (kind == GradientKind.None && Desc.Extras == 0)
+        {
+            return;
+        }
+
+        ref PaintExtras extras = ref ExtrasPart;
+        extras.GradientTo = to;
+        extras.GradientAngle = angle;
+        extras.StripeWidth = stripeWidth;
     }
 
     /// <summary>
@@ -387,9 +392,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     public Element<TMsg> RadialGradient(ColorF inner, ColorF outer, RadialExtent extent = RadialExtent.Corners)
     {
         Desc.Paint.Fill = inner;
-        Desc.Paint.Gradient = extent == RadialExtent.Edges ? GradientKind.RadialToEdges : GradientKind.Radial;
-        Desc.Paint.GradientTo = outer;
-        Desc.Paint.GradientAngle = 0;
+        SetGradient(extent == RadialExtent.Edges ? GradientKind.RadialToEdges : GradientKind.Radial, outer, 0);
         return this;
     }
 
@@ -402,10 +405,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     public Element<TMsg> Stripes(ColorF first, ColorF second, float width, float angleDegrees = 180)
     {
         Desc.Paint.Fill = first;
-        Desc.Paint.Gradient = GradientKind.Stripes;
-        Desc.Paint.GradientTo = second;
-        Desc.Paint.GradientAngle = angleDegrees;
-        Desc.Paint.StripeWidth = width;
+        SetGradient(GradientKind.Stripes, second, angleDegrees, width);
         return this;
     }
 

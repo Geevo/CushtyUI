@@ -33,6 +33,7 @@ internal sealed class ElementLayout
     private readonly Popups _popups;
     private readonly PopupBounds _popupBounds;
     private readonly ListPlace _listPlace;
+    private readonly NodeStore<SentPicture> _pictures;
     private readonly ILayoutHost _host;
     private readonly ChildRoom _room;
     private readonly WrappedLines _lines;
@@ -48,6 +49,7 @@ internal sealed class ElementLayout
         Popups popups,
         PopupBounds popupBounds,
         ListPlace listPlace,
+        NodeStore<SentPicture> pictures,
         ILayoutHost host)
     {
         _nodes = nodes;
@@ -55,6 +57,7 @@ internal sealed class ElementLayout
         _popups = popups;
         _popupBounds = popupBounds;
         _listPlace = listPlace;
+        _pictures = pictures;
         _host = host;
         _room = new ChildRoom(nodes);
         _lines = new WrappedLines(nodes, _room);
@@ -207,9 +210,10 @@ internal sealed class ElementLayout
 
         float width = layout.Width.Kind == SizeKind.Fixed ? layout.Width.Value : contentW + layout.Padding.Horizontal;
         float height = layout.Height.Kind == SizeKind.Fixed ? layout.Height.Value : contentH + layout.Padding.Vertical;
-        if (node.PictureSize.X > 0)
+        if (node.HasPicture && _pictures[index].Size.X > 0)
         {
-            (width, height) = LayoutRules.PictureSize(in layout, node.PictureSize, width, height, node.AspectAt);
+            ref readonly SentPicture picture = ref _pictures[index];
+            (width, height) = LayoutRules.PictureSize(in layout, picture.Size, width, height, picture.AspectAt);
         }
 
         node.Measured = new Vector2(
@@ -299,7 +303,7 @@ internal sealed class ElementLayout
         node.HasRect = true;
         node.ArrangeDirty = false;
         _host.Placed(index);
-        if (node.PictureSize.X > 0 && rect.Width != node.AspectAt)
+        if (node.HasPicture && _pictures[index].Size.X > 0 && rect.Width != _pictures[index].AspectAt)
         {
             FollowAspect(index);
         }
@@ -350,8 +354,9 @@ internal sealed class ElementLayout
             return;
         }
 
-        node.AspectAt = node.Rect.Width;
-        float natural = node.PictureSize.Y / node.PictureSize.X;
+        ref SentPicture picture = ref _pictures.Of(index);
+        picture.AspectAt = node.Rect.Width;
+        float natural = picture.Size.Y / picture.Size.X;
         float height = ((node.Rect.Width - node.Layout.Padding.Horizontal) * natural) + node.Layout.Padding.Vertical;
         if (MathF.Abs(height - node.Rect.Height) > 0.25f)
         {

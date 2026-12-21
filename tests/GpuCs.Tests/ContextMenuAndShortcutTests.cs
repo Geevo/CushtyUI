@@ -146,7 +146,7 @@ public class ContextMenuAndShortcutTests
             host.ContextClick(row.Bounds.X + 40, row.Bounds.Y + 10);
             host.Settle();
             int menu = host.Elements.ElementOfVisual(Menu(host).VisualId);
-            BoxShadow shadow = host.Elements.TryInspect(menu, out ElementInfo info) ? info.Paint.Shadow : default;
+            BoxShadow shadow = host.Elements.TryInspect(menu, out ElementInfo info) ? info.Extras.Shadow : default;
             bool themes = shadow == Theme.Dark.PopupShadow || shadow == Theme.Light.PopupShadow;
             await Assert.That(themes && !shadow.IsNone).IsTrue().Because($"{shadow}");
         }
