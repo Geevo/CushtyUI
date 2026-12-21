@@ -29,9 +29,12 @@
     <Compile Include="..\Gallery\GalleryApp.cs" Link="GalleryApp.cs" />
     <Compile Include="..\Gallery\Look.cs" Link="Look.cs" />
     <Compile Include="..\Gallery\Parts.cs" Link="Parts.cs" />
+    <Compile Include="..\Gallery\Search.cs" Link="Search.cs" />
     <Compile Include="..\Gallery\SampleData.cs" Link="SampleData.cs" />
     <Compile Include="..\Gallery\CodeBehind.cs" Link="CodeBehind.cs" />
     <Compile Include="..\Gallery\Pages\*.cs" Link="Pages\%(Filename)%(Extension)" />
     <EmbeddedResource Include="..\Gallery\Pages\*.cs" LogicalName="Pages/%(Filename)%(Extension)" Link="Pages\%(Filename)%(Extension)" />
+    <AdditionalFiles Include="..\Gallery\Strings\*.txt" GpuCsStrings="Strings" />
+    <CompilerVisibleItemMetadata Include="AdditionalFiles" MetadataName="GpuCsStrings" />
   </ItemGroup>
 </Project>
