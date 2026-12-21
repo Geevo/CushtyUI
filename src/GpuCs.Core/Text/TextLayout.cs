@@ -50,7 +50,7 @@ public struct TextLine
 /// Glyphs are kept in logical order until a line is emitted; each line is then reordered for display
 /// with the bidi algorithm's rule L2, and right-to-left paragraphs align to the right.
 /// </summary>
-public sealed class TextLayout
+public sealed partial class TextLayout
 {
     [ThreadStatic] private static ShapedGlyph[]? s_scratch;
 
@@ -217,7 +217,7 @@ public sealed class TextLayout
     private float Effective(float wrap) => !Style.Wrap || wrap <= 0 || wrap >= MaxContentWidth - 0.01f ? 0 : wrap;
 
     /// <summary>The longest text (in UTF-16 units) this layout takes without growing a buffer.</summary>
-    internal int Capacity => Math.Min(_text.Length, _shaped.Length);
+    internal int Capacity => _lazy ? _text.Length : Math.Min(_text.Length, _shaped.Length);
 
     /// <summary>Records the text without shaping it (a tree with no shaper still reports its text).</summary>
     public void KeepText(ReadOnlySpan<char> text)
@@ -236,6 +236,7 @@ public sealed class TextLayout
         _textLength = text.Length;
         _paragraphCount = 0; // not shaped for this text
         _runCount = 0;
+        _lazy = false;
     }
 
     /// <summary>
@@ -268,13 +269,16 @@ public sealed class TextLayout
 
         bool textChanged = !Text.SequenceEqual(text);
         int fonts = Volatile.Read(ref s_fontsGeneration);
+        bool lazy = LaysOutLazily(text, style);
+        bool wasLazy = _lazy;
         // An edit to text shaped as it is now (a field typed in): only the paragraphs it touched are shaped again.
-        bool inPlace = textChanged && !runsChanged && _runCount == 0 && Style == style && _paragraphCount > 0
-            && fonts == _fontsGeneration;
+        bool edit = textChanged && !runsChanged && _runCount == 0 && Style == style && fonts == _fontsGeneration;
+        bool editLazily = edit && lazy && wasLazy;
+        bool inPlace = edit && !lazy && !wasLazy && _paragraphCount > 0;
         int oldLength = _textLength;
-        int same = inPlace ? Text.CommonPrefixLength(text) : 0;
+        int same = inPlace || editLazily ? Text.CommonPrefixLength(text) : 0;
         int sameAtEnd = 0;
-        if (inPlace)
+        if (inPlace || editLazily)
         {
             int most = Math.Min(oldLength, text.Length) - same;
             ReadOnlySpan<char> before = Text;
@@ -284,7 +288,7 @@ public sealed class TextLayout
             }
 
             // A text replaced for the most part (a file loaded into a field) is shaped afresh, not as an edit.
-            inPlace = text.Length - same - sameAtEnd <= text.Length / 2;
+            inPlace &= text.Length - same - sameAtEnd <= text.Length / 2;
         }
 
         if (textChanged)
@@ -302,12 +306,31 @@ public sealed class TextLayout
             }
         }
 
+        if (lazy)
+        {
+            _lazyShaper = shaper;
+            if (editLazily)
+            {
+                EditLazily(same, oldLength - sameAtEnd, text.Length - oldLength);
+            }
+            else if (textChanged || runsChanged || Style != style || !wasLazy || fonts != _fontsGeneration)
+            {
+                StartLazily(shaper, style, fonts);
+            }
+
+            WrapWidth = wrapWidth;
+            return;
+        }
+
+        _lazy = false;
+        _lazyShaper = null;
         float oldWrap = Effective(WrapWidth);
         if (inPlace)
         {
             ReshapeEdit(shaper, same, oldLength - sameAtEnd, text.Length - oldLength);
         }
-        else if (textChanged || runsChanged || Style != style || _paragraphCount == 0 || fonts != _fontsGeneration)
+        else if (textChanged || runsChanged || Style != style || _paragraphCount == 0 || fonts != _fontsGeneration
+            || wasLazy)
         {
             _fontsGeneration = fonts;
             if (Style.Font != style.Font || Style.Size != style.Size)
@@ -350,7 +373,6 @@ public sealed class TextLayout
 
     private void Shape(ITextShaper shaper)
     {
-        FontMetrics metrics = shaper.GetMetrics(Style.Font, Style.Size);
         _shapedCount = _paragraphCount = 0;
         _shapedAfter = _shapedShift = 0;
         ShapedLast = 0;
@@ -367,6 +389,30 @@ public sealed class TextLayout
             _paragraphs = new Paragraph[paragraphs];
         }
 
+        FontMetrics metrics = StartShaping(shaper);
+        ReadOnlySpan<char> all = Text;
+        int paraStart = 0;
+        while (true)
+        {
+            int newline = all[paraStart..].IndexOf('\n');
+            int paraEnd = newline < 0 ? all.Length : paraStart + newline;
+            ShapeParagraph(shaper, all, paraStart, paraEnd);
+            if (newline < 0)
+            {
+                break;
+            }
+
+            paraStart = paraEnd + 1;
+        }
+
+        SetLineHeight(metrics);
+        _shaper = null; // only needed while shaping
+    }
+
+    // The style's and runs' fonts measured, ready for paragraphs to be shaped.
+    private FontMetrics StartShaping(ITextShaper shaper)
+    {
+        FontMetrics metrics = shaper.GetMetrics(Style.Font, Style.Size);
         MaxContentWidth = 0;
         _tabFont = -1;
         _slotFont[0] = Style.Font.Value;
@@ -420,21 +466,11 @@ public sealed class TextLayout
             }
         }
 
-        ReadOnlySpan<char> all = Text;
-        int paraStart = 0;
-        while (true)
-        {
-            int newline = all[paraStart..].IndexOf('\n');
-            int paraEnd = newline < 0 ? all.Length : paraStart + newline;
-            ShapeParagraph(shaper, all, paraStart, paraEnd);
-            if (newline < 0)
-            {
-                break;
-            }
+        return metrics;
+    }
 
-            paraStart = paraEnd + 1;
-        }
-
+    private void SetLineHeight(FontMetrics metrics)
+    {
         // A natural line height is per line: each fits the tallest font it uses, so characters drawn with
         // a fallback font (CJK, Arabic, Thai) don't overlap the next line, while Latin lines keep the
         // requested font's height. An explicit line height is the same for every line.
@@ -447,8 +483,6 @@ public sealed class TextLayout
         {
             LineHeight = metrics.Ascent + metrics.Descent + metrics.LineGap;
         }
-
-        _shaper = null; // only needed while shaping
     }
 
     private ITextShaper? _shaper;
@@ -927,8 +961,6 @@ public sealed class TextLayout
         int tailLines = LineCount - oldTailLine;
         int oldTailGlyph = hasTail ? _lines[oldTailLine].Start : GlyphCount;
         int tailGlyphs = GlyphCount - oldTailGlyph;
-        float oldTailTop = hasTail ? _lines[oldTailLine].Top : Height;
-        float oldHeight = Height;
         TextLine[] kept = s_tailLines ??= new TextLine[16];
         if (kept.Length < tailLines)
         {
@@ -945,8 +977,8 @@ public sealed class TextLayout
             BreakParagraph(paragraph, wrap);
         }
 
-        float rise = _nextTop - oldTailTop;
         int newTailGlyph = GlyphCount;
+        int newTailLine = LineCount;
         if (LineCount + tailLines > _lines.Length)
         {
             Array.Resize(ref _lines, Math.Max(LineCount + tailLines, _lines.Length * 2));
@@ -959,13 +991,11 @@ public sealed class TextLayout
             line.Start += glyphShift;
             line.CharStart += _editCharShift;
             line.CharEnd += _editCharShift;
-            line.Top += rise;
-            line.Baseline += rise;
             _lines[LineCount++] = line;
         }
 
         GlyphCount = newTailGlyph + tailGlyphs;
-        Height = hasTail ? oldHeight + rise : _nextTop;
+        Height = hasTail ? Restack(newTailLine) : _nextTop;
         Width = 0;
         for (int i = 0; i < LineCount; i++)
         {
@@ -1051,6 +1081,12 @@ public sealed class TextLayout
             (first, end) = (Math.Min(first, _windowFirst), Math.Max(end, _windowEnd));
         }
 
+        // A lazily laid out text shapes the lines first, which settles where their glyphs start.
+        if (_lazy)
+        {
+            ShapeLines(first, end);
+        }
+
         int start = _lines[first].Start;
         int count = _lines[end - 1].Start + _lines[end - 1].Count - start;
         if (_window.Length < count)
@@ -1058,10 +1094,21 @@ public sealed class TextLayout
             _window = new LayoutGlyph[GrowTo(_window.Length, count)];
         }
 
-        ShapedUpTo(start + count);
+        if (!_lazy)
+        {
+            ShapedUpTo(start + count);
+        }
+
         for (int line = first; line < end; line++)
         {
-            LayOutLine(in _lines[line], _window.AsSpan(_lines[line].Start - start, _lines[line].Count));
+            // Lazily, line first + k's glyphs are the shaped glyphs of paragraph k.
+            TextLine shaped = _lines[line];
+            if (_lazy)
+            {
+                shaped.Start = _paragraphs[line - first].Start;
+            }
+
+            LayOutLine(in shaped, _window.AsSpan(_lines[line].Start - start, _lines[line].Count));
         }
 
         (_windowFirst, _windowEnd, _windowBase) = (first, end, start);
@@ -1074,8 +1121,17 @@ public sealed class TextLayout
     /// The first line of paragraph <paramref name="paragraph"/>, a line of the text between line breaks however many
     /// lines it wraps onto (clamped to the paragraphs there are): an editor's line, as its gutter numbers it from 0.
     /// </summary>
-    public int FirstLineOf(int paragraph) =>
-        _paragraphCount == 0 ? 0 : FirstLineFrom(_paragraphs[Math.Clamp(paragraph, 0, _paragraphCount - 1)].CharStart);
+    public int FirstLineOf(int paragraph)
+    {
+        if (_lazy)
+        {
+            return Math.Clamp(paragraph, 0, Math.Max(0, LineCount - 1)); // a line each, unwrapped
+        }
+
+        return _paragraphCount == 0
+            ? 0
+            : FirstLineFrom(_paragraphs[Math.Clamp(paragraph, 0, _paragraphCount - 1)].CharStart);
+    }
 
     // The first line starting at or after a character: a paragraph's first line, given where the paragraph starts.
     private int FirstLineFrom(int index)
@@ -1220,7 +1276,34 @@ public sealed class TextLayout
             }
         }
 
-        return (ascent + descent + _lineGap, top + ascent + _lineGap * 0.5f);
+        return (ascent + descent + _lineGap, top + (ascent + (_lineGap * 0.5f)));
+    }
+
+    // How far below its top a line in the style's font has its baseline.
+    private float UsualBaseline => Style.LineHeight > 0 ? _baseline : _slotAscent[0] + (_lineGap * 0.5f);
+
+    // Lines from `line` on stacked again under the one before it: each top the sum of the heights above it, added up
+    // in order as a fresh layout adds them (moved by a difference instead, an edit at a time, they'd drift from it),
+    // each baseline as far below its top as it was. Returns the text's height.
+    private float Restack(int line)
+    {
+        float top = line > 0 ? _lines[line - 1].Top + _lines[line - 1].Height : 0;
+        float usual = UsualBaseline;
+        for (; line < LineCount; line++)
+        {
+            ref TextLine moved = ref _lines[line];
+            float below = moved.Baseline - moved.Top;
+            if (_runCount == 0 && MathF.Abs(below - usual) < 0.01f)
+            {
+                below = usual;
+            }
+
+            moved.Top = top;
+            moved.Baseline = top + below;
+            top += moved.Height;
+        }
+
+        return top;
     }
 
     // The line's visible glyphs in the order they are drawn, left to right, into _order. Rule L2: from the highest
@@ -1570,11 +1653,12 @@ public sealed class TextLayout
         ref int[]? lineEnds, int firstLine, int endLine)
     {
         int lines = endLine - firstLine;
-        int glyphs = lines > 0 ? _lines[endLine - 1].Start + _lines[endLine - 1].Count - _lines[firstLine].Start : 0;
         if (lines > 0)
         {
             CoverLines(firstLine, endLine);
         }
+
+        int glyphs = lines > 0 ? _lines[endLine - 1].Start + _lines[endLine - 1].Count - _lines[firstLine].Start : 0;
 
         if (output.Length < glyphs + lines)
         {
