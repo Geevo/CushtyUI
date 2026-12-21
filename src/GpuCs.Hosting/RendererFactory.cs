@@ -55,8 +55,8 @@ internal static class RendererFactory
         != (false, false);
 
     private static bool OwnWindows =>
-        DesktopPlatform.UsesWin32 || DesktopPlatform.UsesWayland || DesktopPlatform.UsesX11
-        || DesktopPlatform.UsesCocoa;
+        !DesktopPlatform.SdlLinked || DesktopPlatform.UsesWin32 || DesktopPlatform.UsesWayland
+        || DesktopPlatform.UsesX11 || DesktopPlatform.UsesCocoa;
 
     // The renderer an app gets when it names none: its OS's own API, where it has one gpu-cs draws with.
     private static RendererBackend Default
@@ -189,7 +189,7 @@ internal static class RendererFactory
             RendererBackend.D3D11 => D3D11Renderer.StartDevice(),
             RendererBackend.Vulkan => VulkanRenderer.StartDevice(),
             RendererBackend.Metal when OperatingSystem.IsMacOS() => MetalRenderer.StartDevice(),
-            RendererBackend.SdlGpu when !OwnWindows => SdlGpuRenderer.StartDevice(),
+            RendererBackend.SdlGpu when DesktopPlatform.SdlLinked && !OwnWindows => SdlGpuRenderer.StartDevice(),
             _ => null,
         };
         Volatile.Write(ref s_deviceStarting, starting);

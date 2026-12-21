@@ -73,6 +73,10 @@ internal static class DesktopPlatform
     public static bool SdlLinked =>
         !OwnOnly && !(OperatingSystem.IsWindows() && Win32Chosen) && !(OperatingSystem.IsMacOS() && CocoaChosen);
 
+    // Thrown before each call of SDL's where it isn't in the app, so that one published without it keeps none of its
+    // code. Never reached: PickLinux gives such an app one of gpu-cs's own.
+    private static InvalidOperationException NoSdl() => new("the app has no window system");
+
     // Every Linux app, and a Mac's: no SDL to fall back to.
     [FeatureSwitchDefinition(OwnOnlySwitch)]
     private static bool OwnOnly => AppContext.TryGetSwitch(OwnOnlySwitch, out bool on) && on;
@@ -175,6 +179,11 @@ internal static class DesktopPlatform
             return x11;
         }
 
+        if (!SdlLinked)
+        {
+            throw NoSdl();
+        }
+
         return new Sdl3Window(title, placement, resizable, frame, maximized, systemPlaces);
     }
 
@@ -198,9 +207,17 @@ internal static class DesktopPlatform
             return CocoaWindow.WaitAny(out platformEvent, timeoutMs);
         }
 
-        return UsesWayland
-            ? WaylandWindow.WaitAny(out platformEvent, timeoutMs)
-            : Sdl3Window.WaitAny(out platformEvent, timeoutMs);
+        if (UsesWayland)
+        {
+            return WaylandWindow.WaitAny(out platformEvent, timeoutMs);
+        }
+
+        if (!SdlLinked)
+        {
+            throw NoSdl();
+        }
+
+        return Sdl3Window.WaitAny(out platformEvent, timeoutMs);
     }
 
     /// <summary>The next pending event of any window, if there is one.</summary>
@@ -221,7 +238,17 @@ internal static class DesktopPlatform
             return CocoaWindow.PollAny(out platformEvent);
         }
 
-        return UsesWayland ? WaylandWindow.PollAny(out platformEvent) : Sdl3Window.PollAny(out platformEvent);
+        if (UsesWayland)
+        {
+            return WaylandWindow.PollAny(out platformEvent);
+        }
+
+        if (!SdlLinked)
+        {
+            throw NoSdl();
+        }
+
+        return Sdl3Window.PollAny(out platformEvent);
     }
 
     /// <summary>
@@ -233,7 +260,7 @@ internal static class DesktopPlatform
         {
             Win32Window.MoveToSizing(id);
         }
-        else if (!UsesWayland && !UsesX11 && !UsesCocoa)
+        else if (SdlLinked && !UsesWayland && !UsesX11 && !UsesCocoa)
         {
             Sdl3Window.MoveToSizing(id);
         }
@@ -260,7 +287,7 @@ internal static class DesktopPlatform
         {
             CocoaWindow.AppId = appId;
         }
-        else
+        else if (SdlLinked)
         {
             Sdl3Window.AppId = appId;
         }
@@ -281,7 +308,7 @@ internal static class DesktopPlatform
                 return CocoaWindow.SystemTheme;
             }
 
-            return UsesWayland || UsesX11 ? PortalTheme() : Sdl3Window.SystemTheme;
+            return UsesWayland || UsesX11 || !SdlLinked ? PortalTheme() : Sdl3Window.SystemTheme;
         }
     }
 
@@ -328,7 +355,7 @@ internal static class DesktopPlatform
                 return CocoaWindow.OpenUrl;
             }
 
-            return UsesWayland || UsesX11 ? Platform.Linux.LinuxUrls.Open : SdlUrls.Open;
+            return UsesWayland || UsesX11 || !SdlLinked ? Platform.Linux.LinuxUrls.Open : SdlUrls.Open;
         }
     }
 
@@ -353,6 +380,11 @@ internal static class DesktopPlatform
         if (UsesCocoa)
         {
             return $"gpu-cs Cocoa ({surface})";
+        }
+
+        if (!SdlLinked)
+        {
+            throw NoSdl();
         }
 
         // SDL packs its version as major * 1000000 + minor * 1000 + micro.
