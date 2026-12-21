@@ -93,7 +93,38 @@ public class AppTargetsTests
     }
 
     // MSBuild's answer to the queries for a NativeAOT app on the framework, with the properties added to its own.
-    private static async Task<JsonElement> EvaluateApp(string framework, string properties, string[] queries)
+    // A Windows app imported the targets in its project, as docs/quick-start.md has it, before the SDK filled in its
+    // runtime identifier: the targets read it as no Windows identifier, and its NativeAOT publish left out Direct3D
+    // 11's shaders. Every such app drew with Vulkan instead: its first frame 580 ms after it started, not 210, with a
+    // white window meanwhile, and 100 MB more memory. Each OS keeps its own shaders, and only its own.
+    [Test]
+    [Arguments("win-x64", "GpuCs.Shaders.Dxbc")]
+    [Arguments("linux-x64", "GpuCs.Shaders.Glsl")]
+    [Arguments("osx-arm64", "GpuCs.Shaders.Msl")]
+    public async Task AnAppKeepsItsOwnShadersWhateverSetsItsRuntimeLater(string runtime, string kept)
+    {
+        JsonElement result = await EvaluateApp(
+            "net10.0", "", ["-getItem:RuntimeHostConfigurationOption"], runtimeAfterImport: runtime);
+        var leftOut = new List<string>();
+        foreach (JsonElement option in result.GetProperty("Items").GetProperty("RuntimeHostConfigurationOption")
+            .EnumerateArray())
+        {
+            string name = option.GetProperty("Identity").GetString()!;
+            if (name.StartsWith("GpuCs.Shaders.", StringComparison.Ordinal)
+                && option.GetProperty("Value").GetString() == "false")
+            {
+                leftOut.Add(name);
+            }
+        }
+
+        await Assert.That(leftOut).DoesNotContain(kept);
+        await Assert.That(leftOut.Count).IsGreaterThanOrEqualTo(2);
+    }
+
+    // The runtime identifier is set before the targets are imported, or with runtimeAfterImport after, as the SDK sets
+    // it for an app that names none.
+    private static async Task<JsonElement> EvaluateApp(
+        string framework, string properties, string[] queries, string? runtimeAfterImport = null)
     {
         string? root = Root();
         if (root == null)
@@ -112,12 +143,15 @@ public class AppTargetsTests
                   <PropertyGroup>
                     <OutputType>Exe</OutputType>
                     <TargetFramework>{framework}</TargetFramework>
-                    <RuntimeIdentifier>linux-x64</RuntimeIdentifier>
+                    {(runtimeAfterImport == null ? "<RuntimeIdentifier>linux-x64</RuntimeIdentifier>" : "")}
                     <PublishAot>true</PublishAot>
                     <GpuCsAnalyzers>false</GpuCsAnalyzers>
                     {properties}
                   </PropertyGroup>
                   <Import Project="{targets}" />
+                  <PropertyGroup Condition="'{runtimeAfterImport}' != ''">
+                    <RuntimeIdentifier>{runtimeAfterImport}</RuntimeIdentifier>
+                  </PropertyGroup>
                 </Project>
                 """);
             // TargetFramework as well: with one property asked for, MSBuild prints it bare rather than as JSON.
