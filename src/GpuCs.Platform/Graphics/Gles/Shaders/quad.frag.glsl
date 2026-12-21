@@ -1,6 +1,6 @@
 #version 300 es
 // Made by translate.py from quad.hlsl; run it again after a change there, rather than edit this.
-// sha256 a2c3fe13554ddc230214de99b6c6ef354a0a009bf5e7b6b89040dc48d817ff79
+// sha256 262d4bed1f00e72d64693c8587fb4ef3d7c911208bde830365d825ef878c6514
 precision highp float;
 precision highp int;
 precision highp sampler2D;
@@ -72,6 +72,8 @@ struct VsOut {
     vec2 pixel;
     uint instance;
     vec2 local;
+    vec4 plain_area;  // where every pixel is plain_color (left, top, right, bottom)
+    vec4 plain_color; // premultiplied
 };
 
 uniform Globals globals;
@@ -897,6 +899,10 @@ vec4 shade(VsOut frag_in) {
 }
 
 vec4 fs_main(VsOut frag_in) {
+    if (all(greaterThanEqual(frag_in.local, frag_in.plain_area.xy)) && all(lessThanEqual(frag_in.local, frag_in.plain_area.zw))) {
+        return frag_in.plain_color;
+    }
+
     vec4 color = shade(frag_in);
     Quad q = quads_at(uint(frag_in.instance));
     if (all(equal(q.clip_radii, vec4(0.0, 0.0, 0.0, 0.0)))) {
@@ -929,6 +935,8 @@ vec4 fs_main(VsOut frag_in) {
 in vec2 v_pixel;
 flat in uint v_instance;
 in vec2 v_local;
+flat in vec4 v_plain_area;
+flat in vec4 v_plain_color;
 out vec4 frag_color;
 
 void main() {
@@ -937,5 +945,7 @@ void main() {
     frag_in.pixel = v_pixel;
     frag_in.instance = v_instance;
     frag_in.local = v_local;
+    frag_in.plain_area = v_plain_area;
+    frag_in.plain_color = v_plain_color;
     frag_color = fs_main(frag_in);
 }

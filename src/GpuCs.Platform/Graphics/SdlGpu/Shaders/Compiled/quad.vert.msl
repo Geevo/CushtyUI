@@ -1,6 +1,6 @@
 // Ported by hand from quad.hlsl, which it follows function for function; after a change there, port it
 // here and give the HLSL's new digest (MslShaderTests).
-// sha256 a2c3fe13554ddc230214de99b6c6ef354a0a009bf5e7b6b89040dc48d817ff79
+// sha256 262d4bed1f00e72d64693c8587fb4ef3d7c911208bde830365d825ef878c6514
 #include <metal_stdlib>
 using namespace metal;
 
@@ -34,7 +34,32 @@ struct VsOut {
     float2 pixel;
     uint instance [[flat]];
     float2 local;
+    float4 plain_area [[flat]];  // where every pixel is plain_color (left, top, right, bottom)
+    float4 plain_color [[flat]]; // premultiplied
 };
+
+// Where a box is only its fill: half a pixel or more inside its edges, border and clip, and clear of rounded corners
+// by whole columns (a wide box) or whole rows (a tall one). Most of a window's pixels are in one, and the fragment
+// shader has nothing to work out for them. Empty, right before left, where there is no such part.
+static float4 plain_area_of(float4 bounds, float4 radii, float4 border, float4 clip, float4 clip_radii, float s) {
+    float2 along = (bounds.z > bounds.w) ? float2(1.0, 0.0) : float2(0.0, 1.0);
+    float corner = max(max(radii.x, radii.y), max(radii.z, radii.w));
+    float2 corners = min(corner, min(bounds.z, bounds.w) * 0.5) * along;
+    float2 start = max(max(border.wx, corners), float2(0.0, 0.0)) * s + 0.5;
+    float2 end = max(max(border.yz, corners), float2(0.0, 0.0)) * s + 0.5;
+
+    float clip_corner = max(max(clip_radii.x, clip_radii.y), max(clip_radii.z, clip_radii.w));
+    float2 clip_start = float2(0.0, 0.0);
+    float2 clip_end = float2(0.01, 0.01); // the clip's far edge is outside it
+    if (clip_corner > 0.0) {
+        clip_start = min(clip_corner, min(clip.z, clip.w) * 0.5) * along * s + 0.5;
+        clip_end = clip_start;
+    }
+
+    return float4(
+        max(bounds.xy * s + start, clip.xy * s + clip_start),
+        min((bounds.xy + bounds.zw) * s - end, (clip.xy + clip.zw) * s - clip_end));
+}
 
 vertex VsOut vs_main(
     uint vi [[vertex_id]],
@@ -85,5 +110,19 @@ vertex VsOut vs_main(
     output.position = float4(ndc.x, -ndc.y, 0.0, 1.0);
     output.pixel = pixel;
     output.instance = qi;
+    output.plain_area = float4(1.0, 1.0, 0.0, 0.0);
+    output.plain_color = float4(0.0, 0.0, 0.0, 0.0);
+    if (ti == 0u && q.params.z < 0.5) {
+        float4 border = (q.params.w > 0.5) ? float4(q.params.x, q.extra.yzw) : q.params.xxxx;
+        output.plain_area = plain_area_of(q.bounds, q.radii, border, q.clip, q.clip_radii, s);
+        output.plain_color = float4(q.background.rgb * q.background.a, q.background.a) * q.params.y;
+    } else if (ti == 0u && q.params.z > 3.5 && q.params.z < 4.5) {
+        // A shadow draws nothing under its box.
+        float spread = q.border_color.z;
+        float4 box = float4(q.bounds.xy + spread - q.border_color.xy, max(q.bounds.zw - 2.0 * spread, float2(0.0, 0.0)));
+        float4 square = float4(0.0, 0.0, 0.0, 0.0);
+        output.plain_area = plain_area_of(box, q.radii - spread, square, q.clip, q.clip_radii, s);
+    }
+
     return output;
 }
