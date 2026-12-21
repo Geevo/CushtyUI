@@ -229,6 +229,17 @@ public sealed partial class ElementTree<TMsg> : IControlHost<TMsg>, IControlElem
         }
     }
 
+    // The caret of a field, or what it selects, moved: it's shown there, and the control round it hears.
+    private void CaretMoved(int field)
+    {
+        SyncEditor(field);
+        int around = _parts.Around(field);
+        if (around >= 0 && field == _focus.Node)
+        {
+            ControlAt(around)!.FireCaretMoved(this, around);
+        }
+    }
+
     /// <summary>
     /// A screen reader set the text of the field <paramref name="visualId"/> (see <see cref="EditorOf"/>): the control
     /// round it hears of it, as of typing.

@@ -2252,7 +2252,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
         _holdReveal = true;
         SetFocus(node);
         _fields.Press(node, x, y, clicks, modifiers, snapshot);
-        SyncEditor(node);
+        CaretMoved(node);
         _holdReveal = false;
         return true;
     }
@@ -2281,7 +2281,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
         }
 
         _fields.Drag(x, y, snapshot);
-        SyncEditor(node);
+        CaretMoved(node);
         return true;
     }
 
@@ -2371,7 +2371,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
         }
         else if (result == EditResult.Handled)
         {
-            SyncEditor(field);
+            CaretMoved(field);
         }
 
         return result; // None for Escape in a dialog or a popup, which it closes
@@ -2443,13 +2443,24 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
 
         _fields.EndComposition(field);
         ReadOnlySpan<char> text = PlatformEvent.GetText(in textEvent);
+        int version = editor.TextVersion;
         if (!ControlTyping(field, text))
         {
             _fields.Insert(field, text);
-            ControlEdited(field);
+            if (editor.TextVersion != version)
+            {
+                ControlEdited(field);
+            }
         }
 
-        return EditResult.TextChanged;
+        if (editor.TextVersion != version)
+        {
+            return EditResult.TextChanged;
+        }
+
+        // Nothing went in: the field is read-only or full, or a control took the text and at most moved the caret.
+        SyncEditor(field);
+        return EditResult.Handled;
     }
 
     /// <summary>

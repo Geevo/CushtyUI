@@ -335,7 +335,7 @@ public sealed partial class ElementTree<TMsg>
             if (_fields.At(edited) is { } editor)
             {
                 editor.SelectAll();
-                SyncEditor(edited);
+                CaretMoved(edited);
             }
             else
             {

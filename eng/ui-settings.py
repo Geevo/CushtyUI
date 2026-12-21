@@ -81,7 +81,7 @@ COMPONENT_NAMES = {
     "Select", "ComboBox", "Chip", "ChipField", "CommandPalette", "Results", "ResultList", "Result",
     "NumberField", "PasswordField", "SearchField", "DateField", "ColorField", "Field",
     "Split", "TreeView", "Table", "TableRow", "Drawer", "DrawerButton",
-    "RichText", "CodeBlock", "MarkdownTable", "Markdown", "RichTextEditor",
+    "CodeEditor", "RichText", "CodeBlock", "MarkdownTable", "Markdown", "RichTextEditor",
 }
 
 CALLS = [
@@ -125,6 +125,7 @@ CALLS = [
      "editor, placeholder, revealed, toggleReveal", False),
     ("SearchField", "TextEditor editor, string? placeholder = null", "editor, placeholder", False),
     ("NumberField", "NumberState state, TMsg changed", "state, changed", False),
+    ("CodeEditor", "CodeEditorState state, TMsg changed", "state, changed", False),
     ("DateField", "DateState state, TMsg changed", "state, changed", False),
     ("ColorField", "ColorState state, TMsg changed", "state, changed", False),
     ("Grid", "", "", True),
@@ -243,6 +244,7 @@ CALLS = [
 # effect. An app with messages of its own still passes one, as its default message may be a real one.
 QUIET = [
     ("NumberField", "NumberState state", "state"),
+    ("CodeEditor", "CodeEditorState state", "state"),
     ("DateField", "DateState state", "state"),
     ("ColorField", "ColorState state", "state"),
     ("Slider", "SliderState state", "state"),

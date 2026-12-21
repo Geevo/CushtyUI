@@ -31,6 +31,25 @@ public abstract partial class App
             callerMember: callerMember);
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected Element<Command> CodeEditor(
+        CodeEditorState state,
+        ElementId? id = null,
+        Role? role = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<Command> label = default,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+        => CurrentUi.CodeEditor(
+            state,
+            default(Command),
+            id: id,
+            role: role,
+            label: label,
+            callerFile: callerFile,
+            callerLine: callerLine,
+            callerMember: callerMember);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<Command> DateField(
         DateState state,
         ElementId? id = null,

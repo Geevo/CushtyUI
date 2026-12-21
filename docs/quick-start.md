@@ -154,7 +154,7 @@ means the dialog's element (`click "Refund" button`).
   Segmented Slider Select ComboBox CommandPalette Results TextField PasswordField SearchField NumberField DateField ColorField Chip
   ChipField Tabs Tab
   TabPanel Menu MenuBar ContextMenu Tooltip Dialog Confirm MessageBox Toasts Banner Progress ProgressRing Spinner
-  Skeleton Accordion Expander TreeView Table TableRow Virtualize RichTextEditor Plot Image Icon Paragraph Span Field
+  Skeleton Accordion Expander TreeView Table TableRow Virtualize RichTextEditor CodeEditor Plot Image Icon Paragraph Span Field
   Badge(text, NoticeKind.Success|Warning|Error|Info|Neutral) Avatar(name, color, size)`.
 - A web page: `readonly WebViewState _web = new(address);` then `WebView(_web, ChangedCommand).Grow()`; the page's
   `gpucs.postMessage(text)` arrives as `_web.TryTakeMessage(out text)`, `_web.PostMessage(text)` answers.

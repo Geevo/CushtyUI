@@ -186,14 +186,14 @@ public static class CodeTokenizer
         return !yaml || after + 1 >= rest.Length || rest[after + 1] is ' ' or '\t' or '\n' or '\r';
     }
 
-    private static bool IsData(ReadOnlySpan<char> language) =>
+    internal static bool IsData(ReadOnlySpan<char> language) =>
         language is "json" or "jsonc" or "json5" or "yaml" or "yml" or "toml";
 
     private static bool IsOperator(char character) =>
         character is '=' or '<' or '>' or '!' or '+' or '-' or '*' or '/' or '%'
         or '&' or '|' or '^' or '~';
 
-    private static bool IsTypeScript(ReadOnlySpan<char> language) =>
+    internal static bool IsTypeScript(ReadOnlySpan<char> language) =>
         language is "ts" or "tsx" or "typescript" or "mts" or "cts";
 
     // TypeScript's built-in types, which a highlighter colours as types though they're lower case.
@@ -201,7 +201,7 @@ public static class CodeTokenizer
         word is "number" or "string" or "boolean" or "bigint" or "symbol" or "object" or "any" or "unknown"
             or "never";
 
-    private static bool IsHashCommented(ReadOnlySpan<char> language) =>
+    internal static bool IsHashCommented(ReadOnlySpan<char> language) =>
         language is "py" or "python" or "sh" or "bash" or "shell" or "zsh" or "rb" or "ruby" or "yaml" or "yml"
             or "toml" or "dockerfile" or "make" or "makefile" or "r" or "perl" or "pl" or "ps1" or "powershell";
 

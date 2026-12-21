@@ -1033,6 +1033,36 @@ public static partial class UiComponents
         return element;
     }
 
+    /// <inheritdoc cref="CodeEditorCore{TMsg}(Ui{TMsg}, CodeEditorState, TMsg, string, int, string)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static Element<TMsg> CodeEditor<TMsg>(
+        this Ui<TMsg> ui,
+        CodeEditorState state,
+        TMsg changed,
+        ElementId? id = null,
+        Role? role = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "") where TMsg : struct
+    {
+        Element<TMsg> element = CodeEditorCore(ui, state, changed, callerFile, callerLine, callerMember);
+
+        if (id.HasValue)
+        {
+            element.Id(id.Value);
+        }
+
+        if (role.HasValue)
+        {
+            element.Role(role.Value);
+        }
+
+        label.ApplyTo(element);
+
+        return element;
+    }
+
     /// <inheritdoc cref="DateFieldCore{TMsg}(Ui{TMsg}, DateState, TMsg, string, int, string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> DateField<TMsg>(

@@ -126,6 +126,15 @@ public abstract class ControlState
     }
 
     /// <summary>
+    /// The caret or the selection of the field with the focus in the control moved with no edit: by a key, a press or
+    /// a drag. A window isn't described again for that; a control that shows something of where the caret is asks for
+    /// it (<see cref="Redraw"/>) when that changes, as an editor lighting the bracket that matches the one there.
+    /// </summary>
+    protected virtual void OnCaretMoved()
+    {
+    }
+
+    /// <summary>
     /// With the focus in the control, a press landed outside it, and goes on to what it landed on: a list of
     /// suggestions closes.
     /// </summary>
@@ -375,6 +384,13 @@ public abstract class ControlState
     {
         Begin(host, node);
         OnEdited();
+        End();
+    }
+
+    internal void FireCaretMoved(IControlHost host, int node)
+    {
+        Begin(host, node);
+        OnCaretMoved();
         End();
     }
 
