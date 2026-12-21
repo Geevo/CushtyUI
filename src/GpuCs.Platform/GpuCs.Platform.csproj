@@ -17,12 +17,12 @@
     <ProjectReference Include="..\GpuCs.DesktopBus\GpuCs.DesktopBus.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <!-- The shaders, by file name: D3D11's own, and those SDL_GPU's compile.ps1 makes, which Vulkan uses as well. -->
+    <!-- The shaders, by file name: D3D11's own, and SDL_GPU's, which Vulkan uses as well (eng/compile-shaders.cs). -->
     <EmbeddedResource Include="Graphics\D3D11\Shaders\*.dxbc" LogicalName="Shaders/%(Filename)%(Extension)" />
     <EmbeddedResource Include="Graphics\SdlGpu\Shaders\Compiled\*.dxil;Graphics\SdlGpu\Shaders\Compiled\*.spv"
                       LogicalName="Shaders/%(Filename)%(Extension)" />
     <EmbeddedResource Include="Graphics\SdlGpu\Shaders\Compiled\*.msl" LogicalName="Shaders/%(Filename)%(Extension)" />
-    <!-- OpenGL ES's, which Gles/Shaders/translate.py makes from the same HLSL. -->
+    <!-- OpenGL ES's, which eng/gles-shaders.cs makes from the same HLSL. -->
     <EmbeddedResource Include="Graphics\Gles\Shaders\*.glsl" LogicalName="Shaders/%(Filename)%(Extension)" />
     <!-- Which of them a trimmed executable leaves out, by the switches build/GpuCs.App.targets sets. -->
     <EmbeddedResource Include="ILLink.Substitutions.xml" LogicalName="ILLink.Substitutions.xml" />

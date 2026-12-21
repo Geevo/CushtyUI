@@ -1,5 +1,5 @@
 #version 300 es
-// Made by translate.py from quad.hlsl; run it again after a change there, rather than edit this.
+// Made by eng/gles-shaders.cs from quad.hlsl; run it again after a change there, rather than edit this.
 // sha256 262d4bed1f00e72d64693c8587fb4ef3d7c911208bde830365d825ef878c6514
 precision highp float;
 precision highp int;

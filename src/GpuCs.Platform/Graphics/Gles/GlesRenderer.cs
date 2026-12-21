@@ -9,7 +9,7 @@ namespace GpuCs.Graphics.Gles;
 
 /// <summary>
 /// The renderer on OpenGL ES 3.0, for Linux where Vulkan can't start (a virtual machine, an older GPU, a remote
-/// session): the same quads, passes and shaders as the others, the shaders made GLSL ES by translate.py. What they
+/// session): the same quads, passes and shaders as the others, their GLSL ES made by eng/gles-shaders.cs. What they
 /// read from storage buffers elsewhere is in float textures here. Thread-affine: create, render, and dispose on the
 /// same (render) thread. Steady-state frames perform zero managed allocations.
 /// </summary>
@@ -24,7 +24,7 @@ public sealed unsafe partial class GlesRenderer : IRenderer
     private const int AtlasUnit = 0, ColorAtlasUnit = 1, ImageAtlasUnit = 2, BackdropUnit = 3, LayerUnit = 4;
     private const int QuadUnit = 5, TransformUnit = 6, GlassUnit = 7, LiquidUnit = 8;
 
-    // The storage buffers' bindings, as translate.py gives them: quads, transforms, glasses, liquids.
+    // The storage buffers' bindings, as eng/gles-shaders.cs gives them: quads, transforms, glasses, liquids.
     private const int DataBindings = 4;
 
     private readonly NativeSurface _native;

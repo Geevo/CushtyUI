@@ -1,5 +1,5 @@
 #version 300 es
-// Made by translate.py from blur.hlsl; run it again after a change there, rather than edit this.
+// Made by eng/gles-shaders.cs from blur.hlsl; run it again after a change there, rather than edit this.
 // sha256 f19992a64b2fcc3f535338427eb432e94ff7706766430bb0c58ee337b2c7d035
 precision highp float;
 precision highp int;

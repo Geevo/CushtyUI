@@ -1804,7 +1804,7 @@ src/GpuCs.Platform         what's asked of the system and the GPU, knowing Core,
   Platform/Sdl3            hand-written SDL3 LibraryImport bindings, window, event translation, frame pacing
   Graphics/D3D11           Direct3D 11 renderer, the default on Windows
   Graphics/Vulkan          Vulkan renderer
-  Graphics/Gles            OpenGL ES 3.0 renderer through EGL, its GLSL ES made from the HLSL (translate.py);
+  Graphics/Gles            OpenGL ES 3.0 renderer through EGL, its GLSL ES made from the HLSL (eng/gles-shaders.cs);
                            the quads' data in storage buffers under 3.1, in textures under 3.0 and WebGL 2
   Graphics/SdlGpu          SDL_GPU renderer: one instanced SDF quad pipeline (HLSL, compiled ahead of time)
   Text/FreeType            the app's fonts, mapped from their files; shaper, rasterizer and system font lookup

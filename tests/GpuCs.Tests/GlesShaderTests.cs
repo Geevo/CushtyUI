@@ -6,7 +6,7 @@ using GpuCs.Scene;
 
 namespace GpuCs.Tests;
 
-// The OpenGL ES renderer's shaders are made from the HLSL the others compile (Gles/Shaders/translate.py), and the
+// The OpenGL ES renderer's shaders are made from the HLSL the others compile (eng/gles-shaders.cs), and the
 // browser's WebGL 2 copy with them: each names the HLSL it was made from, so a change there fails here until the
 // script is run again. What the shaders read from a buffer's texture is a struct's fields a texel each, so each
 // struct has as many as the C# one has float4s; under OpenGL ES 3.1 they read storage buffers instead.
@@ -61,7 +61,7 @@ public partial class GlesShaderTests
         }
 
         await Assert.That(stale).IsEmpty()
-            .Because("run python src/GpuCs.Platform/Graphics/Gles/Shaders/translate.py: " + string.Join(", ", stale));
+            .Because("run dotnet run eng/gles-shaders.cs: " + string.Join(", ", stale));
     }
 
     [Test]
