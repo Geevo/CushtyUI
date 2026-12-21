@@ -15,6 +15,7 @@ const string Version = "1";
 var published = new Dictionary<string, string>
 {
     ["win-x64"] = "5f655bf4a124c9407507114f0458f6a58b3d6653",
+    ["linux-x64"] = "3c24d762973233925fd3b984762ec8717a3e35f8",
 };
 
 const string Out = "native/out";
