@@ -109,6 +109,10 @@ int GetLibraries(string rid)
 
         File.WriteAllText(mark, commit);
     }
+    catch (InvalidOperationException problem)
+    {
+        return Fail($"{problem.Message}: {repository} can't be reached, or needs a sign-in this machine doesn't have");
+    }
     finally
     {
         Delete(temporary);
