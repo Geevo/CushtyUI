@@ -109,9 +109,9 @@ int GetLibraries(string rid)
 
         File.WriteAllText(mark, commit);
     }
-    catch (InvalidOperationException problem)
+    catch (InvalidOperationException)
     {
-        return Fail($"{problem.Message}: {repository} can't be reached, or needs a sign-in this machine doesn't have");
+        return Fail($"couldn't download from {repository}: it can't be reached, or needs a sign-in this machine doesn't have");
     }
     finally
     {
