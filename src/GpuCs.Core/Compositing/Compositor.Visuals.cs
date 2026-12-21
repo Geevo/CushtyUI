@@ -1,5 +1,7 @@
 using System.Numerics;
 using GpuCs.Motion;
+using Channel = GpuCs.Compositing.VisualChannels.Channel;
+using Channels = GpuCs.Compositing.VisualChannels.Channels;
 
 namespace GpuCs.Compositing;
 
@@ -22,14 +24,13 @@ public sealed partial class Compositor
         if (_count == _visuals.Length)
         {
             Array.Resize(ref _visuals, _count * 2);
-            CapacityGrowths++;
+            _growths++;
         }
 
-        int slot = TakeTracks();
+        int slot = _tracks.Take();
         ref Visual visual = ref _visuals[_count];
         visual = default;
         visual.TrackSlot = slot;
-        _tracks[slot] = default;
         visual.Id = id;
         visual.ClipIndex = -1;
         visual.ScrollXIndex = -1;
@@ -41,51 +42,23 @@ public sealed partial class Compositor
             _orderDirty = true;
         }
 
-        _tracks[visual.TrackSlot][Opacity] = new SpringTrack(1);
-        _tracks[visual.TrackSlot][Alpha] = new SpringTrack(1);
-        _tracks[visual.TrackSlot][TextRed] = new SpringTrack(1);
-        _tracks[visual.TrackSlot][TextGreen] = new SpringTrack(1);
-        _tracks[visual.TrackSlot][TextBlue] = new SpringTrack(1);
-        _tracks[visual.TrackSlot][TextAlpha] = new SpringTrack(1);
-        for (int channel = 0; channel < ChannelCount; channel++)
-        {
-            // Geometry settles to 1/20 px; colours and opacity to ~1/1000. A position carries the visual's text, which
-            // glides in fractions of a pixel while it moves (see EmitGlyphs), so it rests as a transform's move does.
-            _tracks[visual.TrackSlot][channel].RestDelta = channel switch
-            {
-                <= Y or ScrollX or ScrollY => MoveRestDelta,
-                <= Height or Radius or BorderWidth => GeometryRestDelta,
-                _ => ColorRestDelta,
-            };
-
-        }
+        Channels tracks = _tracks[visual.TrackSlot];
+        tracks[Opacity].Snap(1);
+        tracks[Alpha].Snap(1);
+        tracks[TextRed].Snap(1);
+        tracks[TextGreen].Snap(1);
+        tracks[TextBlue].Snap(1);
+        tracks[TextAlpha].Snap(1);
 
         int capacity = _indexById.Capacity;
         _indexById[id] = _count;
         if (_indexById.Capacity != capacity)
         {
-            CapacityGrowths++;
+            _growths++;
         }
 
         _count++;
         _clipsDirty = true;
-    }
-
-    private int TakeTracks()
-    {
-        if (_freeTrackCount > 0)
-        {
-            return _freeTracks[--_freeTrackCount];
-        }
-
-        if (_trackTop == _tracks.Length)
-        {
-            Array.Resize(ref _tracks, _trackTop * 2);
-            Array.Resize(ref _freeTracks, _trackTop * 2);
-            CapacityGrowths++;
-        }
-
-        return _trackTop++;
     }
 
     private void RemoveVisual(int id)
@@ -139,7 +112,7 @@ public sealed partial class Compositor
         {
             if (_visuals[read].Dead)
             {
-                _freeTracks[_freeTrackCount++] = _visuals[read].TrackSlot;
+                _tracks.Free(_visuals[read].TrackSlot);
                 continue;
             }
 
@@ -159,7 +132,7 @@ public sealed partial class Compositor
     }
 
     /// <summary>How many visuals, springs and glyphs the arrays hold room for (tests).</summary>
-    internal (int Visuals, int Tracks, int Glyphs) Capacity => (_visuals.Length, _tracks.Length, _glyphs.Length);
+    internal (int Visuals, int Tracks, int Glyphs) Capacity => (_visuals.Length, _tracks.Capacity, _glyphs.Length);
 
     /// <summary>How many times <see cref="Trim"/> ran (tests).</summary>
     internal int Trims { get; private set; }
@@ -192,20 +165,14 @@ public sealed partial class Compositor
             _orderDirty = true;
         }
 
-        int tracks = Collections.Capacity.Trimmed(_tracks.Length, _count, 64);
-        if (tracks < _tracks.Length)
+        _tracks.TrimSprings();
+        if (_tracks.HoldsTooMany(_count))
         {
-            var kept = new Channels[tracks];
+            _tracks.Trim(_count, index => _visuals[index].TrackSlot);
             for (int i = 0; i < _count; i++)
             {
-                kept[i] = _tracks[_visuals[i].TrackSlot];
                 _visuals[i].TrackSlot = i;
             }
-
-            _tracks = kept;
-            _freeTracks = new int[tracks];
-            _freeTrackCount = 0;
-            _trackTop = _count;
         }
 
         // CompactGlyphs and CompactRects copy the live runs into the spare buffer, which becomes the buffer.
@@ -248,7 +215,7 @@ public sealed partial class Compositor
         int group = _nextGhostId;
         int renamed = 0;
         RenameToGhost(root, group, ref renamed);
-        ref SpringTrack fade = ref _tracks[_visuals[root].TrackSlot][Opacity];
+        Channel fade = _tracks[_visuals[root].TrackSlot][Opacity];
         if (command.Value.X == 0)
         {
             fade.AnimateTo(0, RetireFade, time); // a popup closing
@@ -301,7 +268,7 @@ public sealed partial class Compositor
         {
             Array.Resize(ref _retireOld, renamed * 2);
             Array.Resize(ref _retireNew, renamed * 2);
-            CapacityGrowths++;
+            _growths++;
         }
 
         int ghost = _nextGhostId--;
@@ -367,7 +334,7 @@ public sealed partial class Compositor
                     _boxRectLive -= other.BoxRects;
                     FreeExtra(ref other);
                     FreeXform(ref other);
-                    _freeTracks[_freeTrackCount++] = other.TrackSlot;
+                    _tracks.Free(other.TrackSlot);
                     RetiringVisualCount--;
                     continue;
                 }
@@ -427,7 +394,7 @@ public sealed partial class Compositor
         {
             _orderKeys = new long[_visuals.Length];
             _orderSpare = new long[_visuals.Length];
-            CapacityGrowths++;
+            _growths++;
         }
 
         for (int i = 0; i < count; i++)
@@ -629,7 +596,7 @@ public sealed partial class Compositor
             }
 
             _rectsSpare = new TextRect[size];
-            CapacityGrowths++;
+            _growths++;
         }
 
         int top = 0;
@@ -650,7 +617,7 @@ public sealed partial class Compositor
         if (_rectsSpare.Length != _rects.Length)
         {
             _rectsSpare = new TextRect[_rects.Length];
-            CapacityGrowths++;
+            _growths++;
         }
 
         _rectTop = top;
@@ -670,7 +637,7 @@ public sealed partial class Compositor
             }
 
             _glyphsSpare = new GlyphRef[size];
-            CapacityGrowths++;
+            _growths++;
         }
 
         int top = 0;
@@ -691,7 +658,7 @@ public sealed partial class Compositor
         if (_glyphsSpare.Length != _glyphs.Length)
         {
             _glyphsSpare = new GlyphRef[_glyphs.Length];
-            CapacityGrowths++;
+            _growths++;
         }
 
         _glyphTop = top;

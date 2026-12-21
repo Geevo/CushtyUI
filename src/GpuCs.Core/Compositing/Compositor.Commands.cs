@@ -1,6 +1,8 @@
 using System.Numerics;
 using GpuCs.Imaging;
 using GpuCs.Motion;
+using Channel = GpuCs.Compositing.VisualChannels.Channel;
+using Channels = GpuCs.Compositing.VisualChannels.Channels;
 
 namespace GpuCs.Compositing;
 
@@ -208,7 +210,7 @@ public sealed partial class Compositor
             case CommandKind.BoundsShift:
                 if (_indexById.TryGetValue(command.VisualId, out int carriedIndex))
                 {
-                    ref Channels carried = ref _tracks[_visuals[carriedIndex].TrackSlot];
+                    Channels carried = _tracks[_visuals[carriedIndex].TrackSlot];
                     carried[X].Shift(command.Value.X);
                     carried[Y].Shift(command.Value.Y);
                 }
@@ -308,7 +310,7 @@ public sealed partial class Compositor
         {
             Array.Resize(ref _decoRects, _decoCount * 2);
             Array.Resize(ref _decoUnderline, _decoCount * 2);
-            CapacityGrowths++;
+            _growths++;
         }
 
         _decoRects[_decoCount] = command.Value;
@@ -365,7 +367,7 @@ public sealed partial class Compositor
         visual.ScrollbarSize = command.Value.Z;
         if (atEnd && visual.StickToEnd)
         {
-            ref SpringTrack end = ref _tracks[visual.TrackSlot][ScrollY];
+            Channel end = _tracks[visual.TrackSlot][ScrollY];
             double bottom = MaxScroll(ref visual, 1);
             if (bottom > end.Target)
             {
@@ -391,11 +393,11 @@ public sealed partial class Compositor
         if (_indexById.TryGetValue(command.VisualId, out int followerIndex)
             && _indexById.TryGetValue((int)command.Value.X, out int ledIndex))
         {
-            ref Channels follower = ref _tracks[_visuals[followerIndex].TrackSlot];
-            ref Channels led = ref _tracks[_visuals[ledIndex].TrackSlot];
-            follower[X] = led[X];
+            Channels follower = _tracks[_visuals[followerIndex].TrackSlot];
+            Channels led = _tracks[_visuals[ledIndex].TrackSlot];
+            follower[X].Follow(led[X]);
             follower[X].Shift(command.Value.Y);
-            follower[Y] = led[Y];
+            follower[Y].Follow(led[Y]);
             follower[Y].Shift(command.Value.Z);
             if (follower[X].IsActive || follower[Y].IsActive)
             {
@@ -416,7 +418,7 @@ public sealed partial class Compositor
         visual.Live = true;
         if (visual.Scrollable)
         {
-            ref Channels tracks = ref _tracks[visual.TrackSlot];
+            Channels tracks = _tracks[visual.TrackSlot];
             // Rows above measured as they came into view, on the way to the end of a list that keeps to its
             // end (jump to the newest message): holding them still would stop that many pixels short of the
             // end, and then the list no longer follows what comes in. It goes on to the end instead.
@@ -516,7 +518,7 @@ public sealed partial class Compositor
         bool color = command.Property is VisualProperty.Fill or VisualProperty.BorderColor or VisualProperty.TextColor;
         for (int i = 0; i < count; i++)
         {
-            ref SpringTrack track = ref _tracks[visual.TrackSlot][first + i];
+            Channel track = _tracks[visual.TrackSlot][first + i];
             double target = color && i < 3 ? command.Value[i] * command.Value[3] : command.Value[i];
             if (animate)
             {
@@ -535,7 +537,7 @@ public sealed partial class Compositor
         if (keepEnd)
         {
             // On the same spring as the height, so the content's bottom edge moves with the list's.
-            ref SpringTrack end = ref _tracks[visual.TrackSlot][ScrollY];
+            Channel end = _tracks[visual.TrackSlot][ScrollY];
             double bottom = MaxScroll(ref visual, 1);
             if (end.Target != bottom)
             {
@@ -674,7 +676,7 @@ public sealed partial class Compositor
             {
                 // First use: the trail starts where the visual is. From zero, a segmented control's pill first moved
                 // (after a morph placed it without a trail) by stretching out from the corner of its parent.
-                ref Channels bounds = ref _tracks[visual.TrackSlot];
+                Channels bounds = _tracks[visual.TrackSlot];
                 double x = bounds[X].Value(time), y = bounds[Y].Value(time);
                 extra.Tracks[TrailX0].Snap(x);
                 extra.Tracks[TrailX0 + 1].Snap(y);

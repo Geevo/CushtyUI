@@ -2,6 +2,8 @@ using System.Numerics;
 using GpuCs.Motion;
 using GpuCs.Scene;
 using GpuCs.Text;
+using Channel = GpuCs.Compositing.VisualChannels.Channel;
+using Channels = GpuCs.Compositing.VisualChannels.Channels;
 
 namespace GpuCs.Compositing;
 
@@ -125,8 +127,8 @@ public sealed partial class Compositor
         int from,
         int to)
     {
-        ref Channels tracks = ref _tracks[visual.TrackSlot];
-        Vector4 color = Straight(ref tracks, TextRed, time);
+        Channels tracks = _tracks[visual.TrackSlot];
+        Vector4 color = Straight(tracks, TextRed, time);
         if (color.W <= 0)
         {
             return 0;
@@ -160,7 +162,7 @@ public sealed partial class Compositor
         // Still moving (a dialog growing and recentring, a row sliding to its new place): the glyphs placed as they
         // will be where it rests, snapped there, then carried the exact distance it still has to go, blended between
         // pixels as box edges are. Snapped every frame, text stepped a pixel at a time against its own box.
-        Vector2 glide = Glide(ref tracks, time, scale, out bool gliding);
+        Vector2 glide = Glide(tracks, time, scale, out bool gliding);
         // Its own scroll moves its text too.
         Vector2 carried = (visual.ClipText && visual.Scrollable ? frame.ChildCarry : frame.Carry) * scale;
         if (carried != Vector2.Zero)
@@ -242,9 +244,9 @@ public sealed partial class Compositor
     /// <summary>
     /// How far, in device px, a visual's own position spring still has to go to rest (zero when it isn't moving).
     /// </summary>
-    private static Vector2 Glide(ref Channels tracks, double time, float scale, out bool gliding)
+    private static Vector2 Glide(Channels tracks, double time, float scale, out bool gliding)
     {
-        ref SpringTrack x = ref tracks[X], y = ref tracks[Y];
+        Channel x = tracks[X], y = tracks[Y];
         gliding = x.IsActive || y.IsActive;
         if (!gliding)
         {
