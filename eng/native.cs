@@ -111,7 +111,7 @@ int GetLibraries(string rid)
     }
     catch (InvalidOperationException)
     {
-        return Fail($"couldn't download from {repository}: it can't be reached, or needs a sign-in this machine doesn't have");
+        return Fail($"couldn't download from {repository}: it can't be reached, or wants a sign-in git doesn't have");
     }
     finally
     {
