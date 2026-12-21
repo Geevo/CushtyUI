@@ -23,8 +23,9 @@ public sealed class RgbaImage
 }
 
 /// <summary>
-/// PNG for the headless tools and the tests: written as 8-bit RGBA with gpu-cs's own compressor
-/// (<see cref="Deflate"/>), read with its PNG decoder, so neither brings the runtime's zlib into an executable.
+/// PNG for the headless tools and the tests: written as 8-bit RGB, or RGBA where it isn't opaque, with
+/// gpu-cs's own compressor (<see cref="Deflate"/>), read with its PNG decoder, so neither brings the runtime's zlib
+/// into an executable.
 /// </summary>
 public static class Png
 {
@@ -36,33 +37,57 @@ public static class Png
         Write(image, file);
     }
 
-    public static void Write(RgbaImage image, Stream output)
+    public static void Write(RgbaImage image, Stream output) =>
+        Write(image, output, rows => Deflate.Compress(rows));
+
+    /// <summary>Written with a compressor of the caller's, giving a zlib stream: the tests' goldens take a stronger
+    /// one.</summary>
+    internal static void Write(RgbaImage image, Stream output, Func<byte[], byte[]> compress)
     {
         output.Write(Signature);
+        int channels = IsOpaque(image) ? 3 : 4;
         Span<byte> ihdr = stackalloc byte[13];
         BinaryPrimitives.WriteInt32BigEndian(ihdr, image.Width);
         BinaryPrimitives.WriteInt32BigEndian(ihdr[4..], image.Height);
         ihdr[8] = 8;  // bit depth
-        ihdr[9] = 6;  // RGBA
+        ihdr[9] = channels == 3 ? (byte)2 : (byte)6;  // RGB or RGBA
         ihdr[10] = ihdr[11] = ihdr[12] = 0;
         WriteChunk(output, "IHDR"u8, ihdr);
 
-        int stride = image.Width * 4;
-        byte[] filtered = new byte[(stride + 1) * image.Height];
+        // Filter 0 (none) on each row: a window is flat colour and repeated glyphs, which compress best as they are.
+        int stride = (image.Width * channels) + 1;
+        byte[] rows = new byte[stride * image.Height];
         for (int y = 0; y < image.Height; y++)
         {
-            // Filter 1 (Sub): small and deterministic.
-            Span<byte> row = filtered.AsSpan(y * (stride + 1), stride + 1);
-            row[0] = 1;
-            ReadOnlySpan<byte> source = image.Pixels.AsSpan(y * stride, stride);
-            for (int i = 0; i < stride; i++)
+            Span<byte> row = rows.AsSpan((y * stride) + 1, stride - 1);
+            ReadOnlySpan<byte> source = image.Pixels.AsSpan(y * image.Width * 4, image.Width * 4);
+            if (channels == 4)
             {
-                row[i + 1] = (byte)(source[i] - (i >= 4 ? source[i - 4] : 0));
+                source.CopyTo(row);
+                continue;
+            }
+
+            for (int x = 0; x < image.Width; x++)
+            {
+                source.Slice(x * 4, 3).CopyTo(row[(x * 3)..]);
             }
         }
 
-        WriteChunk(output, "IDAT"u8, Deflate.Compress(filtered));
+        WriteChunk(output, "IDAT"u8, compress(rows));
         WriteChunk(output, "IEND"u8, default);
+    }
+
+    private static bool IsOpaque(RgbaImage image)
+    {
+        for (int alpha = 3; alpha < image.Pixels.Length; alpha += 4)
+        {
+            if (image.Pixels[alpha] != 255)
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     public static RgbaImage Load(string path)
