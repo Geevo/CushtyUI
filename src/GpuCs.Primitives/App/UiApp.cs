@@ -268,7 +268,8 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
     /// <summary>
     /// How much moves on its own: <see cref="MotionMode.Full"/> (the default) springs every change to an element's
     /// bounds and paint and fades a theme change; <see cref="MotionMode.Off"/> moves only elements with
-    /// <c>Animate</c>. <see cref="ReducedMotion"/> snaps everything either way.
+    /// <c>Animate</c>, popups, hover and the focus ring changing at once too. <see cref="ReducedMotion"/> snaps
+    /// everything either way.
     /// </summary>
     public MotionMode Motion
     {
