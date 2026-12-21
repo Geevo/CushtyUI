@@ -533,7 +533,10 @@ public sealed class Inspector : UiApp
 
         AddChanged("Layout", info.Layout.ToString(), default(LayoutStyle).ToString());
         AddChanged("Paint", info.Paint.ToString(), DefaultPaint.ToString());
-        AddChanged("Paint", info.Extras.ToString(), default(PaintExtras).ToString());
+        PaintExtras extras = info.Paint.HasTransform
+            ? info.Extras
+            : info.Extras with { Transform = Transform2D.Identity };
+        AddChanged("Paint", extras.ToString(), DefaultExtras.ToString());
         int children = 0;
         for (int child = elements.InspectFirstChild(info.Id); child >= 0; child = elements.InspectNextSibling(child))
         {
@@ -543,7 +546,8 @@ public sealed class Inspector : UiApp
         _details.Add(("Children", children.ToString()));
     }
 
-    private static readonly PaintStyle DefaultPaint = new() { Opacity = 1, Transform = Transform2D.Identity };
+    private static readonly PaintStyle DefaultPaint = new() { Opacity = 1 };
+    private static readonly PaintExtras DefaultExtras = new() { Transform = Transform2D.Identity };
 
     // A record's members that differ from its default: "Name = value" pairs split at the top level.
     private void AddChanged(string group, string now, string none)

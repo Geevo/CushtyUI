@@ -24,22 +24,11 @@ internal struct Node
     public uint Made;               // which node made in this tree it is: a visual id's slot is used again
     public bool Alive;
     public bool IsNew;
-    public int MorphFrom;           // 1 + index in _morphFrom this update when it starts from a morph source
-    public int ReplacedBy;          // 1 + the node that took its key this update (a button that became a spinner)
-    public bool ReplacerLoops;      //   and whether that one loops
-    public uint MorphGeneration;    // == _generation: this update it (or an ancestor) morphs, its contents
-    public Vector2 MorphShift;      //   start shifted by this (the source's corner less its own)
-    public SpringSpec MorphSpec;
-    public RectF MorphSource;       //   the rect it morphs from, when it is the element that replaces another
     public uint JumpGeneration;     // == _generation: this update it moved at once, and its contents go with it
     public uint SpringGeneration;   // == _generation: this update it moves on a spring, and what keeps its place
                                     //   in it goes on that spring
     public Vector2 Jump;            // how far it moved this update
     public int RowIndex;            // a virtual list's row: its index when last described
-    // == _generation: it comes into a list whose rows move, from EnterShift off its place
-    public uint EnterGeneration;
-    public float EnterShift;
-    public bool EnterFades;         //   and fades in (it was inserted, not carried in from past the window)
     public bool Appears;            // new under a parent already shown, with motion: fades in where layout puts it
     public bool MeasureDirty;
     public bool ArrangeDirty;
@@ -66,16 +55,7 @@ internal struct Node
     public BorderLine SentBorderLine;
     public float SentRadius;
     public float SentOpacity;
-    public BoxShadow SentShadow;
-    public GradientKind SentGradient;
-    public ColorF SentGradientTo;
-    public float SentGradientAngle;
-    public float SentStripeWidth;
-    public bool SentIsGlass;
-    public GlassStyle SentGlass;
-    public ColorF SentGlassText;
-    public float SentLiquidBlend;
-    public int SentLiquidGroup;     // visual id of the liquid group it was sent as a member of
+    public bool HasSentEffects;     // it was sent a shadow, a gradient, a transform or glass: in _sentEffects
     public bool HasText;
     public int TextVersion;         // bumped whenever the shaped layout changes
     public bool HasSentText;
@@ -93,27 +73,10 @@ internal struct Node
     public Vector2 SentGutter;
     public long Path;               // identity path, as the builder computes it
     public bool Virtual;            // a Virtualize() list: children are rows VFirst.. at a fixed stride
-    public int VCount;
-    public int VDataCount;             // without the rows past the data, a loading row
-    public float VRowHeight;
-    public int[]? VHeaders;         // VirtualHeaders(): the tree's own copy, ascending
-    public int VHeaderCount;
-    public float VHeaderHeight;
-    public int VFirst, VEnd;        // the window the last description realised
-    // Virtualize(rows, edges): rows of their own heights, measured as they're laid out
-    public ListRows? VRows;
-    public int VRowsVersion;        // its Version as last laid out
-    public long ShiftedUntil;       // a snapshot frame: offsets presented before it may not have the last shift yet
+    public VirtualList? List;       // its rows, null until it is given any; read and set through the V* below
     public bool SentStick;          // StickToEnd() as last sent with the extent
     public bool RevealGroup;        // has ShowOnHover elements below it that it shows while hovered
     public bool HasSharers;         // has SharesHover elements below it that follow its hover and press
-    // another ListRows took the list over (another chat): put it back where it was read
-    public bool VRowsSwapped;
-    // A list of measured rows taller than BandLength is laid out from an origin near the view, in the document's
-    // pixels: its rows, its extent and the offset the compositor keeps are from there, so they stay where a float
-    // counts whole pixels however long the document is.
-    public double VOrigin;
-    public double SentOrigin, SentDocExtent; // as last sent with SetScrollRange; 0 for none
     public float ScrollY;           // presented scroll offset, from the snapshot
     public bool ShowsPlaceholder;   // a text field showing its placeholder (dimmed, caret at 0)
     public TextLayout? TextLayout;  // its text as shaped and laid out, null for none
@@ -147,7 +110,6 @@ internal struct Node
     public Vector2 SentStickLimits;
     public bool AlphaGroup;     // has had an opacity other than 1: its children are placed under it to inherit it
     public bool TransformGroup; // has had a transform: its children are placed under it to be drawn through it
-    public Transform2D SentTransform;
     public Role Role;               // as described (None = worked out when the semantic tree is read)
     public bool Checked;
     public Roving Roving;
@@ -156,7 +118,7 @@ internal struct Node
     public bool Droplet;            // a tab list whose indicator covers the selected tab, as a segmented control's
     public bool RingsFocus;         // draws the focus ring of the text field directly inside it
     public bool NoFocusRing;        // its focus shows another way (a caret)
-    public Transition Transition;   // how it replaces the element with the same morph key
+    public bool HasOwnMotion;       // it loops or has a transition: in _ownMotions
     // arrange scratch: its share would pass its max (or fall short of its min), so it takes CappedAt and the rest
     // share what is left
     public bool GrowCapped;
@@ -172,7 +134,6 @@ internal struct Node
     public bool RovingStart;        // where Tab enters the group it's in
     public bool DismissOnScrim;     // a press outside the dialog sends its dismiss message
     public float DialogTop;         // a dialog placed this far from the window's top; 0 in the middle
-    public Vector4 SentLoop;        // the looping motion last sent (SetLoop)
     public bool HasProgress;
     public float Progress;          // 0..1, or -1: indeterminate
     public bool OwnDisabled;        // Disabled() on this element (dimmed)
@@ -182,16 +143,7 @@ internal struct Node
     // ReadOnly(), its own or an ancestor's, and not turned off otherwise: no input, as Disabled, but read as
     // read-only
     public bool ReadOnly;
-    public int SentImageId;
-    public ImageFit SentFit;
-    public ImageState SentImageState;
-    public int SentPathId;
-    public VectorPath? IconPath;    // the icon's path, held while shown: the registry holds paths only weakly
-    public int SentPlotId, SentPlotVersion; // a Plot's series and its version when last sent
-    public float SentPlotWidth, SentPlotArea;
-    public Vector2 PictureSize;     // a loaded image's natural size, or an icon's view box, in logical px
-    // the width an image or icon with an auto height was last given: its height follows it
-    public float AspectAt;
+    public bool HasPicture;         // it shows, or has shown, an image, an icon or a plot: in _pictures
     public bool HasScrolled;
     public bool HasContextMenu;
     public bool HasMiddleClick;
@@ -236,4 +188,97 @@ internal struct Node
     public bool TellsClick;             // a click tells the IClickTarget in _tags
     public byte Level;                  // how deep it is, from 1: a heading, 1 to 6, a tree's row; 0 for none
     public int LayoutVersion;           // a layout of the app's own: as it was when described
+
+    // A virtual list's rows, as fields of its own: what isn't a list reads the defaults of an empty one. The first set
+    // makes them, so set none on an element that isn't a list.
+
+    public int VCount
+    {
+        readonly get => (List ?? VirtualList.None).Count;
+        set => (List ??= VirtualList.Take()).Count = value;
+    }
+
+    public int VDataCount
+    {
+        readonly get => (List ?? VirtualList.None).DataCount;
+        set => (List ??= VirtualList.Take()).DataCount = value;
+    }
+
+    public float VRowHeight
+    {
+        readonly get => (List ?? VirtualList.None).RowHeight;
+        set => (List ??= VirtualList.Take()).RowHeight = value;
+    }
+
+    public int[]? VHeaders
+    {
+        readonly get => (List ?? VirtualList.None).Headers;
+        set => (List ??= VirtualList.Take()).Headers = value;
+    }
+
+    public int VHeaderCount
+    {
+        readonly get => (List ?? VirtualList.None).HeaderCount;
+        set => (List ??= VirtualList.Take()).HeaderCount = value;
+    }
+
+    public float VHeaderHeight
+    {
+        readonly get => (List ?? VirtualList.None).HeaderHeight;
+        set => (List ??= VirtualList.Take()).HeaderHeight = value;
+    }
+
+    public int VFirst
+    {
+        readonly get => (List ?? VirtualList.None).First;
+        set => (List ??= VirtualList.Take()).First = value;
+    }
+
+    public int VEnd
+    {
+        readonly get => (List ?? VirtualList.None).End;
+        set => (List ??= VirtualList.Take()).End = value;
+    }
+
+    public ListRows? VRows
+    {
+        readonly get => (List ?? VirtualList.None).Rows;
+        set => (List ??= VirtualList.Take()).Rows = value;
+    }
+
+    public int VRowsVersion
+    {
+        readonly get => (List ?? VirtualList.None).RowsVersion;
+        set => (List ??= VirtualList.Take()).RowsVersion = value;
+    }
+
+    public long ShiftedUntil
+    {
+        readonly get => (List ?? VirtualList.None).ShiftedUntil;
+        set => (List ??= VirtualList.Take()).ShiftedUntil = value;
+    }
+
+    public bool VRowsSwapped
+    {
+        readonly get => (List ?? VirtualList.None).RowsSwapped;
+        set => (List ??= VirtualList.Take()).RowsSwapped = value;
+    }
+
+    public double VOrigin
+    {
+        readonly get => (List ?? VirtualList.None).Origin;
+        set => (List ??= VirtualList.Take()).Origin = value;
+    }
+
+    public double SentOrigin
+    {
+        readonly get => (List ?? VirtualList.None).SentOrigin;
+        set => (List ??= VirtualList.Take()).SentOrigin = value;
+    }
+
+    public double SentDocExtent
+    {
+        readonly get => (List ?? VirtualList.None).SentDocExtent;
+        set => (List ??= VirtualList.Take()).SentDocExtent = value;
+    }
 }

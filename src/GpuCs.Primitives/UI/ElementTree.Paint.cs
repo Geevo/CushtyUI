@@ -77,47 +77,13 @@ public sealed partial class ElementTree<TMsg>
             SendPaint(index, VisualProperty.Opacity, shown, motion.Animate, motion.OpacitySpring);
         }
 
-        if (first)
+        if (HasEffects(index, in paint) || node.HasSentEffects)
         {
-            node.SentShadow = default; // the slot may have held another node
-            node.SentGradient = GradientKind.None;
-            node.SentTransform = Transform2D.Identity;
-            node.SentIsGlass = false;
-            node.SentLiquidBlend = 0;
-            node.SentLiquidGroup = 0;
+            node.HasSentEffects = true;
+            SyncEffects(index, first, in motion);
         }
 
-        if (!SameBits(in node.SentTransform, in paint.Transform))
-        {
-            SendTransform(index, in motion);
-        }
-
-        BoxShadow shadow = ShadowOf(index);
-        if (first ? !shadow.IsNone : !SameBits(in node.SentShadow, in shadow))
-        {
-            SendShadow(index, first, in shadow, in motion);
-        }
-
-        bool gradientChanged = first
-            ? paint.Gradient != GradientKind.None
-            : node.SentGradient != paint.Gradient
-                || node.SentGradientTo != paint.GradientTo
-                || node.SentGradientAngle != paint.GradientAngle
-                || node.SentStripeWidth != paint.StripeWidth;
-        if (gradientChanged)
-        {
-            SendGradient(index, first, in motion);
-        }
-
-        // Compared only for glass: field by field, the look of 108 bytes was most of this for every element.
-        if (paint.IsGlass != node.SentIsGlass
-            || (paint.IsGlass
-                && (!SameBits(in node.SentGlass, in extras.Glass) || node.SentGlassText != extras.GlassText)))
-        {
-            SendGlass(index, in motion);
-        }
-
-        if (node.HasText || node.IsSpan || node.SentPathId != 0 || node.SentPlotId != 0)
+        if (node.HasText || node.IsSpan || DrawsShape(index))
         {
             SyncTextColor(index, in look, in motion);
         }
@@ -131,6 +97,59 @@ public sealed partial class ElementTree<TMsg>
         node.SentOpacity = look.Opacity;
         node.HasSentPaint = true;
         node.IsNew = false;
+    }
+
+    // Whether it has any of what SyncEffects sends: most elements have none.
+    private bool HasEffects(int index, in PaintStyle paint) =>
+        paint.HasShadow
+        || paint.HasTransform
+        || paint.Gradient != GradientKind.None
+        || paint.IsGlass
+        || index == MarkedNode;
+
+    // Its transform, shadow, gradient and glass, each as last sent in _sentEffects.
+    private void SyncEffects(int index, bool first, in PaintMotion motion)
+    {
+        ref PaintStyle paint = ref _nodes[index].Paint;
+        ref readonly PaintExtras extras = ref _extras[index];
+        ref SentEffects sent = ref _sentEffects.Of(index);
+        Transform2D transform = paint.HasTransform ? extras.Transform : Transform2D.Identity;
+        if (!sent.HasTransform)
+        {
+            sent.Transform = Transform2D.Identity;
+            sent.HasTransform = true;
+        }
+
+        if (!SameBits(in sent.Transform, in transform))
+        {
+            SendTransform(index, in transform, in motion);
+            sent.Transform = transform;
+        }
+
+        BoxShadow shadow = ShadowOf(index);
+        if (first ? !shadow.IsNone : !SameBits(in sent.Shadow, in shadow))
+        {
+            SendShadow(index, first, ref sent, in shadow, in motion);
+        }
+
+        bool gradientChanged = first
+            ? paint.Gradient != GradientKind.None
+            : sent.Gradient != paint.Gradient
+                || sent.GradientTo != extras.GradientTo
+                || sent.GradientAngle != extras.GradientAngle
+                || sent.StripeWidth != extras.StripeWidth;
+        if (gradientChanged)
+        {
+            SendGradient(index, first, ref sent, in motion);
+        }
+
+        // Compared only for glass: field by field, the look of 108 bytes was most of this for every element.
+        if (paint.IsGlass != sent.IsGlass
+            || (paint.IsGlass
+                && (!SameBits(in sent.Glass, in extras.Glass) || sent.GlassText != extras.GlassText)))
+        {
+            SendGlass(index, ref sent, in motion);
+        }
     }
 
     private Look LookOf(int index)
@@ -274,52 +293,44 @@ public sealed partial class ElementTree<TMsg>
         return new PaintMotion(animate, spec, opacitySpec);
     }
 
-    private void SendTransform(int index, in PaintMotion motion)
+    private void SendTransform(int index, in Transform2D transform, in PaintMotion motion)
     {
-        ref Node node = ref _nodes[index];
-        ref readonly Transform2D paintTransform = ref node.Paint.Transform;
-        var transform = new Vector4(
-            paintTransform.TranslateX,
-            paintTransform.TranslateY,
-            paintTransform.ScaleX,
-            paintTransform.ScaleY);
-        SendPaint(index, VisualProperty.Transform, transform, in motion);
-        var rotation = new Vector4(paintTransform.Rotate, paintTransform.OriginX, paintTransform.OriginY, 0);
+        var pose = new Vector4(transform.TranslateX, transform.TranslateY, transform.ScaleX, transform.ScaleY);
+        SendPaint(index, VisualProperty.Transform, pose, in motion);
+        var rotation = new Vector4(transform.Rotate, transform.OriginX, transform.OriginY, 0);
         SendPaint(index, VisualProperty.Rotation, rotation, in motion);
-        node.SentTransform = paintTransform;
     }
 
-    private void SendShadow(int index, bool first, in BoxShadow shadow, in PaintMotion motion)
+    private void SendShadow(
+        int index, bool first, ref SentEffects sent, in BoxShadow shadow, in PaintMotion motion)
     {
-        ref Node node = ref _nodes[index];
         // Fading a shadow in or out keeps its geometry: only the colour animates from or to transparent.
-        BoxShadow geometry = shadow.IsNone && !first ? node.SentShadow : shadow;
-        bool animShadow = motion.Animate && !node.SentShadow.IsNone;
+        BoxShadow geometry = shadow.IsNone && !first ? sent.Shadow : shadow;
+        bool animShadow = motion.Animate && !sent.Shadow.IsNone;
         var shadowGeometry = new Vector4(geometry.OffsetX, geometry.OffsetY, geometry.Blur, geometry.Spread);
         SendPaint(index, VisualProperty.Shadow, shadowGeometry, animShadow, motion.Spring);
         SendPaint(index, VisualProperty.ShadowColor, shadow.Color.ToVector4(), in motion);
-        node.SentShadow = shadow.IsNone ? default : shadow;
+        sent.Shadow = shadow.IsNone ? default : shadow;
     }
 
-    private void SendGradient(int index, bool first, in PaintMotion motion)
+    private void SendGradient(int index, bool first, ref SentEffects sent, in PaintMotion motion)
     {
-        ref Node node = ref _nodes[index];
-        ref PaintStyle paint = ref node.Paint;
-        bool moves = motion.Animate && !first && node.SentGradient == paint.Gradient; // the same kind of gradient
-        float radians = paint.GradientAngle * (MathF.PI / 180);
-        var gradient = new Vector4(radians, (float)paint.Gradient, paint.StripeWidth, 0);
+        ref PaintStyle paint = ref _nodes[index].Paint;
+        ref readonly PaintExtras extras = ref _extras[index];
+        bool moves = motion.Animate && !first && sent.Gradient == paint.Gradient; // the same kind of gradient
+        float radians = extras.GradientAngle * (MathF.PI / 180);
+        var gradient = new Vector4(radians, (float)paint.Gradient, extras.StripeWidth, 0);
         SendPaint(index, VisualProperty.Gradient, gradient, moves, motion.Spring);
-        SendPaint(index, VisualProperty.GradientColor, paint.GradientTo.ToVector4(), moves, motion.Spring);
-        node.SentGradient = paint.Gradient;
-        node.SentGradientTo = paint.GradientTo;
-        node.SentGradientAngle = paint.GradientAngle;
-        node.SentStripeWidth = paint.StripeWidth;
+        SendPaint(index, VisualProperty.GradientColor, extras.GradientTo.ToVector4(), moves, motion.Spring);
+        sent.Gradient = paint.Gradient;
+        sent.GradientTo = extras.GradientTo;
+        sent.GradientAngle = extras.GradientAngle;
+        sent.StripeWidth = extras.StripeWidth;
     }
 
-    private void SendGlass(int index, in PaintMotion motion)
+    private void SendGlass(int index, ref SentEffects sent, in PaintMotion motion)
     {
-        ref Node node = ref _nodes[index];
-        ref PaintStyle paint = ref node.Paint;
+        ref PaintStyle paint = ref _nodes[index].Paint;
         ref readonly PaintExtras extras = ref _extras[index];
         // The look is set at once; the tint is the fill, which animates.
         ref readonly GlassStyle glass = ref extras.Glass;
@@ -331,9 +342,9 @@ public sealed partial class ElementTree<TMsg>
         SendPaint(index, VisualProperty.GlassRim, glass.Rim.ToVector4());
         var surface = new Vector4(glass.Haze, glass.Texture, glass.TextureScale, glass.Grain);
         SendPaint(index, VisualProperty.GlassSurface, surface);
-        node.SentIsGlass = paint.IsGlass;
-        node.SentGlass = extras.Glass;
-        node.SentGlassText = extras.GlassText;
+        sent.IsGlass = paint.IsGlass;
+        sent.Glass = extras.Glass;
+        sent.GlassText = extras.GlassText;
     }
 
     // The colour of its text, its icon or its plot, a field's placeholder fainter.

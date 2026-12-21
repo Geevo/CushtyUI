@@ -54,6 +54,32 @@ public class TextLayoutTests
         await Assert.That(output[5].X + output[5].Advance).IsLessThanOrEqualTo(30f);
     }
 
+    // Labels are placed in one window they share; what another has laid out for a caret or a selection stays its own.
+    [Test]
+    public async Task PlacingOneTextLeavesAnothersGlyphsAsTheyWere()
+    {
+        var read = new TextLayout();
+        var placed = new TextLayout();
+        read.Layout(Shaper, "abc", Style(), 0);
+        placed.Layout(Shaper, "wxyz", Style(), 0);
+        var output = new LayoutGlyph[4];
+        read.Place(Shaper, 100, 10, ref output);
+        LayoutGlyph[] before = [.. read.Glyphs];
+        int count = placed.Place(Shaper, 100, 10, ref output);
+        await Assert.That(count).IsEqualTo(4);
+        await Assert.That(output[3].Glyph).IsEqualTo('z');
+        await Assert.That(read.Glyphs.SequenceEqual(before)).IsTrue();
+        await Assert.That(read.Glyphs[0].Glyph).IsEqualTo('a');
+    }
+
+    [Test]
+    public async Task RichTextWithNoCharactersIsAsTallAsItsFirstRun()
+    {
+        var layout = new TextLayout();
+        layout.Layout(Shaper, "", Style(), 0, [new TextRun(0, default, 20)]);
+        await Assert.That((layout.LineCount, layout.Height)).IsEqualTo((1, 20f));
+    }
+
     // A path cut at its end loses the folder's own name: the start can give way instead, or the middle, keeping both
     // ends. 30 px holds five 5 px glyphs and the ellipsis.
     [Test]

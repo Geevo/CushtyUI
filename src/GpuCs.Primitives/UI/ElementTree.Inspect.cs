@@ -616,7 +616,7 @@ public sealed partial class ElementTree<TMsg> : IElementInspector
             || node.Layout.ScrollsItself != ScrollMode.None
             || (node.Layout.FollowsSideways && node.SentScrollFollow != 0);
         return When(node.HasText, ElementFlags.Text)
-            | When(node.SentPathId != 0, ElementFlags.Icon)
+            | When(_pictures[id].PathId != 0, ElementFlags.Icon)
             | When(node.HasClick, ElementFlags.Clickable)
             | When(scrolls, ElementFlags.Scrolls)
             | When(node.Layout.Clip, ElementFlags.Clips)
@@ -839,12 +839,12 @@ public sealed partial class ElementTree<TMsg> : IElementInspector
             return "Image";
         }
 
-        if (node.SentPathId != 0)
+        if (_pictures[index].PathId != 0)
         {
             return "Icon";
         }
 
-        if (node.SentPlotId != 0)
+        if (_pictures[index].PlotId != 0)
         {
             return "Plot";
         }

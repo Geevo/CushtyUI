@@ -26,7 +26,8 @@ public class MisspellingsTests
         nodes[field].SentTextBox = new Vector4(0, 0, 1000, 20);
         var marks = new Marks(nodes, sender) { Shaper = shaper };
         var documents = new Documents(
-            nodes, sender, marks, new Scrollers(nodes, sender), new Sections(nodes, sender, new OnScreen(nodes)));
+            nodes, sender, marks, new Scrollers(nodes, sender),
+            new Sections(nodes, sender, new OnScreen(nodes, new())));
         var misspellings = new Misspellings(nodes, marks, documents)
         {
             Checker = new HouseStyle(),

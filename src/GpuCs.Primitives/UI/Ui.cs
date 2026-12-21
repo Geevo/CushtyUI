@@ -688,7 +688,6 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         desc = default;
         desc.FirstChild = desc.LastChild = desc.NextSibling = -1;
         desc.Paint.Opacity = 1;
-        desc.Paint.Transform = Transform2D.Identity;
         return index;
     }
 

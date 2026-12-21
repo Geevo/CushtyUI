@@ -25,28 +25,24 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// <summary>Moves the element by (x, y) logical px after layout.</summary>
     public Element<TMsg> Translate(float x, float y)
     {
-        Desc.Paint.Transform = Desc.Paint.Transform with { TranslateX = x, TranslateY = y };
-        return this;
+        return Transform(OwnTransform with { TranslateX = x, TranslateY = y });
     }
 
     /// <summary>Scales the element about its transform origin (the centre by default).</summary>
     public Element<TMsg> Scale(float scale)
     {
-        Desc.Paint.Transform = Desc.Paint.Transform with { ScaleX = scale, ScaleY = scale };
-        return this;
+        return Scale(scale, scale);
     }
 
     public Element<TMsg> Scale(float scaleX, float scaleY)
     {
-        Desc.Paint.Transform = Desc.Paint.Transform with { ScaleX = scaleX, ScaleY = scaleY };
-        return this;
+        return Transform(OwnTransform with { ScaleX = scaleX, ScaleY = scaleY });
     }
 
     /// <summary>Rotates the element clockwise by <paramref name="degrees"/> about its transform origin.</summary>
     public Element<TMsg> Rotate(float degrees)
     {
-        Desc.Paint.Transform = Desc.Paint.Transform with { Rotate = degrees };
-        return this;
+        return Transform(OwnTransform with { Rotate = degrees });
     }
 
     /// <summary>
@@ -80,15 +76,22 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// </summary>
     public Element<TMsg> TransformOrigin(float x, float y)
     {
-        Desc.Paint.Transform = Desc.Paint.Transform with { OriginX = x, OriginY = y };
-        return this;
+        return Transform(OwnTransform with { OriginX = x, OriginY = y });
     }
 
     public Element<TMsg> Transform(in Transform2D transform)
     {
-        Desc.Paint.Transform = transform;
+        if (Desc.Paint.HasTransform || transform != Transform2D.Identity)
+        {
+            Desc.Paint.HasTransform = true;
+            ExtrasPart.Transform = transform;
+        }
+
         return this;
     }
+
+    private Transform2D OwnTransform =>
+        Desc.Paint.HasTransform ? _ui.Extras[Desc.Extras].Transform : Transform2D.Identity;
 
     /// <summary>
     /// Gives the element a morph key. When an element with a morph key goes and another with the same key comes in

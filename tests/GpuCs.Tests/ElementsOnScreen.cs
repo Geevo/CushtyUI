@@ -18,7 +18,7 @@ internal sealed class ElementsOnScreen : ICompositorSink
     public ElementsOnScreen(float width, float height)
     {
         Sender = new Sender(this);
-        OnScreen = new OnScreen(Nodes);
+        OnScreen = new OnScreen(Nodes, new());
         Popups = new Popups(Nodes);
         Window = Add(-1, new RectF(0, 0, width, height));
     }

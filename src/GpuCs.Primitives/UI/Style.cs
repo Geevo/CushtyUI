@@ -505,6 +505,8 @@ public record struct PaintStyle
     public bool HasDragOverBorder;
     public bool HasHoverBorderSides;
     public bool HasDragOverBorderSides;
+    public bool HasShadow;
+    public bool HasTransform;
 
     /// <summary>Whether anything about it changes while hovered: it lights up as a button does.</summary>
     public readonly bool HasHoverPaint => HasHoverFill || HasHoverTextColor || HasHoverBorder;
@@ -533,16 +535,10 @@ public record struct PaintStyle
     public FeedbackMotion Feedback;
     /// <summary>Glyph colour of text elements.</summary>
     public ColorF TextColor;
-    public BoxShadow Shadow;
-    /// <summary>With a gradient, <see cref="Fill"/> is its start colour and <see cref="GradientTo"/> its end.</summary>
+    /// <summary>
+    /// With a gradient, <see cref="Fill"/> is its start colour and <see cref="PaintExtras.GradientTo"/> its end.
+    /// </summary>
     public GradientKind Gradient;
-    public ColorF GradientTo;
-    /// <summary>Linear gradients: degrees, 0 = towards the top, clockwise (CSS); 180 runs top to bottom.</summary>
-    public float GradientAngle;
-    /// <summary>Stripes: how wide each band is, in logical px; a checker: how wide each square is.</summary>
-    public float StripeWidth;
-    /// <summary>Drawn transform (see <see cref="Transform2D"/>); identity by default.</summary>
-    public Transform2D Transform;
     /// <summary>
     /// Drawn as glass (<see cref="PaintExtras.Glass"/>, tinted by <see cref="Fill"/>), its contrast kept against
     /// <see cref="PaintExtras.GlassText"/>.
@@ -592,6 +588,19 @@ public record struct PaintExtras
     public GlassStyle Glass;
     /// <summary>The text colour the glass is kept readable under.</summary>
     public ColorF GlassText;
+    /// <summary>The shadow under it, with <see cref="PaintStyle.HasShadow"/>.</summary>
+    public BoxShadow Shadow;
+    /// <summary>The end colour of its <see cref="PaintStyle.Gradient"/>.</summary>
+    public ColorF GradientTo;
+    /// <summary>Linear gradients: degrees, 0 = towards the top, clockwise (CSS); 180 runs top to bottom.</summary>
+    public float GradientAngle;
+    /// <summary>Stripes: how wide each band is, in logical px; a checker: how wide each square is.</summary>
+    public float StripeWidth;
+    /// <summary>
+    /// Drawn transform (see <see cref="Transform2D"/>), with <see cref="PaintStyle.HasTransform"/>; the identity
+    /// without.
+    /// </summary>
+    public Transform2D Transform;
 }
 
 /// <summary>

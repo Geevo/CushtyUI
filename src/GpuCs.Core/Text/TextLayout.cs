@@ -62,8 +62,23 @@ public sealed partial class TextLayout
     private static int s_highWater = 16;
     private const int HighWaterCap = 512;
 
+    // What a buffer starts with room for, once it has grown from what its first text took.
+    private const int UsualLabel = 16;
+
     private static int GrowTo(int current, int needed)
     {
+        // Most labels are given one short text and keep it: the first takes what it needs. Another in its place says
+        // the layout is recycled, and makes room for any.
+        if (current == 0)
+        {
+            return (needed + 3) & ~3;
+        }
+
+        if (needed <= UsualLabel)
+        {
+            return UsualLabel;
+        }
+
         if (needed > s_highWater)
         {
             s_highWater = Math.Min(needed, HighWaterCap);
@@ -80,7 +95,7 @@ public sealed partial class TextLayout
     // A long document's buffer made at its size has a little room to be typed into before it grows by a quarter.
     private static int WithRoom(int size) => size + (size / 32);
 
-    private ShapedGlyph[] _shaped = new ShapedGlyph[16];   // all paragraphs; Cluster indexes Text
+    private ShapedGlyph[] _shaped = [];   // all paragraphs; Cluster indexes Text
     private int _shapedCount;
     private struct Paragraph
     {
@@ -89,37 +104,41 @@ public sealed partial class TextLayout
         public int CharStart, CharEnd;  // characters, excluding the '\n' and a '\r' before it
         public bool Rtl;
     }
-    private byte[] _breaks = new byte[16];  // per character: LineBreak class of the position after it
-    private int[] _order = new int[16];     // line reordering scratch
+    private byte[] _breaks = [];  // per character: LineBreak class of the position after it
     private Paragraph[] _paragraphs = new Paragraph[1];
     private int _paragraphCount;
     private float _baseline;   // explicit line height: baseline within each line
 
     // Vertical metrics of each (font, size) the shaped text uses; slot 0 is the requested font. Few per layout.
-    private int[] _slotFont = new int[2];
-    private float[] _slotSize = new float[2];
-    private float[] _slotAscent = new float[2], _slotDescent = new float[2];
+    private struct FontSlot
+    {
+        public int Font;
+        public float Size, Ascent, Descent;
+    }
+
+    private FontSlot[] _slots = new FontSlot[1];
     private int _slotCount;
     private float _lineGap, _nextTop;
 
     // Style runs (rich text). _runCount 0: one run in Style's font and size. Per run: its own font's metrics
     // (line gap, explicit line height), and per character the run it belongs to.
-    private TextRun[] _runs = new TextRun[1];
+    private TextRun[] _runs = [];
     private int _runCount;
-    private float[] _runAscent = new float[1], _runDescent = new float[1], _runGap = new float[1];
-    private ushort[] _charRun = new ushort[16];
-    private TextRun[] _paraRuns = new TextRun[1];
+    private float[] _runAscent = [], _runDescent = [], _runGap = [];
+    private ushort[] _charRun = [];
+    private TextRun[] _paraRuns = [];
 
     // The placed glyphs of lines _windowFirst up to _windowEnd, the first of them glyph _windowBase: what was last
-    // read (a long document's lines drawn), laid out from the shaped glyphs then.
-    private LayoutGlyph[] _window = new LayoutGlyph[16];
+    // read (a long document's lines drawn), laid out from the shaped glyphs then. A label only placed has none: see
+    // PlaceInPassing.
+    private LayoutGlyph[] _window = [];
     private int _windowFirst, _windowEnd, _windowBase;
-    private TextLine[] _lines = new TextLine[2];
+    private TextLine[] _lines = new TextLine[1]; // a text not laid out yet reads as one empty line
     private uint _ellipsisGlyph;
     private float _ellipsisAdvance;
     private bool _hasEllipsis;
 
-    private char[] _text = new char[16];
+    private char[] _text = [];
     private int _textLength;
 
     /// <summary>The laid-out characters (a reused buffer: copy if you keep them).</summary>
@@ -300,10 +319,11 @@ public sealed partial class TextLayout
 
             text.CopyTo(_text);
             _textLength = text.Length;
-            if (_breaks.Length < text.Length)
-            {
-                Array.Resize(ref _breaks, _text.Length); // what's kept of the text keeps its breaks
-            }
+        }
+
+        if (_breaks.Length < text.Length)
+        {
+            Array.Resize(ref _breaks, _text.Length); // what's kept of the text keeps its breaks
         }
 
         if (lazy)
@@ -415,32 +435,31 @@ public sealed partial class TextLayout
         FontMetrics metrics = shaper.GetMetrics(Style.Font, Style.Size);
         MaxContentWidth = 0;
         _tabFont = -1;
-        _slotFont[0] = Style.Font.Value;
-        _slotSize[0] = Style.Size;
-        _slotAscent[0] = metrics.Ascent;
-        _slotDescent[0] = metrics.Descent;
+        _slots[0] = new FontSlot
+        {
+            Font = Style.Font.Value,
+            Size = Style.Size,
+            Ascent = metrics.Ascent,
+            Descent = metrics.Descent
+        };
         _slotCount = 1;
         _lineGap = metrics.LineGap;
         _shaper = shaper;
 
-        int runs = Math.Max(1, _runCount);
-        if (_runAscent.Length < runs)
+        if (_runAscent.Length < _runCount)
         {
-            _runAscent = new float[Math.Max(runs, _runAscent.Length * 2)];
+            _runAscent = new float[Math.Max(_runCount, _runAscent.Length * 2)];
             _runDescent = new float[_runAscent.Length];
             _runGap = new float[_runAscent.Length];
         }
 
-        for (int run = 0; run < runs; run++)
+        for (int run = 0; run < _runCount; run++)
         {
-            FontMetrics runMetrics = _runCount == 0 ? metrics : shaper.GetMetrics(_runs[run].Font, _runs[run].Size);
+            FontMetrics runMetrics = shaper.GetMetrics(_runs[run].Font, _runs[run].Size);
             _runAscent[run] = runMetrics.Ascent;
             _runDescent[run] = runMetrics.Descent;
             _runGap[run] = runMetrics.LineGap;
-            if (_runCount > 0)
-            {
-                Slot(_runs[run].Font.Value, _runs[run].Size);
-            }
+            Slot(_runs[run].Font.Value, _runs[run].Size);
         }
 
         if (_runCount > 0)
@@ -634,25 +653,25 @@ public sealed partial class TextLayout
     {
         for (int slot = 0; slot < _slotCount; slot++)
         {
-            if (_slotFont[slot] == font && _slotSize[slot] == size)
+            if (_slots[slot].Font == font && _slots[slot].Size == size)
             {
                 return slot;
             }
         }
 
-        if (_slotCount == _slotFont.Length)
+        if (_slotCount == _slots.Length)
         {
-            Array.Resize(ref _slotFont, _slotCount * 2);
-            Array.Resize(ref _slotSize, _slotCount * 2);
-            Array.Resize(ref _slotAscent, _slotCount * 2);
-            Array.Resize(ref _slotDescent, _slotCount * 2);
+            Array.Resize(ref _slots, _slotCount * 2);
         }
 
         FontMetrics metrics = _shaper!.GetMetrics(new FontId(font), size);
-        _slotFont[_slotCount] = font;
-        _slotSize[_slotCount] = size;
-        _slotAscent[_slotCount] = metrics.Ascent;
-        _slotDescent[_slotCount] = metrics.Descent;
+        _slots[_slotCount] = new FontSlot
+        {
+            Font = font,
+            Size = size,
+            Ascent = metrics.Ascent,
+            Descent = metrics.Descent
+        };
         return _slotCount++;
     }
 
@@ -710,7 +729,7 @@ public sealed partial class TextLayout
         {
             if (runCount == _paraRuns.Length)
             {
-                Array.Resize(ref _paraRuns, runCount * 2);
+                Array.Resize(ref _paraRuns, Math.Max(1, runCount * 2));
             }
 
             uint language = _runs[run].Language != 0 ? _runs[run].Language : Style.Language;
@@ -735,7 +754,7 @@ public sealed partial class TextLayout
             int run = _runCount == 0 ? 0 : _charRun[start + scratch[i].Cluster];
             int font = GlyphIds.Font(scratch[i].Glyph, RunFont(run)).Value;
             float size = RunSize(run);
-            if (font != _slotFont[0] || size != _slotSize[0])
+            if (font != _slots[0].Font || size != _slots[0].Size)
             {
                 Slot(font, size);
             }
@@ -822,10 +841,12 @@ public sealed partial class TextLayout
         float size = RunSize(run);
         if (_tabFont != font.Value || _tabSize != size)
         {
-            shaper.Shape(" ", font, size, ref _tabScratch);
+            ref ShapedGlyph[]? space = ref s_space; // the paragraph's own glyphs are in the other scratch
+            space ??= new ShapedGlyph[4];
+            shaper.Shape(" ", font, size, ref space);
             _tabFont = font.Value;
             _tabSize = size;
-            _tabSpace = _tabScratch[0];
+            _tabSpace = space[0];
         }
 
         int spaces = Style.TabSize > 0 ? Style.TabSize : DefaultTabSize;
@@ -841,7 +862,7 @@ public sealed partial class TextLayout
     }
 
     private const int DefaultTabSize = 8;
-    private ShapedGlyph[] _tabScratch = new ShapedGlyph[4];
+    [ThreadStatic] private static ShapedGlyph[]? s_space;
     private ShapedGlyph _tabSpace;
     private int _tabFont = -1;
     private float _tabSize;
@@ -1201,7 +1222,7 @@ public sealed partial class TextLayout
         int visible = visibleEnd - start;
         float y = line.Baseline;
         int at = 0;
-        VisualOrder(start, visible);
+        ReadOnlySpan<int> order = VisualOrder(start, visible);
 
         // Trailing spaces sit past the line's end: right of it, or left of it in a right-to-left paragraph.
         // They come first in a right-to-left line so glyphs stay sorted by x.
@@ -1224,7 +1245,7 @@ public sealed partial class TextLayout
         float pen = 0;
         for (int j = 0; j < visible; j++)
         {
-            ref ShapedGlyph glyph = ref _shaped[_order[j]];
+            ref ShapedGlyph glyph = ref _shaped[order[j]];
             into[at++] = Placed(in glyph, pen + glyph.OffsetX, y, glyph.Level);
             pen += glyph.Advance;
         }
@@ -1253,23 +1274,23 @@ public sealed partial class TextLayout
             return (LineHeight, top + _baseline);
         }
 
-        float ascent = _slotAscent[0], descent = _slotDescent[0];
+        float ascent = _slots[0].Ascent, descent = _slots[0].Descent;
         if (_slotCount > 1)
         {
             for (int i = start; i < end; i++)
             {
                 int font = GlyphIds.Font(_shaped[i].Glyph, Style.Font).Value;
-                if (font == _slotFont[0])
+                if (font == _slots[0].Font)
                 {
                     continue;
                 }
 
                 for (int slot = 1; slot < _slotCount; slot++)
                 {
-                    if (_slotFont[slot] == font)
+                    if (_slots[slot].Font == font)
                     {
-                        ascent = MathF.Max(ascent, _slotAscent[slot]);
-                        descent = MathF.Max(descent, _slotDescent[slot]);
+                        ascent = MathF.Max(ascent, _slots[slot].Ascent);
+                        descent = MathF.Max(descent, _slots[slot].Descent);
                         break;
                     }
                 }
@@ -1280,7 +1301,7 @@ public sealed partial class TextLayout
     }
 
     // How far below its top a line in the style's font has its baseline.
-    private float UsualBaseline => Style.LineHeight > 0 ? _baseline : _slotAscent[0] + (_lineGap * 0.5f);
+    private float UsualBaseline => Style.LineHeight > 0 ? _baseline : _slots[0].Ascent + (_lineGap * 0.5f);
 
     // Lines from `line` on stacked again under the one before it: each top the sum of the heights above it, added up
     // in order as a fresh layout adds them (moved by a difference instead, an edit at a time, they'd drift from it),
@@ -1306,20 +1327,25 @@ public sealed partial class TextLayout
         return top;
     }
 
-    // The line's visible glyphs in the order they are drawn, left to right, into _order. Rule L2: from the highest
+    [ThreadStatic] private static int[]? s_order;
+
+    // The line's visible glyphs in the order they are drawn, left to right. Rule L2: from the highest
     // level down to the lowest odd level, reverse every run at that level or higher. Trailing spaces take the
     // paragraph's level (rule L1) and are placed by EmitLine.
-    private void VisualOrder(int start, int visible)
+    private ReadOnlySpan<int> VisualOrder(int start, int visible)
     {
-        if (_order.Length < visible)
+        int[] scratch = s_order ??= new int[HighWaterCap];
+        if (scratch.Length < visible)
         {
-            _order = new int[GrowTo(_order.Length, visible)];
+            scratch = s_order = new int[GrowTo(scratch.Length, visible)];
         }
+
+        Span<int> order = scratch.AsSpan(0, visible);
 
         byte max = 0, min = byte.MaxValue;
         for (int j = 0; j < visible; j++)
         {
-            _order[j] = start + j;
+            order[j] = start + j;
             byte level = _shaped[start + j].Level;
             if (level > max)
             {
@@ -1336,22 +1362,24 @@ public sealed partial class TextLayout
         {
             for (int j = 0; j < visible;)
             {
-                if (_shaped[_order[j]].Level < level)
+                if (_shaped[order[j]].Level < level)
                 {
                     j++;
                     continue;
                 }
 
                 int runEnd = j;
-                while (runEnd < visible && _shaped[_order[runEnd]].Level >= level)
+                while (runEnd < visible && _shaped[order[runEnd]].Level >= level)
                 {
                     runEnd++;
                 }
 
-                _order.AsSpan(j, runEnd - j).Reverse();
+                order[j..runEnd].Reverse();
                 j = runEnd;
             }
         }
+
+        return order;
     }
 
     // A shaped glyph laid out at x on the line whose baseline is at y, raised as its text's rise says.
@@ -1366,6 +1394,10 @@ public sealed partial class TextLayout
             Level = level
         };
 
+    // The run whose font a line with no glyphs is as tall as: a text with no characters has its first.
+    private int RunOfEmptyLine(int charStart) =>
+        _textLength == 0 ? 0 : _charRun[Math.Min(charStart, _textLength - 1)];
+
     // Height and baseline of a line of rich text: every run on it shares one baseline, and the line is as tall as
     // the tallest run above it plus the deepest below. With a natural line height each run brings its glyphs'
     // fonts' ascent and descent (fallbacks included) and its own font's line gap, split evenly above and below;
@@ -1374,7 +1406,7 @@ public sealed partial class TextLayout
     {
         float above = 0, below = 0;
         int lastRun = -1;
-        int emptyRun = start < end ? -1 : _charRun[Math.Min(paragraphCharStart, Math.Max(0, _textLength - 1))];
+        int emptyRun = start < end ? -1 : RunOfEmptyLine(paragraphCharStart);
         for (int i = start; i < end || emptyRun >= 0; i++)
         {
             int run = emptyRun >= 0 ? emptyRun : _charRun[_shaped[i].Cluster];
@@ -1400,10 +1432,10 @@ public sealed partial class TextLayout
                     float size = _runs[run].Size;
                     for (int slot = 0; slot < _slotCount; slot++)
                     {
-                        if (_slotFont[slot] == font && _slotSize[slot] == size)
+                        if (_slots[slot].Font == font && _slots[slot].Size == size)
                         {
-                            ascent = _slotAscent[slot];
-                            descent = _slotDescent[slot];
+                            ascent = _slots[slot].Ascent;
+                            descent = _slots[slot].Descent;
                             break;
                         }
                     }
@@ -1652,13 +1684,43 @@ public sealed partial class TextLayout
     public int Place(ITextShaper shaper, float contentWidth, float contentHeight, ref LayoutGlyph[] output,
         ref int[]? lineEnds, int firstLine, int endLine)
     {
+        if (firstLine >= endLine || _lazy || (firstLine >= _windowFirst && endLine <= _windowEnd)
+            || GlyphsOf(firstLine, endLine) > HighWaterCap)
+        {
+            return PlaceLines(shaper, contentWidth, contentHeight, ref output, ref lineEnds, firstLine, endLine);
+        }
+
+        return PlaceInPassing(shaper, contentWidth, contentHeight, ref output, ref lineEnds, firstLine, endLine);
+    }
+
+    private int GlyphsOf(int firstLine, int endLine) =>
+        _lines[endLine - 1].Start + _lines[endLine - 1].Count - _lines[firstLine].Start;
+
+    [ThreadStatic] private static LayoutGlyph[]? s_window;
+
+    // A label is placed once for each change to it and its laid out glyphs not read again, so they go in a window
+    // every label shares, not one kept for each. What it has laid out for a caret or a selection stays as it is.
+    private int PlaceInPassing(ITextShaper shaper, float contentWidth, float contentHeight, ref LayoutGlyph[] output,
+        ref int[]? lineEnds, int firstLine, int endLine)
+    {
+        (LayoutGlyph[] window, int first, int end, int start) = (_window, _windowFirst, _windowEnd, _windowBase);
+        _window = s_window ??= new LayoutGlyph[HighWaterCap];
+        _windowFirst = _windowEnd = 0;
+        int written = PlaceLines(shaper, contentWidth, contentHeight, ref output, ref lineEnds, firstLine, endLine);
+        (_window, _windowFirst, _windowEnd, _windowBase) = (window, first, end, start);
+        return written;
+    }
+
+    private int PlaceLines(ITextShaper shaper, float contentWidth, float contentHeight, ref LayoutGlyph[] output,
+        ref int[]? lineEnds, int firstLine, int endLine)
+    {
         int lines = endLine - firstLine;
         if (lines > 0)
         {
             CoverLines(firstLine, endLine);
         }
 
-        int glyphs = lines > 0 ? _lines[endLine - 1].Start + _lines[endLine - 1].Count - _lines[firstLine].Start : 0;
+        int glyphs = lines > 0 ? GlyphsOf(firstLine, endLine) : 0;
 
         if (output.Length < glyphs + lines)
         {

@@ -128,9 +128,11 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         }
 
         GlassStyle look = Theme.Glass.Clear();
-        BoxShadow shadow = Items[knob.Index].Paint.Shadow; // the knob's own, not glass's
+        BoxShadow shadow = Items[knob.Index].Paint.HasShadow
+            ? Extras[Items[knob.Index].Extras].Shadow
+            : default; // the knob's own, not glass's
         knob.Glass(look);
-        Items[knob.Index].Paint.Shadow = shadow;
+        knob.Shadow(in shadow);
         knob.Fill(held ? look.Tint : Theme.Knob).PaintSpring(DropletSpring);
         return held ? knob.Scale(DropletSwell.X, DropletSwell.Y) : knob;
     }

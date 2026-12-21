@@ -132,7 +132,15 @@ public sealed partial class ElementTree<TMsg>
         _marked >= 0 && _nodes[_marked].Alive && _nodes[_marked].Made == _markedMade ? _marked : -1;
 
     // The shadow the element draws: a mark's glow in place of its own while it's marked.
-    private BoxShadow ShadowOf(int index) => index == MarkedNode ? _markGlow : _nodes[index].Paint.Shadow;
+    private BoxShadow ShadowOf(int index)
+    {
+        if (index == MarkedNode)
+        {
+            return _markGlow;
+        }
+
+        return _nodes[index].Paint.HasShadow ? _extras[index].Shadow : default;
+    }
 
     // Its corners: a mark rounds those of an element that has none of its own, so the glow round a text is soft.
     private float RadiusOf(int index)

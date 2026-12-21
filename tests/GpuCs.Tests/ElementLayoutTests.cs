@@ -33,6 +33,7 @@ public class ElementLayoutTests
             popups,
             new PopupBounds(nodes, _elements.OnScreen),
             new ListPlace(nodes, _elements.Sender, _elements.OnScreen, _ => { }, _ => { }),
+            new NodeStore<SentPicture>(),
             _host);
         ref LayoutStyle window = ref nodes[_elements.Window].Layout;
         window.Width = Length.Px(400);

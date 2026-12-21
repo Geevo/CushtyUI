@@ -214,7 +214,7 @@ public sealed partial class ElementTree<TMsg>
             return inMenu ? Role.MenuItem : Role.Button;
         }
 
-        if (_images[index] != null || node.SentPathId != 0 || node.SentPlotId != 0)
+        if (_images[index] != null || DrawsShape(index))
         {
             return Role.Image;
         }
