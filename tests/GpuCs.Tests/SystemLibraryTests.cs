@@ -74,7 +74,7 @@ public partial class SystemLibraryTests
         await Assert.That(wrong).IsEmpty().Because(string.Join("\n", wrong));
     }
 
-    // The libraries the C# ports replaced (docs/ports): no source of gpu-cs's names one to load, and the app build
+    // The libraries the C# ports replaced: no source of gpu-cs's names one to load, and the app build
     // copies or links one only for the tests, under GpuCsNativeOracle.
     private static readonly string[] Replaced = ["SDL3_image", "sheenbidi", "unibreak", "libwebp", "sharpyuv"];
 

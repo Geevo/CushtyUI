@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Font files read and glyph outlines rasterised in C#, in place of FreeType (docs/ports/fonts.md).
+  <!-- Font files read and glyph outlines rasterised in C#, in place of FreeType.
        It references nothing of gpu-cs, so it can leave for a repository of its own. -->
   <PropertyGroup>
     <!-- It reads fonts from anywhere: every access stays bounds checked, so a bad font can only throw. No pointers

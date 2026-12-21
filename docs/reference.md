@@ -1,7 +1,7 @@
 # gpu-cs reference
 
 A minimal, NativeAOT-first, GPU-accelerated UI framework for C# and .NET (10 and 11).
-The windows and input are gpu-cs's own: on user32 on Windows, and on Linux Wayland in a Wayland session, else X11, with SDL3's only where neither answers. Elsewhere SDL3 handles them. A Windows app has no SDL in it and ships no `SDL3.dll` unless it asks with `-p:GpuCsPlatform=sdl`; `-p:GpuCsPlatform=any` keeps every window system in, and `GPUCS_PLATFORM=win32`, `wayland`, `x11` or `sdl` then picks one as the app starts (on Linux it does without asking). gpu-cs draws with D3D11 itself on Windows, Vulkan or OpenGL ES 3.0 itself on Linux and Metal itself on macOS, and through SDL3's GPU API (`SDL_GPU`) elsewhere and where those can't start, with precompiled offline shaders and no bundled graphics runtime.
+The windows and input are gpu-cs's own: on user32 on Windows, on AppKit on macOS, and on Linux Wayland in a Wayland session, else X11, with SDL3's only where neither answers. A Windows app has no SDL in it and ships no `SDL3.dll` unless it asks with `-p:GpuCsPlatform=sdl`; `-p:GpuCsPlatform=any` keeps every window system in, and `GPUCS_PLATFORM=win32`, `wayland`, `x11` or `sdl` then picks one as the app starts (on Linux it does without asking). gpu-cs draws with D3D11 itself on Windows, Vulkan or OpenGL ES 3.0 itself on Linux and Metal itself on macOS, and through SDL3's GPU API (`SDL_GPU`) elsewhere and where those can't start, with precompiled offline shaders and no bundled graphics runtime.
 Animation runs on a render thread that owns analytic springs, so the app never re-runs to advance motion.
 
 ![The Gallery's home page](../tests/GpuCs.Tests/Goldens/page-home-dark@1x.png)
@@ -1456,7 +1456,7 @@ Japanese, Chinese, Korean, Vietnamese, Thai, Indonesian and Malay.
 | .NET SDK | 10 or 11 |
 | SDL3 | 3.2+ shared library on the loader path (tested 3.4.20, Fedora `SDL3` package). No headers needed. |
 | Images | None: PNG, JPEG, WebP, GIF, BMP, QOI, TGA and SVG are decoded in C# (`BuiltInDecoder`); all of them unless the project lists fewer in `GpuCsImageFormats` |
-| GPU | D3D11 (Windows; where it can't start, Vulkan, or `SDL_GPU`'s D3D12 in an app built with SDL's windows), Vulkan or OpenGL ES 3.0 (Linux, gpu-cs's own), Metal (macOS, gpu-cs's own, off screen and in SDL's windows; where it can't start, `SDL_GPU`'s Metal), WebGPU or WebGL 2 (browsers). On Linux a GPU comes before the CPU whichever API reaches it: Vulkan on a GPU, then OpenGL ES on a GPU (a virtual machine, an older GPU or a remote session with no Vulkan driver for it), then Vulkan on the CPU (lavapipe), then OpenGL ES on it (llvmpipe), and the other API where the one picked can't start; on the CPU motion is reduced. `GPUCS_RENDERER=vulkan`, `gles` or `metal` names one. In a browser WebGL 2 draws where WebGPU can't start (`?webgl` in the page's address asks for it). Tried on NVIDIA under Windows and on NVIDIA and Intel under Linux, not yet on AMD. `GPUCS_RENDERER=sdl` draws with `SDL_GPU` on Windows too in an app built with SDL's windows (`-p:GpuCsPlatform=sdl`), should D3D11 draw something wrong |
+| GPU | D3D11 (Windows; where it can't start, Vulkan, or `SDL_GPU`'s D3D12 in an app built with SDL's windows), Vulkan or OpenGL ES 3.0 (Linux, gpu-cs's own), Metal (macOS, gpu-cs's own; in SDL's windows, where it can't start, `SDL_GPU`'s Metal), WebGPU or WebGL 2 (browsers). On Linux a GPU comes before the CPU whichever API reaches it: Vulkan on a GPU, then OpenGL ES on a GPU (a virtual machine, an older GPU or a remote session with no Vulkan driver for it), then Vulkan on the CPU (lavapipe), then OpenGL ES on it (llvmpipe), and the other API where the one picked can't start; on the CPU motion is reduced. `GPUCS_RENDERER=vulkan`, `gles` or `metal` names one. In a browser WebGL 2 draws where WebGPU can't start (`?webgl` in the page's address asks for it). Tried on NVIDIA under Windows and on NVIDIA and Intel under Linux, not yet on AMD. `GPUCS_RENDERER=sdl` draws with `SDL_GPU` on Windows too in an app built with SDL's windows (`-p:GpuCsPlatform=sdl`), should D3D11 draw something wrong |
 | Fonts and shaping | None: reading, hinting, rasterizing, colour glyphs and shaping are in C# (`GpuCs.Text.Fonts`) |
 | Bidi, line and word breaking | None: UAX #9, #14 and #29 are in C# (`GpuCs.Text.Unicode`, Unicode 17.0.0) |
 | ICU, fontconfig | Optional system libraries for Thai, Lao, Khmer and Myanmar word breaking and for font fallback (`libicuuc.so.NN`, `libfontconfig.so.1`). Without them those scripts break at spaces and fallback fonts come from a fixed list. `GPUCS_FONT_FALLBACK=0` turns fallback discovery off; `GPUCS_ICU=0` turns ICU off; `GPUCS_COLOR_EMOJI=0` turns colour emoji off |
@@ -1801,9 +1801,13 @@ src/GpuCs.Hosting          what runs an app: DesktopHost in its windows, Headles
   Platform/AtSpi           the accessibility tree over AT-SPI (D-Bus), and the settings portal
 src/GpuCs.Platform         what's asked of the system and the GPU, knowing Core, the text libraries and DesktopBus,
                            never the UI; no folder names another's:
-  Platform/Sdl3            hand-written SDL3 LibraryImport bindings, window, event translation, frame pacing
+  Platform/Win32           gpu-cs's own windows and input on Windows
+  Platform/Wayland, X11    the same on Linux, with what the two share in Platform/Linux
+  Platform/Cocoa           the same on macOS
+  Platform/Sdl3            SDL3's windows and input, the fallback: LibraryImport bindings, event translation
   Graphics/D3D11           Direct3D 11 renderer, the default on Windows
-  Graphics/Vulkan          Vulkan renderer
+  Graphics/Vulkan          Vulkan renderer, the default on Linux
+  Graphics/Metal           Metal renderer, the default on macOS
   Graphics/Gles            OpenGL ES 3.0 renderer through EGL, its GLSL ES made from the HLSL (eng/gles-shaders.cs);
                            the quads' data in storage buffers under 3.1, in textures under 3.0 and WebGL 2
   Graphics/SdlGpu          SDL_GPU renderer: one instanced SDF quad pipeline (HLSL, compiled ahead of time)
@@ -1825,7 +1829,7 @@ tests/GpuCs.Tests          TUnit tests (also run under NativeAOT)
 An app is built on five: Core, Primitives, Components, Platform and Hosting, with the analyzers.
 `GpuCs.Core` has no dependencies; its text interfaces are implemented by `GpuCs.Text.FreeType` (in GpuCs.Platform) on desktop and Canvas2D in the browser. The portable app API (`AppBase`, `App`, `UiApp`, `UiContext`, `GpuCs.UI.*`) exposes no SDL or OS types.
 
-See [docs/architecture.md](architecture.md) for design, measurements and known risks.
+See [docs/architecture.md](architecture.md) for the design.
 
 ## Licences
 

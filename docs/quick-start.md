@@ -1,8 +1,8 @@
 # gpu-cs
 
-> A minimal, NativeAOT-first, GPU-accelerated UI framework for C#/.NET 10. Its own windows on Windows and Linux
-> (Wayland, X11), SDL3's elsewhere, D3D11 to draw on Windows, Vulkan on Linux, Metal on macOS and SDL_GPU elsewhere,
-> springs on a render thread.
+> A minimal, NativeAOT-first, GPU-accelerated UI framework for C#/.NET 10. Its own windows on Windows, Linux
+> (Wayland, X11) and macOS, D3D11 to draw on Windows, Vulkan or OpenGL ES on Linux and Metal on macOS, springs on a
+> render thread.
 > Apps describe the window from state in `Render()`, a container's children nested in its `using` block and its
 > settings chained after the call, and change state in `[Command]` methods; steady frames allocate nothing.
 

@@ -1,4 +1,4 @@
-# Pinned test data for the C# ports (docs/ports). Sourced by tests/corpus/fetch.sh.
+# Pinned test data for the C# ports. Sourced by tests/corpus/fetch.sh.
 # Change a pin here and nowhere else.
 
 # The Unicode Character Database: the properties the ports' tables are generated from (eng/unicode-tables.cs) and
