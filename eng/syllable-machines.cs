@@ -1,5 +1,3 @@
-#:property GpuCsUsings=false
-#:property GpuCsAnalyzers=false
 // Writes src/GpuCs.Text.Fonts/Shaping/SyllableMachines.g.cs from HarfBuzz's syllable machines.
 //
 // HarfBuzz 14.1.0 finds the syllables of Indic, Khmer, Myanmar and USE text with state machines Ragel writes as tables

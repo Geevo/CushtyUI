@@ -1,5 +1,3 @@
-#:property GpuCsUsings=false
-#:property GpuCsAnalyzers=false
 // Makes the OpenGL ES 3.0 and WebGL 2 shaders (GLSL ES 3.00) from the HLSL the other renderers compile, the one source.
 //
 // GLSL ES 3.00 has no storage buffers, so each StructuredBuffer becomes an RGBA32F texture of DataWidth texels a row,

@@ -1,5 +1,3 @@
-#:property GpuCsUsings=false
-#:property GpuCsAnalyzers=false
 // Writes src/GpuCs.Text.Fonts/Shaping/ArabicFallbackTables.g.cs from HarfBuzz's Arabic tables.
 //
 // HarfBuzz 14.1.0 shapes Arabic on a font with no joining forms in GSUB from the Unicode presentation forms its cmap

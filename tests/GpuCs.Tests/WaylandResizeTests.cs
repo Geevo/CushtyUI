@@ -129,9 +129,9 @@ public partial class WaylandResizeTests
             Skip.Test("not built: " + sample);
         }
 
-        if (!OnPath("kwin_wayland") || !OnPath("dbus-run-session") || !OnPath("dbus-send") || !OnPath("python3"))
+        if (!OnPath("kwin_wayland") || !OnPath("dbus-run-session") || !OnPath("dbus-send") || !OnPath("dotnet"))
         {
-            Skip.Test("needs kwin_wayland, dbus-run-session, dbus-send and python3");
+            Skip.Test("needs kwin_wayland, dbus-run-session, dbus-send and dotnet");
         }
 
         string output = Path.Combine(Path.GetTempPath(), "gpucs-resize-" + Environment.ProcessId);

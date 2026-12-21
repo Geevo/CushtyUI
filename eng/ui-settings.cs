@@ -1,5 +1,3 @@
-#:property GpuCsUsings=false
-#:property GpuCsAnalyzers=false
 // Writes the generated element calls (Ui.Settings.g.cs, UiComponents.g.cs and the rest below): each element call with
 // what the element is as named arguments.
 //

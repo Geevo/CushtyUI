@@ -1,5 +1,3 @@
-#:property GpuCsUsings=false
-#:property GpuCsAnalyzers=false
 // Writes src/GpuCs.Text.Fonts/Hinting/AutoHinterTables.g.cs from FreeType's auto-hinter sources: the blue strings and
 // stringsets (afblue.c, afblue.h), the scripts (afscript.h) with their character ranges (afranges.c), the styles
 // (afstyles.h) and the adjustment database (afadjust.c). The build's options are applied: AF_CONFIG_OPTION_CJK and

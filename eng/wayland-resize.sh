@@ -2,9 +2,9 @@
 # A fast resize on Wayland, measured: a nested KWin of its own (own D-Bus session, own XDG folders, nothing of the
 # desktop's touched), an app in it at 100,100 sized 1000x640 with the protocol traced, its right edge dragged out
 # and back three times in 4 ms steps, the commits counted whose buffer the compositor stretched, and how long each
-# size took from the compositor's configure to a frame of it (eng/wayland-resize-lag.py), the commits whose buffer
-# doesn't fit the window geometry they carry (eng/wayland-geometry.py), and where KWin put the window's top-left,
-# read from KWin itself by a script (eng/kwin-geometry.js), which a right-edge drag should leave where it is.
+# size took from the compositor's configure to a frame of it, the commits whose buffer doesn't fit the window geometry
+# they carry (all three read from the trace by eng/wayland-trace.cs), and where KWin put the window's top-left, read
+# from KWin itself by a script (eng/kwin-geometry.js), which a right-edge drag should leave where it is.
 #
 #   eng/wayland-resize.sh [app command...]        (default: the Release Gallery)
 #   VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.x86_64.json WAIT=10 eng/wayland-resize.sh   (lavapipe)
@@ -14,8 +14,8 @@
 #                                                  and prints its exit code and the windows drawn to too early)
 #
 # Prints all of it; the app's log is kept in $OUT (default a temp folder). Needs kwin_wayland,
-# dbus-run-session and python3. An app with a frame of its own draws a 78 px shadow margin, so the right edge of a
-# 1000 px window at x=100 is grabbed at 1103.
+# dbus-run-session and dotnet. The right edge of a 1000 px window at x=100 is grabbed at 1103, in the shadow
+# an app with a frame of its own draws round it.
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 [ $# -gt 0 ] || set -- dotnet "$here/../samples/Gallery/bin/Release/net10.0/Gallery.dll"
@@ -24,6 +24,11 @@ if [ -z "${GPUCS_IN_DBUS:-}" ]; then
     # A bus of its own with no service folders: nothing is activated, as the session bus's activation goes through
     # systemd --user and started a portal and a secret service on the real desktop each run.
     mkdir -p "$OUT"
+    # The scripts are built here, where dotnet has its own folders and time, and no build server is left behind.
+    for tool in kwin-fake-input wayland-trace; do
+        dotnet build "$here/$tool.cs" -o "$OUT/tools" --disable-build-servers -v:q --nologo > "$OUT/$tool.build" 2>&1 ||
+            { cat "$OUT/$tool.build"; exit 1; }
+    done
     cat > "$OUT/bus.conf" <<'BUS'
 <busconfig>
   <type>session</type>
@@ -36,6 +41,8 @@ BUS
     cat "$OUT/result.txt"
     exit 0
 fi
+input() { dotnet "$OUT/tools/kwin-fake-input.dll" "$@"; }
+trace() { dotnet "$OUT/tools/wayland-trace.dll" "$@"; }
 export XDG_CONFIG_HOME=$OUT/config XDG_DATA_HOME=$OUT/data XDG_CACHE_HOME=$OUT/cache XDG_STATE_HOME=$OUT/state
 mkdir -p "$XDG_CONFIG_HOME" "$XDG_DATA_HOME" "$XDG_CACHE_HOME" "$XDG_STATE_HOME"
 cat > "$XDG_CONFIG_HOME/kwinrulesrc" <<'RULES'
@@ -63,7 +70,7 @@ if [ "${ACTION:-drag}" = open ]; then
     wait $app
     echo "the app ended with $?"
     kill $late $kw 2>/dev/null
-    python3 "$here/wayland-first-frame.py" "$OUT/app.log"
+    trace first-frame "$OUT/app.log"
     exit 0
 fi
 sleep "${WAIT:-6}"
@@ -75,23 +82,21 @@ sleep 0.3
 if [ "${ACTION:-drag}" = maximize ]; then
     # The title bar double-clicked to maximize and again to restore, twice.
     dbl=("down" "up" "sleep 0.08" "down" "up")
-    python3 "$here/kwin-fake-input.py" "move 600 400" click "sleep 0.5" "move 600 112" "${dbl[@]}" "sleep 1" \
+    input "move 600 400" click "sleep 0.5" "move 600 112" "${dbl[@]}" "sleep 1" \
         "move 600 12" "${dbl[@]}" "sleep 1" "move 600 112" "${dbl[@]}" "sleep 1" "move 600 12" "${dbl[@]}" "sleep 1"
 elif [ "${ACTION:-drag}" = min ]; then
     # The right edge dragged out and then in past the window's minimum width, back and forth near it.
-    python3 "$here/kwin-fake-input.py" "move 600 400" click "sleep 0.5" "move 1103 400" "sleep 0.2" down \
+    input "move 600 400" click "sleep 0.5" "move 1103 400" "sleep 0.2" down \
         "drag 1103 400 1303 400 10 4" "drag 1303 400 803 400 25 4" "drag 803 400 1153 400 15 4" \
         "drag 1153 400 853 400 15 4" "drag 853 400 1123 400 15 4" "drag 1123 400 903 400 10 4" "drag 903 400 853 400 5 30" "sleep 0.6" up
 else
-python3 "$here/kwin-fake-input.py" "move 600 400" click "sleep 0.5" "move 1103 400" "sleep 0.2" down \
-    "drag 1103 400 1503 400 20 4" "drag 1503 400 1103 400 20 4" "drag 1103 400 1503 400 20 4" "drag 1503 400 1203 400 10 4" \
-    "sleep 0.6" up
+    input "move 600 400" click "sleep 0.5" "move 1103 400" "sleep 0.2" down \
+        "drag 1103 400 1503 400 20 4" "drag 1503 400 1103 400 20 4" "drag 1103 400 1503 400 20 4" \
+        "drag 1503 400 1203 400 10 4" "sleep 0.6" up
 fi
 sleep 1
 kill $app 2>/dev/null; sleep 0.3; kill $kw 2>/dev/null; wait
-python3 "$here/wayland-stretch.py" "$OUT/app.log"
-python3 "$here/wayland-resize-lag.py" "$OUT/app.log"
-python3 "$here/wayland-geometry.py" "$OUT/app.log"
+trace resize "$OUT/app.log"
 # Where KWin put the window's top-left on each change, from eng/kwin-geometry.js: a right-edge drag should leave it.
 grep -o 'gpucs-geometry [0-9]* [a-z]* frame [-0-9]*,[-0-9]*' "$OUT/kwin.log" | awk '{print $5}' | sort | uniq -c |
     awk '{n++; s = s " " $2 " (" $1 ")"} END {print "KWin placed the window at " n + 0 " positions:" s}'

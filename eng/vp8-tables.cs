@@ -1,5 +1,3 @@
-#:property GpuCsUsings=false
-#:property GpuCsAnalyzers=false
 // Writes src/GpuCs.Imaging.Codecs/Vp8Tables.g.cs: VP8's probability and quantizer tables.
 //
 // The tables are RFC 6386's (sections 13.5, 11.5, 13.4 and 14.1). They are read here from libwebp's source, which

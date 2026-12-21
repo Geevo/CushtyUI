@@ -1,5 +1,3 @@
-#:property GpuCsUsings=false
-#:property GpuCsAnalyzers=false
 // Writes src/GpuCs.Text.Unicode's tables from the Unicode Character Database.
 //
 // The tables are checked in, so a build needs neither the data files nor this script. Run it again when

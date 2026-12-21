@@ -1,5 +1,3 @@
-#:property GpuCsUsings=false
-#:property GpuCsAnalyzers=false
 // Compiles the shaders, src/GpuCs.Platform/Graphics/SdlGpu/Shaders/*.hlsl, for the renderers that take them compiled.
 //
 // Each system builds its own, so after a change to a shader run this on Windows and on Linux, and
