@@ -2,8 +2,9 @@
 //
 // Each system builds its own, so after a change to a shader run this on Windows and on Linux, and
 // eng/gles-shaders.cs on either:
-//   Windows          DXBC (Direct3D 11) and DXIL (Direct3D 12), with the Windows SDK's fxc and dxc
-//   Linux and macOS  SPIR-V (Vulkan) with dxc, and MSL (Metal) from it with spirv-cross, or naga without it
+//   Windows  DXBC (Direct3D 11) and DXIL (Direct3D 12), with the Windows SDK's fxc and dxc
+//   Linux    SPIR-V (Vulkan), with dxc
+// Metal's, Compiled/*.msl, are ported by hand and not written here: MslShaderTests fails until they follow a change.
 // It is checked in, so a build needs none of these. From the repository root:
 //   dotnet run eng/compile-shaders.cs
 using System.Diagnostics;
@@ -23,7 +24,7 @@ if (OperatingSystem.IsWindows())
 }
 else
 {
-    CompileSpirvAndMsl();
+    CompileSpirv();
 }
 
 // Shader model 5.0 has no register spaces and no select(), so both are rewritten on the way in.
@@ -69,33 +70,18 @@ void CompileDxil()
     }
 }
 
-void CompileSpirvAndMsl()
+void CompileSpirv()
 {
-    bool hasSpirvCross = IsOnPath("spirv-cross");
-    if (!hasSpirvCross && !IsOnPath("naga"))
-    {
-        Console.Error.WriteLine("Neither spirv-cross nor naga is installed: the MSL is left as it was.");
-    }
-
     foreach (string shader in shaders)
     {
         foreach (Stage stage in stages)
         {
-            string spirv = $"{Compiled}/{shader}.{stage.Name}.spv";
-            string msl = $"{Compiled}/{shader}.{stage.Name}.msl";
+            string output = $"{Compiled}/{shader}.{stage.Name}.spv";
             string[] target = ["-spirv", "-fspv-target-env=vulkan1.0"];
             Make(
-                spirv,
+                output,
                 "dxc",
-                [.. target, .. DxcArguments(shader, stage), "-Fo", spirv, $"{Sources}/{shader}.hlsl"]);
-            if (hasSpirvCross)
-            {
-                Make(msl, "spirv-cross", ["--msl", "--msl-version", "20100", "--output", msl, spirv]);
-            }
-            else if (IsOnPath("naga"))
-            {
-                Make(msl, "naga", [spirv, msl]);
-            }
+                [.. target, .. DxcArguments(shader, stage), "-Fo", output, $"{Sources}/{shader}.hlsl"]);
         }
     }
 }
@@ -114,11 +100,6 @@ static string? SdkTool(string name)
             .Where(File.Exists)
             .MaxBy(tool => Version.Parse(Path.GetFileName(Path.GetDirectoryName(Path.GetDirectoryName(tool))!)));
 }
-
-static bool IsOnPath(string tool) =>
-    (Environment.GetEnvironmentVariable("PATH") ?? "")
-        .Split(Path.PathSeparator)
-        .Any(folder => File.Exists(Path.Combine(folder, tool)));
 
 // Runs a compiler that writes the output, and says how big it is. What it prints is shown only when it fails.
 static void Make(string output, string tool, string[] arguments)
