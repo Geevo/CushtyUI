@@ -93,11 +93,13 @@ public class PortalFileDialogsTests
     // Shown through a portal of the test's own: the dialog's call goes out on a thread of its own and its answer, the
     // request's Response signal, comes back as the result.
     [Test]
-    [Arguments(0u)]
-    [Arguments(1u)]
-    public async Task ADialogShownIsAnsweredByThePortal(uint response)
+    [Arguments(0u, false)]
+    [Arguments(1u, false)]
+    [Arguments(0u, true)] // the answer is here before the call's reply, so nothing more comes to wait for
+    [Arguments(1u, true)]
+    public async Task ADialogShownIsAnsweredByThePortal(uint response, bool answersFirst)
     {
-        using FakeFileChooser? portal = FakeFileChooser.Start(response, "file:///srv/picked.txt");
+        using FakeFileChooser? portal = FakeFileChooser.Start(response, "file:///srv/picked.txt", answersFirst);
         if (portal == null)
         {
             Skip.Test("needs dbus-daemon");
@@ -232,7 +234,8 @@ public class PortalFileDialogsTests
 
     /// <summary>
     /// A session bus of the test's own (<c>dbus-daemon</c>) with an <c>org.freedesktop.portal.Desktop</c> whose
-    /// FileChooser answers each call with a request path and then that request's Response: picked or cancelled.
+    /// FileChooser answers each call with a request path and that request's Response, after it or before: picked or
+    /// cancelled.
     /// </summary>
     private sealed class FakeFileChooser : IDisposable
     {
@@ -240,20 +243,23 @@ public class PortalFileDialogsTests
         private readonly DBusConnection _bus;
         private readonly uint _response;
         private readonly string _uri;
+        private readonly bool _answersFirst;
         private readonly Thread _thread;
         private volatile bool _stopped;
 
         public string Address { get; }
         public string? Parent { get; private set; }
 
-        private FakeFileChooser(Process daemon, string address, DBusConnection bus, uint response, string uri)
+        private FakeFileChooser(
+            Process daemon, string address, DBusConnection bus, uint response, string uri, bool answersFirst)
         {
-            (_daemon, Address, _bus, _response, _uri) = (daemon, address, bus, response, uri);
+            (_daemon, Address, _bus) = (daemon, address, bus);
+            (_response, _uri, _answersFirst) = (response, uri, answersFirst);
             _thread = new Thread(Serve) { IsBackground = true, Name = "fake file chooser" };
             _thread.Start();
         }
 
-        public static FakeFileChooser? Start(uint response, string uri)
+        public static FakeFileChooser? Start(uint response, string uri, bool answersFirst)
         {
             if (!OperatingSystem.IsLinux() || !File.Exists("/usr/bin/dbus-daemon"))
             {
@@ -275,7 +281,7 @@ public class PortalFileDialogsTests
                 return null;
             }
 
-            return new FakeFileChooser(daemon, address!, bus, response, uri);
+            return new FakeFileChooser(daemon, address!, bus, response, uri, answersFirst);
         }
 
         private static bool OwnsThePortalsName(DBusConnection bus)
@@ -321,10 +327,10 @@ public class PortalFileDialogsTests
                     DBusMessage reply = DBusMessage.MethodReturn(message);
                     writer.Begin(reply);
                     writer.ObjectPath(path);
-                    _bus.Send(reply);
                     DBusMessage response = DBusMessage.Signal(path, "org.freedesktop.portal.Request", "Response");
                     WriteResponse(writer, response, _response, _response == 0 ? [_uri] : [], null);
-                    _bus.Send(response);
+                    _bus.Send(_answersFirst ? response : reply);
+                    _bus.Send(_answersFirst ? reply : response);
                 }
             }
         }
