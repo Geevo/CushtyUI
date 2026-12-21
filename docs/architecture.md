@@ -9,7 +9,12 @@ How gpu-cs is put together. [reference.md](reference.md) is the API; this is wha
 | `GpuCs.Core` | The engine, with no dependencies: geometry, springs, the scene, the compositor and its command queue, the text interfaces and layout |
 | `GpuCs.Primitives` | The element API, the element tree and its reconciliation, flex and grid layout, input, focus, semantics, and the app base classes |
 | `GpuCs.Components` | The themed controls (buttons, fields, tables, trees, menus, rich text, ...), built only on the primitives' public calls |
-| `GpuCs.Platform` | What's asked of the system and the GPU: windows and input (our own on Wayland, X11 and user32, or SDL3's), the D3D11, Vulkan and `SDL_GPU` renderers, FreeType and HarfBuzz |
+| `GpuCs.Platform` | What's asked of the system and the GPU: windows and input (our own on user32, Wayland, X11 and AppKit, or SDL3's), the renderers, and the system's fonts |
+| `GpuCs.Text.Fonts` | Fonts read, hinted and rasterized, and text shaped |
+| `GpuCs.Text.Unicode` | Bidi, line and word breaking and the character tables |
+| `GpuCs.Imaging.Codecs` | The image decoders |
+| `GpuCs.DesktopBus` | A D-Bus client, for Linux's screen readers and desktop services |
+| `GpuCs.Web`, `.BrowserWasm`, `.NetWasm` | What runs an app in a browser, and the two ways to compile one for it |
 | `GpuCs.Hosting` | What runs an app: `DesktopHost` in windows, `HeadlessHost` in none, the render thread, and the screen-reader bridges |
 | `GpuCs.Analyzers` | The Roslyn analyzers every app builds with |
 
@@ -58,23 +63,38 @@ hit test <--- snapshot of what is on screen -- publish the snapshot
 
 ## Text
 
-- HarfBuzz shapes, FreeType rasterizes, and glyphs live in an atlas on the GPU (a second one holds colour emoji).
+- `GpuCs.Text.Fonts` shapes and rasterizes, and glyphs live in an atlas on the GPU (a second one holds colour emoji).
 - Text runs through bidi, line breaking by the Unicode rules, font fallback and grapheme-aware editing. Thai, Lao,
   Khmer and Myanmar break by words.
 - Shaped text is cached, and a paragraph that hasn't changed isn't shaped again.
+
+## In place of native libraries
+
+Fonts, shaping, bidi and breaking, image decoding and D-Bus are C#, where an app would otherwise load FreeType,
+HarfBuzz, SheenBidi, libunibreak, SDL_image and libdbus. The tests alone still load those libraries, to check the C#
+against them (`tests/GpuCs.Tests/Ports`):
+
+- **Compared:** each part's output is checked against its library's over the same input, and against the conformance
+  data the standard publishes where there is some (`tests/corpus/fetch.sh` gets it).
+- **Fuzzed:** whatever reads bytes from outside is given damaged ones. It may refuse them, but not crash, hang or
+  allocate without limit.
+- **Bounds checked:** the font and image readers use no pointers, and a test keeps out the calls that skip the checks.
 
 ## Rendering
 
 - The scene is an array of 128-byte quads, uploaded once a frame and drawn as one instanced draw. The pixel shader
   draws rounded boxes from a signed distance field: per-corner radii, borders, clipping, gradients, shadows and
   glyphs, anti-aliased to a physical pixel.
-- Three renderers sit behind one interface (`IRenderer`):
+- The renderers sit behind one interface (`IRenderer`):
 
 | Renderer | Where |
 |---|---|
 | D3D11, our own | The Windows default |
 | Vulkan, our own | The Linux default; on Windows chosen with `GPUCS_RENDERER=vulkan` |
-| `SDL_GPU` | macOS (Metal), `GPUCS_RENDERER=sdl`, and the fallback in SDL's windows where the default can't start |
+| OpenGL ES, our own | Linux, where it reaches a GPU and Vulkan doesn't |
+| Metal, our own | The macOS default |
+| WebGPU, or WebGL 2 without it | Browsers |
+| `SDL_GPU` | `GPUCS_RENDERER=sdl`, and the fallback in SDL's windows where the default can't start |
 
 - Shaders are compiled ahead of time and embedded; nothing is compiled at run time.
 - A lost GPU device is recreated and the window drawn again.

@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- A D-Bus client in C#, in place of libdbus (docs/ports/dbus.md): the wire format, the handshake and a
+  <!-- A D-Bus client in C#, in place of libdbus: the wire format, the handshake and a
        connection over a Unix socket. It references nothing of gpu-cs, so it can leave for a repository of its own. -->
   <ItemGroup>
     <InternalsVisibleTo Include="GpuCs.Tests" />

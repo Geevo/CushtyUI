@@ -188,7 +188,7 @@
     <GpuCsNativeRid Condition="'$(GpuCsNativeRid)' == '' and $([MSBuild]::IsOSPlatform('OSX'))">osx-$(_GpuCsArch)</GpuCsNativeRid>
     <GpuCsNativeDir>$(MSBuildThisFileDirectory)../native/out/$(GpuCsNativeRid)/</GpuCsNativeDir>
     <GpuCsNativeStaticDir>$(MSBuildThisFileDirectory)../native/out/$(GpuCsNativeRid)-static/</GpuCsNativeStaticDir>
-    <!-- The native libraries gpu-cs's C# ports replaced, kept for the tests to compare the ports with (docs/ports):
+    <!-- The native libraries gpu-cs's C# ports replaced, kept for the tests to compare the ports with (docs/architecture.md):
          no app loads or links them. A native build from before the ports had them with the others. -->
     <GpuCsNativeOracleDir>$(MSBuildThisFileDirectory)../native/out/$(GpuCsNativeRid)-oracle/</GpuCsNativeOracleDir>
     <GpuCsNativeOracleDir Condition="!Exists('$(GpuCsNativeOracleDir)')">$(GpuCsNativeDir)</GpuCsNativeOracleDir>
@@ -383,7 +383,7 @@
     <NativeLibrary Include="$(GpuCsFontOracleStaticDir)libpng16.lib" />
     <NativeLibrary Include="$(GpuCsFontOracleStaticDir)zlib.lib" />
   </ItemGroup>
-  <!-- -p:GpuCsLinkMap=true: a linker map in obj/, for the size table per component (eng/link-map-sizes.cs). -->
+  <!-- -p:GpuCsLinkMap=true: a linker map in obj/, which eng/link-map-sizes.cs sums by part. -->
   <ItemGroup Condition="'$(PublishAot)' == 'true' and '$(GpuCsLinkMap)' == 'true' and !$([MSBuild]::IsOSPlatform('Windows'))">
     <LinkerArg Include="-Wl,-Map=$(MSBuildProjectDirectory)/$(IntermediateOutputPath)native.map" />
   </ItemGroup>
