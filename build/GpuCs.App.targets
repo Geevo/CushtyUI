@@ -172,7 +172,7 @@
       Condition="!$(RuntimeIdentifier.StartsWith('linux'))" />
   </ItemGroup>
 
-  <!-- gpu-cs's own native build, which eng/native.cs downloads into native/out/<rid>.
+  <!-- gpu-cs's own native build, in native/out/<rid> where there is one (eng/native.cs, for those who work on it).
        Executables get it as libgpucs-native next to them (JIT dev loop and tests), in place of the system
        libraries. NativeAOT with -p:GpuCsStaticNative=true links it into
        the executable instead (opt in until every library is covered). Without native/out the system
@@ -221,19 +221,19 @@
     <_GpuCsWinNativeDll Include="$(GpuCsNativeOracleDir)unibreak.dll" Condition="Exists('$(GpuCsNativeOracleDir)unibreak.dll')" />
   </ItemGroup>
 
-  <!-- Without native/out an app quietly runs on the system's SDL, whose version differs from
-       gpu-cs's: a new worktree of gpu-cs has no native/out, and tests failed there with nothing saying why. The build
-       says so. GpuCsSystemLibraries=true says it's meant. -->
+  <!-- An app built for SDL's windows (GpuCsPlatform=sdl) with no native/out runs on the system's SDL, whose version can
+       differ from gpu-cs's, so the build says so. Any other Linux app has its own windows and only falls back to SDL's,
+       where the system's will do. GpuCsSystemLibraries=true says it's meant. -->
   <Target Name="GpuCsSaySystemLibraries" BeforeTargets="CoreCompile"
-          Condition="'$(GpuCsInPackage)' != 'true' and '$(GpuCsSystemLibraries)' != 'true' and '$(GpuCsIsExecutable)' == 'true' and $([MSBuild]::IsOSPlatform('Linux')) and '$(GpuCsNativeShared)' != 'true' and '$(GpuCsStaticNative)' != 'true'">
+          Condition="'$(GpuCsInPackage)' != 'true' and '$(GpuCsSystemLibraries)' != 'true' and '$(GpuCsIsExecutable)' == 'true' and '$(GpuCsPlatform)' == 'sdl' and $([MSBuild]::IsOSPlatform('Linux')) and '$(GpuCsNativeShared)' != 'true' and '$(GpuCsStaticNative)' != 'true'">
     <Warning Code="GPUCS100"
-             Text="gpu-cs's own native build isn't in $([System.IO.Path]::GetFullPath('$(GpuCsNativeDir)')), so $(MSBuildProjectName) runs on the system's SDL. Get it with dotnet run eng/native.cs in gpu-cs; -p:GpuCsSystemLibraries=true if the system's are meant." />
+             Text="$(MSBuildProjectName) is built for SDL's windows and there's no SDL3 in $([System.IO.Path]::GetFullPath('$(GpuCsNativeDir)')), so it runs on the system's. -p:GpuCsSystemLibraries=true if that's meant." />
   </Target>
 
   <Target Name="GpuCsSayMissingWindowsNative" BeforeTargets="CoreCompile"
           Condition="'$(GpuCsInPackage)' != 'true' and '$(GpuCsSystemLibraries)' != 'true' and '$(GpuCsIsExecutable)' == 'true' and $(GpuCsNativeRid.StartsWith('win-')) and '$(GpuCsPlatform)' != 'win32' and '$(GpuCsNativeSharedWin)' != 'true' and '$(GpuCsStaticNative)' != 'true'">
     <Warning Code="GPUCS100"
-             Text="gpu-cs's Windows native DLL (SDL3.dll) wasn't found in $([System.IO.Path]::GetFullPath('$(GpuCsNativeDir)')), so $(MSBuildProjectName) will fail with DllNotFoundException unless they are on PATH. Get it with dotnet run eng/native.cs in gpu-cs, build with -p:GpuCsStaticNative=true, or pass -p:GpuCsSystemLibraries=true if provided externally." />
+             Text="gpu-cs's Windows native DLL (SDL3.dll) wasn't found in $([System.IO.Path]::GetFullPath('$(GpuCsNativeDir)')), so $(MSBuildProjectName) will fail with DllNotFoundException unless they are on PATH. Put SDL3.dll there, build with -p:GpuCsStaticNative=true, or pass -p:GpuCsSystemLibraries=true if provided externally." />
   </Target>
 
   <Target Name="GpuCsSayNotInPackage" BeforeTargets="CoreCompile"

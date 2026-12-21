@@ -39,7 +39,7 @@ internal static partial class Oracle
     {
         if (!Available)
         {
-            Skip.Test("no native build next to the tests: dotnet run eng/native.cs, then build");
+            Skip.Test("no native libraries to compare with, which only those who work on gpu-cs have (eng/native.cs)");
         }
     }
 
