@@ -146,15 +146,15 @@ def dimensions(obj, args):
 
 
 def struct_fields(text):
-    """Each struct's fields, in order, as (type, name, semantic or None)."""
+    """Each struct's fields, in order, as (type, name, semantic or None, "flat " if not interpolated)."""
     structs = {}
     for m in re.finditer(r"struct\s+(\w+)\s*\{(.*?)\};", text, re.S):
         fields = []
         for line in re.sub(r"//.*", "", m.group(2)).split(";"):
             line = line.strip()
-            fm = re.match(r"(?:nointerpolation\s+)?(\w+)\s+(\w+)\s*(?::\s*(\w+))?", line)
+            fm = re.match(r"(nointerpolation\s+)?(\w+)\s+(\w+)\s*(?::\s*(\w+))?", line)
             if fm:
-                fields.append((fm.group(1), fm.group(2), fm.group(3)))
+                fields.append((fm.group(2), fm.group(3), fm.group(4), "flat " if fm.group(1) else ""))
 
         structs[m.group(1)] = fields
 
@@ -178,7 +178,7 @@ def buffers(text, structs):
         found.append(name)
         reads = "\n".join(
             f"    item.{field} = texelFetch({name}, data_texel(base + {i}u), 0);"
-            for i, (_, field, _) in enumerate(fields))
+            for i, (_, field, _, _) in enumerate(fields))
         return (f"#ifdef GPUCS_DATA_BUFFERS\n"
                 f"layout(std430, binding = {BINDINGS[name]}) readonly buffer {name}_buffer {{\n"
                 f"    {kind} {name}_items[];\n}};\n\n"
@@ -217,11 +217,10 @@ def entry(text, stage, structs):
         else:
             args.append("frag_in")
             lines.append(f"    {kind} frag_in;")
-            for ftype, field, fsemantic in structs[kind]:
+            for ftype, field, fsemantic, flat in structs[kind]:
                 if fsemantic == "SV_Position":
                     lines.append(f"    frag_in.{field} = frag_position();")
                 else:
-                    flat = "flat " if ftype in ("uint", "int") else ""
                     decls.append(f"{flat}in {ftype} v_{field};")
                     lines.append(f"    frag_in.{field} = v_{field};")
 
@@ -231,11 +230,10 @@ def entry(text, stage, structs):
     if stage == "vert":
         if returns in structs:
             lines.append(f"    {returns} result = {call};")
-            for ftype, field, fsemantic in structs[returns]:
+            for ftype, field, fsemantic, flat in structs[returns]:
                 if fsemantic == "SV_Position":
                     lines.append(f"    gl_Position = window_position(result.{field});")
                 else:
-                    flat = "flat " if ftype in ("uint", "int") else ""
                     decls.append(f"{flat}out {ftype} v_{field};")
                     lines.append(f"    v_{field} = result.{field};")
         else:
@@ -296,6 +294,7 @@ def translate(name, stage):
     text = entry(text, stage, structs)
     text = re.sub(r"\s*:\s*(SV_\w+|TEXCOORD\d+)", "", text)
     text = re.sub(r"\bnointerpolation\s+", "", text)
+    text = re.sub(r"[ \t]*\[branch\]\n", "", text)
     text = re.sub(r"\bstatic\s+const\b", "const", text)
     text = re.sub(r"cbuffer\s+\w+\s*\{\s*(\w+)\s+(\w+);\s*\};", r"uniform \1 \2;", text)
     text = re.sub(r"\bSamplerState\s+\w+\s*;\n?", "", text)

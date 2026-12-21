@@ -1,6 +1,6 @@
 // Ported by hand from quad.hlsl, which it follows function for function; after a change there, port it
 // here and give the HLSL's new digest (MslShaderTests).
-// sha256 a2c3fe13554ddc230214de99b6c6ef354a0a009bf5e7b6b89040dc48d817ff79
+// sha256 262d4bed1f00e72d64693c8587fb4ef3d7c911208bde830365d825ef878c6514
 #include <metal_stdlib>
 using namespace metal;
 
@@ -48,6 +48,8 @@ struct VsOut {
     float2 pixel;
     uint instance [[flat]];
     float2 local;
+    float4 plain_area [[flat]];  // where every pixel is plain_color (left, top, right, bottom)
+    float4 plain_color [[flat]]; // premultiplied
 };
 
 static float rounded_box_sdf(float2 p, float2 half_size, float radius) {
@@ -827,6 +829,10 @@ fragment float4 fs_main(
     texture2d<float> layer_tex [[texture(4)]],
     sampler layer_sampler [[sampler(4)]])
 {
+    if (all(input.local >= input.plain_area.xy) && all(input.local <= input.plain_area.zw)) {
+        return input.plain_color;
+    }
+
     (void)atlas_sampler;
     (void)color_atlas_sampler;
     (void)image_atlas_sampler;

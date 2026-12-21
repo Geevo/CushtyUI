@@ -1,6 +1,6 @@
 #version 300 es
 // Made by translate.py from quad.hlsl; run it again after a change there, rather than edit this.
-// sha256 a2c3fe13554ddc230214de99b6c6ef354a0a009bf5e7b6b89040dc48d817ff79
+// sha256 262d4bed1f00e72d64693c8587fb4ef3d7c911208bde830365d825ef878c6514
 precision highp float;
 precision highp int;
 precision highp sampler2D;
@@ -71,6 +71,8 @@ struct VsOut {
     vec2 pixel;
     uint instance;
     vec2 local;
+    vec4 plain_area;  // where every pixel is plain_color (left, top, right, bottom)
+    vec4 plain_color; // premultiplied
 };
 
 uniform Globals globals;
@@ -122,6 +124,29 @@ Transform transforms_at(uint index) {
 }
 #endif
 
+// Where a box is only its fill: half a pixel or more inside its edges, border and clip, and clear of rounded corners
+// by whole columns (a wide box) or whole rows (a tall one). Most of a window's pixels are in one, and the fragment
+// shader has nothing to work out for them. Empty, right before left, where there is no such part.
+vec4 plain_area_of(vec4 bounds, vec4 radii, vec4 border, vec4 clip, vec4 clip_radii, float s) {
+    vec2 along = (bounds.z > bounds.w) ? vec2(1.0, 0.0) : vec2(0.0, 1.0);
+    float corner = max(max(radii.x, radii.y), max(radii.z, radii.w));
+    vec2 corners = min(corner, min(bounds.z, bounds.w) * 0.5) * along;
+    vec2 start = max(max(border.wx, corners), vec2(0.0, 0.0)) * s + 0.5;
+    vec2 end = max(max(border.yz, corners), vec2(0.0, 0.0)) * s + 0.5;
+
+    float clip_corner = max(max(clip_radii.x, clip_radii.y), max(clip_radii.z, clip_radii.w));
+    vec2 clip_start = vec2(0.0, 0.0);
+    vec2 clip_end = vec2(0.01, 0.01); // the clip's far edge is outside it
+    if (clip_corner > 0.0) {
+        clip_start = min(clip_corner, min(clip.z, clip.w) * 0.5) * along * s + 0.5;
+        clip_end = clip_start;
+    }
+
+    return vec4(
+        max(bounds.xy * s + start, clip.xy * s + clip_start),
+        min((bounds.xy + bounds.zw) * s - end, (clip.xy + clip.zw) * s - clip_end));
+}
+
 VsOut vs_main(uint vi, uint ii) {
     uint qi = globals.first_quad + ii;
     Quad q = quads_at(uint(qi));
@@ -165,12 +190,28 @@ VsOut vs_main(uint vi, uint ii) {
     vs_out.position = vec4(ndc.x, -ndc.y, 0.0, 1.0);
     vs_out.pixel = pixel;
     vs_out.instance = qi;
+    vs_out.plain_area = vec4(1.0, 1.0, 0.0, 0.0);
+    vs_out.plain_color = vec4(0.0, 0.0, 0.0, 0.0);
+    if (ti == 0u && q.params.z < 0.5) {
+        vec4 border = (q.params.w > 0.5) ? vec4(q.params.x, q.extra.yzw) : q.params.xxxx;
+        vs_out.plain_area = plain_area_of(q.bounds, q.radii, border, q.clip, q.clip_radii, s);
+        vs_out.plain_color = vec4(q.background.rgb * q.background.a, q.background.a) * q.params.y;
+    } else if (ti == 0u && q.params.z > 3.5 && q.params.z < 4.5) {
+        // A shadow draws nothing under its box.
+        float spread = q.border_color.z;
+        vec4 box = vec4(q.bounds.xy + spread - q.border_color.xy, max(q.bounds.zw - 2.0 * spread, vec2(0.0, 0.0)));
+        vec4 square = vec4(0.0, 0.0, 0.0, 0.0);
+        vs_out.plain_area = plain_area_of(box, q.radii - spread, square, q.clip, q.clip_radii, s);
+    }
+
     return vs_out;
 }
 
 out vec2 v_pixel;
 flat out uint v_instance;
 out vec2 v_local;
+flat out vec4 v_plain_area;
+flat out vec4 v_plain_color;
 
 void main() {
     VsOut result = vs_main(uint(gl_VertexID), uint(gl_InstanceID));
@@ -178,4 +219,6 @@ void main() {
     v_pixel = result.pixel;
     v_instance = result.instance;
     v_local = result.local;
+    v_plain_area = result.plain_area;
+    v_plain_color = result.plain_color;
 }

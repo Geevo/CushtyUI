@@ -16,7 +16,7 @@ public class OwnRendererTests
 {
     private const int Size = 220;
 
-    private static void SkipWithout(RendererBackend backend)
+    internal static void SkipWithout(RendererBackend backend)
     {
         bool isHere = backend switch
         {
@@ -65,7 +65,7 @@ public class OwnRendererTests
         return host;
     }
 
-    private static int LargestDifference(RgbaImage first, RgbaImage second)
+    internal static int LargestDifference(RgbaImage first, RgbaImage second)
     {
         int largest = 0;
         for (int i = 0; i < first.Pixels.Length; i++)
