@@ -1,5 +1,7 @@
 using System.Numerics;
 using GpuCs.Motion;
+using Channel = GpuCs.Compositing.VisualChannels.Channel;
+using Reading = GpuCs.Compositing.VisualChannels.Reading;
 
 namespace GpuCs.Compositing;
 
@@ -61,16 +63,16 @@ public sealed partial class Compositor
     /// A scroll offset as drawn: whole device pixels at rest, exact while it moves, with <paramref name="carry"/> how
     /// far that puts what it scrolls from where the offset will rest (logical px; 0 at rest).
     /// </summary>
-    private double PresentedScroll(ref SpringTrack track, double time, out float carry)
+    private double PresentedScroll(Reading tracks, int channel, double time, out float carry)
     {
-        double value = track.Value(time);
-        if (!track.IsActive)
+        double value = tracks.Value(channel, time);
+        if (!tracks.IsActive(channel))
         {
             carry = 0;
             return SnapScroll(value);
         }
 
-        carry = (float)(SnapScroll(track.Target) - value);
+        carry = (float)(SnapScroll(tracks.Target(channel)) - value);
         return value;
     }
 
@@ -100,7 +102,7 @@ public sealed partial class Compositor
         if (_frame.Length < _count)
         {
             _frame = new Frame[_visuals.Length];
-            CapacityGrowths++;
+            _growths++;
         }
 
         FramesPlaced++;
@@ -169,30 +171,32 @@ public sealed partial class Compositor
         public Vector2 Carry;
     }
 
-    // Samples where a visual is, its opacity and its scroll offsets from its springs. Whether a spring that places it
-    // is still going; scrollMoved is set when its scroll offset changed.
+    // Samples where a visual is, its opacity, corners and scroll offsets from its springs. Whether a spring that places
+    // it is still going; scrollMoved is set when its scroll offset changed.
     private bool SampleBase(ref Visual visual, double time, ref bool scrollMoved)
     {
-        ref Channels tracks = ref _tracks[visual.TrackSlot];
-        bool moving = visual.Live && PlacingActive(ref visual, ref tracks);
+        Reading tracks = _tracks.Read(visual.TrackSlot);
+        bool moving = visual.Live && PlacingActive(ref visual, tracks);
         visual.Base = new Vector4(
-            (float)tracks[X].Value(time),
-            (float)tracks[Y].Value(time),
-            (float)tracks[Width].Value(time),
-            (float)tracks[Height].Value(time));
+            (float)tracks.Value(X, time),
+            (float)tracks.Value(Y, time),
+            (float)tracks.Value(Width, time),
+            (float)tracks.Value(Height, time));
         if (visual.Extra != 0 && _extras[visual.Extra - 1].Trail)
         {
             visual.Base = WithTrail(visual.Base, ref _extras[visual.Extra - 1].Tracks, time);
         }
 
-        visual.BaseOpacity = Math.Clamp((float)tracks[Opacity].Value(time), 0, 1);
+        visual.BaseOpacity = Math.Clamp((float)tracks.Value(Opacity, time), 0, 1);
+        visual.BaseHitOpacity = (float)Math.Clamp(tracks.Target(Opacity), 0, 1);
+        visual.BaseRadius = (float)tracks.Value(Radius, time);
         if (visual.Scrollable)
         {
             // At rest, whole device pixels, where text snaps. Moving, exact: snapped every frame the whole page
             // stepped a pixel at a time in a slow spring (the bounce back from overscroll), so its content is
             // drawn where it is and its text carried there from where it will rest (Frame.Carry).
-            double scrolledX = PresentedScroll(ref tracks[ScrollX], time, out float carryX);
-            double scrolledY = PresentedScroll(ref tracks[ScrollY], time, out float carryY);
+            double scrolledX = PresentedScroll(tracks, ScrollX, time, out float carryX);
+            double scrolledY = PresentedScroll(tracks, ScrollY, time, out float carryY);
 
             if (scrolledX != visual.BaseScrollX || scrolledY != visual.BaseScrollY)
             {
@@ -244,8 +248,7 @@ public sealed partial class Compositor
         if (visual.ScrollXMode == ScrollFollowMode.Sticky)
         {
             // Held at the scroller's top once scrolled to it, until its section's end pushes it on.
-            ref SpringTrack down = ref _tracks[scroller.TrackSlot][ScrollY];
-            double scrolledDown = PresentedScroll(ref down, time, out float carryDown);
+            double scrolledDown = PresentedScroll(_tracks.Read(scroller.TrackSlot), ScrollY, time, out float carryDown);
             double held = Math.Clamp(scrolledDown - visual.ScrollXLimits.X, 0, visual.ScrollXLimits.Y);
             placement.OffsetY += held;
             if (held > 0 && held < visual.ScrollXLimits.Y)
@@ -256,8 +259,7 @@ public sealed partial class Compositor
             return;
         }
 
-        ref SpringTrack scrollerX = ref _tracks[scroller.TrackSlot][ScrollX];
-        double scrolled = PresentedScroll(ref scrollerX, time, out float scrollCarry);
+        double scrolled = PresentedScroll(_tracks.Read(scroller.TrackSlot), ScrollX, time, out float scrollCarry);
         switch (visual.ScrollXMode)
         {
             case ScrollFollowMode.PinStart:
@@ -290,7 +292,7 @@ public sealed partial class Compositor
         frame.Opacity = visual.BaseOpacity * placement.Alpha;
         // Opacity applies to the subtree (as CSS opacity does): every link in the chain passes its own on.
         frame.ChildAlpha = frame.Opacity;
-        frame.HitAlpha = placement.HitAlpha * (float)Math.Clamp(_tracks[visual.TrackSlot][Opacity].Target, 0, 1);
+        frame.HitAlpha = placement.HitAlpha * visual.BaseHitOpacity;
         frame.Rect = new RectF(
             (float)(visual.Base.X + placement.OffsetX),
             (float)(visual.Base.Y + placement.OffsetY),
@@ -300,8 +302,8 @@ public sealed partial class Compositor
         {
             // Growing into its place (or shrinking out of it): its text and what it holds are uncovered with its
             // box, as what follows it moves on the same spring, rather than drawn whole under what follows.
-            ref Channels placing = ref _tracks[visual.TrackSlot];
-            if (placing[Height].IsActive || placing[Width].IsActive || placing[Y].IsActive)
+            Reading placing = _tracks.Read(visual.TrackSlot);
+            if (placing.IsActive(Height) || placing.IsActive(Width) || placing.IsActive(Y))
             {
                 placement.Clip = placement.Clip.Intersect(frame.Rect);
             }
@@ -354,8 +356,8 @@ public sealed partial class Compositor
             // Sampled here, not taken from the scroller's frame: it may come later in paint order, and a header
             // a frame behind its table's columns would shear at every step of a scroll.
             ref Visual source = ref _visuals[visual.ScrollXIndex];
-            ref SpringTrack sourceScroll = ref _tracks[source.TrackSlot][ScrollX];
-            frame.ChildOffsetX -= PresentedScroll(ref sourceScroll, time, out float sourceCarry);
+            Reading sourceScroll = _tracks.Read(source.TrackSlot);
+            frame.ChildOffsetX -= PresentedScroll(sourceScroll, ScrollX, time, out float sourceCarry);
             frame.ChildCarry.X += sourceCarry;
         }
 
@@ -374,8 +376,7 @@ public sealed partial class Compositor
         frame.ChildClipRadii = clipRadii;
         if (!singular && !visual.PassThrough)
         {
-            ref SpringTrack radius = ref _tracks[visual.TrackSlot][Radius];
-            float cornerRadius = radius.IsActive ? (float)radius.Value(time) : (float)radius.Target;
+            float cornerRadius = visual.BaseRadius;
             if (cornerRadius > 0 || clipRadii != default)
             {
                 RectF box = ContentBox(ref visual, frame.Rect);
@@ -384,22 +385,22 @@ public sealed partial class Compositor
         }
     }
 
-    // Whether a channel moves where a visual is, or what it clips or hides (ComputeFrame's inputs), not its look.
-    private static bool PlacesVisual(int channel) =>
-        channel is X or Y or Width or Height or Radius or Opacity or ScrollX or ScrollY;
+    // The channels that move where a visual is, or what it clips or hides (ComputeFrame's inputs), not its look.
+    private const uint PlacingChannels = (1u << X) | (1u << Y) | (1u << Width) | (1u << Height)
+        | (1u << Radius) | (1u << Opacity) | (1u << ScrollX) | (1u << ScrollY);
 
     // Whether any spring of the visual's that ComputeFrame samples is still going (or it is overscrolled, its trail
     // moving, or its transform moving or looping).
-    private bool PlacingActive(ref Visual visual, ref Channels tracks)
+    private bool PlacingActive(ref Visual visual, Reading tracks)
     {
         if (visual.Overscrolled || visual.Xf != 0)
         {
             return true;
         }
 
-        if (tracks[X].IsActive || tracks[Y].IsActive || tracks[Width].IsActive || tracks[Height].IsActive
-            || tracks[Radius].IsActive || tracks[Opacity].IsActive || tracks[ScrollX].IsActive
-            || tracks[ScrollY].IsActive)
+        if (tracks.IsActive(X) || tracks.IsActive(Y) || tracks.IsActive(Width) || tracks.IsActive(Height)
+            || tracks.IsActive(Radius) || tracks.IsActive(Opacity) || tracks.IsActive(ScrollX)
+            || tracks.IsActive(ScrollY))
         {
             return true;
         }
@@ -540,7 +541,7 @@ public sealed partial class Compositor
         if (_worldCount == _worlds.Length)
         {
             Array.Resize(ref _worlds, _worldCount * 2);
-            CapacityGrowths++;
+            _growths++;
         }
 
         ref World world = ref _worlds[_worldCount];
@@ -623,15 +624,15 @@ public sealed partial class Compositor
         {
             for (int channel = 0; channel < ChannelCount; channel++)
             {
-                ref SpringTrack track = ref _tracks[_visuals[i].TrackSlot][channel];
+                Channel track = _tracks[_visuals[i].TrackSlot][channel];
                 if (!track.IsActive)
                 {
                     continue;
                 }
 
-                track.Sample(time, out double value, out double velocity);
+                track.Track.Sample(time, out double value, out double velocity);
                 builder.Append($"{_visuals[i].Id}.{channel}={value:G6}→{track.Target:G6}");
-                builder.Append($" (v {velocity:G3}, rest {track.RestDelta}) ");
+                builder.Append($" (v {velocity:G3}, rest {track.Track.RestDelta}) ");
             }
         }
 

@@ -682,7 +682,7 @@ public sealed partial class ElementTree<TMsg> : IElementInspector
 
         if (node.HasInput)
         {
-            ref InputDesc<TMsg> input = ref _inputs[index];
+            ref readonly InputDesc<TMsg> input = ref _inputs[index];
             AddIf(into, input.HasDoubleClick, "double-click", input.DoubleClick, index);
             AddIf(into, input.Text != null, "typing", input.TextMessage, index);
             AddIf(into, input.Step != null, "arrow keys", input.StepMessage, index);
@@ -736,7 +736,7 @@ public sealed partial class ElementTree<TMsg> : IElementInspector
             return;
         }
 
-        ref InputDesc<TMsg> input = ref _inputs[index];
+        ref readonly InputDesc<TMsg> input = ref _inputs[index];
         // the bindings are kept last first: listed as the page binds them
         int first = into.Count;
         for (int binding = input.KeyBindings; binding > 0; binding = _renderKeyBindings[binding - 1].Next)

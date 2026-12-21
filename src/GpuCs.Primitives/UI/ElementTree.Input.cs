@@ -47,7 +47,7 @@ public sealed partial class ElementTree<TMsg>
                 continue;
             }
 
-            ref InputDesc<TMsg> input = ref _inputs[node];
+            ref readonly InputDesc<TMsg> input = ref _inputs[node];
             bool has = kind switch
             {
                 InputKind.Drag => input.Drag != null,
@@ -730,7 +730,7 @@ public sealed partial class ElementTree<TMsg>
                 continue;
             }
 
-            ref InputDesc<TMsg> input = ref _inputs[node];
+            ref readonly InputDesc<TMsg> input = ref _inputs[node];
             // Tab moves the focus, unless a field is offering suggestions: then it picks one. The focused element, a
             // field and its box, can keep Tab or Shift+Tab by binding that chord itself, an editor indenting.
             bool movesFocus = keyCode == Keys.Tab && (modifiers & ~KeyModifiers.Shift) == 0
@@ -822,7 +822,7 @@ public sealed partial class ElementTree<TMsg>
             return false;
         }
 
-        ref InputDesc<TMsg> input = ref _inputs[node];
+        ref readonly InputDesc<TMsg> input = ref _inputs[node];
         if (input.Key != null)
         {
             return true;
@@ -893,7 +893,7 @@ public sealed partial class ElementTree<TMsg>
             return false;
         }
 
-        ref InputDesc<TMsg> input = ref _inputs[node];
+        ref readonly InputDesc<TMsg> input = ref _inputs[node];
         if (!double.IsNaN(target) && input.HasValue)
         {
             target = Math.Clamp(target, input.Min, Math.Max(input.Min, input.Max));

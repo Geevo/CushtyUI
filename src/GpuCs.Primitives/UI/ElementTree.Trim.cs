@@ -23,7 +23,7 @@ public sealed partial class ElementTree<TMsg>
     public void Trim(Ui<TMsg> ui)
     {
         _nodes.Trim();
-        if (_clicks.Length != _nodes.Capacity)
+        if (_labels.Length != _nodes.Capacity)
         {
             ResizeBeside(_nodes.Capacity);
             _tabOrder.Trim();

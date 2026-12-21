@@ -519,11 +519,12 @@ public class ElementTreeTests
     [NotInParallel] // allocation counters: a GC triggered by a parallel test skews the per-thread count
     public async Task ChangingAndToggling1000NodesAllocatesNothing()
     {
-        var (tree, ui, _) = Make();
+        var (tree, ui, sink) = Make();
         for (int i = 0; i < 4; i++)
         {
             RenderGrid(ui, 40, 25, highlight: i, wideCell: i % 2 == 0 ? 80 : -1);
             tree.Update(ui, i);
+            sink.Compositor.Tick(i);
         }
 
         using var noGc = NoGc.Region();
@@ -533,6 +534,7 @@ public class ElementTreeTests
             RenderGrid(ui, 40, 25, highlight: i * 7 % 1000, wideCell: i % 2 == 0 ? 80 : -1);
             tree.Update(ui, i);
             tree.PointerMove(tree.ChildAt(tree.ChildAt(1, i % 40), i % 25), i);
+            sink.Compositor.Tick(i + 0.5); // its fades end, as a window's do
         }
 
         await Allocations.AssertNone(GC.GetAllocatedBytesForCurrentThread() - before);

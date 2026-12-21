@@ -6,6 +6,8 @@ using GpuCs.Motion;
 using GpuCs.Platform;
 using GpuCs.Scene;
 using GpuCs.Text;
+using Channel = GpuCs.Compositing.VisualChannels.Channel;
+using Channels = GpuCs.Compositing.VisualChannels.Channels;
 
 namespace GpuCs.Compositing;
 
@@ -48,7 +50,7 @@ public sealed partial class Compositor(GlyphCache? glyphCache = null, ImageCache
     /// <summary>Seconds without scroll input before an overscrolled container springs back.</summary>
     public const double OverscrollRelease = 0.12;
 
-    private const int ChannelCount = 21;
+    private const int ChannelCount = VisualChannels.Count;
 
     // Channel indices.
     private const int X = 0, Y = 1, Width = 2, Height = 3;
@@ -58,10 +60,22 @@ public sealed partial class Compositor(GlyphCache? glyphCache = null, ImageCache
     private const int TextRed = 15, TextGreen = 16, TextBlue = 17, TextAlpha = 18;
     private const int ScrollX = 19, ScrollY = 20;
 
-    [InlineArray(ChannelCount)]
-    private struct Channels
+    // Geometry settles to 1/20 px; colours and opacity to ~1/1000. A position carries the visual's text, which glides
+    // in fractions of a pixel while it moves (see EmitGlyphs), so it rests as a transform's move does.
+    private static double[] RestDeltas()
     {
-        private SpringTrack _element0;
+        double[] deltas = new double[ChannelCount];
+        for (int channel = 0; channel < ChannelCount; channel++)
+        {
+            deltas[channel] = channel switch
+            {
+                <= Y or ScrollX or ScrollY => MoveRestDelta,
+                <= Height or Radius or BorderWidth => GeometryRestDelta,
+                _ => ColorRestDelta,
+            };
+        }
+
+        return deltas;
     }
 
     // Shadow and gradient channels live in a side table: only visuals that use them pay for the tracks.
@@ -110,7 +124,7 @@ public sealed partial class Compositor(GlyphCache? glyphCache = null, ImageCache
             if (_extraTop == _extras.Length)
             {
                 Array.Resize(ref _extras, _extraTop * 2);
-                CapacityGrowths++;
+                _growths++;
             }
 
             slot = _extraTop++;
@@ -194,7 +208,7 @@ public sealed partial class Compositor(GlyphCache? glyphCache = null, ImageCache
             if (_xformTop == _xforms.Length)
             {
                 Array.Resize(ref _xforms, _xformTop * 2);
-                CapacityGrowths++;
+                _growths++;
             }
 
             slot = _xformTop++;
@@ -228,7 +242,7 @@ public sealed partial class Compositor(GlyphCache? glyphCache = null, ImageCache
         if (_freeXformCount == _freeXforms.Length)
         {
             Array.Resize(ref _freeXforms, _freeXformCount * 2);
-            CapacityGrowths++;
+            _growths++;
         }
 
         _freeXforms[_freeXformCount++] = visual.Xf - 1;
@@ -260,7 +274,7 @@ public sealed partial class Compositor(GlyphCache? glyphCache = null, ImageCache
         if (_freeExtraCount == _freeExtras.Length)
         {
             Array.Resize(ref _freeExtras, _freeExtraCount * 2);
-            CapacityGrowths++;
+            _growths++;
         }
 
         _freeExtras[_freeExtraCount++] = visual.Extra - 1;
@@ -278,6 +292,8 @@ public sealed partial class Compositor(GlyphCache? glyphCache = null, ImageCache
         public bool Resample;       // settled since the last sample: sample once more
         public Vector4 Base;        // sampled x, y, w, h (before ancestors' scroll offsets)
         public float BaseOpacity;
+        public float BaseHitOpacity;   // the opacity it is going to
+        public float BaseRadius;
         public Vector2 BaseScroll;       // presented scroll offset (float copy for snapshots)
         // While its scroll moves: how far its content is drawn from where it rests (see Frame.Carry).
         public Vector2 ScrollCarry;
@@ -378,12 +394,8 @@ public sealed partial class Compositor(GlyphCache? glyphCache = null, ImageCache
     /// pointer. Elements use ids below it.
     /// </summary>
     public const int InertVisualIds = 0x7F000000;
-    // Each visual's spring tracks (about 1.3 KB), by Visual.TrackSlot. Out of line so that compaction and paint-order
-    // sorting, which move visuals, move only the small header: a list scrolling under a large reader moved megabytes a
-    // frame.
-    private Channels[] _tracks = new Channels[64];
-    private int[] _freeTracks = new int[64];
-    private int _freeTrackCount, _trackTop;
+    // Each visual's animated values, by Visual.TrackSlot.
+    private readonly VisualChannels _tracks = new(RestDeltas());
     private int _count;
     private int _dead; // removed visuals not yet compacted away (see Compact)
     private readonly Dictionary<int, int> _indexById = new(64);
@@ -559,7 +571,9 @@ public sealed partial class Compositor(GlyphCache? glyphCache = null, ImageCache
     /// <summary>
     /// Times the visual storage grew (a new high-water mark of live visuals; each one allocates once).
     /// </summary>
-    public int CapacityGrowths { get; private set; }
+    public int CapacityGrowths => _growths + _tracks.Growths;
+
+    private int _growths;
 
     /// <summary>
     /// Times every visual was placed again (where it is, what clips it, its opacity): a frame where only colours
@@ -772,23 +786,10 @@ public sealed partial class Compositor(GlyphCache? glyphCache = null, ImageCache
                 }
             }
 
-            ref Channels tracks = ref _tracks[visual.TrackSlot];
-            bool any = false;
-            for (int channel = 0; channel < ChannelCount; channel++)
-            {
-                ref SpringTrack track = ref tracks[channel];
-                if (!track.IsActive)
-                {
-                    continue;
-                }
-
-                _frameStale |= PlacesVisual(channel);
-                if (track.Update(time))
-                {
-                    active++;
-                    any = true;
-                }
-            }
+            int moving = _tracks.Update(visual.TrackSlot, time, out uint moved);
+            _frameStale |= (moved & PlacingChannels) != 0;
+            active += moving;
+            bool any = moving > 0;
 
             if (visual.Extra != 0)
             {
@@ -1025,7 +1026,7 @@ public sealed partial class Compositor(GlyphCache? glyphCache = null, ImageCache
             return false;
         }
 
-        ref Channels tracks = ref _tracks[_visuals[index].TrackSlot];
+        Channels tracks = _tracks[_visuals[index].TrackSlot];
         bounds = new RectF(
             (float)tracks[X].Value(time),
             (float)tracks[Y].Value(time),

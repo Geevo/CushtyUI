@@ -581,7 +581,7 @@ public sealed partial class ElementTree<TMsg>
 
         if (node.HasInput)
         {
-            ref InputDesc<TMsg> input = ref _inputs[index];
+            ref readonly InputDesc<TMsg> input = ref _inputs[index];
             if (input.Checked != 0)
             {
                 state &= ~SemanticState.Checked;
@@ -674,7 +674,7 @@ public sealed partial class ElementTree<TMsg>
         var value = new SemanticValue();
         if (node.HasInput && _inputs[index].HasValue && _fields.At(index) == null)
         {
-            ref InputDesc<TMsg> input = ref _inputs[index];
+            ref InputDesc<TMsg> input = ref _inputs.Of(index);
             if (input.LiveValue is { } live)
             {
                 (input.Value, input.Min, input.Max) = (live.Value, live.Minimum, live.Maximum);

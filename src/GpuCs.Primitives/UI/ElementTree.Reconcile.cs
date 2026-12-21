@@ -75,6 +75,11 @@ public sealed partial class ElementTree<TMsg>
             }
             else
             {
+                if (!orderChanged && !list.Virtual)
+                {
+                    MakeRoom(items, items[childItem].NextSibling, index, position + 1, cursor, oldEnd);
+                }
+
                 orderChanged = true;
             }
 
@@ -317,10 +322,10 @@ public sealed partial class ElementTree<TMsg>
 
         ControlState? had = _inputs[index].ControlKind != null ? _inputs[index].Control : null;
         ControlState? kept = _controls.Keep(_render.Inputs[desc.Input].ControlKind, had);
-        _inputs[index] = _render.Inputs[desc.Input];
+        _inputs.Set(index, _render.Inputs[desc.Input]);
         if (kept != null)
         {
-            _inputs[index].Control = kept;
+            _inputs.Of(index).Control = kept;
         }
 
         node.HasInput = true;
@@ -777,7 +782,7 @@ public sealed partial class ElementTree<TMsg>
     {
         bool disabledToggled = node.OwnDisabled != desc.Disabled;
         node.HasExtras = desc.Extras > 0;
-        bool extrasChanged = desc.Extras > 0 && TakeExtras(index, desc.Extras);
+        bool extrasChanged = TakeExtras(index, desc.Extras);
         if (node.IsNew || drawnToggled || disabledToggled || extrasChanged
             || !SameBits(in node.Paint, in desc.Paint))
         {
@@ -819,20 +824,7 @@ public sealed partial class ElementTree<TMsg>
     private int MatchChild(in ElementDesc<TMsg> desc, int item, int parent, int position)
     {
         ref readonly MotionDesc motion = ref _render.Motions[desc.Motion];
-        long key;
-        if (desc.HasKey)
-        {
-            key = desc.Key;
-        }
-        else if (desc.SourceFile != null)
-        {
-            key = _callSiteKeys[item];
-        }
-        else
-        {
-            key = position;
-        }
-
+        long key = KeyOf(in desc, item, position);
         int child = _nodes.Find(parent, key);
         bool found = child >= 0;
         if (found && _nodes[child].Generation == _generation)
@@ -881,6 +873,51 @@ public sealed partial class ElementTree<TMsg>
 
         _nodes[child].Generation = _generation;
         return child;
+    }
+
+    // Before what's new is made: what the children that go hold and nobody sees goes now, so the new take their places
+    // and a page changed for another needs no room for both. What fades, morphs or holds the selection goes after, in
+    // RemoveGone. From the first child that isn't the one that was there, so an update that changes nothing skips it.
+    private void MakeRoom(ElementDesc<TMsg>[] items, int nextItem, int index, int position, int cursor, int oldEnd)
+    {
+        // With an id used twice, which child is met again isn't known until all are.
+        if (cursor == oldEnd || DuplicateIds > 0 || _pageSelection.Root >= 0)
+        {
+            return;
+        }
+
+        for (int item = nextItem; item >= 0; item = items[item].NextSibling, position++)
+        {
+            int met = _nodes.Find(index, KeyOf(in items[item], item, position));
+            if (met >= 0)
+            {
+                _nodes[met].StaysGeneration = _generation;
+            }
+        }
+
+        RectF area = _onScreen.MayShowIn(index);
+        for (int i = cursor; i < oldEnd; i++)
+        {
+            int old = _scratch[i];
+            ref Node node = ref _nodes[old];
+            bool stays = node.Generation == _generation || node.StaysGeneration == _generation;
+            if (stays || node.Overlay || node.Paint.Morph != 0 || node.ReplacedBy != 0)
+            {
+                continue;
+            }
+
+            RemoveUnseen(old, Disappears(old, index) ? area : default);
+        }
+    }
+
+    private long KeyOf(in ElementDesc<TMsg> desc, int item, int position)
+    {
+        if (desc.HasKey)
+        {
+            return desc.Key;
+        }
+
+        return desc.SourceFile != null ? _callSiteKeys[item] : position;
     }
 
     // The children not met again: a row of a list tucks away, what morphs or fades goes when it has, the rest at once.

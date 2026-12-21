@@ -1,5 +1,7 @@
 using System.Numerics;
 using GpuCs.Motion;
+using Channel = GpuCs.Compositing.VisualChannels.Channel;
+using Channels = GpuCs.Compositing.VisualChannels.Channels;
 
 namespace GpuCs.Compositing;
 
@@ -113,7 +115,7 @@ public sealed partial class Compositor
             return false;
         }
 
-        ref SpringTrack track = ref _tracks[visual.TrackSlot][ScrollX + axis];
+        Channel track = _tracks[visual.TrackSlot][ScrollX + axis];
         double max = MaxScroll(ref visual, axis), target = track.Target;
         if (target < 0 || target > max)
         {
@@ -157,7 +159,7 @@ public sealed partial class Compositor
                 continue;
             }
 
-            ref SpringTrack track = ref _tracks[visual.TrackSlot][ScrollX + axis];
+            Channel track = _tracks[visual.TrackSlot][ScrollX + axis];
             double max = MaxScroll(ref visual, axis);
             if (max <= 0 && track.Target == 0)
             {
@@ -207,7 +209,7 @@ public sealed partial class Compositor
 
         for (int axis = 0; axis < 2; axis++)
         {
-            ref SpringTrack track = ref _tracks[visual.TrackSlot][ScrollX + axis];
+            Channel track = _tracks[visual.TrackSlot][ScrollX + axis];
             double view = _tracks[visual.TrackSlot][axis == 0 ? Width : Height].Target;
             double start = axis == 0 ? area.X : area.Y, end = start + (axis == 0 ? area.Z : area.W);
             double offset = track.Target;
@@ -276,7 +278,7 @@ public sealed partial class Compositor
         visual.ScrollbarDragging = value.W != 0;
         for (int axis = 0; axis < 2; axis++)
         {
-            ref SpringTrack track = ref _tracks[visual.TrackSlot][ScrollX + axis];
+            Channel track = _tracks[visual.TrackSlot][ScrollX + axis];
             double max = MaxScroll(ref visual, axis);
             if (mode == ScrollToMode.Hold)
             {
@@ -317,7 +319,7 @@ public sealed partial class Compositor
     {
         for (int axis = 0; axis < 2; axis++)
         {
-            ref SpringTrack track = ref _tracks[visual.TrackSlot][ScrollX + axis];
+            Channel track = _tracks[visual.TrackSlot][ScrollX + axis];
             double clamped = Math.Clamp(track.Target, 0, MaxScroll(ref visual, axis));
             if (clamped == track.Target)
             {
@@ -336,7 +338,7 @@ public sealed partial class Compositor
     {
         for (int axis = 0; axis < 2; axis++)
         {
-            ref SpringTrack track = ref _tracks[visual.TrackSlot][ScrollX + axis];
+            Channel track = _tracks[visual.TrackSlot][ScrollX + axis];
             double clamped = Math.Clamp(track.Target, 0, MaxScroll(ref visual, axis));
             if (clamped != track.Target)
             {
@@ -353,7 +355,7 @@ public sealed partial class Compositor
             return default;
         }
 
-        ref Channels tracks = ref _tracks[_visuals[index].TrackSlot];
+        Channels tracks = _tracks[_visuals[index].TrackSlot];
         return new Vector2((float)tracks[ScrollX].Value(time), (float)tracks[ScrollY].Value(time));
     }
 }

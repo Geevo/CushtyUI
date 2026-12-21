@@ -20,6 +20,7 @@ internal struct Node
     public int FirstChild;
     public int NextSibling;
     public uint Generation;
+    public uint StaysGeneration;    // == _generation: this update describes it, though it may not be matched yet
     public uint Made;               // which node made in this tree it is: a visual id's slot is used again
     public bool Alive;
     public bool IsNew;

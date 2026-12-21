@@ -3,6 +3,7 @@ using GpuCs.Imaging;
 using GpuCs.Platform;
 using GpuCs.Scene;
 using GpuCs.Text;
+using Reading = GpuCs.Compositing.VisualChannels.Reading;
 
 namespace GpuCs.Compositing;
 
@@ -180,7 +181,7 @@ public sealed partial class Compositor
         Scene.Scene scene, int index, ref Visual visual, ref Frame frame, float width, float height, float opacity,
         double time)
     {
-        ref Channels tracks = ref _tracks[visual.TrackSlot];
+        Reading tracks = _tracks.Read(visual.TrackSlot);
         ref Extra extra = ref visual.Extra != 0 ? ref _extras[visual.Extra - 1] : ref s_noExtra;
         // A liquid group draws its members' boxes as one shape; members then draw only their contents.
         if (extra.LiquidBlend > 0)
@@ -197,32 +198,32 @@ public sealed partial class Compositor
 
         if (visual.Extra != 0)
         {
-            EmitShadow(scene, ref extra, ref tracks, ref frame, width, height, opacity, time);
+            EmitShadow(scene, ref extra, tracks, ref frame, width, height, opacity, time);
         }
 
         // Invisible containers (no fill, no border) exist for layout and hit testing only.
         // Glass under an opaque tint shows nothing through: drawn as a plain fill, it costs no backdrop.
         bool sized = width > 0 && height > 0;
         // On a CPU adapter glass is its tint alone, as a fill.
-        bool glass = extra.Glass && sized && !_software && tracks[Alpha].Value(time) < 0.999;
+        bool glass = extra.Glass && sized && !_software && tracks.Value(Alpha, time) < 0.999;
         if (glass)
         {
-            ref QuadPrimitive quad = ref AddBoxQuad(scene, ref frame, ref tracks, width, height, opacity, time);
-            quad.Background = Straight(ref tracks, Red, time);
-            quad.BorderColor = Straight(ref tracks, BorderRed, time);
-            quad.BorderWidth = MathF.Max(0, (float)tracks[BorderWidth].Value(time));
+            ref QuadPrimitive quad = ref AddBoxQuad(scene, ref frame, tracks, width, height, opacity, time);
+            quad.Background = Straight(tracks, Red, time);
+            quad.BorderColor = Straight(tracks, BorderRed, time);
+            quad.BorderWidth = MathF.Max(0, (float)tracks.Value(BorderWidth, time));
             quad.Kind = QuadPrimitive.KindGlass;
             quad.Glass = scene.AddGlass(extra.GlassLook);
         }
 
         bool gradient = !glass && extra.Gradient != UI.GradientKind.None && sized
-            && (tracks[Alpha].Value(time) > 0 || extra.Tracks[GradientRed + 3].Value(time) > 0);
+            && (tracks.Value(Alpha, time) > 0 || extra.Tracks[GradientRed + 3].Value(time) > 0);
         // A ring's arc goes over its border, the track: drawn after it, below.
         bool ring = gradient && extra.Gradient == UI.GradientKind.Ring;
         if (gradient && !ring)
         {
-            ref QuadPrimitive quad = ref AddBoxQuad(scene, ref frame, ref tracks, width, height, opacity, time);
-            quad.Background = Straight(ref tracks, Red, time);
+            ref QuadPrimitive quad = ref AddBoxQuad(scene, ref frame, tracks, width, height, opacity, time);
+            quad.Background = Straight(tracks, Red, time);
             quad.BorderColor = Straight(ref extra.Tracks, GradientRed, time);
             quad.BorderWidth = (float)extra.Tracks[GradientAngle].Value(time);
             quad.GlyphScale = extra.Gradient switch
@@ -239,14 +240,14 @@ public sealed partial class Compositor
         }
 
         bool hasFill = !glass
-            && ((!gradient && tracks[Alpha].Value(time) > 0)
-                || (tracks[BorderAlpha].Value(time) > 0 && tracks[BorderWidth].Value(time) > 0));
+            && ((!gradient && tracks.Value(Alpha, time) > 0)
+                || (tracks.Value(BorderAlpha, time) > 0 && tracks.Value(BorderWidth, time) > 0));
         if (hasFill && sized)
         {
-            ref QuadPrimitive quad = ref AddBoxQuad(scene, ref frame, ref tracks, width, height, opacity, time);
-            quad.Background = gradient ? default : Straight(ref tracks, Red, time);
-            quad.BorderColor = Straight(ref tracks, BorderRed, time);
-            quad.BorderWidth = MathF.Max(0, (float)tracks[BorderWidth].Value(time));
+            ref QuadPrimitive quad = ref AddBoxQuad(scene, ref frame, tracks, width, height, opacity, time);
+            quad.Background = gradient ? default : Straight(tracks, Red, time);
+            quad.BorderColor = Straight(tracks, BorderRed, time);
+            quad.BorderWidth = MathF.Max(0, (float)tracks.Value(BorderWidth, time));
             quad.GlyphScale = 0;
             quad.Kind = QuadPrimitive.KindRect;
             if (visual.Extra != 0 && (extra.BorderSides != Vector4.Zero || extra.BorderLine != 0))
@@ -257,17 +258,17 @@ public sealed partial class Compositor
 
         if (ring)
         {
-            EmitRing(scene, ref extra, ref tracks, ref frame, width, height, opacity, time);
+            EmitRing(scene, ref extra, tracks, ref frame, width, height, opacity, time);
         }
     }
 
     // A quad over the element's box with its corners, fade and clip; what fills it is the caller's.
     private static ref QuadPrimitive AddBoxQuad(
-        Scene.Scene scene, ref Frame frame, ref Channels tracks, float width, float height, float opacity, double time)
+        Scene.Scene scene, ref Frame frame, Reading tracks, float width, float height, float opacity, double time)
     {
         ref QuadPrimitive quad = ref scene.AddQuad();
         quad.Bounds = new Vector4(frame.Rect.X, frame.Rect.Y, width, height);
-        float radius = Math.Clamp((float)tracks[Radius].Value(time), 0, MathF.Min(width, height) * 0.5f);
+        float radius = Math.Clamp((float)tracks.Value(Radius, time), 0, MathF.Min(width, height) * 0.5f);
         quad.CornerRadii = new Vector4(radius);
         quad.Opacity = opacity;
         quad.Clip = ToVector(frame.Clip);
@@ -389,7 +390,7 @@ public sealed partial class Compositor
         if (_groupDepth == _groups.Length)
         {
             Array.Resize(ref _groups, _groups.Length * 2);
-            CapacityGrowths++;
+            _growths++;
         }
 
         _groups[_groupDepth++] = new Group
@@ -424,7 +425,7 @@ public sealed partial class Compositor
         if (_barDepth == _bars.Length)
         {
             Array.Resize(ref _bars, _bars.Length * 2);
-            CapacityGrowths++;
+            _growths++;
         }
 
         _bars[_barDepth++] = (container, SubtreeEnd(container));
@@ -472,7 +473,7 @@ public sealed partial class Compositor
 
     private RectF InsideBorder(ref Visual visual, RectF rect, RectF clip, double time)
     {
-        float border = MathF.Max(0, (float)_tracks[visual.TrackSlot][BorderWidth].Value(time));
+        float border = MathF.Max(0, (float)_tracks.Read(visual.TrackSlot).Value(BorderWidth, time));
         if (border == 0)
         {
             return clip;
@@ -601,12 +602,12 @@ public sealed partial class Compositor
                 continue;
             }
 
-            ref Channels tracks = ref _tracks[member.TrackSlot];
-            float radius = Math.Clamp((float)tracks[Radius].Value(time), 0, MathF.Min(width, height) * 0.5f);
+            Reading tracks = _tracks.Read(member.TrackSlot);
+            float radius = Math.Clamp((float)tracks.Value(Radius, time), 0, MathF.Min(width, height) * 0.5f);
             var shape = new LiquidShape
             {
                 Rect = new Vector4(memberFrame.Rect.X, memberFrame.Rect.Y, width, height),
-                Fill = Straight(ref tracks, Red, time),
+                Fill = Straight(tracks, Red, time),
                 Params = new Vector4(radius, MathF.Min(1, memberFrame.Opacity / groupOpacity), 0, 0),
             };
             int index = scene.AddLiquid(shape);
@@ -727,7 +728,9 @@ public sealed partial class Compositor
         ref QuadPrimitive quad = ref scene.AddQuad();
         quad.Bounds = new Vector4(left / scale, top / scale, (right - left) / scale, (bottom - top) / scale);
         float radius = Math.Clamp(
-            (float)_tracks[visual.TrackSlot][Radius].Value(time), 0, MathF.Min(quad.Bounds.Z, quad.Bounds.W) * 0.5f);
+            (float)_tracks.Read(visual.TrackSlot).Value(Radius, time),
+            0,
+            MathF.Min(quad.Bounds.Z, quad.Bounds.W) * 0.5f);
         quad.CornerRadii = new Vector4(radius);
         quad.Background = Vector4.One;
         quad.BorderColor = new Vector4(
@@ -747,7 +750,7 @@ public sealed partial class Compositor
     /// </summary>
     private int EmitPath(Scene.Scene scene, ref Visual visual, ref Frame frame, float opacity, float scale, double time)
     {
-        Vector4 color = Straight(ref _tracks[visual.TrackSlot], TextRed, time);
+        Vector4 color = Straight(_tracks.Read(visual.TrackSlot), TextRed, time);
         if (color.W <= 0)
         {
             return 0;
@@ -835,7 +838,7 @@ public sealed partial class Compositor
             else if (frame.World == 0)
             {
                 // Its own move, as text's (see EmitGlyphs): snapped where it rests, carried the rest of the way.
-                Vector2 own = Glide(ref _tracks[visual.TrackSlot], time, scale, out glide) + (frame.Carry * scale);
+                Vector2 own = Glide(_tracks.Read(visual.TrackSlot), time, scale, out glide) + (frame.Carry * scale);
                 glide |= own != Vector2.Zero;
                 if (glide)
                 {
@@ -1036,7 +1039,7 @@ public sealed partial class Compositor
     private static void EmitShadow(
         Scene.Scene scene,
         ref Extra extra,
-        ref Channels tracks,
+        Reading tracks,
         ref Frame frame,
         float width,
         float height,
@@ -1059,7 +1062,7 @@ public sealed partial class Compositor
 
         float ox = (float)channels[ShadowX].Value(time), oy = (float)channels[ShadowY].Value(time);
         float blur = MathF.Max(0, (float)channels[ShadowBlur].Value(time));
-        float radius = Math.Clamp((float)tracks[Radius].Value(time), 0, MathF.Min(width, height) * 0.5f);
+        float radius = Math.Clamp((float)tracks.Value(Radius, time), 0, MathF.Min(width, height) * 0.5f);
         if (radius > 0)
         {
             radius = Math.Clamp(radius + spread, 0, MathF.Min(castWidth, castHeight) * 0.5f);
@@ -1084,12 +1087,12 @@ public sealed partial class Compositor
             (float)tracks[first + 2].Value(time),
             (float)tracks[first + 3].Value(time));
 
-    private static Vector4 Straight(ref Channels tracks, int first, double time) =>
+    private static Vector4 Straight(Reading tracks, int first, double time) =>
         Straight(
-            (float)tracks[first].Value(time),
-            (float)tracks[first + 1].Value(time),
-            (float)tracks[first + 2].Value(time),
-            (float)tracks[first + 3].Value(time));
+            (float)tracks.Value(first, time),
+            (float)tracks.Value(first + 1, time),
+            (float)tracks.Value(first + 2, time),
+            (float)tracks.Value(first + 3, time));
 
     // A premultiplied colour as straight RGBA, clamped.
     private static Vector4 Straight(float red, float green, float blue, float alpha)
@@ -1111,18 +1114,18 @@ public sealed partial class Compositor
     private void EmitRects(
         Scene.Scene scene, ref Visual visual, ref Frame frame, float opacity, CommandKind kind, double time)
     {
-        ref Channels tracks = ref _tracks[visual.TrackSlot];
+        Reading tracks = _tracks.Read(visual.TrackSlot);
         Vector4 color, border = default;
         float borderWidth = 0, radius = 0;
         if (kind == CommandKind.BoxRect)
         {
-            color = tracks[Alpha].Value(time) > 0 ? Straight(ref tracks, Red, time) : default;
-            borderWidth = tracks[BorderAlpha].Value(time) > 0
-                ? MathF.Max(0, (float)tracks[BorderWidth].Value(time))
+            color = tracks.Value(Alpha, time) > 0 ? Straight(tracks, Red, time) : default;
+            borderWidth = tracks.Value(BorderAlpha, time) > 0
+                ? MathF.Max(0, (float)tracks.Value(BorderWidth, time))
                 : 0;
             if (borderWidth > 0)
             {
-                border = Straight(ref tracks, BorderRed, time);
+                border = Straight(tracks, BorderRed, time);
             }
 
             if (color.W <= 0 && borderWidth <= 0)
@@ -1130,7 +1133,7 @@ public sealed partial class Compositor
                 return;
             }
 
-            radius = MathF.Max(0, (float)tracks[Radius].Value(time));
+            radius = MathF.Max(0, (float)tracks.Value(Radius, time));
         }
         else
         {
@@ -1140,7 +1143,7 @@ public sealed partial class Compositor
                 CommandKind.InactiveSelectRect => (SelectionColor with { A = SelectionColor.A * 0.5f }).ToVector4(),
                 CommandKind.SpellRect => SpellErrorColor.ToVector4(),
                 CommandKind.MatchRect => MatchColor.ToVector4(),
-                _ => Straight(ref tracks, TextRed, time),
+                _ => Straight(tracks, TextRed, time),
             };
         }
 
@@ -1205,7 +1208,7 @@ public sealed partial class Compositor
     /// </summary>
     private void EmitPlot(Scene.Scene scene, ref Visual visual, ref Frame frame, float opacity, double time)
     {
-        Vector4 color = Straight(ref _tracks[visual.TrackSlot], TextRed, time);
+        Vector4 color = Straight(_tracks.Read(visual.TrackSlot), TextRed, time);
         if (color.W <= 0)
         {
             return;
@@ -1258,7 +1261,7 @@ public sealed partial class Compositor
     /// stripe width, from the fill colour to the gradient's. Nothing when the angle has sprung to 0 or below.
     /// </summary>
     private static void EmitRing(
-        Scene.Scene scene, ref Extra extra, ref Channels tracks, ref Frame frame, float width, float height,
+        Scene.Scene scene, ref Extra extra, Reading tracks, ref Frame frame, float width, float height,
         float opacity, double time)
     {
         float sweep = (float)extra.Tracks[GradientAngle].Value(time);
@@ -1270,7 +1273,7 @@ public sealed partial class Compositor
         ref QuadPrimitive quad = ref scene.AddQuad();
         quad.Bounds = new Vector4(frame.Rect.X, frame.Rect.Y, width, height);
         quad.CornerRadii = new Vector4(0, sweep, 0, 0);
-        quad.Background = Straight(ref tracks, Red, time);
+        quad.Background = Straight(tracks, Red, time);
         quad.BorderColor = Straight(ref extra.Tracks, GradientRed, time);
         quad.BorderWidth = MathF.Max(extra.StripeWidth, 0.5f);
         quad.Opacity = opacity;
@@ -1329,9 +1332,9 @@ public sealed partial class Compositor
     private void EmitDecorations(Scene.Scene scene, ref Frame frame, float opacity, bool underlines, double time)
     {
         int decoIndex = _indexById[_decoVisual];
-        ref Channels tracks = ref _tracks[_visuals[decoIndex].TrackSlot];
+        Reading tracks = _tracks.Read(_visuals[decoIndex].TrackSlot);
         Vector4 color = underlines
-            ? Straight(ref tracks, TextRed, time)
+            ? Straight(tracks, TextRed, time)
             : SelectionColor.ToVector4();
         Vector4 clip = ToVector(frame.ChildClip);
         Vector4 radii = scene.CurrentClipRadii;
@@ -1371,7 +1374,7 @@ public sealed partial class Compositor
         }
 
         int caretIndex = _indexById[_caretVisual];
-        ref Channels tracks = ref _tracks[_visuals[caretIndex].TrackSlot];
+        Reading tracks = _tracks.Read(_visuals[caretIndex].TrackSlot);
         // One device pixel per logical px, never thinner than one.
         float width = MathF.Max(1, MathF.Round(scale)) / scale;
         float x = PixelSnap.Round((frame.Rect.X + _caret.X) * scale) / scale;
@@ -1379,7 +1382,7 @@ public sealed partial class Compositor
         ref QuadPrimitive quad = ref scene.AddQuad();
         quad.Bounds = new Vector4(x, y, width, PixelSnap.Round(_caret.Z * scale) / scale);
         // The text colour, opaque: an empty field's dimmed placeholder must not dim the caret.
-        quad.Background = Straight(ref tracks, TextRed, time) with { W = 1 };
+        quad.Background = Straight(tracks, TextRed, time) with { W = 1 };
         quad.Opacity = opacity;
         quad.Clip = ToVector(frame.ChildClip);
         quad.ClipRadii = frame.ChildClipRadii;
