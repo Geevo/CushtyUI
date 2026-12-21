@@ -1454,7 +1454,7 @@ Japanese, Chinese, Korean, Vietnamese, Thai, Indonesian and Malay.
 | | Version / note |
 |---|---|
 | .NET SDK | 10 or 11 |
-| SDL3 | 3.2+ shared library on the loader path (tested 3.4.20, Fedora `SDL3` package). No headers needed. |
+| SDL3 | For the fallback only: `dotnet run eng/native.cs` downloads it (3.4.20), or the system's, 3.2 or later |
 | Images | None: PNG, JPEG, WebP, GIF, BMP, QOI, TGA and SVG are decoded in C# (`BuiltInDecoder`); all of them unless the project lists fewer in `GpuCsImageFormats` |
 | GPU | D3D11 (Windows; where it can't start, Vulkan, or `SDL_GPU`'s D3D12 in an app built with SDL's windows), Vulkan or OpenGL ES 3.0 (Linux, gpu-cs's own), Metal (macOS, gpu-cs's own; in SDL's windows, where it can't start, `SDL_GPU`'s Metal), WebGPU or WebGL 2 (browsers). On Linux a GPU comes before the CPU whichever API reaches it: Vulkan on a GPU, then OpenGL ES on a GPU (a virtual machine, an older GPU or a remote session with no Vulkan driver for it), then Vulkan on the CPU (lavapipe), then OpenGL ES on it (llvmpipe), and the other API where the one picked can't start; on the CPU motion is reduced. `GPUCS_RENDERER=vulkan`, `gles` or `metal` names one. In a browser WebGL 2 draws where WebGPU can't start (`?webgl` in the page's address asks for it). Tried on NVIDIA under Windows and on NVIDIA and Intel under Linux, not yet on AMD. `GPUCS_RENDERER=sdl` draws with `SDL_GPU` on Windows too in an app built with SDL's windows (`-p:GpuCsPlatform=sdl`), should D3D11 draw something wrong |
 | Fonts and shaping | None: reading, hinting, rasterizing, colour glyphs and shaping are in C# (`GpuCs.Text.Fonts`) |
@@ -1470,6 +1470,9 @@ dotnet run --project tests/GpuCs.Tests -c Release   # about 2,300 tests (springs
 dotnet run --project tests/GpuCs.Analyzers.Tests -c Release   # the analyzers' rules, under JIT
 dotnet run --project samples/Gallery
 ```
+
+`dotnet run eng/native.cs` first downloads the native libraries, once a checkout: SDL3, the fallback on Linux, and
+those the tests compare gpu-cs's C# with (without them those tests skip). On Windows an app needs none.
 
 Hot reload: under `dotnet watch`, or an IDE's hot reload, an edit to a page is patched into the running app and
 every open window renders again with it, keeping the page's state. It works in a debug build under JIT, which
@@ -1719,7 +1722,7 @@ compiler and the editor report these at the line:
 | GPUCS021 | warning | a hole's format that doesn't suit its type: a number's (`{name:N0}`) on a string or an enum, a date's letters (`{count:dddd}`) on a number, a number's (`{day:N0}`) on a date, a format .NET can't read |
 | GPUCS022 | info | in an app with a `Strings` folder, words a person reads passed as written, `Text("Save changes")`, `label: "Close"`: shown in English in every language; the message names the file and the key to add (`Strings.SaveChanges`) |
 | GPUCS023 | info | one sentence made of two keys, `$"{Strings.New} {Strings.Messages}"`: another language may need the words in another order, so make it one key with holes |
-| GPUCS100 | warning (build) | an app built without gpu-cs's own native build (`native/out`), so on the system's SDL; `-p:GpuCsSystemLibraries=true` if that's meant |
+| GPUCS100 | warning (build) | an app built without gpu-cs's own native build (`native/out`), so on the system's SDL: `dotnet run eng/native.cs` downloads it; `-p:GpuCsSystemLibraries=true` if that's meant |
 
 `<GpuCsAnalyzers>false</GpuCsAnalyzers>` in the project turns GPUCS001 to 005, 007 and 009 to 015 off (the commands are still made), and `<NoWarn>GPUCS002</NoWarn>` or a
 line in `.editorconfig` (`dotnet_diagnostic.GPUCS004.severity = none`) turns one off. They run in the
@@ -1776,7 +1779,8 @@ dotnet pack packaging -c Release   # in artifacts/packages
 ```
 
 The package is laid out as the repository is, with `build/GpuCs.App.targets` the same file in both. It packs each
-system and processor `native/out` has and says which; an app built for another is warned (GPUCS100). `dotnet run` loads
+system and processor `native/out` has and says which (`dotnet run eng/native.cs -- win-x64 linux-x64` downloads them
+both); an app built for another is warned (GPUCS100). `dotnet run` loads
 the shared libraries next to the app, and `dotnet publish` of a `PublishAot` app links the static ones into one
 executable without `GpuCsStaticNative` being set, which only an app on the package does. `PackageTests` packs it and
 runs an app of each kind.

@@ -68,7 +68,7 @@ loop with no id, an icon button with no name, a lambda capturing a local in a re
 page state named as a call (`Table`), a container kept as an `Element`, a command taking a `UiContext`, async work
 begun in a constructor, a wait on a task (`.Result`, `.Wait()`). A `using` round a leaf (a `Box`, a `Text`) doesn't compile: only a
 `Container` (`Row()`, `Column()`, `Card()`, `Within(...)`) goes in one. A GPUCS100 warning means the build isn't on
-gpu-cs's own native libraries: in a worktree, link the checkout's `native/out`.
+gpu-cs's own native libraries: `dotnet run eng/native.cs` downloads them.
 
 ## Writing pages
 

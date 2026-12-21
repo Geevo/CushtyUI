@@ -4,6 +4,7 @@
 // (src/hb-ot-shaper-*-machine.hh, Old MIT License). This reads those tables and the actions of their transitions and
 // writes them as C# data for SyllableMachine, which walks them as Ragel's code does. The output is checked in, so a
 // build needs neither HarfBuzz's source nor this script. Run from the repository root:
+//   dotnet run eng/native.cs -- scripts     (once, for native/fetch.sh)
 //   native/fetch.sh && dotnet run eng/syllable-machines.cs [harfbuzz-src-dir]
 using System.Globalization;
 using System.Text.RegularExpressions;

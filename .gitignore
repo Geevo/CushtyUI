@@ -5,12 +5,8 @@ artifacts/
 .vs/
 .idea/
 
-# native build: fetched sources, outputs and compiler cache
-native/src/
-# No slash: a worktree links native/out to the main checkout's, and native/out/ ignores only a directory, not the link.
-native/out
-native/build/
-native/.cache/
+# The native libraries, and the repository that builds them, got by eng/native.cs. No slash: it can be a link.
+/native
 
 # test data for the ports, fetched by tests/corpus/fetch.sh
 tests/corpus/data

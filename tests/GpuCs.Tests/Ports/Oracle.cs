@@ -39,7 +39,7 @@ internal static partial class Oracle
     {
         if (!Available)
         {
-            Skip.Test("no native build next to the tests: build native/out, or link it in a worktree");
+            Skip.Test("no native build next to the tests: dotnet run eng/native.cs, then build");
         }
     }
 
