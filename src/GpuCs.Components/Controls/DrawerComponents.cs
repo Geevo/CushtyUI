@@ -32,7 +32,7 @@ public static partial class UiComponents
         FollowWindow(ui, state);
         if (state.Overlay && state.Open)
         {
-            ui.Shortcut(Keys.Escape, KeyModifiers.None, toggle);
+            ui.Shortcut(Keys.Escape, toggle);
         }
 
         return ui.Box(callerFile: callerFile, callerLine: callerLine, callerMember: callerMember)

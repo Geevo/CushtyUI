@@ -57,7 +57,10 @@ public sealed class DateState : ControlState, IValueSource
     // The culture's calendar, whose months the picker shows: a Gregorian month is not a Hijri one.
     private Calendar Calendar => Culture.DateTimeFormat.Calendar; // the language shown can change it
 
+    /// <summary>The earliest date that can be picked.</summary>
     public DateOnly Min { get; }
+
+    /// <summary>The latest date that can be picked.</summary>
     public DateOnly Max { get; }
 
     /// <summary>

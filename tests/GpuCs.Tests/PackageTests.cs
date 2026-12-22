@@ -63,6 +63,14 @@ public class PackageTests
 
             string components = await BuildAndClick(folder, "Full", app, Block(readme, "csharp"));
             await Assert.That(components).Contains("Clicked 1 times");
+            await Assert.That(components).Contains("\"£5 – ¤\" gone"); // UTF-8 in a pipe, whatever the code page
+
+            // An editor shows each library's help beside it.
+            foreach (string library in (string[])["Core", "Primitives", "Components", "Hosting"])
+            {
+                string help = Path.Combine("cache", "gpucs", "0.1.0-dev", "lib", "net10.0", $"GpuCs.{library}.xml");
+                await Assert.That(File.Exists(Path.Combine(folder, "Full", help))).IsTrue().Because(help);
+            }
 
             string bare = await BuildAndClick(folder, "Bare", app, PrimitivesApp);
             await Assert.That(bare).Contains("Clicked 1 times");
@@ -146,7 +154,8 @@ public class PackageTests
         await File.WriteAllTextAsync(Path.Combine(app, name + ".csproj"), project);
         await File.WriteAllTextAsync(Path.Combine(app, "Program.cs"), program);
         await Run("dotnet", app, "build", "-warnaserror", "-v:q", "-nologo");
-        return await Run(Output(folder, name, name + ".exe"), app, "--headless", "-c", "click \"Click\"; tree");
+        const string Script = "click \"Click\"; tree; expect \"£5 – ¤\" gone";
+        return await Run(Output(folder, name, name + ".exe"), app, "--headless", "-c", Script);
     }
 
     private static string Output(string folder, string name, string file) =>
@@ -168,6 +177,7 @@ public class PackageTests
         {
             RedirectStandardOutput = true,
             RedirectStandardError = true,
+            StandardOutputEncoding = System.Text.Encoding.UTF8,
             WorkingDirectory = folder,
         };
         if (arguments[0] == "build")

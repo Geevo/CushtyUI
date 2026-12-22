@@ -206,6 +206,12 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     }
 
     /// <summary>
+    /// A keyboard shortcut of one key with none held, <c>Shortcut(Keys.Delete, DeleteCommand)</c>, wherever the
+    /// focus is in the window. A field being typed in takes its own keys first.
+    /// </summary>
+    public void Shortcut(int key, TMsg message) => Shortcut(key, KeyModifiers.None, message);
+
+    /// <summary>
     /// The message of the first window shortcut (<see cref="Shortcut"/>) bound to this chord in the last pass (hosts).
     /// </summary>
     public bool TryShortcut(int key, KeyModifiers modifiers, out TMsg message)

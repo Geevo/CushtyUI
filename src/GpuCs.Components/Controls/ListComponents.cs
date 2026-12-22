@@ -218,7 +218,7 @@ public static partial class UiComponents
     }
 
     /// <summary>
-    /// Opens a virtualised table (<c>using (Element table = Table(state, count, changed)) { ... }</c>) with sortable,
+    /// Opens a virtualised table (<c>using (Container table = Table(state, count, changed)) { ... }</c>) with sortable,
     /// resizable, and movable columns. Read <c>VirtualWindow rows = table.RowsOnScreen;</c> first inside the
     /// <c>using</c> block, then describe each visible row with <see cref="TableRow{TMsg}"/>.
     /// </summary>

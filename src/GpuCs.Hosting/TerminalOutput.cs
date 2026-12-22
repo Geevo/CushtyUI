@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
+using System.Text;
 
 namespace GpuCs.Hosting;
 
@@ -41,6 +42,29 @@ internal static partial class TerminalOutput
         if (hasError)
         {
             SetStdHandle(StandardError, error);
+        }
+    }
+
+    /// <summary>
+    /// Reads and writes UTF-8 in a pipe or a file, as elsewhere: Windows' code page there has no letter for much of
+    /// what a page shows, and what reads it expects UTF-8. A terminal keeps its own.
+    /// </summary>
+    public static void UseUtf8InPipes()
+    {
+        var utf8 = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
+        if (Console.IsOutputRedirected)
+        {
+            Console.SetOut(new StreamWriter(Console.OpenStandardOutput(), utf8) { AutoFlush = true });
+        }
+
+        if (Console.IsErrorRedirected)
+        {
+            Console.SetError(new StreamWriter(Console.OpenStandardError(), utf8) { AutoFlush = true });
+        }
+
+        if (Console.IsInputRedirected)
+        {
+            Console.SetIn(new StreamReader(Console.OpenStandardInput(), utf8));
         }
     }
 

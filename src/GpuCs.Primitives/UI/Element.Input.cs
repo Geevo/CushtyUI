@@ -101,7 +101,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// the focus, a screen reader hears it as invalid
     /// with <paramref name="message"/> as its description, and <c>check</c> and <c>find</c> say invalid. Null clears
     /// it.
-    /// <see cref="Ui{TMsg}.Field"/> does this and shows the message under the field.
+    /// <c>Field</c> does this and shows the message under the field.
     /// </summary>
     public Element<TMsg> Error(string? message)
     {
@@ -136,7 +136,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// <summary>
     /// Message delivered for a right-button press on this element (or anything in it that has no menu of its own),
     /// and for the Menu key or Shift+F10 while it or something in it has keyboard focus. Open a
-    /// <see cref="Ui{TMsg}.ContextMenu"/> in response: <see cref="Ui{TMsg}.ContextPoint"/> is set first.
+    /// <c>ContextMenu</c> in response: <see cref="Ui{TMsg}.ContextPoint"/> is set first.
     /// </summary>
     public Element<TMsg> OnContextMenu(TMsg message)
     {

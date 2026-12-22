@@ -11,7 +11,7 @@ public static partial class UiComponents
     /// selected tab; Left and Right move and select, Home and End jump to the ends, and Ctrl+Tab and Ctrl+Shift+Tab
     /// cycle from anywhere in the window. When the tabs don't fit, the row scrolls sideways (wheel or drag of the
     /// trackpad) and keeps the selected tab in view. Put the selected tab's content in a <see cref="TabPanel{TMsg}"/>
-    /// below it. Use <c>using (ui.Tabs().Label("Sections")) { ui.Tab(...); ... }</c>.
+    /// below it. Use <c>using (Tabs(label: "Sections")) { Tab(...); ... }</c>.
     /// </summary>
     private static Element<TMsg> TabsCore<TMsg>(
         Ui<TMsg> ui,

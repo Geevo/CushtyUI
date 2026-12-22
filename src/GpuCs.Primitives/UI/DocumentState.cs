@@ -40,7 +40,10 @@ public abstract class DocumentState
     /// <summary>The index just after block <paramref name="block"/>'s last character (where its '\n' is).</summary>
     public abstract int BlockEnd(int block);
 
+    /// <summary>How many characters (UTF-16) it holds.</summary>
     public virtual int Length => Text.Length;
+
+    /// <summary>Whether it holds no text.</summary>
     public bool IsEmpty => Length == 0;
 
     /// <summary>The block holding <paramref name="index"/> (an index at a block's end is in that block).</summary>
@@ -85,10 +88,19 @@ public abstract class DocumentState
 
     // Caret and selection --------------------------------------------------------------------------
 
+    /// <summary>Where the caret is in the text.</summary>
     public int Caret { get; protected set; }
+
+    /// <summary>Where the selection was begun; it runs from here to <see cref="Caret"/>.</summary>
     public int Anchor { get; protected set; }
+
+    /// <summary>Whether any text is selected.</summary>
     public bool HasSelection => Caret != Anchor;
+
+    /// <summary>Where the selection begins in the text.</summary>
     public int SelectionStart => Math.Min(Caret, Anchor);
+
+    /// <summary>Where it ends.</summary>
     public int SelectionEnd => Math.Max(Caret, Anchor);
 
     public void MoveTo(int index, bool extend = false)
@@ -124,6 +136,7 @@ public abstract class DocumentState
         Changed();
     }
 
+    /// <summary>Selects all its text.</summary>
     public void SelectAll() => Select(0, Length);
 
     /// <summary>The word (or run of spaces or punctuation) at <paramref name="index"/>, within its block.</summary>

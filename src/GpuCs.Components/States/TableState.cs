@@ -87,6 +87,7 @@ public sealed class TableState : RowsState
 {
     private bool[] _selected = new bool[64];
 
+    /// <summary>A table with these columns: make it once and keep it in a field.</summary>
     public TableState(params TableColumn[] columns)
     {
         ArgumentNullException.ThrowIfNull(columns);
@@ -104,6 +105,7 @@ public sealed class TableState : RowsState
         }
     }
 
+    /// <summary>The columns, in the order they were given.</summary>
     public TableColumn[] Columns { get; }
 
     /// <summary>
@@ -726,6 +728,9 @@ public sealed class TableState : RowsState
     /// <summary>Rows in the table as last described.</summary>
     public int Count { get; private set; }
 
+    /// <summary>
+    /// Whether the row is selected: loop over the rows for all that are. <c>TableRow</c> shows it by itself.
+    /// </summary>
     public bool IsSelected(int row) => (uint)row < (uint)Count && _selected[row];
 
     /// <summary>Selects or deselects one row.</summary>

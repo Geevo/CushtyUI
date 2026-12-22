@@ -7,7 +7,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
 {
     /// <summary>
     /// Formats an interpolated string into this render's text, as
-    /// <see cref="Text(ref UiTextHandler{TMsg}, string, int, string)"/>
+    /// <c>Text</c>
     /// does, for a call that takes <see cref="ReadOnlySpan{T}"/> of char:
     /// <c>ui.MenuItem(add, ui.Format($"Add “{word}”"))</c>
     /// allocates nothing where <c>$"..."</c> alone makes a string every render. The span holds until the next render,
@@ -28,7 +28,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     }
 
     /// <summary>
-    /// <see cref="Text(ref UiTextHandler{TMsg}, string, int, string)"/> with numbers and dates formatted for a culture
+    /// <c>Text</c> with numbers and dates formatted for a culture
     /// of the app's own: <c>ui.Text(culture, $"{date:dddd d MMMM}")</c>, where <c>{date.ToString(format, culture)}</c>
     /// in a hole makes a string every render.
     /// </summary>
@@ -135,7 +135,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
 
     /// <summary>
     /// A paragraph of styled runs, open as it's made: describe its text in its <c>using</c> as
-    /// <see cref="Span(string)"/>s.
+    /// <c>Span</c>s.
     /// The spans are shaped, ordered and broken into lines as one text, with their baselines lined up; each is its own
     /// element, so its colour animates and, with <c>OnClick</c>, it is an inline link. Spans start with the paragraph's
     /// font, size and colour.

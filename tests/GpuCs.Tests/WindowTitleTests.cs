@@ -25,8 +25,8 @@ public class WindowTitleTests
                 WindowTitle(Folder);
             }
 
-            Shortcut(Keys.BrowserBack, KeyModifiers.None, new SubMsg(1));
-            Shortcut(Keys.BrowserForward, KeyModifiers.None, new SubMsg(2));
+            Shortcut(Keys.BrowserBack, new SubMsg(1));
+            Shortcut(Keys.BrowserForward, new SubMsg(2));
             TextField(Search, id: 1, label: "Search");
         }
 

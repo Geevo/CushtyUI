@@ -57,6 +57,7 @@ public sealed partial class TextEditor(int capacity = 64)
     // Room for this many edits, and the characters they put in and took out, at the first one.
     private const int FirstEdits = 32, FirstUndoChars = 256;
 
+    /// <summary>A field's text, holding this to begin with.</summary>
     public TextEditor(string text) : this(WithRoom(text.Length)) => SetText(text);
 
     /// <summary>The text (a view of a reused buffer: copy it if you keep it).</summary>
@@ -131,14 +132,26 @@ public sealed partial class TextEditor(int capacity = 64)
         Replace(misspelling.Start, misspelling.End - misspelling.Start, replacement, typing: false);
         _coalesce = false;
     }
+
+    /// <summary>How many characters (UTF-16) it holds.</summary>
     public int Length => _length;
 
     /// <summary>Caret position (UTF-16 index). The selection runs between <see cref="Anchor"/> and the caret.</summary>
     public int Caret { get; private set; }
+
+    /// <summary>Where the selection was begun; it runs from here to <see cref="Caret"/>.</summary>
     public int Anchor { get; private set; }
+
+    /// <summary>Whether any text is selected.</summary>
     public bool HasSelection => Caret != Anchor;
+
+    /// <summary>Where the selection begins in the text.</summary>
     public int SelectionStart => Math.Min(Caret, Anchor);
+
+    /// <summary>Where it ends.</summary>
     public int SelectionEnd => Math.Max(Caret, Anchor);
+
+    /// <summary>The text selected.</summary>
     public ReadOnlySpan<char> SelectedText => _text.AsSpan(SelectionStart, SelectionEnd - SelectionStart);
 
     /// <summary>Uncommitted IME composition shown at the caret (not part of <see cref="Text"/>).</summary>
@@ -218,7 +231,10 @@ public sealed partial class TextEditor(int capacity = 64)
     /// <summary>Bumped only when <see cref="Text"/> changes.</summary>
     public int TextVersion { get; private set; }
 
+    /// <summary>Whether there is something to undo.</summary>
     public bool CanUndo => _editCount - _undone > 0;
+
+    /// <summary>Whether there is something to redo.</summary>
     public bool CanRedo => _undone > 0;
 
     /// <summary>Replaces everything, puts the caret at the end and forgets the undo history.</summary>
@@ -238,6 +254,7 @@ public sealed partial class TextEditor(int capacity = 64)
 
     // Selection and caret ----------------------------------------------------------------------
 
+    /// <summary>Puts the caret at an index; <paramref name="extend"/> selects up to it.</summary>
     public void MoveTo(int index, bool extend = false)
     {
         index = Math.Clamp(index, 0, _length);
@@ -253,6 +270,7 @@ public sealed partial class TextEditor(int capacity = 64)
         Changed(text: false);
     }
 
+    /// <summary>Selects the text between two places, the caret at the second.</summary>
     public void Select(int anchor, int caret)
     {
         Anchor = Math.Clamp(anchor, 0, _length);
@@ -261,6 +279,7 @@ public sealed partial class TextEditor(int capacity = 64)
         Changed(text: false);
     }
 
+    /// <summary>Selects all its text.</summary>
     public void SelectAll() => Select(0, _length);
 
     /// <summary>Selects the word (or run of spaces/punctuation) around <paramref name="index"/>.</summary>
@@ -275,6 +294,7 @@ public sealed partial class TextEditor(int capacity = 64)
         Select(start, end);
     }
 
+    /// <summary>Moves the caret a step as an arrow key does; <paramref name="extend"/> selects on the way.</summary>
     public void Move(CaretMove move, bool extend = false)
     {
         // Without Shift, Left/Right collapse a selection to its edge rather than moving past it.
@@ -841,6 +861,7 @@ public sealed partial class TextEditor(int capacity = 64)
         Compact();
     }
 
+    /// <summary>Takes back the last edit. False if there's none.</summary>
     public bool Undo()
     {
         if (ReadOnly || !CanUndo)
@@ -858,6 +879,7 @@ public sealed partial class TextEditor(int capacity = 64)
         return true;
     }
 
+    /// <summary>Does again what was undone. False if there's nothing to.</summary>
     public bool Redo()
     {
         if (ReadOnly || !CanRedo)

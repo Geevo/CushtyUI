@@ -65,7 +65,7 @@ public sealed record HeadlessOptions
     public int MinHeight { get; init; }
 
     /// <summary>
-    /// Who draws the main window's frame (<see cref="DesktopOptions.Frame"/>); a custom one's controls are
+    /// Who draws the main window's frame (<c>WindowOptions.Frame</c>); a custom one's controls are
     /// <see cref="HeadlessHost.WindowControls"/>.
     /// </summary>
     public WindowFrame Frame { get; init; }
@@ -82,7 +82,7 @@ public sealed record HeadlessOptions
     /// </summary>
     public WindowOptions? Window { get; init; }
 
-    /// <summary>Where the main window's top-left is, as <see cref="DesktopOptions.X"/>; null for unknown.</summary>
+    /// <summary>Where the main window's top-left is, as <c>WindowOptions.X</c>; null for unknown.</summary>
     public int? X { get; init; }
     public int? Y { get; init; }
 
@@ -1852,7 +1852,7 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
     public ReadOnlySpan<float> Breakpoints => _app is IInspected inspected ? inspected.Breakpoints : [];
 
     /// <summary>
-    /// The last render's container queries (<see cref="Element{TMsg}.Below"/>): how many there were, and their
+    /// The last render's container queries (<c>Below</c>): how many there were, and their
     /// answers mixed together, which changes where a container's layout does.
     /// </summary>
     public (int Count, long Answers) ContainerAnswers =>
@@ -1937,7 +1937,7 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
 
     /// <summary>
     /// Double-clicks the middle of the element with this name (and role), scrolled into view as
-    /// <see cref="Click(string, Role)"/> does.
+    /// <c>Click</c> does.
     /// </summary>
     public SemanticNode DoubleClick(string name, Role role = Role.None, KeyModifiers modifiers = KeyModifiers.None)
     {

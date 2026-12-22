@@ -28,7 +28,10 @@ public sealed record Theme
     /// <summary>Secondary text: hints, captions, an option's second line.</summary>
     public ColorF MutedText { get; init; }
 
-    /// <summary>Checked boxes, selected radios and tabs, switches that are on, slider and progress fills.</summary>
+    /// <summary>
+    /// Checked boxes, selected radios and tabs, switches that are on, slider and progress fills. To change it with
+    /// the focus ring and the selection, which don't follow it alone, use <see cref="WithAccent"/>.
+    /// </summary>
     public ColorF Accent { get; init; }
     /// <summary>Marks drawn on the accent: check marks and radio dots.</summary>
     public ColorF OnAccent { get; init; }
@@ -72,6 +75,8 @@ public sealed record Theme
 
     /// <summary>Background and border of text fields, unchecked boxes and select buttons.</summary>
     public ColorF Field { get; init; }
+
+    /// <summary>The border round a field.</summary>
     public ColorF FieldBorder { get; init; }
 
     /// <summary>The unfilled part of sliders and progress bars, and switches that are off.</summary>
@@ -82,6 +87,8 @@ public sealed record Theme
 
     /// <summary>Tints laid over a control's row while the pointer is on it, and while it is pressed.</summary>
     public ColorF Hover { get; init; }
+
+    /// <summary>Over what's pressed.</summary>
     public ColorF Pressed { get; init; }
 
     /// <summary>Laid over every other row of a striped table.</summary>
@@ -135,16 +142,21 @@ public sealed record Theme
     /// <summary>Warnings: a banner or toast that asks for care.</summary>
     public ColorF Warning { get; init; }
 
+    /// <summary>Behind a tooltip.</summary>
     public ColorF Tooltip { get; init; }
+
+    /// <summary>A tooltip's text.</summary>
     public ColorF TooltipText { get; init; }
 
     /// <summary>Overlay scrollbar thumbs, at rest and while dragged.</summary>
     public ColorF Scrollbar { get; init; }
+
+    /// <summary>A scrollbar while it's dragged.</summary>
     public ColorF ScrollbarActive { get; init; }
 
     /// <summary>
     /// A thumb with the pointer over its bar; transparent (the default) keeps the colour it has at rest. The thumb
-    /// moves to it on <see cref="ElementTree.ScrollbarHoverSpring"/>, as it does to
+    /// moves to it on <c>ElementTree.ScrollbarHoverSpring</c>, as it does to
     /// <see cref="ScrollbarHoverThickness"/>.
     /// </summary>
     public ColorF ScrollbarHover { get; init; }

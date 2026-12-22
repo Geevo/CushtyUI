@@ -34,6 +34,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
         return Scale(scale, scale);
     }
 
+    /// <summary>Draws it larger or smaller about its middle. Its place in the layout stays.</summary>
     public Element<TMsg> Scale(float scaleX, float scaleY)
     {
         return Transform(OwnTransform with { ScaleX = scaleX, ScaleY = scaleY });
@@ -47,7 +48,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
 
     /// <summary>
     /// Turns the element and what is in it a full turn every <paramref name="secondsPerTurn"/>, run by the compositor
-    /// (the app is not woken). Like <see cref="Ui{TMsg}.Spinner"/>, it draws frames only while it is on screen.
+    /// (the app is not woken). Like <c>Spinner</c>, it draws frames only while it is on screen.
     /// With <paramref name="turning"/> false it stops where it is and draws nothing more, and turning again goes on
     /// from there, as a change of speed does: a picture that turns while music plays. Starting or stopping a spin
     /// with <c>Spin</c> and no <c>Spin</c> instead makes it a new element, as a button becoming a spinner is.
@@ -79,6 +80,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
         return Transform(OwnTransform with { OriginX = x, OriginY = y });
     }
 
+    /// <summary>Draws it moved, turned or scaled. Its place in the layout stays.</summary>
     public Element<TMsg> Transform(in Transform2D transform)
     {
         if (Desc.Paint.HasTransform || transform != Transform2D.Identity)
@@ -113,7 +115,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     }
 
     /// <summary>
-    /// How the element replaces the one with the same morph key (see <see cref="Morph(int)"/>), in place of the
+    /// How the element replaces the one with the same morph key (see <c>Morph</c>), in place of the
     /// default morph: the old one leaves with all it holds as the new one comes, by a fade, a slide, a push or a zoom.
     /// Give it to both (the new one's decides) and give their parent <c>Clip</c>, so neither moves over what is
     /// beside them. With reduced motion, or when nothing animates, the new one is there at once.

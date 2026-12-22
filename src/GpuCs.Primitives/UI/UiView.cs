@@ -282,7 +282,7 @@ public abstract partial class UiView<TMsg> : IUiHost<TMsg> where TMsg : struct
     protected T ByWidth<T>(float at, T narrow, float at2, T medium, T wide) =>
         CurrentUi.ByWidth(at, narrow, at2, medium, wide);
 
-    /// <inheritdoc cref="Ui{TMsg}.WindowTitle(ElementId)"/>
+    /// <inheritdoc cref="Ui{TMsg}.WindowTitle(string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected void WindowTitle(string title) => CurrentUi.WindowTitle(title);
 
@@ -302,6 +302,10 @@ public abstract partial class UiView<TMsg> : IUiHost<TMsg> where TMsg : struct
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected void Shortcut(int key, KeyModifiers modifiers, TMsg message) =>
         CurrentUi.Shortcut(key, modifiers, message);
+
+    /// <inheritdoc cref="Ui{TMsg}.Shortcut(int, TMsg)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected void Shortcut(int key, TMsg message) => CurrentUi.Shortcut(key, message);
 
     /// <inheritdoc cref="Ui{TMsg}.OnFileDrag(TMsg, TMsg)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

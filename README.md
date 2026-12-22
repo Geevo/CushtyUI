@@ -123,7 +123,8 @@ One file, everything linked in:
 dotnet publish samples/Gallery -c Release -p:GpuCsStaticNative=true -o artifacts/gallery
 ```
 
-It isn't on NuGet yet: an app references the projects, as [the quick start](docs/quick-start.md) shows.
+It isn't on NuGet yet. Until it is, an app references the projects beside it, or the package
+`dotnet pack packaging -c Release` puts in `artifacts/packages`: [the quick start](docs/quick-start.md) shows both.
 
 ## More
 

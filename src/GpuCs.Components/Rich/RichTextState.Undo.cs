@@ -26,7 +26,10 @@ public sealed partial class RichTextState
     private int _group;
     private Coalesce _coalesce;
 
+    /// <summary>Whether there is something to undo.</summary>
     public bool CanUndo => _undoCount > 0;
+
+    /// <summary>Whether there is something to redo.</summary>
     public bool CanRedo => _redoCount > 0;
 
     private int NextGroup() => ++_group;

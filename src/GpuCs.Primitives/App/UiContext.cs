@@ -62,6 +62,8 @@ public sealed class UiContext : ICompositorSink
 
     /// <summary>App-thread text shaper; null when no font could be found.</summary>
     public ITextShaper? Shaper { get; internal set; }
+
+    /// <summary>The time on the window's clock, in seconds.</summary>
     public double Now => Clock.Now;
 
     /// <summary>Window size in logical pixels.</summary>
@@ -95,6 +97,8 @@ public sealed class UiContext : ICompositorSink
     /// each size, where another is only laid out again.
     /// </summary>
     internal int SizeReads { get; set; }
+
+    /// <summary>How many pixels of the screen one unit of layout takes: 1.5 at 150%.</summary>
     public float Scale { get; internal set; } = 1;
 
     /// <summary>
@@ -266,7 +270,7 @@ public sealed class UiContext : ICompositorSink
     public FrameStyle FrameStyle { get; internal set; } = FrameStyle.Current;
 
     /// <summary>
-    /// The app's icon (<see cref="DesktopOptions.Icon"/>) as an image, which a custom frame's title bar shows where the
+    /// The app's icon (<c>DesktopOptions.Icon</c>) as an image, which a custom frame's title bar shows where the
     /// desktop's does; null when the app gave none or it couldn't be read.
     /// </summary>
     public Imaging.ImageSource? AppIcon { get; internal set; }

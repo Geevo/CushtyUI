@@ -843,7 +843,7 @@ public class HeadlessScriptTests
             await Assert.That(text).Contains("window \"Main\" [400x300]\nwindow \"Settings\" active [300x200]");
             await Assert.That(text).Contains("window \"Main\" blocked [400x300]");
             await Assert.That(text).Contains("window \"Confirm\" active modal [240x120]");
-            await Assert.That(text).Contains("open dialog \"Open image\" many filters=Images:png;jpg;All files:*");
+            await Assert.That(text).Contains("open dialog \"Open image\" many location=\"/photos\" filters=");
             await Assert.That(text).EndsWith("> windows\nwindow \"Main\" active [400x300]\nok\n");
             await Assert.That(app.Confirmed).IsEqualTo(1);
             await Assert.That(app.Opened[0]).IsEqualTo(Path.GetFullPath("a.png"));

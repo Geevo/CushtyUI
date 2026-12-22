@@ -160,7 +160,7 @@ internal static class ElementPath
 
 /// <summary>
 /// What the last layout said that a render asks about: the realised row window of each virtualised list, the width of
-/// an element asked <see cref="Element{TMsg}.Below"/> (the element tree, between passes).
+/// an element asked <c>Below</c> (the element tree, between passes).
 /// </summary>
 internal interface IVirtualWindows
 {
@@ -256,7 +256,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
 
     /// <summary>
     /// Where the last context menu was asked for, in window logical px: the pointer for a right click, the
-    /// focused element's bottom-left corner for the Menu key or Shift+F10. <see cref="ContextMenu"/> opens there.
+    /// focused element's bottom-left corner for the Menu key or Shift+F10. <c>ContextMenu</c> opens there.
     /// </summary>
     public Vector2 ContextPoint { get; internal set; }
 

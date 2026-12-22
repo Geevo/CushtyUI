@@ -6,6 +6,7 @@ namespace GpuCs.UI;
 // hovered, pressed or dragged over, and a ring's arc.
 public readonly partial struct Element<TMsg> where TMsg : struct
 {
+    /// <summary>The colour behind its content. Take it from the theme: <c>Colors.Surface</c>.</summary>
     public Element<TMsg> Fill(ColorF color)
     {
         if (_ui.Controls[Desc.Control].KeepsSelection)
@@ -19,12 +20,14 @@ public readonly partial struct Element<TMsg> where TMsg : struct
         return this;
     }
 
+    /// <summary>How round its corners are.</summary>
     public Element<TMsg> Radius(float radius)
     {
         Desc.Paint.Radius = radius;
         return this;
     }
 
+    /// <summary>A border on every side, inside the element's edge, in the colour given.</summary>
     public Element<TMsg> Border(float width, ColorF color)
     {
         Desc.Paint.BorderWidth = width;
@@ -77,6 +80,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
         return this;
     }
 
+    /// <summary>How solid it and all in it are, from 0 (not seen) to 1.</summary>
     public Element<TMsg> Opacity(float opacity)
     {
         Desc.Paint.Opacity = opacity;
@@ -126,6 +130,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
         return this;
     }
 
+    /// <summary>The colour behind its content while the pointer is on it.</summary>
     public Element<TMsg> HoverFill(ColorF color)
     {
         if (_ui.Controls[Desc.Control].KeepsSelection)
@@ -140,6 +145,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
         return this;
     }
 
+    /// <summary>The colour behind its content while it's pressed.</summary>
     public Element<TMsg> PressedFill(ColorF color)
     {
         Desc.Paint.PressedFill = color;
@@ -263,6 +269,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
         return Shadow(new BoxShadow(offsetX, offsetY, blur, color, spread));
     }
 
+    /// <summary>A shadow under it.</summary>
     public Element<TMsg> Shadow(in BoxShadow shadow)
     {
         Desc.Paint.HasShadow = !shadow.IsNone;
@@ -309,7 +316,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     public Element<TMsg> Glass() => Glass(_ui.Theme.Glass);
 
     /// <summary>
-    /// On a <see cref="Ui{TMsg}.Segmented"/> control: fills the sliding active pill with <see cref="Theme.AccentFill"/>
+    /// On a <c>Segmented</c> control: fills the sliding active pill with <see cref="Theme.AccentFill"/>
     /// and its label with <see cref="Theme.OnAccent"/> instead of the neutral surface pill.
     /// </summary>
     public Element<TMsg> Accent(bool accent = true)

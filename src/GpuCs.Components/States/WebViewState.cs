@@ -175,6 +175,7 @@ public sealed class WebViewState : IWebViewEvents, IDisposable
     /// <summary>How much larger the page is drawn: 1 as it is.</summary>
     public double Zoom { get; private set; } = 1;
 
+    /// <summary>Whether its sound is off.</summary>
     public bool IsMuted { get; private set; }
 
     /// <summary>The page is playing sound.</summary>
@@ -231,6 +232,7 @@ public sealed class WebViewState : IWebViewEvents, IDisposable
         _asked = (Kind.Html, html);
     }
 
+    /// <summary>Goes back a page.</summary>
     public void GoBack()
     {
         if (Running() is { } engine)
@@ -240,6 +242,7 @@ public sealed class WebViewState : IWebViewEvents, IDisposable
         }
     }
 
+    /// <summary>Goes forward a page.</summary>
     public void GoForward()
     {
         if (Running() is { } engine)
@@ -310,8 +313,10 @@ public sealed class WebViewState : IWebViewEvents, IDisposable
         Running()?.Find(text, matchCase);
     }
 
+    /// <summary>Goes to the next match of what was last searched for.</summary>
     public void FindNext() => FindStep(true);
 
+    /// <summary>Goes to the match before.</summary>
     public void FindPrevious() => FindStep(false);
 
     private void FindStep(bool forward)
@@ -348,6 +353,7 @@ public sealed class WebViewState : IWebViewEvents, IDisposable
         }
     }
 
+    /// <summary>Turns its sound off or on.</summary>
     public void SetMuted(bool muted)
     {
         if (Running() is { } engine)
@@ -361,6 +367,7 @@ public sealed class WebViewState : IWebViewEvents, IDisposable
     /// <see cref="Cookies"/>.</summary>
     public void ReadCookies(string? address = null) => Running()?.ReadCookies(address);
 
+    /// <summary>Adds a cookie, or replaces the one with its name.</summary>
     public void SetCookie(WebCookie cookie)
     {
         ArgumentNullException.ThrowIfNull(cookie);
@@ -375,6 +382,7 @@ public sealed class WebViewState : IWebViewEvents, IDisposable
         Running()?.DeleteCookies(name, address);
     }
 
+    /// <summary>Deletes every cookie the page's profile holds.</summary>
     public void DeleteAllCookies() => Running()?.DeleteCookies(null, null);
 
     /// <summary>Clears what the engine keeps of <paramref name="data"/>, for every page of the app's data folder.

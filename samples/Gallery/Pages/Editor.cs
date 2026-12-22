@@ -280,7 +280,7 @@ public sealed partial class EditorPage : GalleryView
         Shortcut(Keys.S, KeyModifiers.Ctrl | KeyModifiers.Shift, SaveAsCommand);
         Shortcut(Keys.W, KeyModifiers.Ctrl, CloseCommand(-1));
         Shortcut(Keys.F, KeyModifiers.Ctrl, FindCommand);
-        Shortcut(Keys.F3, KeyModifiers.None, FindNextCommand);
+        Shortcut(Keys.F3, FindNextCommand);
         Shortcut(Keys.F3, KeyModifiers.Shift, FindPreviousCommand);
         Shortcut('=', KeyModifiers.Ctrl, ZoomCommand(1));
         Shortcut('=', KeyModifiers.Ctrl | KeyModifiers.Shift, ZoomCommand(1));

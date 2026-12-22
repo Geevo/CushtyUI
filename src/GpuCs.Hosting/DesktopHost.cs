@@ -28,6 +28,7 @@ public static class DesktopHost
         if (OperatingSystem.IsWindows())
         {
             TerminalOutput.UseParentTerminal();
+            TerminalOutput.UseUtf8InPipes();
         }
 
         window = MainWindowOf(window ?? new WindowOptions());

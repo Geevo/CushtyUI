@@ -8,6 +8,7 @@ namespace GpuCs.UI;
 /// </summary>
 public sealed record WindowOptions
 {
+    /// <summary>The window's title, until the page showing names it (<c>Content("Inbox")</c>).</summary>
     public string Title { get; init; } = "gpu-cs";
 
     /// <summary>
@@ -15,14 +16,20 @@ public sealed record WindowOptions
     /// 480 by 360 for another.
     /// </summary>
     public int Width { get; init; }
+
+    /// <summary>How high the window opens.</summary>
     public int Height { get; init; }
 
     /// <summary>The smallest size the user can resize it to, in logical pixels; 0 for no limit.</summary>
     public int MinWidth { get; init; }
+
+    /// <summary>The lowest it can be made.</summary>
     public int MinHeight { get; init; }
 
     /// <summary>The largest size the user can resize it to, in logical pixels; 0 for no limit.</summary>
     public int MaxWidth { get; init; }
+
+    /// <summary>The highest it can be made.</summary>
     public int MaxHeight { get; init; }
 
     /// <summary>
@@ -30,6 +37,8 @@ public sealed record WindowOptions
     /// save); given, they win over <see cref="Start"/>. Ignored on Wayland, where the compositor places every window.
     /// </summary>
     public int? X { get; init; }
+
+    /// <summary>Where its top is; null leaves it to the system.</summary>
     public int? Y { get; init; }
 
     /// <summary>
@@ -44,6 +53,7 @@ public sealed record WindowOptions
     /// </summary>
     public WindowState State { get; init; }
 
+    /// <summary>Whether the person can resize it.</summary>
     public bool Resizable { get; init; } = true;
 
     /// <summary>

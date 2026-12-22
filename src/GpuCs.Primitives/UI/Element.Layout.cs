@@ -48,6 +48,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
         return this;
     }
 
+    /// <summary>Its width and height.</summary>
     public Element<TMsg> Size(Length width, Length height)
     {
         Desc.Layout.Width = width;
@@ -77,12 +78,14 @@ public readonly partial struct Element<TMsg> where TMsg : struct
         return this;
     }
 
+    /// <summary>The widest it gets, whatever its content or its room.</summary>
     public Element<TMsg> MaxWidth(float width)
     {
         Desc.Layout.MaxWidth = width;
         return this;
     }
 
+    /// <summary>The highest it gets, whatever its content or its room.</summary>
     public Element<TMsg> MaxHeight(float height)
     {
         Desc.Layout.MaxHeight = height;
@@ -120,18 +123,23 @@ public readonly partial struct Element<TMsg> where TMsg : struct
         return this;
     }
 
+    /// <summary>As wide as what it's in.</summary>
     public Element<TMsg> FillWidth()
     {
         Desc.Layout.Width = Length.Fill();
         return this;
     }
 
+    /// <summary>As high as what it's in.</summary>
     public Element<TMsg> FillHeight()
     {
         Desc.Layout.Height = Length.Fill();
         return this;
     }
 
+    /// <summary>
+    /// Takes the room left over in the row or column it's in, by <paramref name="weight"/> when others grow too.
+    /// </summary>
     public Element<TMsg> Grow(float weight = 1)
     {
         Desc.Layout.Grow = weight;
@@ -157,7 +165,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
 
     /// <summary>
     /// Lets this element give way when its row (or column) is short of room, in proportion to its size and down to its
-    /// <see cref="MinWidth"/> (or <see cref="MinHeight"/>), as CSS's flex-shrink. Its <see cref="Width(float)"/> is
+    /// <see cref="MinWidth"/> (or <see cref="MinHeight"/>), as CSS's flex-shrink. Its <c>Width</c> is
     /// then where it starts: <c>.Width(200).Shrink().MinWidth(120)</c> is 200 where it fits and narrower where it
     /// doesn't. <see cref="KeepSize"/> is the opposite.
     /// </summary>
@@ -222,6 +230,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
         return this;
     }
 
+    /// <summary>The space between its children.</summary>
     public Element<TMsg> Gap(float gap)
     {
         Desc.Layout.Gap = gap;
@@ -300,18 +309,23 @@ public readonly partial struct Element<TMsg> where TMsg : struct
         return this;
     }
 
+    /// <summary>Lays its children out in a row or down a column.</summary>
     public Element<TMsg> Direction(Axis axis)
     {
         Desc.Layout.Direction = axis;
         return this;
     }
 
+    /// <summary>Where children sit across the way it lays them out (up and down in a row).</summary>
     public Element<TMsg> AlignItems(Align align)
     {
         Desc.Layout.AlignItems = align;
         return this;
     }
 
+    /// <summary>
+    /// Where its children sit along the way it lays them out: at the start, the end, the middle or spread.
+    /// </summary>
     public Element<TMsg> Justify(Justify justify)
     {
         Desc.Layout.Justify = justify;

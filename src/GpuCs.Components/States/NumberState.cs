@@ -51,9 +51,16 @@ public sealed class NumberState : ControlState, IValueSource
         Show();
     }
 
+    /// <summary>The smallest it can be.</summary>
     public double Min { get; }
+
+    /// <summary>The largest it can be.</summary>
     public double Max { get; }
+
+    /// <summary>How far Up, Down and the steppers move it.</summary>
     public double Step { get; }
+
+    /// <summary>How many decimal places it shows and keeps.</summary>
     public int Decimals { get; }
 
     /// <summary>The value: within [Min, Max], rounded to <see cref="Decimals"/>.</summary>

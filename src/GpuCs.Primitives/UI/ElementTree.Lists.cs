@@ -296,7 +296,7 @@ public sealed partial class ElementTree<TMsg>
     }
 
     /// <summary>
-    /// Text typed with the focus on a list of rows that finds one by it (<see cref="RowsState.OnTyping"/>). True if the
+    /// Text typed with the focus on a list of rows that finds one by it (<c>RowsState.OnTyping</c>). True if the
     /// list used it.
     /// </summary>
     public bool RowsTyped(ReadOnlySpan<char> text, double now)

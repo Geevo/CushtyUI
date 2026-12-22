@@ -11,6 +11,7 @@ namespace GpuCs.UI;
 
 public abstract partial class View
 {
+    /// <inheritdoc cref="UiComponents.NumberField{TMsg}"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<Command> NumberField(
         NumberState state,
@@ -30,6 +31,7 @@ public abstract partial class View
             callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.CodeEditor{TMsg}"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<Command> CodeEditor(
         CodeEditorState state,
@@ -51,6 +53,7 @@ public abstract partial class View
             callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.DateField{TMsg}"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<Command> DateField(
         DateState state,
@@ -70,6 +73,7 @@ public abstract partial class View
             callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.ColorField{TMsg}"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<Command> ColorField(
         ColorState state,
@@ -89,6 +93,7 @@ public abstract partial class View
             callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.Slider{TMsg}"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<Command> Slider(
         SliderState state,
@@ -108,6 +113,7 @@ public abstract partial class View
             callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.Select{TMsg}"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<Command> Select(
         SelectState state,
@@ -128,6 +134,7 @@ public abstract partial class View
             callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.Split{TMsg}"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Container<Command> Split(
@@ -148,6 +155,7 @@ public abstract partial class View
             callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.Table{TMsg}"/>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Container<Command> Table(
@@ -169,6 +177,7 @@ public abstract partial class View
             callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.WebView{TMsg}"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<Command> WebView(
         WebViewState state,

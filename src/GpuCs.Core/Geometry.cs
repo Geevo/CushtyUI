@@ -45,11 +45,17 @@ public readonly record struct RectF(float X, float Y, float Width, float Height)
 [StructLayout(LayoutKind.Sequential)]
 public readonly record struct ColorF(float R, float G, float B, float A = 1f)
 {
+    /// <summary>From a web colour, <c>0x3373E6</c>, and how solid it is.</summary>
     public static ColorF FromRgb(uint rgb, float alpha = 1f) =>
         new(((rgb >> 16) & 0xFF) / 255f, ((rgb >> 8) & 0xFF) / 255f, (rgb & 0xFF) / 255f, alpha);
 
+    /// <summary>No colour at all.</summary>
     public static ColorF Transparent => default;
+
+    /// <summary>Solid white.</summary>
     public static ColorF White => new(1, 1, 1);
+
+    /// <summary>Solid black.</summary>
     public static ColorF Black => new(0, 0, 0);
 
     public Vector4 ToVector4() => new(R, G, B, A);

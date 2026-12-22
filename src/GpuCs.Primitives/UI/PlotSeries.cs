@@ -32,10 +32,13 @@ public sealed class PlotSeries
     /// <summary>Goes up by one with every change.</summary>
     public int Version { get; private set; }
 
+    /// <summary>How many values it has room for.</summary>
     public int Capacity => _values.Length;
 
+    /// <summary>How many values it holds.</summary>
     public int Count { get; private set; }
 
+    /// <summary>The values, oldest first.</summary>
     public ReadOnlySpan<float> Values => _values.AsSpan(0, Count);
 
     /// <summary>
@@ -58,6 +61,7 @@ public sealed class PlotSeries
         }
     }
 
+    /// <summary>A value, by its place from the oldest.</summary>
     public float this[int index]
     {
         get => Values[index];
@@ -98,6 +102,7 @@ public sealed class PlotSeries
         Changed();
     }
 
+    /// <summary>Takes every value away.</summary>
     public void Clear()
     {
         if (Count == 0)

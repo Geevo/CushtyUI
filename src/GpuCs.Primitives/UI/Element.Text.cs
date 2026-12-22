@@ -20,6 +20,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
         return this;
     }
 
+    /// <summary>The font its text is in, and the text in it.</summary>
     public Element<TMsg> Font(FontId font)
     {
         TextDesc.Text.Font = font;
@@ -164,6 +165,9 @@ public readonly partial struct Element<TMsg> where TMsg : struct
         return this;
     }
 
+    /// <summary>
+    /// The colour of its text, and of the text in it. Take it from the theme: <c>Colors.TextMuted</c>.
+    /// </summary>
     public Element<TMsg> TextColor(ColorF color)
     {
         Desc.Paint.TextColor = color;
@@ -189,6 +193,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
         return this;
     }
 
+    /// <summary>Which side its lines of text sit at.</summary>
     public Element<TMsg> TextAlign(TextAlign align)
     {
         TextDesc.Text.Align = align;

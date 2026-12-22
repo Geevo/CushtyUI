@@ -62,6 +62,7 @@ internal sealed class MainWindowApp : App<WMsg>
                     Kind = FileDialogKind.Open,
                     Title = "Open image",
                     AllowMany = true,
+                    Location = "/photos",
                     Filters = [new FileFilter("Images", "png;jpg"), new FileFilter("All files", "*")],
                 }, new WMsg(WAct.FileAnswered));
                 break;

@@ -1,5 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
+    <!-- An editor's hover help: the package ships it beside the assembly. -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591;CS1573;CS0419</NoWarn>
     <RootNamespace>GpuCs</RootNamespace>
   </PropertyGroup>
   <ItemGroup>

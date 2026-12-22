@@ -16,6 +16,7 @@ namespace GpuCs.UI;
 /// </summary>
 public static class QuietComponents
 {
+    /// <inheritdoc cref="UiComponents.NumberField{TMsg}"/>
     public static Element<Command> NumberField(
         this Ui<Command> ui,
         NumberState state,
@@ -35,6 +36,7 @@ public static class QuietComponents
             callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.CodeEditor{TMsg}"/>
     public static Element<Command> CodeEditor(
         this Ui<Command> ui,
         CodeEditorState state, string? placeholder = null,
@@ -55,6 +57,7 @@ public static class QuietComponents
             callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.DateField{TMsg}"/>
     public static Element<Command> DateField(
         this Ui<Command> ui,
         DateState state,
@@ -74,6 +77,7 @@ public static class QuietComponents
             callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.ColorField{TMsg}"/>
     public static Element<Command> ColorField(
         this Ui<Command> ui,
         ColorState state,
@@ -93,6 +97,7 @@ public static class QuietComponents
             callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.Slider{TMsg}"/>
     public static Element<Command> Slider(
         this Ui<Command> ui,
         SliderState state,
@@ -112,6 +117,7 @@ public static class QuietComponents
             callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.Select{TMsg}"/>
     public static Element<Command> Select(
         this Ui<Command> ui,
         SelectState state, SelectOption[] options,
@@ -131,6 +137,7 @@ public static class QuietComponents
             callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.Split{TMsg}"/>
     [Opens]
     public static Container<Command> Split(
         this Ui<Command> ui,
@@ -151,6 +158,7 @@ public static class QuietComponents
             callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.Table{TMsg}"/>
     [Opens]
     public static Container<Command> Table(
         this Ui<Command> ui,
@@ -171,6 +179,7 @@ public static class QuietComponents
             callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.WebView{TMsg}"/>
     public static Element<Command> WebView(
         this Ui<Command> ui,
         WebViewState state,

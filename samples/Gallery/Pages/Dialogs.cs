@@ -1063,7 +1063,7 @@ internal sealed class ExportApp(GalleryApp gallery, DialogsPage page) : App<WinM
             Button("Export", new WinMsg(ConfirmExport), ButtonKind.Primary).MinWidth(80).Default();
         }
 
-        Shortcut(Keys.Escape, KeyModifiers.None, new WinMsg(CancelExport));
+        Shortcut(Keys.Escape, new WinMsg(CancelExport));
     }
 
     protected override void Update(UiContext ui, WinMsg msg)

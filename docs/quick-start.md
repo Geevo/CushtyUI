@@ -36,6 +36,9 @@ needs a `using` line and the project no `<Import>`.
 `WinExe` opens the window with no console: on Windows an `Exe` waits about half a second for one. It is the same as
 `Exe` elsewhere.
 
+The package isn't on NuGet yet: `dotnet pack packaging -c Release` in a checkout of gpu-cs puts it in
+`artifacts/packages`, which `dotnet nuget add source <that folder>` makes known.
+
 Beside a checkout of gpu-cs instead, the two projects and the build file: `<ProjectReference
 Include="../gpu-cs/src/GpuCs.Hosting/GpuCs.Hosting.csproj" />`, the same for `GpuCs.Components`, and `<Import
 Project="../gpu-cs/build/GpuCs.App.targets" />`.
@@ -161,6 +164,12 @@ means the dialog's element (`click "Refund" button`).
   TabPanel Menu MenuBar ContextMenu Tooltip Dialog Confirm MessageBox Toasts Banner Progress ProgressRing Spinner
   Skeleton Accordion Expander TreeView Table TableRow Virtualize RichTextEditor CodeEditor Plot Image Icon Paragraph Span Field
   Badge(text, NoticeKind.Success|Warning|Error|Info|Neutral) Avatar(name, color, size)`.
+- A line chart: `readonly PlotSeries _sales = new(30);` (room for 30 values) in a field, `_sales.Set(values)` or
+  `_sales.Add(value)` in a command (when full the oldest goes, so it scrolls), then
+  `Plot(_sales, area: 0.2f, label: "Sales this month").FillWidth().Height(120).TextColor(Colors.Accent)`: the line in
+  the text colour, `area` how strong the fill under it is. It fills its height from the lowest value to the highest;
+  `_sales.SetRange(0, 100)` fixes them. Axis labels and a crosshair are elements of yours, placed with `XOf(i)`,
+  `YOf(value)` and `IndexAt(x)`, each 0 to 1.
 - A web page: `readonly WebViewState _web = new(address);` then `WebView(_web, ChangedCommand).Grow()`; the page's
   `gpucs.postMessage(text)` arrives as `_web.TryTakeMessage(out text)`, `_web.PostMessage(text)` answers.
 - A sidebar: `using (Tabs(TabLook.Sidebar, label: "Folders")) { Tab("Inbox", on, PickCommand(0), icon, count: n); }`;
@@ -214,7 +223,7 @@ means the dialog's element (`click "Refund" button`).
   elements around and a null command binding nothing (`.OnKey(Keys.Escape, replying ? CancelCommand : null)`; on a
   one-line field an unbound Escape leaves it; Tab is bound only on the focused element itself, an editor indenting,
   and then needs a key that unbinds it, `tabMoves ? null : IndentCommand`). Window-wide keys:
-  `Shortcut(Keys.F, KeyModifiers.Ctrl, FindCommand)`; `Keys.Down Up Enter Escape Tab F1..` are the key codes, and `Keys.BrowserBack`/`BrowserForward` a mouse's
+  `Shortcut(Keys.F, KeyModifiers.Ctrl, FindCommand)`, `Shortcut(Keys.Delete, DeleteCommand)`; `Keys.Down Up Enter Escape Tab F1..` are the key codes, and `Keys.BrowserBack`/`BrowserForward` a mouse's
   side buttons too. `Content("Inbox")`, one a window, is what it shows: a column that fills its room, the
   window's main landmark and its title, following the page placed in it. Timers are asked for in a render too, each
   render that still wants one: `At(_uploadNext, StepCommand)` runs a command when the clock (`Now`) reaches a time,
@@ -259,7 +268,8 @@ means the dialog's element (`click "Refund" button`).
   any thread; a headless `wait "Reply" 5` lets real time pass for it.
 - Files and popups: `FileDialogResult answer = await ShowFileDialog(new FileDialog { Kind = FileDialogKind.Open,
   AllowMany = true })` in an `async void` command, then `answer.Paths` (empty if cancelled; headless `dialog a.txt
-  b.txt` answers it). `using (Popup(PopupPlacement.AboveEnd).OnDismiss(CloseCommand))` inside the button it opens from
+  b.txt` answers it). To save, `Kind = FileDialogKind.Save, Location = "report.csv"` suggests the name (or a whole
+  path), and `answer.Path` is where to write, null if cancelled. `using (Popup(PopupPlacement.AboveEnd).OnDismiss(CloseCommand))` inside the button it opens from
   (`Below Above Start End BelowEnd AboveEnd`). An app styled like a web page sets
   `ClickCursor = PointerCursor.Pointer` for the hand over what can be clicked; a chromeless top bar takes
   `.WindowDrag()`. A dialog that closes on a press outside it, as a picker does: `Dialog().OnDismiss(CloseCommand)
@@ -330,9 +340,10 @@ means the dialog's element (`click "Refund" button`).
   ```
 - A table on a page: `new TableState(new TableColumn("Member", 160, Share: 1), new TableColumn("Role", 100)) {
   RowHeight = 48, FitRows = true, Selectable = false }`, then `using (Container<Command> list = Table(table, n))`
-  (it keeps its own sort and selection; `Table(table, n, ChangedCommand)` to hear them change) with
+  (it keeps its own sort and selection, `table.IsSelected(row)` and `table.SelectedCount`; `Table(table, n, ChangedCommand)` to hear them change) with
   `foreach (int row in list.RowsOnScreen)` in it, and per row
   `using (TableRow(table, row))` with one element per column (a Column for name over email).
+  Clip a pane whose content reaches its rounded corners with `.Clip()`.
   Without FitRows it fills its parent and scrolls, for a long list in a pane. It draws no surface of its own but
   takes what it's in, a pane's or a card's: on a page, put it in a `Card()`. `MovableColumns = true` lets titles
   be dragged to move their columns (`table.ColumnOrder`); a double click on a title's edge fits its column, or
@@ -346,6 +357,8 @@ means the dialog's element (`click "Refund" button`).
   OnAccent Error ErrorFill Success SuccessFill Warning Field FieldBorder Hover Pressed Stripe Well Selection
   FocusRing Scrim`;
   `theme.Readable(text, fill, under)` for a colour of your own that has to read.
+  A brand's accent: `Theme = Theme.Follow(Theme.Light, Theme.Dark).WithAccent(ColorF.FromRgb(0x0F766E))`, which
+  gives the focus ring and the selection it too; `with { Accent = ... }` leaves those blue.
   A colour as a soft fill behind text, never `IsDark ? ... : ...`: `Colors.Tint(Colors.Accent)` (a selected row),
   `Colors.Tint(tag, 0.16f)` stronger, `Colors.Tint(Colors.Success)` and `Colors.Tint(Colors.Error)` for a diff's
   lines; `Colors.Well` behind a count, a search box or inline code.
@@ -358,7 +371,8 @@ means the dialog's element (`click "Refund" button`).
 - Text with values in it, formatted into the render's own text with nothing allocated: `Text($"{n} items")`, and
   any control taking one text, `MenuItem($"Add {word}", AddCommand)`, `DialogTitle($"Save {name}?")`, and a name,
   `label: $"Remove {name}"` (one chosen between two, `.Label(busy ? "..." : Format($"..."))`); a format
-  after a colon, `{date:d MMM}`, and a culture first, `Text(culture, $"...")`, or in any other call
+  after a colon, `{date:d MMM}`, written as the person's own system is set to (`{price:C}` is £7.99 in Britain); a
+  culture first for another's, `Text(culture, $"...")`, or in any other call
   `Button(Format(culture, $"..."), SaveCommand)`. `Format($"...")` gives a span for the
   rest (a `? :`, a local, `Confirm`, a helper returning it). A record or a tuple in a hole makes a string each render: its parts go in.
 - Other languages: `Strings/en.txt` declares keys, `Save = Save`, `RemoveNote(string name) = Remove {name}`, a

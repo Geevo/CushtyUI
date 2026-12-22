@@ -439,6 +439,7 @@ void AddQuietCall(
     List<string> lines, QuietCall quiet, bool inlined, string modifiers, string target, string[] parameters)
 {
     Setting[] own = SettingsOf(quiet.Parameters);
+    AddInheritdoc(lines, $"UiComponents.{quiet.Name}{{TMsg}}");
     bool opens = elementCalls.Any(call => call.Name == quiet.Name && call.Opens);
     if (opens)
     {
@@ -484,10 +485,19 @@ void WriteOptional()
         "public readonly partial struct Element<TMsg>",
         "{",
     ];
+    // The setters these stand for, where they take a large value by reference or have more to give.
+    string[] byReference = ["BoxShadow", "Transition", "SpringSpec"];
+    Dictionary<string, string> given = new()
+    {
+        ["Grow"] = "float",
+        ["Share"] = "float",
+        ["Scrollbars"] = "float, bool",
+    };
     foreach ((string name, string type) in optional)
     {
+        string taken = byReference.Contains(type) ? $"in {type}" : type;
         lines.Add($"""
-                /// <summary>As <see cref="{name}({type})"/> when <paramref name="value"/> has one; null leaves the
+                /// <summary>As <see cref="{name}({taken})"/> when <paramref name="value"/> has one; null leaves the
                 /// element as it is.</summary>
                 public Element<TMsg> {name}({type}? value) => value.HasValue ? {name}(value.Value) : this;
 
@@ -497,7 +507,7 @@ void WriteOptional()
     foreach (string name in switches)
     {
         lines.Add($"""
-                /// <summary>As <see cref="{name}()"/> when <paramref name="on"/> is true; false leaves the element
+                /// <summary>As <see cref="{name}({given.GetValueOrDefault(name)})"/> when <paramref name="on"/> is true; false leaves the element
                 /// as it is.</summary>
                 public Element<TMsg> {name}(bool on) => on ? {name}() : this;
 

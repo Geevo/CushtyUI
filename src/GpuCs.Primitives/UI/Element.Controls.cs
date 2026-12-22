@@ -793,7 +793,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// <summary>
     /// In a window with a custom frame (<c>WindowFrame.Custom</c>), the element moves the window as the system's title
     /// bar does: dragging it moves the window, a double click maximizes or restores it, a right click opens the
-    /// window menu. What inside it takes a click, focus or a drag of its own keeps it. <see cref="Ui{TMsg}.TitleBar"/>
+    /// window menu. What inside it takes a click, focus or a drag of its own keeps it. <c>TitleBar</c>
     /// is a row with it; use it for a bar of another shape, a sidebar's top or a tab strip's empty end.
     /// </summary>
     public Element<TMsg> WindowDrag()

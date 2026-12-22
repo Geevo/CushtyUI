@@ -495,6 +495,7 @@ Context menus and shortcuts:
 ```csharp
 Button("Save", SaveCommand).Shortcut(Keys.S, KeyModifiers.Ctrl);             // Ctrl+S sends the click
 Shortcut(Keys.N, KeyModifiers.Ctrl, NewCommand);                             // no element needed
+Shortcut(Keys.Delete, DeleteCommand);                                        // a key alone; a field typed in keeps it
 
 using (Row(id: i).OnClick(OpenCommand(i)).OnContextMenu(MenuCommand(i)))
 {
@@ -645,8 +646,10 @@ double click opening its row whatever is held), and with a box dragged from a ro
 control in it) or from under the rows, which scrolls them at their edge and adds to the selection with Ctrl
 (`TableState.SelectionBox`, on by default; a row the app drags itself keeps its drag, so drag files out from the
 name cell). `TableState.Boxing` is true while a box is held, and letting it go sends a `Select` with it false, so
-work a row's focus starts (a preview) can wait for the row the box ends on. An app that sets `TableState.FocusRow`
-(a folder opened, its first row chosen) moves the keyboard focus there with it. It sorts by a title's click and
+work a row's focus starts (a preview) can wait for the row the box ends on. `TableState.IsSelected(row)` says whether
+a row is selected, `SelectedCount` how many are. While the table has the keyboard focus, setting
+`TableState.FocusRow` (a folder opened, its first row chosen) moves the focus there; from elsewhere, set it and then
+`Focus("table")`, the table's id. It sorts by a title's click and
 resizes by a title's edge, a double click on the edge fitting the column to its title and the cells of the rows built
 (`TableAction.Resize`), or with `TableState.EdgeDoubleClick = EdgeDoubleClick.Reset` putting back the width it
 was made with. With `TableState.MovableColumns` set, a title dragged sideways moves its column, the cells
@@ -1050,6 +1053,8 @@ private async void OpenFiles()
         Load(path);
     }
 }
+// To save: new FileDialog { Kind = FileDialogKind.Save, Location = "report.csv" }. Location is the folder to open in,
+// or for Save the file suggested, a name alone or a whole path; answer.Path is where to write, null if cancelled.
 // ShowFileDialog(dialog, OpenedCommand) runs a command with the answer instead, read there as FileDialogAnswer.
 
 [Command]
@@ -1072,7 +1077,7 @@ page; a render with none gives the window back its `Title`. `WindowTitle(text)` 
 landmark (a dirty marker on a document's name). A second `Content` in one render is GPUCS016 (one in an if and one in its else, or in two cases, is a page
 showing one or the other), and one anywhere in the window `check`'s `two-content`. A mouse's side buttons
 come as the keys `Keys.BrowserBack` and `Keys.BrowserForward`, as a keyboard's Back and Forward keys do, so
-`Shortcut(Keys.BrowserBack, KeyModifiers.None, BackCommand)` takes both, a focused text field too.
+`Shortcut(Keys.BrowserBack, BackCommand)` takes both, a focused text field too.
 
 Closing a window asks its app (`OnCloseRequested(ui, reason)`) and closes the windows it owns; closing the main
 window quits, or with `DesktopOptions.QuitWhenLastWindowCloses` closing the last one does.
@@ -1391,10 +1396,13 @@ a person's: `SettingsSaved(Section section) = select section`, then indented lin
 
 Numbers and dates are written as the language writes them: `{amount:N2}` is `1 234,50` in French and `1.234,50` in
 German, `{date:dddd d MMMM}` `dimanche 8 mars`, and a date field's calendar names its days and starts its week as
-the language does. The data is CLDR's, written by the generator into the app for each language it ships, and for
-no other; English is .NET's invariant culture. gpu-cs has it for French, German, Spanish, Arabic (Latin digits) and
+the language does. In the person's own language they are written the way their system is set to
+(`CultureInfo.CurrentCulture`): `{price:C}` in an English app is `£7.99` in Britain and `$7.99` in the US. In
+another language they are written as that language does, with the person's currency. For money in a currency of the
+data's own, give the culture: `Text(euros, $"{price:C}")`. The other languages' data is CLDR's, written by the
+generator into the app for each it ships, and for no other. gpu-cs has it for French, German, Spanish, Arabic (Latin digits) and
 Hebrew; another language is written as English is. A hole with no culture in a render's text
-(`Text($"{total:N2}")`, `Format(...)`, a label) follows the language shown too, read as `AppLanguage.Culture`; the
+(`Text($"{total:N2}")`, `Format(...)`, a label) is written this way, read as `AppLanguage.Culture`; the
 process's own culture doesn't change, so what the app writes to a log or a file stays as it was.
 
 gpu-cs's own words, a dialog's OK and Cancel, a date field's month buttons, a chip's remove button, are English, and
@@ -1684,9 +1692,9 @@ It looks for controls with no name a screen reader could say (`unnamed`), text w
 (`off-window`), controls under 24 × 24 with another close by (`small-target`), text a neighbour has pressed into
 a letter or two before an ellipsis or a word a line (`squeezed`) and text under 4.5:1 against what's behind it,
 3:1 from 24 px (`contrast`). It also finds what only eyes caught before: three or more siblings from one line
-(a loop) with no `Id()` (`unkeyed`), a tile alone on the last line of a wrapping row (`lone-item`), a grid
+(a loop) with no id (`no-id`), a tile alone on the last line of a wrapping row (`lone-item`), a grid
 child with a fixed width narrower than its cell (`cell-fill`), text at the very edge of the card it sits on
-(`no-padding`), content running past a card that doesn't clip it (`spills`) and a control whose shortcut another one with the same chord answers first from everywhere but the control itself (`shortcut`), and a box that draws nothing and takes nothing lying over a control, which takes its clicks (`covered`; give it `hitTest: false`), and an element whose size or place isn't a number,
+(`no-padding`), content running past a card that doesn't clip it (`spills`) and a control whose shortcut another one with the same chord answers first from everywhere but the control itself (`shortcut`), and a box that draws nothing and takes nothing lying over a control, which takes its clicks (`covered`; give it `.HitTest(false)`), and an element whose size or place isn't a number,
 `float.NaN` given for no size where `Length.Auto` is meant (`not-a-number`). `ColorF.ReadableOn(background)`, `Theme.AccentText` and `Theme.Readable(text,
 tint)` give a colour that passes. `check text-fit cut-off` checks only those; `check -contrast` leaves one
 out. Decorations, disabled text and content inside a scroller are left alone. A problem the same line causes

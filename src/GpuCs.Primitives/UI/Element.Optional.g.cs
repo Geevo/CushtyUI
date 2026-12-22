@@ -137,7 +137,7 @@ public readonly partial struct Element<TMsg>
     /// element as it is.</summary>
     public Element<TMsg> Border(Outline? value) => value.HasValue ? Border(value.Value) : this;
 
-    /// <summary>As <see cref="Shadow(BoxShadow)"/> when <paramref name="value"/> has one; null leaves the
+    /// <summary>As <see cref="Shadow(in BoxShadow)"/> when <paramref name="value"/> has one; null leaves the
     /// element as it is.</summary>
     public Element<TMsg> Shadow(BoxShadow? value) => value.HasValue ? Shadow(value.Value) : this;
 
@@ -157,11 +157,11 @@ public readonly partial struct Element<TMsg>
     /// element as it is.</summary>
     public Element<TMsg> ScrollsItself(ScrollMode? value) => value.HasValue ? ScrollsItself(value.Value) : this;
 
-    /// <summary>As <see cref="Transition(Transition)"/> when <paramref name="value"/> has one; null leaves the
+    /// <summary>As <see cref="Transition(in Transition)"/> when <paramref name="value"/> has one; null leaves the
     /// element as it is.</summary>
     public Element<TMsg> Transition(Transition? value) => value.HasValue ? Transition(value.Value) : this;
 
-    /// <summary>As <see cref="Animate(SpringSpec)"/> when <paramref name="value"/> has one; null leaves the
+    /// <summary>As <see cref="Animate(in SpringSpec)"/> when <paramref name="value"/> has one; null leaves the
     /// element as it is.</summary>
     public Element<TMsg> Animate(SpringSpec? value) => value.HasValue ? Animate(value.Value) : this;
 
@@ -237,11 +237,11 @@ public readonly partial struct Element<TMsg>
     /// as it is.</summary>
     public Element<TMsg> FillHeight(bool on) => on ? FillHeight() : this;
 
-    /// <summary>As <see cref="Grow()"/> when <paramref name="on"/> is true; false leaves the element
+    /// <summary>As <see cref="Grow(float)"/> when <paramref name="on"/> is true; false leaves the element
     /// as it is.</summary>
     public Element<TMsg> Grow(bool on) => on ? Grow() : this;
 
-    /// <summary>As <see cref="Share()"/> when <paramref name="on"/> is true; false leaves the element
+    /// <summary>As <see cref="Share(float)"/> when <paramref name="on"/> is true; false leaves the element
     /// as it is.</summary>
     public Element<TMsg> Share(bool on) => on ? Share() : this;
 
@@ -261,7 +261,7 @@ public readonly partial struct Element<TMsg>
     /// as it is.</summary>
     public Element<TMsg> HideOnHover(bool on) => on ? HideOnHover() : this;
 
-    /// <summary>As <see cref="Scrollbars()"/> when <paramref name="on"/> is true; false leaves the element
+    /// <summary>As <see cref="Scrollbars(float, bool)"/> when <paramref name="on"/> is true; false leaves the element
     /// as it is.</summary>
     public Element<TMsg> Scrollbars(bool on) => on ? Scrollbars() : this;
 

@@ -12,7 +12,7 @@ inherits one of:
 ```xml
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <OutputType>Exe</OutputType>
+    <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -82,7 +82,7 @@ public sealed partial class MainApp : App          // partial: [Command] methods
                 using (Row(id: item.Id).Gap(8).ItemsCenter())   // a loop's rows take an id
                 {
                     Checkbox(item.Name, item.Done, ToggleCommand(item.Id)).Grow();
-                    Button("Remove", RemoveCommand(item.Id), ButtonKind.Link).Label($"Remove {item.Name}");
+                    Button("Remove", RemoveCommand(item.Id), ButtonKind.Link, label: $"Remove {item.Name}");
                 }
             }
         }
@@ -98,7 +98,7 @@ public sealed partial class MainApp : App          // partial: [Command] methods
 - Colours from `Colors` (`Surface Border Text MutedText Accent Error Success`), sizes from `.Small() .Heading()
   .Title()`. No literal colours, no `IsDark ? a : b`.
 - `.Grow()` takes spare room, `.Share()` gives equal columns, `.FillWidth()` widens a button in a column.
-- Name what a screen reader meets: an icon button `label: "Close"`, a name with a value `.Label($"Remove {name}")`.
+- Name what a screen reader meets: an icon button `label: "Close"`, a name with a value `label: $"Remove {name}"`.
 - Work that waits: `[Command] async void Load()`, or the first load in `protected override async void
   Started(UiContext ui)`; never in the constructor, never `.Result` or `.Wait()`.
 - A form field with an error: `using (Field("Email", _emailError)) { TextField(_email); }`. A tick with its label,

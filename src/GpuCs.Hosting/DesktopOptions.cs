@@ -5,7 +5,7 @@ namespace GpuCs.Hosting;
 
 /// <summary>
 /// What the app is to the desktop, the same for all its windows: its id and icon, its fonts, how it draws and when it
-/// quits. The main window's own settings are a <see cref="WindowOptions"/>:
+/// quits. The main window's own settings are a <c>WindowOptions</c>:
 /// <c>DesktopHost.Run(app, new WindowOptions { ... }, new DesktopOptions { ... })</c>.
 /// </summary>
 public sealed record DesktopOptions
@@ -43,7 +43,7 @@ public sealed record DesktopOptions
 
     /// <summary>
     /// Keeps the app running after its main window closes, while a window of its own
-    /// (<see cref="WindowOptions.Owned"/> false) is still open: it quits when the last window closes. False quits with
+    /// (<c>WindowOptions.Owned</c> false) is still open: it quits when the last window closes. False quits with
     /// the main window, closing the rest.
     /// </summary>
     public bool QuitWhenLastWindowCloses { get; init; }
