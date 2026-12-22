@@ -32,13 +32,9 @@ public sealed partial class ElementTree<TMsg>
         }
 
         // Focus going into or out of a row shows or hides the row's ShowOnHover elements.
-        int leftGroup = old >= 0 && _nodes[old].Alive ? RevealGroupAt(old) : -1;
-        int enteredGroup = RevealGroupAt(node);
-        if (leftGroup != enteredGroup)
-        {
-            SyncRevealsIn(leftGroup);
-            SyncRevealsIn(enteredGroup);
-        }
+        bool stayed = old >= 0 && _nodes[old].Alive;
+        SyncRevealsRound(old, node);
+        SyncRevealsRound(node, stayed ? old : -1);
 
         _semanticChanges++;
         _controls.TellInside();
@@ -77,7 +73,7 @@ public sealed partial class ElementTree<TMsg>
         }
 
         HideRing(byPress: true);
-        SyncRevealsIn(RevealGroupAt(node));
+        SyncRevealsRound(node);
     }
 
     // A press focuses the nearest element that takes the focus, without the keyboard's ring.
@@ -120,7 +116,7 @@ public sealed partial class ElementTree<TMsg>
         SyncPaint(RingOwner(_focus.Node), interaction: true);
         if (wasByPress)
         {
-            SyncRevealsIn(RevealGroupAt(_focus.Node));
+            SyncRevealsRound(_focus.Node);
         }
     }
 
@@ -132,14 +128,6 @@ public sealed partial class ElementTree<TMsg>
         if (owner != node)
         {
             SyncPaint(owner, interaction: true);
-        }
-    }
-
-    private void SyncRevealsIn(int group)
-    {
-        if (group >= 0)
-        {
-            SyncReveals(group);
         }
     }
 

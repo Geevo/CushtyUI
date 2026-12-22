@@ -7,12 +7,13 @@ public enum Axis : byte { Column, Row }
 
 /// <summary>
 /// Cross-axis placement of children. <see cref="Stretch"/> (default) fills the cross axis for auto-sized children.
-/// <see cref="FirstLine"/>, in a row, centres each child's first line on one line across the row, as CSS's
-/// <c>align-items: baseline</c> lines texts up: a mark beside a label that wraps stays beside its first line. A text's
-/// first line is its own; a column's is its first child's; anything else is its whole height. In a column, or a row
-/// that wraps its items, it places children as <see cref="Start"/>.
+/// <see cref="FirstLine"/>, in a row, centres each child's first line on one line across the row: a mark beside a
+/// label that wraps stays beside its first line. <see cref="Baseline"/> stands the first lines on one baseline, as
+/// CSS's <c>align-items: baseline</c>: a big number and the small unit after it. A text's first line is its own; a
+/// column's is its first child's; anything else is its whole height, standing on the baseline. In a column, or a row
+/// that wraps its items, both place children as <see cref="Start"/>.
 /// </summary>
-public enum Align : byte { Stretch, Start, Center, End, FirstLine }
+public enum Align : byte { Stretch, Start, Center, End, FirstLine, Baseline }
 
 /// <summary>
 /// A step of the theme's type scale, smallest first, for <c>.TextSize(size)</c>: the theme's <c>CaptionSize</c> to
@@ -91,6 +92,11 @@ public enum SizeKind : byte
     /// it.
     /// </summary>
     Fill,
+    /// <summary>
+    /// <see cref="Length.Value"/> of the parent's content box, 0.5 for half (CSS's <c>width: 50%</c>), whatever is
+    /// beside it. In a parent sized to its content it is as <see cref="Auto"/> when the parent measures.
+    /// </summary>
+    OfParent,
 }
 
 /// <summary>A width or height. Implicitly converts from a float (logical pixels).</summary>
@@ -99,13 +105,15 @@ public readonly record struct Length(SizeKind Kind, float Value)
     public static Length Auto => default;
     public static Length Px(float value) => new(SizeKind.Fixed, value);
     public static Length Fill(float weight = 1) => new(SizeKind.Fill, weight);
+    public static Length OfParent(float share) => new(SizeKind.OfParent, share);
     public static implicit operator Length(float px) => Px(px);
 
-    /// <summary>"Auto", "120" (logical px), "Fill" or "Fill 2" (its weight), as an inspector shows it.</summary>
+    /// <summary>"Auto", "120" (logical px), "Fill" or "Fill 2" (its weight), "50%", as an inspector shows it.</summary>
     public override string ToString() => Kind switch
     {
         SizeKind.Fixed => Value.ToString("0.##"),
         SizeKind.Fill => Value == 1 ? "Fill" : "Fill " + Value.ToString("0.##"),
+        SizeKind.OfParent => Value.ToString("0.#%"),
         _ => "Auto",
     };
 }

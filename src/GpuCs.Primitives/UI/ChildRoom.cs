@@ -14,6 +14,11 @@ internal sealed class ChildRoom(Nodes nodes)
     {
         ref Node child = ref nodes[childIndex];
         Length main = row ? child.Layout.Width : child.Layout.Height;
+        if (main.Kind == SizeKind.OfParent && !(byContent && SizedByContent(child.Parent)))
+        {
+            return main.Value * Inner(child.Parent, width: row);
+        }
+
         if (child.Layout.GrowFromZero && child.Layout.Grow > 0 && !byContent)
         {
             return 0;
@@ -44,13 +49,21 @@ internal sealed class ChildRoom(Nodes nodes)
             return max;
         }
 
-        ref Node parent = ref nodes[child.Parent];
-        float inner = width
-            ? parent.Rect.Width - parent.Layout.Padding.Horizontal
-            : parent.Rect.Height - parent.Layout.Padding.Vertical;
-        float ofParent = MathF.Max(0, inner) * share;
+        float ofParent = Inner(child.Parent, width) * share;
         return max > 0 ? MathF.Min(max, ofParent) : MathF.Max(ofParent, 0.01f);
     }
+
+    // A placed parent's content box along an axis.
+    private float Inner(int index, bool width)
+    {
+        ref Node parent = ref nodes[index];
+        return MathF.Max(0, width
+            ? parent.Rect.Width - parent.Layout.Padding.Horizontal
+            : parent.Rect.Height - parent.Layout.Padding.Vertical);
+    }
+
+    // A column as tall as its children: a share of its height would be a share of itself, so CSS takes it as auto.
+    private bool SizedByContent(int column) => nodes[column].Layout.Height.Kind == SizeKind.Auto;
 
     /// <summary>
     /// Marks the growing children whose share would take them past their max size, which then take only that, and

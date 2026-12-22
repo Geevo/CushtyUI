@@ -121,4 +121,38 @@ public class SchedulerPrimitivesTests
             await Assert.That(host.Check()).IsEmpty();
         }
     }
+
+    // Dark text on a bright pill doesn't read on the dark track round it, which is not what it's on.
+    [Test]
+    public async Task ASelectedSegmentsTextIsReadOnItsPillNotTheTrack()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        Theme theme = Theme.Dark with { OnAccent = ColorF.FromRgb(0x10130A) };
+        theme = theme.WithAccent(ColorF.FromRgb(0xC8FF4D));
+        using var host = new HeadlessHost(
+            new AccentSegmentedApp(theme),
+            new HeadlessOptions { Width = 420, Height = 160, Fonts = fonts, Render = false });
+        host.Settle();
+
+        await Assert.That(TextColourOf(host, "Hours")).IsEqualTo(theme.OnAccent);
+        await Assert.That(host.Check()).IsEmpty();
+
+        host.Click("Days", Role.RadioButton);
+        host.Settle();
+        await Assert.That(TextColourOf(host, "Days")).IsEqualTo(theme.OnAccent);
+        await Assert.That(host.Check()).IsEmpty();
+    }
+
+    private static ColorF TextColourOf(HeadlessHost host, string text)
+    {
+        for (int id = 0; host.Elements.TryInspect(id, out ElementInfo info); id++)
+        {
+            if (info.Text == text)
+            {
+                return info.Paint.TextColor;
+            }
+        }
+
+        throw new InvalidOperationException($"No text \"{text}\".");
+    }
 }

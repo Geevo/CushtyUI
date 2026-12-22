@@ -432,19 +432,8 @@ internal sealed class Grids(Nodes nodes, ChildRoom room)
         Length length, float measured, float start, float cell, Align align, bool wraps, float min, float max)
     {
         bool stretch = length.Kind == SizeKind.Fill || (length.Kind == SizeKind.Auto && align == Align.Stretch);
-        float size;
-        if (stretch)
-        {
-            size = cell;
-        }
-        else if (wraps)
-        {
-            size = MathF.Min(measured, cell);
-        }
-        else
-        {
-            size = measured;
-        }
+        float own = wraps ? MathF.Min(measured, cell) : measured;
+        float size = LayoutRules.SizeIn(length, cell, own, stretch);
 
         size = LayoutRules.Clamp(size, min, max);
         float pos = align switch

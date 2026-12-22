@@ -707,6 +707,9 @@ public static class ElementChecks
             RectF childClipBounds = scrolls ? ScrollingClip(axes, childBounds) : childBounds;
             RectF childVisible = clips ? Intersect(here.Visible, element.Bounds) : here.Visible;
             int first = _left.Count;
+            // A pill is its container's first child: only then is each child looked at for what's under it.
+            bool hasPill = tree.TryInspect(tree.InspectFirstChild(element.Id), out ElementInfo firstChild)
+                && (firstChild.Flags & ElementFlags.SelectionIndicator) != 0;
             for (int childId = tree.InspectFirstChild(element.Id);
                 childId >= 0;
                 childId = tree.InspectNextSibling(childId))
@@ -718,9 +721,9 @@ public static class ElementChecks
 
                 ColorF under = here.Background;
                 ColorF under2 = here.Background2;
-                if (child.Layout.Absolute)
+                if (child.Layout.Absolute || hasPill)
                 {
-                    SiblingsUnder(element.Id, childId, child.Bounds, here.Opacity, ref under, ref under2);
+                    SiblingsUnder(element.Id, in child, here.Opacity, ref under, ref under2);
                 }
 
                 _left.Add(new Surroundings(
@@ -732,25 +735,30 @@ public static class ElementChecks
 
         // An element placed absolutely is drawn over the siblings before it, not only its parent: a title over a
         // banner reads against the banner. The siblings in the flow under its middle count, in the order they're
-        // drawn; others placed absolutely are decorations, as ReadableText takes them.
+        // drawn; others placed absolutely are decorations, as ReadableText takes them. One in the flow is over its
+        // parent, or over the pill that slides behind the selected one of them.
         private void SiblingsUnder(
             int parent,
-            int child,
-            RectF bounds,
+            in ElementInfo child,
             float opacity,
             ref ColorF background,
             ref ColorF background2)
         {
-            float x = bounds.X + (bounds.Width / 2);
-            float y = bounds.Y + (bounds.Height / 2);
+            float x = child.Bounds.X + (child.Bounds.Width / 2);
+            float y = child.Bounds.Y + (child.Bounds.Height / 2);
             for (int siblingId = tree.InspectFirstChild(parent);
-                siblingId >= 0 && siblingId != child;
+                siblingId >= 0 && siblingId != child.Id;
                 siblingId = tree.InspectNextSibling(siblingId))
             {
                 if (!tree.TryInspect(siblingId, out ElementInfo sibling)
                     || sibling.Paint.Fill.A <= 0
-                    || sibling.Paint.Gradient == GradientKind.Ring
-                    || sibling.Layout.Absolute)
+                    || sibling.Paint.Gradient == GradientKind.Ring)
+                {
+                    continue;
+                }
+
+                bool pill = (sibling.Flags & ElementFlags.SelectionIndicator) != 0 && !sibling.Paint.IsGlass;
+                if (!pill && (sibling.Layout.Absolute || !child.Layout.Absolute))
                 {
                     continue;
                 }

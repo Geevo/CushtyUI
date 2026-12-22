@@ -37,6 +37,8 @@ public enum ElementFlags
     NoHit = 1 << 19,
     /// <summary>Its words, and those in it, are the same in every language (<c>Untranslated()</c>).</summary>
     Untranslated = 1 << 20,
+    /// <summary>What slides behind or under the selected item (<c>SelectionIndicator()</c>).</summary>
+    SelectionIndicator = 1 << 21,
 }
 
 /// <summary>
@@ -633,6 +635,7 @@ public sealed partial class ElementTree<TMsg> : IElementInspector
             | When(node.Modal, ElementFlags.Modal)
             | When(node.NoHit, ElementFlags.NoHit)
             | When(node.Untranslated, ElementFlags.Untranslated)
+            | When(node.TabIndicator, ElementFlags.SelectionIndicator)
             | When(FocusedVisualId == id + 1, ElementFlags.Focused)
             | When(HoveredVisualId == id + 1, ElementFlags.Hovered);
     }

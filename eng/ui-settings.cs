@@ -39,7 +39,8 @@ string[] setsId = ["TableRow"];
 (string Name, string Type)[] optional =
 [
     ("Width", "Length"), ("Height", "Length"), ("Size", "Length"), ("MinWidth", "float"), ("MaxWidth", "float"),
-    ("MinHeight", "float"), ("MaxHeight", "float"), ("MaxWidthOfParent", "float"), ("MaxHeightOfParent", "float"),
+    ("MinHeight", "float"), ("MaxHeight", "float"), ("WidthOfParent", "float"), ("HeightOfParent", "float"),
+    ("MaxWidthOfParent", "float"), ("MaxHeightOfParent", "float"),
     ("Pad", "Edges"), ("Margin", "Edges"), ("Gap", "float"), ("AlignItems", "Align"), ("Justify", "Justify"),
     ("AlignSelf", "Align"), ("Columns", "int"), ("Pin", "PinPosition"), ("Fill", "ColorF"),
     ("Gradient", "GradientFill"), ("HoverFill", "ColorF"), ("PressedFill", "ColorF"), ("HoverTextColor", "ColorF"),
