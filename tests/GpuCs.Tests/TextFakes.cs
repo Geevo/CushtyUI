@@ -89,6 +89,9 @@ internal sealed class RecordingSink(GlyphCache? cache = null) : ICompositorSink
             case CommandKind.TextGlyph:
                 Glyphs++;
                 break;
+            case CommandKind.TextGlyphs:
+                Glyphs += command.GlyphCount;
+                break;
             case CommandKind.ScrollBy:
                 Scrolls++;
                 break;

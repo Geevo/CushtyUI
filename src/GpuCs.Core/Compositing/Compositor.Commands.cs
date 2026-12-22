@@ -148,6 +148,9 @@ public sealed partial class Compositor
                 }
 
                 break;
+            case CommandKind.TextGlyphs:
+                AddGlyphs(in command);
+                break;
             case CommandKind.SetRects:
                 if (_indexById.TryGetValue(command.VisualId, out int rectsIndex))
                 {

@@ -1017,6 +1017,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
         ref Node node = ref _nodes[index];
         node.SentOrder = -1;
         node.SentClip = -1;
+        node.SentOpacity = 1; // a new visual's, which has no fill, border or radius: only what differs is sent
         node.AnchorNode = -1;
         node.Parts = Features.All;
         _tooltips[index] = null;
@@ -1697,8 +1698,10 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
             for (int i = 0; i < count; i++)
             {
                 ref LayoutGlyph glyph = ref _placed[i];
-                Send(CompositorCommand.Glyph(index + 1, glyph.Glyph, box.X + glyph.X, box.Y + glyph.Y, Now));
+                _sender.AddGlyph(index + 1, glyph.Glyph, box.X + glyph.X, box.Y + glyph.Y);
             }
+
+            _sender.EndGlyphs();
         }
 
         node.HasSentText = true;
@@ -1775,8 +1778,10 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
             for (int j = from; j < to; j++)
             {
                 ref LayoutGlyph glyph = ref _placed[_runOrder[j]];
-                Send(CompositorCommand.Glyph(child + 1, glyph.Glyph, box.X + glyph.X, box.Y + glyph.Y, Now));
+                _sender.AddGlyph(child + 1, glyph.Glyph, box.X + glyph.X, box.Y + glyph.Y);
             }
+
+            _sender.EndGlyphs();
 
             SendSpanRects(child, runIndex, run, from, to, lines, box, dy);
             span.HasSentText = true;
@@ -1788,8 +1793,10 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
         for (int j = own; j < count; j++)
         {
             ref LayoutGlyph glyph = ref _placed[_runOrder[j]];
-            Send(CompositorCommand.Glyph(node + 1, glyph.Glyph, box.X + glyph.X, box.Y + glyph.Y, Now));
+            _sender.AddGlyph(node + 1, glyph.Glyph, box.X + glyph.X, box.Y + glyph.Y);
         }
+
+        _sender.EndGlyphs();
     }
 
     /// <summary>

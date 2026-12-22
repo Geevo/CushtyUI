@@ -19,13 +19,19 @@ public enum CommandKind : byte
     SetClip,
     /// <summary>
     /// Starts a new glyph run: Value = (glyph count, font id, font size, 1 = clip the run to the visual's own bounds).
-    /// Followed by that many <see cref="TextGlyph"/>.
+    /// Followed by that many glyphs, in <see cref="TextGlyphs"/> and <see cref="TextGlyph"/>.
     /// </summary>
     SetText,
     /// <summary>
     /// One glyph of the current run: Value = (glyph id, x, baseline y) relative to the visual's origin.
     /// </summary>
     TextGlyph,
+    /// <summary>
+    /// Up to <see cref="CompositorCommand.MaxGlyphs"/> glyphs of the current run on one baseline, in the text's
+    /// colour, packed: made by <see cref="CompositorCommand.Glyphs"/>. A page of text is mostly these, and one
+    /// command a glyph was most of what a page sent.
+    /// </summary>
+    TextGlyphs,
     /// <summary>
     /// Makes the visual a scroll container: Value = (content width, content height, scrollbar thickness; 0 = no bars,
     /// 1 to stay at the end: scrolled to the bottom when the content grows, it scrolls on to the new bottom).
@@ -335,6 +341,8 @@ public struct CompositorCommand
     public float SpringBounce;
     public CommandKind Kind;
     public VisualProperty Property;
+    /// <summary>How many glyphs a <see cref="CommandKind.TextGlyphs"/> holds.</summary>
+    public byte GlyphCount;
 
     public static CompositorCommand Create(int id, double time) =>
         new() { Kind = CommandKind.CreateVisual, VisualId = id, Time = time };
@@ -486,6 +494,43 @@ public struct CompositorCommand
             Value = new(glyph, x, y, ink < 0 ? 0 : (ink & 0xFFFFFF) + 1),
             Time = time,
         };
+
+    /// <summary>The most glyphs one <see cref="CommandKind.TextGlyphs"/> holds.</summary>
+    public const int MaxGlyphs = 3;
+
+    /// <summary>No glyphs yet of a run's line with its baseline at <paramref name="y"/>.</summary>
+    public static CompositorCommand Glyphs(int id, float y) =>
+        new() { Kind = CommandKind.TextGlyphs, VisualId = id, Value = new(0, 0, 0, y) };
+
+    /// <summary>
+    /// Adds a glyph to a <see cref="CommandKind.TextGlyphs"/>, which has no time or bounce: their room holds the
+    /// glyphs' ids. Not the spring's duration, which reduced motion sets to 0 on its way.
+    /// </summary>
+    public void AddGlyph(uint glyph, float x)
+    {
+        switch (GlyphCount)
+        {
+            case 0:
+                Time = BitConverter.UInt64BitsToDouble(glyph);
+                break;
+            case 1:
+                Time = BitConverter.UInt64BitsToDouble(BitConverter.DoubleToUInt64Bits(Time) | ((ulong)glyph << 32));
+                break;
+            default:
+                SpringBounce = BitConverter.UInt32BitsToSingle(glyph);
+                break;
+        }
+
+        Value[GlyphCount++] = x;
+    }
+
+    /// <summary>The id of one of a <see cref="CommandKind.TextGlyphs"/>' glyphs; its x is in Value.</summary>
+    public readonly uint GlyphAt(int index) => index switch
+    {
+        0 => (uint)BitConverter.DoubleToUInt64Bits(Time),
+        1 => (uint)(BitConverter.DoubleToUInt64Bits(Time) >> 32),
+        _ => BitConverter.SingleToUInt32Bits(SpringBounce),
+    };
 
     public static CompositorCommand ScrollExtent(
         int id, float contentWidth, float contentHeight, double time, float scrollbar = 0, bool stickToEnd = false) =>
