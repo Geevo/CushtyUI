@@ -589,13 +589,14 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         }
 
         bool painted = false;
+        int onPill = CoveredByIndicator(in desc, out ColorF pill);
         for (int childIndex = desc.FirstChild; childIndex >= 0; childIndex = Items[childIndex].NextSibling)
         {
             ref ElementDesc<TMsg> child = ref Items[childIndex];
             // A popup or a dialog is drawn above everything on its own fill: what it holds is on that, not unknown.
             if (!(child.Layout.Absolute && painted) || Overlays[child.Overlay].Shown)
             {
-                ReadableText(childIndex, behind);
+                ReadableText(childIndex, childIndex == onPill ? ColorF.Over(behind, pill) : behind);
             }
 
             // Only a sibling in the flow counts: decorations placed absolutely don't span what's over them.
@@ -604,6 +605,33 @@ public sealed partial class Ui<TMsg> where TMsg : struct
                 || Pictures[child.Picture].Image != null;
             painted |= fills && !child.Layout.Absolute;
         }
+    }
+
+    // The selected item of a segmented control or droplet tab list, which layout puts the pill behind, and the pill's
+    // fill: what's in the item is on that, not on the track. -1 with none selected, or a pill of glass.
+    private int CoveredByIndicator(in ElementDesc<TMsg> desc, out ColorF pill)
+    {
+        pill = default;
+        if (Controls[desc.Control].Roving != Roving.Segments && !Controls[desc.Control].Droplet)
+        {
+            return -1;
+        }
+
+        int selected = -1;
+        for (int childIndex = desc.FirstChild; childIndex >= 0; childIndex = Items[childIndex].NextSibling)
+        {
+            ref ElementDesc<TMsg> child = ref Items[childIndex];
+            if (Controls[child.Control].TabIndicator)
+            {
+                pill = child.Paint.IsGlass ? default : child.Paint.Fill;
+            }
+            else if (Controls[child.Control].Checked && selected < 0)
+            {
+                selected = childIndex;
+            }
+        }
+
+        return pill.A > 0 ? selected : -1;
     }
 
     /// <summary>The root element (fills the window). Style it like any other element.</summary>
