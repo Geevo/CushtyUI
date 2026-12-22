@@ -30,6 +30,9 @@ public partial class WaylandResizeTests
     [GeneratedRegex(@"(\d+) windows configured, (\d+) drawn to before it")]
     private static partial Regex DrawnTo();
 
+    [GeneratedRegex(@"second \d+: (\d+) renders")]
+    private static partial Regex RendersASecond();
+
     // With its own Vulkan renderer the first frame was of the page's own size, KWin having given the window another as
     // it came up (the rule in the script, or any window that opens maximized or tiled): one misplaced, every time.
     [Test, NotInParallel("nested-kwin")]
@@ -84,6 +87,36 @@ public partial class WaylandResizeTests
         await Assert.That(Ended().Match(printed).Groups[1].Value).IsEqualTo("0").Because(printed);
     }
 
+    // A page rendering every frame, minimised for three seconds and shown again. On X11 it went on at 60 a second
+    // minimised: the window's state said it was, and nothing told the app. And with OpenGL ES on Wayland, whose swap
+    // waits for nothing, 3,700 to 5,500 a second were drawn once the compositor needed a frame a refresh ahead.
+    [Test, NotInParallel("nested-kwin")]
+    [Arguments("vulkan", false)]
+    [Arguments("gles", false)]
+    [Arguments("vulkan", true)]
+    [Arguments("gles", true)]
+    public async Task AMinimisedWindowDrawsNothingAndAShownOneAFrameARefresh(string renderer, bool x11)
+    {
+        var settings = new Dictionary<string, string>
+        {
+            ["ACTION"] = "minimise",
+            ["STRESS_RENDERS"] = "9",
+            ["GPUCS_RENDERER"] = renderer,
+            ["XWAYLAND"] = x11 ? "1" : "",
+        };
+        string printed = await RunNested("samples/Stress/bin/Release/net10.0/Stress.dll", settings);
+        int[] renders = [.. RendersASecond().Matches(printed).Select(second => int.Parse(second.Groups[1].Value))];
+        if (renders.Length < 9)
+        {
+            Skip.Test("the window didn't come up in the nested KWin: " + printed);
+        }
+
+        const int Refreshes = 60; // the nested KWin's
+        await Assert.That(renders.Max()).IsLessThan(Refreshes * 3 / 2).Because(printed);
+        await Assert.That(renders.Count(second => second < 5)).IsGreaterThanOrEqualTo(2).Because(printed);
+        await Assert.That(renders[^1]).IsGreaterThan(Refreshes / 4).Because(printed); // drawn again once shown
+    }
+
     private static async Task<string> Resize(string action)
     {
         var settings = new Dictionary<string, string>
@@ -107,7 +140,7 @@ public partial class WaylandResizeTests
         return printed;
     }
 
-    private static async Task<string> RunNested(string sample, Dictionary<string, string> settings)
+    internal static async Task<string> RunNested(string sample, Dictionary<string, string> settings)
     {
         if (!OperatingSystem.IsLinux())
         {

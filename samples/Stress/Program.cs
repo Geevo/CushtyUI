@@ -7,4 +7,11 @@ if (int.TryParse(Environment.GetEnvironmentVariable("STRESS_WINDOWS"), out int w
         new WindowOptions { Title = "Stress windows", Width = 700, Height = 500 });
 }
 
+if (int.TryParse(Environment.GetEnvironmentVariable("STRESS_RENDERS"), out int counted))
+{
+    return DesktopHost.Run(
+        new RendersApp(counted),
+        new WindowOptions { Title = "Stress renders", Width = 400, Height = 300 });
+}
+
 return DesktopHost.Run(new StressApp(rows), new WindowOptions { Title = "Stress", Width = 1000, Height = 700 });
