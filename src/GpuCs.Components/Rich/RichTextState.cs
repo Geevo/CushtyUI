@@ -7,16 +7,23 @@ namespace GpuCs.Text;
 /// <summary>What a block of rich text is.</summary>
 public enum RichBlockKind : byte
 {
+    /// <summary>Ordinary text.</summary>
     Paragraph,
+    /// <summary>An item of a bulleted list.</summary>
     Bullet,
+    /// <summary>An item of a numbered list.</summary>
     Numbered,
+    /// <summary>A quotation, set in with a bar beside it.</summary>
     Quote,
+    /// <summary>A line of a code block, in the monospace face.</summary>
     Code,
+    /// <summary>The largest heading (Markdown's <c>#</c>).</summary>
     Heading1,
     Heading2,
     Heading3,
     Heading4,
     Heading5,
+    /// <summary>The smallest heading (Markdown's <c>######</c>).</summary>
     Heading6,
     /// <summary>
     /// A horizontal rule (Markdown's <c>---</c>, HTML's <c>&lt;hr&gt;</c>): a line across, with no text.
@@ -46,12 +53,26 @@ public readonly record struct RichBlock(RichBlockKind Kind, int Level = 0)
 }
 
 /// <summary>Whether a mark is on across the selection (or for what is typed next), off, or on for part of it.</summary>
-public enum RichMarkState : byte { Off, On, Mixed }
+public enum RichMarkState : byte
+{
+    Off,
+    On,
+    /// <summary>On for part of the selection.</summary>
+    Mixed,
+}
 
 /// <summary>
 /// Why a rich text editor sent its link message: Ctrl+K (edit the link here), or Ctrl+click on one (open it).
 /// </summary>
-public enum RichLinkAction : byte { None, Edit, Open }
+public enum RichLinkAction : byte
+{
+    /// <summary>No message since the last was read.</summary>
+    None,
+    /// <summary>Ctrl+K: add, change or remove the link here.</summary>
+    Edit,
+    /// <summary>Ctrl+click on a link: open it.</summary>
+    Open,
+}
 
 /// <summary>
 /// An app-owned rich text document with its caret, selection, IME composition and undo history: paragraphs,

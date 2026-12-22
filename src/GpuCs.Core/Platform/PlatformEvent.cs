@@ -107,7 +107,15 @@ public enum PlatformEventKind : byte
 }
 
 [Flags]
-public enum KeyModifiers : byte { None = 0, Shift = 1, Ctrl = 2, Alt = 4, Meta = 8 }
+public enum KeyModifiers : byte
+{
+    None = 0,
+    Shift = 1,
+    Ctrl = 2,
+    Alt = 4,
+    /// <summary>The Windows key, or Command on a Mac.</summary>
+    Meta = 8,
+}
 
 /// <summary>
 /// Which mouse button. <see cref="Back"/> and <see cref="Forward"/> are the side buttons (X1, X2): a press on one comes
@@ -281,7 +289,11 @@ public enum PointerCursor : byte
     Progress,
 }
 
-/// <summary>Well-known key codes (match ASCII / SDL keycodes for printable keys).</summary>
+/// <summary>
+/// The key codes a page binds, as in <c>Shortcut(Keys.S, KeyModifiers.Ctrl, SaveCommand)</c>: <c>A</c> to <c>Z</c>,
+/// <c>D0</c> to <c>D9</c>, <c>F1</c> to <c>F12</c>, the named keys, and the punctuation keys by what each types
+/// without Shift (<see cref="EqualsSign"/>, <see cref="LeftBracket"/>). A printable key's code is its character.
+/// </summary>
 public static class Keys
 {
     public const int Tab = 0x09;

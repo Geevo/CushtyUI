@@ -8,7 +8,15 @@ namespace GpuCs.UI;
 // a control written as a subclass keeps its logic with its state, as the built-in slider and splitter do.
 
 /// <summary>Where a pointer drag is: pressed, moving with the button held, or released.</summary>
-public enum DragPhase : byte { Down, Move, Up }
+public enum DragPhase : byte
+{
+    /// <summary>The button went down on it.</summary>
+    Down,
+    /// <summary>The pointer moved with the button held.</summary>
+    Move,
+    /// <summary>The button was let go: the drag is over.</summary>
+    Up,
+}
 
 /// <summary>
 /// A press, the moves while held and the release on an element with <c>OnDrag</c>. Keep one per control (app state,

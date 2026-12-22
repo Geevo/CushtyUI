@@ -109,6 +109,11 @@ the state changes, so none re-runs `Render`.
   each other, each with an `id`: 0 is 12 o'clock, going clockwise, and a change of either angle springs. The ends are
   square and meet the next slice's with no line between; a thickness of half the box or more leaves no hole, a pie.
   `.RingArc(start, end, angleDegrees, thickness, track)` is one arc with round ends over a track: a gauge.
+- **Lines, arrows and a dot grid.** `Line(x0, y0, x1, y1, colour, width)` and `Arrow(...)`, the same with a head at
+  its second point, join two points of the element they're in, in its own pixels, whichever way they run and on top of
+  its layout (it needs no room for them). With no colour they take the theme's muted text. Clicks go through to what's
+  under; `.HitTest()` with `.OnClick(...)` takes them, on the line's box. `.Dots(colour, spacing, size, background)`
+  fills any element with a grid of dots, one in the middle of each `spacing` square: a canvas's.
 - **Loading as it's scrolled.** `Virtualize(_rows, EdgesCommand)` with a `ListRows` runs the command as the list comes
   within a screen of an end: load older rows while `_rows.NearStart`, more while `_rows.NearEnd`, which runs again
   while what was added leaves it so.
@@ -273,7 +278,7 @@ the state changes, so none re-runs `Render`.
   - `.OnKey(Keys.Enter, OpenCommand)`, `.OnKey(Keys.Up, KeyModifiers.Alt, MoveUpCommand)`: one key and its
     command while it or anything inside has the focus, innermost first; a key it doesn't bind goes on to the
     elements around it, and a null command binds nothing (`.OnKey(Keys.Escape, replying ? CancelCommand : null)`).
-    `Keys.Enter` is the keypad's too. On a one-line field, a bound Escape, Up, Down or Enter is the page's, and an
+    `Keys.Enter` is the keypad's too; docs/quick-start.md lists every key's name. On a one-line field, a bound Escape, Up, Down or Enter is the page's, and an
     Escape bound neither on the field nor on what it's in leaves the field. `.OnKey(KeyState, command)` sees every key, for a control reading the
     modifiers or the repeat itself, passed on when the command sets `Handled = false` (Tab never comes here);
   - `.OnFocusChange(command)`: the focus came into it or anything inside from outside, or left for outside, as
@@ -1745,7 +1750,8 @@ element has, prints `note: ...` before the `ok` of the command that caused it. `
 them all. `GPUCS_HEADLESS_GPU=0` runs with no GPU (everything but `capture`), and
 `GPUCS_HEADLESS_SCALE=1.5` sets the pixel density, and `GPUCS_HEADLESS_SHUFFLE=random` (or a seed) runs the rest
 of awaiting commands shuffled, printing the seed. In tests, `HeadlessHost` does the same from C#
-(`host.Click("Save", Role.Button)`, `host.Dump()`, `host.Capture()`).
+(`host.Click("Save", Role.Button)`, `host.FindAll("Save")`, `host.Dump()`, `host.Capture()`); docs/quick-start.md has
+a whole test.
 
 ## Analyzers: mistakes found as you type
 

@@ -5,13 +5,35 @@ using System.Numerics;
 namespace GpuCs.Imaging;
 
 /// <summary>How a filled path decides what is inside where its outlines overlap (SVG <c>fill-rule</c>).</summary>
-public enum FillRule : byte { NonZero, EvenOdd }
+public enum FillRule : byte
+{
+    /// <summary>Inside unless the outlines round it cancel out: a hole is drawn the other way round.</summary>
+    NonZero,
+    /// <summary>Inside where an odd number of outlines go round it: any outline within another is a hole.</summary>
+    EvenOdd,
+}
 
 /// <summary>The shape of an open stroke's ends (SVG <c>stroke-linecap</c>).</summary>
-public enum LineCap : byte { Butt, Round, Square }
+public enum LineCap : byte
+{
+    /// <summary>Cut square at the end point.</summary>
+    Butt,
+    /// <summary>A half circle past the end point.</summary>
+    Round,
+    /// <summary>Half a line's width past the end point, cut square.</summary>
+    Square,
+}
 
 /// <summary>The shape of a stroke's corners (SVG <c>stroke-linejoin</c>).</summary>
-public enum LineJoin : byte { Miter, Round, Bevel }
+public enum LineJoin : byte
+{
+    /// <summary>Carried on to a sharp point.</summary>
+    Miter,
+    /// <summary>Rounded off.</summary>
+    Round,
+    /// <summary>Cut off flat.</summary>
+    Bevel,
+}
 
 /// <summary>A path's stroke: width in view-box units; 0 = the path is filled.</summary>
 public readonly record struct PathStroke(float Width, LineCap Cap = LineCap.Butt, LineJoin Join = LineJoin.Miter,

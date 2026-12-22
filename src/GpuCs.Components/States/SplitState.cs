@@ -219,6 +219,8 @@ public sealed class SplitState : IValueSource
 /// <summary>Which pane of a split <see cref="SplitState.Position"/> sizes.</summary>
 public enum SplitPane : byte
 {
+    /// <summary>The one at the start, or on top.</summary>
     First,
+    /// <summary>The one at the end, or below.</summary>
     Second,
 }

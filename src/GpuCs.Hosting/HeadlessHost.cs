@@ -26,7 +26,7 @@ public sealed record HeadlessOptions
     public FontLibrary? Fonts { get; init; }
 
     /// <summary>
-    /// Render frames through SDL_GPU into an offscreen texture (needed for <see cref="HeadlessHost.Capture"/>).
+    /// Render frames on the GPU into an offscreen texture (needed for <see cref="HeadlessHost.Capture"/>).
     /// False runs the compositor only: layout, motion, hit testing and semantics, with no GPU at all.
     /// </summary>
     public bool Render { get; init; } = true;
@@ -1915,6 +1915,13 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
     /// <summary>The one element with this name (and role); throws with the dump if none or several match.</summary>
     public SemanticNode Find(string name, Role role = Role.None) =>
         UI.Semantics.Find(Tree.GetSemantics(), name, role, Pick);
+
+    /// <summary>
+    /// Every element with this name (and role), hidden ones too: empty says it's gone, as a script's
+    /// <c>expect "Order 3" gone</c> does.
+    /// </summary>
+    public List<SemanticNode> FindAll(string name, Role role = Role.None) =>
+        UI.Semantics.FindAll(Tree.GetSemantics(), name, role);
 
     // Which of several matches a script's command means (its #2), for the command's length; 0 for the only one.
     internal int Pick;

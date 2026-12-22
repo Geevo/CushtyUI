@@ -128,7 +128,23 @@ public enum Role : byte
 }
 
 /// <summary>A container whose items are one Tab stop, moved between with the arrow keys.</summary>
-public enum Roving : byte { None, Radio, Tabs, Segments, List, Grid, Options }
+public enum Roving : byte
+{
+    /// <summary>Not such a container: each item is a Tab stop.</summary>
+    None,
+    /// <summary>Radio buttons: all four arrows move, and round from the last to the first.</summary>
+    Radio,
+    /// <summary>Tabs: Left and Right move, or Up and Down too in tabs down the page; Home and End.</summary>
+    Tabs,
+    /// <summary>A segmented control: Left and Right move; Home and End.</summary>
+    Segments,
+    /// <summary>A list of rows, a virtual one too: its state moves by row, and to its ends.</summary>
+    List,
+    /// <summary>Cells in rows and columns, a calendar's days: its state moves by cell and by row.</summary>
+    Grid,
+    /// <summary>A list box's options: Up and Down move and stop at the ends; Home and End.</summary>
+    Options,
+}
 
 // What an element is to a text of several paragraphs (Edits, ShowsBlock): the one that holds them, or one of them
 // (OptionIndex holds which).

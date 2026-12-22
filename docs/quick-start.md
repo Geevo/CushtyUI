@@ -144,6 +144,9 @@ means the dialog's element (`click "Refund" button`).
   px, 80 to 4,000), and a selection in rows with ids outlives them: rows that leave and come back are selected again.
 - Gradients: `.Gradient(GradientFill.Linear(from, to, 90))` (`Radial`, `Stripes`, and `Checker(colour,
   ColorF.Transparent, 8)` behind a transparent image).
+- Drawing: `.Dots(Colors.Border, 20)` fills with a grid of dots 20 px apart, `Line(x0, y0, x1, y1)` and
+  `Arrow(x0, y0, x1, y1, Colors.Accent, 3)` run between two points of the element they are in, over or under its
+  other children as they come in the code. A click goes through them (`.HitTest()` with an `.OnClick(...)` takes it).
 - Look: `Fill Border(1, theme.Border) Radius Shadow Opacity Glass LinearGradient TextColor FontSize Bold Italic Underline TextAlign
   Ellipsis`; motion is on by default, `.Snap()` off, `.Animate(spring)` another; the system's reduced motion and
   text size apply by themselves (`TextScale`; headless `textscale 1.5`, `motion reduced`). A path keeps its end with
@@ -230,8 +233,8 @@ means the dialog's element (`click "Refund" button`).
   elements around and a null command binding nothing (`.OnKey(Keys.Escape, replying ? CancelCommand : null)`; on a
   one-line field an Escape bound neither on it nor around it leaves it; Tab is bound only on the focused element itself, an editor indenting,
   and then needs a key that unbinds it, `tabMoves ? null : IndentCommand`). Window-wide keys:
-  `Shortcut(Keys.F, KeyModifiers.Ctrl, FindCommand)`, `Shortcut(Keys.Delete, DeleteCommand)`; `Keys.Down Up Enter Escape Tab F1..` are the key codes, and `Keys.BrowserBack`/`BrowserForward` a mouse's
-  side buttons too. `Content("Inbox")`, one a window, is what it shows: a column that fills its room, the
+  `Shortcut(Keys.F, KeyModifiers.Ctrl, FindCommand)`, `Shortcut(Keys.Delete, DeleteCommand)`; the codes are
+  under "Key names" below. `Content("Inbox")`, one a window, is what it shows: a column that fills its room, the
   window's main landmark and its title, following the page placed in it. Timers are asked for in a render too, each
   render that still wants one: `At(_uploadNext, StepCommand)` runs a command when the clock (`Now`) reaches a time,
   once for that time, and an infinite time asks for nothing; `RenderAt(Math.Floor(Now) + 1)` renders at a time (a
@@ -408,6 +411,48 @@ means the dialog's element (`click "Refund" button`).
   a size off the scale. A scrollbar easier to grab:
   `Theme.Dark with { ScrollbarHoverThickness = 10, ScrollbarHover = ... }` widens and lights it under the pointer;
   `.Scrollbars(gutter: true)` keeps text out from under the bars (code, a document).
+
+## Key names
+
+`Keys.` and one of: `A` to `Z`, `D0` to `D9`, `F1` to `F12`; `Enter Escape Tab Space Backspace Delete Insert`;
+`Left Right Up Down Home End PageUp PageDown`; `Comma Period Slash Backslash Semicolon Quote LeftBracket RightBracket
+Minus EqualsSign Backquote`, each by what it types without Shift, so Ctrl and + is `EqualsSign` with `KeyModifiers.Ctrl`;
+`KeypadEnter` (a binding for `Enter` hears it too); `Application`, the context-menu key (`Menu` on some keyboards); `BrowserBack` and
+`BrowserForward`, a mouse's side buttons too. Modifiers: `KeyModifiers.Ctrl`, `Shift`, `Alt` and `Meta` (the Windows
+key, or Command on a Mac), joined with `|`. A script writes them in small letters: `key ctrl+shift+p`, `key pagedown`,
+`key ctrl+equals`.
+
+## A test
+
+`HeadlessHost` runs the app in a test as a script does, with no window. In a test project of any kind (this one is
+xUnit) that references the app's project:
+
+```csharp
+public sealed class NotesTests
+{
+    [Fact]
+    public void ANoteIsAddedAndRemoved()
+    {
+        using FontLibrary? fonts = FontLibrary.CreateDefault();   // the system's; with none, text has no size
+        using var host = new HeadlessHost(
+            new NotesApp(), new HeadlessOptions { Width = 900, Height = 600, Fonts = fonts });
+        host.Settle();                                            // the first render, and any motion, done
+
+        host.Click("Add note", Role.Button);
+        host.Settle();
+        Assert.Equal("Remove Note 2", host.Find("Remove Note 2", Role.Button).Name);
+
+        host.Click("Remove Note 2", Role.Button);
+        host.Settle();
+        Assert.Empty(host.FindAll("Remove Note 2"));
+        Assert.Empty(host.Check());                               // unnamed controls, cut-off text and the rest
+    }
+}
+```
+
+`host.Type("milk")` types into what has the focus and `host.Key(Keys.S, KeyModifiers.Ctrl)` presses keys;
+`host.Advance(5)` moves the clock, for a timer or a toast; `host.Find("Save", Role.Button).Bounds` is where an element
+is; `host.Capture()` is a picture of the window. `Render = false` in the options needs no GPU, and has no `Capture`.
 
 ## More, in the gpu-cs repository (not in the package)
 
