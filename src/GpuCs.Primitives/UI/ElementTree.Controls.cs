@@ -280,8 +280,11 @@ public sealed partial class ElementTree<TMsg> : IControlHost<TMsg>, IControlElem
         }
     }
 
-    RectF IControlHost.BoundsOf(int node, int part) =>
-        _parts.Find(node, part) is >= 0 and int found ? _onScreen.BoundsOf(found) : default;
+    RectF IControlHost.BoundsOf(int node, int part)
+    {
+        SizeReads++;
+        return _parts.Find(node, part) is >= 0 and int found ? _onScreen.BoundsOf(found) : default;
+    }
 
     float IControlHost.NaturalWidthOf(int node, int part) =>
         _parts.Find(node, part) is >= 0 and int found ? NaturalWidth(found) : 0;

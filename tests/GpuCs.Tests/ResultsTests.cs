@@ -146,7 +146,8 @@ public class ResultsTests
         await Assert.That(Lit(host)).IsNull();
 
         app.Waiting = false;
-        host.Resize(601, 400);
+        app.Invalidate();
+        host.Pump();
         host.Settle();
         await Assert.That(Lit(host)?.Name).IsEqualTo("Item 0");
 
@@ -166,10 +167,12 @@ public class ResultsTests
         host.Type("t");
         host.Settle();
         app.Waiting = true;
-        host.Resize(601, 400);
+        app.Invalidate();
+        host.Pump();
         host.Settle();
         app.Waiting = false;
-        host.Resize(602, 400);
+        app.Invalidate();
+        host.Pump();
         host.Settle();
         await Assert.That(Lit(host)?.Name).IsEqualTo("Item 0");
 
@@ -192,7 +195,8 @@ public class ResultsTests
         await Assert.That(Lit(host)?.Name).IsEqualTo("Item 1");
 
         app.Disabled = 2;
-        host.Resize(601, 400);
+        app.Invalidate();
+        host.Pump();
         host.Settle();
         host.Key(Keys.Down);
         host.Settle();
@@ -214,7 +218,8 @@ public class ResultsTests
             app.Items[i] += 100;
         }
 
-        host.Resize(601, 400);
+        app.Invalidate();
+        host.Pump();
         host.Settle();
         await Assert.That(Lit(host)?.Name).IsEqualTo("Item 100");
     }
@@ -231,7 +236,8 @@ public class ResultsTests
         await Assert.That(Lit(host)).IsNull();
 
         app.AllDisabled = false;
-        host.Resize(601, 400);
+        app.Invalidate();
+        host.Pump();
         host.Settle();
         host.Key(Keys.Enter);
         host.Settle();
@@ -249,7 +255,8 @@ public class ResultsTests
         host.Key(Keys.Down);
         host.Settle();
         app.Items.Reverse();
-        host.Resize(601, 400);
+        app.Invalidate();
+        host.Pump();
         host.Settle();
 
         SemanticNode lit = Lit(host)!;

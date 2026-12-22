@@ -1033,9 +1033,65 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
 
     public sealed override void OnResize(UiContext ui)
     {
+        bool sameScale = Tree.PixelScale == ui.Scale;
         Tree.PixelScale = ui.Scale;
-        Rebuild(ui, animate: false); // live resize snaps; springs would lag the window edge
+        if (!sameScale || !DescribedAlike(ui) || !LayOutAgain(ui))
+        {
+            Rebuild(ui, animate: false); // live resize snaps; springs would lag the window edge
+        }
     }
+
+    // Whether the page would be described at the window's new size as it was at the last: nothing has changed since,
+    // it read no size as it rendered, and it's on the same side of the widths it asked about. A tooltip, a drag, the
+    // inspector and a page rendering each frame go by more than that.
+    private bool DescribedAlike(UiContext ui) =>
+        !_invalid
+        && !_readSizes
+        && _ui.DescribedAlikeAt(ui.Size.Width)
+        && _nextFrameTick < 0
+        && _inspector == null
+        && RenderStats.TooltipShownFor <= 0
+        && _requests.Count == 0
+        && _retries.Count == 0
+        && _language == AppLanguage.Version
+        && !Tree.MiddleScroll.Active
+        && !Tree.DragActive
+        && HasWindowState(ui);
+
+    // Lays the page out at the window's new size without describing it: a drag of the window's edge does it for each
+    // size, and describing a page of many rows took longer than laying it out. False where the layout asks for the
+    // page again: a list with other rows in view, or a container across a width it asked about.
+    private bool LayOutAgain(UiContext ui)
+    {
+        long start = Stopwatch.GetTimestamp();
+        Tree.Resize(ui.Size.Width, ui.Size.Height, ui.Now);
+        if (Tree.VirtualWindowsStale || Tree.WidthQueriesStale)
+        {
+            return false;
+        }
+
+        RenderStats.LayoutsAlone++;
+        if (_ui.CustomFrame && OperatingSystem.IsWindows())
+        {
+            ShowMaximizeButton(ui);
+        }
+
+        if (RebuildOwed(ui, animate: false))
+        {
+            return true;
+        }
+
+        Tree.NativeViews?.Place(ui);
+        if (_pointerInside)
+        {
+            SyncCursor(ui, _pointerX, _pointerY);
+        }
+
+        RenderStats.LastUpdateMs = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+        return true;
+    }
+
+    private bool _readSizes = true; // the last render read the window's size or an element's
 
     public sealed override void OnEventsHandled(UiContext ui)
     {
@@ -1488,7 +1544,7 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
         scratch.Theme = _ui.Theme;
         scratch.TextScale = _ui.TextScale;
         scratch.ReducedTransparency = _ui.ReducedTransparency;
-        scratch.Reset(_ui.Width, _ui.Height);
+        scratch.Reset(_ui.Size.Width, _ui.Size.Height);
         scratch.Now = _ui.Now;
         view.Render(scratch);
         scratch.Finish();
@@ -2047,7 +2103,9 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
         _invalid = false;
         TakeWindowState(ui);
         long elementsBefore = Tree.ElementsMadeOrRemoved;
+        (int windowReads, int elementReads) = (ui.SizeReads, Tree.SizeReads);
         DescribeAndUpdate(ui, animate);
+        _readSizes = ui.SizeReads != windowReads || Tree.SizeReads != elementReads;
         if (_ui.CustomFrame && OperatingSystem.IsWindows())
         {
             ShowMaximizeButton(ui);
@@ -2058,7 +2116,7 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
         for (int pass = 0; pass < 2 && Tree.VirtualWindowsStale; pass++)
         {
             // A row revealed out of the part of a long document laid out: the rows round it are described now.
-            _ui.Reset(ui.Width, ui.Height);
+            _ui.Reset(ui.Size.Width, ui.Size.Height);
             _ui.Now = ui.Now;
             TimedRender();
             Tree.Update(_ui, ui.Now, animate);
@@ -2113,6 +2171,19 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
         _ui.AppIcon = ui.AppIcon;
     }
 
+    // Whether what TakeWindowState takes is as it was.
+    private bool HasWindowState(UiContext ui) =>
+        ReferenceEquals(_theme.Resolve(ui.SystemTheme), _ui.Theme)
+        && _ui.ReducedTransparency == ui.ReducedTransparency
+        && _ui.TextScale == ui.TextScale
+        && _ui.CustomFrame == (ui.Frame != WindowFrame.System)
+        && _ui.WindowMaximized == ui.IsMaximized
+        && _ui.WindowActive == ui.IsActive
+        && _ui.CanDragOut == ui.CanDragOut
+        && _ui.WindowCapabilities == ui.WindowCapabilities
+        && ReferenceEquals(_ui.FrameStyle, ui.FrameStyle)
+        && ReferenceEquals(_ui.AppIcon, ui.AppIcon);
+
     // The page described and the tree updated from it. A pass can leave a virtualised list needing other rows (first
     // layout, a resize), or a container asked Below laid out across the width it answered for: describe again. Twice
     // is enough: the second pass is laid out at the sizes the first one settled. One more drops a tooltip whose
@@ -2122,7 +2193,7 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
         int windowPasses = 0;
         for (int pass = 0; pass < 3; pass++)
         {
-            _ui.Reset(ui.Width, ui.Height);
+            _ui.Reset(ui.Size.Width, ui.Size.Height);
             _ui.Now = ui.Now;
             long renderBefore = GC.GetAllocatedBytesForCurrentThread();
             TimedRender();

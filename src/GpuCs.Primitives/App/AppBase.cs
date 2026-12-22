@@ -35,7 +35,7 @@ public abstract class AppBase
     /// <summary>
     /// The window changed: <paramref name="changes"/> says what (its state, size, position, activation, screen or
     /// scale). Called once per change, after the events that made it; the views render again for any but a move or
-    /// a resize, which lay them out again anyway. This is for acting once, as saving the size or pausing a video
+    /// a resize, which lays them out again. This is for acting once, as saving the size or pausing a video
     /// while minimised. A scale change is the moment to reload images drawn for the old one.
     /// </summary>
     public virtual void OnWindowChanged(UiContext ui, WindowChanges changes)

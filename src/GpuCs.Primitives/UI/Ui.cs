@@ -368,8 +368,40 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     public float TextScale { get; internal set; } = 1;
 
     /// <summary>Viewport size in logical pixels for this pass.</summary>
-    public float Width { get; private set; }
-    public float Height { get; private set; }
+    public float Width
+    {
+        get
+        {
+            _sizeRead = true;
+            return _width;
+        }
+    }
+
+    /// <inheritdoc cref="Width"/>
+    public float Height
+    {
+        get
+        {
+            _sizeRead = true;
+            return _height;
+        }
+    }
+
+    // The size as the framework reads it, which checks what it made of it once it's laid out (VirtualWindowsStale).
+    internal (float Width, float Height) Size => (_width, _height);
+    private float _width;
+    private float _height;
+
+    // What this pass went by of the window's size: the size itself, or only which side of the widths asked Below.
+    private bool _sizeRead;
+    private float _narrowest;
+    private float _widest;
+
+    /// <summary>
+    /// Whether the window at another width would be described as it was, going by what the description read of its
+    /// size: nothing, or whether it's <see cref="Below"/> widths it's on the same side of.
+    /// </summary>
+    internal bool DescribedAlikeAt(float width) => !_sizeRead && width >= _narrowest && width < _widest;
 
     /// <summary>
     /// Whether the window is narrower than <paramref name="width"/> logical px, for a layout that changes with the
@@ -379,7 +411,17 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     public bool Below(float width)
     {
         Remember(width);
-        return Width < width;
+        bool below = _width < width;
+        if (below)
+        {
+            _widest = MathF.Min(_widest, width);
+        }
+        else
+        {
+            _narrowest = MathF.Max(_narrowest, width);
+        }
+
+        return below;
     }
 
     /// <summary>
@@ -439,8 +481,8 @@ public sealed partial class Ui<TMsg> where TMsg : struct
 
     internal void Reset(float width, float height)
     {
-        Width = width;
-        Height = height;
+        (_width, _height) = (width, height);
+        (_sizeRead, _narrowest, _widest) = (false, 0, float.PositiveInfinity);
         Resizing = false;
         // Slots the last pass didn't reach still hold what a longer one before it described (an icon's path, a
         // text, an editor): cleared, so what's no longer shown can be collected.
@@ -734,7 +776,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
             // Not laid out yet and starting at its end: the rows a window's height or two above the end.
             int from = fresh.RowAt(
                 Math.Max(
-                    0, fresh.TopOf(fresh.Count) + (fresh.Count * desc.Layout.Gap) - (2 * Height)), desc.Layout.Gap);
+                    0, fresh.TopOf(fresh.Count) + (fresh.Count * desc.Layout.Gap) - (2 * _height)), desc.Layout.Gap);
             list.First = Math.Min(from, fresh.Count);
             list.End = fresh.Count;
             return new VirtualWindow(list.First, list.End);
@@ -745,12 +787,12 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         {
             desc.Path = OpenPath();
             found = control.State != null
-                ? Windows.WindowFor(control.State, list.Count, stride, Height)
-                : Windows.WindowFor(desc.Path, list.Count, stride, Height);
+                ? Windows.WindowFor(control.State, list.Count, stride, _height)
+                : Windows.WindowFor(desc.Path, list.Count, stride, _height);
         }
 
         VirtualWindow window = found
-            ?? new VirtualWindow(0, Math.Min(list.Count, (int)MathF.Ceiling(Height / stride) * 2));
+            ?? new VirtualWindow(0, Math.Min(list.Count, (int)MathF.Ceiling(_height / stride) * 2));
         list.First = window.First;
         list.End = window.End;
         return AppRows(in list, window);

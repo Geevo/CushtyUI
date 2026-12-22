@@ -399,6 +399,31 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
         bool typed = _typed;
         _snapPaint = _themeFade = _typed = false;
 
+        LayOut(typed);
+        FinishReplacements();
+        _morphFromCount = 0;
+        TellKeptSpans(ui);
+    }
+
+    /// <summary>
+    /// Lays the elements there are out in a window of another size, everything in its place at once: what
+    /// <see cref="Update"/> does for a description that is the same but for the size.
+    /// </summary>
+    internal void Resize(float width, float height, double now)
+    {
+        Now = now;
+        _animateLayout = false;
+        LastCommands = 0;
+        ref LayoutStyle window = ref _nodes[0].Layout;
+        window.Width = Length.Px(width);
+        window.Height = Length.Px(height);
+        _nodes.MarkDirty(0);
+        LayOut(typed: false);
+    }
+
+    // Places the elements, then what goes by where they are.
+    private void LayOut(bool typed)
+    {
         _layout.Run();
         _sections.Measure();
         _stickies.Sync();
@@ -437,9 +462,6 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
         _matches.Sync();
         _pageSelection.Refresh();
         _semanticChanges++;
-        FinishReplacements();
-        _morphFromCount = 0;
-        TellKeptSpans(ui);
     }
 
     // The next render can leave out the spans of a paragraph that keeps them (Ui.StyledSpans).
@@ -1702,10 +1724,11 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
             MathF.Max(0, node.Rect.Height - nodeLayout.Padding.Vertical));
         if (node.HasSentText
             && node.SentTextVersion == node.TextVersion
-            && node.SentTextBox == box
+            && (node.SentTextBox == box || PlacesAlike(in node, layout, box))
             && node.Marks is not { Stale: true }
             && !_fieldDrawing.HasChanged(index, layout))
         {
+            node.SentTextBox = box;
             return;
         }
 
@@ -1736,6 +1759,16 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
         node.SentTextVersion = node.TextVersion;
         node.SentTextBox = box;
         _marks.Send(index);
+    }
+
+    // Whether text sent for one box is where another would have it: a label at the start of a box given another width.
+    // A field's caret, selection and scrolling go by its box too, so it's sent again.
+    private static bool PlacesAlike(in Node node, TextLayout layout, Vector4 box)
+    {
+        Vector4 sent = node.SentTextBox;
+        return node.Field == null
+            && (sent.X, sent.Y) == (box.X, box.Y)
+            && layout.PlacesAlike(new Vector2(sent.Z, sent.W), new Vector2(box.Z, box.W));
     }
 
     /// <summary>

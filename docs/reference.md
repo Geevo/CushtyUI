@@ -1255,8 +1255,10 @@ system says), `Window.Scale` its pixels to a logical px, `Window.IsActive` wheth
 
 What changed is told once after each batch, to `OnWindowChanged(ui, changes)`, whose flags are `State`, `Size`,
 `Position`, `Active`, `Screen`, `Scale`, `TopMost`, `Capabilities` and `Resizing` (a resize by the frame began or
-ended: `Window.IsResizing`). The page renders again after any change but a move or a resize, which lay it out again
-anyway. A window moved to a screen of another scale renders at the new scale at the same logical size, its text and
+ended: `Window.IsResizing`). The page renders again after any change but a move or a resize. A
+resize lays it out again, and renders it only if it read a size as it rendered (the window's, an element's bounds or
+scroll position) or crossed a width it asked `Below`: page state changed outside a command shows after `Invalidate()`,
+not at the next resize. A window moved to a screen of another scale renders at the new scale at the same logical size, its text and
 images sharp there; headless, `scale 2` plays it (`host.SetScale(2)`).
 
 A request the platform can't honour does nothing: `Window.Can(WindowCapabilities.Position)` says before asking.

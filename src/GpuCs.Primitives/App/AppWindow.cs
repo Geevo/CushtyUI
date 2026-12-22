@@ -214,7 +214,12 @@ public sealed class AppWindow
     /// </summary>
     public WindowBounds Bounds
     {
-        get => Controls?.Bounds ?? new WindowBounds(Options.X, Options.Y, Options.Width, Options.Height);
+        get
+        {
+            NoteSizeRead();
+            return Controls?.Bounds ?? new WindowBounds(Options.X, Options.Y, Options.Width, Options.Height);
+        }
+
         set => Request(ref _wantBounds, value);
     }
 
@@ -224,8 +229,23 @@ public sealed class AppWindow
     /// <see cref="State"/>: while it is maximised, minimised or full screen, the bounds it had before; otherwise
     /// <see cref="Bounds"/>.
     /// </summary>
-    public WindowBounds RestoredBounds =>
-        Controls?.RestoredBounds ?? new WindowBounds(Options.X, Options.Y, Options.Width, Options.Height);
+    public WindowBounds RestoredBounds
+    {
+        get
+        {
+            NoteSizeRead();
+            return Controls?.RestoredBounds
+                ?? new WindowBounds(Options.X, Options.Y, Options.Width, Options.Height);
+        }
+    }
+
+    private void NoteSizeRead()
+    {
+        if (Ui is { } ui)
+        {
+            ui.SizeReads++;
+        }
+    }
 
     /// <summary>Who draws the window's frame: the system, the app, or nobody.</summary>
     public WindowFrame Frame => Options.Frame;
