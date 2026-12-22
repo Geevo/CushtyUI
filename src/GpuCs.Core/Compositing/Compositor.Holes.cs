@@ -90,7 +90,7 @@ public sealed partial class Compositor
                 Bounds = new Vector4(frame.Rect.X, frame.Rect.Y, width, height),
                 CornerRadii = new Vector4(corner),
                 Clip = ToVector(frame.Clip),
-                ClipRadii = frame.ClipRadii,
+                ClipRadii = compositor._corners[frame.ClipCorners],
                 Opacity = frame.Opacity,
             });
         }

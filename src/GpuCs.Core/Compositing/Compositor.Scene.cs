@@ -91,9 +91,9 @@ public sealed partial class Compositor
         // not drawn, and comes back: it keeps them coming while what clips it shows. Any other loop moves where
         // it is, so one culled is out of sight (scrolled off) and asks for none.
         bool looping = visual.Xf != 0
-            && _xforms[visual.Xf - 1].Loop != LoopKind.None
-            && !_xforms[visual.Xf - 1].SpinHeld;
-        bool sweeping = looping && _xforms[visual.Xf - 1].Loop == LoopKind.Sweep;
+            && _xforms[visual.Xf].Loop != LoopKind.None
+            && !_xforms[visual.Xf].SpinHeld;
+        bool sweeping = looping && _xforms[visual.Xf].Loop == LoopKind.Sweep;
         if (sweeping
             && !frame.Visible
             && visual.ClipIndex >= 0
@@ -115,7 +115,7 @@ public sealed partial class Compositor
             return;
         }
 
-        if (visual.ScrollbarSize > 0 && visual.Scrollable)
+        if (visual.Scrollable && _details[visual.Detail].ScrollbarSize > 0)
         {
             PushBar(index);
         }
@@ -126,8 +126,9 @@ public sealed partial class Compositor
         }
 
         scene.CurrentTransform = frame.World;
-        scene.CurrentClipRadii = frame.ClipRadii;
-        if (visual.BoxRects > 0)
+        scene.CurrentClipRadii = _corners[frame.ClipCorners];
+        _textClip = visual.ClipText ? InsideBorder(ref visual, frame.Rect, frame.ChildClip, time) : frame.Clip;
+        if (_details[visual.Detail].BoxRects > 0)
         {
             counts.Glyphs += EmitSpan(scene, ref visual, ref frame, opacity, scale, time);
             return;
@@ -151,7 +152,8 @@ public sealed partial class Compositor
     private int EmitSpan(Scene.Scene scene, ref Visual visual, ref Frame frame, float opacity, float scale, double time)
     {
         EmitRects(scene, ref visual, ref frame, opacity, CommandKind.BoxRect, time);
-        bool marks = visual.RectFill > visual.BoxRects;
+        ref Detail detail = ref _details[visual.Detail];
+        bool marks = detail.RectFill > detail.BoxRects;
         if (marks)
         {
             EmitRects(scene, ref visual, ref frame, opacity, CommandKind.MatchRect, time);
@@ -173,8 +175,6 @@ public sealed partial class Compositor
         return glyphs;
     }
 
-    private static Extra s_noExtra; // never written: Gradient stays None
-
     // An element's box: a liquid group's shape, its shadow, then glass, a gradient or a fill with its border, and a
     // ring's arc over its track.
     private void EmitBox(
@@ -182,7 +182,8 @@ public sealed partial class Compositor
         double time)
     {
         Reading tracks = _tracks.Read(visual.TrackSlot);
-        ref Extra extra = ref visual.Extra != 0 ? ref _extras[visual.Extra - 1] : ref s_noExtra;
+        ref Extra extra = ref _extras[visual.Extra];
+        Reading extraTracks = _extraTracks.Read(extra.Tracks);
         // A liquid group draws its members' boxes as one shape; members then draw only their contents.
         if (extra.LiquidBlend > 0)
         {
@@ -198,7 +199,7 @@ public sealed partial class Compositor
 
         if (visual.Extra != 0)
         {
-            EmitShadow(scene, ref extra, tracks, ref frame, width, height, opacity, time);
+            EmitShadow(scene, extraTracks, tracks, ref frame, width, height, opacity, time);
         }
 
         // Invisible containers (no fill, no border) exist for layout and hit testing only.
@@ -217,15 +218,15 @@ public sealed partial class Compositor
         }
 
         bool gradient = !glass && extra.Gradient != UI.GradientKind.None && sized
-            && (tracks.Value(Alpha, time) > 0 || extra.Tracks[GradientRed + 3].Value(time) > 0);
+            && (tracks.Value(Alpha, time) > 0 || extraTracks.Value(GradientRed + 3, time) > 0);
         // A ring's arc goes over its border, the track: drawn after it, below.
         bool ring = gradient && extra.Gradient == UI.GradientKind.Ring;
         if (gradient && !ring)
         {
             ref QuadPrimitive quad = ref AddBoxQuad(scene, ref frame, tracks, width, height, opacity, time);
             quad.Background = Straight(tracks, Red, time);
-            quad.BorderColor = Straight(ref extra.Tracks, GradientRed, time);
-            quad.BorderWidth = (float)extra.Tracks[GradientAngle].Value(time);
+            quad.BorderColor = Straight(extraTracks, GradientRed, time);
+            quad.BorderWidth = (float)extraTracks.Value(GradientAngle, time);
             quad.GlyphScale = extra.Gradient switch
             {
                 UI.GradientKind.Radial => 1,
@@ -258,7 +259,8 @@ public sealed partial class Compositor
 
         if (ring)
         {
-            EmitRing(scene, ref extra, tracks, ref frame, width, height, opacity, time);
+            EmitRing(
+                scene, extra.StripeWidth, extraTracks, tracks, ref frame, width, height, opacity, time);
         }
     }
 
@@ -290,7 +292,8 @@ public sealed partial class Compositor
             counts.Glyphs += EmitPath(scene, ref visual, ref frame, opacity, scale, time);
         }
 
-        if (visual.RectFill > 2 && _rects[visual.RectStart].Kind == CommandKind.PlotStyle)
+        ref Detail detail = ref _details[visual.Detail];
+        if (detail.RectFill > 2 && _rects[detail.RectStart].Kind == CommandKind.PlotStyle)
         {
             EmitPlot(scene, ref visual, ref frame, opacity, time);
         }
@@ -303,21 +306,22 @@ public sealed partial class Compositor
         // A multi-line field scrolls its own text, caret and marks, not children: they move by its offset, clipped
         // to it as they always are, while its box and bar stay put.
         RectF box = frame.Rect;
-        RectF textClip = frame.TextClip;
+        RectF textClip = _textClip;
         RectF childClip = frame.ChildClip;
         // Its run is in two parts then, each going down: the text, and the numbers after it.
-        bool pinned = visual.ClipText && visual.PinnedGlyphs > 0;
+        ref Detail detail = ref _details[visual.Detail];
+        bool pinned = visual.ClipText && detail.PinnedGlyphs > 0;
         if (visual.ClipText && visual.Scrollable)
         {
             frame.Rect = new RectF(
-                box.X - (float)visual.BaseScrollX, box.Y - (float)visual.BaseScrollY, box.Width, box.Height);
+                box.X - (float)detail.BaseScrollX, box.Y - (float)detail.BaseScrollY, box.Width, box.Height);
         }
 
         if (pinned)
         {
             // Line numbers at its left: what scrolls across goes under the gutter they stay in.
-            float edge = box.X + visual.PinnedEdge;
-            frame.TextClip = ClipLeft(textClip, edge);
+            float edge = box.X + detail.PinnedEdge;
+            _textClip = ClipLeft(textClip, edge);
             frame.ChildClip = ClipLeft(childClip, edge);
         }
 
@@ -327,7 +331,7 @@ public sealed partial class Compositor
             EmitDecorations(scene, ref frame, opacity, underlines: false, time);
         }
 
-        bool marks = visual.RectFill > 0;
+        bool marks = detail.RectFill > 0;
         if (marks)
         {
             EmitRects(scene, ref visual, ref frame, opacity, CommandKind.MatchRect, time);
@@ -338,7 +342,7 @@ public sealed partial class Compositor
         int glyphs = 0;
         if (visual.GlyphFill > 0 && Glyphs != null)
         {
-            int scrolls = pinned ? Math.Max(0, visual.GlyphFill - visual.PinnedGlyphs) : visual.GlyphFill;
+            int scrolls = pinned ? Math.Max(0, visual.GlyphFill - detail.PinnedGlyphs) : visual.GlyphFill;
             glyphs = EmitGlyphs(scene, ref visual, ref frame, opacity, scale, time, 0, scrolls);
             if (scrolls < visual.GlyphFill)
             {
@@ -363,7 +367,7 @@ public sealed partial class Compositor
         }
 
         frame.Rect = box;
-        frame.TextClip = textClip;
+        _textClip = textClip;
         frame.ChildClip = childClip;
         return glyphs;
     }
@@ -464,12 +468,10 @@ public sealed partial class Compositor
 
     private double _sceneTime; // the time the scene being built is drawn at
 
-    // What a container's content is clipped to: all of it, or short of the strip a scroller keeps for its bars.
-    // Where a visual's own text, caret and marks are drawn: a field's inside its border, so lines it scrolls pass
-    // under the border rather than over it (as they did, over a focused field's thicker one); anything else's in
-    // the clip it's drawn in.
-    private static RectF TextClip(ref Visual visual, ref Frame frame) =>
-        visual.ClipText ? frame.TextClip : frame.Clip;
+    // Where the own text, caret and marks of the visual being drawn go: a field's inside its border, so lines it
+    // scrolls pass under the border rather than over it (as they did, over a focused field's thicker one); anything
+    // else's in the clip it's drawn in.
+    private RectF _textClip;
 
     private RectF InsideBorder(ref Visual visual, RectF rect, RectF clip, double time)
     {
@@ -488,14 +490,10 @@ public sealed partial class Compositor
         return clip.Intersect(inside);
     }
 
+    // What a container's content is clipped to: all of it, or short of the strip a scroller keeps for its bars.
     private RectF ContentBox(ref Visual visual, RectF rect)
     {
-        if (visual.Extra == 0)
-        {
-            return rect;
-        }
-
-        Vector2 gutter = _extras[visual.Extra - 1].Gutter;
+        Vector2 gutter = _extras[visual.Extra].Gutter;
         if (gutter == Vector2.Zero)
         {
             return rect;
@@ -509,14 +507,15 @@ public sealed partial class Compositor
         ref Visual visual = ref _visuals[container];
         ref Frame frame = ref _frame[container];
         scene.CurrentTransform = frame.World;
-        scene.CurrentClipRadii = frame.ClipRadii;
+        scene.CurrentClipRadii = _corners[frame.ClipCorners];
         // With the pointer over its bar the thumb widens towards the content and takes the hover colour.
         float hover = 0;
-        float thickness = visual.ScrollbarSize;
+        ref Detail detail = ref _details[visual.Detail];
+        float thickness = detail.ScrollbarSize;
         if (visual.Extra != 0)
         {
-            ref Extra extra = ref _extras[visual.Extra - 1];
-            hover = Math.Clamp((float)extra.Tracks[BarHover].Value(_sceneTime), 0, 1);
+            ref Extra extra = ref _extras[visual.Extra];
+            hover = Math.Clamp((float)_extraTracks[extra.Tracks][BarHover].Value(_sceneTime), 0, 1);
             if (extra.BarHoverThickness > thickness)
             {
                 thickness += (extra.BarHoverThickness - thickness) * hover;
@@ -525,13 +524,13 @@ public sealed partial class Compositor
 
         for (int axis = 0; axis < 2; axis++)
         {
-            double offset = axis == 0 ? visual.BaseScrollX : visual.BaseScrollY;
-            Vector2 extent = visual.ScrollExtent;
-            if (axis == 1 && visual.ScrollDocument > 0)
+            double offset = axis == 0 ? detail.BaseScrollX : detail.BaseScrollY;
+            Vector2 extent = detail.ScrollExtent;
+            if (axis == 1 && detail.ScrollDocument > 0)
             {
                 // Part of a longer document: the thumb is where the view is in all of it.
-                offset += visual.ScrollOrigin;
-                extent.Y = visual.ScrollDocument;
+                offset += detail.ScrollOrigin;
+                extent.Y = detail.ScrollDocument;
             }
 
             if (!Scrollbars.Thumb(frame.Rect, extent, thickness, axis, offset, out RectF thumb))
@@ -585,7 +584,7 @@ public sealed partial class Compositor
         for (int j = root + 1; j < _count && count < MaxLiquidShapes; j++)
         {
             ref Visual member = ref _visuals[j];
-            if (member.Extra == 0 || _extras[member.Extra - 1].LiquidGroup != id)
+            if (_extras[member.Extra].LiquidGroup != id)
             {
                 continue;
             }
@@ -1038,7 +1037,7 @@ public sealed partial class Compositor
     /// </summary>
     private static void EmitShadow(
         Scene.Scene scene,
-        ref Extra extra,
+        Reading shadow,
         Reading tracks,
         ref Frame frame,
         float width,
@@ -1046,22 +1045,21 @@ public sealed partial class Compositor
         float opacity,
         double time)
     {
-        ref ExtraChannels channels = ref extra.Tracks;
-        Vector4 color = Straight(ref channels, ShadowRed, time);
+        Vector4 color = Straight(shadow, ShadowRed, time);
         if (color.W <= 0)
         {
             return;
         }
 
-        float spread = (float)channels[ShadowSpread].Value(time);
+        float spread = (float)shadow.Value(ShadowSpread, time);
         float castWidth = width + (2 * spread), castHeight = height + (2 * spread);
         if (castWidth <= 0 || castHeight <= 0)
         {
             return;
         }
 
-        float ox = (float)channels[ShadowX].Value(time), oy = (float)channels[ShadowY].Value(time);
-        float blur = MathF.Max(0, (float)channels[ShadowBlur].Value(time));
+        float ox = (float)shadow.Value(ShadowX, time), oy = (float)shadow.Value(ShadowY, time);
+        float blur = MathF.Max(0, (float)shadow.Value(ShadowBlur, time));
         float radius = Math.Clamp((float)tracks.Value(Radius, time), 0, MathF.Min(width, height) * 0.5f);
         if (radius > 0)
         {
@@ -1079,13 +1077,6 @@ public sealed partial class Compositor
         quad.Clip = ToVector(frame.Clip);
         quad.Kind = QuadPrimitive.KindShadow;
     }
-
-    private static Vector4 Straight(ref ExtraChannels tracks, int first, double time) =>
-        Straight(
-            (float)tracks[first].Value(time),
-            (float)tracks[first + 1].Value(time),
-            (float)tracks[first + 2].Value(time),
-            (float)tracks[first + 3].Value(time));
 
     private static Vector4 Straight(Reading tracks, int first, double time) =>
         Straight(
@@ -1152,14 +1143,15 @@ public sealed partial class Compositor
             return;
         }
 
-        Vector4 clip = ToVector(TextClip(ref visual, ref frame));
+        Vector4 clip = ToVector(_textClip);
         if (visual.ClipText)
         {
-            scene.CurrentClipRadii = frame.ChildClipRadii;
+            scene.CurrentClipRadii = _corners[frame.ChildClipCorners];
         }
 
         float scale = Scale;
-        ReadOnlySpan<TextRect> rects = _rects.AsSpan(visual.RectStart, visual.RectFill);
+        ref Detail detail = ref _details[visual.Detail];
+        ReadOnlySpan<TextRect> rects = _rects.AsSpan(detail.RectStart, detail.RectFill);
         foreach (ref readonly TextRect textRect in rects)
         {
             if (textRect.Kind != kind)
@@ -1214,7 +1206,8 @@ public sealed partial class Compositor
             return;
         }
 
-        ReadOnlySpan<TextRect> rects = _rects.AsSpan(visual.RectStart, visual.RectFill);
+        ref Detail detail = ref _details[visual.Detail];
+        ReadOnlySpan<TextRect> rects = _rects.AsSpan(detail.RectStart, detail.RectFill);
         float width = MathF.Max(0, rects[0].Rect.X), area = Math.Clamp(rects[0].Rect.Y, 0, 1);
         Vector4 fill = area > 0 ? color with { W = color.W * area } : default;
         RectF rect = frame.Rect;
@@ -1261,10 +1254,10 @@ public sealed partial class Compositor
     /// stripe width, from the fill colour to the gradient's. Nothing when the angle has sprung to 0 or below.
     /// </summary>
     private static void EmitRing(
-        Scene.Scene scene, ref Extra extra, Reading tracks, ref Frame frame, float width, float height,
-        float opacity, double time)
+        Scene.Scene scene, float thickness, Reading extraTracks, Reading tracks, ref Frame frame, float width,
+        float height, float opacity, double time)
     {
-        float sweep = (float)extra.Tracks[GradientAngle].Value(time);
+        float sweep = (float)extraTracks.Value(GradientAngle, time);
         if (sweep <= 0)
         {
             return;
@@ -1274,8 +1267,8 @@ public sealed partial class Compositor
         quad.Bounds = new Vector4(frame.Rect.X, frame.Rect.Y, width, height);
         quad.CornerRadii = new Vector4(0, sweep, 0, 0);
         quad.Background = Straight(tracks, Red, time);
-        quad.BorderColor = Straight(ref extra.Tracks, GradientRed, time);
-        quad.BorderWidth = MathF.Max(extra.StripeWidth, 0.5f);
+        quad.BorderColor = Straight(extraTracks, GradientRed, time);
+        quad.BorderWidth = MathF.Max(thickness, 0.5f);
         quad.Opacity = opacity;
         quad.Clip = ToVector(frame.Clip);
         quad.Kind = QuadPrimitive.KindArc;
@@ -1338,7 +1331,7 @@ public sealed partial class Compositor
             : SelectionColor.ToVector4();
         Vector4 clip = ToVector(frame.ChildClip);
         Vector4 radii = scene.CurrentClipRadii;
-        scene.CurrentClipRadii = frame.ChildClipRadii;
+        scene.CurrentClipRadii = _corners[frame.ChildClipCorners];
         for (int i = 0; i < _decoCount; i++)
         {
             if (_decoUnderline[i] != underlines)
@@ -1385,7 +1378,7 @@ public sealed partial class Compositor
         quad.Background = Straight(tracks, TextRed, time) with { W = 1 };
         quad.Opacity = opacity;
         quad.Clip = ToVector(frame.ChildClip);
-        quad.ClipRadii = frame.ChildClipRadii;
+        quad.ClipRadii = _corners[frame.ChildClipCorners];
         quad.Kind = QuadPrimitive.KindRect;
     }
 }

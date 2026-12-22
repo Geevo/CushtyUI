@@ -11,7 +11,8 @@ public sealed partial class Compositor
 {
     private double MaxScroll(ref Visual visual, int axis)
     {
-        float extent = axis == 0 ? visual.ScrollExtent.X : visual.ScrollExtent.Y;
+        Vector2 content = _details[visual.Detail].ScrollExtent;
+        float extent = axis == 0 ? content.X : content.Y;
         double size = _tracks[visual.TrackSlot][axis == 0 ? Width : Height].Target;
         return Math.Max(0, extent - size);
     }
@@ -43,7 +44,7 @@ public sealed partial class Compositor
             if (moved)
             {
                 visual.Live = true;
-                visual.LastScrollInput = time;
+                _details[visual.Detail].LastScrollInput = time;
             }
         }
 
@@ -68,7 +69,7 @@ public sealed partial class Compositor
         if (moved)
         {
             visual.Live = true;
-            visual.LastScrollInput = time;
+            _details[visual.Detail].LastScrollInput = time;
         }
     }
 
@@ -196,7 +197,7 @@ public sealed partial class Compositor
 
         if (any)
         {
-            visual.LastScrollInput = time;
+            _details[visual.Detail].LastScrollInput = time;
         }
     }
 
@@ -251,19 +252,23 @@ public sealed partial class Compositor
         }
 
         // Children are placed by the offset last presented, not the tracks: it goes with them.
-        visual.BaseScrollX = 0;
-        visual.BaseScrollY = 0;
-        visual.BaseScroll = default;
-        visual.ScrollCarry = default;
+        if (visual.Detail != 0)
+        {
+            ref Detail detail = ref _details[visual.Detail];
+            detail.BaseScrollX = 0;
+            detail.BaseScrollY = 0;
+            detail.ScrollCarry = default;
+            detail.ScrollExtent = default;
+            detail.ScrollbarSize = 0;
+        }
+
         visual.Scrollable = false;
         visual.StickToEnd = false;
         visual.Overscrolled = false;
         visual.ScrollbarDragging = false;
-        visual.ScrollExtent = default;
-        visual.ScrollbarSize = 0;
         if (visual.Extra != 0)
         {
-            _extras[visual.Extra - 1].Gutter = default;
+            _extras[visual.Extra].Gutter = default;
         }
     }
 

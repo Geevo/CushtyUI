@@ -33,7 +33,6 @@ public sealed partial class Compositor
         visual.TrackSlot = slot;
         visual.Id = id;
         visual.ClipIndex = -1;
-        visual.ScrollXIndex = -1;
         visual.Live = true;
         // Default: paint on top of everything created before. Keeps creation order for callers that never set it.
         visual.Order = _nextOrder++;
@@ -80,10 +79,9 @@ public sealed partial class Compositor
 
         ref Visual visual = ref _visuals[index];
         _glyphLive -= visual.GlyphCount;
-        _rectLive -= visual.RectCount;
-        _boxRectLive -= visual.BoxRects;
-        FreeExtra(ref visual);
-        FreeXform(ref visual);
+        _rectLive -= _details[visual.Detail].RectCount;
+        _boxRectLive -= _details[visual.Detail].BoxRects;
+        FreeSides(ref visual);
         // Leave a hole and close the holes once, before anything next walks the visuals: a list window
         // shift removes hundreds of rows in one batch, and shifting the array down for each of them
         // (to keep paint order) cost 15 µs a row, 4.5 ms of a 240 Hz scrollbar drag's frame.
@@ -92,7 +90,6 @@ public sealed partial class Compositor
         visual.TrackSlot = slot; // freed by Compact, once the hole is closed
         visual.Dead = true;
         visual.ClipIndex = -1;
-        visual.ScrollXIndex = -1;
         _dead++;
         _clipsDirty = true;
     }
@@ -134,6 +131,15 @@ public sealed partial class Compositor
     /// <summary>How many visuals, springs and glyphs the arrays hold room for (tests).</summary>
     internal (int Visuals, int Tracks, int Glyphs) Capacity => (_visuals.Length, _tracks.Capacity, _glyphs.Length);
 
+    /// <summary>
+    /// How many visuals have details, an extra and a transform of their own, and the extras there is room for (tests).
+    /// </summary>
+    internal (int Details, int Extras, int Transforms, int ExtraRoom) Sides =>
+        (_details.Count, _extras.Count, _xforms.Count, _extras.Capacity);
+
+    /// <summary>The glyphs the buffer they close up into has room for (tests).</summary>
+    internal int SpareGlyphs => _glyphsSpare.Length;
+
     /// <summary>How many visuals' springs there is room for: the most that moved at once (tests).</summary>
     internal int SpringCapacity => _tracks.SpringCapacity;
 
@@ -142,8 +148,9 @@ public sealed partial class Compositor
 
     /// <summary>
     /// Gives back what grew for a busier moment (<see cref="CommandKind.Trim"/>): the visuals close up, and their
-    /// arrays, their springs (renumbered in the visuals' own order), the paint order's keys, the frame and the glyph
-    /// and text-rect runs shrink to what is live where each holds four times that. Nothing drawn changes.
+    /// arrays, their springs (renumbered in the visuals' own order), the side tables, the paint order's keys, the
+    /// frame and the glyph and text-rect runs shrink to what is live where each holds four times that. Nothing drawn
+    /// changes.
     /// </summary>
     public void Trim()
     {
@@ -178,12 +185,20 @@ public sealed partial class Compositor
             }
         }
 
+        TrimSides();
+
         // CompactGlyphs and CompactRects copy the live runs into the spare buffer, which becomes the buffer.
-        int glyphs = Collections.Capacity.Trimmed(_glyphs.Length, _glyphLive, 1024);
+        int glyphs = Collections.Capacity.Trimmed(_glyphs.Length, _glyphLive, FirstGlyphs);
         if (glyphs < _glyphs.Length)
         {
             _glyphsSpare = new GlyphRef[glyphs];
             CompactGlyphs(0);
+        }
+
+        // At rest nothing is copied: the next CompactGlyphs makes a big page's spare again. A small one isn't worth it.
+        if (_glyphsSpare.Length > FirstGlyphs)
+        {
+            _glyphsSpare = [];
         }
 
         int rects = Collections.Capacity.Trimmed(_rects.Length, _rectLive, 64);
@@ -195,6 +210,48 @@ public sealed partial class Compositor
 
         Collections.Capacity.TrimExcess(_indexById, 64);
         Collections.Capacity.GiveBack(); // the last of a rest's trims: the app's tree trimmed before it sent this
+    }
+
+    // The side tables, closed up and renumbered in the visuals' own order.
+    private void TrimSides()
+    {
+        if (_details.HoldsTooMany)
+        {
+            Detail[] details = _details.StartOver();
+            for (int i = 0; i < _count; i++)
+            {
+                int had = _visuals[i].Detail;
+                _visuals[i].Detail = had == 0 ? 0 : _details.Keep(details[had]);
+            }
+        }
+
+        if (_xforms.HoldsTooMany)
+        {
+            Xform[] xforms = _xforms.StartOver();
+            for (int i = 0; i < _count; i++)
+            {
+                int had = _visuals[i].Xf;
+                _visuals[i].Xf = had == 0 ? 0 : _xforms.Keep(xforms[had]);
+            }
+        }
+
+        _extraTracks.TrimSprings();
+        if (_extras.HoldsTooMany)
+        {
+            Extra[] extras = _extras.StartOver();
+            for (int i = 0; i < _count; i++)
+            {
+                int had = _visuals[i].Extra;
+                _visuals[i].Extra = had == 0 ? 0 : _extras.Keep(extras[had]);
+            }
+
+            int count = _extras.Count + 1; // the blank one's slot is the first
+            _extraTracks.Trim(count, extra => _extras[extra].Tracks);
+            for (int extra = 0; extra < count; extra++)
+            {
+                _extras[extra].Tracks = extra;
+            }
+        }
     }
 
     /// <summary>Fade used when a popup closes.</summary>
@@ -318,7 +375,7 @@ public sealed partial class Compositor
             ref Visual visual = ref _visuals[i];
             if (visual.RetireGroup != visual.Id
                 || _tracks[visual.TrackSlot][Opacity].IsActive
-                || (visual.Xf != 0 && XformMoving(ref _xforms[visual.Xf - 1])))
+                || (visual.Xf != 0 && XformMoving(ref _xforms[visual.Xf])))
             {
                 continue;
             }
@@ -333,10 +390,9 @@ public sealed partial class Compositor
                 {
                     _indexById.Remove(other.Id);
                     _glyphLive -= other.GlyphCount;
-                    _rectLive -= other.RectCount;
-                    _boxRectLive -= other.BoxRects;
-                    FreeExtra(ref other);
-                    FreeXform(ref other);
+                    _rectLive -= _details[other.Detail].RectCount;
+                    _boxRectLive -= _details[other.Detail].BoxRects;
+                    FreeSides(ref other);
                     _tracks.Free(other.TrackSlot);
                     RetiringVisualCount--;
                     continue;
@@ -509,18 +565,19 @@ public sealed partial class Compositor
             // A second change soon after the first means the size is animating: every frame would
             // otherwise rasterize a new set of glyphs and churn the atlas. Draw from size buckets until
             // it has been still for FontSizeSettle, then once more sharp (a timed redraw).
-            if (visual.HasSizeChange && time - visual.SizeChangedAt < FontSizeSettle)
+            ref Detail detail = ref DetailOf(ref visual);
+            if (visual.HasSizeChange && time - detail.SizeChangedAt < FontSizeSettle)
             {
-                visual.SizeBucketUntil = time + FontSizeSettle;
-                if (!_sizeSettlePending || visual.SizeBucketUntil > _sizeSettleAt)
+                detail.SizeBucketUntil = time + FontSizeSettle;
+                if (!_sizeSettlePending || detail.SizeBucketUntil > _sizeSettleAt)
                 {
-                    _sizeSettleAt = visual.SizeBucketUntil;
+                    _sizeSettleAt = detail.SizeBucketUntil;
                 }
 
                 _sizeSettlePending = true;
             }
 
-            visual.SizeChangedAt = time;
+            detail.SizeChangedAt = time;
             visual.HasSizeChange = true;
         }
 
@@ -555,10 +612,9 @@ public sealed partial class Compositor
     }
 
     // Where a span's pieces are, with room for what its glyphs and marks reach past its lines, as EmitGlyphs leaves.
-    private static RectF PiecesOf(ref Visual visual, RectF rect)
+    private static RectF PiecesOf(Vector4 extent, float fontSize, RectF rect)
     {
-        float margin = visual.FontSize * 2;
-        Vector4 extent = visual.BoxExtent;
+        float margin = fontSize * 2;
         return new RectF(
             rect.X + extent.X - margin,
             rect.Y + extent.Y - margin,
@@ -568,9 +624,15 @@ public sealed partial class Compositor
 
     private void BeginRects(ref Visual visual, int count)
     {
-        _rectLive -= visual.RectCount;
-        _boxRectLive -= visual.BoxRects;
-        visual.RectCount = visual.RectFill = visual.BoxRects = 0;
+        if (visual.Detail == 0 && count <= 0)
+        {
+            return;
+        }
+
+        ref Detail detail = ref DetailOf(ref visual);
+        _rectLive -= detail.RectCount;
+        _boxRectLive -= detail.BoxRects;
+        detail.RectCount = detail.RectFill = detail.BoxRects = 0;
         if (count <= 0)
         {
             return;
@@ -581,8 +643,8 @@ public sealed partial class Compositor
             CompactRects(count);
         }
 
-        visual.RectStart = _rectTop;
-        visual.RectCount = count;
+        detail.RectStart = _rectTop;
+        detail.RectCount = count;
         _rectTop += count;
         _rectLive += count;
     }
@@ -605,15 +667,15 @@ public sealed partial class Compositor
         int top = 0;
         for (int i = 0; i < _count; i++)
         {
-            ref Visual visual = ref _visuals[i];
-            if (visual.RectCount == 0)
+            ref Detail detail = ref _details[_visuals[i].Detail];
+            if (detail.RectCount == 0)
             {
                 continue;
             }
 
-            Array.Copy(_rects, visual.RectStart, _rectsSpare, top, visual.RectCount);
-            visual.RectStart = top;
-            top += visual.RectCount;
+            Array.Copy(_rects, detail.RectStart, _rectsSpare, top, detail.RectCount);
+            detail.RectStart = top;
+            top += detail.RectCount;
         }
 
         (_rects, _rectsSpare) = (_rectsSpare, _rects);
@@ -640,6 +702,11 @@ public sealed partial class Compositor
             }
 
             _glyphsSpare = new GlyphRef[size];
+            _growths++;
+        }
+        else if (_glyphsSpare.Length == 0)
+        {
+            _glyphsSpare = new GlyphRef[_glyphs.Length]; // let go at a rest
             _growths++;
         }
 
