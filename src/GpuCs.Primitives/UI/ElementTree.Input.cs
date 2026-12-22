@@ -407,8 +407,15 @@ public sealed partial class ElementTree<TMsg>
     /// </summary>
     public bool TryGetLaidOutBounds(ElementId key, out RectF bounds) => TryGetLaidOutBoundsOfKey(key.Value, out bounds);
 
+    /// <summary>
+    /// How many times an element's bounds or scroll position were read by its id: a page that read them as it
+    /// rendered renders again at each size of the window.
+    /// </summary>
+    internal int SizeReads { get; private set; }
+
     private bool TryGetLaidOutBoundsOfKey(long key, out RectF bounds)
     {
+        SizeReads++;
         int node = WithKey(key);
         bounds = node >= 0 ? _nodes[node].Rect : default;
         return node >= 0;
@@ -416,6 +423,7 @@ public sealed partial class ElementTree<TMsg>
 
     private bool TryGetBoundsOfKey(long key, out RectF bounds)
     {
+        SizeReads++;
         int node = WithKey(key);
         bounds = node >= 0 ? _onScreen.BoundsOf(node) : default;
         return node >= 0;
@@ -543,6 +551,7 @@ public sealed partial class ElementTree<TMsg>
     public bool TryGetScrollOffset(ElementId key, out Vector2 offset)
     {
         offset = default;
+        SizeReads++;
         int node = ScrollerOfKey(key);
         if (node < 0 || Snapshot == null)
         {
@@ -561,6 +570,7 @@ public sealed partial class ElementTree<TMsg>
     public bool TryGetScrollRange(ElementId key, out Vector2 range)
     {
         range = default;
+        SizeReads++;
         int node = ScrollerOfKey(key);
         if (node < 0 || !_nodes[node].HasSentExtent)
         {

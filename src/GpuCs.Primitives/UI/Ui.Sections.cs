@@ -41,7 +41,7 @@ public sealed partial class Ui<TMsg>
             return new VirtualWindow(0, keys.Length);
         }
 
-        VirtualWindow window = Windows.SectionRows(section.Path, keys, desc.Layout.Gap, Height, out float above,
+        VirtualWindow window = Windows.SectionRows(section.Path, keys, desc.Layout.Gap, _height, out float above,
             out float below);
         section.First = window.First;
         section.End = window.End;

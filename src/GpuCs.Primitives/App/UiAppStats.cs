@@ -27,6 +27,11 @@ public sealed class UiAppStats
     /// <summary>Number of render passes so far (scroll frames and springs never add to it).</summary>
     public int RenderCount { get; internal set; }
 
+    /// <summary>
+    /// How many times the window was laid out at another size without rendering, as nothing it showed went by its size.
+    /// </summary>
+    public int LayoutsAlone { get; internal set; }
+
     /// <summary>Hover re-hit-tests caused by render-thread scrolling (no re-render involved).</summary>
     public int HoverRefreshes { get; internal set; }
 

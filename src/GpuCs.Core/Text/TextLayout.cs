@@ -1,3 +1,4 @@
+using System.Numerics;
 using System.Runtime.InteropServices;
 
 namespace GpuCs.Text;
@@ -395,8 +396,15 @@ public sealed partial class TextLayout
         }
 
         WrapWidth = wrapWidth;
-        return Break();
+        float wrap = Effective(wrapWidth);
+        bool brokenAlike = wrap > 0 && wrap >= _breaksFrom && wrap < _breaksTo; // 0 is no wrapping
+        return !brokenAlike && Break();
     }
+
+    // The wrap widths the lines there are would be broken alike at, from the widest that fitted up to the narrowest
+    // that didn't, as the last break measured them; none after a break that didn't measure (an edit's, a long text's).
+    private float _breaksFrom = float.PositiveInfinity;
+    private float _breaksTo;
 
     private void Shape(ITextShaper shaper)
     {
@@ -921,6 +929,7 @@ public sealed partial class TextLayout
         Width = 0;
         _nextTop = 0;
         float wrap = Effective(WrapWidth);
+        (_breaksFrom, _breaksTo) = wrap > 0 ? (0f, float.PositiveInfinity) : (float.PositiveInfinity, 0f);
         for (int paragraph = 0; paragraph < _paragraphCount; paragraph++)
         {
             changed |= BreakParagraph(paragraph, wrap);
@@ -939,8 +948,14 @@ public sealed partial class TextLayout
         int start = para.Start, end = start + para.Count, lineStart = start, lastBreak = -1;
         for (int i = start; wrap > 0 && i < end; i++)
         {
-            if (i > lineStart && Pen(i) + _shaped[i].Advance - Pen(lineStart) > wrap)
+            float reach = Pen(i) + _shaped[i].Advance - Pen(lineStart);
+            if (i > lineStart && reach <= wrap)
             {
+                _breaksFrom = MathF.Max(_breaksFrom, reach);
+            }
+            else if (i > lineStart)
+            {
+                _breaksTo = MathF.Min(_breaksTo, reach);
                 int lineEnd = lastBreak > lineStart ? lastBreak : i;
                 // A forced mid-word break still keeps a cluster (base + marks, a ligature) together.
                 while (lastBreak <= lineStart
@@ -981,6 +996,7 @@ public sealed partial class TextLayout
     /// </summary>
     private void BreakEdit()
     {
+        (_breaksFrom, _breaksTo) = (float.PositiveInfinity, 0);
         _windowFirst = _windowEnd = 0;
         float wrap = Effective(WrapWidth);
         int firstLine = FirstLineFrom(_paragraphs[_editFirst].CharStart);
@@ -1663,6 +1679,30 @@ public sealed partial class TextLayout
     /// <summary>Vertical offset <see cref="Place"/> applies in a content box this tall (text is centred unless
     /// <see cref="TextStyle.Top"/>).</summary>
     public float PlaceOffsetY(float contentHeight) => Style.Top ? 0 : MathF.Max(0, (contentHeight - Height) * 0.5f);
+
+    /// <summary>
+    /// Whether <see cref="Place"/> puts every glyph at the same spot in content boxes of two sizes, its lines broken
+    /// as they are: text at the start of a box that only got wider.
+    /// </summary>
+    internal bool PlacesAlike(Vector2 box, Vector2 other)
+    {
+        bool cut = Style.Ellipsis && Width > MathF.Min(box.X, other.X) + 0.5f;
+        if (PlaceOffsetY(box.Y) != PlaceOffsetY(other.Y) || (cut && box.X != other.X))
+        {
+            return false;
+        }
+
+        for (int i = 0; i < LineCount; i++)
+        {
+            ref readonly TextLine line = ref _lines[i];
+            if (AlignOffset(line, line.Width, box.X) != AlignOffset(line, line.Width, other.X))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
 
     /// <summary>
     /// Final placement in a content box of the given size: horizontal alignment, vertical centring

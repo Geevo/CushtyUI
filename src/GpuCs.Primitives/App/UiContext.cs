@@ -65,8 +65,36 @@ public sealed class UiContext : ICompositorSink
     public double Now => Clock.Now;
 
     /// <summary>Window size in logical pixels.</summary>
-    public float Width { get; internal set; }
-    public float Height { get; internal set; }
+    public float Width
+    {
+        get
+        {
+            SizeReads++;
+            return _size.Width;
+        }
+        internal set => _size.Width = value;
+    }
+
+    /// <inheritdoc cref="Width"/>
+    public float Height
+    {
+        get
+        {
+            SizeReads++;
+            return _size.Height;
+        }
+        internal set => _size.Height = value;
+    }
+
+    // The size as the framework reads it to lay the window out.
+    internal (float Width, float Height) Size => _size;
+    private (float Width, float Height) _size;
+
+    /// <summary>
+    /// How many times the window's size or bounds were read: a page that read them as it rendered renders again at
+    /// each size, where another is only laid out again.
+    /// </summary>
+    internal int SizeReads { get; set; }
     public float Scale { get; internal set; } = 1;
 
     /// <summary>

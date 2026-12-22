@@ -185,6 +185,9 @@ internal static unsafe partial class Win32
     public static partial nint CreateWaitableTimerExW(nint attributes, char* name, uint flags, uint access);
 
     [LibraryImport("kernel32.dll")]
+    public static partial uint WaitForSingleObject(SafeHandle handle, uint milliseconds);
+
+    [LibraryImport("kernel32.dll")]
     public static partial int SetWaitableTimer(
         nint timer, long* due, int period, nint completion, nint argument, int resume);
 

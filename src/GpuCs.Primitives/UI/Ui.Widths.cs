@@ -31,7 +31,7 @@ public sealed partial class Ui<TMsg>
         if (asked.AskCount == 0)
         {
             float laidOut = Windows?.LaidOutWidth(desc.Path) ?? float.NaN;
-            asked.Answered = float.IsNaN(laidOut) ? Width : laidOut;
+            asked.Answered = float.IsNaN(laidOut) ? _width : laidOut;
         }
 
         if (asked.AskCount < 4)

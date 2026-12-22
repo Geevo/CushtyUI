@@ -490,7 +490,6 @@ internal sealed class DesktopLoop : IDisposable
 
         long start = Stopwatch.GetTimestamp();
         long until = start + (Stopwatch.Frequency / 25); // 40 ms: never hold the window longer than that
-        var spin = new SpinWait();
         while (target.Render.PresentedPixelSize != (pixelWidth, pixelHeight) && Stopwatch.GetTimestamp() < until)
         {
             if (moveId != 0 && target.Render.FrameWaitingForMove)
@@ -504,7 +503,8 @@ internal sealed class DesktopLoop : IDisposable
                 }
             }
 
-            spin.SpinOnce(sleep1Threshold: -1);
+            double left = Stopwatch.GetElapsedTime(Stopwatch.GetTimestamp(), until).TotalMilliseconds;
+            target.Render.WaitForSizeStep((int)Math.Clamp(Math.Ceiling(left), 0, 40));
         }
 
         target.Render.EndHold();
