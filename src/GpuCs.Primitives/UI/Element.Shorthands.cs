@@ -68,6 +68,13 @@ public readonly partial struct Element<TMsg>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Element<TMsg> ItemsFirstLine() => AlignItems(Align.FirstLine);
 
+    /// <summary>
+    /// Stands the children of a row on one baseline (<see cref="Align.Baseline"/>), texts of different sizes read as
+    /// one line: a big number and its unit.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Element<TMsg> ItemsBaseline() => AlignItems(Align.Baseline);
+
     /// <summary>Stretches children across the cross axis (<see cref="Align.Stretch"/>).</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Element<TMsg> ItemsStretch() => AlignItems(Align.Stretch);

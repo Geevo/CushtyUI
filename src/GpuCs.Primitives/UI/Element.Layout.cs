@@ -89,6 +89,23 @@ public readonly partial struct Element<TMsg> where TMsg : struct
         return this;
     }
 
+    /// <summary>
+    /// The share of its parent's content width this takes, 0.55 for CSS's width: 55%, whatever is beside it: a bar in
+    /// a chart, a panel over part of a page. <see cref="Share"/> splits a line between its children instead.
+    /// </summary>
+    public Element<TMsg> WidthOfParent(float share)
+    {
+        Desc.Layout.Width = Length.OfParent(share);
+        return this;
+    }
+
+    /// <summary>The share of its parent's content height this takes, 0.55 for CSS's height: 55%.</summary>
+    public Element<TMsg> HeightOfParent(float share)
+    {
+        Desc.Layout.Height = Length.OfParent(share);
+        return this;
+    }
+
     /// <summary>The most of its parent's content width this takes, 0.55 for CSS's max-width: 55%.</summary>
     public Element<TMsg> MaxWidthOfParent(float share)
     {

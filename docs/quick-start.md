@@ -131,7 +131,9 @@ means the dialog's element (`click "Refund" button`).
   child) keeps its size with `.KeepSize()`. Over its parent, out of flow: `.Pin(Align.End, Align.Start)`,
   or moved from there, `.Pin(Align.Center, Align.End, 0, -14)`. Both count from inside the parent's padding.
   One drawn over a control that shouldn't take its clicks (a shade, a badge): `.HitTest(false)`.
-  A share of the parent: `.MaxHeightOfParent(0.55f)` (CSS's `max-height: 55%`). A `.MinWidth(0)` lets a child shrink
+  A share of the parent, whatever is beside it: `.WidthOfParent(0.5f)` (CSS's `width: 50%`), or at most,
+  `.MaxHeightOfParent(0.55f)`. Texts of two sizes on one line (a number and its unit):
+  `Row().ItemsBaseline()`. A `.MinWidth(0)` lets a child shrink
   below its content, as in CSS. A fixed `.Height()` below a control's own minimum (a select's 30) wins. A split sizes
   either pane with a max for each: `new SplitState(320, sized: SplitPane.Second, maxSecond: 400)`. A box whose
   content the page moves itself (a reader by line): `.ScrollsItself(ScrollMode.Both)`, clipped, not cut-off to check.

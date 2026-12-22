@@ -17,6 +17,20 @@ internal static class LayoutRules
         return layout.Grow;
     }
 
+    /// <summary>
+    /// A child's size along an axis it has <paramref name="room"/> on to itself: all of it when it stretches, the part
+    /// it asks for as a share of its parent, else what it measured.
+    /// </summary>
+    public static float SizeIn(Length length, float room, float measured, bool stretch)
+    {
+        if (length.Kind == SizeKind.OfParent)
+        {
+            return length.Value * room;
+        }
+
+        return stretch ? room : measured;
+    }
+
     /// <summary>A size held to its least and its most, 0 for no most.</summary>
     public static float Clamp(float value, float min, float max)
     {
@@ -64,8 +78,10 @@ internal static class LayoutRules
     public static RectF AbsoluteRect(ref Node child, RectF inner)
     {
         ref LayoutStyle childLayout = ref child.Layout;
-        float width = childLayout.Width.Kind == SizeKind.Fill ? inner.Width : child.Measured.X;
-        float height = childLayout.Height.Kind == SizeKind.Fill ? inner.Height : child.Measured.Y;
+        bool fillsWidth = childLayout.Width.Kind == SizeKind.Fill;
+        bool fillsHeight = childLayout.Height.Kind == SizeKind.Fill;
+        float width = SizeIn(childLayout.Width, inner.Width, child.Measured.X, fillsWidth);
+        float height = SizeIn(childLayout.Height, inner.Height, child.Measured.Y, fillsHeight);
         float x = childLayout.PinX switch
         {
             Align.Center => (inner.Width - width) / 2,

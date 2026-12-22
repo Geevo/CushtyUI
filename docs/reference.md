@@ -79,7 +79,7 @@ the state changes, so none re-runs `Render`.
   `.PadX(12).PadY(8)`, `.Pad(12).PadTop(16)`. A column stretches its children across, except a button, which keeps
   its own width at the column's start: `.FillWidth()` or `.SelfStretch()` widens it, and `.NaturalWidth()` keeps
   any other element at its width.
-  Zero-cost shorthands keep chains crisp for a fixed value (`.ItemsCenter/Start/End()`,
+  Zero-cost shorthands keep chains crisp for a fixed value (`.ItemsCenter/Start/End/Baseline()`,
   `.SelfStart/Center/End/Stretch()`, `.ScrollY/X/Both()`, `.BorderTop/Bottom/Start/End(1, Colors.Border)`, `.Muted()`, `.Pill()`,
   `.Decorative()`, `Divider()`, `VDivider()`, and the theme's type scale, `.Caption()`, `.Small()`, `.Body()`,
   `.Lead()`, `.Heading()`, `.Title()` and `.Display()`, whose sizes a theme sets as `CaptionSize` to `DisplaySize`);

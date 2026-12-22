@@ -76,6 +76,32 @@ public class LayoutTests
         await Assert.That(columnMark.Y + (columnMark.Height / 2)).IsEqualTo(inColumn.Y + (line / 2));
     }
 
+    // A big number and its small unit stand on one baseline, the bigger text at the top of the row; a box with no text
+    // stands on it too.
+    [Test]
+    public async Task ARowOnItsBaselineStandsTextsOfTwoSizesOnOneLine()
+    {
+        var tree = new ElementTree<Msg>(new CompositorSink()) { Shaper = new FakeShaper() };
+        var ui = new Ui<Msg>();
+        ui.Reset(400, 400);
+        using (ui.Row().Id(1).ItemsBaseline())
+        {
+            ui.Text("fps").Id(1).FontSize(10);
+            ui.Text("237").Id(2).FontSize(40);
+            ui.Box().Id(3).Size(6, 8);
+        }
+
+        tree.Update(ui, 0);
+        int row = tree.FindChild(ElementTree<Msg>.RootVisualId, 1);
+        RectF unit = tree.LayoutRect(tree.FindChild(row, 1)), number = tree.LayoutRect(tree.FindChild(row, 2));
+        RectF box = tree.LayoutRect(tree.FindChild(row, 3));
+        float baseline = box.Bottom;
+        await Assert.That(number.Y).IsEqualTo(tree.LayoutRect(row).Y);
+        await Assert.That((baseline - number.Y) / number.Height).IsEqualTo((baseline - unit.Y) / unit.Height)
+            .Within(0.001f);
+        await Assert.That(unit.Bottom).IsLessThan(number.Bottom);
+    }
+
     private static RectF FirstLineRow(string text, float width, bool column, out RectF mark)
     {
         var tree = new ElementTree<Msg>(new CompositorSink()) { Shaper = new FakeShaper() };

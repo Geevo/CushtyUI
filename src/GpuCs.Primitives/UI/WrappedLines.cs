@@ -11,7 +11,12 @@ internal sealed class WrappedLines(Nodes nodes, ChildRoom room)
         && !nodes[child].IsSpan
         && !nodes[child].TabIndicator;
 
-    public float MainOf(int child, bool row) => row ? nodes[child].Measured.X : nodes[child].Measured.Y;
+    public float MainOf(int child, bool row, float line)
+    {
+        ref Node node = ref nodes[child];
+        Length length = row ? node.Layout.Width : node.Layout.Height;
+        return LayoutRules.SizeIn(length, line, row ? node.Measured.X : node.Measured.Y, stretch: false);
+    }
 
     public float CrossOf(int child, bool row) => row ? nodes[child].Measured.Y : nodes[child].Measured.X;
 
@@ -30,7 +35,7 @@ internal sealed class WrappedLines(Nodes nodes, ChildRoom room)
                 continue;
             }
 
-            float main = MainOf(child, row);
+            float main = MainOf(child, row, limit);
             if (count > 0 && length + gap + main > limit + 0.01f)
             {
                 break;
@@ -86,7 +91,7 @@ internal sealed class WrappedLines(Nodes nodes, ChildRoom room)
         {
             if (Holds(child))
             {
-                lo = MathF.Max(lo, MainOf(child, row));
+                lo = MathF.Max(lo, MainOf(child, row, limit));
             }
         }
 
@@ -142,7 +147,7 @@ internal sealed class WrappedLines(Nodes nodes, ChildRoom room)
     public float LengthOf(int childIndex, bool row, float free, float growTotal, float limit)
     {
         ref LayoutStyle childLayout = ref nodes[childIndex].Layout;
-        float size = MainOf(childIndex, row), grow = LayoutRules.GrowWeight(ref childLayout, row);
+        float size = MainOf(childIndex, row, limit), grow = LayoutRules.GrowWeight(ref childLayout, row);
         if (grow > 0 && free > 0)
         {
             size += free * grow / growTotal;

@@ -91,6 +91,22 @@ public readonly partial struct Container<TMsg>
         return this;
     }
 
+    /// <inheritdoc cref="Element{TMsg}.WidthOfParent(float)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> WidthOfParent(float share)
+    {
+        _element.WidthOfParent(share);
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.HeightOfParent(float)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> HeightOfParent(float share)
+    {
+        _element.HeightOfParent(share);
+        return this;
+    }
+
     /// <inheritdoc cref="Element{TMsg}.MaxWidthOfParent(float)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> MaxWidthOfParent(float share)
@@ -1964,6 +1980,14 @@ public readonly partial struct Container<TMsg>
         return this;
     }
 
+    /// <inheritdoc cref="Element{TMsg}.ItemsBaseline()"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> ItemsBaseline()
+    {
+        _element.ItemsBaseline();
+        return this;
+    }
+
     /// <inheritdoc cref="Element{TMsg}.ItemsStretch()"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> ItemsStretch()
@@ -2201,6 +2225,22 @@ public readonly partial struct Container<TMsg>
     public Container<TMsg> MaxHeight(float? value)
     {
         _element.MaxHeight(value);
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.WidthOfParent(float?)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> WidthOfParent(float? value)
+    {
+        _element.WidthOfParent(value);
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.HeightOfParent(float?)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> HeightOfParent(float? value)
+    {
+        _element.HeightOfParent(value);
         return this;
     }
 

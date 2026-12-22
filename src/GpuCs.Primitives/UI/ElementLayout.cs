@@ -523,7 +523,9 @@ internal sealed class ElementLayout
         // The child's line across is the parent's less its margins there.
         float line = MathF.Max(0, innerCross - (row ? margin.Vertical : margin.Horizontal));
         float measured = row ? child.Measured.Y : child.Measured.X;
-        float size = stretch ? line : measured;
+        // A share is of the parent's whole content box, margins and all, as in CSS.
+        float room = length.Kind == SizeKind.OfParent ? innerCross : line;
+        float size = LayoutRules.SizeIn(length, room, measured, stretch);
         if (stretch && scrolls && length.Kind == SizeKind.Auto)
         {
             // In a box that scrolls across, a child stretched by default is at least as wide as its content (a code
@@ -546,17 +548,18 @@ internal sealed class ElementLayout
         {
             Align.Center => (line - size) * 0.5f,
             Align.End => line - size,
-            Align.FirstLine when row => FirstLines(child.Parent) - margin.Top - FirstLine(childIndex, size),
+            Align.FirstLine or Align.Baseline when row =>
+                FirstLines(child.Parent, align) - margin.Top - FirstLine(childIndex, size, align),
             _ => 0,
         };
         return ((row ? margin.Top : margin.Start) + offset, size);
     }
 
-    // Where a row's first lines are centred, down from its content's top: the lowest middle of its children's first
-    // lines, so none is placed above the top.
-    private float FirstLines(int parent)
+    // Where a row's first lines meet, down from its content's top: the lowest middle, or baseline, of its children's
+    // first lines, so none is placed above the top.
+    private float FirstLines(int parent, Align align)
     {
-        float middle = 0;
+        float lowest = 0;
         for (int index = _nodes[parent].FirstChild; index >= 0; index = _nodes[index].NextSibling)
         {
             ref Node child = ref _nodes[index];
@@ -565,22 +568,24 @@ internal sealed class ElementLayout
                 continue;
             }
 
-            middle = MathF.Max(middle, child.Layout.Margin.Top + FirstLine(index, child.Measured.Y));
+            lowest = MathF.Max(lowest, child.Layout.Margin.Top + FirstLine(index, child.Measured.Y, align));
         }
 
-        return middle;
+        return lowest;
     }
 
-    // How far down a child the middle of its first line is: a text's own first line under its padding, a column's
-    // first child's under the column's padding (when the column starts at its top), else the middle of it.
-    private float FirstLine(int index, float height)
+    // How far down a child the middle, or the baseline, of its first line is: a text's own first line under its
+    // padding, a column's first child's under the column's padding (when the column starts at its top), else the
+    // middle of it, or its bottom.
+    private float FirstLine(int index, float height, Align align)
     {
         ref Node node = ref _nodes[index];
         ref LayoutStyle layout = ref node.Layout;
         if (node.TextLayout is { LineCount: > 0 } text)
         {
             TextLine first = text.Lines[0];
-            return layout.Padding.Top + first.Top + (first.Height * 0.5f);
+            float down = align == Align.Baseline ? first.Baseline : first.Top + (first.Height * 0.5f);
+            return layout.Padding.Top + down;
         }
 
         bool startsAtTop = layout.Direction == Axis.Column && layout.Justify == Justify.Start && !layout.Grid;
@@ -592,10 +597,11 @@ internal sealed class ElementLayout
 
         if (!startsAtTop || child < 0 || _nodes[child].IsSpan)
         {
-            return height * 0.5f;
+            return align == Align.Baseline ? height : height * 0.5f;
         }
 
-        return layout.Padding.Top + _nodes[child].Layout.Margin.Top + FirstLine(child, _nodes[child].Measured.Y);
+        float top = layout.Padding.Top + _nodes[child].Layout.Margin.Top;
+        return top + FirstLine(child, _nodes[child].Measured.Y, align);
     }
 
     // A tab list's underline goes under its selected tab (zero width with none), a segmented control's pill behind its
@@ -721,7 +727,11 @@ internal sealed class ElementLayout
                     || (crossLength.Kind == SizeKind.Auto && align == Align.Stretch);
                 // A stretched child still keeps its own least and most size across, as in CSS.
                 float crossSize;
-                if (!stretch)
+                if (crossLength.Kind == SizeKind.OfParent)
+                {
+                    crossSize = crossLength.Value * (row ? inner.Height : inner.Width);
+                }
+                else if (!stretch)
                 {
                     crossSize = _lines.CrossOf(childIndex, row);
                 }
@@ -840,7 +850,7 @@ internal sealed class ElementLayout
             Align align = LayoutRules.CrossAlign(childLayout, node.Layout.AlignItems, row: false);
             bool stretch = childLayout.Width.Kind == SizeKind.Fill
                 || (childLayout.Width.Kind == SizeKind.Auto && align == Align.Stretch);
-            float width = stretch ? inner.Width : child.Measured.X;
+            float width = LayoutRules.SizeIn(childLayout.Width, inner.Width, child.Measured.X, stretch);
             width = LayoutRules.Clamp(width, childLayout.MinWidth, childLayout.MaxWidth);
             // A row narrower than the list sits where the list's ItemsCenter or ItemsEnd, or its own SelfCenter, puts
             // it, as a column's child does.

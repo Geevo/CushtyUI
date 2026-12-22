@@ -37,6 +37,14 @@ public readonly partial struct Element<TMsg>
     /// element as it is.</summary>
     public Element<TMsg> MaxHeight(float? value) => value.HasValue ? MaxHeight(value.Value) : this;
 
+    /// <summary>As <see cref="WidthOfParent(float)"/> when <paramref name="value"/> has one; null leaves the
+    /// element as it is.</summary>
+    public Element<TMsg> WidthOfParent(float? value) => value.HasValue ? WidthOfParent(value.Value) : this;
+
+    /// <summary>As <see cref="HeightOfParent(float)"/> when <paramref name="value"/> has one; null leaves the
+    /// element as it is.</summary>
+    public Element<TMsg> HeightOfParent(float? value) => value.HasValue ? HeightOfParent(value.Value) : this;
+
     /// <summary>As <see cref="MaxWidthOfParent(float)"/> when <paramref name="value"/> has one; null leaves the
     /// element as it is.</summary>
     public Element<TMsg> MaxWidthOfParent(float? value) => value.HasValue ? MaxWidthOfParent(value.Value) : this;

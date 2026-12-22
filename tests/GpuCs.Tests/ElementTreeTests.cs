@@ -201,6 +201,56 @@ public class ElementTreeTests
         await Assert.That(Rect(tree, 0, 2).Width).IsEqualTo(100f);
     }
 
+    // A width or height as a share of the parent's content box, as CSS's width: 25%, whatever is beside it: along the
+    // line, across it, out of flow and in a line that wraps. In a column as tall as its content the height is auto.
+    [Test]
+    public async Task ASizeCanBeAShareOfTheParent()
+    {
+        var (tree, ui, _) = Make();
+        ui.Reset(400, 500);
+        using (ui.Row().Size(400, 200).Pad(10))
+        {
+            ui.Box().WidthOfParent(0.25f).HeightOfParent(0.5f);
+            ui.Box().Grow();
+            ui.Box().Grow();
+            ui.Box().WidthOfParent(0);
+            ui.Box().WidthOfParent(0.5f).Height(20).Absolute(0, 0);
+        }
+
+        using (ui.Row().Width(200).WrapItems())
+        {
+            ui.Box().WidthOfParent(0.75f).Height(10);
+            ui.Box().WidthOfParent(0.75f).Height(10);
+        }
+
+        using (ui.Column())
+        {
+            using (ui.Column().HeightOfParent(0.5f))
+            {
+                ui.Box().Height(40);
+            }
+        }
+
+        using (ui.Column().Height(100))
+        {
+            ui.Box().HeightOfParent(0.25f).WidthOfParent(0.5f);
+            ui.Box().Height(100);
+        }
+
+        tree.Update(ui, 0);
+
+        await Assert.That(Rect(tree, 0, 0).Width).IsEqualTo(95f);
+        await Assert.That(Rect(tree, 0, 0).Height).IsEqualTo(90f);
+        await Assert.That(Rect(tree, 0, 1).Width).IsEqualTo(142.5f);
+        await Assert.That(Rect(tree, 0, 3).Width).IsEqualTo(0f);
+        await Assert.That(Rect(tree, 0, 4).Width).IsEqualTo(190f);
+        await Assert.That(Rect(tree, 1, 0).Width).IsEqualTo(150f);
+        await Assert.That(Rect(tree, 1, 1).Y).IsEqualTo(Rect(tree, 1, 0).Y + 10);
+        await Assert.That(Rect(tree, 2, 0).Height).IsEqualTo(40f);
+        await Assert.That(Rect(tree, 3, 0).Height).IsEqualTo(25f);
+        await Assert.That(Rect(tree, 3, 0).Width).IsEqualTo(200f);
+    }
+
     // A select's height: is the height drawn, where its own 30 px minimum won; a minHeight: given with it still holds.
     [Test]
     public async Task ASelectsHeightWinsOverItsOwnMinimum()
