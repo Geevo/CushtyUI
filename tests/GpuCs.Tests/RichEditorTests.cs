@@ -55,6 +55,71 @@ internal sealed class RichApp(RichTextState? body = null) : App<RichMsg>
 
 public class RichEditorTests
 {
+    // Escape in the editor only took the focus from it, whatever it or what it's in bound the key to.
+    [Test]
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task EscapeRunsTheCommandItIsBoundToOrLeavesTheEditor(bool onTheEditor)
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var body = new RichTextState();
+        int escapes = 0;
+        bool bound = true;
+        var app = new SceneApp(
+            ui =>
+            {
+                Container<Msg> panel = ui.Column(id: "panel").Height(200);
+                if (bound && !onTheEditor)
+                {
+                    panel.OnKey(Keys.Escape, new Msg());
+                }
+
+                using (panel)
+                {
+                    Element<Msg> editor = ui.RichTextEditor(body, new Msg(), new Msg(), id: "body", label: "Body")
+                        .Grow();
+                    if (bound && onTheEditor)
+                    {
+                        editor.OnKey(Keys.Escape, new Msg());
+                    }
+                }
+            },
+            _ => escapes++);
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 480, Height = 320, Fonts = fonts });
+        host.Settle();
+        host.Click("Body");
+        host.Key(Keys.Escape);
+        await Assert.That(escapes).IsEqualTo(1);
+        await Assert.That(host.Focused?.Name).IsEqualTo("Body");
+
+        bound = false;
+        app.Rerender();
+        host.Settle();
+        host.Key(Keys.Escape);
+        await Assert.That(host.Focused).IsNull();
+    }
+
+    // A number sat higher than its line's words once the style set a line height: it kept the font's own.
+    [Test]
+    public async Task AListsNumbersTakeTheStylesLineHeight()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        RichTextState list = RichTextState.FromMarkdown("1. Boots");
+        var app = new SceneApp(ui => ui.RichText(list, style: new RichTextStyle { Size = 17, LineHeight = 1.6f }));
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 480, Height = 320, Fonts = fonts });
+        host.Settle();
+        var heights = new Dictionary<string, float>();
+        for (int id = 0; id < 40; id++)
+        {
+            if (host.Elements.TryInspect(id, out ElementInfo info) && info.Text is { Length: > 0 } text)
+            {
+                heights[text] = info.Bounds.Height;
+            }
+        }
+
+        await Assert.That(heights["1."]).IsEqualTo(heights["Boots"]).Within(0.5f);
+    }
+
     internal const string Sample =
         "<p>Hi <b>Ann</b>, the <i>plan</i> for <u>Monday</u> is <s>off</s> on: " +
         "see <a href=\"https://gpucs.test\">the notes</a> and run <code>make</code>.</p>" +

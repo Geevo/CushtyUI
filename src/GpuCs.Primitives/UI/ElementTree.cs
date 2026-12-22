@@ -734,12 +734,12 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
     }
 
     // What goes from a parent still on screen fades out where it was, as what appears fades in (Appears), when it
-    // and its parent move: not a popup (its own fade), a virtual list's row (LeaveRow) or what typing or a hold took.
+    // moves, by its own Animate in a parent that doesn't too: not a popup (its own fade), a virtual list's row (LeaveRow) or what typing or a hold took.
     private bool Disappears(int index, int parent)
     {
         ref Node node = ref _nodes[index];
         return node.Animated && _animateLayout && node.HasSentRect && node.HasSentPaint && !node.Overlay
-            && _nodes[parent].Animated && _nodes[parent].HasSentRect && !_nodes[parent].Virtual;
+            && _nodes[parent].HasSentRect && !_nodes[parent].Virtual;
     }
 
     // Whether something on screen comes after it, and so moves when it comes or goes: in its own row or column, or
@@ -780,7 +780,9 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
         foreach ((int old, int parent) in _leaving)
         {
             RectF area = _onScreen.MayShowIn(parent);
-            if (!_onScreen.MayShow(old, in area))
+            // In a parent that doesn't move, what follows takes its place at once: fading there, it would be under it.
+            bool covered = !_nodes[parent].Animated && Followed(old, parent);
+            if (covered || !_onScreen.MayShow(old, in area))
             {
                 RemoveSubtree(old);
                 continue;

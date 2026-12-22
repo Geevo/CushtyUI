@@ -216,6 +216,8 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
         ui.WakeFromAnyThread();
     }
 
+    internal override void RenderAgain() => Invalidate();
+
     // Invalidate from another thread, taken up with the posted messages.
     private bool _invalidFromAnyThread;
 
@@ -892,6 +894,10 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
                 if (OnCloseRequested(ui, CloseReason.User))
                 {
                     ui.CloseWindow();
+                }
+                else
+                {
+                    Invalidate();
                 }
 
                 return;

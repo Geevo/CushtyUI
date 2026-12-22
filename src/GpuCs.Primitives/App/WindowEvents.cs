@@ -123,6 +123,10 @@ internal static class WindowEvents
         {
             ui.CloseWindow();
         }
+        else
+        {
+            app.RenderAgain(); // what it asks about the unsaved changes shows
+        }
     }
 
     private static void Resized(AppBase app, UiContext ui, in PlatformEvent platformEvent)

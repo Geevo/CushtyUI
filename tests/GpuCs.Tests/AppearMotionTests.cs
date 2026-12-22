@@ -35,6 +35,37 @@ public class AppearMotionTests
         protected override void Update(UiContext ui, SMsg message) => Shown = !Shown;
     }
 
+    // Placed by hand on a board that doesn't move, a card with its own Animate went at once.
+    [Test]
+    public async Task WhatAnimatesInAParentThatSnapsFadesOutToo()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        bool shown = true;
+        var red = new ColorF(1, 0, 0, 1);
+        var app = new SceneApp(ui =>
+        {
+            using (ui.Row(id: "board").FillWidth().Height(200).Snap())
+            {
+                if (shown)
+                {
+                    ui.Box(id: "card").Absolute(20, 20).Size(100, 100).Fill(red).Animate(SpringSpec.Snappy);
+                }
+            }
+        });
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 300, Height = 200, Fonts = fonts });
+        host.Settle();
+        int full = RedAt(host);
+        shown = false;
+        app.Rerender();
+        host.Advance(0.05);
+        int leaving = RedAt(host);
+        host.Settle();
+        await Assert.That(leaving).IsGreaterThan(RedAt(host) + 10);
+        await Assert.That(leaving).IsLessThan(full);
+
+        static int RedAt(HeadlessHost host) => host.Capture().Pixel(70, 70)[0];
+    }
+
     // A chat at its end, a thought opened above the reply: the reply sprang on to make room while the
     // thought was there whole at once, so it was drawn under the reply's text until the room was made, and when shut
     // it faded where it was as the reply slid up over it.

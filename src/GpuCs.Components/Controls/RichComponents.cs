@@ -599,13 +599,17 @@ public static partial class UiComponents
         {
             if (block.Kind == RichBlockKind.Numbered)
             {
-                ui.Text($"{state.ListNumber(blockIndex)}.", id: 1, role: Role.Decoration)
+                Element<TMsg> number = ui.Text($"{state.ListNumber(blockIndex)}.", id: 1, role: Role.Decoration)
                     .Width(Ui<TMsg>.RichIndent)
                     .PadEnd(6)
                     .TextAlign(TextAlign.End)
                     .Font(style.Regular)
                     .FontSize(size)
                     .TextColor(color);
+                if (style.LineHeight > 0)
+                {
+                    number.LineHeight(style.LineHeight); // on one line with the text beside it
+                }
             }
             else if (block.Kind == RichBlockKind.Bullet)
             {

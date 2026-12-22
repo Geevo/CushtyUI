@@ -153,9 +153,12 @@ public sealed partial class ElementTree<TMsg>
         DocumentAnswer answer = _documents.Key(root, in input, host);
         if (answer.News == DocumentNews.Left)
         {
-            if (_popups.IsInTop(root))
+            // Escape is the command it or what it's in binds it to, or closes the dialog or popup it is in.
+            if (_popups.IsInTop(root)
+                || TakesKey(root, input.Key)
+                || BindsAround(root, input.Key, input.Modifiers))
             {
-                return EditResult.None; // closes the dialog or popup it is in
+                return EditResult.None;
             }
 
             SetFocus(-1);

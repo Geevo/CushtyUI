@@ -45,6 +45,20 @@ public class WindowApiTests
         return new HeadlessHost(app, new HeadlessOptions { Window = window, Render = false });
     }
 
+    // A close refused to ask about unsaved changes: the question showed only with the next key or click.
+    [Test]
+    public async Task ACloseTurnedDownRendersAgain()
+    {
+        var app = new WatchingApp { KeepOpen = true };
+        using HeadlessHost host = Open(app);
+        host.Settle();
+        int renders = app.Renders;
+        app.Own.RequestClose();
+        host.Settle();
+        await Assert.That(app.CloseReasons).IsNotEmpty();
+        await Assert.That(app.Renders).IsGreaterThan(renders);
+    }
+
     [Test]
     public async Task AStateAskedForLandsAfterTheBatchAndIsToldOnce()
     {

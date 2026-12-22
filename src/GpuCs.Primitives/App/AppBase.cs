@@ -104,10 +104,16 @@ public abstract class AppBase
     /// <summary>
     /// The window is asked to close: by the user (its close button, Alt+F4), the app (<c>Window.RequestClose()</c>)
     /// or the computer shutting down or the user signing out, which <paramref name="reason"/> says. Return false to
-    /// keep it open (to ask about unsaved changes first, say); true closes it, which for the main window quits. As the
-    /// session ends there is little time: save what can't wait, as the system waits on the answer only briefly.
+    /// keep it open (to ask about unsaved changes first, say, in a dialog: the window renders again); true closes it,
+    /// which for the main window quits. As the session ends there is little time: save what can't wait, as the system
+    /// waits on the answer only briefly.
     /// </summary>
     public virtual bool OnCloseRequested(UiContext ui, CloseReason reason) => true;
+
+    /// <summary>Renders again after what the app decided outside a command (a close it refused).</summary>
+    internal virtual void RenderAgain()
+    {
+    }
 
     /// <summary>
     /// The window closed (by the app, the user, its parent closing or quitting). Its context still works, but nothing
