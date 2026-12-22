@@ -208,16 +208,16 @@ public sealed partial class ElementTree<TMsg>
     {
         for (; node >= 0; node = _nodes[node].Parent)
         {
-            if (_nodes[node].RevealGroup)
+            if (_nodes[node].RevealGroup && !_nodes[node].Disabled)
             {
-                return _nodes[node].Disabled ? -1 : node;
+                return node;
             }
         }
 
         return -1;
     }
 
-    // Shows the group's ShowOnHover elements and hides the last group's; true if it changed.
+    // Shows the ShowOnHover elements of the group and those round it, and hides the last ones'; true if it changed.
     private bool Reveal(int group)
     {
         if (!_pointer.Reveal(group, out int old))
@@ -225,17 +225,26 @@ public sealed partial class ElementTree<TMsg>
             return false;
         }
 
-        if (old >= 0 && _nodes[old].Alive)
+        SyncRevealsRound(old, group);
+        SyncRevealsRound(group, old);
+        return true;
+    }
+
+    // Repaints the ShowOnHover elements of the group node is in and of the groups round that, up to one that holds
+    // other too: what is shown there hasn't changed.
+    private void SyncRevealsRound(int node, int other = -1)
+    {
+        if (node < 0 || !_nodes[node].Alive)
         {
-            SyncReveals(old);
+            return;
         }
 
-        if (group >= 0)
+        for (int group = RevealGroupAt(node);
+            group >= 0 && (other < 0 || !_nodes.IsInside(other, group));
+            group = RevealGroupAt(_nodes[group].Parent))
         {
             SyncReveals(group);
         }
-
-        return true;
     }
 
     // Repaints the ShowOnHover elements below a group, down to the next group.
@@ -255,13 +264,15 @@ public sealed partial class ElementTree<TMsg>
         }
     }
 
-    // A ShowOnHover element shows while its group is under the pointer or holds the focus, unless a press gave the
-    // focus: a clicked action keeps it, quietly, and hides with its row once the pointer leaves.
+    // A ShowOnHover element shows while the pointer is over its group, or a group in that (a row's button with a mark
+    // of its own), or the group holds the focus, unless a press gave the focus: a clicked action keeps it, quietly,
+    // and hides with its row once the pointer leaves.
     private bool Revealed(int node)
     {
         int group = FindUp(_nodes[node].Parent, pressable: false);
         return group >= 0
-            && (group == _pointer.RevealGroup || (!_focus.IsByPress && _focus.IsIn(group)));
+            && ((_pointer.RevealGroup >= 0 && _nodes.IsInside(_pointer.RevealGroup, group))
+                || (!_focus.IsByPress && _focus.IsIn(group)));
     }
 
     // Nearest ancestor-or-self that reacts to hover (pressable: false) or to a press (true). No

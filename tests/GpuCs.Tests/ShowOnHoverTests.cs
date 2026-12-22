@@ -90,6 +90,71 @@ public class ShowOnHoverTests
         await Assert.That(pinned.Bottom).IsEqualTo(290f).Within(0.5f);
     }
 
+    // A row's hover-only actions, one of which has a hover-only mark of its own, as a window's Close button does: over
+    // that button, or with the focus on it, the pointer and the focus are still in the row.
+    private sealed class NestedApp : App<SubMsg>
+    {
+        protected override void Render()
+        {
+            Root.Fill(new ColorF(0, 0, 0, 1));
+            using (Row().Id(1).Width(300).Height(40).HoverFill(new ColorF(0.1f, 0.1f, 0.1f, 1)))
+            using (Row().Id(1).Grow().ShowOnHover())
+            {
+                Box().Id(1).Size(24, 24).Fill(new ColorF(1, 0, 0, 1)).Label("Outer");
+                using (Row().Id(2).Size(48, 24).OnClick(new SubMsg(1)).Role(Role.Button).Label("Close"))
+                {
+                    Box().Id(1).Size(24, 24).Fill(new ColorF(1, 0, 0, 1)).ShowOnHover().Label("Inner");
+                }
+            }
+        }
+
+        protected override void Update(UiContext ui, SubMsg message)
+        {
+        }
+    }
+
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task ARowStaysShownOverAButtonWithAHoverOnlyMarkOfItsOwn(bool byKeyboard)
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        using var host = new HeadlessHost(
+            new NestedApp(),
+            new HeadlessOptions { Width = 320, Height = 120, Fonts = fonts });
+        host.Settle();
+        RectF close = host.Find("Close", Role.Button).Bounds;
+        var outer = new RectF(close.X - 24, close.Y, 24, 24);
+        var inner = new RectF(close.X, close.Y, 24, 24);
+        await Assert.That(Red(host, outer)).IsFalse();
+
+        if (byKeyboard)
+        {
+            host.Key(Keys.Tab);
+        }
+        else
+        {
+            host.PointerMove(outer.Center.X, outer.Center.Y);
+            host.Advance(0.5);
+            await Assert.That(Red(host, outer)).IsTrue();
+            await Assert.That(Red(host, inner)).IsFalse();
+            host.PointerMove(close.Right - 4, close.Center.Y);
+        }
+
+        host.Advance(0.5);
+        await Assert.That(Red(host, outer)).IsTrue();
+        await Assert.That(Red(host, inner)).IsTrue();
+
+        if (!byKeyboard)
+        {
+            // Straight out of the button and the row: both go.
+            host.PointerMove(310, 110);
+            host.Advance(0.5);
+            await Assert.That(Red(host, outer)).IsFalse();
+            await Assert.That(Red(host, inner)).IsFalse();
+        }
+    }
+
     // ColorF.Over is what the GPU draws for one colour over another: a hover look picked in code matches a
     // translucent hover layer drawn over the fill.
     [Test]
