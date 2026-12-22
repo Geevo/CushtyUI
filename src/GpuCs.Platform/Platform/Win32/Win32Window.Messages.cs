@@ -319,7 +319,33 @@ public sealed unsafe partial class Win32Window
 
         (_lastWidth, _lastHeight, _lastScale) = (width, height, scale);
         platformEvent.Kind = PlatformEventKind.Resized;
-        Enqueue(platformEvent);
+        if (!ResizeWaiting(Pending, in platformEvent))
+        {
+            Enqueue(platformEvent);
+        }
+    }
+
+    // A drag of the window's edge runs in Windows' own loop, where the app takes each size as it's told of it and
+    // leaves the queue alone: one event a size waited there, and the app went through them all once the button was up,
+    // laid out again at each size the window had had. So events still waiting take the new size: true if one of them
+    // is a resize, which says it for this one.
+    internal static bool ResizeWaiting(Queue<PlatformEvent> pending, in PlatformEvent resized)
+    {
+        bool waiting = false;
+        for (int left = pending.Count; left > 0; left--)
+        {
+            PlatformEvent queued = pending.Dequeue();
+            bool resize = queued.Kind == PlatformEventKind.Resized;
+            if (queued.WindowId == resized.WindowId && (resize || queued.Kind == PlatformEventKind.Exposed))
+            {
+                (queued.Width, queued.Height, queued.Scale) = (resized.Width, resized.Height, resized.Scale);
+                waiting |= resize;
+            }
+
+            pending.Enqueue(queued);
+        }
+
+        return waiting;
     }
 
     // The bounds the window restores to, kept from its moves and resizes while it is neither maximized nor minimized.

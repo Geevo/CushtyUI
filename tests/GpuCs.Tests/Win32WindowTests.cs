@@ -169,4 +169,21 @@ public partial class Win32WindowTests
         await Assert.That(closeAsked).IsTrue();
         await Assert.That(window.NativeHandle).IsNotEqualTo(0);
     }
+
+    [Test]
+    public async Task ASizeStillWaitingGivesWayToTheNext()
+    {
+        static PlatformEvent Resized(uint window, int width) =>
+            new() { Kind = PlatformEventKind.Resized, WindowId = window, Width = width, Height = 100, Scale = 1 };
+
+        var pending = new Queue<PlatformEvent>();
+        PlatformEvent other = Resized(2, 700), later = Resized(1, 302);
+        pending.Enqueue(other);
+        await Assert.That(Win32Window.ResizeWaiting(pending, in later)).IsFalse();
+        pending.Enqueue(Resized(1, 301));
+        pending.Enqueue(new PlatformEvent { Kind = PlatformEventKind.PointerUp, WindowId = 1, Width = 5 });
+        await Assert.That(Win32Window.ResizeWaiting(pending, in later)).IsTrue();
+        int[] widths = [.. pending.Select(waiting => waiting.Width)];
+        await Assert.That(string.Join(" ", widths)).IsEqualTo("700 302 5");
+    }
 }
