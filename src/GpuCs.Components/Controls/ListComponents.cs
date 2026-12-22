@@ -256,7 +256,6 @@ public static partial class UiComponents
         using (ui.Row(id: "gpu-cs.table.header")
             .FillWidth()
             .Height(state.HeaderHeight)
-            .Fill(theme.Surface)
             .Clip()
             .FollowSideways())
         {

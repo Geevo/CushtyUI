@@ -47,6 +47,30 @@ public class TableLookTests
         return nearest - cell.Bounds.X;
     }
 
+    // The header was filled to its edges, over the border and the round corners of the card it's in.
+    [Test]
+    public async Task ACardsBorderShowsRoundTheTableInIt()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var state = new TableState(new TableColumn("Name", 120));
+        var app = new SceneApp(ui =>
+        {
+            using (ui.Column().Id(1).Pad(20).Grow())
+            {
+                using (ui.Card().Id("card").Grow())
+                {
+                    ui.Table(state, 0, Msg.None).Dispose();
+                }
+            }
+        });
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 300, Height = 200, Fonts = fonts });
+        host.Settle();
+        RgbaImage image = host.Capture();
+        await Assert.That(Pixel(image, (150, 20))).IsEqualTo(Pixel(image, (150, 179))); // top edge as the bottom
+        await Assert.That(Pixel(image, (21, 21))).IsEqualTo(Pixel(image, (21, 178)));   // and the corner
+        await Assert.That(Pixel(image, (150, 20))).IsNotEqualTo(Pixel(image, (150, 100)));
+    }
+
     [Test]
     public async Task StripedRowsTintEveryOtherRowAndASelectedOneKeepsItsColour()
     {
