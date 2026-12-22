@@ -715,6 +715,7 @@ public abstract partial class View
     protected Element<Command> CodeEditor(
         CodeEditorState state,
         Command changed,
+        string? placeholder = null,
         ElementId? id = null,
         Role? role = null,
         [InterpolatedStringHandlerArgument("")] UiLabel<Command> label = default,
@@ -722,8 +723,8 @@ public abstract partial class View
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
         => CurrentUi.CodeEditor(
-            state, changed, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
-            callerMember: callerMember);
+            state, changed, placeholder, id: id, role: role, label: label, callerFile: callerFile,
+            callerLine: callerLine, callerMember: callerMember);
 
     /// <inheritdoc cref="UiComponents.DateField{TMsg}"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

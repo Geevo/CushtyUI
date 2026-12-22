@@ -33,6 +33,7 @@ public abstract partial class App
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<Command> CodeEditor(
         CodeEditorState state,
+        string? placeholder = null,
         ElementId? id = null,
         Role? role = null,
         [InterpolatedStringHandlerArgument("")] UiLabel<Command> label = default,
@@ -42,6 +43,7 @@ public abstract partial class App
         => CurrentUi.CodeEditor(
             state,
             default(Command),
+            placeholder: placeholder,
             id: id,
             role: role,
             label: label,

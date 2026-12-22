@@ -876,6 +876,8 @@ CodeEditor(_code, ChangedCommand, label: "Code").Grow();      // the command is 
 Text($"Line {_code.Line}, column {_code.Column}");            // follows the caret
 ```
 
+`placeholder: "Start writing"` shows a hint, dimmed, while it's empty.
+
 It colours the code from the theme as it's written, reading again only the lines an edit touched, lights the bracket
 that matches the one at the caret, and keeps the indent on Enter, a step further in after an opening bracket (a colon in
 Python). Brackets and quotes close as they're opened, are typed over, and go round a selection
