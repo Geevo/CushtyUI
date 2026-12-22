@@ -19,4 +19,14 @@ public enum GradientKind : byte
     /// draws the track under it. The angle springs like any gradient's.
     /// </summary>
     Ring,
+    /// <summary>
+    /// One slice of a ring or a pie chart: as <see cref="Ring"/>, but from an angle of its own and with square ends.
+    /// </summary>
+    RingSlice,
+}
+
+internal static class GradientKinds
+{
+    /// <summary>Draws an arc along the element's edge rather than filling its box.</summary>
+    public static bool IsRing(this GradientKind kind) => kind is GradientKind.Ring or GradientKind.RingSlice;
 }

@@ -953,7 +953,7 @@ public sealed partial class TextLayout
             {
                 _breaksFrom = MathF.Max(_breaksFrom, reach);
             }
-            else if (i > lineStart)
+            else if (i > lineStart && text[_shaped[i].Cluster] != ' ') // a space hangs past the line's end
             {
                 _breaksTo = MathF.Min(_breaksTo, reach);
                 int lineEnd = lastBreak > lineStart ? lastBreak : i;

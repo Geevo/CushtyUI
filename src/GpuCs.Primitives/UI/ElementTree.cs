@@ -2051,6 +2051,15 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
         }
     }
 
+    // A border on its start side alone goes to the other side.
+    void ILayoutHost.Turned(int node)
+    {
+        if (_nodes[node].HasSentPaint)
+        {
+            SyncPaint(node, interaction: false);
+        }
+    }
+
     void ILayoutHost.TextPlaced(int node)
     {
         if (_nodes[node].Field != null)

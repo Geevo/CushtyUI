@@ -578,7 +578,25 @@ float4 shade_arc(Quad q, float2 at, float aa, float s, float2 pixel) {
     angle = angle - floor(angle / tau) * tau;
     float dist;
     float t;
-    if (sweep >= tau || angle <= sweep) {
+    if (q.radii.z > 0.5) {
+        // A slice, cut square at both ends. Its end reaches half a pixel on, so the next one's soft edge covers it and
+        // no line shows between them. One as thick as the ring is wide has no hole: a pie's.
+        float from_centre = length(p);
+        float hole = radius - width * 0.5;
+        dist = from_centre - radius - width * 0.5;
+        if (hole > 0.01) {
+            dist = max(dist, hole - from_centre);
+        }
+
+        if (sweep < tau) {
+            float last = q.radii.x + sweep;
+            float before = -dot(p, float2(cos(q.radii.x), sin(q.radii.x)));
+            float after = dot(p, float2(cos(last), sin(last))) - 0.5 / aa;
+            dist = max(dist, (sweep > tau * 0.5) ? min(before, after) : max(before, after));
+        }
+
+        t = angle / max(sweep, 1e-4);
+    } else if (sweep >= tau || angle <= sweep) {
         dist = abs(length(p) - radius) - width * 0.5;
         t = angle / max(sweep, 1e-4);
     } else {

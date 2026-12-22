@@ -41,6 +41,38 @@ public class TextLayoutTests
         await Assert.That(layout.Glyphs.Length).IsEqualTo(12);
     }
 
+    // A space hangs past the line's end, wherever the line broke: it never starts the next line, makes one of its own,
+    // or sends a word that fits to the next line.
+    [Test]
+    [Arguments("abcdefgh ij", 20, "abcd|efgh |ij")]
+    [Arguments("abcdefghi jk", 15, "abc|def|ghi |jk")]
+    [Arguments("aaaa bbbb cc", 45, "aaaa bbbb |cc")]
+    [Arguments("abcd   ef", 20, "abcd   |ef")]
+    [Arguments("abcd ", 20, "abcd ")]
+    public async Task ASpaceHangsPastTheLinesEnd(string text, float width, string lines)
+    {
+        var layout = new TextLayout();
+        layout.Layout(Shaper, text, Style(wrap: true), width);
+        var broken = new List<string>();
+        for (int line = 0; line < layout.LineCount; line++)
+        {
+            int end = line + 1 < layout.LineCount ? layout.Lines[line + 1].CharStart : text.Length;
+            broken.Add(text[layout.Lines[line].CharStart..end]);
+        }
+
+        await Assert.That(string.Join("|", broken)).IsEqualTo(lines);
+        await Assert.That(layout.Width).IsLessThanOrEqualTo(width);
+    }
+
+    [Test]
+    public async Task TheCaretStaysInAFieldAfterSpacesThatHangPastIt()
+    {
+        var layout = new TextLayout();
+        layout.Layout(Shaper, "abcd     ", Style(wrap: true), 20);
+        await Assert.That(layout.CaretX(9, 0)).IsGreaterThan(20f);
+        await Assert.That(Marks.CaretPlace(layout, 9, 0, 0, 20).X).IsEqualTo(20f);
+    }
+
     [Test]
     public async Task EllipsisTruncatesToTheBox()
     {

@@ -3,7 +3,7 @@
 
 export const GLES_QUAD_VERT = `#version 300 es
 // Made by eng/gles-shaders.cs from quad.hlsl; run it again after a change there, rather than edit this.
-// sha256 262d4bed1f00e72d64693c8587fb4ef3d7c911208bde830365d825ef878c6514
+// sha256 5575491b4e145e757afddfb284ef3827c3871b044a919f07455b838c16a918f4
 precision highp float;
 precision highp int;
 precision highp sampler2D;
@@ -229,7 +229,7 @@ void main() {
 
 export const GLES_QUAD_FRAG = `#version 300 es
 // Made by eng/gles-shaders.cs from quad.hlsl; run it again after a change there, rather than edit this.
-// sha256 262d4bed1f00e72d64693c8587fb4ef3d7c911208bde830365d825ef878c6514
+// sha256 5575491b4e145e757afddfb284ef3827c3871b044a919f07455b838c16a918f4
 precision highp float;
 precision highp int;
 precision highp sampler2D;
@@ -799,7 +799,25 @@ vec4 shade_arc(Quad q, vec2 at, float aa, float s, vec2 pixel) {
     angle = angle - floor(angle / tau) * tau;
     float dist;
     float t;
-    if (sweep >= tau || angle <= sweep) {
+    if (q.radii.z > 0.5) {
+        // A slice, cut square at both ends. Its end reaches half a pixel on, so the next one's soft edge covers it and
+        // no line shows between them. One as thick as the ring is wide has no hole: a pie's.
+        float from_centre = length(p);
+        float hole = radius - width * 0.5;
+        dist = from_centre - radius - width * 0.5;
+        if (hole > 0.01) {
+            dist = max(dist, hole - from_centre);
+        }
+
+        if (sweep < tau) {
+            float last = q.radii.x + sweep;
+            float before = -dot(p, vec2(cos(q.radii.x), sin(q.radii.x)));
+            float after = dot(p, vec2(cos(last), sin(last))) - 0.5 / aa;
+            dist = max(dist, (sweep > tau * 0.5) ? min(before, after) : max(before, after));
+        }
+
+        t = angle / max(sweep, 1e-4);
+    } else if (sweep >= tau || angle <= sweep) {
         dist = abs(length(p) - radius) - width * 0.5;
         t = angle / max(sweep, 1e-4);
     } else {

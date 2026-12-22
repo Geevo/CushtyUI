@@ -561,7 +561,8 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// <summary>
     /// Delivers <paramref name="message"/> when the element is pressed, as the pointer moves while held (at most once a
     /// frame) and when it is released or the drag is given up, with <paramref name="drag"/> filled in. The element
-    /// holds the pointer meanwhile. The press also focuses it if it is focusable.
+    /// holds the pointer meanwhile. The press also focuses it, or the nearest element round it that can be focused.
+    /// With an <c>OnClick</c> too, a press that moves 4 or more is a drag and no click, even if it comes back.
     /// </summary>
     public Element<TMsg> OnDrag(PointerDrag drag, TMsg message)
     {

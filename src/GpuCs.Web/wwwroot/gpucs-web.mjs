@@ -511,7 +511,25 @@ fn shade_arc(q: Quad, at: vec2<f32>, aa: f32, s: f32) -> vec4<f32> {
     angle = angle - floor(angle / tau) * tau;
     var dist: f32;
     var t: f32;
-    if (sweep >= tau || angle <= sweep) {
+    if (q.radii.z > 0.5) {
+        // A slice, cut square at both ends. Its end reaches half a pixel on, so the next one's soft edge covers it and
+        // no line shows between them. One as thick as the ring is wide has no hole: a pie's.
+        let from_centre = length(p);
+        let hole = radius - width * 0.5;
+        dist = from_centre - radius - width * 0.5;
+        if (hole > 0.01) {
+            dist = max(dist, hole - from_centre);
+        }
+
+        if (sweep < tau) {
+            let last = q.radii.x + sweep;
+            let before = -dot(p, vec2<f32>(cos(q.radii.x), sin(q.radii.x)));
+            let after = dot(p, vec2<f32>(cos(last), sin(last))) - 0.5 / aa;
+            dist = max(dist, select(max(before, after), min(before, after), sweep > tau * 0.5));
+        }
+
+        t = angle / max(sweep, 1e-4);
+    } else if (sweep >= tau || angle <= sweep) {
         dist = abs(length(p) - radius) - width * 0.5;
         t = angle / max(sweep, 1e-4);
     } else {

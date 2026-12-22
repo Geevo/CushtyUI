@@ -6,20 +6,12 @@ namespace GpuCs.UI;
 
 /// <summary>
 /// App-owned state of a <c>NumberField</c>: keep one instance per field and pass it on every render. The text being
-/// typed is the field's own (<see cref="Editor"/>); the field reads it into <see cref="Value"/> when
+/// typed is the field's own (<see cref="StepperState.Editor"/>); the field reads it into <see cref="Value"/> when
 /// editing ends (Enter, or focus leaving the field), or when it steps, and delivers the field's message if the value
 /// changed.
 /// </summary>
-public sealed class NumberState : ControlState, IValueSource
+public sealed class NumberState : StepperState, IValueSource
 {
-    // The steppers' parts: which way each steps.
-    internal const int Up = 1;
-    internal const int Down = -1;
-
-    // A held stepper first repeats after this, then every StepRepeat.
-    private const double StepDelay = 0.4;
-    private const double StepRepeat = 0.06;
-
     private readonly string _format;
 
     /// <param name="value">The starting value (clamped and rounded).</param>
@@ -28,6 +20,7 @@ public sealed class NumberState : ControlState, IValueSource
     /// <param name="step">What Up, Down and the steppers add or take away (Page Up and Page Down: ten of them).</param>
     /// <param name="decimals">Digits after the point that the value keeps and shows.</param>
     public NumberState(double value = 0, double min = 0, double max = 100, double step = 1, int decimals = 0)
+        : base(new TextEditor(24) { Filter = TextFilter.Number, MaxLength = 32 })
     {
         if (!(max >= min))
         {
@@ -46,7 +39,6 @@ public sealed class NumberState : ControlState, IValueSource
         Step = step;
         Decimals = decimals;
         _format = "F" + decimals.ToString(CultureInfo.InvariantCulture);
-        Editor = new TextEditor(24) { Filter = TextFilter.Number, MaxLength = 32 };
         Value = Fit(value);
         Show();
     }
@@ -66,9 +58,6 @@ public sealed class NumberState : ControlState, IValueSource
     /// <summary>The value: within [Min, Max], rounded to <see cref="Decimals"/>.</summary>
     public double Value { get; private set; }
 
-    /// <summary>The text being edited. Typing takes digits, a sign and a decimal point only.</summary>
-    public TextEditor Editor { get; }
-
     /// <summary>Sets the value (clamped and rounded) and shows it; true if it changed.</summary>
     public bool Set(double value) => SetFitted(Fit(value));
 
@@ -83,10 +72,10 @@ public sealed class NumberState : ControlState, IValueSource
     /// <summary>
     /// Adds <paramref name="steps"/> steps to what is typed (or to the value, if that isn't a number).
     /// </summary>
-    public bool StepBy(int steps) => SetFitted(StepValue(StepStart(), steps));
+    public override bool StepBy(int steps) => SetFitted(StepValue(StepStart(), steps));
 
     /// <summary>Whether stepping would change the number being edited, accounting for rounding and limits.</summary>
-    public bool CanStep(int steps)
+    public override bool CanStep(int steps)
     {
         double from = StepStart();
         return StepValue(from, steps) != from;
@@ -99,88 +88,18 @@ public sealed class NumberState : ControlState, IValueSource
     /// <summary>
     /// Reads the text: a number becomes the value (clamped and rounded); anything else puts the value back.
     /// </summary>
-    public bool Commit() => TryRead(out double typed) ? Set(typed) : Set(Value);
+    public override bool Commit() => TryRead(out double typed) ? Set(typed) : Set(Value);
 
     double IValueSource.Minimum => Min;
 
     double IValueSource.Maximum => Max;
 
-    // Up and Down step, Page Up and Page Down ten steps; Enter reads the text, then goes on, to a dialog's
-    // default button.
-    protected override bool OnKey(int key, KeyModifiers modifiers)
-    {
-        if ((modifiers & (KeyModifiers.Ctrl | KeyModifiers.Alt | KeyModifiers.Meta)) != 0)
-        {
-            return false;
-        }
-
-        int steps = key switch
-        {
-            Keys.Up => 1,
-            Keys.Down => -1,
-            Keys.PageUp => 10,
-            Keys.PageDown => -10,
-            _ => 0,
-        };
-        if (steps != 0)
-        {
-            Tell(StepBy(steps));
-            return true;
-        }
-
-        if (key is Keys.Enter or Keys.KeypadEnter)
-        {
-            Tell(Commit());
-        }
-
-        return false;
-    }
-
-    protected override void OnFocus()
-    {
-        if (!Focused)
-        {
-            Tell(Commit());
-        }
-    }
-
-    // A stepper steps as it is pressed, with the focus in the text, and repeats while it is held.
-    protected override bool OnPress(int part)
-    {
-        FocusMainPart();
-        StepHeld(part, StepDelay);
-        return true;
-    }
-
-    protected override void OnTimer()
-    {
-        if (Held is { } part)
-        {
-            StepHeld(part, StepRepeat);
-        }
-    }
-
-    protected override void OnRelease() => Due = double.PositiveInfinity;
+    private protected override bool StepPage(int direction) => StepBy(direction * 10);
 
     protected override bool OnSetValue(double value)
     {
         Tell(Set(value));
         return true;
-    }
-
-    private void StepHeld(int direction, double repeatDelay)
-    {
-        Tell(StepBy(direction));
-        Due = CanStep(direction) ? Now + repeatDelay : double.PositiveInfinity;
-    }
-
-    private void Tell(bool changed)
-    {
-        Redraw();
-        if (changed)
-        {
-            Send();
-        }
     }
 
     private bool TryRead(out double value)

@@ -15,6 +15,7 @@ internal struct SentEffects
     public GradientKind Gradient;
     public ColorF GradientTo;
     public float GradientAngle;
+    public float GradientStart;
     public float StripeWidth;
     public bool HasTransform;       // Transform was sent: until then it is the identity
     public Transform2D Transform;

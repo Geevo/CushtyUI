@@ -741,6 +741,21 @@ public abstract partial class App<TMsg>
             state, changed, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.TimeField{TMsg}"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected Element<TMsg> TimeField(
+        TimeState state,
+        TMsg changed,
+        ElementId? id = null,
+        Role? role = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+        => CurrentUi.TimeField(
+            state, changed, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
+            callerMember: callerMember);
+
     /// <inheritdoc cref="UiComponents.ColorField{TMsg}"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<TMsg> ColorField(

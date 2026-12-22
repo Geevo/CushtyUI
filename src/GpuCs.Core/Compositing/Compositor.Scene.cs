@@ -220,7 +220,7 @@ public sealed partial class Compositor
         bool gradient = !glass && extra.Gradient != UI.GradientKind.None && sized
             && (tracks.Value(Alpha, time) > 0 || extraTracks.Value(GradientRed + 3, time) > 0);
         // A ring's arc goes over its border, the track: drawn after it, below.
-        bool ring = gradient && extra.Gradient == UI.GradientKind.Ring;
+        bool ring = gradient && UI.GradientKinds.IsRing(extra.Gradient);
         if (gradient && !ring)
         {
             ref QuadPrimitive quad = ref AddBoxQuad(scene, ref frame, tracks, width, height, opacity, time);
@@ -260,7 +260,7 @@ public sealed partial class Compositor
         if (ring)
         {
             EmitRing(
-                scene, extra.StripeWidth, extraTracks, tracks, ref frame, width, height, opacity, time);
+                scene, ref extra, extraTracks, tracks, ref frame, width, height, opacity, time);
         }
     }
 
@@ -1251,10 +1251,11 @@ public sealed partial class Compositor
 
     /// <summary>
     /// Draws a <see cref="UI.GradientKind.Ring"/>: an arc from 12 o'clock through the gradient's angle, as wide as its
-    /// stripe width, from the fill colour to the gradient's. Nothing when the angle has sprung to 0 or below.
+    /// stripe width, from the fill colour to the gradient's; or a <see cref="UI.GradientKind.RingSlice"/>, from the
+    /// angle it starts at and with square ends. Nothing when the angle has sprung to 0 or below.
     /// </summary>
     private static void EmitRing(
-        Scene.Scene scene, float thickness, Reading extraTracks, Reading tracks, ref Frame frame, float width,
+        Scene.Scene scene, ref Extra extra, Reading extraTracks, Reading tracks, ref Frame frame, float width,
         float height, float opacity, double time)
     {
         float sweep = (float)extraTracks.Value(GradientAngle, time);
@@ -1265,10 +1266,12 @@ public sealed partial class Compositor
 
         ref QuadPrimitive quad = ref scene.AddQuad();
         quad.Bounds = new Vector4(frame.Rect.X, frame.Rect.Y, width, height);
-        quad.CornerRadii = new Vector4(0, sweep, 0, 0);
+        float start = (float)extraTracks.Value(GradientStart, time);
+        float squareEnds = extra.Gradient == UI.GradientKind.RingSlice ? 1 : 0;
+        quad.CornerRadii = new Vector4(start, sweep, squareEnds, 0);
         quad.Background = Straight(tracks, Red, time);
         quad.BorderColor = Straight(extraTracks, GradientRed, time);
-        quad.BorderWidth = MathF.Max(thickness, 0.5f);
+        quad.BorderWidth = MathF.Max(extra.StripeWidth, 0.5f);
         quad.Opacity = opacity;
         quad.Clip = ToVector(frame.Clip);
         quad.Kind = QuadPrimitive.KindArc;

@@ -17,6 +17,7 @@ public class ElementLayoutTests
 
         public LayoutState? OwnLayoutOf(int node) => null;
         public void Placed(int node) => PlacedElements.Add(node);
+        public void Turned(int node) { }
         public void TextPlaced(int node) { }
         public void TabChosen(int tab) { }
     }

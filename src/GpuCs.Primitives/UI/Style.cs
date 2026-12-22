@@ -602,6 +602,8 @@ public record struct PaintExtras
     public ColorF GradientTo;
     /// <summary>Linear gradients: degrees, 0 = towards the top, clockwise (CSS); 180 runs top to bottom.</summary>
     public float GradientAngle;
+    /// <summary>A ring's slice: the angle it starts at, in degrees clockwise from 12 o'clock.</summary>
+    public float GradientStart;
     /// <summary>Stripes: how wide each band is, in logical px; a checker: how wide each square is.</summary>
     public float StripeWidth;
     /// <summary>

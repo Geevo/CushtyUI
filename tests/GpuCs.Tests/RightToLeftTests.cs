@@ -31,6 +31,29 @@ public class RightToLeftTests
         await Assert.That(padded.Bounds.Right).IsEqualTo(400 - MirroredApp.Pad - MirroredApp.Start);
     }
 
+    // The border was drawn on the old side until the element's look next changed.
+    [Test]
+    public async Task ABorderOnTheStartGoesOverWhenTheLanguageTurnsTheWindowRound()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        AppLanguage.Set("en");
+        var app = new SceneApp(ui =>
+            ui.Box().Id(1).Absolute(100, 20).Size(200, 60).Fill(ColorF.White).BorderStart(10, ColorF.Black));
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 100, Fonts = fonts });
+        host.Settle();
+        float english = host.Capture().Pixel(105, 50)[0];
+        AppLanguage.Set("pseudo-rtl");
+        app.Rerender();
+        host.Settle();
+        float left = host.Capture().Pixel(105, 50)[0];
+        float right = host.Capture().Pixel(295, 50)[0];
+        AppLanguage.Set("en");
+
+        await Assert.That(english).IsEqualTo(0);
+        await Assert.That(left).IsEqualTo(255);
+        await Assert.That(right).IsEqualTo(0);
+    }
+
     [Test]
     public async Task InEnglishTheSameRowRunsFromTheLeft()
     {

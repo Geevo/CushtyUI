@@ -47,6 +47,16 @@ public sealed class ListRows(float estimate, int capacity = 64)
     /// </summary>
     public bool NearStart { get; internal set; }
 
+    /// <summary>
+    /// The list is scrolled to within a screen of its last row: time to load more, if there are any. The list's
+    /// <c>edges</c> message comes when it changes, and again after rows are added that leave it so (a page too short
+    /// to fill the screen), unless the list sticks to its end.
+    /// </summary>
+    public bool NearEnd { get; internal set; }
+
+    // How many rows there were when the edges message last went.
+    internal int ToldCount;
+
     // The row at the top of the view and how far into it the view starts: kept as rows come and go above it, so
     // the list can put it back where it was.
     internal int AnchorRow = -1;
@@ -92,6 +102,7 @@ public sealed class ListRows(float estimate, int capacity = 64)
         AnchorWithin = 0;
         AtEnd = true;
         NearStart = false;
+        NearEnd = false;
         Fresh = true;
         WantRow = -1;
         Version++;

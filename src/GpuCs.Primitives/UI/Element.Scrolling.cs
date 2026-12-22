@@ -125,8 +125,9 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// Makes this a vertically scrolling list of <paramref name="rows"/>, each as tall as it lays out: chat messages, a
     /// feed. In its <c>using</c>, take <c>RowsOnScreen</c> first and describe rows <c>First</c> to <c>End - 1</c>, in
     /// order, each keyed by the app's id for it. Rows taller than they were estimated, or inserted above the view,
-    /// leave what is in view where it is. <paramref name="edges"/> comes when <see cref="ListRows.AtEnd"/> or <see
-    /// cref="ListRows.NearStart"/> changes: show "jump to latest", load older rows. Add <c>StickToEnd()</c> for a list
+    /// leave what is in view where it is. <paramref name="edges"/> comes when <see cref="ListRows.AtEnd"/>, <see
+    /// cref="ListRows.NearStart"/> or <see cref="ListRows.NearEnd"/> changes: show "jump to latest", load older rows
+    /// or more. Add <c>StickToEnd()</c> for a list
     /// that starts at its end and follows rows added there.
     /// </summary>
     /// <example>

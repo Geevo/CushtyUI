@@ -107,6 +107,35 @@ public class TextFormatTests
         await Assert.That(host.AllocatedBytes - before).IsEqualTo(0);
     }
 
+    // A hole can format a text of its own, in a text, a name or another Format: it was written twice.
+    [Test]
+    public async Task AFormatInAHoleIsWrittenOnce()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        int count = 12;
+        string longWord = new('w', 5000); // the arena grows while the hole's text is in it
+        var app = new SceneApp(ui =>
+        {
+            ui.Text($"{ui.Format($"{count}")} x").Id(1);
+            ui.Text($"a {ui.Format($"{count}")} b {(count > 1 ? ui.Format($"{count + 1}") : "none")} c").Id(2);
+            ui.Button($"Open {ui.Format($"{ui.Format($"{count}")} files")}", Msg.Inner).Id(3)
+                .Label($"Open all {ui.Format($"{count}")} of them");
+            ui.Button($"Go {ui.Format($"{count}")}", Msg.Inner, label: $"Go to {ui.Format($"{count}")} now").Id(4);
+            ui.Text($"{ui.Format($"{count}")}{longWord}").Id(5);
+        });
+        using var host = new HeadlessHost(
+            app,
+            new HeadlessOptions { Width = 400, Height = 300, Fonts = fonts, Render = false });
+        host.Settle();
+
+        string[] names = [.. host.Semantics().Select(node => node.Name)];
+        await Assert.That(names).Contains("12 x");
+        await Assert.That(names).Contains("a 12 b 13 c");
+        await Assert.That(names).Contains("Open all 12 of them");
+        await Assert.That(names).Contains("Go to 12 now");
+        await Assert.That(names).Contains("12" + longWord);
+    }
+
     // A helper can return what Format makes, to draw it and name a row with it: the span lies in the render's text,
     // but C# took it as tied to the $"..." being formatted (CS8347), so the port formatted it where it was drawn.
     private sealed class ActivityPage : App<Msg>

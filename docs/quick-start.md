@@ -159,7 +159,8 @@ means the dialog's element (`click "Refund" button`).
 - Controls: `Button("text", SaveCommand, ButtonKind.Standard|Primary|Destructive|Link|Ghost)`, `Button(Icons.Back, "Orders", BackCommand)`
   (stock `Icons`: `Back Forward ChevronDown ChevronUp Search Close Check Plus Minus Menu More`; with no text,
   `label: "Close"`; a picker showing its value, `Button("Large", PickCommand, label: "Model: Large")`), `Checkbox Switch Radio RadioGroup
-  Segmented Slider Select ComboBox CommandPalette Results TextField PasswordField SearchField NumberField DateField ColorField Chip
+  Segmented Slider Select ComboBox CommandPalette Results TextField PasswordField SearchField NumberField DateField TimeField
+  ColorField Chip
   ChipField Tabs Tab
   TabPanel Menu MenuBar ContextMenu Tooltip Dialog Confirm MessageBox Toasts Banner Progress ProgressRing Spinner
   Skeleton Accordion Expander TreeView Table TableRow Virtualize RichTextEditor CodeEditor Plot Image Icon Paragraph Span Field
@@ -200,6 +201,9 @@ means the dialog's element (`click "Refund" button`).
 - A bar for a share (a chart's row, a quota): `Progress(fraction).Height(14).Radius(7).Label("Food")`, its fill
   clipped to the track's round ends and springing to each new value. Two `Box().Share()`s give the same widths,
   but a share narrower than the bar is tall draws as a dot of its own.
+- A ring or pie chart: in a `Row().Size(160)`, a `Box(id: slice).Absolute(0, 0).Size(160)` a slice with
+  `.RingSlice(colour, fromDegrees, angleDegrees, thickness)`, 0 at 12 o'clock, going clockwise, square ends that meet;
+  a thickness of half the size or more is a pie. `.RingArc(...)` is a gauge's one arc, round ends over a track.
 - `Banner(kind, text, close)` is standalone. Put custom content or actions in `using (BannerWithContent(kind,
   close: close)) { ... }`. Supply `text:` for a built-in label, or describe the banner's words first inside the block.
 - Menus: `Menu`, `ContextMenu` (at the pointer, moved up to fit; a press outside goes on to what it's on) and
@@ -237,7 +241,8 @@ means the dialog's element (`click "Refund" button`).
   render: `Focus("id")`, `Focus("tableId", row)` (a table's or tree's row), `ScrollIntoView("id")` (an
   error that appears under a field), `ScrollToRow("listId", row)` (a row of a Virtualize list that isn't realised
   yet, or a line of a text field), `rows.ShowAtTop(row)` (a `ListRows` list: a line at the top, `rows.TopRow` read in render, the
-  `Virtualize(rows, edges, moved)` message as it changes; any number of rows, ten million lines or a hex view's
+  `Virtualize(rows, edges, moved)` message as it changes; `edges` comes near either end too, to load more rows while
+  `rows.NearEnd` or `rows.NearStart`; any number of rows, ten million lines or a hex view's
   268 million, to the pixel), `ScrollOffsetOf("id")` and
   `ScrollTo("id", y)` (where a scroller or table is, put back on Back), `ScrollRangeOf("id")` (how far it goes;
   `.OnScroll(Msg)` on the scroller hears it move, for a "jump to latest" button), `.Sticky()` on a child of a scroller
@@ -309,7 +314,8 @@ means the dialog's element (`click "Refund" button`).
   a `Segmented`, a `DateField`); a non-null error turns its border red, marks it invalid and shows under it, scrolled
   into view. Fields side by side: `Row().Gap(12).ItemsStart()`, a button after them in `Field("")` (the label's line,
   no name) so it lines up and an error moves nothing. A date that may be left out: `_due = new DateState(null)`,
-  `_due.Date` null until picked, a × clears it. `Focus("email")` on the field's id focuses its control (a page's
+  `_due.Date` null until picked, a × clears it. A time of
+  day: `_start = new TimeState(new TimeOnly(9, 0), step: 15)`, `TimeField(_start, label: "Starts")`, `_start.Value`. `Focus("email")` on the field's id focuses its control (a page's
   ids only, never a control's own parts). Checked on save:
 
   ```csharp

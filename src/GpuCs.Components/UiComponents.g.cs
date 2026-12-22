@@ -1094,6 +1094,36 @@ public static partial class UiComponents
         return element;
     }
 
+    /// <inheritdoc cref="TimeFieldCore{TMsg}(Ui{TMsg}, TimeState, TMsg, string, int, string)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static Element<TMsg> TimeField<TMsg>(
+        this Ui<TMsg> ui,
+        TimeState state,
+        TMsg changed,
+        ElementId? id = null,
+        Role? role = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "") where TMsg : struct
+    {
+        Element<TMsg> element = TimeFieldCore(ui, state, changed, callerFile, callerLine, callerMember);
+
+        if (id.HasValue)
+        {
+            element.Id(id.Value);
+        }
+
+        if (role.HasValue)
+        {
+            element.Role(role.Value);
+        }
+
+        label.ApplyTo(element);
+
+        return element;
+    }
+
     /// <inheritdoc cref="ColorFieldCore{TMsg}(Ui{TMsg}, ColorState, TMsg, string, int, string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> ColorField<TMsg>(

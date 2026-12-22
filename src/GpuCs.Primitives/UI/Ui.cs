@@ -1110,17 +1110,21 @@ internal static class EnumNames<T>
 
 /// <summary>Formats <c>ui.Text($"...")</c> directly into the <see cref="Ui{TMsg}"/> character arena.</summary>
 [InterpolatedStringHandler]
-public readonly ref struct UiTextHandler<TMsg> where TMsg : struct
+public ref struct UiTextHandler<TMsg> where TMsg : struct
 {
     private readonly Ui<TMsg> _ui;
     private readonly IFormatProvider? _provider;
     internal readonly int Start;
 
+    // Where this text has reached. A hole that formats a text of its own, Text($"{Format($"{n}")} left"), leaves it in
+    // the arena after this: each piece is written from here, over it.
+    private int _end;
+
     public UiTextHandler(int literalLength, int formattedCount, Ui<TMsg> ui)
     {
         _ui = ui;
         _provider = AppLanguage.Culture; // a hole with no culture of its own: the language shown's numbers and dates
-        Start = ui.CharCount;
+        Start = _end = ui.CharCount;
         ui.EnsureChars(literalLength + (formattedCount * 8));
     }
 
@@ -1150,18 +1154,35 @@ public readonly ref struct UiTextHandler<TMsg> where TMsg : struct
     {
     }
 
-    public readonly void AppendLiteral(string value) => _ui.AppendChars(value);
-    public readonly void AppendFormatted(string? value) => _ui.AppendChars(value);
-    public readonly void AppendFormatted(ReadOnlySpan<char> value) => _ui.AppendChars(value);
+    public void AppendLiteral(string value) => AppendFormatted(value.AsSpan());
+
+    public void AppendFormatted(string? value) => AppendFormatted(value.AsSpan());
+
+    public void AppendFormatted(ReadOnlySpan<char> value)
+    {
+        _ui.CharCount = _end;
+        _ui.AppendChars(value);
+        _end = _ui.CharCount;
+    }
 
     /// <summary>A phrase of the app's in a sentence of the page's: <c>$"{Strings.Due(date)} · {project}"</c>.</summary>
-    public readonly void AppendFormatted(Phrase value) => _ui.AppendPhrase(value, _provider);
+    public void AppendFormatted(Phrase value)
+    {
+        _ui.CharCount = _end;
+        _ui.AppendPhrase(value, _provider);
+        _end = _ui.CharCount;
+    }
 
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-    public void AppendFormatted<T>(T value) => _ui.AppendValue(value, null, _provider);
+    public void AppendFormatted<T>(T value) => AppendFormatted(value, null);
 
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-    public readonly void AppendFormatted<T>(T value, string? format) => _ui.AppendValue(value, format, _provider);
+    public void AppendFormatted<T>(T value, string? format)
+    {
+        _ui.CharCount = _end;
+        _ui.AppendValue(value, format, _provider);
+        _end = _ui.CharCount;
+    }
 }
 
 // The arrows of the mark a middle press scrolls from, along the axes it scrolls, round a dot where it was pressed.

@@ -13,6 +13,9 @@ internal interface ILayoutHost
     /// <summary>The element is at its <see cref="Node.Rect"/> now.</summary>
     void Placed(int node);
 
+    /// <summary>The element turned round: its start side is on the other side than when it was last drawn.</summary>
+    void Turned(int node);
+
     /// <summary>The element's text is broken into the lines it keeps at its width.</summary>
     void TextPlaced(int node);
 
@@ -291,6 +294,7 @@ internal sealed class ElementLayout
         {
             node.Mirrors = mirrors;
             node.ArrangeDirty = true;
+            _host.Turned(index);
         }
 
         if (!node.ArrangeDirty && node.HasRect && node.Rect == rect)

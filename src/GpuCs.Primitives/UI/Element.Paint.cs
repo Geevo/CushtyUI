@@ -345,8 +345,15 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     }
 
     /// <summary>
-    /// Draws a circular arc along the inside of the element's largest centred square over a round track border.
+    /// Draws an arc along the inside of the element's largest centred square, clockwise from 12 o'clock, over a track
+    /// all the way round: a gauge or a progress ring of your own. For a ring or pie chart see <see cref="RingSlice"/>.
     /// </summary>
+    /// <param name="start">The arc's colour where it starts.</param>
+    /// <param name="end">Its colour where it ends, blended along it: the same one for a plain arc.</param>
+    /// <param name="angleDegrees">How far round it goes: 360 is all the way. A change springs.</param>
+    /// <param name="thickness">How wide the arc and its track are. The arc's ends are round.</param>
+    /// <param name="track">The colour under the arc, or a transparent one for none.</param>
+    /// <param name="radius">The track's corner radius: half the element's size or more makes it round.</param>
     public Element<TMsg> RingArc(
         ColorF start, ColorF end, float angleDegrees, float thickness, ColorF track, float radius)
     {
@@ -355,6 +362,21 @@ public readonly partial struct Element<TMsg> where TMsg : struct
         Desc.Paint.BorderColor = track;
         Desc.Paint.Fill = start;
         SetGradient(GradientKind.Ring, end, angleDegrees, thickness);
+        return this;
+    }
+
+    /// <summary>
+    /// Draws one slice of a ring chart along the inside of the element's largest centred square: from
+    /// <paramref name="fromDegrees"/> (0 is 12 o'clock) clockwise through <paramref name="angleDegrees"/>, with square
+    /// ends that meet the next slice's. Lay the slices over each other, a box each at
+    /// <c>Absolute(0, 0)</c> with an <c>id</c>: a change of either angle then springs. Half the element's size or more in
+    /// <paramref name="thickness"/> leaves no hole, a pie chart.
+    /// </summary>
+    public Element<TMsg> RingSlice(ColorF color, float fromDegrees, float angleDegrees, float thickness)
+    {
+        Desc.Paint.Fill = color;
+        SetGradient(GradientKind.RingSlice, color, angleDegrees, thickness);
+        ExtrasPart.GradientStart = fromDegrees;
         return this;
     }
 

@@ -18,10 +18,16 @@ internal sealed class HeldDrag(OnScreen onScreen)
     /// <summary>The element that holds the pointer, or -1.</summary>
     public int Node { get; private set; } = -1;
 
+    /// <summary>
+    /// The pointer has gone far enough from the press for it to be a drag and no click, even if it comes back.
+    /// </summary>
+    public bool HasTravelled { get; private set; }
+
     /// <summary>A press on <paramref name="node"/>, which holds the pointer from now on.</summary>
     public DragReply Press(int node, PointerDrag drag, Vector2 point, int clicks, KeyModifiers modifiers)
     {
         Node = node;
+        HasTravelled = false;
         _drag = drag;
         RectF bounds = onScreen.BoundsOf(node);
         drag.Phase = DragPhase.Down;
@@ -42,6 +48,8 @@ internal sealed class HeldDrag(OnScreen onScreen)
     {
         _drag!.Phase = DragPhase.Move;
         MoveTo(point);
+        HasTravelled |= Vector2.DistanceSquared(point, _drag.StartWindowPoint)
+            >= DragDrop.Threshold * DragDrop.Threshold;
         return Run(_drag);
     }
 

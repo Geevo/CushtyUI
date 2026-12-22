@@ -25,6 +25,7 @@ public class StockControlsCheckTests
         var slider = new SliderState(0, 100, 40);
         var number = new NumberState(3, 0, 10);
         var date = new DateState(new DateOnly(2026, 11, 18), culture: CultureInfo.InvariantCulture);
+        var time = new TimeState(new TimeOnly(9, 30), culture: CultureInfo.InvariantCulture);
         editor.SetText("Copperleaf");
         var table = new TableState(new TableColumn("Name", 140), new TableColumn("Status", 120)) { FitRows = true };
         SelectOption[] options = ["Paid", "Shipped", "Refunded"];
@@ -92,6 +93,7 @@ public class StockControlsCheckTests
                     ui.Select(select, options, Msg.None).Id(3).Label("Status");
                     ui.NumberField(number, Msg.None).Id(4).Width(120).Label("Quantity");
                     ui.DateField(date, Msg.None).Id(5).Label("Date");
+                    ui.TimeField(time, Msg.None).Id(6).Width(120).Label("Time");
                 }
 
                 ui.Slider(slider, Msg.None).Id(6).Width(200).Label("Volume");

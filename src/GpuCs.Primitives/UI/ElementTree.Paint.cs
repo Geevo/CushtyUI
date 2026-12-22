@@ -134,6 +134,7 @@ public sealed partial class ElementTree<TMsg>
             : sent.Gradient != paint.Gradient
                 || sent.GradientTo != extras.GradientTo
                 || sent.GradientAngle != extras.GradientAngle
+                || sent.GradientStart != extras.GradientStart
                 || sent.StripeWidth != extras.StripeWidth;
         if (gradientChanged)
         {
@@ -316,12 +317,14 @@ public sealed partial class ElementTree<TMsg>
         ref readonly PaintExtras extras = ref _extras[index];
         bool moves = motion.Animate && !first && sent.Gradient == paint.Gradient; // the same kind of gradient
         float radians = extras.GradientAngle * (MathF.PI / 180);
-        var gradient = new Vector4(radians, (float)paint.Gradient, extras.StripeWidth, 0);
+        float start = extras.GradientStart * (MathF.PI / 180);
+        var gradient = new Vector4(radians, (float)paint.Gradient, extras.StripeWidth, start);
         SendPaint(index, VisualProperty.Gradient, gradient, moves, motion.Spring);
         SendPaint(index, VisualProperty.GradientColor, extras.GradientTo.ToVector4(), moves, motion.Spring);
         sent.Gradient = paint.Gradient;
         sent.GradientTo = extras.GradientTo;
         sent.GradientAngle = extras.GradientAngle;
+        sent.GradientStart = extras.GradientStart;
         sent.StripeWidth = extras.StripeWidth;
     }
 

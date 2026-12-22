@@ -77,6 +77,26 @@ public static class QuietComponents
             callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.TimeField{TMsg}"/>
+    public static Element<Command> TimeField(
+        this Ui<Command> ui,
+        TimeState state,
+        ElementId? id = null,
+        Role? role = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<Command> label = default,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+        => ui.TimeField(
+            state,
+            default(Command),
+            id: id,
+            role: role,
+            label: label,
+            callerFile: callerFile,
+            callerLine: callerLine,
+            callerMember: callerMember);
+
     /// <inheritdoc cref="UiComponents.ColorField{TMsg}"/>
     public static Element<Command> ColorField(
         this Ui<Command> ui,

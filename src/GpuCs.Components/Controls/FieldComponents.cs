@@ -66,28 +66,59 @@ public static partial class UiComponents
         [CallerMemberName] string callerMember = "") where TMsg : struct
     {
         ArgumentNullException.ThrowIfNull(state);
-        Theme theme = ui.Theme;
         Element<TMsg> box = FieldBox(ui, callerFile, callerLine, callerMember).Control(state, changed);
         using (ui.Open(box))
         {
             FieldText(ui, state.Editor, null).Id(1).Role(Role.SpinButton).MainPart().Value(state);
-            ui.Box(id: 2).Width(1).Fill(theme.FieldBorder).Role(Role.Decoration);
-            using (ui.Column(id: 3).Width(22).AlignItems(Align.Stretch))
-            {
-                Stepper(ui, NumberState.Up, StepUpIcon, state).Id(1);
-                ui.Box(id: 2).Height(1).Fill(theme.FieldBorder).Role(Role.Decoration);
-                Stepper(ui, NumberState.Down, StepDownIcon, state).Id(3);
-            }
+            Steppers(ui, state);
         }
 
         return box;
+    }
+
+    /// <summary>
+    /// A time of day, typed or stepped, shown as the language writes it. An optional one (<c>new TimeState(null)</c>)
+    /// shows its placeholder while empty.
+    /// </summary>
+    private static Element<TMsg> TimeFieldCore<TMsg>(
+        Ui<TMsg> ui,
+        TimeState state,
+        TMsg changed,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "") where TMsg : struct
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        state.FollowLanguage();
+        Element<TMsg> box = FieldBox(ui, callerFile, callerLine, callerMember).Control(state, changed);
+        using (ui.Open(box))
+        {
+            string? placeholder = state.Optional ? state.Placeholder : null;
+            FieldText(ui, state.Editor, placeholder).Id(1).Role(Role.SpinButton).MainPart().Value(state);
+            Steppers(ui, state);
+        }
+
+        return box;
+    }
+
+    // The two arrows at a stepped field's end, and the lines round them.
+    private static void Steppers<TMsg>(Ui<TMsg> ui, StepperState state) where TMsg : struct
+    {
+        Theme theme = ui.Theme;
+        ui.Box(id: 2).Width(1).Fill(theme.FieldBorder).Role(Role.Decoration);
+        using (ui.Column(id: 3).Width(22).AlignItems(Align.Stretch))
+        {
+            Stepper(ui, StepperState.Up, StepUpIcon, state).Id(1);
+            ui.Box(id: 2).Height(1).Fill(theme.FieldBorder).Role(Role.Decoration);
+            Stepper(ui, StepperState.Down, StepDownIcon, state).Id(3);
+        }
     }
 
     private static Element<TMsg> Stepper<TMsg>(
         Ui<TMsg> ui,
         int direction,
         VectorPath icon,
-        NumberState state) where TMsg : struct
+        StepperState state) where TMsg : struct
     {
         bool enabled = state.CanStep(direction);
         Theme theme = ui.Theme;

@@ -87,6 +87,45 @@ public sealed partial class ElementTree<TMsg>
         }
     }
 
+    // A press on a part that drags focuses it, or the nearest thing round it that can be focused (a card, for its
+    // edge): never through a popup's edge to the button that opened it. A list the focus is in keeps it.
+    private void FocusForDrag(int node)
+    {
+        if (KeepsFocusAbove(node))
+        {
+            return;
+        }
+
+        if (HandlerAbove(node, InputKind.Focus) >= 0)
+        {
+            FocusForPress(node);
+            return;
+        }
+
+        int focused = _focus.Node;
+        for (int round = node; round >= 0 && !_nodes[round].Disabled; round = _nodes[round].Parent)
+        {
+            if (round == focused || (focused >= 0 && IsListContainer(round) && _nodes.IsInside(focused, round)))
+            {
+                HideRing();
+                return;
+            }
+
+            if (FocusesOnPress(round))
+            {
+                QuietFocus(round);
+                return;
+            }
+
+            if (_nodes[round].Overlay)
+            {
+                break;
+            }
+        }
+
+        SetFocus(-1);
+    }
+
     private void HideRing(bool byPress = false)
     {
         _focus.Quieten(byPress);

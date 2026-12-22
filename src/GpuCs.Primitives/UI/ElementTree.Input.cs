@@ -108,7 +108,7 @@ public sealed partial class ElementTree<TMsg>
 
         Now = now;
         LastCommands = 0;
-        FocusForPress(node);
+        FocusForDrag(node);
         if (_nodes[node].Paint.HasPressedPaint)
         {
             _pointer.Hold(node);
@@ -138,6 +138,11 @@ public sealed partial class ElementTree<TMsg>
 
         message = _inputs[_heldDrag.Node].DragMessage;
         deliver = Answer(_heldDrag.Move(new Vector2(x, y)));
+        if (_heldDrag.HasTravelled && _pointer.Pressed >= 0)
+        {
+            _pointer.Hold(_pointer.Pressed, taken: true); // it was dragged, so letting go doesn't click it too
+        }
+
         return true;
     }
 

@@ -43,36 +43,42 @@ public readonly ref struct UiLabel<TMsg> where TMsg : struct
 
     public void AppendLiteral(string value)
     {
+        Continue();
         Target.AppendChars(value);
         Reached();
     }
 
     public void AppendFormatted(string? value)
     {
+        Continue();
         Target.AppendChars(value);
         Reached();
     }
 
     public void AppendFormatted(ReadOnlySpan<char> value)
     {
+        Continue();
         Target.AppendChars(value);
         Reached();
     }
 
     public void AppendFormatted(Phrase value)
     {
+        Continue();
         Target.AppendPhrase(value, AppLanguage.Culture);
         Reached();
     }
 
     public void AppendFormatted<T>(T value)
     {
+        Continue();
         Target.AppendValue(value, null, AppLanguage.Culture);
         Reached();
     }
 
     public void AppendFormatted<T>(T value, string? format)
     {
+        Continue();
         Target.AppendValue(value, format, AppLanguage.Culture);
         Reached();
     }
@@ -93,6 +99,9 @@ public readonly ref struct UiLabel<TMsg> where TMsg : struct
             element.Label(text);
         }
     }
+
+    // Back to where the label's words reach: a hole that formats a text of its own leaves it in the arena after them.
+    private void Continue() => Target.CharCount = Target.LabelEnd;
 
     // The label's words reach the arena's end: a text formatted before it in the same call ends where it starts.
     private void Reached() => Target.LabelEnd = Target.CharCount;

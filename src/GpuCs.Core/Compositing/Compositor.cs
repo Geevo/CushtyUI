@@ -80,10 +80,10 @@ public sealed partial class Compositor(GlyphCache? glyphCache = null, ImageCache
 
     // Shadow and gradient channels live in a side table: only visuals that use them pay for the tracks.
     private const int ShadowX = 0, ShadowY = 1, ShadowBlur = 2, ShadowSpread = 3, ShadowRed = 4;
-    private const int GradientRed = 8, GradientAngle = 12;
-    private const int TrailX0 = 13; // trailing bounds, as edges x0, y0, x1, y1 (BoundsTrail)
+    private const int GradientRed = 8, GradientAngle = 12, GradientStart = 13; // the start is a ring slice's
+    private const int TrailX0 = 14; // trailing bounds, as edges x0, y0, x1, y1 (BoundsTrail)
     private const uint TrailChannels = 0b1111u << TrailX0;
-    private const int BarHover = 17; // 0 to 1 as the pointer comes over a scroll container's bar (ScrollbarHover)
+    private const int BarHover = 18; // 0 to 1 as the pointer comes over a scroll container's bar (ScrollbarHover)
 
     private struct Extra
     {

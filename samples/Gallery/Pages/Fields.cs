@@ -40,6 +40,7 @@ public sealed partial class FieldsPage : GalleryView
     private readonly NumberState _price = new(12.5, 0, 1000, 0.5, decimals: 2);
     private readonly DateState _date = MakeDate();
     private readonly DateState _leaving = MakeDate(optional: true);
+    private readonly TimeState _checkIn = new(new TimeOnly(15, 0), step: 15);
     private readonly ColorState _colour = new(ColorF.FromRgb(0x18B6F5));
     private readonly SelectState _plan = new(1);
     private readonly ComboState _city = new();
@@ -190,6 +191,7 @@ public sealed partial class FieldsPage : GalleryView
                 int nights = _date.Value.DayNumber - (_date.Today ?? _date.Value).DayNumber;
                 Text(Strings.ArrivingIn(_date.Value, nights)).Small().Muted();
                 DateField(_leaving, label: "Departure, if known").Width(200);
+                TimeField(_checkIn, label: "Check-in").Width(200);
             }
 
             using (Card(2, "Colour", "Drag in the square, or type a hex value."))

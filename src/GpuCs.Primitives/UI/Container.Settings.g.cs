@@ -604,6 +604,14 @@ public readonly partial struct Container<TMsg>
         return this;
     }
 
+    /// <inheritdoc cref="Element{TMsg}.RingSlice(ColorF, float, float, float)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> RingSlice(ColorF color, float fromDegrees, float angleDegrees, float thickness)
+    {
+        _element.RingSlice(color, fromDegrees, angleDegrees, thickness);
+        return this;
+    }
+
     /// <inheritdoc cref="Element{TMsg}.LinearGradient(ColorF, ColorF, float)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> LinearGradient(ColorF from, ColorF to, float angleDegrees = 180)

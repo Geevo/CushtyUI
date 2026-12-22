@@ -92,7 +92,7 @@ the state changes, so none re-runs `Render`.
   `.ItemsCenter()`) takes none: its long form takes the value. A virtual list walks the rows on screen in its using,
   `foreach (int row in list.RowsOnScreen)`.
 - **Controls that keep their own value need no command**: `Slider(_volume)`, `Select(_role, options)`,
-  `Split(_split)`, `NumberField(_count)`, `DateField(_from)`, `ColorField(_tint)` and the text fields
+  `Split(_split)`, `NumberField(_count)`, `DateField(_from)`, `TimeField(_start)`, `ColorField(_tint)` and the text fields
   write into their state and the window renders again. Give one a command to run code of your own when it changes.
   `SearchField(_search, "Search mail")` is a text field with a search icon in one box that takes its layout,
   `OnChange` and `OnKey` (`.Width(240).OnChange(FilterCommand).OnKey(Keys.Down, NextCommand)`); Escape clears what
@@ -100,6 +100,19 @@ the state changes, so none re-runs `Render`.
   A date that may be left out (a due date) is `_due = new DateState(null)`: the field shows "No date"
   (`Placeholder`) while it has none and a × that clears it while it has one (Delete on it too), and `_due.Date` is
   null while empty; `new DateState(day) { Optional = true }` starts with one.
+  `TimeField` is a time of day, `_start = new TimeState(new TimeOnly(9, 0), step: 15)`: typed as people write one
+  (`9:30`, `930`, `9.30 pm`, `14:05`), shown on the language's 12 or 24 hour clock, moved to the next quarter hour by
+  Up, Down and its arrows and an hour by Page Up and Page Down. `new TimeState(null)` may be left empty, and
+  `_start.Time` is null while it is.
+- **Ring and pie charts.** `.RingSlice(colour, fromDegrees, angleDegrees, thickness)` on a `Box` a slice, laid over
+  each other, each with an `id`: 0 is 12 o'clock, going clockwise, and a change of either angle springs. The ends are
+  square and meet the next slice's with no line between; a thickness of half the box or more leaves no hole, a pie.
+  `.RingArc(start, end, angleDegrees, thickness, track)` is one arc with round ends over a track: a gauge.
+- **Loading as it's scrolled.** `Virtualize(_rows, EdgesCommand)` with a `ListRows` runs the command as the list comes
+  within a screen of an end: load older rows while `_rows.NearStart`, more while `_rows.NearEnd`, which runs again
+  while what was added leaves it so.
+- **Something loading.** `Skeleton()` is a grey block where content will be; a screen reader is told of it only with a
+  `label: "Loading people"`, given to one of a group.
 - **People and sidebars.** `Avatar("Ada Lovelace", color, size: 36)` is a person's initials in a circle of their
   colour, readable at 4.5:1 whatever the colour, `AvatarLook.Soft` a pale tint for lists; it is an image named for
   the person, so beside the name written out make it `.Decorative()`. A sidebar is `Tabs(TabLook.Sidebar)` with a
@@ -266,7 +279,8 @@ the state changes, so none re-runs `Render`.
     `focusin` and `focusout`; `FocusIsIn("id")` in the command says which (a path field closing back to its crumbs);
   - `.OnDrag(PointerDrag, command)`: Down, Move (once a frame) and Up with the point, the travel and
     `Cancelled` (Escape, the window losing the pointer, or the element going, disabled or under a modal), the
-    element holding the pointer meanwhile; `.OnPointerMove`, `.OnWheel`, `.OnDoubleClick`,
+    element holding the pointer meanwhile. With an `.OnClick` too, a press that moves 4 or more is no click;
+    `.OnPointerMove`, `.OnWheel`, `.OnDoubleClick`,
     `.Cursor(PointerCursor.Grab)`;
   - `.OnStep(StepState, command)`: arrows, Page keys, Home and End as steps, from screen readers too;
   - `.Value`, `.ValueText`, `.Checked`, `.Expanded`, `.Selected` and `.Role` for screen readers

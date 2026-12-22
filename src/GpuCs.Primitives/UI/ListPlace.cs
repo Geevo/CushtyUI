@@ -112,6 +112,7 @@ internal sealed class ListPlace(
         int anchorRow = rows.AnchorRow;
         if (anchorRow < 0 || anchorRow >= rows.Count)
         {
+            Anchor(index); // the first rows of a list that had none, or fewer than there were
             return;
         }
 
@@ -119,6 +120,7 @@ internal sealed class ListPlace(
         float delta = MathF.Min(want, max) - node.ScrollY;
         if (MathF.Abs(delta) < 0.01f)
         {
+            TellEdges(index); // rows added below move its end
             return;
         }
 
@@ -168,7 +170,7 @@ internal sealed class ListPlace(
         TellEdges(index);
     }
 
-    // Whether the list is at its end and near its start at its offset; the edges message when either changes.
+    // Whether the list is at its end, and near it or its start, at its offset; the edges message when one changes.
     private void TellEdges(int index)
     {
         ref Node node = ref nodes[index];
@@ -178,14 +180,18 @@ internal sealed class ListPlace(
         double extent = node.SentDocExtent > 0 ? node.SentDocExtent : node.SentExtent.Y;
         double offset = node.VOrigin + node.ScrollY, max = Math.Max(0, extent - view);
         // A third of a screen of slack: a list following its end is a little short of it while it springs there.
-        bool atEnd = offset >= max - MathF.Max(2, view / 3), nearStart = offset <= view;
-        if (atEnd == rows.AtEnd && nearStart == rows.NearStart)
+        bool atEnd = offset >= max - MathF.Max(2, view / 3), nearStart = offset <= view, nearEnd = offset >= max - view;
+        // Rows added below that don't fill the screen leave it near its end: the app hears again, to load more.
+        bool stillNear = nearEnd && rows.Count > rows.ToldCount && !node.Layout.StickToEnd;
+        if (atEnd == rows.AtEnd && nearStart == rows.NearStart && nearEnd == rows.NearEnd && !stillNear)
         {
             return;
         }
 
         rows.AtEnd = atEnd;
         rows.NearStart = nearStart;
+        rows.NearEnd = nearEnd;
+        rows.ToldCount = rows.Count;
         edgesChanged(index);
     }
 }

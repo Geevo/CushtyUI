@@ -359,6 +359,11 @@ internal sealed class Marks(Nodes nodes, Sender sender)
     {
         int line = layout.LineOf(at);
         float x = layout.CaretX(at, line) + layout.AlignOffset(line, width);
+        if (layout.Style.Wrap && width > 0)
+        {
+            x = Math.Clamp(x, 0, width); // spaces typed at a wrapped line's end hang past it: the caret stays in view
+        }
+
         float top = 0;
         float height = layout.LineHeight;
         if (line < layout.LineCount)

@@ -642,7 +642,7 @@ public sealed partial class Compositor
             VisualProperty.GradientColor => (GradientRed, 4),
             VisualProperty.BoundsTrail => (TrailX0, 4),
             VisualProperty.ScrollbarHover => (BarHover, 1),
-            _ => (GradientAngle, 1),
+            _ => (GradientAngle, 2),
         };
         if (command.Property == VisualProperty.ScrollbarHover)
         {
@@ -657,6 +657,11 @@ public sealed partial class Compositor
 
         Channels tracks = _extraTracks[extra.Tracks];
         Vector4 value = command.Value;
+        if (command.Property == VisualProperty.Gradient)
+        {
+            value.Y = value.W; // its angle, then its start
+        }
+
         if (command.Property == VisualProperty.BoundsTrail)
         {
             if (!extra.Trail)

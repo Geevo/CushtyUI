@@ -582,7 +582,7 @@ public static class ElementChecks
         private static Surroundings WithFill(in ElementInfo element, Surroundings here)
         {
             PaintStyle paint = element.Paint;
-            if (paint.Gradient == GradientKind.Ring)
+            if (paint.Gradient.IsRing())
             {
                 return here;
             }
@@ -769,7 +769,7 @@ public static class ElementChecks
             {
                 if (!tree.TryInspect(siblingId, out ElementInfo sibling)
                     || sibling.Paint.Fill.A <= 0
-                    || sibling.Paint.Gradient == GradientKind.Ring)
+                    || sibling.Paint.Gradient.IsRing())
                 {
                     continue;
                 }

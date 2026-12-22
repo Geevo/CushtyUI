@@ -128,7 +128,7 @@ public static partial class UiComponents
 
     /// <summary>
     /// A block standing in for content still loading: a line of text 14 px tall by default, with a compositor-driven
-    /// sweep light.
+    /// sweep light. A screen reader passes it by unless it has a label: give one of a group a <c>label: "Loading"</c>.
     /// </summary>
     private static Element<TMsg> SkeletonCore<TMsg>(
         Ui<TMsg> ui,
@@ -141,8 +141,7 @@ public static partial class UiComponents
             .Height(14)
             .Radius(6)
             .Fill(theme.Track)
-            .Clip()
-            .Role(Role.Decoration);
+            .Clip();
         ColorF light = theme.IsDark ? new ColorF(1, 1, 1, 0.08f) : new ColorF(1, 1, 1, 0.6f);
         ColorF none = light.WithAlpha(0);
         using (ui.Open(block))
