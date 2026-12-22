@@ -14,4 +14,9 @@ if (int.TryParse(Environment.GetEnvironmentVariable("STRESS_RENDERS"), out int c
         new WindowOptions { Title = "Stress renders", Width = 400, Height = 300 });
 }
 
+if (Environment.GetEnvironmentVariable("STRESS_WEB") == "1")
+{
+    return DesktopHost.Run(new WebApp(), new WindowOptions { Title = "Stress web", Width = 400, Height = 300 });
+}
+
 return DesktopHost.Run(new StressApp(rows), new WindowOptions { Title = "Stress", Width = 1000, Height = 700 });

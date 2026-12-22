@@ -87,6 +87,7 @@ if [ "${ACTION:-drag}" = open ]; then
     late=$!
     wait $app
     echo "the app ended with $?"
+    grep "^web view" "$OUT/app.out" # STRESS_WEB=1
     kill $late $kw 2>/dev/null
     trace first-frame "$OUT/app.log"
     exit 0

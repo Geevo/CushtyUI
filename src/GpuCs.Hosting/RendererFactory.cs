@@ -174,6 +174,10 @@ internal static class RendererFactory
         return isHere ? requested : SdlStandIn;
     }
 
+    /// <summary>Whether windows asking for <paramref name="requested"/> are drawn with Vulkan.</summary>
+    public static bool DrawsWithVulkan(RendererBackend requested) =>
+        Choose(requested, out _) == RendererBackend.Vulkan;
+
     public static void StartDevice(RendererBackend requested)
     {
         bool linuxDefault = BothOnLinux && requested == RendererBackend.Auto

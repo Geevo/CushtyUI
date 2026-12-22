@@ -1021,4 +1021,27 @@ public class WebViewTests
         await Assert.That(view).IsNull();
         await Assert.That(why).Contains("own window");
     }
+
+    // Only Vulkan draws an engine's frames: with OpenGL ES the engine ran and the element stayed blank, saying nothing.
+    // Asked of the renderer picked, not of the device: a view on an app's first page is made before there is one.
+    [Test, NotInParallel("nested-kwin")]
+    [Arguments("gles", true)]
+    [Arguments("vulkan", false)]
+    public async Task OnLinuxAWindowDrawnWithOpenGlEsSaysWebPagesNeedVulkan(string renderer, bool says)
+    {
+        var settings = new Dictionary<string, string>
+        {
+            ["ACTION"] = "open",
+            ["WAIT"] = "30",
+            ["STRESS_WEB"] = "1",
+            ["GPUCS_RENDERER"] = renderer,
+        };
+        string printed = await WaylandResizeTests.RunNested("samples/Stress/bin/Release/net10.0/Stress.dll", settings);
+        if (!printed.Contains("web view:", StringComparison.Ordinal))
+        {
+            Skip.Test("no window came up in the nested KWin: " + printed);
+        }
+
+        await Assert.That(printed.Contains("need Vulkan", StringComparison.Ordinal)).IsEqualTo(says).Because(printed);
+    }
 }
