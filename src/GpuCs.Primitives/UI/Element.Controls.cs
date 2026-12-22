@@ -150,6 +150,16 @@ public readonly partial struct Element<TMsg> where TMsg : struct
         ref ElementDesc<TMsg> desc = ref Desc;
         ref FieldDesc field = ref _ui.Fields.Of(ref desc.Field, ref desc.Parts);
         field.Masked = masked;
+        if (masked && field.ReadsEditor)
+        {
+            field.ReadsEditor = false;
+            int length = field.Editor!.Text.Length;
+            _ui.EnsureChars(length);
+            desc.TextStart = _ui.CharCount;
+            desc.TextLength = length;
+            _ui.CharCount += length;
+        }
+
         if (masked && !field.ShowsPlaceholder && desc.TextLength > 0)
         {
             _ui.Chars.AsSpan(desc.TextStart, desc.TextLength).Fill('\u2022');

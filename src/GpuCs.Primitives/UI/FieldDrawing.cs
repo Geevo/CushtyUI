@@ -15,6 +15,8 @@ internal sealed class DrawnField
     public StyledRun[] KeptRuns = [];      // and a copy of them, to see an app's list filled again with others
     public int KeptRunCount;
     public int RunsVersion;
+    public StyledRunList? RunList;         // runs that say when they change need no copy, only their version
+    public int RunListVersion;
     public StyledRun[] GivenRuns = [];     // runs given in a list of another kind, read into this
     public ColorF[] Inks = [];             // and their colours, InkCount of them
     public int InkCount;
@@ -84,7 +86,7 @@ internal sealed class FieldDrawing(
             return 0;
         }
 
-        int lines = editor.Text.Count('\n') + 1;
+        int lines = editor.LineBreaks + 1;
         int digits = Math.Max(LeastDigits, DigitCount(lines));
         EnsureDigits(shaper, font, size);
         float widest = 0;
@@ -144,6 +146,25 @@ internal sealed class FieldDrawing(
     // list or an array, so a highlighted document of half a million runs is checked in well under a millisecond.
     private static int KeepRuns(DrawnField drawn, IReadOnlyList<StyledRun>? runs)
     {
+        if (runs is StyledRunList edited)
+        {
+            if (drawn.RunList == edited && drawn.RunListVersion == edited.Version)
+            {
+                return drawn.RunsVersion;
+            }
+
+            (drawn.RunList, drawn.RunListVersion) = (edited, edited.Version);
+            drawn.KeptRuns = [];
+            drawn.KeptRunCount = 0;
+            return ++drawn.RunsVersion;
+        }
+
+        if (drawn.RunList != null)
+        {
+            drawn.RunList = null;
+            drawn.RunsVersion++; // others, even if there are none
+        }
+
         ReadOnlySpan<StyledRun> given = runs switch
         {
             List<StyledRun> list => CollectionsMarshal.AsSpan(list),
@@ -230,6 +251,7 @@ internal sealed class FieldDrawing(
         }
 
         drawn.Runs = null;
+        drawn.RunList = null;
         drawn.KeptRunCount = 0;
         drawn.InkCount = drawn.InkHash = drawn.SentInkHash = 0;
         drawn.Gutter = 0;

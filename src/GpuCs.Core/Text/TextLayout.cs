@@ -314,21 +314,20 @@ public sealed partial class TextLayout
         {
             if (_text.Length < text.Length)
             {
-                _text = new char[GrowTo(_text.Length, text.Length)];
+                _text = new char[GrowTo(_text.Length, lazy ? WithRoom(text.Length) : text.Length)];
             }
 
             text.CopyTo(_text);
             _textLength = text.Length;
         }
 
-        if (_breaks.Length < text.Length)
+        if (!lazy && _breaks.Length < text.Length)
         {
             Array.Resize(ref _breaks, _text.Length); // what's kept of the text keeps its breaks
         }
 
         if (lazy)
         {
-            _lazyShaper = shaper;
             if (editLazily)
             {
                 EditLazily(same, oldLength - sameAtEnd, text.Length - oldLength);
@@ -338,12 +337,15 @@ public sealed partial class TextLayout
                 StartLazily(shaper, style, fonts);
             }
 
+            _lazyLayout!.Shaper = shaper;
+            _lazyLayout.Editor = null; // a text of no editor's, unless it's said to be
+
             WrapWidth = wrapWidth;
             return;
         }
 
         _lazy = false;
-        _lazyShaper = null;
+        _lazyLayout = null;
         float oldWrap = Effective(WrapWidth);
         if (inPlace)
         {
