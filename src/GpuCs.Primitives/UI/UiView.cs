@@ -160,6 +160,9 @@ public abstract partial class UiView<TMsg> : IUiHost<TMsg> where TMsg : struct
     /// <inheritdoc cref="UiApp{TMsg}.Focus(ElementId)"/>
     protected void Focus(ElementId id) => RunningApp.Focus(id);
 
+    /// <inheritdoc cref="UiApp{TMsg}.Focus(ElementId, int)"/>
+    protected void Focus(ElementId listId, int row) => RunningApp.Focus(listId, row);
+
     /// <inheritdoc cref="UiApp{TMsg}.ScrollIntoView(ElementId)"/>
     protected void ScrollIntoView(ElementId id) => RunningApp.ScrollIntoView(id);
 

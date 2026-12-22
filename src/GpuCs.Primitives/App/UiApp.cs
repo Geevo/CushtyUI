@@ -1495,6 +1495,20 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
         Invalidate();
     }
 
+    /// <summary>
+    /// Chooses row <paramref name="row"/> of the table or tree with the id <paramref name="listId"/>: it alone is
+    /// selected, as by a click, and once this update's render is laid out it is scrolled into view and has the
+    /// keyboard focus. The row can be one the render adds. The list sends no message for it.
+    /// </summary>
+    public void Focus(ElementId listId, int row)
+    {
+        Tree.ChooseRow(listId, row); // now, so the command and its render see it; again if the list isn't there yet
+        _requests.Add((FocusRowRequest, listId, row));
+        Invalidate();
+    }
+
+    private const byte FocusRowRequest = 6;
+
     /// <summary>Selects all the text in the text field, rich-text editor or <c>Selectable()</c> element with
     /// the id <paramref name="id"/>, after this update's render: a context menu's Select all.</summary>
     public void SelectAllText(ElementId id)
@@ -1647,6 +1661,7 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
                 1 => Tree.RevealById(id, ui.Now),
                 3 => Tree.SelectAllById(id),
                 5 => Tree.RevealRow(id, row, ui.Now, centred: true),
+                FocusRowRequest => Tree.FocusRow(id, row, ui.Now),
                 _ => Tree.RevealRow(id, row, ui.Now),
             };
             if (!done && revealed && kind is 0)
@@ -1714,6 +1729,9 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
             case 3:
                 RequestMissed(
                     $"SelectAllText({id}): no text field, rich-text editor or Selectable() text has that id");
+                break;
+            case FocusRowRequest:
+                RequestMissed($"Focus({id}, {row}): no table or tree has that id, or it has no row {row}");
                 break;
             default:
                 RequestMissed($"ScrollToRow({id}, {row}): no Virtualize list has that id, or it has no row {row}");

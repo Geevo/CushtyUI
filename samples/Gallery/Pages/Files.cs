@@ -745,8 +745,7 @@ public sealed partial class FilesPage : GalleryView
     {
         if (!_table.IsSelected(row))
         {
-            _table.ClearSelection();
-            _table.Select(row);
+            _table.Choose(row);
             SelectionChanged();
         }
 
@@ -843,11 +842,8 @@ public sealed partial class FilesPage : GalleryView
         _filterVersion = _filter.TextVersion;
         Rebuild(keepSelection: false);
         int row = Array.IndexOf(_rows, _shown.Children.IndexOf(made), 0, _count);
-        _table.Select(row);
-        _table.Anchor = row;
-        _table.FocusRow = row;
+        Focus("fb-table", row);
         SelectionChanged();
-        ScrollToRow("fb-table", row);
     }
 
     // Deletes the selected rows: files are marked gone, folders leave their parent. The row after the last one
@@ -909,14 +905,7 @@ public sealed partial class FilesPage : GalleryView
 
         _tree.Selected = Array.IndexOf(_treeFolders, folder, 0, _treeCount);
         Rebuild(keepSelection: false);
-        int next = after < 0 ? _count - 1 : Array.IndexOf(_rows, after, 0, _count);
-        if (next >= 0)
-        {
-            _table.Select(next);
-            _table.Anchor = next;
-            _table.FocusRow = next;
-        }
-
+        _table.Choose(after < 0 ? _count - 1 : Array.IndexOf(_rows, after, 0, _count));
         SelectionChanged();
     }
 

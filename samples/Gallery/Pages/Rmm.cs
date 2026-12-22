@@ -683,12 +683,7 @@ public sealed partial class RmmPage : GalleryView
         }
 
         _table.Reset(count);
-        int row = Array.IndexOf(_rows, _selected, 0, count);
-        if (row >= 0)
-        {
-            _table.Select(row);
-            _table.FocusRow = _table.Anchor = row;
-        }
+        _table.Choose(Array.IndexOf(_rows, _selected, 0, count));
     }
 
     // The search finds a device by its name, who uses it, or its client.

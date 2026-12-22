@@ -104,7 +104,7 @@ public sealed partial class MainApp : App          // partial: [Command] methods
 - A form field with an error: `using (Field("Email", _emailError)) { TextField(_email); }`. A tick with its label,
   `Checkbox(name, done, ToggleCommand(id))`; a count in a pill, `Badge(text, NoticeKind.Success)`.
 - A word that changes with a count: `Format($"{days} {(days == 1 ? "day" : "days")}")` where one text goes.
-- From a command: `Focus("id")`, `SetClipboard(text)`, `ShowFileDialog(...)`, `Now` for the time.
+- From a command: `Focus("id")`, `Focus("tableId", row)`, `SetClipboard(text)`, `ShowFileDialog(...)`, `Now` for the time.
 - Saving data: System.Text.Json with a source-generated context, as NativeAOT needs
   (`[JsonSerializable(typeof(MyData))] partial class MyJson : JsonSerializerContext;`, then
   `JsonSerializer.Serialize(data, MyJson.Default.MyData)`), in

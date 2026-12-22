@@ -98,6 +98,12 @@ public sealed class TreeState(int selected = -1) : RowsState
 
     protected override int CurrentRow => Selected;
 
+    /// <summary>
+    /// Selects a row, as a click on it does; a row there isn't leaves the one selected. It sends no message:
+    /// <c>Focus("tree", row)</c> from a command also scrolls the row into view and gives it the keyboard focus.
+    /// </summary>
+    public override void Choose(int row) => Selected = (uint)row < (uint)_count ? row : Selected;
+
     protected override string? TextOfRow(int row) => _rows[row].Label;
 
     // The chevron, the first thing in a row, opens and closes it; a press elsewhere selects it, and with OpenOnClick

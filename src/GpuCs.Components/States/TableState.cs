@@ -304,8 +304,7 @@ public sealed class TableState : RowsState
         Redraw(); // the bubble shows what was typed
         if (found is { } row)
         {
-            SelectOnly(row);
-            FocusRow = row;
+            Choose(row);
             Ask(TableAction.Select, row);
             Send();
             MoveToRow(row, centred: true);
@@ -676,7 +675,10 @@ public sealed class TableState : RowsState
     /// <summary>The sort runs from the largest down.</summary>
     public bool SortDescending { get; set; }
 
-    /// <summary>The row the keyboard is on: Up and Down move from it, Enter activates it. -1 for none.</summary>
+    /// <summary>
+    /// The row the keyboard is on: Up and Down move from it, Enter activates it. -1 for none. Setting it leaves what is
+    /// selected; <see cref="Choose"/> selects the row too.
+    /// </summary>
     public int FocusRow { get; set; } = -1;
 
     /// <summary>
@@ -743,6 +745,32 @@ public sealed class TableState : RowsState
 
         _selected[row] = selected;
         SelectedCount += selected ? 1 : -1;
+    }
+
+    /// <summary>
+    /// Selects only this row and makes it the one the keyboard is on and a Shift range starts from, as a click on it
+    /// does; a row there isn't changes nothing, and with <see cref="Selectable"/> off none is selected. It sends no
+    /// message and takes no focus, so a search box being typed in keeps it: <c>Focus("table", row)</c> from a command
+    /// also scrolls the row into view and gives it the keyboard focus.
+    /// </summary>
+    public override void Choose(int row)
+    {
+        if ((uint)row >= (uint)Count)
+        {
+            return;
+        }
+
+        FocusRow = row;
+        if (!Selectable)
+        {
+            return;
+        }
+
+        SelectOnly(row);
+        if (CellSelection && FocusColumn < 0)
+        {
+            FocusColumn = FirstShownColumn;
+        }
     }
 
     /// <summary>Deselects every row.</summary>

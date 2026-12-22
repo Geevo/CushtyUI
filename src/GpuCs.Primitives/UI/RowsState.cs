@@ -25,6 +25,13 @@ public abstract class RowsState : ControlState
     internal int RowNow => CurrentRow;
 
     /// <summary>
+    /// Makes a row the current one and, in a list that selects, the only one selected, as a click on it does; a row
+    /// there isn't leaves things as they are. It sends no message and moves nothing on screen: from a command,
+    /// <c>Focus("list", row)</c> does this, scrolls the row into view and gives it the keyboard focus.
+    /// </summary>
+    public abstract void Choose(int row);
+
+    /// <summary>
     /// Whether several rows can be selected, with Ctrl and a click adding one or taking it off: a screen reader then
     /// does that too, by such a press.
     /// </summary>

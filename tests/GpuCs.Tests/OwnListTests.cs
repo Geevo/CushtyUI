@@ -15,6 +15,8 @@ internal sealed class PlaylistState : RowsState
 
     protected override int CurrentRow => Song;
 
+    public override void Choose(int row) => Song = row;
+
     protected override bool TakesTyping => true;
 
     protected override string? TextOfRow(int row) => PlaylistApp.Songs[row];
@@ -114,6 +116,8 @@ internal sealed class LedgerState : RowsState
     public bool Drawing => IsBoxing;
 
     protected override int CurrentRow => Row;
+
+    public override void Choose(int row) => Row = row;
 
     protected override bool DrawsBox => true;
 

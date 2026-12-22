@@ -32,6 +32,8 @@ internal sealed class InspectorTree : RowsState
 
     protected override int CurrentRow => Selected;
 
+    public override void Choose(int row) => Selected = (uint)row < (uint)Count ? row : Selected;
+
     protected override string? TextOfRow(int row) => Rows[row].Label;
 
     protected override bool OnRowPress(int row, int cell, int clicks, KeyModifiers modifiers)

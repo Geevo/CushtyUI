@@ -455,6 +455,38 @@ public sealed partial class ElementTree<TMsg>
     /// is none.</summary>
     public bool FocusById(ElementId key, double now) => FocusNodeOfKey(key.Value, now);
 
+    /// <summary>Chooses a row of the list with this key, if it's there and is a control over rows.</summary>
+    public void ChooseRow(ElementId listKey, int row)
+    {
+        int node = InnerPart(WithKey(listKey.Value));
+        if (node >= 0)
+        {
+            RowsAt(node)?.Choose(row);
+        }
+    }
+
+    /// <summary>
+    /// Chooses a row of the list with this key, scrolls it into view and focuses it. False when there is no such list
+    /// or row.
+    /// </summary>
+    public bool FocusRow(ElementId listKey, int row, double now)
+    {
+        int node = InnerPart(WithKey(listKey.Value));
+        if (node < 0 || RowsAt(node) is not { } rows || !RevealRow(listKey, row, now))
+        {
+            return false;
+        }
+
+        if (rows.RowNow != row)
+        {
+            // The list, or the row, came with the render just laid out, which described it as it was.
+            rows.Choose(row);
+            _renderRequested = true;
+        }
+
+        return FocusNodeOfKey(listKey.Value, now);
+    }
+
     private bool FocusNodeOfKey(long elementKey, double now)
     {
         int node = InnerPart(WithKey(elementKey));

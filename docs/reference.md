@@ -647,9 +647,11 @@ control in it) or from under the rows, which scrolls them at their edge and adds
 (`TableState.SelectionBox`, on by default; a row the app drags itself keeps its drag, so drag files out from the
 name cell). `TableState.Boxing` is true while a box is held, and letting it go sends a `Select` with it false, so
 work a row's focus starts (a preview) can wait for the row the box ends on. `TableState.IsSelected(row)` says whether
-a row is selected, `SelectedCount` how many are. While the table has the keyboard focus, setting
-`TableState.FocusRow` (a folder opened, its first row chosen) moves the focus there; from elsewhere, set it and then
-`Focus("table")`, the table's id. It sorts by a title's click and
+a row is selected, `SelectedCount` how many are. From a command, `Focus("table", row)` (the table's id, or a tree's)
+selects that row alone, scrolls it into view and gives it the keyboard focus: a row just added, or the next one after a
+delete. `TableState.Choose(row)` selects it the same but leaves the focus where it is, for a list that changes as a
+search box is typed in. Neither sends the table's command. `TableState.FocusRow` is the row the keyboard is on; set it
+to move there with the selection left as it was. The table sorts by a title's click and
 resizes by a title's edge, a double click on the edge fitting the column to its title and the cells of the rows built
 (`TableAction.Resize`), or with `TableState.EdgeDoubleClick = EdgeDoubleClick.Reset` putting back the width it
 was made with. With `TableState.MovableColumns` set, a title dragged sideways moves its column, the cells
