@@ -226,15 +226,21 @@ public sealed partial class Compositor
             ref QuadPrimitive quad = ref AddBoxQuad(scene, ref frame, tracks, width, height, opacity, time);
             quad.Background = Straight(tracks, Red, time);
             quad.BorderColor = Straight(extraTracks, GradientRed, time);
-            quad.BorderWidth = (float)extraTracks.Value(GradientAngle, time);
+            // A checker has no angle; above 0 there, it is a dot's radius.
+            quad.BorderWidth = extra.Gradient switch
+            {
+                UI.GradientKind.Checker => 0,
+                UI.GradientKind.Dots => MathF.Max((float)extraTracks.Value(GradientAngle, time), 0.05f),
+                _ => (float)extraTracks.Value(GradientAngle, time),
+            };
             quad.GlyphScale = extra.Gradient switch
             {
                 UI.GradientKind.Radial => 1,
                 UI.GradientKind.RadialToEdges => 2,
                 // Stripes: 3 and up, the band's width in logical px above 2.
                 UI.GradientKind.Stripes => 2 + MathF.Max(extra.StripeWidth, 0.25f),
-                // A checker: below 0, the square's width in logical px.
-                UI.GradientKind.Checker => -MathF.Max(extra.StripeWidth, 0.25f),
+                // A checker or dots: below 0, the square's width in logical px.
+                UI.GradientKind.Checker or UI.GradientKind.Dots => -MathF.Max(extra.StripeWidth, 0.25f),
                 _ => 0,
             };
             quad.Kind = QuadPrimitive.KindGradient;

@@ -149,7 +149,7 @@ public class ElementChecksTests
     // The check used to skip a gradient's fill and measure against the page, which passed it.
     private sealed class GradientApp(bool readable) : App<SubMsg>
     {
-        public int Line;
+        public int GradientLine;
 
         protected override void Render()
         {
@@ -158,7 +158,7 @@ public class ElementChecksTests
             using (Column().Id(1).Size(200, 80).Pad(12)
                 .LinearGradient(deep, readable ? pale.ReadableOn(ColorF.White) : pale, 90))
             {
-                Line = NextLine(); // the compiler's line: NativeAOT has no line numbers in stack frames
+                GradientLine = NextLine(); // the compiler's line: NativeAOT has no line numbers in stack frames
                 Text("On a gradient").Id(1).TextColor(ColorF.White);
             }
         }
@@ -180,7 +180,7 @@ public class ElementChecksTests
         List<ElementProblem> problems = host.Check();
         await Assert.That(problems.Count).IsEqualTo(1).Because(string.Join("\n", problems));
         await Assert.That(problems[0].Code).IsEqualTo("contrast");
-        await Assert.That(problems[0].SourceLine).IsEqualTo(app.Line);
+        await Assert.That(problems[0].SourceLine).IsEqualTo(app.GradientLine);
         await Assert.That(problems[0].ToString()).Contains("where its gradient is lightest or darkest");
 
         // The pale end made dark enough for white: nothing to report.

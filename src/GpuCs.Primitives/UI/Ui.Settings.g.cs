@@ -116,6 +116,70 @@ public sealed partial class Ui<TMsg>
         return element;
     }
 
+    /// <inheritdoc cref="LineCore(float, float, float, float, ColorF?, float, string, int, string)"/>
+    public Element<TMsg> Line(
+        float x0,
+        float y0,
+        float x1,
+        float y1,
+        ColorF? color = null,
+        float width = 2,
+        ElementId? id = null,
+        Role? role = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+    {
+        Element<TMsg> element = LineCore(x0, y0, x1, y1, color, width, callerFile, callerLine, callerMember);
+
+        if (id.HasValue)
+        {
+            element.SetId(id.Value.Value);
+        }
+
+        if (role.HasValue)
+        {
+            element.Role(role.Value);
+        }
+
+        label.ApplyTo(element);
+
+        return element;
+    }
+
+    /// <inheritdoc cref="ArrowCore(float, float, float, float, ColorF?, float, string, int, string)"/>
+    public Element<TMsg> Arrow(
+        float x0,
+        float y0,
+        float x1,
+        float y1,
+        ColorF? color = null,
+        float width = 2,
+        ElementId? id = null,
+        Role? role = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+    {
+        Element<TMsg> element = ArrowCore(x0, y0, x1, y1, color, width, callerFile, callerLine, callerMember);
+
+        if (id.HasValue)
+        {
+            element.SetId(id.Value.Value);
+        }
+
+        if (role.HasValue)
+        {
+            element.Role(role.Value);
+        }
+
+        label.ApplyTo(element);
+
+        return element;
+    }
+
     /// <inheritdoc cref="RowCore(string, int, string)"/>
     /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]

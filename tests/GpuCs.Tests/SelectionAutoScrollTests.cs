@@ -65,7 +65,7 @@ internal sealed class WideLineApp : App<ReaderMsg>
 {
     public const float ViewWidth = 200;
     public const float LineWidth = 1200;
-    public static readonly string Line = string.Join(' ', Enumerable.Range(0, 20).Select(word => $"Word{word}"));
+    public static readonly string WideText = string.Join(' ', Enumerable.Range(0, 20).Select(word => $"Word{word}"));
     public bool SelfScrolls;
     public float Left, Down;
     private readonly WheelState _wheel = new();
@@ -79,7 +79,7 @@ internal sealed class WideLineApp : App<ReaderMsg>
                 .Scroll(ScrollMode.Both)
                 .Selectable())
             {
-                Text(Line, id: 1).Width(LineWidth).Height(20);
+                Text(WideText, id: 1).Width(LineWidth).Height(20);
                 Text("Below", id: 2).Width(LineWidth).Height(200);
             }
 
@@ -92,7 +92,7 @@ internal sealed class WideLineApp : App<ReaderMsg>
         {
             using (Column(id: "line").Width(LineWidth).Translate(-Left, -Down).Selectable())
             {
-                Text(Line, id: 1).Width(LineWidth).Height(20);
+                Text(WideText, id: 1).Width(LineWidth).Height(20);
                 Text("Below", id: 2).Width(LineWidth).Height(200);
             }
         }

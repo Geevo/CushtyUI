@@ -3,7 +3,7 @@
 
 export const GLES_QUAD_VERT = `#version 300 es
 // Made by eng/gles-shaders.cs from quad.hlsl; run it again after a change there, rather than edit this.
-// sha256 5575491b4e145e757afddfb284ef3827c3871b044a919f07455b838c16a918f4
+// sha256 ee23bfe626a8603c4ae922d290321265186117aae4ed6c58227062214b0eb579
 precision highp float;
 precision highp int;
 precision highp sampler2D;
@@ -229,7 +229,7 @@ void main() {
 
 export const GLES_QUAD_FRAG = `#version 300 es
 // Made by eng/gles-shaders.cs from quad.hlsl; run it again after a change there, rather than edit this.
-// sha256 5575491b4e145e757afddfb284ef3827c3871b044a919f07455b838c16a918f4
+// sha256 ee23bfe626a8603c4ae922d290321265186117aae4ed6c58227062214b0eb579
 precision highp float;
 precision highp int;
 precision highp sampler2D;
@@ -1006,7 +1006,11 @@ vec4 shade(VsOut frag_in) {
             }
 
             float t;
-            if (q.params.w < -0.1) {
+            if (q.params.w < -0.1 && q.params.x > 0.0) {
+                float cell = -q.params.w * s;
+                vec2 from_dot = (fract((p + half_size) / cell) - vec2(0.5, 0.5)) * cell;
+                t = 0.5 + (length(from_dot) - q.params.x * s) * aa;
+            } else if (q.params.w < -0.1) {
                 vec2 cell = floor((p + half_size) / (-q.params.w * s));
                 t = (abs(hlsl_fmod(cell.x + cell.y, 2.0)) > 0.5) ? 1.0 : 0.0;
             } else if (q.params.w > 2.5) {

@@ -438,6 +438,14 @@ public readonly partial struct Element<TMsg> where TMsg : struct
         return this;
     }
 
+    /// <summary>
+    /// Fills with a grid of dots <paramref name="size"/> px wide, <paramref name="spacing"/> px apart, the first half
+    /// a spacing in from the top left: a canvas's or a diagram's ground. <paramref name="background"/> is what's
+    /// between them, clear with none.
+    /// </summary>
+    public Element<TMsg> Dots(ColorF color, float spacing, float size = 2, ColorF? background = null) =>
+        Gradient(GradientFill.Dots(color, spacing, size, background));
+
     /// <summary>Clips descendants to this element's bounds.</summary>
     public Element<TMsg> Clip()
     {

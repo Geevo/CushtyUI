@@ -316,7 +316,9 @@ public sealed partial class ElementTree<TMsg>
         ref PaintStyle paint = ref _nodes[index].Paint;
         ref readonly PaintExtras extras = ref _extras[index];
         bool moves = motion.Animate && !first && sent.Gradient == paint.Gradient; // the same kind of gradient
-        float radians = extras.GradientAngle * (MathF.PI / 180);
+        float radians = paint.Gradient == GradientKind.Dots
+            ? extras.GradientAngle * 0.5f // a dot's width goes in the angle's place: its radius
+            : extras.GradientAngle * (MathF.PI / 180);
         float start = extras.GradientStart * (MathF.PI / 180);
         var gradient = new Vector4(radians, (float)paint.Gradient, extras.StripeWidth, start);
         SendPaint(index, VisualProperty.Gradient, gradient, moves, motion.Spring);

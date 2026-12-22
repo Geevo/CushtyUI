@@ -3,7 +3,13 @@ using System.Numerics;
 namespace GpuCs.UI;
 
 /// <summary>Main axis of a container.</summary>
-public enum Axis : byte { Column, Row }
+public enum Axis : byte
+{
+    /// <summary>Down the page.</summary>
+    Column,
+    /// <summary>Across the page, from its start.</summary>
+    Row,
+}
 
 /// <summary>
 /// Cross-axis placement of children. <see cref="Stretch"/> (default) fills the cross axis for auto-sized children.
@@ -66,10 +72,28 @@ public enum TabLook : byte
 /// How <c>WrapItems</c> breaks its children into lines: each line taking as many as fit, or the lines filled evenly
 /// (seven tiles that fit six to a line go four and three, not six and one alone).
 /// </summary>
-public enum Wrapping : byte { Filled, Balanced }
+public enum Wrapping : byte
+{
+    /// <summary>Each line takes as many as fit.</summary>
+    Filled,
+    /// <summary>As many lines, filled evenly.</summary>
+    Balanced,
+}
 
 /// <summary>Main-axis distribution of free space when no child grows.</summary>
-public enum Justify : byte { Start, Center, End, SpaceBetween, SpaceAround }
+public enum Justify : byte
+{
+    /// <summary>Together at the start.</summary>
+    Start,
+    /// <summary>Together in the middle.</summary>
+    Center,
+    /// <summary>Together at the end.</summary>
+    End,
+    /// <summary>The first at the start, the last at the end, and equal space between.</summary>
+    SpaceBetween,
+    /// <summary>Equal space round each: half as much at the ends as between.</summary>
+    SpaceAround,
+}
 
 /// <summary>
 /// Which way an element's content runs: as what it's in (the window's language's way, right to left in Arabic), or
@@ -290,7 +314,15 @@ public record struct LayoutStyle
     public short ColumnSpan, RowSpan;
 }
 
-public enum TrackKind : byte { Px, Auto, Fr }
+public enum TrackKind : byte
+{
+    /// <summary>A fixed number of pixels.</summary>
+    Px,
+    /// <summary>As big as its content.</summary>
+    Auto,
+    /// <summary>A share of what the others leave.</summary>
+    Fr,
+}
 
 /// <summary>
 /// A grid column or row: a fixed size in logical px, <see cref="Auto"/> (fits the largest child in it, spanning
@@ -317,7 +349,19 @@ public readonly record struct BoxShadow(float OffsetX, float OffsetY, float Blur
 /// How a <c>ui.Button</c> looks: on the raised surface, in the accent colour, in the error colour, or as a link (accent
 /// text, no fill until hovered: "Manage billing", "Forgot password?").
 /// </summary>
-public enum ButtonKind : byte { Standard, Primary, Destructive, Link, Ghost }
+public enum ButtonKind : byte
+{
+    /// <summary>On the raised surface: most buttons.</summary>
+    Standard,
+    /// <summary>In the accent colour: the one thing to do next.</summary>
+    Primary,
+    /// <summary>In the error colour: deletes, or can't be undone.</summary>
+    Destructive,
+    /// <summary>Accent text, with no fill until hovered.</summary>
+    Link,
+    /// <summary>Ordinary text, with no fill until hovered: a toolbar's.</summary>
+    Ghost,
+}
 
 /// <summary>
 /// The look of glass (<c>.Glass()</c>): what is behind the element shows through, blurred, saturated and tinted, bent
@@ -676,6 +720,13 @@ public readonly record struct GradientFill(
     /// </summary>
     public static GradientFill Checker(ColorF first, ColorF second, float size = 8) =>
         new(GradientKind.Checker, first, second, 0, size);
+
+    /// <summary>
+    /// Dots <paramref name="size"/> px wide, one in the middle of each <paramref name="spacing"/> px square from the
+    /// top left, over <paramref name="background"/> (clear with none): a canvas's grid.
+    /// </summary>
+    public static GradientFill Dots(ColorF color, float spacing, float size = 2, ColorF? background = null) =>
+        new(GradientKind.Dots, color, background ?? color.WithAlpha(0), size, spacing);
 }
 
 /// <summary>

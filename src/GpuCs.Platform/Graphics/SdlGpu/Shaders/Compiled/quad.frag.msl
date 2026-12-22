@@ -1,6 +1,6 @@
 // Ported by hand from quad.hlsl, which it follows function for function; after a change there, port it
 // here and give the HLSL's new digest (MslShaderTests).
-// sha256 5575491b4e145e757afddfb284ef3827c3871b044a919f07455b838c16a918f4
+// sha256 ee23bfe626a8603c4ae922d290321265186117aae4ed6c58227062214b0eb579
 #include <metal_stdlib>
 using namespace metal;
 
@@ -690,7 +690,11 @@ static float4 shade(
             }
 
             float t;
-            if (q.params.w < -0.1) {
+            if (q.params.w < -0.1 && q.params.x > 0.0) {
+                float cell = -q.params.w * s;
+                float2 from_dot = (fract((p + half_size) / cell) - float2(0.5, 0.5)) * cell;
+                t = 0.5 + (length(from_dot) - q.params.x * s) * aa;
+            } else if (q.params.w < -0.1) {
                 float2 cell = floor((p + half_size) / (-q.params.w * s));
                 t = (abs(fmod(cell.x + cell.y, 2.0)) > 0.5) ? 1.0 : 0.0;
             } else if (q.params.w > 2.5) {

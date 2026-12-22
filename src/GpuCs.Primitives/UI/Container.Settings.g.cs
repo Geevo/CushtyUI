@@ -644,6 +644,14 @@ public readonly partial struct Container<TMsg>
         return this;
     }
 
+    /// <inheritdoc cref="Element{TMsg}.Dots(ColorF, float, float, ColorF?)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> Dots(ColorF color, float spacing, float size = 2, ColorF? background = null)
+    {
+        _element.Dots(color, spacing, size, background);
+        return this;
+    }
+
     /// <inheritdoc cref="Element{TMsg}.Clip()"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> Clip()

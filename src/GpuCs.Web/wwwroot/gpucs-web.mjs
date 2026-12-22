@@ -621,7 +621,11 @@ fn shade(in: VsOut) -> vec4<f32> {
             if (coverage <= 0.0) { discard; }
 
             var t: f32;
-            if (q.params.w < -0.1) {
+            if (q.params.w < -0.1 && q.params.x > 0.0) {
+                let cell = -q.params.w * s;
+                let from_dot = (fract((p + half_size) / cell) - vec2<f32>(0.5, 0.5)) * cell;
+                t = 0.5 + (length(from_dot) - q.params.x * s) * aa;
+            } else if (q.params.w < -0.1) {
                 let cell = floor((p + half_size) / (-q.params.w * s));
                 t = select(0.0, 1.0, (abs(cell.x + cell.y) % 2.0) > 0.5);
             } else if (q.params.w > 2.5) {

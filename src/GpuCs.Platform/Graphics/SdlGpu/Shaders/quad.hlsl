@@ -785,7 +785,11 @@ float4 shade(VsOut input) {
             }
 
             float t;
-            if (q.params.w < -0.1) {
+            if (q.params.w < -0.1 && q.params.x > 0.0) {
+                float cell = -q.params.w * s;
+                float2 from_dot = (frac((p + half_size) / cell) - float2(0.5, 0.5)) * cell;
+                t = 0.5 + (length(from_dot) - q.params.x * s) * aa;
+            } else if (q.params.w < -0.1) {
                 float2 cell = floor((p + half_size) / (-q.params.w * s));
                 t = (abs(fmod(cell.x + cell.y, 2.0)) > 0.5) ? 1.0 : 0.0;
             } else if (q.params.w > 2.5) {
