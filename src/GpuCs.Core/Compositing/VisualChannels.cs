@@ -5,8 +5,8 @@ namespace GpuCs.Compositing;
 
 /// <summary>
 /// The animated values of every visual (its place, colours, opacity, scroll offsets), by slot. A still visual keeps one
-/// number a channel; the springs, ten times the size, are lent to it while any of its channels moves. Out of line from
-/// the visuals, so closing them up and sorting them into paint order moves only their small headers.
+/// number a channel; the springs, twenty times the size, are lent to it while any of its channels moves. Out of line
+/// from the visuals, so closing them up and sorting them into paint order moves only their small headers.
 /// </summary>
 /// <param name="restDelta">How near its target each channel counts as there (<see cref="SpringTrack.RestDelta"/>).
 /// </param>
@@ -15,13 +15,47 @@ internal sealed class VisualChannels(double[] restDelta)
     /// <summary>How many values a visual has.</summary>
     public const int Count = 21;
 
+    /// <summary>
+    /// The first of the channels kept in double precision, the scroll offsets: a 100,000-row list scrolls millions of
+    /// px, where a float resolves to 0.5 px. The others come in as floats, and rest as they came.
+    /// </summary>
+    public const int FirstExact = 19;
+
     private const int FirstSlots = 64;
     private const int FirstSprings = 16;
 
-    [InlineArray(Count)]
-    internal struct Values
+    [InlineArray(FirstExact)]
+    private struct Floats
+    {
+        private float _element0;
+    }
+
+    [InlineArray(Count - FirstExact)]
+    private struct Doubles
     {
         private double _element0;
+    }
+
+    internal struct Values
+    {
+        private Doubles _exact;
+        private Floats _floats;
+
+        public double this[int channel]
+        {
+            readonly get => channel < FirstExact ? _floats[channel] : _exact[channel - FirstExact];
+            set
+            {
+                if (channel < FirstExact)
+                {
+                    _floats[channel] = (float)value;
+                }
+                else
+                {
+                    _exact[channel - FirstExact] = value;
+                }
+            }
+        }
     }
 
     [InlineArray(Count)]

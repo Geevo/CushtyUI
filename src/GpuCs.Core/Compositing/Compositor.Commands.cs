@@ -87,9 +87,10 @@ public sealed partial class Compositor
             case CommandKind.SetScrollFollow:
                 if (_indexById.TryGetValue(command.VisualId, out int followIndex))
                 {
-                    _visuals[followIndex].ScrollXId = (int)command.Value.X;
-                    _visuals[followIndex].ScrollXMode = (ScrollFollowMode)(int)command.Value.Y;
-                    _visuals[followIndex].ScrollXLimits = new Vector2(command.Value.Z, command.Value.W);
+                    ref Detail follower = ref DetailOf(ref _visuals[followIndex]);
+                    follower.ScrollXId = (int)command.Value.X;
+                    follower.ScrollXMode = (ScrollFollowMode)(int)command.Value.Y;
+                    follower.ScrollXLimits = new Vector2(command.Value.Z, command.Value.W);
                     _clipsDirty = true;
                     NeedsRedraw = true;
                 }
@@ -170,8 +171,9 @@ public sealed partial class Compositor
             case CommandKind.SetScrollRange:
                 if (_indexById.TryGetValue(command.VisualId, out int rangeIndex))
                 {
-                    _visuals[rangeIndex].ScrollOrigin = command.Value.X;
-                    _visuals[rangeIndex].ScrollDocument = command.Value.Y;
+                    ref Detail range = ref DetailOf(ref _visuals[rangeIndex]);
+                    range.ScrollOrigin = command.Value.X;
+                    range.ScrollDocument = command.Value.Y;
                 }
 
                 break;
@@ -244,18 +246,12 @@ public sealed partial class Compositor
         }
 
         ref Visual visual = ref _visuals[index];
-        if (visual.Xf == 0)
+        if (visual.Xf == 0 && command.Value.X == 0)
         {
-            if (command.Value.X == 0)
-            {
-                return;
-            }
-
-            visual.Xf = AllocXform();
-            _xforms[visual.Xf - 1].OriginX = _xforms[visual.Xf - 1].OriginY = 0.5f;
+            return;
         }
 
-        ref Xform xform = ref _xforms[visual.Xf - 1];
+        ref Xform xform = ref XformOf(ref visual);
         var kind = (LoopKind)command.Value.X;
         bool held = kind == LoopKind.Spin && command.Value.Z != 0;
         if (kind == LoopKind.Spin && xform.Loop == LoopKind.Spin)
@@ -324,19 +320,19 @@ public sealed partial class Compositor
             return;
         }
 
-        ref Visual visual = ref _visuals[index];
-        if (visual.RectFill < visual.RectCount)
+        ref Detail detail = ref _details[_visuals[index].Detail];
+        if (detail.RectFill < detail.RectCount)
         {
-            _rects[visual.RectStart + visual.RectFill++] = new TextRect
+            _rects[detail.RectStart + detail.RectFill++] = new TextRect
             {
                 Rect = command.Value,
                 Kind = command.Kind,
             };
             if (command.Kind == CommandKind.BoxRect)
             {
-                bool firstPiece = visual.BoxRects == 0;
-                visual.BoxExtent = Extend(visual.BoxExtent, command.Value, firstPiece);
-                visual.BoxRects++;
+                bool firstPiece = detail.BoxRects == 0;
+                detail.BoxExtent = Extend(detail.BoxExtent, command.Value, firstPiece);
+                detail.BoxRects++;
                 _boxRectLive++;
             }
         }
@@ -363,8 +359,9 @@ public sealed partial class Compositor
             && _tracks[visual.TrackSlot][ScrollY].Target >= MaxScroll(ref visual, 1) - 1;
         visual.Scrollable = true;
         visual.StickToEnd = command.Value.W != 0;
-        visual.ScrollExtent = new Vector2(command.Value.X, command.Value.Y);
-        visual.ScrollbarSize = command.Value.Z;
+        ref Detail detail = ref DetailOf(ref visual);
+        detail.ScrollExtent = new Vector2(command.Value.X, command.Value.Y);
+        detail.ScrollbarSize = command.Value.Z;
         if (atEnd && visual.StickToEnd)
         {
             Channel end = _tracks[visual.TrackSlot][ScrollY];
@@ -466,8 +463,9 @@ public sealed partial class Compositor
 
         if (command.Property == VisualProperty.PinnedGlyphs)
         {
-            visual.PinnedGlyphs = Math.Max(0, (int)command.Value.X);
-            visual.PinnedEdge = command.Value.Y;
+            ref Detail detail = ref DetailOf(ref visual);
+            detail.PinnedGlyphs = Math.Max(0, (int)command.Value.X);
+            detail.PinnedEdge = command.Value.Y;
             NeedsRedraw = true;
             return;
         }
@@ -559,12 +557,7 @@ public sealed partial class Compositor
 
     private void SetTransformProperty(ref Visual visual, in CompositorCommand command, double time)
     {
-        if (visual.Xf == 0)
-        {
-            visual.Xf = AllocXform();
-        }
-
-        ref Xform xform = ref _xforms[visual.Xf - 1];
+        ref Xform xform = ref XformOf(ref visual);
         int first = MoveX, count = 4;
         if (command.Property == VisualProperty.Rotation)
         {
@@ -598,12 +591,7 @@ public sealed partial class Compositor
 
     private void SetGlassProperty(ref Visual visual, in CompositorCommand command)
     {
-        if (visual.Extra == 0)
-        {
-            visual.Extra = AllocExtra();
-        }
-
-        ref Extra extra = ref _extras[visual.Extra - 1];
+        ref Extra extra = ref ExtraOf(ref visual);
         switch (command.Property)
         {
             case VisualProperty.Glass:
@@ -637,12 +625,7 @@ public sealed partial class Compositor
 
     private void SetExtraProperty(ref Visual visual, in CompositorCommand command, double time)
     {
-        if (visual.Extra == 0)
-        {
-            visual.Extra = AllocExtra();
-        }
-
-        ref Extra extra = ref _extras[visual.Extra - 1];
+        ref Extra extra = ref ExtraOf(ref visual);
         if (command.Property == VisualProperty.ScrollGutter)
         {
             extra.Gutter = new Vector2(MathF.Max(0, command.Value.X), MathF.Max(0, command.Value.Y));
@@ -669,6 +652,7 @@ public sealed partial class Compositor
             extra.StripeWidth = command.Value.Z;
         }
 
+        Channels tracks = _extraTracks[extra.Tracks];
         Vector4 value = command.Value;
         if (command.Property == VisualProperty.BoundsTrail)
         {
@@ -678,10 +662,10 @@ public sealed partial class Compositor
                 // (after a morph placed it without a trail) by stretching out from the corner of its parent.
                 Channels bounds = _tracks[visual.TrackSlot];
                 double x = bounds[X].Value(time), y = bounds[Y].Value(time);
-                extra.Tracks[TrailX0].Snap(x);
-                extra.Tracks[TrailX0 + 1].Snap(y);
-                extra.Tracks[TrailX0 + 2].Snap(x + bounds[Width].Value(time));
-                extra.Tracks[TrailX0 + 3].Snap(y + bounds[Height].Value(time));
+                tracks[TrailX0].Snap(x);
+                tracks[TrailX0 + 1].Snap(y);
+                tracks[TrailX0 + 2].Snap(x + bounds[Width].Value(time));
+                tracks[TrailX0 + 3].Snap(y + bounds[Height].Value(time));
             }
 
             extra.Trail = true;
@@ -693,7 +677,7 @@ public sealed partial class Compositor
         bool color = command.Property is VisualProperty.ShadowColor or VisualProperty.GradientColor;
         for (int i = 0; i < count; i++)
         {
-            ref SpringTrack track = ref extra.Tracks[first + i];
+            Channel track = tracks[first + i];
             double target = color && i < 3 ? value[i] * value[3] : value[i];
             if (animate)
             {

@@ -28,9 +28,14 @@ public sealed partial class Compositor
                 && clipIndex < i
                     ? clipIndex
                     : -1;
-            visual.ScrollXIndex = visual.ScrollXId != 0 && _indexById.TryGetValue(visual.ScrollXId, out int scrollIndex)
-                ? scrollIndex
-                : -1;
+            if (visual.Detail != 0)
+            {
+                ref Detail detail = ref _details[visual.Detail];
+                bool follows = detail.ScrollXId != 0;
+                detail.ScrollXIndex = follows && _indexById.TryGetValue(detail.ScrollXId, out int scrollIndex)
+                    ? scrollIndex
+                    : -1;
+            }
         }
     }
 
@@ -38,12 +43,12 @@ public sealed partial class Compositor
     public const float TrailThinning = 0.3f;
 
     // Drawn over the bounds and the trailing bounds: the leading edge from one, the trailing edge from the other.
-    private static Vector4 WithTrail(Vector4 bounds, ref ExtraChannels trail, double time)
+    private static Vector4 WithTrail(Vector4 bounds, Reading trail, double time)
     {
-        float x0 = MathF.Min(bounds.X, (float)trail[TrailX0].Value(time));
-        float y0 = MathF.Min(bounds.Y, (float)trail[TrailX0 + 1].Value(time));
-        float x1 = MathF.Max(bounds.X + bounds.Z, (float)trail[TrailX0 + 2].Value(time));
-        float y1 = MathF.Max(bounds.Y + bounds.W, (float)trail[TrailX0 + 3].Value(time));
+        float x0 = MathF.Min(bounds.X, (float)trail.Value(TrailX0, time));
+        float y0 = MathF.Min(bounds.Y, (float)trail.Value(TrailX0 + 1, time));
+        float x1 = MathF.Max(bounds.X + bounds.Z, (float)trail.Value(TrailX0 + 2, time));
+        float y1 = MathF.Max(bounds.Y + bounds.W, (float)trail.Value(TrailX0 + 3, time));
         // Like a drop it keeps its volume: stretched along its way it thins across it, about its middle.
         float width = x1 - x0, height = y1 - y0;
         float stretch = width / MathF.Max(1, bounds.Z);
@@ -113,7 +118,8 @@ public sealed partial class Compositor
         // Round a window drawing its own shadow, nothing of the app's reaches the margin: a glow or a popup past the
         // window's edge is cut there, as the system's frame would cut it.
         RectF root = WindowClip;
-        Vector4 rootRadii = WindowRadii;
+        _cornerCount = 1;
+        int rootCorners = AddCorners(WindowRadii);
         _worlds[0] = new World
         {
             Matrix = Matrix3x2.Identity,
@@ -130,8 +136,8 @@ public sealed partial class Compositor
                 moving |= SampleBase(ref visual, time, ref scrollMoved);
             }
 
-            Placement placement = Inherit(ref visual, root, rootRadii);
-            if (visual.ScrollXIndex >= 0)
+            Placement placement = Inherit(ref visual, root, rootCorners);
+            if (_details[visual.Detail].ScrollXIndex >= 0)
             {
                 FollowScroller(ref visual, ref placement, time);
             }
@@ -164,7 +170,7 @@ public sealed partial class Compositor
         public double OffsetX;
         public double OffsetY;
         public RectF Clip;
-        public Vector4 ClipRadii;
+        public int ClipCorners;
         public float Alpha;
         public float HitAlpha;
         public int World;
@@ -182,9 +188,9 @@ public sealed partial class Compositor
             (float)tracks.Value(Y, time),
             (float)tracks.Value(Width, time),
             (float)tracks.Value(Height, time));
-        if (visual.Extra != 0 && _extras[visual.Extra - 1].Trail)
+        if (_extras[visual.Extra].Trail)
         {
-            visual.Base = WithTrail(visual.Base, ref _extras[visual.Extra - 1].Tracks, time);
+            visual.Base = WithTrail(visual.Base, _extraTracks.Read(_extras[visual.Extra].Tracks), time);
         }
 
         visual.BaseOpacity = Math.Clamp((float)tracks.Value(Opacity, time), 0, 1);
@@ -197,16 +203,15 @@ public sealed partial class Compositor
             // drawn where it is and its text carried there from where it will rest (Frame.Carry).
             double scrolledX = PresentedScroll(tracks, ScrollX, time, out float carryX);
             double scrolledY = PresentedScroll(tracks, ScrollY, time, out float carryY);
-
-            if (scrolledX != visual.BaseScrollX || scrolledY != visual.BaseScrollY)
+            ref Detail detail = ref _details[visual.Detail];
+            if (scrolledX != detail.BaseScrollX || scrolledY != detail.BaseScrollY)
             {
                 scrollMoved = true;
             }
 
-            visual.BaseScrollX = scrolledX;
-            visual.BaseScrollY = scrolledY;
-            visual.BaseScroll = new Vector2((float)scrolledX, (float)scrolledY);
-            visual.ScrollCarry = new Vector2(carryX, carryY);
+            detail.BaseScrollX = scrolledX;
+            detail.BaseScrollY = scrolledY;
+            detail.ScrollCarry = new Vector2(carryX, carryY);
         }
 
         visual.Resample = false;
@@ -214,11 +219,11 @@ public sealed partial class Compositor
     }
 
     // What the visual's clipping ancestor passes its children, or the window's for one with none.
-    private Placement Inherit(ref Visual visual, RectF root, Vector4 rootRadii)
+    private Placement Inherit(ref Visual visual, RectF root, int rootCorners)
     {
         if (visual.ClipIndex < 0)
         {
-            return new Placement { Clip = root, ClipRadii = rootRadii, Alpha = 1, HitAlpha = 1 };
+            return new Placement { Clip = root, ClipCorners = rootCorners, Alpha = 1, HitAlpha = 1 };
         }
 
         ref Frame parent = ref _frame[visual.ClipIndex];
@@ -227,10 +232,10 @@ public sealed partial class Compositor
             OffsetX = parent.ChildOffsetX,
             OffsetY = parent.ChildOffsetY,
             Clip = visual.Unclipped ? root : parent.ChildClip,
-            ClipRadii = visual.Unclipped ? rootRadii : parent.ChildClipRadii,
-            Alpha = parent.ChildAlpha,
+            ClipCorners = visual.Unclipped ? rootCorners : parent.ChildClipCorners,
+            Alpha = parent.Opacity,
             HitAlpha = parent.HitAlpha,
-            World = parent.ChildWorld,
+            World = parent.World,
             Carry = parent.ChildCarry,
         };
     }
@@ -239,19 +244,20 @@ public sealed partial class Compositor
     // across it, or under pinned columns. One whose children follow is placed with them (PlaceChildren).
     private void FollowScroller(ref Visual visual, ref Placement placement, double time)
     {
-        ref Visual scroller = ref _visuals[visual.ScrollXIndex];
-        if (!scroller.Scrollable || visual.ScrollXMode == ScrollFollowMode.Children)
+        ref Detail follower = ref _details[visual.Detail];
+        ref Visual scroller = ref _visuals[follower.ScrollXIndex];
+        if (!scroller.Scrollable || follower.ScrollXMode == ScrollFollowMode.Children)
         {
             return;
         }
 
-        if (visual.ScrollXMode == ScrollFollowMode.Sticky)
+        if (follower.ScrollXMode == ScrollFollowMode.Sticky)
         {
             // Held at the scroller's top once scrolled to it, until its section's end pushes it on.
             double scrolledDown = PresentedScroll(_tracks.Read(scroller.TrackSlot), ScrollY, time, out float carryDown);
-            double held = Math.Clamp(scrolledDown - visual.ScrollXLimits.X, 0, visual.ScrollXLimits.Y);
+            double held = Math.Clamp(scrolledDown - follower.ScrollXLimits.X, 0, follower.ScrollXLimits.Y);
             placement.OffsetY += held;
-            if (held > 0 && held < visual.ScrollXLimits.Y)
+            if (held > 0 && held < follower.ScrollXLimits.Y)
             {
                 placement.Carry.Y -= carryDown;
             }
@@ -260,7 +266,7 @@ public sealed partial class Compositor
         }
 
         double scrolled = PresentedScroll(_tracks.Read(scroller.TrackSlot), ScrollX, time, out float scrollCarry);
-        switch (visual.ScrollXMode)
+        switch (follower.ScrollXMode)
         {
             case ScrollFollowMode.PinStart:
                 // Put back by as far as the scroller has gone: still at its start.
@@ -276,8 +282,8 @@ public sealed partial class Compositor
                 // The pinned columns' edges, laid out where this is, moved as the pinned ones are moved.
                 RectF clip = placement.Clip;
                 double unscrolled = placement.OffsetX + scrolled;
-                float left = MathF.Max(clip.X, (float)(unscrolled + visual.ScrollXLimits.X));
-                float end = (float)(unscrolled - MaxScroll(ref scroller, 0) + visual.ScrollXLimits.Y);
+                float left = MathF.Max(clip.X, (float)(unscrolled + follower.ScrollXLimits.X));
+                float end = (float)(unscrolled - MaxScroll(ref scroller, 0) + follower.ScrollXLimits.Y);
                 float right = MathF.Max(left, MathF.Min(clip.Right, end));
                 placement.Clip = new RectF(left, clip.Y, right - left, clip.Height);
                 break;
@@ -289,9 +295,8 @@ public sealed partial class Compositor
     private bool Place(int index, ref Visual visual, ref Placement placement, double time)
     {
         ref Frame frame = ref _frame[index];
-        frame.Opacity = visual.BaseOpacity * placement.Alpha;
         // Opacity applies to the subtree (as CSS opacity does): every link in the chain passes its own on.
-        frame.ChildAlpha = frame.Opacity;
+        frame.Opacity = visual.BaseOpacity * placement.Alpha;
         frame.HitAlpha = placement.HitAlpha * visual.BaseHitOpacity;
         frame.Rect = new RectF(
             (float)(visual.Base.X + placement.OffsetX),
@@ -324,7 +329,7 @@ public sealed partial class Compositor
             bool moved = matrix.M11 == 1 && matrix.M22 == 1 && matrix.M12 == 0 && matrix.M21 == 0;
             if (placement.World != outer && !moved)
             {
-                placement.ClipRadii = default;
+                placement.ClipCorners = 0;
             }
         }
 
@@ -332,36 +337,36 @@ public sealed partial class Compositor
         RectF clip = placement.Clip;
         frame.World = world;
         frame.Clip = clip;
-        frame.ClipRadii = placement.ClipRadii;
-        RectF shown = visual.BoxRects > 0 ? PiecesOf(ref visual, frame.Rect) : frame.Rect;
+        frame.ClipCorners = placement.ClipCorners;
+        ref Detail detail = ref _details[visual.Detail];
+        RectF shown = detail.BoxRects > 0 ? PiecesOf(detail.BoxExtent, visual.FontSize, frame.Rect) : frame.Rect;
         frame.Visible = !singular && shown.Intersects(clip)
             && (world == 0 || Bounds(_worlds[world].Matrix, shown).Intersects(_worlds[world].ScreenClip));
         PlaceChildren(ref visual, ref frame, in placement, singular, time);
-        return visual.Xf != 0 && _xforms[visual.Xf - 1].Loop != LoopKind.None;
+        return visual.Xf != 0 && _xforms[visual.Xf].Loop != LoopKind.None;
     }
 
     // What the visual passes its children: their transform, offset, carry, clip and its corners, and its text's clip.
     private void PlaceChildren(ref Visual visual, ref Frame frame, in Placement placement, bool singular, double time)
     {
         RectF clip = placement.Clip;
-        Vector4 clipRadii = placement.ClipRadii;
-        frame.ChildWorld = placement.World;
+        ref Detail detail = ref _details[visual.Detail];
         frame.Carry = placement.Carry;
-        frame.ChildCarry = visual.Scrollable ? placement.Carry + visual.ScrollCarry : placement.Carry;
-        frame.ChildOffsetX = placement.OffsetX - visual.BaseScrollX;
-        if (visual.ScrollXIndex >= 0
-            && visual.ScrollXMode == ScrollFollowMode.Children
-            && _visuals[visual.ScrollXIndex].Scrollable)
+        frame.ChildCarry = visual.Scrollable ? placement.Carry + detail.ScrollCarry : placement.Carry;
+        frame.ChildOffsetX = placement.OffsetX - detail.BaseScrollX;
+        if (detail.ScrollXIndex >= 0
+            && detail.ScrollXMode == ScrollFollowMode.Children
+            && _visuals[detail.ScrollXIndex].Scrollable)
         {
             // Sampled here, not taken from the scroller's frame: it may come later in paint order, and a header
             // a frame behind its table's columns would shear at every step of a scroll.
-            ref Visual source = ref _visuals[visual.ScrollXIndex];
+            ref Visual source = ref _visuals[detail.ScrollXIndex];
             Reading sourceScroll = _tracks.Read(source.TrackSlot);
             frame.ChildOffsetX -= PresentedScroll(sourceScroll, ScrollX, time, out float sourceCarry);
             frame.ChildCarry.X += sourceCarry;
         }
 
-        frame.ChildOffsetY = placement.OffsetY - visual.BaseScrollY;
+        frame.ChildOffsetY = placement.OffsetY - detail.BaseScrollY;
         if (singular)
         {
             frame.ChildClip = default;
@@ -371,18 +376,42 @@ public sealed partial class Compositor
             frame.ChildClip = visual.PassThrough ? clip : clip.Intersect(ContentBox(ref visual, frame.Rect));
         }
 
-        frame.TextClip = visual.ClipText ? InsideBorder(ref visual, frame.Rect, frame.ChildClip, time) : default;
 
-        frame.ChildClipRadii = clipRadii;
+        frame.ChildClipCorners = placement.ClipCorners;
         if (!singular && !visual.PassThrough)
         {
             float cornerRadius = visual.BaseRadius;
-            if (cornerRadius > 0 || clipRadii != default)
+            if (cornerRadius > 0 || placement.ClipCorners != 0)
             {
                 RectF box = ContentBox(ref visual, frame.Rect);
-                frame.ChildClipRadii = ClipCorners(clip, clipRadii, box, cornerRadius, frame.ChildClip);
+                Vector4 clipRadii = _corners[placement.ClipCorners];
+                frame.ChildClipCorners = AddCorners(
+                    ClipCorners(clip, clipRadii, box, cornerRadius, frame.ChildClip));
             }
         }
+    }
+
+    // Where these radii are in _corners: 0 for square ones, and one place for a run of the same.
+    private int AddCorners(Vector4 radii)
+    {
+        if (radii == Vector4.Zero)
+        {
+            return 0;
+        }
+
+        if (_corners[_cornerCount - 1] == radii)
+        {
+            return _cornerCount - 1;
+        }
+
+        if (_cornerCount == _corners.Length)
+        {
+            Array.Resize(ref _corners, _cornerCount * 2);
+            _growths++;
+        }
+
+        _corners[_cornerCount] = radii;
+        return _cornerCount++;
     }
 
     // The channels that move where a visual is, or what it clips or hides (ComputeFrame's inputs), not its look.
@@ -405,12 +434,12 @@ public sealed partial class Compositor
             return true;
         }
 
-        if (visual.Extra != 0 && _extras[visual.Extra - 1].Trail)
+        if (_extras[visual.Extra].Trail)
         {
-            ref ExtraChannels extra = ref _extras[visual.Extra - 1].Tracks;
+            Reading extra = _extraTracks.Read(_extras[visual.Extra].Tracks);
             for (int channel = TrailX0; channel < TrailX0 + 4; channel++)
             {
-                if (extra[channel].IsActive)
+                if (extra.IsActive(channel))
                 {
                     return true;
                 }
@@ -460,7 +489,7 @@ public sealed partial class Compositor
     private int PushWorld(ref Visual visual, RectF rect, int parent, ref RectF clip, double time, out bool singular)
     {
         singular = false;
-        ref Xform xform = ref _xforms[visual.Xf - 1];
+        ref Xform xform = ref _xforms[visual.Xf];
         ref XformChannels tracks = ref xform.Tracks;
         float tx = (float)tracks[MoveX].Value(time), ty = (float)tracks[MoveY].Value(time);
         float scaleWide = (float)tracks[ScaleX].Value(time), scaleTall = (float)tracks[ScaleY].Value(time);

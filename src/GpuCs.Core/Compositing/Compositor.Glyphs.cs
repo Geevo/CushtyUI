@@ -23,15 +23,16 @@ public sealed partial class Compositor
         RectF box,
         RectF textClip)
     {
-        RectF scrolled = frame.Rect, clipped = frame.TextClip;
+        ref Detail detail = ref _details[visual.Detail];
+        RectF scrolled = frame.Rect, clipped = _textClip;
         Vector2 carry = frame.ChildCarry;
         frame.Rect = new RectF(box.X, scrolled.Y, scrolled.Width, scrolled.Height);
-        frame.TextClip = textClip;
-        frame.ChildCarry.X -= visual.ScrollCarry.X;
-        int from = Math.Max(0, visual.GlyphFill - visual.PinnedGlyphs);
+        _textClip = textClip;
+        frame.ChildCarry.X -= detail.ScrollCarry.X;
+        int from = Math.Max(0, visual.GlyphFill - detail.PinnedGlyphs);
         int emitted = EmitGlyphs(scene, ref visual, ref frame, opacity, scale, time, from, visual.GlyphFill);
         frame.Rect = scrolled;
-        frame.TextClip = clipped;
+        _textClip = clipped;
         frame.ChildCarry = carry;
         return emitted;
     }
@@ -55,11 +56,11 @@ public sealed partial class Compositor
         int start = scene.QuadCount;
         int emitted = EmitGlyphRun(scene, ref visual, ref frame, opacity, scale, time, from, to);
         bool shimmers = visual.Xf != 0
-            && _xforms[visual.Xf - 1].Loop == LoopKind.Shimmer
-            && _xforms[visual.Xf - 1].LoopPeriod > 0;
+            && _xforms[visual.Xf].Loop == LoopKind.Shimmer
+            && _xforms[visual.Xf].LoopPeriod > 0;
         if (shimmers)
         {
-            Shimmer(scene.WritableQuads[start..], visual.FontSize, _xforms[visual.Xf - 1], time);
+            Shimmer(scene.WritableQuads[start..], visual.FontSize, _xforms[visual.Xf], time);
         }
 
         return emitted;
@@ -137,25 +138,26 @@ public sealed partial class Compositor
         GlyphCache cache = Glyphs!;
         var font = new FontId(visual.Font);
         float pixelSize = visual.FontSize * scale;
-        RectF textClip = TextClip(ref visual, ref frame);
+        RectF textClip = _textClip;
         Vector4 clip = ToVector(textClip);
         if (visual.ClipText)
         {
-            scene.CurrentClipRadii = frame.ChildClipRadii; // the rest of this visual is clipped the same way
+            // The rest of this visual is clipped the same way.
+            scene.CurrentClipRadii = _corners[frame.ChildClipCorners];
         }
 
         float inverseScale = 1 / scale;
         int emitted = 0;
         int end = to < 0 ? visual.GlyphFill : Math.Min(to, visual.GlyphFill);
         ReadOnlySpan<GlyphRef> run = _glyphs.AsSpan(visual.GlyphStart + from, Math.Max(0, end - from));
+        bool sizeMoving = visual.HasSizeChange && time < _details[visual.Detail].SizeBucketUntil;
         if (frame.World != 0 && pixelSize > 0)
         {
-            bool sizeMoving = time < visual.SizeBucketUntil;
             return EmitTransformedGlyphs(
                 scene, run, ref frame, font, pixelSize, color, opacity, textClip, scale, sizeMoving);
         }
 
-        if (time < visual.SizeBucketUntil && pixelSize > 0)
+        if (sizeMoving && pixelSize > 0)
         {
             return EmitBucketedGlyphs(scene, run, ref frame, font, pixelSize, color, opacity, clip, scale);
         }

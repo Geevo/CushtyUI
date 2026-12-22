@@ -79,21 +79,15 @@ public sealed partial class Compositor(GlyphCache? glyphCache = null, ImageCache
     }
 
     // Shadow and gradient channels live in a side table: only visuals that use them pay for the tracks.
-    private const int ExtraChannelCount = 18;
     private const int ShadowX = 0, ShadowY = 1, ShadowBlur = 2, ShadowSpread = 3, ShadowRed = 4;
     private const int GradientRed = 8, GradientAngle = 12;
     private const int TrailX0 = 13; // trailing bounds, as edges x0, y0, x1, y1 (BoundsTrail)
+    private const uint TrailChannels = 0b1111u << TrailX0;
     private const int BarHover = 17; // 0 to 1 as the pointer comes over a scroll container's bar (ScrollbarHover)
-
-    [InlineArray(ExtraChannelCount)]
-    private struct ExtraChannels
-    {
-        private SpringTrack _element0;
-    }
 
     private struct Extra
     {
-        public ExtraChannels Tracks;
+        public int Tracks;          // slot of its channels in _extraTracks
         public UI.GradientKind Gradient;
         public float StripeWidth;
         public bool Glass;
@@ -107,38 +101,34 @@ public sealed partial class Compositor(GlyphCache? glyphCache = null, ImageCache
         public Vector2 Gutter;      // ScrollGutter: the strip right and bottom its content is clipped short of
     }
 
-    private Extra[] _extras = new Extra[8];
-    private int _extraTop;
-    private int[] _freeExtras = new int[8];
-    private int _freeExtraCount;
+    private readonly SideTable<Extra> _extras = new(default);
+    private readonly VisualChannels _extraTracks = ExtraTracks();
 
-    private int AllocExtra()
+    // The first slot is the blank extra's: all 0.
+    private static VisualChannels ExtraTracks()
     {
-        int slot;
-        if (_freeExtraCount > 0)
-        {
-            slot = _freeExtras[--_freeExtraCount];
-        }
-        else
-        {
-            if (_extraTop == _extras.Length)
-            {
-                Array.Resize(ref _extras, _extraTop * 2);
-                _growths++;
-            }
-
-            slot = _extraTop++;
-        }
-
-        ref Extra extra = ref _extras[slot];
-        extra = default;
-        for (int channel = 0; channel < ExtraChannelCount; channel++)
+        double[] deltas = new double[ChannelCount];
+        for (int channel = 0; channel < ChannelCount; channel++)
         {
             bool geometry = channel is <= ShadowSpread or (>= TrailX0 and < BarHover);
-            extra.Tracks[channel].RestDelta = geometry ? GeometryRestDelta : ColorRestDelta;
+            deltas[channel] = geometry ? GeometryRestDelta : ColorRestDelta;
         }
 
-        return slot + 1;
+        var tracks = new VisualChannels(deltas);
+        tracks.Take();
+        return tracks;
+    }
+
+    // The visual's extra to write to, made if it has none.
+    private ref Extra ExtraOf(ref Visual visual)
+    {
+        if (visual.Extra == 0)
+        {
+            visual.Extra = _extras.Take();
+            _extras[visual.Extra].Tracks = _extraTracks.Take();
+        }
+
+        return ref _extras[visual.Extra];
     }
 
     // Transform channels: another side table, for visuals that have had a transform.
@@ -191,32 +181,11 @@ public sealed partial class Compositor(GlyphCache? glyphCache = null, ImageCache
         return xform.SpinTurn + (float)(360 * (cycles - Math.Floor(cycles)));
     }
 
-    private Xform[] _xforms = new Xform[8];
-    private int _xformTop;
-    private int[] _freeXforms = new int[8];
-    private int _freeXformCount;
+    private readonly SideTable<Xform> _xforms = new(NoXform());
 
-    private int AllocXform()
+    private static Xform NoXform()
     {
-        int slot;
-        if (_freeXformCount > 0)
-        {
-            slot = _freeXforms[--_freeXformCount];
-        }
-        else
-        {
-            if (_xformTop == _xforms.Length)
-            {
-                Array.Resize(ref _xforms, _xformTop * 2);
-                _growths++;
-            }
-
-            slot = _xformTop++;
-        }
-
-        ref Xform xform = ref _xforms[slot];
-        xform = default;
-        xform.OriginX = xform.OriginY = 0.5f;
+        var xform = new Xform { OriginX = 0.5f, OriginY = 0.5f };
         xform.Tracks[ScaleX] = new SpringTrack(1);
         xform.Tracks[ScaleY] = new SpringTrack(1);
         for (int channel = 0; channel < XformChannelCount; channel++)
@@ -229,24 +198,18 @@ public sealed partial class Compositor(GlyphCache? glyphCache = null, ImageCache
             };
         }
 
-        return slot + 1;
+        return xform;
     }
 
-    private void FreeXform(ref Visual visual)
+    // The visual's transform to write to, made if it has none.
+    private ref Xform XformOf(ref Visual visual)
     {
         if (visual.Xf == 0)
         {
-            return;
+            visual.Xf = _xforms.Take();
         }
 
-        if (_freeXformCount == _freeXforms.Length)
-        {
-            Array.Resize(ref _freeXforms, _freeXformCount * 2);
-            _growths++;
-        }
-
-        _freeXforms[_freeXformCount++] = visual.Xf - 1;
-        visual.Xf = 0;
+        return ref _xforms[visual.Xf];
     }
 
     /// <summary>
@@ -264,21 +227,61 @@ public sealed partial class Compositor(GlyphCache? glyphCache = null, ImageCache
     private World[] _worlds = new World[8];
     private int _worldCount;
 
-    private void FreeExtra(ref Visual visual)
+    // Gives back what the visual has in the side tables.
+    private void FreeSides(ref Visual visual)
     {
-        if (visual.Extra == 0)
+        if (visual.Extra != 0)
         {
-            return;
+            _extraTracks.Free(_extras[visual.Extra].Tracks);
         }
 
-        if (_freeExtraCount == _freeExtras.Length)
+        _extras.Free(visual.Extra);
+        _xforms.Free(visual.Xf);
+        _details.Free(visual.Detail);
+        visual.Extra = visual.Xf = visual.Detail = 0;
+    }
+
+    // What few visuals have: a scroller's offsets and extent, what follows a scroller, a text's rectangles, pinned
+    // line numbers, a font size that changes. Of the 12,000 visuals of a 1,000-row table, one has any.
+    private struct Detail
+    {
+        public double BaseScrollX, BaseScrollY; // presented scroll offset
+        // While its scroll moves: how far its content is drawn from where it rests (see Frame.Carry).
+        public Vector2 ScrollCarry;
+        public Vector2 ScrollExtent;
+        public float ScrollOrigin;      // SetScrollRange: where the content starts in a longer document
+        public float ScrollDocument;    // and the document's height, for the scrollbar; 0 for none
+        public float ScrollbarSize;     // overlay scrollbar thickness (0 = none)
+        public double LastScrollInput;
+        // != 0: visual id of a scroller whose sideways offset this one's children also follow, or, by ScrollXMode,
+        // that it is held still against (a table's pinned column) or clipped short of the pinned columns under.
+        public int ScrollXId;
+        public int ScrollXIndex;        // resolved index of ScrollXId (-1 = none); see ResolveClips
+        public ScrollFollowMode ScrollXMode;
+        // ScrollFollowMode.Under: where the columns pinned at the start end and those at the end begin, laid out.
+        public Vector2 ScrollXLimits;
+        public int RectStart, RectCount, RectFill;  // text rectangles in _rects (spans, underlines, selection)
+        public int BoxRects;            // how many of them are BoxRect: then the box is drawn and hit in those
+        // A span's pieces together, left, top, right and bottom in the visual: it shows where they do, not wherever its
+        // paragraph does, so the spans of a long paragraph out of sight cost a frame nothing.
+        public Vector4 BoxExtent;
+        public double SizeChangedAt;    // when FontSize last changed (valid once Visual.HasSizeChange)
+        public double SizeBucketUntil;  // drawn from size buckets until then (its size is animating)
+        public int PinnedGlyphs;        // the glyphs at the end of its run held still across its scroll (line numbers)
+        public float PinnedEdge;        // from its left: what scrolls across is clipped short of it
+    }
+
+    private readonly SideTable<Detail> _details = new(new Detail { ScrollXIndex = -1 });
+
+    // The visual's details to write to, made if it has none.
+    private ref Detail DetailOf(ref Visual visual)
+    {
+        if (visual.Detail == 0)
         {
-            Array.Resize(ref _freeExtras, _freeExtraCount * 2);
-            _growths++;
+            visual.Detail = _details.Take();
         }
 
-        _freeExtras[_freeExtraCount++] = visual.Extra - 1;
-        visual.Extra = 0;
+        return ref _details[visual.Detail];
     }
 
     private struct Visual
@@ -290,59 +293,35 @@ public sealed partial class Compositor(GlyphCache? glyphCache = null, ImageCache
         public bool Dead;           // removed; Compact closes the hole
         public bool Live;           // tracks may be animating or changed since the last sample
         public bool Resample;       // settled since the last sample: sample once more
-        public Vector4 Base;        // sampled x, y, w, h (before ancestors' scroll offsets)
-        public float BaseOpacity;
-        public float BaseHitOpacity;   // the opacity it is going to
-        public float BaseRadius;
-        public Vector2 BaseScroll;       // presented scroll offset (float copy for snapshots)
-        // While its scroll moves: how far its content is drawn from where it rests (see Frame.Carry).
-        public Vector2 ScrollCarry;
-        public double BaseScrollX, BaseScrollY;
-        public int ClipId;          // visual id of the clipping/scrolling ancestor, 0 = none
-        public int ClipIndex;       // resolved index of ClipId (-1 = none); see ResolveClips
         public bool Unclipped;      // follows ClipId's scroll offset but is not clipped by it (popups)
         // An opacity group: visuals placed under it inherit its opacity but are not clipped to it.
         public bool PassThrough;
         public bool NoHit;          // the pointer goes through it to what's under (HitTest(false))
-        // != 0: visual id of a scroller whose sideways offset this one's children also follow, or, by ScrollXMode,
-        // that it is held still against (a table's pinned column) or clipped short of the pinned columns under.
-        public int ScrollXId;
-        public int ScrollXIndex;    // resolved index of ScrollXId (-1 = none); see ResolveClips
-        public ScrollFollowMode ScrollXMode;
-        // ScrollFollowMode.Under: where the columns pinned at the start end and those at the end begin, laid out.
-        public Vector2 ScrollXLimits;
-        public int RetireGroup;     // != 0: closed popup fading out under a ghost id; the group root's ghost id
-        public int GlyphStart, GlyphCount, GlyphFill;
-        public int RectStart, RectCount, RectFill;  // text rectangles in _rects (spans, underlines, selection)
-        public int BoxRects;            // how many of them are BoxRect: then the box is drawn and hit in those
-        // A span's pieces together, left, top, right and bottom in the visual: it shows where they do, not wherever its
-        // paragraph does, so the spans of a long paragraph out of sight cost a frame nothing.
-        public Vector4 BoxExtent;
-        public int Font;
-        public float FontSize;
-        public int Extra;               // shadow/gradient slot in _extras + 1, 0 = none
-        public int Xf;                  // transform slot in _xforms + 1, 0 = none
-        public int ImageId;             // GpuCs.Imaging.ImageSource.Id, 0 = none
-        public ImageFit ImageFit;
-        public int PathId;              // GpuCs.Imaging.VectorPath.Id, 0 = none
-        public double SizeChangedAt;    // when FontSize last changed (valid once HasSizeChange)
-        public bool HasSizeChange;
-        public double SizeBucketUntil;  // drawn from size buckets until then (its size is animating)
+        public bool ClipText;       // glyphs and decorations are clipped to the visual itself (text fields)
+        public bool Reveal;         // clipped, with what it holds, to its bounds while they spring
         public bool Scrollable;
-        public bool StickToEnd;         // at the bottom, stays at the bottom as the content grows
+        public bool StickToEnd;     // at the bottom, stays at the bottom as the content grows
         public bool Overscrolled;
-        public bool ClipText;           // glyphs and decorations are clipped to the visual itself (text fields)
-        public bool Reveal;             // clipped, with what it holds, to its bounds while they spring
-        public int PinnedGlyphs;        // the glyphs at the end of its run held still across its scroll (line numbers)
-        public float PinnedEdge;        // from its left: what scrolls across is clipped short of it
-        public Vector2 ScrollExtent;
-        public float ScrollOrigin;      // SetScrollRange: where the content starts in a longer document
-        public float ScrollDocument;    // and the document's height, for the scrollbar; 0 for none
-        public float ScrollbarSize;      // overlay scrollbar thickness (0 = none)
         public bool ScrollbarDragging;
-        public double LastScrollInput;
+        public bool HasSizeChange;  // FontSize has changed, at Detail.SizeChangedAt
+        public ImageFit ImageFit;
+        public Vector4 Base;        // sampled x, y, w, h (before ancestors' scroll offsets)
+        public float BaseOpacity;
+        public float BaseHitOpacity;   // the opacity it is going to
+        public float BaseRadius;
+        public int ClipId;          // visual id of the clipping/scrolling ancestor, 0 = none
+        public int ClipIndex;       // resolved index of ClipId (-1 = none); see ResolveClips
+        public int Detail;          // item in _details, 0 = none
+        public int Extra;           // shadow/gradient item in _extras, 0 = none
+        public int Xf;              // transform item in _xforms, 0 = none
         // Slot of its spring tracks in _tracks (kept out of line so moving a visual is cheap).
         public int TrackSlot;
+        public int RetireGroup;     // != 0: closed popup fading out under a ghost id; the group root's ghost id
+        public int GlyphStart, GlyphCount, GlyphFill;
+        public int Font;
+        public float FontSize;
+        public int ImageId;         // GpuCs.Imaging.ImageSource.Id, 0 = none
+        public int PathId;          // GpuCs.Imaging.VectorPath.Id, 0 = none
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -363,21 +342,19 @@ public sealed partial class Compositor(GlyphCache? glyphCache = null, ImageCache
         // In the space of World: the window for World 0, else the transform's own space (the window clip outside
         // the transforms is World's ScreenClip).
         public RectF Clip;
-        public int World;           // index into _worlds; 0 = drawn untransformed
-        public int ChildWorld;
+        public int World;           // index into _worlds; 0 = drawn untransformed. Its children's too
         // Double: a 100,000-row list puts content millions of px down, where a float offset only
         // resolves to 0.5 px and smooth scrolling would step. Positions themselves are exact in float.
         public double ChildOffsetX, ChildOffsetY;
         public RectF ChildClip;
-        public RectF TextClip;          // a field's own text, caret and marks: ChildClip inside its border
-        public Vector4 ClipRadii;       // Clip's corners rounded (tl, tr, br, bl), from rounded clipping ancestors
-        public Vector4 ChildClipRadii;  // ChildClip's
+        public int ClipCorners;         // Clip's corners in _corners, from rounded clipping ancestors
+        public int ChildClipCorners;    // ChildClip's
         public bool Visible;        // intersects its clip (else culled from drawing and hit testing)
         // Its box is drawn by its liquid group this frame (set and cleared while building the scene).
         public bool InLiquid;
 
-        public float Opacity;       // own opacity times the inherited group opacity
-        public float ChildAlpha;    // group opacity passed to visuals placed under this one (= Opacity)
+        // Its own opacity times the inherited group opacity, and what it passes to visuals placed under it.
+        public float Opacity;
         public float HitAlpha;      // opacity targets multiplied down the chain: what hit testing goes by
         // Logical px: how far scrolling ancestors still moving carry this visual from where it will rest, the offsets
         // there being whole device pixels. Text and icons snap where they rest and are carried the rest, blended
@@ -407,7 +384,12 @@ public sealed partial class Compositor(GlyphCache? glyphCache = null, ImageCache
     private bool _clipsDirty;
     private Frame[] _frame = new Frame[64];
     private double _frameTime = double.NaN;
-    private GlyphRef[] _glyphs = new GlyphRef[1024], _glyphsSpare = new GlyphRef[1024];
+    // The corner radii (tl, tr, br, bl) of the clips in _frame, each once for a run of the same; the first is square.
+    private Vector4[] _corners = new Vector4[8];
+    private int _cornerCount;
+    private const int FirstGlyphs = 1024;
+
+    private GlyphRef[] _glyphs = new GlyphRef[FirstGlyphs], _glyphsSpare = new GlyphRef[FirstGlyphs];
     private int _glyphTop, _glyphLive;
 
     private struct TextRect
@@ -571,7 +553,8 @@ public sealed partial class Compositor(GlyphCache? glyphCache = null, ImageCache
     /// <summary>
     /// Times the visual storage grew (a new high-water mark of live visuals; each one allocates once).
     /// </summary>
-    public int CapacityGrowths => _growths + _tracks.Growths;
+    public int CapacityGrowths => _growths + _tracks.Growths + _extraTracks.Growths
+        + _extras.Growths + _xforms.Growths + _details.Growths;
 
     private int _growths;
 
@@ -604,7 +587,8 @@ public sealed partial class Compositor(GlyphCache? glyphCache = null, ImageCache
                 continue;
             }
 
-            for (int rect = visual.RectStart; rect < visual.RectStart + visual.RectCount; rect++)
+            ref Detail detail = ref _details[visual.Detail];
+            for (int rect = detail.RectStart; rect < detail.RectStart + detail.RectCount; rect++)
             {
                 if (_rects[rect].Kind == kind)
                 {
@@ -774,7 +758,7 @@ public sealed partial class Compositor(GlyphCache? glyphCache = null, ImageCache
             if (visual.Overscrolled)
             {
                 _frameStale = true;
-                if (time - visual.LastScrollInput >= OverscrollRelease)
+                if (time - _details[visual.Detail].LastScrollInput >= OverscrollRelease)
                 {
                     visual.Overscrolled = false;
                     ClampScroll(ref visual, time, BounceBackSpring);
@@ -793,27 +777,15 @@ public sealed partial class Compositor(GlyphCache? glyphCache = null, ImageCache
 
             if (visual.Extra != 0)
             {
-                ref ExtraChannels extra = ref _extras[visual.Extra - 1].Tracks;
-                for (int channel = 0; channel < ExtraChannelCount; channel++)
-                {
-                    ref SpringTrack track = ref extra[channel];
-                    if (!track.IsActive)
-                    {
-                        continue;
-                    }
-
-                    _frameStale |= channel is >= TrailX0 and < TrailX0 + 4;
-                    if (track.Update(time))
-                    {
-                        active++;
-                        any = true;
-                    }
-                }
+                int extraMoving = _extraTracks.Update(_extras[visual.Extra].Tracks, time, out uint extraMoved);
+                _frameStale |= (extraMoved & TrailChannels) != 0;
+                active += extraMoving;
+                any |= extraMoving > 0;
             }
 
             if (visual.Xf != 0)
             {
-                ref XformChannels xformTracks = ref _xforms[visual.Xf - 1].Tracks;
+                ref XformChannels xformTracks = ref _xforms[visual.Xf].Tracks;
                 for (int channel = 0; channel < XformChannelCount; channel++)
                 {
                     ref SpringTrack track = ref xformTracks[channel];
@@ -921,9 +893,9 @@ public sealed partial class Compositor(GlyphCache? glyphCache = null, ImageCache
             return 0;
         }
 
-        ref Visual visual = ref _visuals[index];
+        ref Detail detail = ref _details[_visuals[index].Detail];
         int count = 0;
-        for (int slot = visual.RectStart; slot < visual.RectStart + visual.RectFill; slot++)
+        for (int slot = detail.RectStart; slot < detail.RectStart + detail.RectFill; slot++)
         {
             if (_rects[slot].Kind == kind)
             {
@@ -979,7 +951,9 @@ public sealed partial class Compositor(GlyphCache? glyphCache = null, ImageCache
             // Clipped-out visuals can't be hit; leaving them out keeps the app-side scan short.
             if (_visuals[i].Scrollable)
             {
-                snapshot.AddScroll(_visuals[i].Id, _visuals[i].BaseScroll);
+                ref Detail scroller = ref _details[_visuals[i].Detail];
+                snapshot.AddScroll(
+                    _visuals[i].Id, new Vector2((float)scroller.BaseScrollX, (float)scroller.BaseScrollY));
             }
 
             ref Visual visual = ref _visuals[i];
@@ -989,10 +963,11 @@ public sealed partial class Compositor(GlyphCache? glyphCache = null, ImageCache
             }
             // Hit testing follows where opacity is heading: an opening popup is clickable from its first frame,
             // and anything under a group fading to 0 stops taking clicks at once.
-            if (visual.BoxRects > 0)
+            ref Detail detail = ref _details[visual.Detail];
+            if (detail.BoxRects > 0)
             {
                 // A span is hit only in its pieces of each line.
-                ReadOnlySpan<TextRect> rects = _rects.AsSpan(visual.RectStart, visual.RectFill);
+                ReadOnlySpan<TextRect> rects = _rects.AsSpan(detail.RectStart, detail.RectFill);
                 foreach (ref readonly TextRect textRect in rects)
                 {
                     if (textRect.Kind == CommandKind.BoxRect)

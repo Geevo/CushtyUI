@@ -51,6 +51,30 @@ public class RestTrimTests
         await Assert.That(page.Tree.NodeCapacity).IsGreaterThan(2_000);
     }
 
+    // The buffer glyphs close up into was kept as big as the glyphs' own, though a page at rest never copies them.
+    [Test]
+    public async Task ABigPagesSpareGlyphsAreLetGoAtRest()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var page = new RestTrimPage();
+        using var host = new HeadlessHost(page, new HeadlessOptions { Width = 400, Height = 300, Fonts = fonts });
+        host.Settle();
+        Show(host, page, ManyRows);
+        RgbaImage before = host.Capture();
+        int glyphs = host.Compositor.Capacity.Glyphs;
+        await Assert.That(host.Compositor.SpareGlyphs).IsGreaterThan(1024);
+
+        host.Advance(UiContext.RestSeconds + 1);
+        host.Settle();
+        await Assert.That(host.Compositor.Capacity.Glyphs).IsEqualTo(glyphs);
+        await Assert.That(host.Compositor.SpareGlyphs).IsEqualTo(0);
+
+        // Made again when the page changes, and the page draws as it did.
+        Show(host, page, RestTrimPage.FewRows);
+        Show(host, page, ManyRows);
+        await Assert.That(host.Capture().Pixels.SequenceEqual(before.Pixels)).IsTrue();
+    }
+
     // An app that allocates nothing a frame runs no collection of its own: what a big page grew, trimmed at rest,
     // stayed committed for the rest of the session (an app's Settings › Models, 2,184 elements, kept its
     // tables at 4,096 slots). The rest collects it. Alone: what another test's window collects as it rests counts for
