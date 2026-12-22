@@ -11,6 +11,8 @@ public sealed partial class ElementTree<TMsg>
     private readonly DragDrop _drag;
     private readonly DragScroll _dragScroll;
     private ControlState? _dragControl; // the control whose part is being dragged
+    private RowsState? _dropList; // the list of rows that is the drop target itself, and the row the drag is over
+    private int _dropRow = -1;
 
     /// <summary>
     /// How far (logical px) the pointer must move with the button held before a press becomes a drag.
@@ -143,6 +145,7 @@ public sealed partial class ElementTree<TMsg>
         _dragScroll.Over(hit, drag.Point);
         int target = _drag.Target;
         ShowDragOver(target);
+        ShowDropRow(target, hit);
 
         // A drop on a text field goes in where the pointer is, if the field is in the target or is round it.
         int field = target >= 0 ? _fields.Above(hit) : -1;
@@ -198,6 +201,7 @@ public sealed partial class ElementTree<TMsg>
         _dragControl?.SetDragged(null);
         _dragControl = null;
         ShowDragOver(-1);
+        ShowDropRow(-1, -1);
         _ui!.HasDragTarget = false;
         _semanticChanges++;
         return true;
@@ -220,6 +224,42 @@ public sealed partial class ElementTree<TMsg>
         DragState drag = _drag.State;
         bool down = drag.Axis != DragAxis.Horizontal;
         return _dragScroll.Step(down ? new Vector2(drag.Point.X, _drag.Pointer.Y) : drag.Point, dt);
+    }
+
+    // A list that is the target itself hears which of its rows the drag is over, and the row shows it.
+    private void ShowDropRow(int target, int hit)
+    {
+        RowsState? list = target >= 0 ? RowsOf(target) : null;
+        if (_dropList != list)
+        {
+            _dropList?.DropRow = -1;
+            _dropList = list;
+        }
+
+        int row = list != null ? RowIn(target, hit) : -1;
+        list?.DropRow = row >= 0 ? RowOf(row) : -1;
+        if (row >= 0)
+        {
+            DragState drag = _drag.State;
+            drag.InUpperHalf = _onScreen.PointIn(row, drag.Point).Y < _onScreen.BoundsOf(row).Height / 2;
+        }
+
+        int old = _dropRow;
+        _dropRow = row;
+        if (old == row)
+        {
+            return;
+        }
+
+        if (old >= 0 && _nodes[old].Alive)
+        {
+            SyncPaint(old, interaction: true);
+        }
+
+        if (row >= 0)
+        {
+            SyncPaint(row, interaction: true);
+        }
     }
 
     private TMsg DropMessage(int target) => DragExternal ? _fileDrops[target] : _drops[target];

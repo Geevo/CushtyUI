@@ -125,11 +125,13 @@ internal sealed class DragDrop(Nodes nodes, OnScreen onScreen, Popups popups)
             RectF bounds = onScreen.BoundsOf(Target);
             State.TargetPoint = onScreen.PointIn(Target, State.Point);
             State.TargetSize = new Vector2(bounds.Width, bounds.Height);
+            State.InUpperHalf = State.TargetPoint.Y < bounds.Height / 2;
             State.Slot = IsExternal ? -1 : SlotIn(Target);
         }
         else
         {
             State.TargetPoint = State.TargetSize = default;
+            State.InUpperHalf = false;
             State.Slot = -1;
         }
 

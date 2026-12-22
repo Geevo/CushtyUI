@@ -155,6 +155,8 @@ public static partial class UiComponents
             .Radius(MathF.Max(0, theme.Radius - 2))
             .Fill(selected ? theme.Selection : ColorF.Transparent)
             .HoverFill(selected ? theme.Selection : theme.Hover)
+            .DragOverFill(theme.Selection)
+            .DragOverBorder(1, theme.Accent)
             .OnClick(changed)
             .Role(Role.TreeItem, selected)
             .Level(row.Depth + 1)

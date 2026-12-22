@@ -33,6 +33,25 @@ public sealed partial class ElementTree<TMsg>
 
     private bool IsListContainer(int node) => RowsAt(node) != null;
 
+    // The rows of the element with their control, or of the virtual list they're made right in.
+    private RowsState? RowsOf(int node) => ControlAt(node) as RowsState ?? RowsAt(node);
+
+    // The row of a list (RowsOf) that an element is, or is in, or -1.
+    private int RowIn(int list, int node)
+    {
+        while (node >= 0 && node != list)
+        {
+            if (IsListRow(node) && (_nodes[node].Parent == list || ControlOf(_nodes[node].Parent) == list))
+            {
+                return node;
+            }
+
+            node = _nodes[node].Parent;
+        }
+
+        return -1;
+    }
+
     // A row is made right in its list, and has its number.
     private bool IsListRow(int node) =>
         _nodes[node].HasInput

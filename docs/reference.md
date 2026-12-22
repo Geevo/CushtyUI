@@ -640,7 +640,10 @@ private void TableChanged()
 
 The app keeps its data; the tree and table keep the selection, the column widths and the sort shown, and
 say in `Action` and `Target` what a command is about. The divider drags and takes the arrow keys. The tree
-is one Tab stop: arrows move, Right opens or steps in, Left closes or steps out, typing finds a row. The
+is one Tab stop: arrows move, Right opens or steps in, Left closes or steps out, typing finds a row.
+Its rows take a right click and a drop through the tree: `TreeView(...).OnContextMenu(MenuCommand).OnDrop(DropCommand)`,
+with `_folders.MenuRow` the row the menu is for (the Menu key's too) and `_folders.DropRow` the one under the drag, which
+shows it, each -1 under the rows. The same goes on a table for all its rows. The
 table selects with Ctrl and Shift as a file manager does (Ctrl+Shift+click adding the range to what is selected, a
 double click opening its row whatever is held), and with a box dragged from a row (anywhere but a
 control in it) or from under the rows, which scrolls them at their edge and adds to the selection with Ctrl

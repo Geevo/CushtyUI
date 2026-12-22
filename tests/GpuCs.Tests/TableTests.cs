@@ -689,7 +689,7 @@ public class TableTests
         await Assert.That(app.Actions).Contains(TableAction.Activate);
     }
 
-    // A headless script clicks with keys held, "click x y ctrl+shift" or "click "name" cell ctrl", to try the
+    // A headless script clicks with keys held, "click x y ctrl+shift" or "click "name" tablecell ctrl", to try the
     // selection a person makes with them.
     [Test]
     public async Task AScriptClicksWithKeysHeld()
@@ -701,8 +701,8 @@ public class TableTests
             new HeadlessOptions { Width = TableApp.Width, Height = TableApp.Height, Fonts = fonts });
         host.Settle();
         System.Numerics.Vector2 third = host.Find(TypeAheadTableApp.Name(2), Role.TableCell).Bounds.Center;
-        string script = $"click \"{TypeAheadTableApp.Name(0)}\" cell\n"
-            + $"click \"{TypeAheadTableApp.Name(4)}\" cell ctrl\n"
+        string script = $"click \"{TypeAheadTableApp.Name(0)}\" tablecell\n"
+            + $"click \"{TypeAheadTableApp.Name(4)}\" tablecell ctrl\n"
             + $"click {third.X} {third.Y} ctrl+shift\n";
         var output = new StringWriter();
         int code = HeadlessScript.Execute(host, new StringReader(script), output, interactive: false);

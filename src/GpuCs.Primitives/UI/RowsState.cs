@@ -25,6 +25,19 @@ public abstract class RowsState : ControlState
     internal int RowNow => CurrentRow;
 
     /// <summary>
+    /// For an <c>OnContextMenu</c> on the list itself: the row its menu was last asked for, by a right click or, with
+    /// the Menu key, the one the keyboard is on; -1 for a right click under the rows.
+    /// </summary>
+    public int MenuRow { get; internal set; } = -1;
+
+    /// <summary>
+    /// For an <c>OnDrop</c> or <c>OnFileDrop</c> on the list itself: the row under the drag, while it's over the list
+    /// and as its drop command runs; -1 under the rows, or with no drag. The row shows its <c>DragOverFill</c> and
+    /// <c>DragOverBorder</c>, and <see cref="DragState.InUpperHalf"/> is about it.
+    /// </summary>
+    public int DropRow { get; internal set; } = -1;
+
+    /// <summary>
     /// Makes a row the current one and, in a list that selects, the only one selected, as a click on it does; a row
     /// there isn't leaves things as they are. It sends no message and moves nothing on screen: from a command,
     /// <c>Focus("list", row)</c> does this, scrolls the row into view and gives it the keyboard focus.

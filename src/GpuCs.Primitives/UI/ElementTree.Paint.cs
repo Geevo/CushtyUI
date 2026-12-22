@@ -163,7 +163,7 @@ public sealed partial class ElementTree<TMsg>
 
         bool pressed = state >= 0 && state == _pointer.Pressed;
         bool hovered = state >= 0 && (state == _pointer.Hovered || state == _pointer.Pressed || HoversInside(state));
-        bool dragOver = index == _drag.Target;
+        bool dragOver = index == _drag.Target || index == _dropRow;
         if (pressed && paint.HasPressedFill)
         {
             fill = paint.PressedFill;

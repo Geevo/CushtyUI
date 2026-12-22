@@ -178,6 +178,8 @@ means the dialog's element (`click "Refund" button`).
   while unsaved, and middle-click close.
 - A text button already has a name. Give an icon-only button `label: "Close"`. Add `id: "email"` when code calls
   `Focus("email")`, or use a data id for a row whose identity must survive reordering.
+- A tree's rows: `TreeView(...).OnContextMenu(MenuCommand).OnDrop(DropCommand)`, the row read from the state in the
+  command, `_tree.MenuRow` and `_tree.DropRow` (-1 under the rows).
 - `ComboBox(state, values, Changed)` shows the values that hold what's typed (`Filters = false` on its state: all it's
   given); `descriptions: labels` puts what each is for beside it, muted.
 - Command palette: `readonly PaletteState _palette = new();`, a `PaletteCommand<Command>[]` made once

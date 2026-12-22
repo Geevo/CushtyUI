@@ -1314,6 +1314,11 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
         }
 
         _drag.Forget(index);
+        if (_dropRow == index)
+        {
+            _dropRow = -1;
+        }
+
         _dragScroll.Forget(index);
         _tooltips[index] = null;
         _tooltipImages[index] = null;
@@ -2669,6 +2674,12 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
             }
 
             message = _contextMenus[node];
+            if (RowsOf(node) is { } rows)
+            {
+                int row = RowIn(node, _nodes.OfVisual(hitVisualId));
+                rows.MenuRow = row >= 0 ? RowOf(row) : -1;
+            }
+
             return true;
         }
 

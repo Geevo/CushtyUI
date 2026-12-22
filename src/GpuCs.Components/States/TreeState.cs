@@ -49,7 +49,8 @@ public enum TreeAction : byte
 /// <summary>
 /// App-owned state of a <c>TreeView</c>: keep one instance per tree and pass it on every render. The
 /// tree writes <see cref="Selected"/> and, with each message, <see cref="Action"/> and <see cref="Target"/>; the app
-/// opens and closes rows in its own data and flattens it again.
+/// opens and closes rows in its own data and flattens it again. Chained on the tree, <c>OnContextMenu</c> is any row's
+/// menu (<see cref="RowsState.MenuRow"/>) and <c>OnDrop</c> a drop on any (<see cref="RowsState.DropRow"/>).
 /// </summary>
 public sealed class TreeState(int selected = -1) : RowsState
 {

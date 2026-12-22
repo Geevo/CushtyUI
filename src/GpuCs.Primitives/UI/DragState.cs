@@ -82,14 +82,17 @@ public sealed class DragState
     /// <summary>Text dropped from another app, while its drop message is handled (null if none).</summary>
     public string? Text { get; internal set; }
 
-    /// <summary>The pointer is in the upper half of the target: an item dropped on a row goes before it.</summary>
-    public bool InUpperHalf => TargetPoint.Y < TargetSize.Y * 0.5f;
+    /// <summary>
+    /// The pointer is in the upper half of the target, or of the row it's over in a list that takes the drop itself
+    /// (<see cref="RowsState.DropRow"/>): an item dropped there goes before it.
+    /// </summary>
+    public bool InUpperHalf { get; internal set; }
 
     internal List<string> FileList { get; } = [];
 
     internal void Clear()
     {
-        Active = External = OverTarget = Dropped = false;
+        Active = External = OverTarget = Dropped = InUpperHalf = false;
         Payload = 0;
         Axis = DragAxis.Both;
         Point = Grab = SourceSize = TargetPoint = TargetSize = default;
