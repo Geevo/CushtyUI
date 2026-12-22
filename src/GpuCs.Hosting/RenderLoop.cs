@@ -59,6 +59,7 @@ internal sealed class RenderLoop
     // asked, the frame waiting, moved.
     private const int MoveNone = 0, MoveAsked = 1, MoveWaiting = 2, MoveDone = 3;
     private int _move;
+    private readonly AutoResetEvent _sizeStep = new(false); // a frame waits for its window's move, or has a new size
 
     private volatile bool _resetStats;
     private long _presentedSize;
@@ -85,6 +86,12 @@ internal sealed class RenderLoop
     /// <summary>A frame held by <see cref="HoldForMove"/> is drawn and waits for the window to be moved.</summary>
     public bool FrameWaitingForMove => Volatile.Read(ref _move) == MoveWaiting;
 
+    /// <summary>
+    /// Sleeps the thread the window belongs to until <see cref="FrameWaitingForMove"/> or
+    /// <see cref="PresentedPixelSize"/> may have changed, or as long as given.
+    /// </summary>
+    public void WaitForSizeStep(int milliseconds) => DesktopPlatform.WaitQuietly(_sizeStep, milliseconds);
+
     /// <summary>The window has been moved: the frame waiting is presented.</summary>
     public void Moved() => Interlocked.CompareExchange(ref _move, MoveDone, MoveWaiting);
 
@@ -101,6 +108,7 @@ internal sealed class RenderLoop
             return;
         }
 
+        _sizeStep.Set();
         long until = Stopwatch.GetTimestamp() + (Stopwatch.Frequency / 50); // 20 ms: never hold a frame longer
         var spin = new SpinWait();
         while (Volatile.Read(ref _move) != MoveDone && Stopwatch.GetTimestamp() < until)
@@ -680,7 +688,11 @@ internal sealed class RenderLoop
             resize ? _beforeResizePresent : null);
         // Width in the high half, height in the low, so one write publishes both.
         long presentedSize = ((long)surfaceWidth << 32) | (uint)surfaceHeight;
-        Volatile.Write(ref _presentedSize, presentedSize);
+        if (Interlocked.Exchange(ref _presentedSize, presentedSize) != presentedSize)
+        {
+            _sizeStep.Set();
+        }
+
         AfterPresent?.Invoke();
         _pacer?.AfterPresent(Stopwatch.GetTimestamp());
         _continuing = _compositor.IsAnimating || _compositor.IsLooping;

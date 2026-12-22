@@ -267,6 +267,22 @@ internal static class DesktopPlatform
     }
 
     /// <summary>
+    /// Waits for the signal, or as long as given, running no window message meanwhile. A .NET wait on Windows' app
+    /// thread can run some, which from inside its size loop would start a second step in the middle of the first.
+    /// </summary>
+    public static void WaitQuietly(AutoResetEvent signal, int milliseconds)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            _ = Win32.WaitForSingleObject(signal.SafeWaitHandle, (uint)milliseconds);
+        }
+        else
+        {
+            signal.WaitOne(milliseconds);
+        }
+    }
+
+    /// <summary>
     /// The app's identifier for the desktop (Wayland's app_id, X11's WM_CLASS), set before the first window.
     /// </summary>
     public static void SetAppId(string appId)
