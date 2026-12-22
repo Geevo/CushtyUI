@@ -310,6 +310,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     {
         int start = CharCount;
         ReadOnlySpan<char> text = editor.Text, preedit = editor.Preedit;
+        bool readsEditor = false;
         bool showPlaceholder = text.IsEmpty && preedit.IsEmpty && !string.IsNullOrEmpty(placeholder);
         if (showPlaceholder)
         {
@@ -325,7 +326,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         }
         else if (preedit.IsEmpty)
         {
-            AppendChars(text);
+            readsEditor = true; // as it is, a long document not copied each render
         }
         else
         {
@@ -340,6 +341,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         ref FieldDesc field = ref Fields.Of(ref desc.Field, ref desc.Parts);
         field.Editor = editor;
         field.Masked = masked;
+        field.ReadsEditor = readsEditor;
         field.ShowsPlaceholder = showPlaceholder;
         ref SemanticsDesc semantics = ref Semantics.Of(ref desc.Semantics, ref desc.Parts);
         semantics.Role = Role.TextField;

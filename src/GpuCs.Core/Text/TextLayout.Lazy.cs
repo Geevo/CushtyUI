@@ -11,8 +11,76 @@ public sealed partial class TextLayout
     private const int LazyFrom = 1 << 16;
 
     private bool _lazy;
-    private ITextShaper? _lazyShaper;
-    private float _estimateHeight, _estimateBaseline, _estimateAdvance;
+    private LazyLayout? _lazyLayout;
+
+    // What laying out lazily needs that a label has no use for.
+    private sealed class LazyLayout
+    {
+        public ITextShaper? Shaper;
+        public TextEditor? Editor; // whose text it is, at this version: what it edits is known, not looked for
+        public int EditorVersion;
+        public float LineHeight, Baseline, Advance; // of an estimated line
+    }
+
+    // Whether the text laid out is the editor's as it is now.
+    private bool Follows(TextEditor editor) =>
+        _lazy && _lazyLayout!.Editor == editor && _lazyLayout.EditorVersion == editor.TextVersion;
+
+    /// <summary>As <see cref="NeedsLayout(ReadOnlySpan{char}, in TextStyle, float)"/>, of an editor's text.</summary>
+    internal bool NeedsLayout(TextEditor editor, in TextStyle style, float wrapWidth) =>
+        !Follows(editor)
+            ? NeedsLayout(editor.Text, style, wrapWidth)
+            : _fontsGeneration != Volatile.Read(ref s_fontsGeneration)
+                || Style != style
+                || Effective(wrapWidth) != Effective(WrapWidth);
+
+    /// <summary>
+    /// As <see cref="Layout(ITextShaper, ReadOnlySpan{char}, in TextStyle, float)"/>, of an editor's text: a long one
+    /// laid out before takes only what was edited since.
+    /// </summary>
+    internal void Layout(ITextShaper shaper, TextEditor editor, in TextStyle style, float wrapWidth)
+    {
+        bool same = _lazy
+            && _lazyLayout!.Editor == editor
+            && LaysOutLazily(editor.Text, style)
+            && Style == style
+            && _fontsGeneration == Volatile.Read(ref s_fontsGeneration);
+        if (same && editor.ChangeSince(_lazyLayout!.EditorVersion) is { } change)
+        {
+            _lazyLayout.Shaper = shaper;
+            _lazyLayout.EditorVersion = editor.TextVersion;
+            WrapWidth = wrapWidth;
+            TakeChange(editor.Text, change);
+            return;
+        }
+
+        Layout(shaper, editor.Text, style, wrapWidth);
+        if (_lazy)
+        {
+            editor.ChangeSince(editor.TextVersion); // edits from here on are told apart from those before
+            _lazyLayout!.Editor = editor;
+            _lazyLayout.EditorVersion = editor.TextVersion;
+        }
+    }
+
+    // The text as it was with what changed put in, and the lines that changed estimated again.
+    private void TakeChange(ReadOnlySpan<char> text, TextChange change)
+    {
+        if (change is { Start: var start, Moved: 0 } && change.End == start)
+        {
+            return;
+        }
+
+        if (_text.Length < text.Length)
+        {
+            Array.Resize(ref _text, GrowTo(_text.Length, text.Length));
+        }
+
+        int end = change.Moved == 0 ? change.End : text.Length;
+        text[change.Start..end].CopyTo(_text.AsSpan(change.Start));
+        _textLength = text.Length;
+        EditLazily(change.Start, change.OldEnd, change.Moved);
+    }
 
     private bool LaysOutLazily(ReadOnlySpan<char> text, in TextStyle style) =>
         !style.Wrap && _runCount == 0 && text.Length >= LazyFrom;
@@ -28,7 +96,9 @@ public sealed partial class TextLayout
 
         Style = style;
         _lazy = true;
-        _lazyShaper = shaper;
+        LazyLayout lazy = _lazyLayout ??= new LazyLayout();
+        lazy.Shaper = shaper;
+        _breaks = []; // where a line may wrap: these don't
         _shapedCount = _paragraphCount = 0;
         _shapedAfter = _shapedShift = 0;
         ShapedLast = 0;
@@ -42,15 +112,15 @@ public sealed partial class TextLayout
         FontMetrics metrics = StartShaping(shaper);
         SetLineHeight(metrics);
         _shaper = null;
-        (_estimateHeight, _estimateBaseline) = Style.LineHeight > 0
+        (lazy.LineHeight, lazy.Baseline) = Style.LineHeight > 0
             ? (LineHeight, _baseline)
             : (metrics.Ascent + metrics.Descent + metrics.LineGap, metrics.Ascent + (metrics.LineGap * 0.5f));
         ref ShapedGlyph[]? scratch = ref s_scratch;
         scratch ??= new ShapedGlyph[64];
         int spaces = shaper.Shape(" ", Style.Font, Style.Size, ref scratch);
-        _estimateAdvance = (spaces > 0 ? scratch[0].Advance : Style.Size * 0.5f) + Style.LetterSpacing;
+        lazy.Advance = (spaces > 0 ? scratch[0].Advance : Style.Size * 0.5f) + Style.LetterSpacing;
         LineCount = GlyphCount = 0;
-        Height = 0;
+        Height = Width = 0;
         EstimateLines(0, 0, 0, _textLength, 0);
     }
 
@@ -70,6 +140,8 @@ public sealed partial class TextLayout
     private void EstimateLines(int firstLine, int oldEnd, int regionStart, int regionEnd, int charDelta)
     {
         _windowFirst = _windowEnd = 0;
+        LazyLayout lazy = _lazyLayout!;
+        float widestBefore = WidestOf(firstLine, oldEnd);
         ReadOnlySpan<char> all = Text;
         int newLines = all[regionStart..regionEnd].Count('\n') + 1;
         int tail = LineCount - oldEnd;
@@ -87,7 +159,7 @@ public sealed partial class TextLayout
             Array.Copy(_lines, oldEnd, grown, firstLine + newLines, tail);
             _lines = grown;
         }
-        else
+        else if (firstLine + newLines != oldEnd)
         {
             Array.Copy(_lines, oldEnd, _lines, firstLine + newLines, tail);
         }
@@ -111,16 +183,17 @@ public sealed partial class TextLayout
                 CharStart = at,
                 CharEnd = charEnd,
                 Top = top,
-                Height = _estimateHeight,
-                Baseline = top + _estimateBaseline
+                Height = lazy.LineHeight,
+                Baseline = top + lazy.Baseline
             };
             glyph += count;
-            top += _estimateHeight;
+            top += lazy.LineHeight;
             at = end + 1;
         }
 
         int glyphShift = glyph - firstGlyph - oldGlyphs;
-        for (int line = firstLine + newLines; line < needed; line++)
+        bool moves = glyphShift != 0 || charDelta != 0;
+        for (int line = firstLine + newLines; line < needed && moves; line++)
         {
             ref TextLine moved = ref _lines[line];
             moved.Start += glyphShift;
@@ -130,8 +203,13 @@ public sealed partial class TextLayout
 
         LineCount = needed;
         GlyphCount += glyphShift;
-        Height = Restack(firstLine + newLines);
-        WidestLine();
+        // The lines after are where they were when those that changed are as tall together as before.
+        if (tail == 0 || _lines[firstLine + newLines].Top != top)
+        {
+            Height = Restack(firstLine + newLines);
+        }
+
+        Widen(widestBefore, WidestOf(firstLine, firstLine + newLines));
     }
 
     // A line's glyphs and width as most text shapes: a glyph a character, a space's advance each, a tab to its stop.
@@ -144,7 +222,8 @@ public sealed partial class TextLayout
             visibleEnd--;
         }
 
-        float stop = (Style.TabSize > 0 ? Style.TabSize : DefaultTabSize) * _estimateAdvance;
+        float advance = _lazyLayout!.Advance;
+        float stop = (Style.TabSize > 0 ? Style.TabSize : DefaultTabSize) * advance;
         float pen = 0;
         float width = 0;
         for (int i = start; i < end; i++)
@@ -157,8 +236,8 @@ public sealed partial class TextLayout
 
             count++;
             pen = character == '\t'
-                ? (MathF.Floor((pen + (_estimateAdvance * 0.5f)) / stop) + 1) * stop
-                : pen + _estimateAdvance;
+                ? (MathF.Floor((pen + (advance * 0.5f)) / stop) + 1) * stop
+                : pen + advance;
             if (i < visibleEnd)
             {
                 width = pen;
@@ -172,7 +251,9 @@ public sealed partial class TextLayout
     // glyph count, width, height and direction, the lines after moving by the difference.
     private void ShapeLines(int first, int end)
     {
-        _shaper = _lazyShaper;
+        ITextShaper shaper = _lazyLayout!.Shaper!;
+        _shaper = shaper;
+        float widestBefore = WidestOf(first, end);
         _shapedCount = _paragraphCount = 0;
         ReadOnlySpan<char> all = Text;
         int glyphShift = 0;
@@ -188,7 +269,7 @@ public sealed partial class TextLayout
             }
 
             int paragraphEnd = line + 1 < LineCount ? _lines[line + 1].CharStart - 1 : _textLength;
-            ShapeParagraph(_lazyShaper!, all, textLine.CharStart, paragraphEnd);
+            ShapeParagraph(shaper, all, textLine.CharStart, paragraphEnd);
             ref Paragraph paragraph = ref _paragraphs[_paragraphCount - 1];
             int glyphEnd = paragraph.Start + paragraph.Count;
             (float height, float baseline) = LineMetrics(paragraph.Start, glyphEnd, paragraph.CharStart, textLine.Top);
@@ -226,19 +307,34 @@ public sealed partial class TextLayout
 
         if (widthChanged)
         {
-            WidestLine();
+            Widen(widestBefore, WidestOf(first, end));
         }
     }
 
-    // The text's width, its widest line's: a line shaped may be narrower than estimated, or wider.
-    private void WidestLine()
+    // The text's width, its widest line's, once the widest of some lines went from `before` to `now`: every line is
+    // looked at only when the widest of all may have been among them.
+    private void Widen(float before, float now)
+    {
+        if (now >= Width)
+        {
+            Width = now;
+        }
+        else if (before >= Width)
+        {
+            Width = WidestOf(0, LineCount);
+        }
+
+        MaxContentWidth = Width;
+    }
+
+    private float WidestOf(int first, int end)
     {
         float widest = 0;
-        for (int line = 0; line < LineCount; line++)
+        for (int line = first; line < end; line++)
         {
             widest = MathF.Max(widest, _lines[line].Width);
         }
 
-        Width = MaxContentWidth = widest;
+        return widest;
     }
 }

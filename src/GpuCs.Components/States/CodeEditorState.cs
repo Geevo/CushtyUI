@@ -92,7 +92,7 @@ public sealed partial class CodeEditorState : ControlState
     /// <summary>The caret's place in its line, 1 before its first character.</summary>
     public int Column => Editor.Caret - LineStart(Editor.Caret) + 1;
 
-    internal List<StyledRun> Runs => _highlighter.Runs;
+    internal StyledRunList Runs => _highlighter.Runs;
 
     internal List<TextMatch> Brackets => _brackets;
 
@@ -101,9 +101,14 @@ public sealed partial class CodeEditorState : ControlState
     /// </summary>
     public void SetText(ReadOnlySpan<char> text)
     {
-        char[] code = text.ToArray();
-        int length = TextEditor.NormalizeNewlines(code);
-        Editor.SetText(code.AsSpan(0, length));
+        if (text.Contains('\r'))
+        {
+            char[] code = text.ToArray();
+            int length = TextEditor.NormalizeNewlines(code);
+            text = code.AsSpan(0, length);
+        }
+
+        Editor.SetText(text);
         Editor.MoveTo(0);
         _closers.Clear();
     }

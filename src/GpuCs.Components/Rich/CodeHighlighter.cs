@@ -16,20 +16,21 @@ internal sealed class CodeHighlighter
     private const int OpenTripleDouble = OpenComment + 2;
     private const int OpenTripleSingle = OpenComment + 3;
 
+    private const int MostFreshKept = 4096;
+
     /// <summary>How many looks a run may have: the colours to give the field.</summary>
     public const int LookCount = OpenTripleSingle + 1;
 
-    private readonly List<StyledRun> _runs = [];
+    private readonly StyledRunList _runs = [];
     private readonly List<StyledRun> _fresh = []; // the runs of the lines being read again
-    private char[] _seen = [];                    // the text the runs are of
-    private int _seenLength;
-    private int _version = -1;
+    private TextEditor? _editor; // whose text the runs are of, at this version
+    private int _version;
     private string _language = "";
     private bool _blockComments;
     private bool _templates;
     private bool _rawStrings; // a backslash in a string of several lines escapes nothing
 
-    public List<StyledRun> Runs => _runs;
+    public StyledRunList Runs => _runs;
 
     /// <summary>How many lines the last change had read again.</summary>
     internal int LinesRead { get; private set; }
@@ -45,15 +46,21 @@ internal sealed class CodeHighlighter
     /// <summary>Reads what changed in <paramref name="editor"/>'s text since the last time.</summary>
     public void Update(TextEditor editor, string language)
     {
-        if (_version == editor.TextVersion && _language == language)
+        if (_editor == editor && _version == editor.TextVersion && _language == language)
         {
             return;
         }
 
-        bool whole = _version < 0 || _language != language;
+        TextChange? change = editor.ChangeSince(_version);
+        if (_editor != editor || _language != language)
+        {
+            change = null;
+        }
+
+        _editor = editor;
         _version = editor.TextVersion;
         LinesRead = 0;
-        if (whole)
+        if (change == null)
         {
             _language = language;
             _blockComments = !CodeTokenizer.IsHashCommented(language)
@@ -61,20 +68,19 @@ internal sealed class CodeHighlighter
             _rawStrings = language is "cs" or "csharp" or "c#" or "go" or "golang";
             _templates = CodeTokenizer.IsTypeScript(language)
                 || language is "js" or "jsx" or "mjs" or "cjs" or "javascript" or "go" or "golang";
-            _seenLength = 0;
             _runs.Clear();
         }
 
         if (language.Length > 0)
         {
-            ReadChange(editor.Text);
+            ReadChange(editor.Text, change ?? new TextChange(0, editor.Text.Length, 0));
         }
     }
 
     /// <summary>What the character at <paramref name="at"/> is, plain where no run is.</summary>
     public CodeToken TokenAt(int at)
     {
-        int after = FirstRunFrom(at + 1);
+        int after = _runs.FirstFrom(at + 1);
         if (after == 0)
         {
             return CodeToken.Plain;
@@ -84,15 +90,10 @@ internal sealed class CodeHighlighter
         return at < run.Start + run.Length ? TokenOf(run.Look) : CodeToken.Plain;
     }
 
-    // What changed is between the longest start and the longest end the text shares with what the runs are of.
-    private void ReadChange(ReadOnlySpan<char> text)
+    private void ReadChange(ReadOnlySpan<char> text, TextChange change)
     {
-        ReadOnlySpan<char> before = _seen.AsSpan(0, _seenLength);
-        int added = text.Length - before.Length;
-        int same = text.CommonPrefixLength(before);
-        int changedEnd = text.Length - SharedEnd(text[same..], before[same..]);
-        int start = text[..same].LastIndexOf('\n') + 1;
-        int first = FirstRunFrom(start);
+        int start = text[..change.Start].LastIndexOf('\n') + 1;
+        int first = _runs.FirstFrom(start);
         int open = OpenBefore(first);
         int lineStart = start;
         int past = _runs.Count;
@@ -104,10 +105,10 @@ internal sealed class CodeHighlighter
             ReadLine(text.Slice(lineStart, length), lineStart, ref open);
             LinesRead++;
             lineStart += length + 1;
-            if (lineStart > changedEnd && lineStart <= text.Length)
+            if (lineStart > change.End && lineStart <= text.Length)
             {
                 // From here the text is what it was: the runs are too, if they start in the same.
-                past = FirstRunFrom(lineStart - added);
+                past = _runs.FirstFrom(lineStart - change.Moved);
                 if (OpenBefore(past) == open)
                 {
                     break;
@@ -117,69 +118,12 @@ internal sealed class CodeHighlighter
             }
         }
 
-        ReplaceRuns(first, past, added);
-        Remember(text, same, changedEnd);
-    }
-
-    // How much two texts share at their end, a block at a time and then by the character.
-    private static int SharedEnd(ReadOnlySpan<char> text, ReadOnlySpan<char> before)
-    {
-        const int Block = 256;
-        int most = Math.Min(text.Length, before.Length);
-        int shared = 0;
-        while (shared + Block <= most
-            && text[^(shared + Block)..^shared].SequenceEqual(before[^(shared + Block)..^shared]))
+        _runs.Replace(first, past, CollectionsMarshal.AsSpan(_fresh), change.Moved);
+        if (_fresh.Capacity > MostFreshKept)
         {
-            shared += Block;
+            _fresh.Clear();
+            _fresh.Capacity = 0; // a whole file's, not needed for the lines edited
         }
-
-        while (shared < most && text[^(shared + 1)] == before[^(shared + 1)])
-        {
-            shared++;
-        }
-
-        return shared;
-    }
-
-    // The fresh runs in place of those from first up to past; the ones after move with their text.
-    private void ReplaceRuns(int first, int past, int added)
-    {
-        int after = _runs.Count - past;
-        int count = first + _fresh.Count + after;
-        if (count > _runs.Count)
-        {
-            CollectionsMarshal.SetCount(_runs, count);
-        }
-
-        Span<StyledRun> runs = CollectionsMarshal.AsSpan(_runs);
-        Span<StyledRun> moved = runs.Slice(first + _fresh.Count, after);
-        runs.Slice(past, after).CopyTo(moved);
-        CollectionsMarshal.AsSpan(_fresh).CopyTo(runs[first..]);
-        CollectionsMarshal.SetCount(_runs, count);
-        if (added == 0)
-        {
-            return;
-        }
-
-        foreach (ref StyledRun run in moved)
-        {
-            run = run with { Start = run.Start + added };
-        }
-    }
-
-    private void Remember(ReadOnlySpan<char> text, int same, int changedEnd)
-    {
-        if (_seen.Length < text.Length)
-        {
-            _seen = new char[text.Length + (text.Length / 16) + 256];
-            same = 0;
-            changedEnd = text.Length;
-        }
-
-        // What follows an edit moves; with no change in length it's there already.
-        int end = text.Length == _seenLength ? changedEnd : text.Length;
-        text[same..end].CopyTo(_seen.AsSpan(same));
-        _seenLength = text.Length;
     }
 
     private void ReadLine(ReadOnlySpan<char> line, int offset, ref int open)
@@ -285,26 +229,5 @@ internal sealed class CodeHighlighter
     {
         int look = index > 0 ? _runs[index - 1].Look : 0;
         return look >= OpenComment ? look : 0;
-    }
-
-    // The first run starting at or after a place in the text: a run never crosses a line break.
-    private int FirstRunFrom(int at)
-    {
-        int low = 0;
-        int high = _runs.Count;
-        while (low < high)
-        {
-            int middle = (low + high) >>> 1;
-            if (_runs[middle].Start < at)
-            {
-                low = middle + 1;
-            }
-            else
-            {
-                high = middle;
-            }
-        }
-
-        return low;
     }
 }

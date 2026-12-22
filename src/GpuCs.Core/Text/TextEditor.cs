@@ -27,7 +27,7 @@ public enum TextFilter : byte
 /// to the focused one. Every buffer is reused, so editing allocates nothing once its buffers have
 /// reached their high-water marks.
 /// </summary>
-public sealed class TextEditor(int capacity = 64)
+public sealed partial class TextEditor(int capacity = 64)
 {
     private char[] _text = new char[Math.Max(16, capacity)];
     private int _length;
@@ -57,7 +57,7 @@ public sealed class TextEditor(int capacity = 64)
     // Room for this many edits, and the characters they put in and took out, at the first one.
     private const int FirstEdits = 32, FirstUndoChars = 256;
 
-    public TextEditor(string text) : this(text.Length * 2) => SetText(text);
+    public TextEditor(string text) : this(WithRoom(text.Length)) => SetText(text);
 
     /// <summary>The text (a view of a reused buffer: copy it if you keep it).</summary>
     public ReadOnlySpan<char> Text => _text.AsSpan(0, _length);
@@ -224,8 +224,9 @@ public sealed class TextEditor(int capacity = 64)
     /// <summary>Replaces everything, puts the caret at the end and forgets the undo history.</summary>
     public void SetText(ReadOnlySpan<char> text)
     {
+        ForgetEdits();
         _length = 0;
-        EnsureCapacity(text.Length);
+        EnsureCapacity(WithRoom(text.Length));
         text.CopyTo(_text);
         _length = text.Length;
         Caret = Anchor = _length;
@@ -877,6 +878,12 @@ public sealed class TextEditor(int capacity = 64)
 
     private void Splice(int start, int removeLength, ReadOnlySpan<char> insert)
     {
+        NoteEdit(start, removeLength, insert.Length);
+        if (_lineBreaks >= 0)
+        {
+            _lineBreaks -= _text.AsSpan(start, removeLength).Count('\n');
+        }
+
         EnsureCapacity(_length - removeLength + insert.Length);
         Array.Copy(_text, start + removeLength, _text, start + insert.Length, _length - start - removeLength);
         insert.CopyTo(_text.AsSpan(start));
@@ -886,6 +893,11 @@ public sealed class TextEditor(int capacity = 64)
             Span<char> inserted = _text.AsSpan(start, insert.Length);
             inserted.Replace('\n', ' ');
             inserted.Replace('\r', ' ');
+        }
+
+        if (_lineBreaks >= 0)
+        {
+            _lineBreaks += _text.AsSpan(start, insert.Length).Count('\n');
         }
 
         _length += insert.Length - removeLength;
@@ -898,8 +910,15 @@ public sealed class TextEditor(int capacity = 64)
             return;
         }
 
-        Array.Resize(ref _text, Math.Max(_text.Length * 2, length));
+        // A long text grows by a quarter, not twice over.
+        int grown = _text.Length >= LongText ? _text.Length + (_text.Length / 4) : _text.Length * 2;
+        Array.Resize(ref _text, Math.Max(grown, length));
     }
+
+    private const int LongText = 1 << 20;
+
+    // A text's own size and a little to type in: twice over only while that's little.
+    private static int WithRoom(int length) => length < LongText ? length * 2 : length + (length / 32);
 
     private void Changed(bool text)
     {

@@ -1570,7 +1570,9 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
         }
 
         node.HasText = true;
-        ReadOnlySpan<char> text = _chars.AsSpan(desc.TextStart, desc.TextLength);
+        ref readonly FieldDesc field = ref _render.Fields[desc.Field];
+        TextEditor? editor = field.ReadsEditor ? field.Editor : null;
+        ReadOnlySpan<char> text = editor != null ? editor.Text : _chars.AsSpan(desc.TextStart, desc.TextLength);
         // New, or text again after none: a spare knows nothing of this node.
         bool fresh = _nodes[index].TextLayout == null;
         TextLayout layout = _nodes[index].TextLayout ??= SpareText(text.Length);
@@ -1590,12 +1592,25 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
             return;
         }
 
-        if (!(node.IsNew || fresh || layout.NeedsLayout(text, desc.Text, wrap)))
+        bool needsLayout = node.IsNew
+            || fresh
+            || (editor != null
+                ? layout.NeedsLayout(editor, desc.Text, wrap)
+                : layout.NeedsLayout(text, desc.Text, wrap));
+        if (!needsLayout)
         {
             return;
         }
 
-        layout.Layout(Shaper, text, desc.Text, wrap);
+        if (editor != null)
+        {
+            layout.Layout(Shaper, editor, desc.Text, wrap);
+        }
+        else
+        {
+            layout.Layout(Shaper, text, desc.Text, wrap);
+        }
+
         node.TextVersion++;
         _nodes.MarkDirty(index);
         node.ArrangeDirty = true;

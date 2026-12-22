@@ -258,6 +258,7 @@ internal struct FieldDesc
 {
     public TextEditor? Editor;                    // a TextField: the app's editor (text, caret, selection, composition)
     public bool ShowsPlaceholder;                 // a TextField whose text is empty, showing its placeholder
+    public bool ReadsEditor;                      // its text is the editor's own, not in the pass's characters
     public bool Masked;                           // a password's text: shown as dots, not copied
     public bool EscapeClears;                     // a text field: Escape empties it before it leaves it
     public bool Spellcheck;                       // a TextField or RichTextEditor whose words are checked
