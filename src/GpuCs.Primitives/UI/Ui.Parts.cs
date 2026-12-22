@@ -241,6 +241,7 @@ internal struct OverlayDesc
     public bool Scrim;          // a dialog's scrim: an overlay over the whole window
     public bool Modal;          // a dialog: an overlay centred in the window, holding the keyboard and pointer
     public float DialogTop;     // DialogTop(): a dialog this far from the window's top rather than in its middle
+    public bool FillWindow;     // FillWindow(): a dialog over the whole window, to its edges
     public bool ControlPopup;   // ControlPopup(): the control round it opens and closes it
     public bool DismissOnScrim; // DismissOnScrim(): a press on a dialog's scrim sends its OnDismiss
 }

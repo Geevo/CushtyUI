@@ -828,6 +828,18 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     }
 
     /// <summary>
+    /// A dialog over the whole window, to its edges, with square corners and no border: a picture looked at alone, a
+    /// slide show, a page of settings. It keeps a dialog's behaviour (the keyboard stays inside, Escape sends its
+    /// <c>OnDismiss</c>) and follows the window as it's resized. Set what differs after it, a <c>Fill</c> or a
+    /// <c>Pad</c>.
+    /// </summary>
+    public Element<TMsg> FillWindow()
+    {
+        OverlayPart.FillWindow = true;
+        return MinWidth(0).MaxWidth(0).Radius(0).Border(0, default).Shadow(0, 0, 0, default);
+    }
+
+    /// <summary>
     /// For a <see cref="Ui{TMsg}.Popup"/> that the control round it opens and closes (<see cref="Control"/>): Escape
     /// and a press outside it run the control's <see cref="ControlState.OnDismiss"/>, its opening
     /// <see cref="ControlState.OnOpened"/>, and the keys are the control's while it's open.

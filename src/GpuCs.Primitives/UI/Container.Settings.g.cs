@@ -1788,6 +1788,14 @@ public readonly partial struct Container<TMsg>
         return this;
     }
 
+    /// <inheritdoc cref="Element{TMsg}.FillWindow()"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> FillWindow()
+    {
+        _element.FillWindow();
+        return this;
+    }
+
     /// <inheritdoc cref="Element{TMsg}.ControlPopup()"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> ControlPopup()

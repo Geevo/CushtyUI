@@ -29,11 +29,11 @@ internal sealed class PopupBounds(Nodes nodes, OnScreen onScreen)
         ref Node node = ref nodes[popup];
         RectF window = nodes[0].Rect;
         RectF bounds;
-        if (node.Modal)
+        if (node.Modal && !node.FillsWindow)
         {
             bounds = InTheMiddle(ref node, window);
         }
-        else if (node.Scrim)
+        else if (node.Scrim || node.FillsWindow)
         {
             bounds = window;
         }

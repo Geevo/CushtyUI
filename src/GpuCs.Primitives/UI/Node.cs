@@ -134,6 +134,7 @@ internal struct Node
     public bool RovingStart;        // where Tab enters the group it's in
     public bool DismissOnScrim;     // a press outside the dialog sends its dismiss message
     public float DialogTop;         // a dialog placed this far from the window's top; 0 in the middle
+    public bool FillsWindow;        // a dialog over the whole window, to its edges
     public bool HasProgress;
     public float Progress;          // 0..1, or -1: indeterminate
     public bool OwnDisabled;        // Disabled() on this element (dimmed)

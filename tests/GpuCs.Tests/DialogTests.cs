@@ -9,6 +9,36 @@ namespace GpuCs.Tests;
 
 public class DialogTests
 {
+    // A picture looked at alone: the dialog kept 24 px from every edge and no wider than 480.
+    [Test]
+    public async Task ADialogThatFillsTheWindowGoesToItsEdgesAndFollowsIt()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        bool dismissed = false;
+        var app = new SceneApp(
+            ui =>
+            {
+                using (ui.Dialog(label: "Photo").FillWindow().OnDismiss(new Msg()))
+                {
+                    ui.Box(id: 1, role: Role.Image, label: "Hills").FillWidth().Grow();
+                    ui.Text("Hills");
+                }
+            },
+            _ => dismissed = true);
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 900, Height = 700, Fonts = fonts });
+        host.Settle();
+        await Assert.That(host.Find("Photo", Role.Dialog).Bounds).IsEqualTo(new RectF(0, 0, 900, 700));
+        RectF picture = host.Find("Hills", Role.Image).Bounds;
+        await Assert.That(picture.Width).IsEqualTo(860);
+        await Assert.That(picture.Height).IsGreaterThan(600);
+
+        host.Resize(500, 400);
+        host.Settle();
+        await Assert.That(host.Find("Photo", Role.Dialog).Bounds).IsEqualTo(new RectF(0, 0, 500, 400));
+        host.Key(Keys.Escape);
+        await Assert.That(dismissed).IsTrue();
+    }
+
     // A screen reader's focus on a button behind a dialog was turned down, but its scroll to the same button moved
     // the page under the dialog.
     // A desktop screen reader's ScrollIntoView goes through the windows' router, which had no such method: the

@@ -595,7 +595,8 @@ button Enter presses. A screen reader hears it named by its `label:`, or else by
 Opening it focuses its first line field, or else the default button, and closing it gives
 the focus back, to what opened the menu when a menu's item opened it. Escape in a field inside a dialog closes the dialog. Outside a dialog, `.Default()` marks the
 button Enter presses in its window while no dialog or popup is open: the OK of a window used as a dialog.
-`MessageBox(title, text, ok)` is the one-button helper. A key moving the focus in a menu or a list clears
+`MessageBox(title, text, ok)` is the one-button helper. A picture looked at alone or a page of
+settings covers the window to its edges: `Dialog(label: "Photo").FillWindow()`. A key moving the focus in a menu or a list clears
 the hover of what the pointer rests on until the pointer moves, so only what Enter takes is lit. Screen readers get a menu bar, menus, check menu
 items, a dialog or alert named by its title, and the default button.
 

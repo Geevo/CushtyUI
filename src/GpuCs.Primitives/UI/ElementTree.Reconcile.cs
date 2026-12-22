@@ -515,6 +515,8 @@ public sealed partial class ElementTree<TMsg>
         node.DismissOnScrim = overlay.DismissOnScrim;
         node.ControlPopup = overlay.ControlPopup;
         node.DialogTop = overlay.DialogTop;
+        node.ArrangeDirty |= node.FillsWindow != overlay.FillWindow;
+        node.FillsWindow = overlay.FillWindow;
         bool placementChanged = node.InWindow != overlay.InWindow
             || node.WindowMargin != overlay.WindowMargin
             || node.Placement != overlay.Placement

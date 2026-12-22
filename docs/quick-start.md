@@ -281,7 +281,7 @@ means the dialog's element (`click "Refund" button`).
   (`Below Above Start End BelowEnd AboveEnd`). An app styled like a web page sets
   `ClickCursor = PointerCursor.Pointer` for the hand over what can be clicked; a chromeless top bar takes
   `.WindowDrag()`. A dialog that closes on a press outside it, as a picker does: `Dialog().OnDismiss(CloseCommand)
-  .DismissOnScrim()` (the command palette does). A light through a text's glyphs, for "Working…":
+  .DismissOnScrim()` (the command palette does), and one over the whole window: `Dialog().FillWindow()`. A light through a text's glyphs, for "Working…":
   `Text("Working").Loop(LoopKind.Shimmer, 2)`.
 - More state: `new TextEditor { Multiline = true }` for a text area (give it a Height or MinHeight), a code
   editor with `.TextColors(runs, colours)` (`StyledRun(start, length, look)`, look an index into the colours),
