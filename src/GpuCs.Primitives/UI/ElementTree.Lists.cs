@@ -12,6 +12,10 @@ public sealed partial class ElementTree<TMsg>
     // Focus moved to a row by a press on it, not by a key.
     private bool _pressingRow;
 
+    // The draggable row under a held left button, and its number then, or -1: gone once a drag starts.
+    private int _heldRow = -1;
+    private int _heldRowNumber;
+
     // The control whose rows this virtual list holds: the list itself, or what it's made right in.
     private RowsState? RowsAt(int list)
     {
@@ -248,8 +252,10 @@ public sealed partial class ElementTree<TMsg>
     public bool ListPointerDown(int hitVisualId, KeyModifiers modifiers, int clicks, double now, out TMsg message)
     {
         message = default;
+        _heldRow = -1;
         int node = _nodes.OfVisual(hitVisualId);
         int cell = -1;
+        bool drags = false;
         for (; node >= 0; cell = node, node = _nodes[node].Parent)
         {
             if (_nodes[node].Disabled)
@@ -257,6 +263,7 @@ public sealed partial class ElementTree<TMsg>
                 return false;
             }
 
+            drags |= _nodes[node].Draggable;
             if (IsListRow(node))
             {
                 break;
@@ -275,17 +282,52 @@ public sealed partial class ElementTree<TMsg>
 
         Now = now;
         LastCommands = 0;
-        return PressRow(node, PlaceInRow(node, cell), modifiers, clicks, out message);
+        bool taken = PressRow(node, PlaceInRow(node, cell), modifiers, clicks, out message, drags);
+        if (taken && drags)
+        {
+            _heldRow = node;
+            _heldRowNumber = RowOf(node);
+        }
+
+        return taken;
+    }
+
+    /// <summary>
+    /// The left button was let go with no drag: the list hears of the draggable row it was pressed on, and what it
+    /// put off at the press it does now. True with the row's message if it did something.
+    /// </summary>
+    public bool ListPointerUp(double now, out TMsg message)
+    {
+        message = default;
+        int node = _heldRow;
+        _heldRow = -1;
+        if (node < 0
+            || !_nodes[node].Alive
+            || _nodes[node].Disabled
+            || !IsListRow(node)
+            || RowOf(node) != _heldRowNumber)
+        {
+            return false;
+        }
+
+        Now = now;
+        LastCommands = 0;
+        int list = _nodes[node].Parent;
+        message = _clicks[node];
+        return RowsAt(list)!.FireRowRelease(this, ControlOf(list), _heldRowNumber);
     }
 
     // A press on a row or one of its cells, which its list may take: it then has the focus, without a ring.
-    private bool PressRow(int node, int cell, KeyModifiers modifiers, int clicks, out TMsg message)
+    // One that may be dragged from there says so.
+    private bool PressRow(
+        int node, int cell, KeyModifiers modifiers, int clicks, out TMsg message, bool drags = false)
     {
         int list = _nodes[node].Parent;
         int row = RowOf(node);
         message = _clicks[node];
         _pressingRow = true;
-        bool taken = RowsAt(list)!.FireRowPress(this, ControlOf(list), row, cell, clicks, modifiers);
+        bool taken = RowsAt(list)!.FireRowPress(
+            this, ControlOf(list), row, cell, clicks, modifiers, drags);
         _pressingRow = false;
         if (taken)
         {

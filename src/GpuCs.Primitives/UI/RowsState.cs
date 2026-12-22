@@ -52,6 +52,18 @@ public abstract class RowsState : ControlState
     protected abstract bool OnRowPress(int row, int cell, int clicks, KeyModifiers modifiers);
 
     /// <summary>
+    /// In <see cref="OnRowPress"/>: the row is <c>Draggable</c> where it was pressed, so a drag may follow, and
+    /// <see cref="OnRowRelease"/> if none does. A list that drags every row selected keeps them selected until then.
+    /// </summary>
+    protected bool MayDragRow { get; private set; }
+
+    /// <summary>
+    /// A row pressed with <see cref="MayDragRow"/> was let go and not dragged. Return true to send its <c>OnClick</c>
+    /// message again, for what the list put off at the press.
+    /// </summary>
+    protected virtual bool OnRowRelease(int row) => false;
+
+    /// <summary>
     /// Whether text typed with the focus on a row comes to <c>OnTyping</c>, as a name to find a row by. Plain keys
     /// still come as keys first.
     /// </summary>
@@ -243,11 +255,22 @@ public abstract class RowsState : ControlState
         End();
     }
 
-    internal bool FireRowPress(IControlHost host, int node, int row, int cell, int clicks, KeyModifiers modifiers)
+    internal bool FireRowPress(
+        IControlHost host, int node, int row, int cell, int clicks, KeyModifiers modifiers, bool mayDrag)
     {
         Begin(host, node);
+        MayDragRow = mayDrag;
         bool taken = OnRowPress(row, cell, clicks, modifiers);
+        MayDragRow = false;
         End();
         return taken;
+    }
+
+    internal bool FireRowRelease(IControlHost host, int node, int row)
+    {
+        Begin(host, node);
+        bool acted = OnRowRelease(row);
+        End();
+        return acted;
     }
 }

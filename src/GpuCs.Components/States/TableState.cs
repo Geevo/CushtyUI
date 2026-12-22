@@ -328,6 +328,10 @@ public sealed class TableState : RowsState
 
     protected override bool SelectsMany => Selectable && !CellSelection;
 
+    // A press on one of several rows selected that may be dragged keeps them all, for the drag to carry; let go with
+    // no drag, it selects that row alone.
+    private bool _selectsOnRelease;
+
     // A press selects its row, Ctrl adds or takes it, Shift selects from the anchor to it, and a double click opens it.
     protected override bool OnRowPress(int row, int cell, int clicks, KeyModifiers modifiers)
     {
@@ -345,6 +349,7 @@ public sealed class TableState : RowsState
 
         bool ctrl = (modifiers & (KeyModifiers.Ctrl | KeyModifiers.Meta)) != 0;
         bool shift = (modifiers & KeyModifiers.Shift) != 0;
+        _selectsOnRelease = false;
         bool second = clicks == 2; // its first click did the selecting; this one opens the row
         if (shift && Anchor >= 0)
         {
@@ -363,6 +368,10 @@ public sealed class TableState : RowsState
         {
             Anchor = row; // a double click keeps a range it lands in
         }
+        else if (MayDragRow && SelectedCount > 1 && IsSelected(row))
+        {
+            _selectsOnRelease = true;
+        }
         else
         {
             SelectOnly(row);
@@ -370,6 +379,20 @@ public sealed class TableState : RowsState
 
         FocusRow = row;
         Ask(second ? TableAction.Activate : TableAction.Select, row);
+        return true;
+    }
+
+    protected override bool OnRowRelease(int row)
+    {
+        if (!_selectsOnRelease)
+        {
+            return false;
+        }
+
+        _selectsOnRelease = false;
+        SelectOnly(row);
+        FocusRow = row;
+        Ask(TableAction.Select, row);
         return true;
     }
 

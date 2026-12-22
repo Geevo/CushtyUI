@@ -304,6 +304,11 @@ public abstract partial class UiApp<TMsg>
             return;
         }
 
+        if (tree.ListPointerUp(ui.Now, out TMsg rowMessage))
+        {
+            Dispatch(ui, rowMessage);
+        }
+
         tree.DragEnd(); // forgets a press on a Draggable that never moved
         tree.FieldPointerUp(); // a held stepper stops
         if (tree.RowBoxRelease())

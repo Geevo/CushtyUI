@@ -62,6 +62,7 @@ public sealed partial class ElementTree<TMsg>
             return true;
         }
 
+        _heldRow = -1;
         int pressed = _pointer.Release();
         if (pressed >= 0)
         {
@@ -186,6 +187,7 @@ public sealed partial class ElementTree<TMsg>
     /// </summary>
     public bool DragEnd()
     {
+        _heldRow = -1;
         if (!_drag.End())
         {
             return false;
