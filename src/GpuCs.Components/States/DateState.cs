@@ -35,12 +35,11 @@ public sealed class DateState : ControlState, IValueSource
         }
 
         _culture = culture;
-        _calendar = Culture.DateTimeFormat.Calendar;
 
         // The culture's calendar may hold fewer days than a DateOnly (Um Al-Qura's run from 1900 to 2077): the range
         // is cut to them, as a day past them can't be named or shown in it.
-        DateOnly first = DateOnly.FromDateTime(_calendar.MinSupportedDateTime);
-        DateOnly last = DateOnly.FromDateTime(_calendar.MaxSupportedDateTime);
+        DateOnly first = DateOnly.FromDateTime(Calendar.MinSupportedDateTime);
+        DateOnly last = DateOnly.FromDateTime(Calendar.MaxSupportedDateTime);
         Min = Within(min ?? first, first, last);
         Max = Within(max ?? last, first, last);
         if (Max < Min)
@@ -56,7 +55,7 @@ public sealed class DateState : ControlState, IValueSource
     }
 
     // The culture's calendar, whose months the picker shows: a Gregorian month is not a Hijri one.
-    private readonly Calendar _calendar;
+    private Calendar Calendar => Culture.DateTimeFormat.Calendar; // the language shown can change it
 
     public DateOnly Min { get; }
     public DateOnly Max { get; }
@@ -240,20 +239,20 @@ public sealed class DateState : ControlState, IValueSource
     }
 
     // The earliest and latest days the calendar holds.
-    internal DateOnly CalendarFirst => DateOnly.FromDateTime(_calendar.MinSupportedDateTime);
-    internal DateOnly CalendarLast => DateOnly.FromDateTime(_calendar.MaxSupportedDateTime);
+    internal DateOnly CalendarFirst => DateOnly.FromDateTime(Calendar.MinSupportedDateTime);
+    internal DateOnly CalendarLast => DateOnly.FromDateTime(Calendar.MaxSupportedDateTime);
 
     // Whether the calendar holds the day: only those it holds can be put in a cell.
     internal bool InCalendar(DateOnly day) => day >= CalendarFirst && day <= CalendarLast;
 
     // The day's number in its month, in the culture's calendar.
     /// <summary>Day of the month in the active calendar.</summary>
-    public int DayOfMonth(DateOnly day) => _calendar.GetDayOfMonth(day.ToDateTime(TimeOnly.MinValue));
+    public int DayOfMonth(DateOnly day) => Calendar.GetDayOfMonth(day.ToDateTime(TimeOnly.MinValue));
 
     internal int DaysInMonth(DateOnly day)
     {
         DateTime time = day.ToDateTime(TimeOnly.MinValue);
-        return _calendar.GetDaysInMonth(_calendar.GetYear(time), _calendar.GetMonth(time));
+        return Calendar.GetDaysInMonth(Calendar.GetYear(time), Calendar.GetMonth(time));
     }
 
     /// <summary>Whether two dates fall in the same month of the active calendar.</summary>
@@ -261,8 +260,8 @@ public sealed class DateState : ControlState, IValueSource
     {
         DateTime time = day.ToDateTime(TimeOnly.MinValue);
         DateTime otherTime = other.ToDateTime(TimeOnly.MinValue);
-        return _calendar.GetYear(time) == _calendar.GetYear(otherTime)
-            && _calendar.GetMonth(time) == _calendar.GetMonth(otherTime);
+        return Calendar.GetYear(time) == Calendar.GetYear(otherTime)
+            && Calendar.GetMonth(time) == Calendar.GetMonth(otherTime);
     }
 
     // The first day of the day's month in the culture's calendar, or the calendar's first day.
@@ -280,7 +279,7 @@ public sealed class DateState : ControlState, IValueSource
     {
         try
         {
-            return DateOnly.FromDateTime(_calendar.AddMonths(day.ToDateTime(TimeOnly.MinValue), months));
+            return DateOnly.FromDateTime(Calendar.AddMonths(day.ToDateTime(TimeOnly.MinValue), months));
         }
         catch (ArgumentException)
         {
@@ -297,17 +296,17 @@ public sealed class DateState : ControlState, IValueSource
         DateTime time = day.ToDateTime(TimeOnly.MinValue);
         try
         {
-            DateTime moved = _calendar.AddYears(time, years);
-            int months = _calendar.GetMonthsInYear(_calendar.GetYear(time), _calendar.GetEra(time));
-            int month = _calendar.GetMonth(time);
-            int year = _calendar.GetYear(moved);
-            int era = _calendar.GetEra(moved);
-            int movedMonths = _calendar.GetMonthsInYear(year, era);
+            DateTime moved = Calendar.AddYears(time, years);
+            int months = Calendar.GetMonthsInYear(Calendar.GetYear(time), Calendar.GetEra(time));
+            int month = Calendar.GetMonth(time);
+            int year = Calendar.GetYear(moved);
+            int era = Calendar.GetEra(moved);
+            int movedMonths = Calendar.GetMonthsInYear(year, era);
             if (movedMonths != months && month * 2 > months)
             {
                 int movedMonth = Math.Clamp(movedMonths - (months - month), 1, movedMonths);
-                int movedDay = Math.Min(_calendar.GetDayOfMonth(time), _calendar.GetDaysInMonth(year, movedMonth, era));
-                moved = _calendar.ToDateTime(year, movedMonth, movedDay, 0, 0, 0, 0, era);
+                int movedDay = Math.Min(Calendar.GetDayOfMonth(time), Calendar.GetDaysInMonth(year, movedMonth, era));
+                moved = Calendar.ToDateTime(year, movedMonth, movedDay, 0, 0, 0, 0, era);
             }
 
             return DateOnly.FromDateTime(moved);

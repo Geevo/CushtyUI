@@ -109,8 +109,9 @@ public sealed class StringBook
     /// <summary>gpu-cs's own words, which follow the language the app's are shown in.</summary>
     public bool IsFramework { get; }
 
-    // How the language shown writes numbers and dates; null for English's (the invariant culture's).
-    internal System.Globalization.CultureInfo? Culture => _pack.Culture;
+    // How numbers and dates are written among the words shown.
+    internal System.Globalization.CultureInfo Culture { get; private set; } =
+        System.Globalization.CultureInfo.InvariantCulture;
 
     /// <summary>
     /// More languages for gpu-cs's own words, from the app that ships them (written by the generator): one the book
@@ -170,6 +171,7 @@ public sealed class StringBook
     internal void Use(string? tag)
     {
         _pack = Pack(tag == null ? 0 : AppLanguage.Match(tag, _languages));
+        Culture = AppLanguage.CultureFor(Language.Tag, _pack.Culture);
     }
 
     private StringPack Pack(int language)

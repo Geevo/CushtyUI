@@ -80,8 +80,8 @@ public readonly ref struct Phrase
         int choice = picks >= 0 && picks < _count ? Hole(picks).Choice : -1;
         ReadOnlySpan<char> template = _book.Template(_key, count, choice);
 
-        // Its numbers and dates as the language its words are in writes them; English's are the invariant culture's.
-        provider ??= _book.Culture ?? CultureInfo.InvariantCulture;
+        // Its numbers and dates as they're written among words in its language (AppLanguage.CultureFor).
+        provider ??= _book.Culture;
         int at = 0;
         while (at < template.Length)
         {

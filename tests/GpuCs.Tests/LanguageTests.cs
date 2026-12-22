@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Numerics;
 using GpuCs.Hosting;
 using GpuCs.Text.FreeType;
@@ -37,6 +38,34 @@ public class LanguageTests
         await Assert.That(host.Find("dimanche 8 mars, dans 12 jours.", Role.Text)).IsNotNull();
         await Assert.That(host.Find("Total 1\u202F234,50", Role.Text)).IsNotNull();
         AppLanguage.Set("en");
+    }
+
+    // An English app wrote ¤1,234.50 and the month first for everyone: it's the person's own way now, and in another
+    // language that language's, with their money.
+    [Test]
+    public async Task MoneyAndDatesAreThePersonsOwn()
+    {
+        var british = (CultureInfo)CultureInfo.InvariantCulture.Clone();
+        british.NumberFormat.CurrencySymbol = "£";
+        british.DateTimeFormat.ShortDatePattern = "dd/MM/yyyy";
+        var day = new DateOnly(2026, 3, 8);
+        AppLanguage.Set("en");
+        await Assert.That(day.ToString("d", AppLanguage.Culture)).IsEqualTo("03/08/2026");
+        AppLanguage.UsePerson(british, "en");
+        try
+        {
+            await Assert.That(1234.5.ToString("C", AppLanguage.Culture)).IsEqualTo("£1,234.50");
+            await Assert.That(day.ToString("d", AppLanguage.Culture)).IsEqualTo("08/03/2026");
+
+            AppLanguage.Set("fr");
+            await Assert.That(1234.5.ToString("C", AppLanguage.Culture)).IsEqualTo("1\u202F234,50 £");
+            await Assert.That(day.ToString("d", AppLanguage.Culture)).IsEqualTo("08/03/2026");
+        }
+        finally
+        {
+            AppLanguage.UsePerson(CultureInfo.InvariantCulture, "iv");
+            AppLanguage.Set("en");
+        }
     }
 
     // The pseudo language: every key's words longer and bracketed, so check untranslated finds the words that came

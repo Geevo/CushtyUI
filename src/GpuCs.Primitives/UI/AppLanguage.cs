@@ -18,6 +18,8 @@ public static class AppLanguage
     private static readonly Lock Books = new();
     private static StringBook[] s_books = [];
     private static string? s_current;
+    private static CultureInfo s_person = CultureInfo.CurrentCulture; // how the person has their system write them
+    private static string s_personLanguage = s_person.TwoLetterISOLanguageName;
 
     /// <summary>
     /// The language asked for, a tag such as <c>fr</c> or <c>pt-BR</c>; before one is, the source language of the
@@ -51,11 +53,13 @@ public static class AppLanguage
     public static int Version { get; private set; }
 
     /// <summary>
-    /// How the language shown writes numbers and dates: a hole in a render's text with no culture of its own takes
-    /// it. Invariant in an app with no Strings. The process's own culture stays as it was, so logs and files the
-    /// app writes don't change with the language.
+    /// How numbers, money and dates are written: a hole in a render's text with no culture of its own takes it. It is
+    /// the person's own, <see cref="CultureInfo.CurrentCulture"/> as the app started, in an app with no Strings or one
+    /// shown in their language (English in Britain writes £ and the day first); shown in another, it is that
+    /// language's, with the person's currency. The process's own culture stays as it was, so logs and files the app
+    /// writes don't change with the language.
     /// </summary>
-    public static CultureInfo Culture { get; private set; } = CultureInfo.InvariantCulture;
+    public static CultureInfo Culture { get; private set; } = s_person;
 
     /// <summary>
     /// Shows the app in a language: each <c>Strings</c> class's best match for it (<c>fr</c>'s words for
@@ -222,8 +226,40 @@ public static class AppLanguage
         Shown = shown ?? (pseudoMirror ? PseudoRightToLeft : "en");
         IsRightToLeft = WritesRightToLeft(Shown);
         GpuCs.Text.TextLanguage.App = GpuCs.Text.TextLanguage.TagOf(Shown);
-        Culture = primary?.Culture ?? CultureInfo.InvariantCulture;
+        Culture = primary?.Culture ?? s_person;
         Version++;
+    }
+
+    /// <summary>For a test: the person's own way of writing numbers and dates, in place of the system's.</summary>
+    internal static void UsePerson(CultureInfo culture, string language)
+    {
+        s_person = culture;
+        s_personLanguage = language;
+        Reapply();
+    }
+
+    /// <summary>
+    /// How numbers and dates are written among words in language <paramref name="tag"/>: the person's own way where
+    /// it's their language, else the language's (<paramref name="own"/>, null for English's) with their currency, as
+    /// a price is in the money of where they are whatever language it's read in.
+    /// </summary>
+    internal static CultureInfo CultureFor(string tag, CultureInfo? own)
+    {
+        CultureInfo language = own ?? CultureInfo.InvariantCulture;
+        if (s_personLanguage == CultureInfo.InvariantCulture.TwoLetterISOLanguageName)
+        {
+            return language; // the system says nothing of the person: a build with invariant globalisation
+        }
+
+        if (Base(tag).Equals(s_personLanguage, StringComparison.OrdinalIgnoreCase))
+        {
+            return s_person;
+        }
+
+        var written = (CultureInfo)language.Clone();
+        written.NumberFormat.CurrencySymbol = s_person.NumberFormat.CurrencySymbol;
+        written.NumberFormat.CurrencyDecimalDigits = s_person.NumberFormat.CurrencyDecimalDigits;
+        return written;
     }
 
     /// <summary>
