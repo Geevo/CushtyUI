@@ -369,8 +369,8 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// Draws one slice of a ring chart along the inside of the element's largest centred square: from
     /// <paramref name="fromDegrees"/> (0 is 12 o'clock) clockwise through <paramref name="angleDegrees"/>, with square
     /// ends that meet the next slice's. Lay the slices over each other, a box each at
-    /// <c>Absolute(0, 0)</c> with an <c>id</c>: a change of either angle then springs. Half the element's size or more in
-    /// <paramref name="thickness"/> leaves no hole, a pie chart.
+    /// <c>Absolute(0, 0)</c> with an <c>id</c>: a change of either angle then springs. Half the element's size or
+    /// more in <paramref name="thickness"/> leaves no hole, a pie chart.
     /// </summary>
     public Element<TMsg> RingSlice(ColorF color, float fromDegrees, float angleDegrees, float thickness)
     {

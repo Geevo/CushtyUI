@@ -223,6 +223,21 @@ public class SemanticsTests
         await Assert.That(host.Dump()).Contains("document \"Text\"");
         await Assert.That(host.Semantics()[host.Find("First line").Parent]).IsEqualTo(document);
     }
+
+    [Test]
+    public async Task ASkeletonIsReadOnlyWhenItHasALabel()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new SceneApp(ui =>
+        {
+            ui.Skeleton(label: "Loading people").Width(100);
+            ui.Skeleton().Width(100);
+        });
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 300, Height = 200, Fonts = fonts });
+        host.Settle();
+        await Assert.That(host.Find("Loading people", Role.Group).Bounds.Width).IsEqualTo(100f);
+        await Assert.That(host.Semantics().Count(node => node.Role == Role.Group)).IsEqualTo(1);
+    }
 }
 
 internal sealed class DocumentApp : App<int>
@@ -238,20 +253,5 @@ internal sealed class DocumentApp : App<int>
 
     protected override void Update(UiContext ctx, int msg)
     {
-    }
-
-    [Test]
-    public async Task ASkeletonIsReadOnlyWhenItHasALabel()
-    {
-        using FontLibrary fonts = Headless.BundledFonts();
-        var app = new SceneApp(ui =>
-        {
-            ui.Skeleton(label: "Loading people").Width(100);
-            ui.Skeleton().Width(100);
-        });
-        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 300, Height = 200, Fonts = fonts });
-        host.Settle();
-        await Assert.That(host.Find("Loading people", Role.Group).Bounds.Width).IsEqualTo(100f);
-        await Assert.That(host.Semantics().Count(node => node.Role == Role.Group)).IsEqualTo(1);
     }
 }
