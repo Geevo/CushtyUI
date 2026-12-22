@@ -165,7 +165,7 @@ means the dialog's element (`click "Refund" button`).
   Skeleton Accordion Expander TreeView Table TableRow Virtualize RichTextEditor CodeEditor Plot Image Icon Paragraph Span Field
   Badge(text, NoticeKind.Success|Warning|Error|Info|Neutral) Avatar(name, color, size)`.
 - A line chart: `readonly PlotSeries _sales = new(30);` (room for 30 values) in a field, `_sales.Set(values)` or
-  `_sales.Add(value)` in a command (when full the oldest goes, so it scrolls), then
+  `_sales.Add(value)` in a command (when full the oldest goes, so it scrolls; fewer fill part of the width, or all of it with `_sales.Slots = _sales.Count`), then
   `Plot(_sales, area: 0.2f, label: "Sales this month").FillWidth().Height(120).TextColor(Colors.Accent)`: the line in
   the text colour, `area` how strong the fill under it is. It fills its height from the lowest value to the highest;
   `_sales.SetRange(0, 100)` fixes them. Axis labels and a crosshair are elements of yours, placed with `XOf(i)`,
