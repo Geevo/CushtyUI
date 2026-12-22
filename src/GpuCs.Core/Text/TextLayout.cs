@@ -238,8 +238,10 @@ public sealed partial class TextLayout
     /// <summary>The longest text (in UTF-16 units) this layout takes without growing a buffer.</summary>
     internal int Capacity => _lazy ? _text.Length : Math.Min(_text.Length, _shaped.Length);
 
-    /// <summary>The next of the layouts no element holds, while this is one of them.</summary>
-    internal TextLayout? NextSpare;
+    /// <summary>
+    /// Whether it holds its whole text shaped: not kept unshaped, nor a long one laid out as it's read.
+    /// </summary>
+    internal bool IsShaped => _paragraphCount > 0 && !_lazy;
 
     /// <summary>Records the text without shaping it (a tree with no shaper still reports its text).</summary>
     public void KeepText(ReadOnlySpan<char> text)

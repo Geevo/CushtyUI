@@ -1342,7 +1342,19 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
     }
 
     private TextLayout SpareText(int length) =>
-        _spareTexts.TakeFitting(length) ?? _spareTexts.TakeLargest() ?? new TextLayout();
+        _spareTexts.TakeFitting(length) ?? _spareTexts.TakeLargest(length) ?? new TextLayout();
+
+    // A new element's text finds the spare that held it last, shaped and broken as it was: a page come back to.
+    private bool TakeSameText(int index, ReadOnlySpan<char> text, in TextStyle style)
+    {
+        if (_nodes[index].TextLayout != null || _spareTexts.TakeSame(text, in style) is not { } same)
+        {
+            return false;
+        }
+
+        _nodes[index].TextLayout = same;
+        return true;
+    }
 
     // A text that outgrows its layout trades it for a spare that holds it, if there is one, and only
     // grows a layout when none does. Best fit hands a short label the smallest spare that holds it; a
@@ -1361,6 +1373,13 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
     }
 
     // Text ---------------------------------------------------------------------------------------
+
+    // Where a text not arranged yet is broken: at the width its element is given, else where it was before.
+    private static float FirstWrap(in LayoutStyle layout, float before)
+    {
+        float given = WrapWidth(in layout);
+        return given > 0 ? given : before;
+    }
 
     private static float WrapWidth(in LayoutStyle layout)
     {
@@ -1526,14 +1545,16 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
         TextEditor? editor = field.ReadsEditor ? field.Editor : null;
         ReadOnlySpan<char> text = editor != null ? editor.Text : _chars.AsSpan(desc.TextStart, desc.TextLength);
         // New, or text again after none: a spare knows nothing of this node.
-        bool fresh = _nodes[index].TextLayout == null;
+        bool same = editor == null && TakeSameText(index, text, in desc.Text);
+        bool fresh = !same && _nodes[index].TextLayout == null;
         TextLayout layout = _nodes[index].TextLayout ??= SpareText(text.Length);
         // Once arranged, the wrap width is the arranged content width (kept by Arrange); before
-        // that, the best guess is a fixed or maximum width.
+        // that, the best guess is a fixed or maximum width, or where the text was broken when last shown.
         float wrap = 0;
         if (desc.Text.Wrap)
         {
-            wrap = fresh || node.IsNew || !node.HasRect ? WrapWidth(desc.Layout) : layout.WrapWidth;
+            bool arranged = !fresh && !node.IsNew && node.HasRect;
+            wrap = arranged ? layout.WrapWidth : FirstWrap(in desc.Layout, same ? layout.WrapWidth : 0);
         }
 
         fresh |= TradeText(index, ref layout, text.Length);
@@ -1544,12 +1565,12 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
             return;
         }
 
-        bool needsLayout = node.IsNew
-            || fresh
+        bool needsLayout = fresh
+            || (node.IsNew && !same)
             || (editor != null
                 ? layout.NeedsLayout(editor, desc.Text, wrap)
                 : layout.NeedsLayout(text, desc.Text, wrap));
-        if (!needsLayout)
+        if (!needsLayout && !same)
         {
             return;
         }
@@ -1558,7 +1579,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
         {
             layout.Layout(Shaper, editor, desc.Text, wrap);
         }
-        else
+        else if (needsLayout)
         {
             layout.Layout(Shaper, text, desc.Text, wrap);
         }
@@ -1579,7 +1600,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
     {
         node.HasText = true;
         ReadOnlySpan<char> text = _chars.AsSpan(desc.TextStart, desc.TextLength);
-        bool fresh = _nodes[index].TextLayout == null;
+        bool same = TakeSameText(index, text, in desc.Text);
+        bool fresh = !same && _nodes[index].TextLayout == null;
         TextLayout layout = _nodes[index].TextLayout ??= SpareText(text.Length);
         int runs = 0;
         for (int child = desc.FirstChild; child >= 0; child = items[child].NextSibling)
@@ -1619,7 +1641,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
         float wrap = 0;
         if (desc.Text.Wrap)
         {
-            wrap = fresh || node.IsNew || !node.HasRect ? WrapWidth(desc.Layout) : layout.WrapWidth;
+            bool arranged = !fresh && !node.IsNew && node.HasRect;
+            wrap = arranged ? layout.WrapWidth : FirstWrap(in desc.Layout, same ? layout.WrapWidth : 0);
         }
 
         fresh |= TradeText(index, ref layout, text.Length);
@@ -1629,12 +1652,17 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
             return;
         }
 
-        if (!(node.IsNew || fresh || layout.NeedsLayout(text, desc.Text, wrap, runSpan)))
+        bool needsLayout = fresh || (node.IsNew && !same) || layout.NeedsLayout(text, desc.Text, wrap, runSpan);
+        if (!needsLayout && !same)
         {
             return;
         }
 
-        layout.Layout(Shaper, text, desc.Text, wrap, runSpan);
+        if (needsLayout)
+        {
+            layout.Layout(Shaper, text, desc.Text, wrap, runSpan);
+        }
+
         node.TextVersion++;
         _nodes.MarkDirty(index);
         node.ArrangeDirty = true;
