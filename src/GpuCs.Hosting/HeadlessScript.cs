@@ -859,7 +859,21 @@ public static partial class HeadlessScript
             }
         }
 
+        KnowCodes("sweep", request.Only, request.Skip);
         return request;
+    }
+
+    // A code mistyped would find nothing and pass every page, so it's an error naming the ones there are.
+    private static void KnowCodes(string command, IEnumerable<string> only, IEnumerable<string> skip)
+    {
+        foreach (string code in only.Concat(skip))
+        {
+            if (!ElementChecks.IsCode(code))
+            {
+                throw new ArgumentException(
+                    $"{command}: no problem is called '{code}'. They are:\n{ElementChecks.Codes}");
+            }
+        }
     }
 
     // A word of sweep's that names a language: one the app ships, or a pseudo language.

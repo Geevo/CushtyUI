@@ -452,6 +452,7 @@ public static partial class HeadlessScript
             }
         }
 
+        KnowCodes("check", only, skip);
         List<string> lines = Report(host, only, skip);
         if (only.Contains("untranslated"))
         {

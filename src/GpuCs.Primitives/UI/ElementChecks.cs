@@ -55,9 +55,26 @@ public static class ElementChecks
           columns      a table's header whose cells don't line up with the rows under it
           shortcut     two controls with one chord where the later is reached only from itself
           covered      a control under a box that draws nothing and takes nothing, which takes its clicks
+          not-a-number a size, place or opacity worked out as NaN, which draws nothing
           two-content  a second Content() (main landmark) in one window: a window shows one, and is named after it
           untranslated (asked for by name, in lang pseudo) words shown or named that came from no key
         """;
+
+    /// <summary>Whether <paramref name="code"/> is one of the problem codes in <see cref="Codes"/>.</summary>
+    public static bool IsCode(string code)
+    {
+        foreach (ReadOnlySpan<char> line in Codes.AsSpan().EnumerateLines())
+        {
+            ReadOnlySpan<char> named = line.TrimStart();
+            int end = named.IndexOf(' ');
+            if (end > 0 && named[..end].SequenceEqual(code))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     /// <summary>The smallest a control may be on either side, as WCAG 2.2's target size (minimum) asks.</summary>
     public const float MinTarget = 24;

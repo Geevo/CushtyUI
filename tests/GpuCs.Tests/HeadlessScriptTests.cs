@@ -46,6 +46,35 @@ public class HeadlessScriptTests
         await Assert.That(text).Contains("(4 alike)");
     }
 
+    // A code mistyped found nothing, so it passed every page: "no problems".
+    [Test]
+    [Arguments("check bogus")]
+    [Arguments("check -bogus")]
+    [Arguments("sweep bogus")]
+    public async Task ACodeThereIsntIsAnErrorNamingTheOnesThereAre(string line)
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new SceneApp(ui => ui.Text("Hello")) { Theme = Theme.System };
+        using var host = new HeadlessHost(app,
+            new HeadlessOptions { Width = 400, Height = 200, Fonts = fonts, Render = false });
+        host.Settle();
+        var output = new StringWriter();
+        int code = HeadlessScript.Execute(host, new StringReader(line + "\n"), output, interactive: false);
+        await Assert.That(code).IsNotEqualTo(0);
+        await Assert.That(output.ToString()).Contains("no problem is called 'bogus'");
+        await Assert.That(output.ToString()).Contains("no-id");
+    }
+
+    // Every code a check can report is in the list its help prints and its words are held to.
+    [Test]
+    public async Task EveryCodeInTheListIsKnown()
+    {
+        string[] codes = ["unnamed", "no-id", "not-a-number", "untranslated", "two-content"];
+        await Assert.That(codes.All(ElementChecks.IsCode)).IsTrue();
+        await Assert.That(ElementChecks.IsCode("a")).IsFalse();
+        await Assert.That(ElementChecks.IsCode("")).IsFalse();
+    }
+
     // Type with nothing focused said ok and sent the text nowhere, so the invite went out empty and
     // the next find said "No element" for the row it was meant to add, which read as the invite failing.
     [Test]
