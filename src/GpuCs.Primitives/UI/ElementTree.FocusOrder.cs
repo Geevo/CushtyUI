@@ -69,7 +69,39 @@ public sealed partial class ElementTree<TMsg> : IFocusable
         }
 
         SetFocus(target);
+        if (_fields.At(target) is { Multiline: false } editor)
+        {
+            // Tab into a field of one line selects its text, as everywhere: typing replaces it, an arrow keeps it.
+            editor.SelectAll();
+            SyncEditor(target);
+            LeavePrimarySelection(target, editor);
+            _tabSelected = (target, editor.TextVersion);
+        }
+
         return true;
+    }
+
+    // The field whose text Tab selected, and the text's version then.
+    private (int Field, int Version) _tabSelected = (-1, 0);
+
+    // The focus left a field for good: a selection Tab made goes, as it was only there to type over. One the person
+    // made stays, paler.
+    private void DropTabSelection(int field)
+    {
+        if (_tabSelected.Field != field)
+        {
+            return;
+        }
+
+        if (_fields.At(field) is { HasSelection: true } editor
+            && editor.TextVersion == _tabSelected.Version
+            && editor.SelectionStart == 0
+            && editor.SelectionEnd == editor.Length)
+        {
+            editor.MoveTo(editor.Length, extend: false);
+        }
+
+        _tabSelected.Field = -1;
     }
 
     /// <summary>

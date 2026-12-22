@@ -14,6 +14,11 @@ public sealed partial class ElementTree<TMsg>
     private (int Kind, int Node, int Anchor, int Caret, int Version) _primaryOffered;
     private char[] _primary = new char[256];
 
+    // Tab selected this field's text: that isn't offered, or tabbing through a form would lose what the person last
+    // selected for the middle click.
+    private void LeavePrimarySelection(int field, TextEditor editor) =>
+        _primaryOffered = (1, field, editor.Anchor, editor.Caret, editor.TextVersion);
+
     /// <summary>
     /// The selection to offer as the primary selection into <paramref name="buffer"/>, its length; -1 while it is as
     /// last offered, empty or still being dragged out. A password field's selection is never offered.

@@ -110,6 +110,31 @@ public class FieldsTests
         host.Type(text);
     }
 
+    // Typed after Tab, 24.5 went in beside the 0.00 there, which made no number, so the field put 0.00 back.
+    [Test]
+    public async Task TabIntoAFieldSelectsItsTextSoTypingReplacesIt()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new FieldsApp();
+        using HeadlessHost host = Open(app, fonts);
+        host.Settle();
+        host.Focus("Price", Role.SpinButton);
+        host.Key(Keys.Tab, KeyModifiers.Shift);
+        host.Key(Keys.Tab);
+        host.Settle();
+        await Assert.That(host.Focused?.Name).IsEqualTo("Price");
+        host.Type("2.5");
+        host.Key(Keys.Tab);
+        host.Settle();
+        await Assert.That(app.Price.Value).IsEqualTo(2.5);
+
+        // What Tab selected isn't left looking selected behind it.
+        host.Key(Keys.Tab, KeyModifiers.Shift);
+        await Assert.That(app.Price.Editor.HasSelection).IsTrue();
+        host.Key(Keys.Tab);
+        await Assert.That(app.Price.Editor.HasSelection).IsFalse();
+    }
+
     [Test]
     public async Task ANumberFieldStepsFiltersAndCommits()
     {

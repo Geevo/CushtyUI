@@ -154,6 +154,7 @@ public sealed partial class ElementTree<TMsg>
                 _documents.Blurred(text);
                 break;
             default:
+                DropTabSelection(text);
                 _fields.Blurred(text);
                 break;
         }
@@ -184,6 +185,7 @@ public sealed partial class ElementTree<TMsg>
         }
         else
         {
+            DropTabSelection(text);
             Send(CompositorCommand.ClearDecorations(text + 1, Now));
             FieldFocusChanged(text);
         }
