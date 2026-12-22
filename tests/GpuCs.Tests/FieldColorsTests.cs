@@ -75,7 +75,7 @@ public class FieldColorsTests
         using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 260, Fonts = fonts });
         host.Settle();
         int visual = host.Find("Code", Role.TextField).VisualId;
-        host.TypeInto("Code", "");
+        host.Focus("Code");
         host.Key(Keys.End, KeyModifiers.Ctrl);
         host.Settle();
         (int plain, _, _) = host.Compositor.GetTextRun(visual);
@@ -123,7 +123,7 @@ public class FieldColorsTests
         });
         using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 260, Fonts = fonts });
         host.Settle();
-        host.TypeInto("Code", "");
+        host.Focus("Code");
         host.Key(Keys.Home, KeyModifiers.Ctrl);
         host.Settle();
         float plain = CaretAt(host).X;

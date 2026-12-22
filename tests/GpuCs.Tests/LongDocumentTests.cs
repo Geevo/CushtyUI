@@ -247,7 +247,7 @@ public class LongDocumentTests
         await Assert.That(atTop).IsLessThan(layout.GlyphCount / 10);
         await Assert.That(lowestAtTop).IsLessThan(layout.Height / 10);
 
-        host.TypeInto("Code", "");
+        host.Focus("Code");
         host.Key(Keys.End, KeyModifiers.Ctrl);
         host.Settle();
         (int atEnd, _, _) = host.Compositor.GetTextRun(visual);
