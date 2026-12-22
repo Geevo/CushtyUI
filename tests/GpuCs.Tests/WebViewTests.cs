@@ -970,6 +970,28 @@ public class WebViewTests
         await Assert.That(state.FaviconAddress).IsEqualTo("https://gpucs.test/icon.png");
     }
 
+    // A page that crashed on Linux stood still for 14 s while its core was written, before WebKit told of it: a reload
+    // in that time was lost, and took a second press.
+    [Test]
+    public async Task AReloadLostToACrashNotYetToldIsAskedAgainOnce()
+    {
+        (WebViewState state, IWebViewEvents events, FakeView view) = Running();
+        state.Reload();
+        events.PageCrashed();
+        await Assert.That(view.Calls.Count(call => call == "reload")).IsEqualTo(2);
+        await Assert.That(state.IsCrashed).IsFalse();
+
+        events.PageCrashed(); // the one asked again: told, not tried for ever
+        await Assert.That(view.Calls.Count(call => call == "reload")).IsEqualTo(2);
+        await Assert.That(state.IsCrashed).IsTrue();
+
+        state.Reload();
+        events.LoadingChanged(true, null);
+        events.PageCrashed(); // a crash of the page it loaded
+        await Assert.That(view.Calls.Count(call => call == "reload")).IsEqualTo(3);
+        await Assert.That(state.IsCrashed).IsTrue();
+    }
+
     [Test]
     public async Task ACrashedPageReloadsAndAGoneEngineStartsAgain()
     {

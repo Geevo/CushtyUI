@@ -54,6 +54,7 @@ public sealed class WebViewState : IWebViewEvents, IDisposable
     private readonly List<WebHistoryEntry> _history = [];
     private IReadOnlyList<WebCookie> _cookies = [];
     private int _historyIndex = -1;
+    private bool _reloadAsked; // and the engine hasn't begun it
     private WebNavigationKind? _starting; // how the page now opening came to be, till its address shows
     private int _goingBy; // the steps through the history the app asked for, till the page shows
     private IWebView? _engine;
@@ -265,7 +266,11 @@ public sealed class WebViewState : IWebViewEvents, IDisposable
     public void Reload()
     {
         IsCrashed = false;
-        Running()?.Reload();
+        if (Running() is { } engine)
+        {
+            _reloadAsked = true;
+            engine.Reload();
+        }
     }
 
     /// <summary>
@@ -532,6 +537,7 @@ public sealed class WebViewState : IWebViewEvents, IDisposable
         if (allowed)
         {
             _starting = kind;
+            _reloadAsked = false;
             IsCrashed = false;
         }
 
@@ -614,6 +620,7 @@ public sealed class WebViewState : IWebViewEvents, IDisposable
 
     void IWebViewEvents.LoadingChanged(bool loading, string? error)
     {
+        _reloadAsked = false;
         IsLoading = loading;
         Error = error;
     }
@@ -695,6 +702,16 @@ public sealed class WebViewState : IWebViewEvents, IDisposable
 
     void IWebViewEvents.PageCrashed()
     {
+        if (_reloadAsked)
+        {
+            // Reloaded between the crash and its being told, which is seconds on a Linux that writes a core dump: the
+            // page had stopped, and the reload went to the process that was ending.
+            _reloadAsked = false;
+            IsLoading = false;
+            _engine?.Reload();
+            return;
+        }
+
         IsCrashed = true;
         IsLoading = false;
         Error = GpuCsWords.PageCrashed;
