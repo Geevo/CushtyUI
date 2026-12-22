@@ -131,6 +131,7 @@ internal sealed unsafe class WaylandPresentationFeedback : IFramePacer, IDisposa
     private CompositorMargin _margin = new(); // what the compositor needs after our submit
     private long _frameStart;       // when the frame being made started (Pace returned)
     private long _plannedTarget;    // the refresh the frame being made is for
+    private long _startedFor;       // the refresh the last frame started with no target began ahead of (0 = none yet)
 
     /// <summary>Input to on-screen, for frames that carried input.</summary>
     public SampleWindow InputToScreenMs { get; } = new();
@@ -501,6 +502,7 @@ internal sealed unsafe class WaylandPresentationFeedback : IFramePacer, IDisposa
                 inFlight = InFlight(Stopwatch.GetTimestamp(), out latest);
             }
 
+            WaitForOwnRefresh(stop);
             beforeStart();
             _frameStart = Stopwatch.GetTimestamp();
             return;
@@ -549,6 +551,25 @@ internal sealed unsafe class WaylandPresentationFeedback : IFramePacer, IDisposa
         }
 
         _frameStart = Stopwatch.GetTimestamp();
+    }
+
+    /// <summary>
+    /// Waits until the refresh the last frame started ahead of has passed. The count of frames in flight doesn't hold
+    /// frames back where the swap doesn't wait (OpenGL ES): each commit replaces the one before it, which the
+    /// compositor discards at once, and thousands a second were drawn for sixty shown.
+    /// </summary>
+    private void WaitForOwnRefresh(Func<bool> stop)
+    {
+        long now = Stopwatch.GetTimestamp();
+        long next = DwmFramePacing.Target(now, _startedFor, _lastShown, _refresh);
+        long start = next - _refresh;
+        while (now < start && !stop())
+        {
+            WaitForEvents((int)Math.Max(1, (start - now) * 1000 / Stopwatch.Frequency));
+            now = Stopwatch.GetTimestamp();
+        }
+
+        _startedFor = next;
     }
 
     /// <summary>Frames in flight, and the refresh the latest of them is expected at (0 with none).</summary>
