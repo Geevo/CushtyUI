@@ -133,6 +133,7 @@ public class CompositorTests
                 new Vector4(i + 400, i, 40, 40),
                 new SpringSpec(5, 0.3),
                 0));
+            compositor.Apply(CompositorCommand.Set(i, VisualProperty.Fill, Vector4.One, 0));
         }
 
         var snapshot = new PresentationSnapshot();

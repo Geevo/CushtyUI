@@ -36,32 +36,29 @@ public sealed partial class ElementTree<TMsg>
         bool first = !node.HasSentPaint;
         Look look = LookOf(index);
         PaintMotion motion = MotionOf(index, interaction, look.Opacity);
-        if (first || node.SentFill != look.Fill)
+        if (node.SentFill != look.Fill)
         {
             SendPaint(index, VisualProperty.Fill, look.Fill.ToVector4(), in motion);
         }
 
-        if (first || node.SentBorderColor != look.BorderColor)
+        if (node.SentBorderColor != look.BorderColor)
         {
             SendPaint(index, VisualProperty.BorderColor, look.BorderColor.ToVector4(), in motion);
         }
 
-        if (first || node.SentBorderWidth != look.BorderWidth)
+        if (node.SentBorderWidth != look.BorderWidth)
         {
             SendPaint(index, VisualProperty.BorderWidth, new Vector4(look.BorderWidth, 0, 0, 0), in motion);
         }
 
-        bool sidesChanged = first
-            ? look.Sides != default || look.Line != BorderLine.Solid
-            : node.SentBorderSides != look.Sides || node.SentBorderLine != look.Line;
-        if (sidesChanged)
+        if (node.SentBorderSides != look.Sides || node.SentBorderLine != look.Line)
         {
             SendPaint(index, VisualProperty.BorderSides, look.Sides);
             SendPaint(index, VisualProperty.BorderLine, new Vector4((float)look.Line, 0, 0, 0));
         }
 
         float radius = RadiusOf(index);
-        if (first || node.SentRadius != radius)
+        if (node.SentRadius != radius)
         {
             SendPaint(index, VisualProperty.CornerRadius, new Vector4(radius, 0, 0, 0), in motion);
         }
@@ -71,7 +68,7 @@ public sealed partial class ElementTree<TMsg>
             SendPaint(index, VisualProperty.Opacity, default);
             SendPaint(index, VisualProperty.Opacity, new Vector4(look.Opacity, 0, 0, 0), true, PopupFadeIn);
         }
-        else if (first || node.SentOpacity != look.Opacity)
+        else if (node.SentOpacity != look.Opacity)
         {
             var shown = new Vector4(look.Opacity, 0, 0, 0);
             SendPaint(index, VisualProperty.Opacity, shown, motion.Animate, motion.OpacitySpring);

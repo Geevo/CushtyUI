@@ -30,6 +30,38 @@ internal sealed class Sender(ICompositorSink sink)
     /// <summary>A size no less than <paramref name="size"/> in whole device pixels.</summary>
     public float RoundUp(float size) => MathF.Ceiling(size * PixelScale) / PixelScale;
 
+    // The glyphs of a run added since the last command with some went.
+    private CompositorCommand _glyphs;
+
+    /// <summary>
+    /// Adds a glyph to the run <paramref name="visual"/> is being sent, in its text colour. It goes with those after
+    /// it on its line: <see cref="EndGlyphs"/> sends the last.
+    /// </summary>
+    public void AddGlyph(int visual, uint glyph, float x, float y)
+    {
+        if (_glyphs.GlyphCount == CompositorCommand.MaxGlyphs || (_glyphs.GlyphCount > 0 && _glyphs.Value.W != y))
+        {
+            EndGlyphs();
+        }
+
+        if (_glyphs.GlyphCount == 0)
+        {
+            _glyphs = CompositorCommand.Glyphs(visual, y);
+        }
+
+        _glyphs.AddGlyph(glyph, x);
+    }
+
+    /// <summary>The run's last glyph was added.</summary>
+    public void EndGlyphs()
+    {
+        if (_glyphs.GlyphCount > 0)
+        {
+            Send(_glyphs);
+            _glyphs.GlyphCount = 0;
+        }
+    }
+
     public void Send(in CompositorCommand command)
     {
         sink.Send(command);

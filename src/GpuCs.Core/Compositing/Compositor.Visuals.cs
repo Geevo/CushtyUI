@@ -43,7 +43,6 @@ public sealed partial class Compositor
 
         Channels tracks = _tracks[visual.TrackSlot];
         tracks[Opacity].Snap(1);
-        tracks[Alpha].Snap(1);
         tracks[TextRed].Snap(1);
         tracks[TextGreen].Snap(1);
         tracks[TextBlue].Snap(1);
@@ -58,6 +57,27 @@ public sealed partial class Compositor
 
         _count++;
         _clipsDirty = true;
+    }
+
+    // Up to three glyphs of the run a text visual is being sent.
+    private void AddGlyphs(in CompositorCommand command)
+    {
+        if (!_indexById.TryGetValue(command.VisualId, out int index))
+        {
+            return;
+        }
+
+        ref Visual visual = ref _visuals[index];
+        int count = Math.Min(command.GlyphCount, visual.GlyphCount - visual.GlyphFill);
+        for (int i = 0; i < count; i++)
+        {
+            _glyphs[visual.GlyphStart + visual.GlyphFill++] = new GlyphRef
+            {
+                Glyph = command.GlyphAt(i),
+                X = command.Value[i],
+                Y = command.Value.W,
+            };
+        }
     }
 
     private void RemoveVisual(int id)
