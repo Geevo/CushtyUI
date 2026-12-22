@@ -128,7 +128,9 @@ Call[] elementCalls =
         "editor, placeholder, revealed, toggleReveal"),
     new("SearchField", "TextEditor editor, string? placeholder = null", "editor, placeholder"),
     new("NumberField", "NumberState state, TMsg changed", "state, changed"),
-    new("CodeEditor", "CodeEditorState state, TMsg changed", "state, changed"),
+    new("CodeEditor",
+        "CodeEditorState state, TMsg changed, string? placeholder = null",
+        "state, changed, placeholder"),
     new("DateField", "DateState state, TMsg changed", "state, changed"),
     new("ColorField", "ColorState state, TMsg changed", "state, changed"),
     new("Grid", Opens: true),
@@ -261,7 +263,7 @@ Call[] elementCalls =
 QuietCall[] quietCalls =
 [
     new("NumberField", "NumberState state", "state"),
-    new("CodeEditor", "CodeEditorState state", "state"),
+    new("CodeEditor", "CodeEditorState state, string? placeholder = null", "state", "placeholder: placeholder"),
     new("DateField", "DateState state", "state"),
     new("ColorField", "ColorState state", "state"),
     new("Slider", "SliderState state", "state"),
@@ -455,6 +457,11 @@ void AddQuietCall(
     lines.Add($"        => {target}.{quiet.Name}(");
     lines.Add($"            {quiet.Forward},");
     lines.Add("            default(Command),");
+    if (quiet.Rest != "")
+    {
+        lines.Add($"            {quiet.Rest},");
+    }
+
     lines.Add(OnePerLine(NamedArguments(own), "            ") + ");");
     lines.Add("");
 }
@@ -774,7 +781,8 @@ internal sealed record Call(
     Call? DocumentedBy = null);
 
 // A control given no command: its parameters without one, and how they're passed on.
-internal sealed record QuietCall(string Name, string Parameters, string Forward);
+// Forward goes before the command, Rest after it.
+internal sealed record QuietCall(string Name, string Parameters, string Forward, string Rest = "");
 
 internal sealed record Setting(string Name, string Type, string Action, string ComponentAction)
 {

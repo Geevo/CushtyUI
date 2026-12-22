@@ -37,7 +37,7 @@ public static class QuietComponents
 
     public static Element<Command> CodeEditor(
         this Ui<Command> ui,
-        CodeEditorState state,
+        CodeEditorState state, string? placeholder = null,
         ElementId? id = null,
         Role? role = null,
         [InterpolatedStringHandlerArgument("ui")] UiLabel<Command> label = default,
@@ -47,6 +47,7 @@ public static class QuietComponents
         => ui.CodeEditor(
             state,
             default(Command),
+            placeholder: placeholder,
             id: id,
             role: role,
             label: label,

@@ -20,14 +20,18 @@ public class CodeEditorTests
         public readonly HeadlessHost Host;
         public int Changes;
 
-        public Bench(string marked, string language = "cs", bool readOnly = false)
+        public Bench(string marked, string language = "cs", bool readOnly = false, string? placeholder = null)
         {
             Code = new CodeEditorState(marked.Replace("|", ""), language);
             App = new SceneApp(
                 ui =>
                 {
                     ui.Root.Pad(16).Gap(8);
-                    ui.CodeEditor(Code, Msg.Inner).Id(1).Size(420, 220).Label("Code").ReadOnly(readOnly);
+                    ui.CodeEditor(Code, Msg.Inner, placeholder)
+                        .Id(1)
+                        .Size(420, 220)
+                        .Label("Code")
+                        .ReadOnly(readOnly);
                     ui.Text($"Line {Code.Line}, column {Code.Column}");
                     ui.TextField(Other).Id(2).Width(200).Label("Other");
                 },
@@ -255,6 +259,24 @@ public class CodeEditorTests
     }
 
     // Grown in a window it was as tall as its text, so a long file ran out of view and was drawn whole each key.
+    // A hint in the field's place, not text of its own: the caret stays at the start, and it goes at the first letter.
+    [Test]
+    public async Task AnEmptyEditorShowsItsPlaceholder()
+    {
+        using var bench = new Bench("|", "markdown", placeholder: "Start writing Markdown");
+        SemanticNode editor = bench.Host.Find("Code", Role.TextField);
+        await Assert.That(editor.State.HasFlag(SemanticState.Placeholder)).IsTrue();
+        await Assert.That(bench.Code.Text.Length).IsEqualTo(0);
+
+        await Assert.That(bench.Typed("a")).IsEqualTo("a|");
+        editor = bench.Host.Find("Code", Role.TextField);
+        await Assert.That(editor.State.HasFlag(SemanticState.Placeholder)).IsFalse();
+
+        await Assert.That(bench.After(Keys.Backspace)).IsEqualTo("|");
+        editor = bench.Host.Find("Code", Role.TextField);
+        await Assert.That(editor.State.HasFlag(SemanticState.Placeholder)).IsTrue();
+    }
+
     [Test]
     public async Task ALongFileScrollsInTheRoomThereIs()
     {

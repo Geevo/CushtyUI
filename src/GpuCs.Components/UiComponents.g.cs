@@ -1033,12 +1033,13 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="CodeEditorCore{TMsg}(Ui{TMsg}, CodeEditorState, TMsg, string, int, string)"/>
+    /// <inheritdoc cref="CodeEditorCore{TMsg}(Ui{TMsg}, CodeEditorState, TMsg, string?, string, int, string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> CodeEditor<TMsg>(
         this Ui<TMsg> ui,
         CodeEditorState state,
         TMsg changed,
+        string? placeholder = null,
         ElementId? id = null,
         Role? role = null,
         [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
@@ -1046,7 +1047,7 @@ public static partial class UiComponents
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
     {
-        Element<TMsg> element = CodeEditorCore(ui, state, changed, callerFile, callerLine, callerMember);
+        Element<TMsg> element = CodeEditorCore(ui, state, changed, placeholder, callerFile, callerLine, callerMember);
 
         if (id.HasValue)
         {
