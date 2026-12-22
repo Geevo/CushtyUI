@@ -2503,6 +2503,11 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
         EditResult result = _fields.Key(field, in keyEvent, host, bound, out bool leaves);
         if (leaves && !_popups.IsInTop(field))
         {
+            if (BindsAround(field, keyEvent.Key, keyEvent.Modifiers))
+            {
+                return EditResult.None; // the command of a pane the field is in
+            }
+
             SetFocus(-1);
             return EditResult.Handled;
         }

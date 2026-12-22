@@ -221,7 +221,7 @@ means the dialog's element (`click "Refund" button`).
   SelectState(), SelectOption[] { "Admin", "Viewer" }, RoleChangedCommand)`, `.Selected`; keys one at a time,
   `.OnKey(Keys.Enter, OpenCommand).OnKey(Keys.Up, KeyModifiers.Alt, MoveUpCommand)`, a key not bound going on to the
   elements around and a null command binding nothing (`.OnKey(Keys.Escape, replying ? CancelCommand : null)`; on a
-  one-line field an unbound Escape leaves it; Tab is bound only on the focused element itself, an editor indenting,
+  one-line field an Escape bound neither on it nor around it leaves it; Tab is bound only on the focused element itself, an editor indenting,
   and then needs a key that unbinds it, `tabMoves ? null : IndentCommand`). Window-wide keys:
   `Shortcut(Keys.F, KeyModifiers.Ctrl, FindCommand)`, `Shortcut(Keys.Delete, DeleteCommand)`; `Keys.Down Up Enter Escape Tab F1..` are the key codes, and `Keys.BrowserBack`/`BrowserForward` a mouse's
   side buttons too. `Content("Inbox")`, one a window, is what it shows: a column that fills its room, the

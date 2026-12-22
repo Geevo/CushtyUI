@@ -190,7 +190,8 @@ public sealed partial class TextEditor(int capacity = 64)
 
     /// <summary>
     /// False: no undo history is kept, and what there was is forgotten (its characters cleared). A password field
-    /// turns it off, so what was typed and deleted doesn't stay in memory.
+    /// turns it off, so what was typed and deleted doesn't stay in memory. Undo and redo's keys in a field that keeps
+    /// none, unless it's a password's, go on to the page's own <c>OnKey</c> and <c>Shortcut</c>.
     /// </summary>
     public bool KeepsUndo
     {

@@ -87,7 +87,7 @@ public static partial class UiComponents
             .HoverFill(theme.Hover)
             .OnClick(select)
             .Role(Role.Tab, selected);
-        if (icon != null)
+        if (icon != null || count > 0)
         {
             tab.Direction(Axis.Row).Gap(6).AlignItems(Align.Center);
         }

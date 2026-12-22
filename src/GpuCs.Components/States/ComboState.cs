@@ -31,8 +31,8 @@ public enum ComboEvent : byte
 /// App-owned state of a <c>ComboBox</c>: keep one instance per field and pass it on every render
 /// with the suggestions for its text, which the app filters. Typing delivers the field's message with
 /// <see cref="Event"/> <see cref="ComboEvent.Edited"/> and opens the list; Down and Up move through it while the
-/// text keeps the focus, and Enter or a click takes a suggestion into the text. Escape closes the list, and with it
-/// closed clears the text.
+/// text keeps the focus, and Enter or a click takes a suggestion into the text. Escape closes the list; with it
+/// closed it is the page's, if the page binds it or the field is in a dialog, and clears the text if not.
 /// </summary>
 /// <param name="mustMatch">The text must be one of the suggestions: other text is put back on Enter or leaving.</param>
 public class ComboState(bool mustMatch = false) : ControlState, IValueSource
@@ -339,7 +339,8 @@ public class ComboState(bool mustMatch = false) : ControlState, IValueSource
     // Whether Enter stays in the field with text it didn't accept.
     private protected virtual bool KeepsEnter => false;
 
-    // Closes the list, then empties the text, then leaves the field.
+    // Closes the list, then empties the text, then leaves the field. A page's own Escape, or the dialog's, comes before
+    // the emptying: closing a pane doesn't also wipe a value in it.
     private bool Escape()
     {
         if (IsOpen)
@@ -349,7 +350,7 @@ public class ComboState(bool mustMatch = false) : ControlState, IValueSource
             return true;
         }
 
-        if (Editor.Text.IsEmpty)
+        if (Editor.Text.IsEmpty || EscapeGoesOn)
         {
             return false;
         }

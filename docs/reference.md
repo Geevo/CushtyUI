@@ -260,7 +260,7 @@ the state changes, so none re-runs `Render`.
     command while it or anything inside has the focus, innermost first; a key it doesn't bind goes on to the
     elements around it, and a null command binds nothing (`.OnKey(Keys.Escape, replying ? CancelCommand : null)`).
     `Keys.Enter` is the keypad's too. On a one-line field, a bound Escape, Up, Down or Enter is the page's, and an
-    unbound Escape leaves the field. `.OnKey(KeyState, command)` sees every key, for a control reading the
+    Escape bound neither on the field nor on what it's in leaves the field. `.OnKey(KeyState, command)` sees every key, for a control reading the
     modifiers or the repeat itself, passed on when the command sets `Handled = false` (Tab never comes here);
   - `.OnFocusChange(command)`: the focus came into it or anything inside from outside, or left for outside, as
     `focusin` and `focusout`; `FocusIsIn("id")` in the command says which (a path field closing back to its crumbs);

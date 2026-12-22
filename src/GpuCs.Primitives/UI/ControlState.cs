@@ -249,6 +249,12 @@ public abstract class ControlState
     /// <summary>From a hook: the control's virtual list is at its top at once, its rows found anew.</summary>
     protected void ScrollToTop() => Host?.ScrollToTop(Node);
 
+    /// <summary>
+    /// From <see cref="OnKey"/>: whether Escape does something more if the control doesn't take it, a command the page
+    /// binds to it on the control or around it, or closing the dialog or menu the control is in.
+    /// </summary>
+    protected bool EscapeGoesOn => Host?.EscapeGoesOn() ?? false;
+
     /// <summary>From a hook: describes the window again without a message.</summary>
     protected void Redraw() => _redraw = true;
 
@@ -536,6 +542,8 @@ internal interface IControlHost
     void RevealRow(int node, int row);
 
     void ScrollToTop(int node);
+
+    bool EscapeGoesOn();
 
     void MoveToRow(int node, int row, int cell, bool centred);
 

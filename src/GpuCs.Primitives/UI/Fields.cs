@@ -646,6 +646,8 @@ internal sealed class Fields(Nodes nodes, Sender sender, Marks marks, Scrollers 
                 }
 
                 break;
+            case 'z' or 'y' when ctrl && !editor.KeepsUndo && !field.Masked:
+                return EditResult.None; // nothing of its own to undo: the page's undo, if it has one
             case 'z' when ctrl && !shift:
                 editor.Undo();
                 break;

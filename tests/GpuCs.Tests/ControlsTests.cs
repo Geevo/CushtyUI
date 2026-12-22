@@ -248,6 +248,8 @@ public class ControlsTests : IControlElements, IControlHost, IFocusable
     {
     }
 
+    bool IControlHost.EscapeGoesOn() => false;
+
     void IControlHost.ScrollToTop(int node)
     {
     }

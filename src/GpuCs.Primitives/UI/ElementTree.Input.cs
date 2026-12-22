@@ -859,6 +859,30 @@ public sealed partial class ElementTree<TMsg>
         return BindsKey(node, keyCode) || (box >= 0 && BindsKey(box, keyCode));
     }
 
+    // Whether something from this element out to the popup it's in, or the window, binds the key to a command.
+    private bool BindsAround(int from, int keyCode, KeyModifiers modifiers)
+    {
+        for (int node = from; node >= 0 && !_nodes[node].Disabled; node = _nodes[node].Parent)
+        {
+            if (_nodes[node].HasInput && BoundKey(_inputs[node].KeyBindings, keyCode, modifiers) is not null)
+            {
+                return true;
+            }
+
+            if (_nodes[node].Overlay)
+            {
+                return false;
+            }
+        }
+
+        return false;
+    }
+
+    // Escape with the focus in a control does more than leave it: a page's command, or a dialog or menu to close.
+    bool IControlHost.EscapeGoesOn() =>
+        _focus.IsLive
+        && (_popups.IsInTop(_focus.Node) || BindsAround(_focus.Node, Keys.Escape, KeyModifiers.None));
+
     private bool BindsKey(int node, int keyCode)
     {
         if (!_nodes[node].HasInput)
