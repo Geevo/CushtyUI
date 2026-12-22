@@ -8,14 +8,9 @@ namespace GpuCs.UI;
 /// </summary>
 internal sealed class KeyboardFocus(Nodes nodes, Func<int, bool> hears)
 {
-    private const int MostLost = 16;
-
-    // What held the element that went with the focus, nearest first, with what was after and before it there.
-    private readonly LostPlace[] _lost = new LostPlace[MostLost];
-    private int _lostCount;
+    private readonly FocusPlace _lost = new(); // where the element was that went with the focus
     private bool _lostQuiet;
-    private readonly LostPlace[] _place = new LostPlace[MostLost]; // where the focus was before this update
-    private int _placeCount;
+    private readonly FocusPlace _place = new(); // where the focus was before this update
     private int _placeOf = -1;
 
     private int _told = -1;         // where the focus was when its listeners were last told,
@@ -113,32 +108,36 @@ internal sealed class KeyboardFocus(Nodes nodes, Func<int, bool> hears)
     /// </summary>
     public void Leave(int list)
     {
-        bool noted = _placeOf == Node && _placeCount > 0;
+        bool noted = _placeOf == Node && !_place.IsEmpty;
         int parent = nodes[Node].Parent;
         Node = list;
         // What was in a virtual list and scrolled out of its window isn't gone: focusing another would scroll back.
         if (list >= 0 || (parent >= 0 && nodes[parent].Virtual))
         {
-            _lostCount = 0;
+            _lost.Clear();
             return;
         }
 
         _lostQuiet = IsQuiet;
         if (noted)
         {
-            _place.AsSpan(0, _placeCount).CopyTo(_lost);
-            _lostCount = _placeCount;
-            return;
+            _lost.CopyFrom(_place);
         }
-
-        _lostCount = 0;
-        for (int above = parent; above >= 0 && _lostCount < MostLost; above = nodes[above].Parent)
+        else
         {
-            if (nodes[above].Alive)
-            {
-                _lost[_lostCount++] = new LostPlace(nodes[above].Path, LostPlace.None, LostPlace.None);
-            }
+            _lost.NoteAround(nodes, parent);
         }
+    }
+
+    /// <summary>
+    /// A popup closed whose opener is gone: the focus is looked for from <paramref name="place"/>, where that was,
+    /// rather than from the popup.
+    /// </summary>
+    public void LoseAt(FocusPlace place, bool quiet)
+    {
+        Node = -1;
+        _lost.CopyFrom(place);
+        _lostQuiet = quiet;
     }
 
     /// <summary>
@@ -148,28 +147,12 @@ internal sealed class KeyboardFocus(Nodes nodes, Func<int, bool> hears)
     public void NotePlace()
     {
         _placeOf = Node;
-        _placeCount = 0;
-        if (Node < 0 || !nodes[Node].Alive)
+        _place.Clear();
+        if (IsLive)
         {
-            return;
-        }
-
-        int child = Node;
-        for (int above = nodes[Node].Parent; above >= 0 && _placeCount < MostLost; above = nodes[above].Parent)
-        {
-            int before = -1;
-            for (int sibling = nodes[above].FirstChild; sibling >= 0 && sibling != child;
-                sibling = nodes[sibling].NextSibling)
-            {
-                before = sibling;
-            }
-
-            _place[_placeCount++] = new LostPlace(nodes[above].Path, PathOf(nodes[child].NextSibling), PathOf(before));
-            child = above;
+            _place.Note(nodes, Node);
         }
     }
-
-    private long PathOf(int node) => node >= 0 ? nodes[node].Path : LostPlace.None;
 
     /// <summary>
     /// Once after its element went, the paths of what that was in, nearest first, for the focus to go to the nearest
@@ -178,10 +161,10 @@ internal sealed class KeyboardFocus(Nodes nodes, Func<int, bool> hears)
     /// </summary>
     public ReadOnlySpan<LostPlace> TakeLost(out bool quiet)
     {
-        int count = Node >= 0 ? 0 : _lostCount;
-        _lostCount = 0;
+        ReadOnlySpan<LostPlace> places = Node >= 0 ? [] : _lost.Places;
+        _lost.Clear();
         quiet = _lostQuiet;
-        return _lost.AsSpan(0, count);
+        return places;
     }
 
     /// <summary>
@@ -225,6 +208,66 @@ internal sealed class KeyboardFocus(Nodes nodes, Func<int, bool> hears)
         (_around, _aroundNow) = (_aroundNow, _around);
         return _changed;
     }
+}
+
+/// <summary>
+/// Where an element is, kept as identity paths so that it outlives the element: what holds it, nearest first, with
+/// what's after and before it there.
+/// </summary>
+internal sealed class FocusPlace
+{
+    private const int Most = 16;
+
+    private readonly LostPlace[] _places = new LostPlace[Most];
+    private int _count;
+
+    public bool IsEmpty => _count == 0;
+
+    /// <summary>What held it, nearest first: good until the next note, a <see cref="Clear"/> included.</summary>
+    public ReadOnlySpan<LostPlace> Places => _places.AsSpan(0, _count);
+
+    public void Clear() => _count = 0;
+
+    public void CopyFrom(FocusPlace other)
+    {
+        _count = other._count;
+        other.Places.CopyTo(_places);
+    }
+
+    /// <summary>Notes where <paramref name="node"/> is, while the tree is as it was.</summary>
+    public void Note(Nodes nodes, int node)
+    {
+        _count = 0;
+        int child = node;
+        for (int above = nodes[node].Parent; above >= 0 && _count < Most; above = nodes[above].Parent)
+        {
+            int before = -1;
+            for (int sibling = nodes[above].FirstChild; sibling >= 0 && sibling != child;
+                sibling = nodes[sibling].NextSibling)
+            {
+                before = sibling;
+            }
+
+            int after = nodes[child].NextSibling;
+            _places[_count++] = new LostPlace(nodes[above].Path, PathOf(nodes, after), PathOf(nodes, before));
+            child = above;
+        }
+    }
+
+    /// <summary>Notes what's round an element already gone, from <paramref name="parent"/> up.</summary>
+    public void NoteAround(Nodes nodes, int parent)
+    {
+        _count = 0;
+        for (int above = parent; above >= 0 && _count < Most; above = nodes[above].Parent)
+        {
+            if (nodes[above].Alive)
+            {
+                _places[_count++] = new LostPlace(nodes[above].Path, LostPlace.None, LostPlace.None);
+            }
+        }
+    }
+
+    private static long PathOf(Nodes nodes, int node) => node >= 0 ? nodes[node].Path : LostPlace.None;
 }
 
 /// <summary>

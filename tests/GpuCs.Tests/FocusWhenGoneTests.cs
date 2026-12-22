@@ -94,8 +94,131 @@ internal sealed partial class GuidEverywhereApp : App
     }
 }
 
+// Rows deleted through a question, the usual way to delete: what asked is gone by the time the dialog closes.
+internal sealed partial class AskedChoresApp : App
+{
+    public readonly List<string> Chores = ["Dishes", "Laundry", "Bins"];
+    public readonly TableState ChoreRows = new(new TableColumn("Chore", 200));
+    public bool InTable;
+    private string? _asked;
+
+    protected override void Render()
+    {
+        using (Content("Chores").Pad(12).Gap(8))
+        {
+            Button("First in the window", CancelCommand);
+            if (InTable)
+            {
+                using Container table = Table(ChoreRows, Chores.Count, OpenCommand, id: "table", label: "Chores");
+                foreach (int row in table.RowsOnScreen)
+                {
+                    using (TableRow(ChoreRows, row, id: Chores[row]))
+                    {
+                        Text(Chores[row]);
+                    }
+                }
+            }
+            else
+            {
+                foreach (string chore in Chores)
+                {
+                    Button(chore, AskCommand(chore), id: chore);
+                }
+            }
+
+            if (_asked != null)
+            {
+                Confirm("Delete it?", "It can't be undone.", "Delete", DeleteCommand, CancelCommand);
+            }
+        }
+    }
+
+    public void FocusTable() => Focus("table");
+
+    [Command]
+    private void Open()
+    {
+        if (ChoreRows.Action == TableAction.Activate)
+        {
+            _asked = Chores[ChoreRows.Target];
+        }
+    }
+
+    [Command]
+    private void Ask(string chore) => _asked = chore;
+
+    [Command]
+    private void Cancel() => _asked = null;
+
+    [Command]
+    private void Delete()
+    {
+        Chores.Remove(_asked!);
+        _asked = null;
+    }
+}
+
 public class FocusWhenGoneTests
 {
+    // The focus went to the window's first control: the dialog had nowhere to give it back to.
+    [Test]
+    [Arguments("Laundry", "Bins")]
+    [Arguments("Bins", "Laundry")]
+    public async Task DeletedThroughADialogTheFocusGoesToTheNextOne(string deleted, string next)
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new AskedChoresApp();
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 300, Fonts = fonts });
+        host.Settle();
+        host.Click(deleted, Role.Button);
+        host.Settle();
+        host.Click("Delete", Role.Button);
+        host.Settle();
+        await Assert.That(host.Focused?.Name).IsEqualTo(next);
+
+        host.Key(Keys.Enter);
+        host.Settle();
+        host.Key(Keys.Escape);
+        host.Settle();
+        await Assert.That(host.Focused?.Name).IsEqualTo(next); // still there, so it goes back to it
+    }
+
+    [Test]
+    [Arguments(0, "Laundry")]
+    [Arguments(2, "Laundry")]
+    public async Task ATablesRowDeletedThroughADialogLeavesTheFocusInTheTable(int row, string next)
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new AskedChoresApp { InTable = true };
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 300, Fonts = fonts });
+        host.Settle();
+        app.FocusTable();
+        host.Settle();
+        await Assert.That(FocusedRow(host)).IsEqualTo("Dishes");
+        for (int i = 0; i < row; i++)
+        {
+            host.Key(Keys.Down);
+            host.Settle();
+        }
+
+        host.Key(Keys.Enter);
+        host.Settle();
+        host.Click("Delete", Role.Button);
+        host.Settle();
+        await Assert.That(app.Chores.Count).IsEqualTo(2);
+        await Assert.That(FocusedRow(host)).IsEqualTo(next);
+    }
+
+    // The words in the row the focus is on; a row has no name of its own.
+    private static string? FocusedRow(HeadlessHost host)
+    {
+        SemanticNode[] page = [.. host.Semantics()];
+        return page
+            .Where(cell => cell.Role == Role.TableCell && page[cell.Parent].Is(SemanticState.Focused))
+            .Select(cell => cell.Name)
+            .FirstOrDefault();
+    }
+
     // A Guid that's an element's id finds it in every call that takes an id, as a string or a number does.
     [Test]
     public async Task AGuidIdWorksInEveryCallThatTakesAnId()

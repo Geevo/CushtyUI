@@ -353,6 +353,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
         _generation++;
         _nodes[0].Generation = _generation;
         _focus.NotePlace();
+        _menus.NotePlaces();
         _chars = ui.Chars;
         _renderTracks = ui.Tracks;
         _render = ui;
@@ -1297,7 +1298,11 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
         }
 
         _focus.Forget(index);
-        _menus.Forget(index);
+        bool rowGoes = _menus.GoesBackTo(index)
+            && IsListRow(index)
+            && _nodes[node.Parent].Alive
+            && RowsAt(node.Parent)!.RowNow >= 0;
+        _menus.Forget(index, list: rowGoes ? node.Parent : -1);
         if (_heldDrag.Node == index)
         {
             GiveUpHeld();

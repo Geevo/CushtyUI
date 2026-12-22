@@ -10,24 +10,53 @@ internal readonly record struct FocusReturn(int Node, bool Quiet);
 internal sealed class OpenMenus(Nodes nodes, Popups popups)
 {
     private readonly List<(int Popup, FocusReturn Back)> _opened = [];
+    private readonly List<FocusPlace> _places = []; // where each one's opener is or was, kept for the next to open
 
     /// <summary>The last that opened and is still open, or -1.</summary>
     public int Last => _opened.Count > 0 ? _opened[^1].Popup : -1;
 
     /// <summary><paramref name="popup"/> took the keyboard.</summary>
-    public void Open(int popup, FocusReturn back) => _opened.Add((popup, back));
+    public void Open(int popup, FocusReturn back)
+    {
+        _opened.Add((popup, back));
+        if (_places.Count < _opened.Count)
+        {
+            _places.Add(new FocusPlace());
+        }
+
+        _places[_opened.Count - 1].Clear();
+        NotePlaces();
+    }
+
+    /// <summary>
+    /// Before an update, notes where the openers are, for the focus to go near one the update takes away: the row a
+    /// dialog asked about.
+    /// </summary>
+    public void NotePlaces()
+    {
+        for (int i = 0; i < _opened.Count; i++)
+        {
+            int opener = _opened[i].Back.Node;
+            if (opener >= 0 && nodes[opener].Alive)
+            {
+                _places[i].Note(nodes, opener);
+            }
+        }
+    }
 
     /// <summary>
     /// Takes out those that have closed, from the last. False when none has; <paramref name="back"/> is what the
-    /// outermost of them took the focus from.
+    /// outermost of them took the focus from, and <paramref name="place"/> where that is or was.
     /// </summary>
-    public bool TakeClosed(out FocusReturn back)
+    public bool TakeClosed(out FocusReturn back, out FocusPlace? place)
     {
+        place = null;
         back = new FocusReturn(-1, Quiet: false);
         bool closed = false;
         while (_opened.Count > 0 && (Last < 0 || !popups.HoldsKeys(Last)))
         {
             back = _opened[^1].Back;
+            place = _places[_opened.Count - 1];
             _opened.RemoveAt(_opened.Count - 1);
             closed = true;
         }
@@ -51,15 +80,32 @@ internal sealed class OpenMenus(Nodes nodes, Popups popups)
         return left;
     }
 
-    /// <summary>Element <paramref name="index"/> is going: it is no open popup, nor has the focus back.</summary>
-    public void Forget(int index)
+    /// <summary>Whether the focus goes back to element <paramref name="index"/> when a popup closes.</summary>
+    public bool GoesBackTo(int index)
+    {
+        foreach ((int _, FocusReturn back) in _opened)
+        {
+            if (back.Node == index)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Element <paramref name="index"/> is going: it is no open popup, nor has the focus back, which goes to
+    /// <paramref name="list"/> instead for a list's row (-1 for none).
+    /// </summary>
+    public void Forget(int index, int list)
     {
         for (int i = 0; i < _opened.Count; i++)
         {
             (int popup, FocusReturn back) = _opened[i];
             if (popup == index || back.Node == index)
             {
-                _opened[i] = (popup == index ? -1 : popup, back.Node == index ? back with { Node = -1 } : back);
+                _opened[i] = (popup == index ? -1 : popup, back.Node == index ? back with { Node = list } : back);
             }
         }
     }

@@ -147,10 +147,10 @@ public class PopupsTests
         menus.Open(menu, new FocusReturn(button, Quiet: true));
         menus.Open(submenu, new FocusReturn(menu, Quiet: false));
 
-        await Assert.That(menus.TakeClosed(out _)).IsFalse();
+        await Assert.That(menus.TakeClosed(out _, out _)).IsFalse();
 
         _nodes[submenu].Overlay = _nodes[menu].Overlay = false;
-        bool closed = menus.TakeClosed(out FocusReturn back);
+        bool closed = menus.TakeClosed(out FocusReturn back, out _);
 
         await Assert.That(closed).IsTrue();
         await Assert.That(back).IsEqualTo(new FocusReturn(button, Quiet: true));
@@ -165,9 +165,9 @@ public class PopupsTests
         int menu = Open(_window, 1);
         menus.Open(menu, new FocusReturn(button, Quiet: false));
 
-        menus.Forget(button);
-        menus.Forget(menu);
-        bool closed = menus.TakeClosed(out FocusReturn back);
+        menus.Forget(button, list: -1);
+        menus.Forget(menu, list: -1);
+        bool closed = menus.TakeClosed(out FocusReturn back, out _);
 
         await Assert.That(closed).IsTrue();
         await Assert.That(back.Node).IsEqualTo(-1);

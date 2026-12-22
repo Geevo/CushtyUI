@@ -470,7 +470,9 @@ public sealed partial class ElementTree<TMsg>
             // A tree or table takes the focus on its current row; while that row is scrolled off and not realised,
             // the list holds the focus for it, as it does when a key moves there. Not scrolled: a ScrollToRow
             // beside this one decides what shows.
-            int row = RowNode(node, RowsAt(node)!.RowNow);
+            // With no current row it's the first, as Tab into the list lands there.
+            int current = RowsAt(node)!.RowNow;
+            int row = RowNode(node, Math.Max(0, current));
             node = row >= 0 ? row : node;
         }
         else if (node < 0 || !IsFocusable(node))

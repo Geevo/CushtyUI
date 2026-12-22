@@ -189,11 +189,19 @@ public sealed partial class ElementTree<TMsg>
     private void TrackMenus()
     {
         // Closed ones (removed, or no longer dismissible popups) give the focus back.
-        bool closed = _menus.TakeClosed(out FocusReturn back);
+        bool closed = _menus.TakeClosed(out FocusReturn back, out FocusPlace? place);
         int top = _popups.Top;
         bool focusLost = _focus.Node < 0 || (top >= 0 && !_focus.IsIn(top));
         FocusReturn? inherited = null; // where it goes back to from the popup that opens now, if not where it is
-        if (closed && focusLost && back.Node >= 0 && _nodes[back.Node].Alive)
+        bool canGoBack = back.Node >= 0 && _nodes[back.Node].Alive && !_nodes[back.Node].Disabled;
+        if (closed && focusLost && !canGoBack && place is { IsEmpty: false })
+        {
+            // What opened it went or was turned off, as the row a dialog asked to delete: FindFocusAHome looks for what
+            // was next to it.
+            _focus.LoseAt(place, back.Quiet && PointerLed);
+        }
+
+        if (closed && focusLost && canGoBack)
         {
             if (top >= 0 && !_nodes.IsInside(back.Node, top))
             {
@@ -208,6 +216,11 @@ public sealed partial class ElementTree<TMsg>
             else
             {
                 SetFocus(back.Node);
+            }
+
+            if (_focus.Node == back.Node && IsListContainer(back.Node))
+            {
+                RestoreListFocus(); // its row went: the row the list is at now has it
             }
         }
 
