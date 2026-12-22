@@ -970,6 +970,28 @@ public class WebViewTests
         await Assert.That(state.FaviconAddress).IsEqualTo("https://gpucs.test/icon.png");
     }
 
+    // A page that crashed on Linux stood still for 14 s while its core was written, before WebKit told of it: a reload
+    // in that time was lost, and took a second press.
+    [Test]
+    public async Task AReloadLostToACrashNotYetToldIsAskedAgainOnce()
+    {
+        (WebViewState state, IWebViewEvents events, FakeView view) = Running();
+        state.Reload();
+        events.PageCrashed();
+        await Assert.That(view.Calls.Count(call => call == "reload")).IsEqualTo(2);
+        await Assert.That(state.IsCrashed).IsFalse();
+
+        events.PageCrashed(); // the one asked again: told, not tried for ever
+        await Assert.That(view.Calls.Count(call => call == "reload")).IsEqualTo(2);
+        await Assert.That(state.IsCrashed).IsTrue();
+
+        state.Reload();
+        events.LoadingChanged(true, null);
+        events.PageCrashed(); // a crash of the page it loaded
+        await Assert.That(view.Calls.Count(call => call == "reload")).IsEqualTo(3);
+        await Assert.That(state.IsCrashed).IsTrue();
+    }
+
     [Test]
     public async Task ACrashedPageReloadsAndAGoneEngineStartsAgain()
     {
@@ -1020,5 +1042,28 @@ public class WebViewTests
         IWebView? view = host.CreateWebView(new WebViewState(), new WebViewSettings(), out string? why);
         await Assert.That(view).IsNull();
         await Assert.That(why).Contains("own window");
+    }
+
+    // Only Vulkan draws an engine's frames: with OpenGL ES the engine ran and the element stayed blank, saying nothing.
+    // Asked of the renderer picked, not of the device: a view on an app's first page is made before there is one.
+    [Test, NotInParallel("nested-kwin")]
+    [Arguments("gles", true)]
+    [Arguments("vulkan", false)]
+    public async Task OnLinuxAWindowDrawnWithOpenGlEsSaysWebPagesNeedVulkan(string renderer, bool says)
+    {
+        var settings = new Dictionary<string, string>
+        {
+            ["ACTION"] = "open",
+            ["WAIT"] = "30",
+            ["STRESS_WEB"] = "1",
+            ["GPUCS_RENDERER"] = renderer,
+        };
+        string printed = await WaylandResizeTests.RunNested("samples/Stress/bin/Release/net10.0/Stress.dll", settings);
+        if (!printed.Contains("web view:", StringComparison.Ordinal))
+        {
+            Skip.Test("no window came up in the nested KWin: " + printed);
+        }
+
+        await Assert.That(printed.Contains("need Vulkan", StringComparison.Ordinal)).IsEqualTo(says).Because(printed);
     }
 }

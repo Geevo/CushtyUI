@@ -475,8 +475,9 @@ On Windows the page is a child window placed on the element, moved with its scro
 pinned elements drawn over it and hidden with the window minimized: input, the input method, drag and drop and the
 page's accessibility tree are the system's own. Tab goes into it and out at its ends, a key the window binds (a
 `Shortcut`) reaches the window from inside it, and a press outside gives the keyboard back. The runtime is found in
-the registry (or `WEBVIEW2_BROWSER_EXECUTABLE_FOLDER`) and called with no loader DLL; with none installed, and on
-Linux (the WebKitGTK design is in `LinuxWebViews`) and the web, the element says why and the app goes on.
+the registry (or `WEBVIEW2_BROWSER_EXECUTABLE_FOLDER`) and called with no loader DLL; with none installed, on Linux
+in a window drawn with OpenGL ES (`LinuxWebViews` has the WebKitGTK design, whose pages Vulkan draws) and on the web,
+the element says why and the app goes on.
 A dialog's scrim leaves the page undimmed, a transform or a spring moving the element moves the page to where it
 lands, and its corners are square. Headless, it shows its address and starts nothing; an app that never shows one
 keeps none of it (2 KB in the Notes app's NativeAOT executable).

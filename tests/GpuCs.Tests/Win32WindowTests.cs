@@ -173,6 +173,12 @@ public partial class Win32WindowTests
     [Test]
     public async Task ASizeStillWaitingGivesWayToTheNext()
     {
+        // Win32Window's statics ask kernel32 for the module, whatever is called on it.
+        if (!OperatingSystem.IsWindows())
+        {
+            Skip.Test("Windows only");
+        }
+
         static PlatformEvent Resized(uint window, int width) =>
             new() { Kind = PlatformEventKind.Resized, WindowId = window, Width = width, Height = 100, Scale = 1 };
 

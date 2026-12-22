@@ -5,6 +5,7 @@ using GpuCs.Diagnostics;
 using GpuCs.Imaging;
 using GpuCs.Motion;
 using GpuCs.Platform;
+using GpuCs.Platform.Linux;
 using GpuCs.Platform.Sdl3;
 using GpuCs.Text.FreeType;
 
@@ -73,6 +74,7 @@ public static class DesktopHost
         options ??= new DesktopOptions();
         // The GPU's driver takes a quarter of a second to start: it starts now, beside the fonts and the window.
         RendererFactory.StartDevice(options.Renderer);
+        LinuxWebViews.DrawnWithVulkan = () => RendererFactory.DrawsWithVulkan(options.Renderer);
         if (options.Language != null)
         {
             AppLanguage.Set(options.Language);

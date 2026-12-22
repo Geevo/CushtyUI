@@ -12,6 +12,9 @@
 #   ACTION=min eng/wayland-resize.sh              (the right edge dragged in past the minimum width and back)
 #   ACTION=open eng/wayland-resize.sh             (no input: waits for the app to end by itself, at most WAIT seconds,
 #                                                  and prints its exit code and the windows drawn to too early)
+#   ACTION=minimise STRESS_RENDERS=9 eng/wayland-resize.sh dotnet samples/Stress/bin/Release/net10.0/Stress.dll
+#                                                 (minimised for 3 s and shown again; prints the renders each second had)
+#   XWAYLAND=1 ACTION=minimise ...                (the same with the app on X11)
 #
 # Prints all of it; the app's log is kept in $OUT (default a temp folder). Needs kwin_wayland,
 # dbus-run-session and dotnet. The right edge of a 1000 px window at x=100 is grabbed at 1103, in the shadow
@@ -25,7 +28,9 @@ if [ -z "${GPUCS_IN_DBUS:-}" ]; then
     # systemd --user and started a portal and a secret service on the real desktop each run.
     mkdir -p "$OUT"
     # The scripts are built here, where dotnet has its own folders and time, and no build server is left behind.
-    for tool in kwin-fake-input wayland-trace; do
+    tools="kwin-fake-input wayland-trace"
+    [ "${ACTION:-drag}" = minimise ] && tools="" # neither input nor a trace
+    for tool in $tools; do
         dotnet build "$here/$tool.cs" -o "$OUT/tools" --disable-build-servers -v:q --nologo > "$OUT/$tool.build" 2>&1 ||
             { cat "$OUT/$tool.build"; exit 1; }
     done
@@ -58,10 +63,23 @@ wmclassmatch=0
 Order=1
 RULES
 sock=gpucs-resize-$$
-QT_FORCE_STDERR_LOGGING=1 QT_LOGGING_RULES="js=true" kwin_wayland --virtual --width 1600 --height 1000 --socket "$sock" --no-lockscreen --no-global-shortcuts > "$OUT/kwin.log" 2>&1 &
+session=()
+if [ -n "${XWAYLAND:-}" ]; then
+    # Started by KWin with its X server's address, which it hands on: the app runs from here, as the others do.
+    printf '#!/bin/sh\necho "export DISPLAY=$DISPLAY XAUTHORITY=$XAUTHORITY" > "%s/x11"\nmv "%s/x11" "%s/x11.env"\n' \
+        "$OUT" "$OUT" "$OUT" > "$OUT/x11.sh"
+    chmod +x "$OUT/x11.sh"
+    session=(--xwayland "$OUT/x11.sh")
+fi
+QT_FORCE_STDERR_LOGGING=1 QT_LOGGING_RULES="js=true" kwin_wayland --virtual --width 1600 --height 1000 --socket "$sock" --no-lockscreen --no-global-shortcuts "${session[@]}" > "$OUT/kwin.log" 2>&1 &
 kw=$!
 for _ in $(seq 100); do [ -S "$XDG_RUNTIME_DIR/$sock" ] && break; sleep 0.05; done
 export WAYLAND_DISPLAY=$sock
+if [ -n "${XWAYLAND:-}" ]; then
+    for _ in $(seq 100); do [ -f "$OUT/x11.env" ] && break; sleep 0.1; done
+    . "$OUT/x11.env"
+    export GPUCS_PLATFORM=x11
+fi
 ( SDL_VIDEODRIVER=wayland SDL_APP_ID=gpucs-resize WAYLAND_DEBUG=client exec "$@" > "$OUT/app.out" 2> "$OUT/app.log" ) &
 app=$!
 if [ "${ACTION:-drag}" = open ]; then
@@ -69,8 +87,25 @@ if [ "${ACTION:-drag}" = open ]; then
     late=$!
     wait $app
     echo "the app ended with $?"
+    grep "^web view" "$OUT/app.out" # STRESS_WEB=1
     kill $late $kw 2>/dev/null
     trace first-frame "$OUT/app.log"
+    exit 0
+fi
+minimise() {
+    id=$(dbus-send --session --print-reply --dest=org.kde.KWin /Scripting org.kde.kwin.Scripting.loadScript \
+        string:"$here/kwin-minimise.js" string:"gpucs-minimise-$1" 2>>"$OUT/script.err" | awk '/int32/ {print $2}')
+    [ -n "$id" ] && dbus-send --session --print-reply --dest=org.kde.KWin "/Scripting/Script$id" \
+        org.kde.kwin.Script.run > /dev/null 2>>"$OUT/script.err"
+}
+if [ "${ACTION:-drag}" = minimise ]; then
+    for _ in $(seq 100); do grep -q "^second 2:" "$OUT/app.out" && break; sleep 0.1; done
+    minimise 1
+    sleep 3
+    minimise 2
+    wait $app
+    kill $kw 2>/dev/null
+    grep "^second" "$OUT/app.out"
     exit 0
 fi
 sleep "${WAIT:-6}"

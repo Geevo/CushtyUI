@@ -406,6 +406,7 @@ public sealed unsafe class X11Window : IPlatformWindow
             return;
         }
 
+        bool minimised = hidden && !_hidden;
         (_maximized, _fullscreen, _hidden, _above) = (maximized, fullscreen, hidden, above);
         float margin = _ownShadow && !maximized && !fullscreen ? Style.Margin : 0;
         if (margin != _margin)
@@ -417,6 +418,12 @@ public sealed unsafe class X11Window : IPlatformWindow
 
         if (IsShown)
         {
+            if (minimised)
+            {
+                // Nothing drawn is seen: the app draws no more until it's shown again, when it's exposed.
+                X11Connection.Enqueue(new PlatformEvent { Kind = PlatformEventKind.Hidden, WindowId = Id });
+            }
+
             QueueSizeChange(force: false);
             X11Connection.Enqueue(new PlatformEvent { Kind = PlatformEventKind.WindowStateChanged, WindowId = Id });
         }
@@ -458,6 +465,11 @@ public sealed unsafe class X11Window : IPlatformWindow
         bool unchanged = width == _lastWidth && height == _lastHeight && scale == _lastScale && inset == _lastInset;
         if (unchanged && !force)
         {
+            if (_hidden)
+            {
+                return; // an exposed window is drawn again
+            }
+
             platformEvent.Kind = PlatformEventKind.Exposed;
             X11Connection.Enqueue(platformEvent);
             return;
@@ -466,6 +478,11 @@ public sealed unsafe class X11Window : IPlatformWindow
         (_lastWidth, _lastHeight, _lastScale, _lastInset) = (width, height, scale, inset);
         platformEvent.Kind = PlatformEventKind.Resized;
         X11Connection.Enqueue(platformEvent);
+        if (_hidden)
+        {
+            // A resize shows the window: this one is still minimised.
+            X11Connection.Enqueue(new PlatformEvent { Kind = PlatformEventKind.Hidden, WindowId = Id });
+        }
     }
 
     internal void TakeWakes()

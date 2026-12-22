@@ -17,6 +17,9 @@ internal struct CompositorMargin()
     // A late frame can hold back those already on their way behind it, never this many.
     private const int HeldBackAtMost = 4;
 
+    // Longer than this from submit to screen, the window was hidden meanwhile: it says nothing of the compositor.
+    private static readonly long Hidden = Stopwatch.Frequency / 2;
+
     private long _lastLate; // or when it last narrowed
     private int _lateInARow;
 
@@ -37,6 +40,11 @@ internal struct CompositorMargin()
                 _lastLate = shown;
             }
 
+            return false;
+        }
+
+        if (shown - submitted > Hidden)
+        {
             return false;
         }
 

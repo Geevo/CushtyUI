@@ -68,12 +68,24 @@ public sealed class LinuxWebViews(IPlatformWindow? window) : IWebViewHost
     // PageCrashed: web-process-terminated (crashed, or past its memory limit). WebKit starts its network process
     //   again by itself, so Failed is heard only when the engine can't be made.
 
+    /// <summary>
+    /// Whether the app's windows are drawn with Vulkan, the one renderer that draws an engine's frames: asked as a view
+    /// is made, which can be before the first window's device is.
+    /// </summary>
+    public static Func<bool>? DrawnWithVulkan { get; set; }
+
     public IWebView? CreateWebView(IWebViewEvents events, WebViewSettings settings, out string? unavailable)
     {
         unavailable = null;
         if (window == null)
         {
             unavailable = "Web pages need gpu-cs's own window on Linux, not SDL's.";
+            return null;
+        }
+
+        if (DrawnWithVulkan?.Invoke() == false)
+        {
+            unavailable = "Web pages need Vulkan on Linux: this window is drawn with OpenGL ES.";
             return null;
         }
 

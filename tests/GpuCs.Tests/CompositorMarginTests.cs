@@ -50,6 +50,20 @@ public class CompositorMarginTests
         await Assert.That(margin.Ticks).IsGreaterThanOrEqualTo(35 * Millisecond);
     }
 
+    // The frame in flight as a window is minimised is shown when the window is, seconds after its submit. Taken as a
+    // late one, it widened the margin to a refresh, and no frame after it was aimed at one.
+    [Test]
+    public async Task AFrameHeldWhileTheWindowWasHiddenTeachesNothing()
+    {
+        var margin = new CompositorMargin();
+        long before = margin.Ticks, target = 1000 * Refresh;
+        long shown = target + (3 * Stopwatch.Frequency);
+        bool late = margin.Shown(target, target - before, before, target - Refresh, shown, Refresh);
+
+        await Assert.That(late).IsFalse();
+        await Assert.That(margin.Ticks).IsEqualTo(before);
+    }
+
     // Widened by 1 ms a late frame, a compositor needing 35 ms cost 35 late frames in each process before the margin
     // reached it (16 of the first 49 of a spring at 60 Hz, KWin on a UHD 620); now 7, the first of them taking it past
     // a refresh, where the pacer stops aiming frames at one.
