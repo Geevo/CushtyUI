@@ -108,7 +108,7 @@ public static partial class HeadlessScript
                 Film(host, words, output);
                 break;
             case "menu":
-                host.ContextClick(words[Arg(words, 1)], RoleAt(words, 2));
+                host.ContextClick(words[Arg(words, 1)], OnlyRoleAt(words, 2));
                 break;
             case "drag":
                 Drag(host, words);
@@ -139,7 +139,7 @@ public static partial class HeadlessScript
                 host.Settle();
                 break;
             case "focus":
-                host.Focus(words[Arg(words, 1)], RoleAt(words, 2));
+                host.Focus(words[Arg(words, 1)], OnlyRoleAt(words, 2));
                 host.Settle();
                 break;
             case "key":
@@ -331,7 +331,7 @@ public static partial class HeadlessScript
     private static void Find(HeadlessHost host, List<string> words, TextWriter output)
     {
         int longest = Full(words) ? int.MaxValue : Semantics.LineLength;
-        SemanticNode node = host.Find(words[Arg(words, 1)], RoleAt(words, 2));
+        SemanticNode node = host.Find(words[Arg(words, 1)], OnlyRoleAt(words, 2));
         output.Write(node.ToString(longest));
         if (ElementInspection.SourceOf(host.Elements, node.VisualId - 1, out ElementInfo at) is { } where)
         {
@@ -345,7 +345,7 @@ public static partial class HeadlessScript
     private static void Actions(HeadlessHost host, List<string> words, TextWriter output)
     {
         int longest = Full(words) ? int.MaxValue : Semantics.LineLength;
-        SemanticNode node = host.Find(words[Arg(words, 1)], RoleAt(words, 2));
+        SemanticNode node = host.Find(words[Arg(words, 1)], OnlyRoleAt(words, 2));
         output.Write(node.ToString(longest));
         WriteActions(host.Elements, node.VisualId - 1, output);
     }
@@ -566,7 +566,7 @@ public static partial class HeadlessScript
 
         string drawn = $"layers {host.LastLayers}, passes {host.LastRenderPasses}";
         output.WriteLine(times.Count == 0
-            ? $"no GPU times (the adapter has no timestamp queries, or GPUCS_GPU_TIMING=0); {drawn}"
+            ? $"no GPU times: this renderer doesn't measure them; {drawn}"
             : $"gpu {times.Compute()} us over {frames} redrawn frame(s), {drawn}");
     }
 
@@ -759,11 +759,11 @@ public static partial class HeadlessScript
         }
         else if (twice)
         {
-            host.DoubleClick(words[Arg(words, 1)], RoleAt(words, 2), held);
+            host.DoubleClick(words[Arg(words, 1)], OnlyRoleAt(words, 2), held);
         }
         else
         {
-            host.Click(words[Arg(words, 1)], RoleAt(words, 2), held);
+            host.Click(words[Arg(words, 1)], OnlyRoleAt(words, 2), held);
         }
 
         if (settle)
@@ -798,11 +798,53 @@ public static partial class HeadlessScript
         }
         else
         {
-            host.Drag(words[Arg(words, 1)], words[Arg(words, 2)], release: !hold, settle: false);
+            int at = 1;
+            SemanticNode from = Dragged(host, words, ref at, last: false);
+            SemanticNode onto = Dragged(host, words, ref at, last: true);
+            host.Drag(from, onto, release: !hold);
             if (settle)
             {
                 host.Settle(untilAutoScroll: hold);
             }
+        }
+    }
+
+    // One end of a drag, from the word at on: "name" [role] [#n]. The first name's role is one only with another name
+    // after it: drag "Row" "button" drags onto what's called button.
+    private static SemanticNode Dragged(HeadlessHost host, List<string> words, ref int at, bool last)
+    {
+        string name = words[Arg(words, at++)];
+        Role role = RoleAt(words, at);
+        if (role != Role.None && !last && !words.Skip(at + 1).Any(word => PickOf(word) == 0))
+        {
+            role = Role.None;
+        }
+
+        if (role != Role.None)
+        {
+            at++;
+        }
+
+        int pick = at < words.Count ? PickOf(words[at]) : 0;
+        if (pick > 0)
+        {
+            at++;
+        }
+
+        if (last && at < words.Count)
+        {
+            throw new ArgumentException(
+                $"drag \"from\" [role] [#n] \"to\" [role] [#n]: \"{words[at]}\" is more than it takes");
+        }
+
+        host.Pick = pick;
+        try
+        {
+            return host.Find(name, role);
+        }
+        finally
+        {
+            host.Pick = 0;
         }
     }
 
@@ -815,7 +857,7 @@ public static partial class HeadlessScript
         }
         else
         {
-            DragExternalOnto(host, words[Arg(words, 1)], RoleAt(words, 2));
+            DragExternalOnto(host, words[Arg(words, 1)], OnlyRoleAt(words, 2));
         }
 
         host.Settle();
@@ -852,7 +894,7 @@ public static partial class HeadlessScript
         }
         else
         {
-            SemanticNode node = host.Find(words[Arg(words, 1)], RoleAt(words, 2));
+            SemanticNode node = host.Find(words[Arg(words, 1)], OnlyRoleAt(words, 2));
             host.PointerMove(
                 node.Bounds.X + (node.Bounds.Width / 2), node.Bounds.Y + (node.Bounds.Height / 2));
         }
@@ -921,13 +963,13 @@ public static partial class HeadlessScript
         // With an element: scrolled into view and cut to it, so a part below the fold can be looked at.
         if (words.Count > 2)
         {
-            host.ScrollIntoView(host.Find(words[2], RoleAt(words, 3)), pad);
+            host.ScrollIntoView(host.Find(words[2], OnlyRoleAt(words, 3)), pad);
         }
 
         RgbaImage image = host.Capture();
         if (words.Count > 2)
         {
-            image = Crop(image, host.Find(words[2], RoleAt(words, 3)).Bounds, pad, host.Ui.Scale);
+            image = Crop(image, host.Find(words[2], OnlyRoleAt(words, 3)).Bounds, pad, host.Ui.Scale);
         }
 
         Png.Save(image, path);

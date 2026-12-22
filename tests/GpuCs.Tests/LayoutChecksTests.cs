@@ -228,6 +228,61 @@ public class LayoutChecksTests
     }
 
     [Test]
+    public async Task ALineNamingItsListsRowsIsNoTableHeader()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new SceneApp(ui =>
+        {
+            using (ui.Column(role: Role.List).Id(1).Pad(20))
+            {
+                using (ui.Row(role: Role.ListItem).Id(1).Gap(16))
+                {
+                    ui.Text("Acme").Id(1);
+                    ui.Text("7 items").Id(2).Grow();
+                    ui.Text("$84.00").Id(3);
+                }
+
+                for (int i = 0; i < 4; i++)
+                {
+                    using (ui.Row(role: Role.ListItem).Id(10 + i).Gap(16))
+                    {
+                        ui.Text("Brass bolt").Id(1).Share();
+                        ui.Text("4").Id(2).Width(48);
+                        ui.Text("$12.00").Id(3).Width(64);
+                    }
+                }
+            }
+        });
+        using var host = new HeadlessHost(
+            app, new HeadlessOptions { Width = 600, Height = 300, Fonts = fonts, Render = false });
+        host.Settle();
+        await Assert.That(host.Check().Count(problem => problem.Code == "columns")).IsEqualTo(0);
+    }
+
+    [Test]
+    [Arguments(94f, 1)]
+    [Arguments(88f, 0)]
+    public async Task ARowOutOfWidthRunsIntoItsPadding(float width, int expected)
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new SceneApp(ui =>
+        {
+            using (ui.Row().Id(1).FillWidth().PadX(16))
+            {
+                for (int i = 0; i < 3; i++)
+                {
+                    ui.Button("Move", default).Id(10 + i).Width(width).KeepSize();
+                }
+            }
+        });
+        using var host = new HeadlessHost(
+            app, new HeadlessOptions { Width = 300, Height = 100, Fonts = fonts, Render = false });
+        host.Settle();
+        ElementProblem[] spills = [.. host.Check().Where(problem => problem.Code == "spills")];
+        await Assert.That(spills.Length).IsEqualTo(expected);
+    }
+
+    [Test]
     public async Task ATablesRuledRowsArentBoxesThatNeedPadding()
     {
         using FontLibrary fonts = Headless.BundledFonts();

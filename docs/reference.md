@@ -1591,7 +1591,7 @@ InboxPage.Archive, 12.4 ms`) and the render with the command it followed. A scri
 exits 1.
 
 Diagnostics (any app): `GPUCS_TEST_DEVICE_LOSS=<s>` forces a GPU device loss every `s` seconds to
-exercise recovery; `GPUCS_TRACE_RESIZE=1` traces live resize; `GPUCS_GPU_TIMING=0` turns GPU timing off;
+exercise recovery; `GPUCS_TRACE_RESIZE=1` traces live resize;
 `GPUCS_DEBUG_ACTIVE=1` lists the springs still moving each second; `GPUCS_LAT_TRACE=1` prints why an input took
 more than 9 ms to reach the screen. On Wayland, frames are paced to the compositor's presentation times
 (`wp_presentation`), and the summary reports input→screen and submit→screen times from them. On Windows they are
@@ -1655,7 +1655,7 @@ sweep shots=out                     # check at the smallest size, each side of e
 scale 2                             # the window on a screen of another scale: same logical size, twice the pixels
 diff before.png after.png out=d.png # where two pictures differ, as a box in logical px (one picture: against now)
 alloc scroll "Inbox" 600            # what the app's frames allocated while the command ran (run it once before)
-gpu 600                             # redraw unchanged 600 times: GPU time a frame (p50, p95, p99, max) and the layers and passes drawn
+gpu                                 # the layers and passes drawn (no renderer measures the GPU's time yet)
 capture shot.png                    # or shot shot.png
 shot order.png "Order" group        # scrolled into view and cut to the element and 24 px round it (pad=N for more)
 click "Restart" nosettle            # don't wait for what the click starts (key and type take it too)...

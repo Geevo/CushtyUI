@@ -43,7 +43,8 @@ public static partial class HeadlessScript
           click <x> <y> clicks <n>      one press the system counts as the nth of quick ones: whether a press
                                         after one on a neighbouring row is a double click
           menu "name" [role]            right-click an element (opens its context menu)
-          drag "from" "to" [hold] [nosettle]  drag one element onto another (the middle of each); with hold the
+          drag "from" [role] [#n] "to" [role] [#n] [hold] [nosettle]
+                                        drag one element onto another (the middle of each); with hold the
                                         button stays down over it, to look at or film the drag, until release;
                                         held at an edge, what it's in scrolls as advance moves the clock
           drag <x0> <y0> <x1> <y1> [hold] [nosettle]  the same between two points (logical px)
@@ -119,8 +120,9 @@ public static partial class HeadlessScript
           alloc <command...>            run a command and say what the app allocated in the frames it ran
                                         (alloc advance 2, alloc scroll "Inbox" 600); run it once before
           names                         fail if a control has no name a screen reader could say (lists them)
-          gpu [frames]                  redraw the window unchanged (120 times by default) and say what the GPU took
-                                        a frame, p50, p95, p99 and max in us, and the layers and passes it drew
+          gpu [frames]                  redraw the window unchanged (120 times by default) and say how many layers and
+                                        passes it drew, and what the GPU took a frame where the renderer measures it
+                                        (none does yet)
           stats                         frames, clock time, renderer, layers and passes of the last frame
           help                          this text
           quit
@@ -352,7 +354,8 @@ public static partial class HeadlessScript
     private static void Execute(HeadlessHost root, List<string> words, TextWriter output)
     {
         // click "Rename" #2: the second element of that name, for every command that names one.
-        int pick = words[0] == "type" ? 0 : TakePick(words);
+        // A drag has two names, each with its own.
+        int pick = words[0] is "type" or "drag" ? 0 : TakePick(words);
         HeadlessHost picking = root.Active;
         if (pick > 0)
         {
@@ -377,8 +380,8 @@ public static partial class HeadlessScript
     {
         for (int i = 2; i < words.Count; i++)
         {
-            string word = words[i];
-            if (word.Length > 1 && word[0] == '#' && int.TryParse(word.AsSpan(1), out int pick) && pick > 0)
+            int pick = PickOf(words[i]);
+            if (pick > 0)
             {
                 words.RemoveAt(i);
                 return pick;
@@ -387,6 +390,10 @@ public static partial class HeadlessScript
 
         return 0;
     }
+
+    // The n of a word "#n", or 0.
+    private static int PickOf(string word) =>
+        word.Length > 1 && word[0] == '#' && int.TryParse(word.AsSpan(1), out int pick) && pick > 0 ? pick : 0;
 
     // An element's actions, one a line: what a person does, the command it runs, and the file and line that set it up.
     private static void WriteActions(IElementInspector tree, int id, TextWriter output)
@@ -440,6 +447,13 @@ public static partial class HeadlessScript
         }
 
         string check = words[checkAt];
+        bool ofValue = check.StartsWith("value=", StringComparison.Ordinal);
+        if (!ofValue && !CheckWords.Split(' ').Contains(check))
+        {
+            throw new ArgumentException(
+                $"\"{check}\" is no role and no check: a check is one of {CheckWords}; a role is one of {RoleWords()}");
+        }
+
         // gone: no element of that name (and role) at all, as after a dialog shuts or a row is removed.
         if (check is "gone")
         {
@@ -467,8 +481,8 @@ public static partial class HeadlessScript
             "focused" => node.Is(SemanticState.Focused),
             "visible" => node.Is(SemanticState.Visible),
             "hidden" => !node.Is(SemanticState.Visible),
-            _ when check.StartsWith("value=", StringComparison.Ordinal) => node.Value == check[6..],
-            _ => throw new ArgumentException($"unknown check \"{check}\": {CheckWords}"),
+            // A script's line is one line: \n in it is a line's end in the value.
+            _ => node.Value == check[6..] || node.Value == check[6..].Replace("\\n", "\n", StringComparison.Ordinal),
         };
         if (!pass)
         {
@@ -1108,12 +1122,12 @@ public static partial class HeadlessScript
         RgbaImage first = host.Capture();
         if (words.Count > 3)
         {
-            RectF shown = host.Find(words[3], RoleAt(words, 4)).Bounds;
+            RectF shown = host.Find(words[3], OnlyRoleAt(words, 4)).Bounds;
             bool inside = shown.X >= 0 && shown.Y >= 0
                 && shown.Right * scale <= first.Width && shown.Bottom * scale <= first.Height;
             if (!inside)
             {
-                host.ScrollIntoView(host.Find(words[3], RoleAt(words, 4)), pad);
+                host.ScrollIntoView(host.Find(words[3], OnlyRoleAt(words, 4)), pad);
                 first = host.Capture();
             }
         }
@@ -1124,7 +1138,7 @@ public static partial class HeadlessScript
         int height = first.Height;
         if (words.Count > 3)
         {
-            RectF bounds = host.Find(words[3], RoleAt(words, 4)).Bounds;
+            RectF bounds = host.Find(words[3], OnlyRoleAt(words, 4)).Bounds;
             x0 = Math.Max(0, (int)((bounds.X - pad) * scale));
             y0 = Math.Max(0, (int)((bounds.Y - pad) * scale));
             x0 = Math.Min(x0, first.Width - 1);
@@ -1220,6 +1234,18 @@ public static partial class HeadlessScript
 
     internal static Role RoleAt(List<string> words, int index) =>
         index < words.Count && Semantics.TryParseRole(words[index], out Role role) ? role : Role.None;
+
+    // The role after a name, where nothing else may come: a word that is none is refused, not passed over.
+    private static Role OnlyRoleAt(List<string> words, int index)
+    {
+        Role role = RoleAt(words, index);
+        if (role == Role.None && index < words.Count)
+        {
+            throw new ArgumentException($"no role \"{words[index]}\": a role is one of {RoleWords()}");
+        }
+
+        return role;
+    }
 
     // A drag from another app moved over the element: one not held yet comes in at the window's middle first and is
     // drawn, so an element that shows only during a drag (a drop hint) can be named.

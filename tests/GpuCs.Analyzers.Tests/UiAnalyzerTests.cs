@@ -426,6 +426,34 @@ public class UiAnalyzerTests
     // GPUCS013: a page's command taking the window's context, which its bare calls reach; a method that isn't a
     // command, or a command on a class that isn't a page, keeps its parameter.
     [Test]
+    public async Task ATextACommandMakesIsNotOneEachRender()
+    {
+        ImmutableArray<Diagnostic> found = await Diagnostics("", helpers: """
+            private sealed class CopyPage : View<M>
+            {
+                private readonly System.Text.StringBuilder _lines = new();
+                private int _count;
+
+                [Command]
+                private void Copy()
+                {
+                    SetClipboard(_lines.ToString());
+                    SetClipboard("Rows: " + _count);
+                    SetClipboard($"{_count} rows");
+                }
+
+                private void Helper() => SetClipboard(_lines.ToString());
+
+                protected override void Render()
+                {
+                    Text(_lines.ToString());
+                }
+            }
+            """);
+        await Assert.That(found.Count(diagnostic => diagnostic.Id == "GPUCS001")).IsEqualTo(1);
+    }
+
+    [Test]
     public async Task ACommandGivenTheContextIsFound()
     {
         ImmutableArray<Diagnostic> found = await Diagnostics("", helpers: """

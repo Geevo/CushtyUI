@@ -50,7 +50,7 @@ The loop for a page you wrote:
    value past 200 characters is cut, with its length; `full` at the end of `find`, `actions` or `dump` shows it whole.
 5. `alloc <command>` after one warm-up run: what a frame allocates. Steady frames allocate nothing.
 6. `film sheet.png 0.3 "name"` after `click ... nosettle` (or `key`): every frame of an animation in one picture.
-7. `gpu 600`: what the GPU takes a frame on this page, and how many layers and passes it drew.
+7. `gpu`: how many layers and passes this page draws (no renderer measures the GPU's time yet).
 
 8. On a real desktop, `--live "<script>"` drives the real window at real speed through the same input
    path as a person, and `quit` prints frame times, input to present, what the app's thread allocated

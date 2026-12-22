@@ -9,6 +9,34 @@ using GpuCs.UI;
 
 namespace GpuCs.Tests;
 
+// Two of a name to drag, and two of a name to drop on.
+internal sealed partial class TwoOfEachApp : App
+{
+    public readonly TextEditor Note = new("one") { Multiline = true };
+    public string Moved = "";
+
+    protected override void Render()
+    {
+        for (int i = 1; i <= 2; i++)
+        {
+            Button("Bolt", NothingCommand, id: i).Draggable(i);
+        }
+
+        for (int i = 1; i <= 2; i++)
+        {
+            Box(id: 10 + i, role: Role.ListItem, label: "Shelf").Size(100, 30).OnDrop(DropCommand(i));
+        }
+
+        TextField(Note, id: "note", label: "Note").Height(60);
+    }
+
+    [Command]
+    private void Drop(int shelf) => Moved = $"{Drag.Payload} to {shelf}";
+
+    [Command]
+    private void Nothing() => Moved = "";
+}
+
 /// <summary>The headless script: each command a page's author runs (check, sweep, shot, tree, dump, alloc, film, diff)
 /// and what it prints.</summary>
 [NotInParallel] // alloc counts what the frames allocate
@@ -814,6 +842,50 @@ public class HeadlessScriptTests
     }
 
     [Test]
+    public async Task EachEndOfAScriptsDragHasItsOwnRoleAndNumber()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new TwoOfEachApp();
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 300, Fonts = fonts });
+        host.Settle();
+        await Assert.That(RunLines(host, "drag \"Bolt\" #2 \"Shelf\" #1\n").Code).IsEqualTo(0);
+        await Assert.That(app.Moved).IsEqualTo("2 to 1");
+        await Assert.That(RunLines(host, "drag \"Bolt\" button #1 \"Shelf\" listitem #2\n").Code).IsEqualTo(0);
+        await Assert.That(app.Moved).IsEqualTo("1 to 2");
+        (int code, string said) = RunLines(host, "drag \"Bolt\" #2 \"Shelf\" #1 slowly\n");
+        await Assert.That(code).IsNotEqualTo(0);
+        await Assert.That(said).Contains("\"slowly\" is more than it takes");
+    }
+
+    [Test]
+    public async Task AScriptExpectsAValueOfTwoLinesAndEmptiesAField()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new TwoOfEachApp();
+        app.Note.SetText("one\ntwo");
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 300, Fonts = fonts });
+        host.Settle();
+        (int code, string said) = RunLines(host, "expect \"Note\" value=\"one\\ntwo\"\ntypeinto \"Note\" \"\"\n");
+        await Assert.That(code).IsEqualTo(0).Because(said);
+        await Assert.That(app.Note.Text.ToString()).IsEqualTo("");
+    }
+
+    [Test]
+    [Arguments("expect \"Note\" textinput focused")]
+    [Arguments("click \"Note\" textinput")]
+    [Arguments("find \"Note\" textinput")]
+    public async Task AWordThatIsNoRoleIsRefused(string command)
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        using var host = new HeadlessHost(
+            new TwoOfEachApp(), new HeadlessOptions { Width = 400, Height = 300, Fonts = fonts });
+        host.Settle();
+        (int code, string said) = RunLines(host, command + "\n");
+        await Assert.That(code).IsNotEqualTo(0);
+        await Assert.That(said).Contains("\"textinput\"").And.Contains("textfield");
+    }
+
+    [Test]
     public async Task TheScriptListsSwitchesAndClosesWindowsAndAnswersDialogs()
     {
         using FontLibrary fonts = Headless.BundledFonts();
@@ -884,6 +956,13 @@ public class HeadlessScriptTests
         host.Settle();
         line = madeAt;
         return host;
+    }
+
+    private static (int Code, string Output) RunLines(HeadlessHost host, string script)
+    {
+        var output = new StringWriter { NewLine = "\n" };
+        int code = HeadlessScript.Execute(host, new StringReader(script), output, interactive: false);
+        return (code, output.ToString());
     }
 
     internal static string Run(HeadlessHost host, string script)

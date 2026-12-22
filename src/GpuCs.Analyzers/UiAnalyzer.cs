@@ -158,8 +158,16 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
             var types = new Types(
                 ui, uiView, uiViewCommand, viewType, commandViewType,
                 uiApp, uiAppCommand, componentApp, componentAppCommand, uiComponents, element, container, color);
+            INamedTypeSymbol? command = start.Compilation.GetTypeByMetadataName("GpuCs.UI.CommandAttribute");
             start.RegisterOperationAction(
-                context => InterpolatedString(context, types), OperationKind.InterpolatedString);
+                context =>
+                {
+                    if (!InCommand(context, command))
+                    {
+                        InterpolatedString(context, types);
+                    }
+                },
+                OperationKind.InterpolatedString);
             start.RegisterOperationAction(SentenceOfTwoKeys, OperationKind.InterpolatedString);
             if (StringsFolder(start.Options) is (string folder, string source))
             {
@@ -168,8 +176,24 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
             }
 
             start.RegisterOperationAction(context => Invocation(context, types), OperationKind.Invocation);
-            start.RegisterOperationAction(context => Concatenation(context, types), OperationKind.Binary);
-            start.RegisterOperationAction(context => FormattedByACall(context, types), OperationKind.Invocation);
+            start.RegisterOperationAction(
+                context =>
+                {
+                    if (!InCommand(context, command))
+                    {
+                        Concatenation(context, types);
+                    }
+                },
+                OperationKind.Binary);
+            start.RegisterOperationAction(
+                context =>
+                {
+                    if (!InCommand(context, command))
+                    {
+                        FormattedByACall(context, types);
+                    }
+                },
+                OperationKind.Invocation);
             if (color != null)
             {
                 start.RegisterOperationAction(
@@ -186,7 +210,6 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
             start.RegisterOperationAction(context => TwoContents(context, types), OperationKind.MethodBody);
             start.RegisterOperationAction(
                 Waits, OperationKind.Invocation, OperationKind.PropertyReference);
-            INamedTypeSymbol? command = start.Compilation.GetTypeByMetadataName("GpuCs.UI.CommandAttribute");
             INamedTypeSymbol? uiContext = start.Compilation.GetTypeByMetadataName("GpuCs.UI.UiContext");
             if (command != null && uiContext != null)
             {
@@ -195,6 +218,12 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
             }
         });
     }
+
+    // In a [Command] method, which runs once a click: a string made there is not one each render.
+    private static bool InCommand(OperationAnalysisContext context, INamedTypeSymbol? command) =>
+        command != null && context.ContainingSymbol is IMethodSymbol method
+            && method.GetAttributes()
+                .Any(attribute => SymbolEqualityComparer.Default.Equals(attribute.AttributeClass, command));
 
     private sealed class Types(
         INamedTypeSymbol ui,
@@ -379,6 +408,7 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
 
         return at is IArgumentOperation { Parent: IInvocationOperation call } argument
             && types.IsUiCall(call.TargetMethod)
+            && call.TargetMethod.Name != "SetClipboard" // copied when asked for, whoever calls it, not each render
                 ? argument
                 : null;
     }

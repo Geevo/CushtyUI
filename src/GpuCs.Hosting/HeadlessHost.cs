@@ -1670,18 +1670,21 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
     /// </summary>
     public void Drag(string from, string to, bool release = true, bool settle = true)
     {
-        SemanticNode source = Find(from);
-        SemanticNode target = Find(to);
+        Drag(Find(from), Find(to), release);
+        if (settle)
+        {
+            Settle();
+        }
+    }
+
+    internal void Drag(SemanticNode source, SemanticNode target, bool release)
+    {
         DragTo(
             source.Bounds.X + (source.Bounds.Width / 2),
             source.Bounds.Y + (source.Bounds.Height / 2),
             target.Bounds.X + (target.Bounds.Width / 2),
             target.Bounds.Y + (target.Bounds.Height / 2),
             release: release);
-        if (settle)
-        {
-            Settle();
-        }
     }
 
     /// <summary>
@@ -1985,6 +1988,12 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
 
         Focus(name, password ? Role.PasswordText : Role.TextField);
         Key('a', KeyModifiers.Ctrl);
+        if (text.Length == 0)
+        {
+            Key(Keys.Backspace);
+            return;
+        }
+
         Type(text);
     }
 

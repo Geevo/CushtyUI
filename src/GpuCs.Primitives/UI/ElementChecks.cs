@@ -51,7 +51,7 @@ public static class ElementChecks
           lone-item    a wrapping row whose last line holds one item under fuller lines
           cell-fill    a grid cell's child with a fixed Width() narrower than its neighbours, not filling its cell
           no-padding   text touching the edge of the card or panel it sits on
-          spills       content running past the card or panel it sits on, which doesn't clip it
+          spills       content running past the card or panel it sits on, which doesn't clip it, or into a row's padding
           columns      a table's header whose cells don't line up with the rows under it
           shortcut     two controls with one chord where the later is reached only from itself
           covered      a control under a box that draws nothing and takes nothing, which takes its clicks
@@ -895,7 +895,49 @@ public static class ElementChecks
                 Columns();
             }
 
+            if (element.Layout.Direction == Axis.Row && !element.Layout.Wrap)
+            {
+                PastPadding(element);
+            }
+
             Card(element, behind, background);
+        }
+
+        // A padded row whose controls or text run on into the room it keeps at its end: not past its edge yet, which
+        // spills, cut-off and off-window say, but the row has run out of width.
+        private void PastPadding(in ElementInfo element)
+        {
+            Edges pad = element.Layout.Padding;
+            float least = MathF.Min(pad.Start, pad.End);
+            if (least < 8 || (element.Flags & (ElementFlags.Clips | ElementFlags.Scrolls)) != 0)
+            {
+                return;
+            }
+
+            // Either end by the smaller padding: which side the end is depends on the direction written in.
+            RectF room = new(
+                element.Bounds.X + least, element.Bounds.Y, element.Bounds.Width - (2 * least), element.Bounds.Height);
+            foreach (ElementInfo kid in _kids)
+            {
+                float over = MathF.Max(kid.Bounds.Right - room.Right, room.X - kid.Bounds.X);
+                Edges margin = kid.Layout.Margin;
+                if (kid.Layout.Absolute || margin.Start < 0 || margin.End < 0
+                    || (kid.Flags & ElementFlags.Popup) != 0
+                    || over <= 1 || over > least + 0.5f)
+                {
+                    continue;
+                }
+
+                problems.Add(Problem(
+                    tree,
+                    kid,
+                    "spills",
+                    $"runs {over:0} px into the {least:0} px of padding of "
+                        + $"{ElementInspection.Describe(in element)}{At(element)}: the row is out of width.",
+                    "let the row wrap (Wrap()) or something in it shrink (Shrink(), Ellipsis()), "
+                        + "or show less at this size."));
+                return;
+            }
         }
 
         // A table's header: the row just above two or more rows from one line (a loop), as wide as them, with as many
@@ -926,6 +968,12 @@ public static class ElementChecks
                 if (Cells(head.Id) == 0 && head.Bounds.Height <= 2 && i > 0)
                 {
                     head = _kids[i - 1];
+                }
+
+                // Rows of a list under a line that names them are no table.
+                if (head.Role == Role.ListItem || first.Role == Role.ListItem)
+                {
+                    continue;
                 }
 
                 if (!TableRow(head, out int headCells)

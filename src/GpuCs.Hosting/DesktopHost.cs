@@ -328,7 +328,7 @@ public static class DesktopHost
 
         string gpuPass = stats.GpuTimingSupported
             ? stats.GpuUs.Compute().ToString()
-            : "unavailable (no timestamp-query feature, or GPUCS_GPU_TIMING=0)";
+            : "not measured by this renderer";
         Console.WriteLine($"  gpu pass µs           : {gpuPass}");
         Console.WriteLine(
             $"  frame allocations     : {stats.FrameAllocatedBytes} bytes total, "
