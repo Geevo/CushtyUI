@@ -49,16 +49,24 @@ public class PortalFileDialogsTests
     }
 
     [Test]
-    public async Task SaveStartsInTheFilesFolderWithItsName()
+    public async Task SaveStartsInItsFolderWithTheNameSuggested()
     {
-        string missing = Path.Combine(Path.GetTempPath(), "gpucs-no-such-folder", "report.txt");
-        var dialog = new FileDialog { Kind = FileDialogKind.Save, Location = missing };
+        var dialog = new FileDialog { Kind = FileDialogKind.Save, Location = "/tmp", FileName = "report.txt" };
         DBusMessage call = PortalFileDialogs.Call(dialog, "", "tok3");
         Dictionary<string, string> options = Options(call, out _, out _);
         await Assert.That(call.Member).IsEqualTo("SaveFile");
         await Assert.That(options["current_name"]).IsEqualTo("report.txt");
-        await Assert.That(options["current_folder"]).IsEqualTo(Path.GetDirectoryName(missing) + "\0");
+        await Assert.That(options["current_folder"]).IsEqualTo("/tmp\0");
         await Assert.That(options.ContainsKey("multiple")).IsFalse();
+    }
+
+    [Test]
+    public async Task ANameIsSuggestedWithNoFolderGiven()
+    {
+        var dialog = new FileDialog { Kind = FileDialogKind.Save, FileName = "report.txt" };
+        Dictionary<string, string> options = Options(PortalFileDialogs.Call(dialog, "", "tok4"), out _, out _);
+        await Assert.That(options["current_name"]).IsEqualTo("report.txt");
+        await Assert.That(options.ContainsKey("current_folder")).IsFalse();
     }
 
     [Test]

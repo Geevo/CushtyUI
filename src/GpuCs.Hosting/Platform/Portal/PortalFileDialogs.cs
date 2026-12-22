@@ -187,25 +187,10 @@ public sealed class PortalFileDialogs(Func<string> parentWindow, string? busAddr
         writer.Close();
     }
 
-    // Where the dialog starts: current_folder (a folder, as bytes ending in 0), and for Save a file's name in it
-    // (current_name) when the location names a file.
+    // Where the dialog starts: current_folder (as bytes ending in 0), and for Save the name suggested (current_name).
     private static void StartIn(DBusWriter writer, FileDialog dialog)
     {
-        string? location = dialog.Location;
-        if (string.IsNullOrEmpty(location))
-        {
-            return;
-        }
-
-        string folder = location;
-        string? name = null;
-        if (dialog.Kind == FileDialogKind.Save && !Directory.Exists(location))
-        {
-            folder = Path.GetDirectoryName(location) ?? "";
-            name = Path.GetFileName(location);
-        }
-
-        if (folder.Length > 0)
+        if (dialog.Location is { Length: > 0 } folder)
         {
             Option(writer, "current_folder");
             writer.Open(DBusType.Variant, "ay");
@@ -221,7 +206,7 @@ public sealed class PortalFileDialogs(Func<string> parentWindow, string? busAddr
             writer.Close();
         }
 
-        if (!string.IsNullOrEmpty(name))
+        if (dialog.Kind == FileDialogKind.Save && dialog.FileName is { Length: > 0 } name)
         {
             Option(writer, "current_name");
             writer.VariantString(name);

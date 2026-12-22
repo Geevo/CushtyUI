@@ -21,8 +21,10 @@ public sealed record FileDialog
     public FileDialogKind Kind { get; init; }
     /// <summary>The dialog's title; null leaves the platform's.</summary>
     public string? Title { get; init; }
-    /// <summary>Folder (or for Save, file) to start in; null leaves it to the platform.</summary>
+    /// <summary>The folder to start in; null leaves it to the platform.</summary>
     public string? Location { get; init; }
+    /// <summary>For Save, the file name suggested, without its folder; null suggests none.</summary>
+    public string? FileName { get; init; }
     /// <summary>Allow several files (Open) or folders (Folder).</summary>
     public bool AllowMany { get; init; }
     /// <summary>Filters for Open and Save; empty means every file.</summary>

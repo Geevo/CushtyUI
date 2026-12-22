@@ -575,6 +575,108 @@ public class ComboTests
     }
 }
 
+// A combo box and a chip field given everything they suggest, on a page that filters nothing.
+internal sealed partial class WoodApp : App
+{
+    public static readonly string[] Woods = ["Ash", "Oak", "Pine", "Spruce", "Pitch pine"];
+    public static readonly string[] Uses = ["Handles", "Beams", "Shelves", "Boxes", "Floors"];
+    public readonly ComboState Wood = new(mustMatch: true);
+    public readonly ChipState Woodpile = new();
+    public int Changes;
+
+    protected override void Render()
+    {
+        using (Column().Pad(16).Gap(12).Width(300))
+        {
+            ComboBox(Wood, Woods, ChangeCommand, "Wood", descriptions: Uses, id: "wood", label: "Wood");
+            ChipField(Woodpile, Woods, ChangeCommand, id: "pile", label: "Pile");
+        }
+    }
+
+    [Command]
+    private void Change() => Changes++;
+}
+
+public class ComboFilterTests
+{
+    private static HeadlessHost Open(WoodApp app, FontLibrary fonts)
+    {
+        var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 500, Fonts = fonts });
+        host.Settle();
+        return host;
+    }
+
+    private static string Options(HeadlessHost host) => string.Join(
+        ", ",
+        host.Semantics().Where(node => node.Role == Role.Option).Select(node => $"{node.Name}: {node.Description}"));
+
+    [Test]
+    public async Task TheListShowsWhatHoldsTheTypedText()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new WoodApp();
+        using HeadlessHost host = Open(app, fonts);
+        host.Focus("Wood", Role.TextField);
+        host.Type("PI");
+        host.Settle();
+        await Assert.That(Options(host)).IsEqualTo("Pine: Shelves, Pitch pine: Floors");
+        host.Key(Keys.Down);
+        host.Key(Keys.Down);
+        host.Key(Keys.Enter);
+        host.Settle();
+        await Assert.That((app.Wood.Value, app.Wood.Picked)).IsEqualTo(("Pitch pine", 4));
+
+        // Opened on the wood it has, it's all of them to choose another from.
+        host.Key(Keys.Down);
+        host.Settle();
+        await Assert.That(Options(host).Split(", ").Length).IsEqualTo(5);
+    }
+
+    [Test]
+    public async Task AClickTakesTheRowClicked()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new WoodApp();
+        using HeadlessHost host = Open(app, fonts);
+        host.Focus("Wood", Role.TextField);
+        host.Type("spr");
+        host.Settle();
+        host.Click("Spruce", Role.Option);
+        await Assert.That((app.Wood.Value, app.Wood.Picked)).IsEqualTo(("Spruce", 3));
+    }
+
+    [Test]
+    public async Task WhatIsAChipAlreadyIsNotSuggested()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new WoodApp();
+        app.Woodpile.Chips.Add("Pine");
+        using HeadlessHost host = Open(app, fonts);
+        host.Focus("Pile", Role.TextField);
+        host.Type("pi");
+        host.Settle();
+        await Assert.That(Options(host)).IsEqualTo("Pitch pine: ");
+        // Down and Enter with no frame between, as a script or a fast hand does it.
+        host.Key(Keys.Escape);
+        host.Key(Keys.Down);
+        host.Key(Keys.Enter);
+        await Assert.That(app.Woodpile.Chips[^1]).IsEqualTo("Pitch pine");
+    }
+
+    [Test]
+    public async Task AnAppThatChoosesItsOwnIsShownThemAll()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new WoodApp();
+        app.Wood.Filters = false;
+        using HeadlessHost host = Open(app, fonts);
+        host.Focus("Wood", Role.TextField);
+        host.Type("timber");
+        host.Settle();
+        await Assert.That(Options(host).Split(", ").Length).IsEqualTo(5);
+    }
+}
+
 // A combo box's suggestions with what each is for beside it, as a datalist's labels are: split sizes with their discs.
 public class ComboDescriptionTests
 {

@@ -57,7 +57,17 @@ internal sealed class CocoaFileDialogs(nint owner) : IFileDialogHost
                 Objc.Call(panel, Objc.Sel("setMessage:"), Objc.String(title));
             }
 
-            SetLocation(panel, request.Location, save);
+            if (request.Location is { Length: > 0 } folder)
+            {
+                nint url = Objc.Send(Objc.Class("NSURL"), Objc.Sel("fileURLWithPath:"), Objc.String(folder));
+                Objc.Call(panel, Objc.Sel("setDirectoryURL:"), url);
+            }
+
+            if (save && request.FileName is { Length: > 0 } name)
+            {
+                Objc.Call(panel, Objc.Sel("setNameFieldStringValue:"), Objc.String(name));
+            }
+
             SetFilters(panel, request.Filters);
             Objc.Call(_owner, Objc.Sel("makeKeyAndOrderFront:"), 0);
             const nint Ok = 1; // NSModalResponseOK
@@ -86,28 +96,6 @@ internal sealed class CocoaFileDialogs(nint owner) : IFileDialogHost
         finally
         {
             Objc.PoolPop(pool);
-        }
-    }
-
-    // A folder to start in; for Save, a path's file name is the name offered.
-    private static void SetLocation(nint panel, string? location, bool save)
-    {
-        if (location is not { Length: > 0 })
-        {
-            return;
-        }
-
-        string folder = location;
-        if (save && !Directory.Exists(location))
-        {
-            folder = Path.GetDirectoryName(location) ?? "";
-            Objc.Call(panel, Objc.Sel("setNameFieldStringValue:"), Objc.String(Path.GetFileName(location)));
-        }
-
-        if (folder.Length > 0)
-        {
-            nint url = Objc.Send(Objc.Class("NSURL"), Objc.Sel("fileURLWithPath:"), Objc.String(folder));
-            Objc.Call(panel, Objc.Sel("setDirectoryURL:"), url);
         }
     }
 

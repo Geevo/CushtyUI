@@ -1215,7 +1215,8 @@ public sealed partial class EditorPage : GalleryView
         {
             Kind = FileDialogKind.Save,
             Title = exporting ? "Export " + doc.Name : "Save " + doc.Name,
-            Location = System.IO.Path.Combine(folder, name),
+            Location = folder,
+            FileName = name,
             Filters = filters,
         };
         FileDialogResult answer = await ShowFileDialog(dialog);

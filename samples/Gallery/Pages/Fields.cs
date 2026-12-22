@@ -43,15 +43,7 @@ public sealed partial class FieldsPage : GalleryView
     private readonly ColorState _colour = new(ColorF.FromRgb(0x18B6F5));
     private readonly SelectState _plan = new(1);
     private readonly ComboState _city = new();
-    private readonly List<string> _cityMatches = new(SampleData.Cities.Length);
     private readonly ChipState _labels = MakeLabels();
-    private readonly List<string> _labelMatches = new(Labels.Length);
-
-    public FieldsPage()
-    {
-        Match(SampleData.Cities, "", _cityMatches);
-        Match(Labels, "", _labelMatches, _labels.Chips);
-    }
 
     // A wavy line under each use of a name the code doesn't declare, found again when the text changes.
     private void MarkUndeclared()
@@ -228,7 +220,7 @@ public sealed partial class FieldsPage : GalleryView
             using (Column().Gap(6))
             {
                 FieldLabel(1, "City");
-                ComboBox(_city, _cityMatches, CityChangedCommand, "Start typing a city", label: "City")
+                ComboBox(_city, SampleData.Cities, PickedCommand, "Start typing a city", label: "City")
                     .FillWidth();
                 string city = _city.Value.Length == 0 ? "None picked yet." : _city.Value;
                 Text(city).Small().Muted();
@@ -237,7 +229,7 @@ public sealed partial class FieldsPage : GalleryView
             using (Column().Gap(6))
             {
                 FieldLabel(1, "Labels");
-                ChipField(_labels, _labelMatches, LabelsChangedCommand, "Add a label", label: "Labels")
+                ChipField(_labels, Labels, PickedCommand, "Add a label", label: "Labels")
                     .FillWidth();
                 Text($"{_labels.Chips.Count} labels").Small().Muted();
             }
@@ -303,40 +295,12 @@ public sealed partial class FieldsPage : GalleryView
         return kinds >= 3 && password.Length >= 14 ? 4 : 3;
     }
 
-    // Suggestions for what is typed: the app's own list, filtered into a list kept from render to render.
-    internal static void Match(string[] all, ReadOnlySpan<char> text, List<string> into, List<string>? except = null)
-    {
-        into.Clear();
-        text = text.Trim();
-        foreach (string item in all)
-        {
-            bool starts = item.AsSpan().StartsWith(text, StringComparison.OrdinalIgnoreCase);
-            if (starts && (except == null || !except.Contains(item)))
-            {
-                into.Add(item);
-            }
-        }
-    }
-
     [Command]
     private void Reveal() => _revealed = !_revealed;
 
-    // What is typed in the combo box or the chip field picks the suggestions under it.
+    // The page says which city is picked and how many labels there are: a render is all it takes.
     [Command]
-    private void CityChanged()
+    private void Picked()
     {
-        if (_city.Event == ComboEvent.Edited)
-        {
-            Match(SampleData.Cities, _city.Editor.Text, _cityMatches);
-        }
-    }
-
-    [Command]
-    private void LabelsChanged()
-    {
-        if (_labels.Event is ComboEvent.Edited or ComboEvent.ChipAdded or ComboEvent.ChipRemoved)
-        {
-            Match(Labels, _labels.Editor.Text, _labelMatches, _labels.Chips);
-        }
     }
 }

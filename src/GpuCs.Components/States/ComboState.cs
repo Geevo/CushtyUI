@@ -7,7 +7,7 @@ namespace GpuCs.UI;
 public enum ComboEvent : byte
 {
     None,
-    /// <summary>The text was edited: filter the suggestions for <see cref="ComboState.Editor"/>'s text.</summary>
+    /// <summary>The text was edited, to look up the suggestions for it if they aren't all to hand.</summary>
     Edited,
     /// <summary>
     /// A suggestion was taken: <see cref="ComboState.Picked"/> is its index, <see cref="ComboState.Value"/> its text.
@@ -28,11 +28,11 @@ public enum ComboEvent : byte
 }
 
 /// <summary>
-/// App-owned state of a <c>ComboBox</c>: keep one instance per field and pass it on every render
-/// with the suggestions for its text, which the app filters. Typing delivers the field's message with
-/// <see cref="Event"/> <see cref="ComboEvent.Edited"/> and opens the list; Down and Up move through it while the
-/// text keeps the focus, and Enter or a click takes a suggestion into the text. Escape closes the list; with it
-/// closed it is the page's, if the page binds it or the field is in a dialog, and clears the text if not.
+/// App-owned state of a <c>ComboBox</c>: keep one instance per field and pass it on every render with everything it
+/// may suggest; the list shows what holds the typed text (see <see cref="Filters"/>). Typing delivers the field's
+/// message with <see cref="Event"/> <see cref="ComboEvent.Edited"/> and opens the list; Down and Up move through it
+/// while the text keeps the focus, and Enter or a click takes a suggestion into the text. Escape closes the list; with
+/// it closed it is the page's, if the page binds it or the field is in a dialog, and clears the text if not.
 /// </summary>
 /// <param name="mustMatch">The text must be one of the suggestions: other text is put back on Enter or leaving.</param>
 public class ComboState(bool mustMatch = false) : ControlState, IValueSource
@@ -46,6 +46,13 @@ public class ComboState(bool mustMatch = false) : ControlState, IValueSource
     /// <summary>Only a suggestion can be accepted; other text goes back to <see cref="Value"/>.</summary>
     public bool MustMatch { get; set; } = mustMatch;
 
+    /// <summary>
+    /// Whether the list shows only the suggestions that hold the typed text, in either case, and in a chip field leaves
+    /// out those that are chips already: on, unless the app chooses them itself (a server's answer, a looser match).
+    /// Opened with the accepted text unchanged, it shows them all.
+    /// </summary>
+    public bool Filters { get; set; } = true;
+
     /// <summary>The list of suggestions is open (it shows when there are any).</summary>
     public bool IsOpen { get; internal set; }
 
@@ -55,7 +62,9 @@ public class ComboState(bool mustMatch = false) : ControlState, IValueSource
     /// <summary>What happened last.</summary>
     public ComboEvent Event { get; internal set; }
 
-    /// <summary>The index, in the suggestions of that render, of the suggestion last taken; -1 for free text.</summary>
+    /// <summary>
+    /// The index, in the suggestions the app gave, of the one last taken; -1 for free text.
+    /// </summary>
     public int Picked { get; internal set; } = -1;
 
     /// <summary>The accepted text: the last suggestion taken or free text committed.</summary>
@@ -77,28 +86,77 @@ public class ComboState(bool mustMatch = false) : ControlState, IValueSource
         Picked = -1;
     }
 
-    // The suggestions of the last render (the app's list, not copied).
+    // The suggestions of the last render (the app's list, not copied), and how many rows of them the list shows.
     internal IReadOnlyList<string> Suggestions = [];
     internal int Count;
 
-    /// <summary>Binds the current render's filtered suggestions and clamps <see cref="Active"/>.</summary>
+    // Which suggestion each row of the list is, while it leaves some out.
+    private int[] _rows = [];
+    private bool _filtered;
+
+    /// <summary>Binds the current render's suggestions and clamps <see cref="Active"/>.</summary>
     public void BindSuggestions(IReadOnlyList<string> suggestions)
     {
         Suggestions = suggestions;
-        Count = suggestions.Count;
+        ChooseRows();
         if (Active >= Count)
         {
             Active = Count - 1;
         }
     }
 
-    internal string Suggestion(int index) => (uint)index < (uint)Count ? Suggestions[index] : "";
+    // The suggestion a row of the list shows, as an index into the app's.
+    internal int SuggestionAt(int row) => _filtered && (uint)row < (uint)Count ? _rows[row] : row;
+
+    internal string Suggestion(int index) => (uint)index < (uint)Suggestions.Count ? Suggestions[index] : "";
+
+    // The rows the open list shows. A closed one's aren't worked out: opening it does.
+    private void ChooseRows()
+    {
+        Count = Suggestions.Count;
+        _filtered = Filters && IsOpen;
+        if (!_filtered)
+        {
+            return;
+        }
+
+        if (_rows.Length < Count)
+        {
+            _rows = new int[Math.Max(Count, _rows.Length * 2)];
+        }
+
+        ReadOnlySpan<char> typed = Editor.Text.SequenceEqual(Value) ? default : Editor.Text.Trim();
+        int rows = 0;
+        for (int i = 0; i < Count; i++)
+        {
+            string suggestion = Suggestions[i];
+            if (suggestion.AsSpan().Contains(typed, StringComparison.OrdinalIgnoreCase) && Offers(suggestion))
+            {
+                _rows[rows++] = i;
+            }
+        }
+
+        Count = rows;
+    }
+
+    // Whether a suggestion that holds the text is worth showing.
+    private protected virtual bool Offers(string suggestion) => true;
+
+    // Opens a closed list. An open one's rows stay as drawn until the next render, for a click on what is on screen.
+    private void OpenList()
+    {
+        if (!IsOpen)
+        {
+            IsOpen = true;
+            ChooseRows();
+        }
+    }
 
     // The suggestion that is the text (ignoring case), or -1.
     internal int MatchIndex()
     {
         ReadOnlySpan<char> text = Editor.Text;
-        for (int i = 0; i < Count; i++)
+        for (int i = 0; i < Suggestions.Count; i++)
         {
             if (text.Equals(Suggestions[i], StringComparison.OrdinalIgnoreCase))
             {
@@ -109,7 +167,7 @@ public class ComboState(bool mustMatch = false) : ControlState, IValueSource
         return -1;
     }
 
-    // Takes suggestion i: in a combo box it becomes the text; a chip field makes it a chip.
+    // Takes the suggestion at an index of the app's: in a combo box it becomes the text; a chip field makes it a chip.
     internal virtual bool Take(int index)
     {
         Close();
@@ -171,10 +229,10 @@ public class ComboState(bool mustMatch = false) : ControlState, IValueSource
     /// <summary>The list shows.</summary>
     internal bool ListShows => IsOpen && Count > 0;
 
-    // The text was edited: the list opens, and the app filters for the new text.
+    // The text was edited: the list opens, on what holds the new text.
     protected override void OnEdited()
     {
-        IsOpen = true;
+        OpenList();
         Active = -1;
         Event = ComboEvent.Edited;
         Redraw();
@@ -216,7 +274,7 @@ public class ComboState(bool mustMatch = false) : ControlState, IValueSource
 
         if (expand)
         {
-            IsOpen = true;
+            OpenList();
         }
         else
         {
@@ -240,7 +298,7 @@ public class ComboState(bool mustMatch = false) : ControlState, IValueSource
     {
         FocusMainPart();
         Redraw();
-        if (Take(part))
+        if (Take(SuggestionAt(part)))
         {
             Send();
         }
@@ -304,7 +362,7 @@ public class ComboState(bool mustMatch = false) : ControlState, IValueSource
         switch (key)
         {
             case Keys.Down when plain:
-                IsOpen = true;
+                OpenList();
                 MoveActive(0);
                 return true;
             case Keys.Enter or Keys.KeypadEnter when plain:
@@ -327,7 +385,7 @@ public class ComboState(bool mustMatch = false) : ControlState, IValueSource
         Redraw();
         bool wasOpen = IsOpen;
         bool onSuggestion = ListShows && Active >= 0;
-        bool changed = onSuggestion ? Take(Active) : Accept();
+        bool changed = onSuggestion ? Take(SuggestionAt(Active)) : Accept();
         if (changed)
         {
             Send();
@@ -492,6 +550,9 @@ public sealed class ChipState : ComboState
 
     private protected override bool KeepsEnter => !Editor.Text.IsEmpty;
 
+    // One that is a chip already would be refused.
+    private protected override bool Offers(string suggestion) => AllowDuplicates || !Has(suggestion, out _);
+
     private protected override void TakePart(int part)
     {
         if (part > FirstRemovePart)
@@ -655,17 +716,11 @@ public sealed class ChipState : ComboState
 
     private bool Add(string chip)
     {
-        if (!AllowDuplicates)
+        if (!AllowDuplicates && Has(chip, out string had))
         {
-            foreach (string had in Chips)
-            {
-                if (string.Equals(had, chip, StringComparison.OrdinalIgnoreCase))
-                {
-                    Refused = had;
-                    Event = ComboEvent.ChipRefused;
-                    return true; // the app hears of it; the text stays to correct
-                }
-            }
+            Refused = had;
+            Event = ComboEvent.ChipRefused;
+            return true; // the app hears of it; the text stays to correct
         }
 
         Chips.Add(chip);
@@ -673,6 +728,22 @@ public sealed class ChipState : ComboState
         SelectedChip = -1;
         Event = ComboEvent.ChipAdded;
         return true;
+    }
+
+    // Whether there's a chip of this text, in either case, and its own text.
+    private bool Has(string chip, out string had)
+    {
+        foreach (string each in Chips)
+        {
+            if (string.Equals(each, chip, StringComparison.OrdinalIgnoreCase))
+            {
+                had = each;
+                return true;
+            }
+        }
+
+        had = "";
+        return false;
     }
 
     internal bool RemoveAt(int index)

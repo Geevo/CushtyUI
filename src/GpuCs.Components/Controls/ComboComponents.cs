@@ -300,7 +300,7 @@ public static partial class UiComponents
             return;
         }
 
-        int shown = Math.Min(suggestions.Count, Ui<TMsg>.ComboVisibleRows);
+        int shown = Math.Min(state.Count, Ui<TMsg>.ComboVisibleRows);
         using (ui.Popup(id: ComboListKey, role: Role.ListBox)
             .Pad(0))
         {
@@ -308,7 +308,7 @@ public static partial class UiComponents
                 .FillWidth()
                 .Height((shown * ComboRowHeight) + 8)
                 .Pad(4)
-                .Virtualize(suggestions.Count, ComboRowHeight)
+                .Virtualize(state.Count, ComboRowHeight)
                 .Scrollbars()
                 .Tag(state);
             using (list)
@@ -316,8 +316,9 @@ public static partial class UiComponents
                 ReadOnlySpan<char> typed = state.Editor.Text.Trim();
                 foreach (int row in list.RowsOnScreen)
                 {
-                    string? description = descriptions != null && row < descriptions.Count ? descriptions[row] : null;
-                    ComboRow(ui, state, suggestions[row], description, typed, row);
+                    int index = state.SuggestionAt(row);
+                    bool described = descriptions != null && index < descriptions.Count;
+                    ComboRow(ui, state, suggestions[index], described ? descriptions![index] : null, typed, row);
                 }
             }
         }

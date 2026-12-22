@@ -54,7 +54,9 @@ public sealed unsafe class SdlFileDialogs(Sdl3Window window) : IFileDialogHost
             Sdl.SDL_SetPointerProperty(properties, windowKey, _window.Handle);
             bool many = dialog.AllowMany && dialog.Kind != FileDialogKind.Save;
             Sdl.SDL_SetBooleanProperty(properties, manyKey, many ? (byte)1 : (byte)0);
-            SetString(properties, locationKey, dialog.Location);
+            string? name = dialog.Kind == FileDialogKind.Save ? dialog.FileName : null;
+            string? start = name == null ? dialog.Location : Path.Combine(dialog.Location ?? "", name);
+            SetString(properties, locationKey, start);
             SetString(properties, titleKey, dialog.Title);
             int type = dialog.Kind switch
             {

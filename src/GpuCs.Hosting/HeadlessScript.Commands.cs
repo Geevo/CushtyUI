@@ -203,7 +203,8 @@ public static partial class HeadlessScript
                 }
 
                 string location = dialog.Location != null ? $" location=\"{dialog.Location}\"" : "";
-                output.WriteLine($"{kind} dialog{title}{many}{location}" + filters);
+                string name = dialog.FileName != null ? $" name=\"{dialog.FileName}\"" : "";
+                output.WriteLine($"{kind} dialog{title}{many}{location}{name}" + filters);
             }
 
             if (dialogs.Count == 0)

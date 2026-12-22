@@ -158,9 +158,14 @@ internal sealed unsafe partial class Win32FileDialogs(nint owner) : IFileDialogH
             }
         }
 
-        if (request.Location is { Length: > 0 } location)
+        if (request.Kind == FileDialogKind.Save && request.FileName is { Length: > 0 } name)
         {
-            StartAt(dialog, location, request.Kind == FileDialogKind.Save, strings);
+            Call(dialog, SetFileNameSlot, Pin(name, strings));
+        }
+
+        if (request.Location is { } folder && Directory.Exists(folder))
+        {
+            StartIn(dialog, folder);
         }
     }
 
@@ -177,21 +182,8 @@ internal sealed unsafe partial class Win32FileDialogs(nint owner) : IFileDialogH
         return string.Join(';', extensions.Select(extension => "*." + extension.TrimStart('*', '.')));
     }
 
-    // A folder to start in; for Save, a path whose folder is that and whose name is the one offered.
-    private static void StartAt(nint dialog, string location, bool save, List<GCHandle> strings)
+    private static void StartIn(nint dialog, string folder)
     {
-        string folder = location;
-        if (save && !Directory.Exists(location))
-        {
-            folder = Path.GetDirectoryName(location) ?? "";
-            Call(dialog, SetFileNameSlot, Pin(Path.GetFileName(location), strings));
-        }
-
-        if (folder.Length == 0 || !Directory.Exists(folder))
-        {
-            return;
-        }
-
         Guid shellItem = ShellItemInterface;
         nint item;
         fixed (char* path = folder)

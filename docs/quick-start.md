@@ -178,7 +178,8 @@ means the dialog's element (`click "Refund" button`).
   while unsaved, and middle-click close.
 - A text button already has a name. Give an icon-only button `label: "Close"`. Add `id: "email"` when code calls
   `Focus("email")`, or use a data id for a row whose identity must survive reordering.
-- `ComboBox(state, values, Changed, descriptions: labels)`: each value with what it's for beside it, muted.
+- `ComboBox(state, values, Changed)` shows the values that hold what's typed (`Filters = false` on its state: all it's
+  given); `descriptions: labels` puts what each is for beside it, muted.
 - Command palette: `readonly PaletteState _palette = new();`, a `PaletteCommand<Command>[]` made once
   (`new("Bold", BoldCommand, "Format", chord, icon, Keywords: "strong")`), `CommandPalette(_palette, commands,
   ClosePaletteCommand)` (nothing while closed), opened by `_palette.Open()` from `Shortcut(Keys.P, Ctrl|Shift, ...)`;
@@ -268,8 +269,8 @@ means the dialog's element (`click "Refund" button`).
   any thread; a headless `wait "Reply" 5` lets real time pass for it.
 - Files and popups: `FileDialogResult answer = await ShowFileDialog(new FileDialog { Kind = FileDialogKind.Open,
   AllowMany = true })` in an `async void` command, then `answer.Paths` (empty if cancelled; headless `dialog a.txt
-  b.txt` answers it). To save, `Kind = FileDialogKind.Save, Location = "report.csv"` suggests the name (or a whole
-  path), and `answer.Path` is where to write, null if cancelled. `using (Popup(PopupPlacement.AboveEnd).OnDismiss(CloseCommand))` inside the button it opens from
+  b.txt` answers it). To save, `Kind = FileDialogKind.Save, FileName = "report.csv"` suggests the name
+  (`Location` is the folder to start in), and `answer.Path` is where to write, null if cancelled. `using (Popup(PopupPlacement.AboveEnd).OnDismiss(CloseCommand))` inside the button it opens from
   (`Below Above Start End BelowEnd AboveEnd`). An app styled like a web page sets
   `ClickCursor = PointerCursor.Pointer` for the hand over what can be clicked; a chromeless top bar takes
   `.WindowDrag()`. A dialog that closes on a press outside it, as a picker does: `Dialog().OnDismiss(CloseCommand)

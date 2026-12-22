@@ -678,7 +678,7 @@ Toasts, banners, expanders, combo boxes and chips:
 readonly ToastState _toasts = new();
 readonly ComboState _country = new();                              // new(mustMatch: true): only a suggestion
 readonly ChipState _to = new();
-readonly List<string> _countries = [], _people = [];               // the app's suggestions for the typed text
+readonly string[] _countries = [...], _people = [...];              // all of them: the list shows what holds the text
 
 if (_offline)
 {
@@ -702,7 +702,7 @@ Toasts(_toasts, ToastCommand);                                        // last: a
 [Command]
 private void Country()
 {
-    if (_country.Event == ComboEvent.Edited) { /* filter _countries for _country.Editor.Text */ }
+    if (_country.Event == ComboEvent.Picked) { /* _countries[_country.Picked], or _country.Value */ }
 }
 
 [Command]
@@ -724,7 +724,8 @@ the banner's own words, omit `text:` and put a `Paragraph` first in the block. I
 the room the actions leave. An expander's
 body springs open and shut; `Accordion()` holds several. The combo box and chip field keep the focus in
 their text while Down, Up and Enter work the list (`descriptions:` puts what each suggestion is for beside it,
-4480m with "4480 MB (DVD)", as a datalist's labels do); chips wrap onto more lines as the box fills, and
+4480m with "4480 MB (DVD)", as a datalist's labels do). Their list shows the suggestions that hold the typed text; with `Filters = false` on the
+state it shows what it's given, for an app that looks them up itself on `ComboEvent.Edited`. Chips wrap onto more lines as the box fills, and
 `.WrapItems()` does the same for any row, each line placed by its `Justify` as CSS's `flex-wrap` does;
 `.WrapItems(Wrapping.Balanced)` fills its lines evenly, so seven tiles that fit six to a line go four and three.
 
@@ -1055,8 +1056,8 @@ private async void OpenFiles()
         Load(path);
     }
 }
-// To save: new FileDialog { Kind = FileDialogKind.Save, Location = "report.csv" }. Location is the folder to open in,
-// or for Save the file suggested, a name alone or a whole path; answer.Path is where to write, null if cancelled.
+// To save: new FileDialog { Kind = FileDialogKind.Save, FileName = "report.csv" }, the name suggested; Location is the
+// folder any of them starts in. answer.Path is where to write, null if cancelled.
 // ShowFileDialog(dialog, OpenedCommand) runs a command with the answer instead, read there as FileDialogAnswer.
 
 [Command]

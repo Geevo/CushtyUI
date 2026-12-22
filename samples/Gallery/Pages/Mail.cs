@@ -42,9 +42,9 @@ public sealed partial class MailPage(GalleryApp app) : GalleryView
     ];
 
     private readonly GalleryApp _app = app;
-    private readonly ChipState _to = new();
-    private readonly ChipState _copyTo = new();
-    private readonly ChipState _blindCopyTo = new();
+    private readonly ChipState _to = new() { Filters = false }; // found by address too
+    private readonly ChipState _copyTo = new() { Filters = false };
+    private readonly ChipState _blindCopyTo = new() { Filters = false };
     private readonly List<string> _toMatches = [];
     private readonly List<string> _copyToMatches = [];
     private readonly List<string> _blindCopyToMatches = [];
