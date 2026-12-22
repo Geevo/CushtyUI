@@ -170,8 +170,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
     private bool _orderDirty;
     // Layouts of removed elements, for the next label: a slot that only ever held boxes would otherwise
     // allocate one the first time it holds text, which a long-running list does for a long time.
-    private TextLayout[] _spareTexts = new TextLayout[16];
-    private int _spareTextCount;
+    private readonly SpareTexts _spareTexts = new();
     private readonly NodeStore<TMsg> _dismiss = new();
     private readonly NodeStore<TMsg> _contextMenus = new();
     private readonly NodeStore<TMsg> _middleClicks = new();
@@ -1337,53 +1336,12 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
             return;
         }
 
-        if (_spareTextCount == _spareTexts.Length)
-        {
-            Array.Resize(ref _spareTexts, _spareTextCount * 2);
-        }
-
-        _spareTexts[_spareTextCount++] = spare;
+        _spareTexts.Add(spare);
         _nodes[node].TextLayout = null;
     }
 
-    // Best fit among the newest spares: the smallest that holds the text, else the largest. Taking
-    // just the top hands a date to a layout that held "Folder", so rows scrolling in grew one recycled
-    // layout after another for many passes; matched by size, each kind of text keeps finding a layout
-    // that already fits it.
-    private TextLayout SpareText(int length)
-    {
-        if (_spareTextCount == 0)
-        {
-            return new TextLayout();
-        }
-
-        int best = _spareTextCount - 1, stop = Math.Max(0, _spareTextCount - 32);
-        int bestCap = _spareTexts[best].Capacity;
-        for (int i = best - 1; i >= stop && bestCap != length; i--)
-        {
-            int cap = _spareTexts[i].Capacity;
-            bool fits = cap >= length, bestFits = bestCap >= length;
-            if (fits ? !bestFits || cap < bestCap : !bestFits && cap > bestCap)
-            {
-                best = i;
-                bestCap = cap;
-            }
-        }
-        // None of those fits: look through the older ones before growing one.
-        for (int i = stop - 1; i >= 0 && bestCap < length; i--)
-        {
-            if (_spareTexts[i].Capacity >= length)
-            {
-                best = i;
-                bestCap = _spareTexts[i].Capacity;
-            }
-        }
-
-        TextLayout layout = _spareTexts[best];
-        _spareTexts[best] = _spareTexts[--_spareTextCount];
-        _spareTexts[_spareTextCount] = null!;
-        return layout;
-    }
+    private TextLayout SpareText(int length) =>
+        _spareTexts.TakeFitting(length) ?? _spareTexts.TakeLargest() ?? new TextLayout();
 
     // A text that outgrows its layout trades it for a spare that holds it, if there is one, and only
     // grows a layout when none does. Best fit hands a short label the smallest spare that holds it; a
@@ -1391,19 +1349,12 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
     // each time a filter brought the rows back, while larger spares sat unused.
     private bool TradeText(int node, ref TextLayout layout, int length)
     {
-        if (layout.Capacity >= length || _spareTextCount == 0)
+        if (layout.Capacity >= length || _spareTexts.TakeFitting(length) is not { } spare)
         {
             return false;
         }
 
-        TextLayout spare = SpareText(length);
-        if (spare.Capacity < length)
-        {
-            _spareTexts[_spareTextCount++] = spare; // there was room: it just came out
-            return false;
-        }
-
-        _spareTexts[_spareTextCount++] = layout;
+        _spareTexts.Add(layout);
         _nodes[node].TextLayout = layout = spare;
         return true;
     }
