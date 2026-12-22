@@ -87,27 +87,14 @@ public sealed unsafe partial class CocoaWindow
 
         nint pool = Objc.PoolPush();
         nint board = Objc.Send(info, Objc.Sel("draggingPasteboard"));
-        nint items = Objc.Send(board, Objc.Sel("pasteboardItems"));
-        bool any = false;
-        nint count = items == 0 ? 0 : Objc.Send(items, Sels.Count);
-        nint stringForType = Objc.Sel("stringForType:");
-        for (nint i = 0; i < count; i++)
+        List<string> paths = CocoaApp.FilesOn(board);
+        foreach (string path in paths)
         {
-            nint item = Objc.Send(items, Sels.ObjectAtIndex, i);
-            nint address = Objc.Send(item, stringForType, Objc.String(FileUrlType));
-            if (address != 0)
-            {
-                nint url = Objc.Send(Objc.Class("NSURL"), Objc.Sel("URLWithString:"), address);
-                string path = url == 0 ? "" : Objc.Text(Objc.Send(url, Objc.Sel("path")));
-                if (path.Length > 0)
-                {
-                    window.Pieces(PlatformEventKind.DropFile, path);
-                    any = true;
-                }
-            }
+            window.Pieces(PlatformEventKind.DropFile, path);
         }
 
-        if (!any && Objc.Send(board, stringForType, Objc.String(PlainTextType)) is not 0 and nint text)
+        nint text = paths.Count > 0 ? 0 : Objc.Send(board, Objc.Sel("stringForType:"), Objc.String(PlainTextType));
+        if (text != 0)
         {
             window.Pieces(PlatformEventKind.DropText, Objc.Text(text));
         }

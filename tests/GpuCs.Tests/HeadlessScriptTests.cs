@@ -3,6 +3,7 @@ using GpuCs.Compositing;
 using GpuCs.Diagnostics;
 using GpuCs.Hosting;
 using GpuCs.Platform;
+using GpuCs.Platform.Win32;
 using GpuCs.Text;
 using GpuCs.Text.FreeType;
 using GpuCs.UI;
@@ -37,11 +38,124 @@ internal sealed partial class TwoOfEachApp : App
     private void Nothing() => Moved = "";
 }
 
+// A board as an app of its own draws it: it hears the wheel, a drag and a right click where they land, and
+// takes a paste.
+internal sealed partial class PlotApp : App
+{
+    public readonly TextEditor Note = new("");
+    public readonly List<string> Heard = [];
+    private readonly WheelState _wheel = new();
+    private readonly PointerDrag _drag = new();
+
+    protected override void Render()
+    {
+        using (Column(id: "page").OnKey(Keys.V, KeyModifiers.Ctrl, PasteCommand))
+        {
+            Box(id: "board", role: Role.Group, label: "Board").Size(300, 200)
+                .OnWheel(_wheel, ZoomCommand)
+                .OnDrag(_drag, PressCommand)
+                .OnContextMenu(OpenMenuCommand);
+            TextField(Note, id: "note", label: "Note");
+        }
+    }
+
+    [Command]
+    private void Zoom() => Heard.Add($"wheel {_wheel.Point.X},{_wheel.Point.Y} {_wheel.Modifiers}");
+
+    [Command]
+    private void Press()
+    {
+        if (_drag.Phase == DragPhase.Down)
+        {
+            Heard.Add($"press {_drag.Modifiers}");
+        }
+    }
+
+    [Command]
+    private void OpenMenu() => Heard.Add("menu");
+
+    [Command]
+    private void Paste()
+    {
+        Heard.AddRange(ClipboardFiles().Select(Path.GetFileName)!);
+        if (ClipboardImage() is { } image)
+        {
+            Heard.Add($"image {Convert.ToHexString(image, 1, 3)}");
+        }
+    }
+}
+
 /// <summary>The headless script: each command a page's author runs (check, sweep, shot, tree, dump, alloc, film, diff)
 /// and what it prints.</summary>
 [NotInParallel] // alloc counts what the frames allocate
 public class HeadlessScriptTests
 {
+    // Ctrl with the wheel, Shift with a drag, and a wheel and a right click away from an element's middle.
+    [Test]
+    public async Task TheWheelADragAndAMenuTakeAPointAndHeldKeys()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new PlotApp();
+        using var host = new HeadlessHost(app, new HeadlessOptions { Fonts = fonts, Render = false });
+        host.Settle();
+        (int code, string output) = RunLines(host,
+            "scroll 40 30 120 ctrl\nscroll \"Board\" 120\ndrag 20 20 90 90 shift\nmenu 50 60\n");
+        await Assert.That(code).IsEqualTo(0).Because(output);
+        await Assert.That(string.Join('|', app.Heard))
+            .IsEqualTo("wheel 40,30 Ctrl|wheel 150,100 None|press Shift|menu");
+    }
+
+    // Files and a picture copied elsewhere reach the page's own Ctrl+V, a field's focus or not; text is the field's.
+    [Test]
+    public async Task APastedFileOrPictureReachesThePageFromAFocusedField()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new PlotApp();
+        using var host = new HeadlessHost(app, new HeadlessOptions { Fonts = fonts, Render = false });
+        host.Settle();
+        string bitmap = Path.GetTempFileName();
+        await File.WriteAllBytesAsync(bitmap, Win32Clipboard.BitmapFile(OnePixel())!);
+        try
+        {
+            (int code, string output) = RunLines(host,
+                "focus \"Note\"\nclipboard files a.txt b.png\nkey ctrl+v\n"
+                + $"clipboard image \"{bitmap}\"\nkey ctrl+v\nclipboard text \"hello\"\nkey ctrl+v\nclipboard\n");
+            await Assert.That(code).IsEqualTo(0).Because(output);
+            await Assert.That(output).Contains("text \"hello\"");
+        }
+        finally
+        {
+            File.Delete(bitmap);
+        }
+
+        // The bitmap came as a PNG, whatever the clipboard held it as.
+        await Assert.That(string.Join('|', app.Heard)).IsEqualTo("a.txt|b.png|image 504E47");
+        await Assert.That(app.Note.Value).IsEqualTo("hello");
+    }
+
+    // Windows' clipboard bitmap is a BMP file without its first 14 bytes: the pixels start after its masks.
+    [Test]
+    public async Task AClipboardBitmapBecomesAFileThatDecodes()
+    {
+        byte[] file = Win32Clipboard.BitmapFile(OnePixel())!;
+        bool decoded = GpuCs.Imaging.ImageSource.Decoder.TryDecode(
+            file, out int width, out int height, out byte[] rgba, out string? error);
+        await Assert.That(decoded).IsTrue().Because(error ?? "");
+        await Assert.That((width, height)).IsEqualTo((1, 1));
+        await Assert.That(Convert.ToHexString(rgba)).IsEqualTo("102030FF");
+        await Assert.That(Win32Clipboard.BitmapFile(new byte[12])).IsNull();
+    }
+
+    // A 32-bit bitmap with colour masks, as a screenshot leaves it: one pixel of 10 20 30.
+    private static byte[] OnePixel()
+    {
+        const int BitFields = 3;
+        int[] fields = [40, 1, 1, 1 | (32 << 16), BitFields, 4, 0, 0, 0, 0, 0xFF0000, 0xFF00, 0xFF, 0x102030];
+        byte[] bitmap = new byte[fields.Length * sizeof(int)];
+        Buffer.BlockCopy(fields, 0, bitmap, 0, bitmap.Length);
+        return bitmap;
+    }
+
     // A problem found at every size and in both themes is one line, saying where, not one line a size, theme and row.
     [Test]
     public async Task SweepPrintsAProblemOnceWithWhereItWasFound()

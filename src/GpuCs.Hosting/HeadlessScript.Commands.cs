@@ -108,7 +108,7 @@ public static partial class HeadlessScript
                 Film(host, words, output);
                 break;
             case "menu":
-                host.ContextClick(words[Arg(words, 1)], OnlyRoleAt(words, 2));
+                ContextClick(host, words);
                 break;
             case "drag":
                 Drag(host, words);
@@ -154,6 +154,9 @@ public static partial class HeadlessScript
                 break;
             case "scroll":
                 Scroll(host, words);
+                break;
+            case "clipboard":
+                UseClipboard(host.TextInput, words, output);
                 break;
             case "wait":
                 Wait(host, words, output);
@@ -773,7 +776,25 @@ public static partial class HeadlessScript
         }
     }
 
-    // drag "from" "onto", or x y x y, with hold and nosettle after it.
+    // menu "name" [role], or menu x y: a right click.
+    private static void ContextClick(HeadlessHost host, List<string> words)
+    {
+        if (StartsAtPoint(words))
+        {
+            host.ContextClick(Num(words[1]), Num(words[2]));
+            host.Settle();
+        }
+        else
+        {
+            host.ContextClick(words[Arg(words, 1)], OnlyRoleAt(words, 2));
+        }
+    }
+
+    // A point in place of a name: move 420 310.
+    private static bool StartsAtPoint(List<string> words) =>
+        words.Count >= 3 && IsNumber(words[1]) && IsNumber(words[2]);
+
+    // drag "from" "onto", or x y x y, with the keys held, hold and nosettle after it.
     private static void Drag(HeadlessHost host, List<string> words)
     {
         bool settle = !TakeNoSettle(words, 2);
@@ -784,6 +805,7 @@ public static partial class HeadlessScript
             words.RemoveAt(words.Count - 1);
         }
 
+        KeyModifiers held = TakeModifiers(words);
         bool points = words.Count >= 5
             && IsNumber(words[1])
             && IsNumber(words[2])
@@ -791,7 +813,7 @@ public static partial class HeadlessScript
             && IsNumber(words[4]);
         if (points)
         {
-            host.DragTo(Num(words[1]), Num(words[2]), Num(words[3]), Num(words[4]), release: !hold);
+            host.DragTo(Num(words[1]), Num(words[2]), Num(words[3]), Num(words[4]), release: !hold, modifiers: held);
             if (settle)
             {
                 host.Settle(untilAutoScroll: hold);
@@ -802,7 +824,7 @@ public static partial class HeadlessScript
             int at = 1;
             SemanticNode from = Dragged(host, words, ref at, last: false);
             SemanticNode onto = Dragged(host, words, ref at, last: true);
-            host.Drag(from, onto, release: !hold);
+            host.Drag(from, onto, release: !hold, held);
             if (settle)
             {
                 host.Settle(untilAutoScroll: hold);
@@ -867,6 +889,7 @@ public static partial class HeadlessScript
     // dropfile and droptext: what another app drags, let go on an element.
     private static void DropOnto(HeadlessHost host, List<string> words)
     {
+        bool settle = !TakeNoSettle(words, 3);
         // A role after the name, as other commands take, unless it's a file of that name to drop.
         Role role = RoleAt(words, 2);
         bool hasRole = role != Role.None && !File.Exists(words[2]) && !Directory.Exists(words[2]);
@@ -883,7 +906,10 @@ public static partial class HeadlessScript
             host.DropHeldFiles([.. paths]);
         }
 
-        host.Settle();
+        if (settle)
+        {
+            host.Settle();
+        }
     }
 
     private static void Hover(HeadlessHost host, List<string> words, TextWriter output)
@@ -930,14 +956,25 @@ public static partial class HeadlessScript
         }
     }
 
+    // scroll "name" [role] <down> [across] [keys], the role as click and find take it, or scroll x y <down> ...
     private static void Scroll(HeadlessHost host, List<string> words)
     {
-        // scroll "name" [role] <down> [across], the role as click and find take it.
-        Role role = RoleAt(words, 2);
-        SemanticNode node = host.Find(words[Arg(words, 1)], role);
-        float x = node.Bounds.X + (node.Bounds.Width / 2);
-        float y = node.Bounds.Y + (node.Bounds.Height / 2);
-        int amountAt = role == Role.None ? 2 : 3;
+        KeyModifiers held = TakeModifiers(words);
+        float x, y;
+        int amountAt;
+        if (words.Count >= 4 && StartsAtPoint(words) && IsScroll(words[3]))
+        {
+            (x, y) = (Num(words[1]), Num(words[2]));
+            amountAt = 3;
+        }
+        else
+        {
+            Role role = RoleAt(words, 2);
+            RectF bounds = host.Find(words[Arg(words, 1)], role).Bounds;
+            (x, y) = (bounds.X + (bounds.Width / 2), bounds.Y + (bounds.Height / 2));
+            amountAt = role == Role.None ? 2 : 3;
+        }
+
         string amount = words[Arg(words, amountAt)];
         // top and bottom: a wheel further than any content goes, which stops at the end.
         float down = amount switch
@@ -947,8 +984,49 @@ public static partial class HeadlessScript
             _ => Num(amount),
         };
         float across = words.Count > amountAt + 1 ? Num(words[amountAt + 1]) : 0;
-        host.Wheel(x, y, across, down);
+        host.Wheel(x, y, across, down, held);
         host.Settle();
+
+        static bool IsScroll(string word) => word is "top" or "bottom" || IsNumber(word);
+    }
+
+    // What the clipboard holds, or what a copy in another app would leave on it.
+    private static void UseClipboard(HeadlessTextInput clipboard, List<string> words, TextWriter output)
+    {
+        if (words.Count == 1)
+        {
+            output.WriteLine($"text {Quoted(clipboard.Clipboard)}");
+            foreach (string path in clipboard.ClipboardFiles)
+            {
+                output.WriteLine($"file {Quoted(path)}");
+            }
+
+            if (clipboard.ClipboardImage is { } image)
+            {
+                output.WriteLine($"image, {image.Length} bytes");
+            }
+
+            return;
+        }
+
+        string kind = words[1];
+        string first = words[Arg(words, 2)];
+        clipboard.SetClipboardText(kind == "text" ? RestOf(words, 2) : "");
+        switch (kind)
+        {
+            case "text":
+                break;
+            case "files":
+                clipboard.ClipboardFiles = words.GetRange(2, words.Count - 2).ConvertAll(Path.GetFullPath);
+                break;
+            case "image":
+                clipboard.ClipboardImage = File.ReadAllBytes(first);
+                break;
+            default:
+                throw new ArgumentException($"clipboard takes text, files or image, not \"{kind}\".");
+        }
+
+        static string Quoted(string text) => $"\"{text}\"";
     }
 
     // A picture of the window, or of one element scrolled into view.

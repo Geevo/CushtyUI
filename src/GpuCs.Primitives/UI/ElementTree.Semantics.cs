@@ -430,7 +430,8 @@ public sealed partial class ElementTree<TMsg>
     }
 
     // A control inside another that a person operates apart from it: a tab's close button, an option's remove button,
-    // a field in a table's cell, an editor or a slider in a card that is an option. It is not part of the name of what holds it.
+    // a field in a table's cell, an editor or a slider in a card that is an option. It is not part of the name of what
+    // holds it.
     private bool IsOwnControl(int node) =>
         !_nodes[node].IsSpan
         && !_nodes[node].Inert

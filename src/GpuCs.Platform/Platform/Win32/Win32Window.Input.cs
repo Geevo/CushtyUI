@@ -414,4 +414,10 @@ public sealed unsafe partial class Win32Window
 
     /// <inheritdoc/>
     public int GetClipboardHtml(ref char[] buffer) => Win32Clipboard.GetHtml(_hwnd, ref buffer);
+
+    /// <inheritdoc/>
+    public IReadOnlyList<string> GetClipboardFiles() => Win32Clipboard.GetFiles(_hwnd);
+
+    /// <inheritdoc/>
+    public byte[]? GetClipboardImage() => Win32Clipboard.GetImage(_hwnd);
 }

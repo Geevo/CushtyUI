@@ -775,6 +775,10 @@ public sealed unsafe partial class CocoaWindow : IPlatformWindow
 
     public int GetClipboardHtml(ref char[] buffer) => CocoaApp.GetClipboard(ref buffer, html: true);
 
+    public IReadOnlyList<string> GetClipboardFiles() => CocoaApp.GetClipboardFiles();
+
+    public byte[]? GetClipboardImage() => CocoaApp.GetClipboardImage();
+
     public void SetCursor(PointerCursor cursor) => CocoaApp.SetCursor(cursor);
 
     public void Dispose()

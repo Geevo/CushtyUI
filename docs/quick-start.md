@@ -252,6 +252,9 @@ means the dialog's element (`click "Refund" button`).
   come into it or leave it); an id
   is an int, a long or a string, `id: "ing-7-name"` then `Focus("ing-7-name")`. A miss (no element with that id) is
   printed by the headless script as `note:`. `SetClipboard(text)` and `ClipboardText()` copy and paste;
+  `ClipboardFiles()` are the files copied in a file manager and `ClipboardImage()` a copied picture as a PNG's bytes
+  (`ImageSource.FromEncoded`): read them in a command bound to `.OnKey(Keys.V, KeyModifiers.Ctrl, PasteCommand)` on
+  the page, which a focused field passes on when the clipboard has no text;
   `IsHeadless` is true under `--headless` and in tests (don't open a file manager then). `.Error("Wrong password")`
   on a field turns its border, and its focus ring, red and marks it invalid.
 - Landmarks a screen reader jumps between go on the container as its role: `Column(role: Role.Navigation, label:

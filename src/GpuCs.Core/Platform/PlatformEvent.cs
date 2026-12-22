@@ -227,6 +227,13 @@ public interface ITextInputHost
     /// Reads HTML from the clipboard into <paramref name="buffer"/>; returns the length, 0 when there is none.
     /// </summary>
     int GetClipboardHtml(ref char[] buffer) => 0;
+    /// <summary>The paths of the files on the clipboard, copied in a file manager; empty with none.</summary>
+    IReadOnlyList<string> GetClipboardFiles() => [];
+    /// <summary>
+    /// The picture on the clipboard as an image file's bytes, a PNG where the clipboard has one; null when it has no
+    /// picture.
+    /// </summary>
+    byte[]? GetClipboardImage() => null;
     /// <summary>
     /// Offers <paramref name="text"/> as the primary selection, the text a middle click pastes on Linux: what was last
     /// selected, in this app or another. Nothing where there is none (Windows, macOS).

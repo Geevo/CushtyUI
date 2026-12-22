@@ -1916,6 +1916,12 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
     /// <summary>The text on the clipboard, empty when there is none.</summary>
     protected string ClipboardText() => Context.ClipboardText();
 
+    /// <inheritdoc cref="UiContext.ClipboardFiles"/>
+    protected IReadOnlyList<string> ClipboardFiles() => Context.ClipboardFiles();
+
+    /// <inheritdoc cref="UiContext.ClipboardImage"/>
+    protected byte[]? ClipboardImage() => Context.ClipboardImage();
+
     /// <inheritdoc cref="UiContext.OpenWindow"/>
     protected AppWindow OpenWindow(AppBase app, WindowOptions? options = null) => Context.OpenWindow(app, options);
 

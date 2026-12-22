@@ -389,7 +389,7 @@ internal static unsafe class CocoaApp
     private static nint GeneralPasteboard() =>
         Objc.Send(Objc.Class("NSPasteboard"), Objc.Sel("generalPasteboard"));
 
-    private const string PlainText = "public.utf8-plain-text", Html = "public.html";
+    private const string PlainText = "public.utf8-plain-text", Html = "public.html", FileUrl = "public.file-url";
 
     public static void SetClipboard(ReadOnlySpan<char> text, ReadOnlySpan<char> html)
     {
@@ -427,6 +427,64 @@ internal static unsafe class CocoaApp
 
         Objc.PoolPop(pool);
         return length;
+    }
+
+    public static List<string> GetClipboardFiles()
+    {
+        nint pool = Objc.PoolPush();
+        List<string> paths = FilesOn(GeneralPasteboard());
+        Objc.PoolPop(pool);
+        return paths;
+    }
+
+    /// <summary>The files on a pasteboard, copied in Finder or dragged in.</summary>
+    public static List<string> FilesOn(nint board)
+    {
+        var paths = new List<string>();
+        nint items = Objc.Send(board, Objc.Sel("pasteboardItems"));
+        nint count = items == 0 ? 0 : Objc.Send(items, Sels.Count);
+        for (nint i = 0; i < count; i++)
+        {
+            nint item = Objc.Send(items, Sels.ObjectAtIndex, i);
+            nint address = Objc.Send(item, Objc.Sel("stringForType:"), Objc.String(FileUrl));
+            nint url = address == 0 ? 0 : Objc.Send(Objc.Class("NSURL"), Objc.Sel("URLWithString:"), address);
+            string path = url == 0 ? "" : Objc.Text(Objc.Send(url, Objc.Sel("path")));
+            if (path.Length > 0)
+            {
+                paths.Add(path);
+            }
+        }
+
+        return paths;
+    }
+
+    /// <summary>The picture on the clipboard as a PNG, made of a TIFF where that's all there is; null with none.
+    /// </summary>
+    public static byte[]? GetClipboardImage()
+    {
+        const nint PngFile = 4; // NSBitmapImageFileTypePNG
+        nint pool = Objc.PoolPush();
+        nint board = GeneralPasteboard(), dataForType = Objc.Sel("dataForType:");
+        nint data = Objc.Send(board, dataForType, Objc.String("public.png"));
+        nint tiff = data != 0 ? 0 : Objc.Send(board, dataForType, Objc.String("public.tiff"));
+        if (tiff != 0)
+        {
+            nint picture = Objc.Send(Objc.Class("NSBitmapImageRep"), Objc.Sel("imageRepWithData:"), tiff);
+            nint noProperties = Objc.Send(Objc.Class("NSDictionary"), Objc.Sel("dictionary"));
+            data = picture == 0
+                ? 0
+                : Objc.Send(picture, Objc.Sel("representationUsingType:properties:"), PngFile, noProperties);
+        }
+
+        byte[]? image = null;
+        if (data != 0)
+        {
+            byte* bytes = (byte*)Objc.Send(data, Objc.Sel("bytes"));
+            image = new ReadOnlySpan<byte>(bytes, (int)Objc.Send(data, Sels.Length)).ToArray();
+        }
+
+        Objc.PoolPop(pool);
+        return image is { Length: > 0 } ? image : null;
     }
 
     /// <summary>Opens a web or mail link with the app the system has for it.</summary>

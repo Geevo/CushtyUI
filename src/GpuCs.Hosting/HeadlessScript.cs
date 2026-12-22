@@ -43,16 +43,19 @@ public static partial class HeadlessScript
           click <x> <y> clicks <n>      one press the system counts as the nth of quick ones: whether a press
                                         after one on a neighbouring row is a double click
           menu "name" [role]            right-click an element (opens its context menu)
-          drag "from" [role] [#n] "to" [role] [#n] [hold] [nosettle]
-                                        drag one element onto another (the middle of each); with hold the
+          menu <x> <y>                  right-click a point (logical px)
+          drag "from" [role] [#n] "to" [role] [#n] [keys] [hold] [nosettle]
+                                        drag one element onto another (the middle of each), with keys held as
+                                        click takes them; with hold the
                                         button stays down over it, to look at or film the drag, until release;
                                         held at an edge, what it's in scrolls as advance moves the clock
-          drag <x0> <y0> <x1> <y1> [hold] [nosettle]  the same between two points (logical px)
+          drag <x0> <y0> <x1> <y1> [keys] [hold] [nosettle]  the same between two points (logical px)
           release                       let go of the button where the pointer is
           dragfile "name" [role]        hold a drag from another app over an element, named once the drag has
                                         come in and been drawn (as a drop hint it shows); again to move it
           dragfile <x> <y>              the same at a point (logical px)
-          dropfile "name" [role] <path>...  drop files from another app onto an element, the held drag if there
+          dropfile "name" [role] <path>... [nosettle]
+                                        drop files from another app onto an element, the held drag if there
                                         is one; a word that names a role and no file is the role
           droptext "name" [role] "text" drop text from another app onto an element, the same way
           leavedrag                     take the held drag out of the window, dropping nothing
@@ -66,8 +69,13 @@ public static partial class HeadlessScript
         + """
           type "text" [nosettle]        type text into the focused element
           typeinto "name" "text"        focus a text or password field, select all, type
-          scroll "name" [role] <dy> [dx]  wheel over an element (positive dy scrolls down, dx right)
+          scroll "name" [role] <dy> [dx] [keys]  wheel over an element (positive dy scrolls down, dx right),
+                                        with keys held: ctrl zooms where the app takes it
+          scroll <x> <y> <dy> [dx] [keys]  the same at a point (logical px)
           scroll "name" [role] top|bottom  wheel what's under an element to its start or its end
+          clipboard                     what the clipboard holds
+          clipboard text "text" | files <path>... | image <file.png>
+                                        put it there, as a copy in another app would; key ctrl+v pastes it
           wait <seconds>                real time passes, what other threads post to the app (a server's stream)
                                         running as it comes; the clock stands still
           wait "name" [role] [seconds]  the same until an element of that name is there (10 s at most)

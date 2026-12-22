@@ -11,7 +11,7 @@ namespace GpuCs.Platform.Wayland;
 internal static unsafe partial class WaylandConnection
 {
     public static nint DataDevice;
-    private const string PlainText = "text/plain;charset=utf-8", Html = "text/html", UriList = "text/uri-list";
+    private const string PlainText = "text/plain;charset=utf-8", Html = "text/html";
 
     private static readonly Dictionary<nint, List<string>> Offers = [];
     private static nint s_selection; // the offer on the clipboard, another app's; 0 when it's ours or empty
@@ -229,6 +229,17 @@ internal static unsafe partial class WaylandConnection
         return CopyOut(text, ref buffer);
     }
 
+    /// <summary>What another app put on the clipboard in the first of these types it offers, or null.</summary>
+    public static byte[]? GetClipboardData(params string[] types)
+    {
+        if (s_source != 0 || s_selection == 0 || Pick(s_selection, types) is not { } type)
+        {
+            return null; // ours, which is text, or none of these
+        }
+
+        return Receive(s_selection, type) is { Length: > 0 } data ? data : null;
+    }
+
     private static int CopyOut(string text, ref char[] buffer)
     {
         if (buffer.Length < text.Length)
@@ -248,7 +259,7 @@ internal static unsafe partial class WaylandConnection
             return;
         }
 
-        string? type = Pick(offer, UriList, PlainText, "text/plain");
+        string? type = Pick(offer, UriList.Type, PlainText, "text/plain");
         const uint Copy = 1;
         byte[] typeBytes = Wl.Utf8(type ?? "");
         fixed (byte* typeText = typeBytes)
@@ -302,16 +313,11 @@ internal static unsafe partial class WaylandConnection
             return;
         }
 
-        if (Pick(s_dropOffer, UriList) is { } uris)
+        if (Pick(s_dropOffer, UriList.Type) is { } uris)
         {
-            foreach (string line in Encoding.UTF8.GetString(Receive(s_dropOffer, uris)).Split('\n'))
+            foreach (string path in UriList.Files(Receive(s_dropOffer, uris)))
             {
-                string uri = line.Trim();
-                bool isFile = uri.StartsWith("file://", StringComparison.Ordinal);
-                if (isFile && Uri.TryCreate(uri, UriKind.Absolute, out Uri? file))
-                {
-                    TextEvent(PlatformEventKind.DropFile, window, file.LocalPath);
-                }
+                TextEvent(PlatformEventKind.DropFile, window, path);
             }
         }
         else if (Pick(s_dropOffer, PlainText, "text/plain") is { } plain)

@@ -1014,6 +1014,11 @@ public sealed unsafe class X11Window : IPlatformWindow
     public int GetClipboardHtml(ref char[] buffer) =>
         X11Connection.GetSelection(X11Atoms.Clipboard, ref buffer, html: true);
 
+    public IReadOnlyList<string> GetClipboardFiles() =>
+        UriList.Files(X11Connection.GetClipboardData(UriList.Type));
+
+    public byte[]? GetClipboardImage() => X11Connection.GetClipboardData("image/png", "image/bmp", "image/jpeg");
+
     public void SetPrimarySelection(ReadOnlySpan<char> text) =>
         X11Connection.SetSelection(X11Atoms.Primary, text, []);
 

@@ -742,7 +742,11 @@ internal sealed class Documents(Nodes nodes, Sender sender, Marks marks, Scrolle
                 CopyOrCut(document, host, cut: input.Key == 'x');
                 break;
             case 'v' when ctrl:
-                PasteFrom(document, host, plain: shift);
+                if (!PasteFrom(document, host, plain: shift))
+                {
+                    return default; // files or a picture, say: the page's own paste may take them
+                }
+
                 break;
             default:
                 if (ctrl || alt || (input.Key & (1 << 30)) != 0)
@@ -831,18 +835,18 @@ internal sealed class Documents(Nodes nodes, Sender sender, Marks marks, Scrolle
         }
     }
 
-    // The clipboard's HTML if the document takes it, else its text; Shift pastes the text alone.
-    private void PasteFrom(DocumentState document, ITextInputHost? host, bool plain)
+    // The clipboard's HTML if the document takes it, else its text; Shift pastes the text alone. False with neither.
+    private bool PasteFrom(DocumentState document, ITextInputHost? host, bool plain)
     {
         if (host == null)
         {
-            return;
+            return false;
         }
 
         int html = plain ? 0 : host.GetClipboardHtml(ref _clipboardHtml);
         if (html > 0 && document.FirePasteHtml(new string(_clipboardHtml, 0, html)))
         {
-            return;
+            return true;
         }
 
         int length = host.GetClipboardText(ref _clipboard);
@@ -850,6 +854,8 @@ internal sealed class Documents(Nodes nodes, Sender sender, Marks marks, Scrolle
         {
             document.Paste(_clipboard.AsSpan(0, length));
         }
+
+        return length > 0;
     }
 
     // After an edit or a key: the caret is shown where it is now, unless a render is to come.

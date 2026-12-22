@@ -11,7 +11,7 @@ namespace GpuCs.Platform.Win32;
 [System.Runtime.Versioning.SupportedOSPlatform("windows")]
 public sealed unsafe partial class Win32Window
 {
-    private const ushort HDrop = 15; // CF_HDROP
+    internal const ushort HDrop = 15; // CF_HDROP
     private const ushort UnicodeTextFormat = 13; // CF_UNICODETEXT
     private const uint EffectNone = 0, EffectCopy = 1;
     private const uint ContentAspect = 1; // DVASPECT_CONTENT
@@ -248,11 +248,25 @@ public sealed unsafe partial class Win32Window
 
         (float x, float y) = DropPoint(point);
         long timestamp = Stopwatch.GetTimestamp();
-        uint count = DragQueryFileW(medium.Handle, 0xFFFFFFFF, null, 0);
+        List<string> paths = Paths(medium.Handle);
+        foreach (string path in paths)
+        {
+            EnqueueText(PlatformEventKind.DropFile, path, timestamp, x, y);
+        }
+
+        ReleaseStgMedium(&medium);
+        return paths.Count > 0;
+    }
+
+    /// <summary>The files a CF_HDROP names, dropped or on the clipboard.</summary>
+    internal static List<string> Paths(nint files)
+    {
+        uint count = DragQueryFileW(files, 0xFFFFFFFF, null, 0);
+        var paths = new List<string>((int)count);
         char[] path = new char[260];
         for (uint i = 0; i < count; i++)
         {
-            uint length = DragQueryFileW(medium.Handle, i, null, 0);
+            uint length = DragQueryFileW(files, i, null, 0);
             if (path.Length <= length)
             {
                 path = new char[length + 1];
@@ -260,14 +274,13 @@ public sealed unsafe partial class Win32Window
 
             fixed (char* buffer = path)
             {
-                length = DragQueryFileW(medium.Handle, i, buffer, (uint)path.Length);
+                length = DragQueryFileW(files, i, buffer, (uint)path.Length);
             }
 
-            EnqueueText(PlatformEventKind.DropFile, path.AsSpan(0, (int)length), timestamp, x, y);
+            paths.Add(new string(path, 0, (int)length));
         }
 
-        ReleaseStgMedium(&medium);
-        return count > 0;
+        return paths;
     }
 
     private bool DropText(nint data, long point)

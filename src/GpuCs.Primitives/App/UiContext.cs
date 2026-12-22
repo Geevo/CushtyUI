@@ -1,5 +1,7 @@
 using System.Numerics;
 using GpuCs.Compositing;
+using GpuCs.Diagnostics;
+using GpuCs.Imaging;
 using GpuCs.Motion;
 using GpuCs.Platform;
 using GpuCs.Text;
@@ -393,6 +395,35 @@ public sealed class UiContext : ICompositorSink
         int length = host.GetClipboardText(ref _clipboard);
         length = TextEditor.NormalizeNewlines(_clipboard.AsSpan(0, length));
         return new string(_clipboard, 0, length);
+    }
+
+    /// <summary>
+    /// The paths of the files on the clipboard, copied in a file manager; empty when it holds none. (The web has none.)
+    /// </summary>
+    public IReadOnlyList<string> ClipboardFiles() => TextInput?.GetClipboardFiles() ?? [];
+
+    /// <summary>
+    /// The picture on the clipboard, a screenshot or one copied in another app, as a PNG file's bytes: for
+    /// <c>ImageSource.FromEncoded</c>, or to write to a file. Null when it holds none. (The web has none.)
+    /// </summary>
+    public byte[]? ClipboardImage()
+    {
+        byte[]? image = TextInput?.GetClipboardImage();
+        if (image == null || Png.IsPng(image))
+        {
+            return image;
+        }
+
+        if (!ImageSource.Decoder.TryDecode(image, out int width, out int height, out byte[] rgba, out _))
+        {
+            return null; // a kind of picture nothing here reads
+        }
+
+        var pixels = new RgbaImage(width, height);
+        rgba.CopyTo(pixels.Pixels, 0);
+        using var png = new MemoryStream();
+        Png.Write(pixels, png);
+        return png.ToArray();
     }
 
     /// <summary>

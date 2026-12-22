@@ -145,6 +145,12 @@ public abstract partial class UiView<TMsg> : IUiHost<TMsg> where TMsg : struct
     /// <summary>The text on the clipboard, empty when there is none.</summary>
     protected string ClipboardText() => Running.ClipboardText();
 
+    /// <inheritdoc cref="UiContext.ClipboardFiles"/>
+    protected IReadOnlyList<string> ClipboardFiles() => Running.ClipboardFiles();
+
+    /// <inheritdoc cref="UiContext.ClipboardImage"/>
+    protected byte[]? ClipboardImage() => Running.ClipboardImage();
+
     /// <inheritdoc cref="UiContext.OpenWindow"/>
     protected AppWindow OpenWindow(AppBase app, WindowOptions? options = null) => Running.OpenWindow(app, options);
 

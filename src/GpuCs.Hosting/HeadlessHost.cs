@@ -349,17 +349,25 @@ public sealed class HeadlessTextInput : ITextInputHost
     /// <summary>The clipboard's HTML, beside <see cref="Clipboard"/> ("" when only plain text was put there).</summary>
     public string ClipboardHtml { get; set; } = "";
 
-    public void SetClipboardText(ReadOnlySpan<char> text)
-    {
-        Clipboard = text.ToString();
-        ClipboardHtml = "";
-    }
+    /// <summary>Files on the clipboard, put there by a test as a file manager's copy would; gone with a copy.</summary>
+    public IReadOnlyList<string> ClipboardFiles { get; set; } = [];
+
+    /// <summary>A picture on the clipboard, an image file's bytes, put there by a test; gone with a copy.</summary>
+    public byte[]? ClipboardImage { get; set; }
+
+    public void SetClipboardText(ReadOnlySpan<char> text) => SetClipboard(text, []);
 
     public void SetClipboard(ReadOnlySpan<char> text, ReadOnlySpan<char> html)
     {
         Clipboard = text.ToString();
         ClipboardHtml = html.ToString();
+        ClipboardFiles = [];
+        ClipboardImage = null;
     }
+
+    public IReadOnlyList<string> GetClipboardFiles() => ClipboardFiles;
+
+    public byte[]? GetClipboardImage() => ClipboardImage;
 
     public int GetClipboardText(ref char[] buffer) => Read(Clipboard, ref buffer);
 
@@ -1468,9 +1476,9 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
 
     // Input --------------------------------------------------------------------------------------
 
-    public void PointerMove(float x, float y)
+    public void PointerMove(float x, float y, KeyModifiers modifiers = KeyModifiers.None)
     {
-        Post(new PlatformEvent { Kind = PlatformEventKind.PointerMove, X = x, Y = y });
+        Post(new PlatformEvent { Kind = PlatformEventKind.PointerMove, X = x, Y = y, Modifiers = modifiers });
         Pump();
     }
 
@@ -1611,9 +1619,9 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
     /// Presses the left button at (x, y) (after moving there), and pumps; <paramref name="clicks"/> 3 is the press of a
     /// triple click, held to drag.
     /// </summary>
-    public void PointerDown(float x, float y, byte clicks = 1)
+    public void PointerDown(float x, float y, byte clicks = 1, KeyModifiers modifiers = KeyModifiers.None)
     {
-        Post(new PlatformEvent { Kind = PlatformEventKind.PointerMove, X = x, Y = y });
+        Post(new PlatformEvent { Kind = PlatformEventKind.PointerMove, X = x, Y = y, Modifiers = modifiers });
         Post(new PlatformEvent
         {
             Kind = PlatformEventKind.PointerDown,
@@ -1621,12 +1629,13 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
             X = x,
             Y = y,
             Clicks = clicks,
+            Modifiers = modifiers,
         });
         Pump();
     }
 
     /// <summary>Releases the left button at (x, y), and pumps.</summary>
-    public void PointerUp(float x, float y)
+    public void PointerUp(float x, float y, KeyModifiers modifiers = KeyModifiers.None)
     {
         Post(new PlatformEvent
         {
@@ -1635,38 +1644,46 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
             X = x,
             Y = y,
             Clicks = 1,
+            Modifiers = modifiers,
         });
         Pump();
     }
 
     /// <summary>
     /// Drags with the left button from (x0, y0) to (x1, y1): a press, <paramref name="steps"/> moves a frame apart
-    /// (pumping after each, as a person's drag arrives), and the release unless <paramref name="release"/> is false.
+    /// (pumping after each, as a person's drag arrives), and the release unless <paramref name="release"/> is false,
+    /// with <paramref name="modifiers"/> held all along.
     /// </summary>
-    public void DragTo(float x0, float y0, float x1, float y1, int steps = 8, bool release = true)
+    public void DragTo(
+        float x0,
+        float y0,
+        float x1,
+        float y1,
+        int steps = 8,
+        bool release = true,
+        KeyModifiers modifiers = KeyModifiers.None)
     {
-        PointerDown(x0, y0);
+        PointerDown(x0, y0, modifiers: modifiers);
         for (int i = 1; i <= steps; i++)
         {
             float progress = (float)i / steps;
             Clock.Set(Now + (1.0 / 60));
             float x = x0 + ((x1 - x0) * progress);
             float y = y0 + ((y1 - y0) * progress);
-            Post(new PlatformEvent { Kind = PlatformEventKind.PointerMove, X = x, Y = y });
-            Pump();
+            PointerMove(x, y, modifiers);
         }
 
         if (release)
         {
-            PointerUp(x1, y1);
+            PointerUp(x1, y1, modifiers);
         }
     }
 
     /// <summary>
     /// Drags the element named <paramref name="from"/> onto the middle of <paramref name="to"/>, and settles. With
     /// <paramref name="release"/> false the button stays down over <paramref name="to"/> (let go with
-    /// <see cref="PointerUp(float, float)"/> at <see cref="Pointer"/>); with <paramref name="settle"/> false what the
-    /// drag started is still moving.
+    /// <see cref="PointerUp(float, float, KeyModifiers)"/> at <see cref="Pointer"/>); with
+    /// <paramref name="settle"/> false what the drag started is still moving.
     /// </summary>
     public void Drag(string from, string to, bool release = true, bool settle = true)
     {
@@ -1677,14 +1694,19 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
         }
     }
 
-    internal void Drag(SemanticNode source, SemanticNode target, bool release)
+    internal void Drag(
+        SemanticNode source,
+        SemanticNode target,
+        bool release,
+        KeyModifiers modifiers = KeyModifiers.None)
     {
         DragTo(
             source.Bounds.X + (source.Bounds.Width / 2),
             source.Bounds.Y + (source.Bounds.Height / 2),
             target.Bounds.X + (target.Bounds.Width / 2),
             target.Bounds.Y + (target.Bounds.Height / 2),
-            release: release);
+            release: release,
+            modifiers: modifiers);
     }
 
     /// <summary>

@@ -57,7 +57,8 @@ the state changes, so none re-runs `Render`.
   methods on `Element` (aliased to `Element<Command>` by `GpuCs.App.targets`, as `Container` is to
   `Container<Command>`), and wire clicks with `[Command]`
   methods on a `partial` class (`SwitchCommand`, `PickSizeCommand(size)` for one taking a value, `MoveCommand(card, -1)` for
-  one taking two: two ints, an int and an enum, or a reference and one such value). A command reaches the window in bare calls, as a render does: `Now`, `Focus("email")`, `SetClipboard(text)`,
+  one taking two: two ints, an int and an enum, or a reference and one such value). A command reaches the window in bare calls, as a render does: `Now`, `Focus("email")`,
+  `SetClipboard(text)`, `ClipboardText()`, `ClipboardFiles()`, `ClipboardImage()`,
   `OpenWindow(...)`, `ShowFileDialog(...)`, and `Context` for the rest. A command is a struct holding the
   view, a delegate made once and the value, so a click allocates nothing. The window renders again after every
   command by itself; call `Invalidate()` only when state changes somewhere else (a method called from
@@ -1652,6 +1653,9 @@ menu "build.log (0)"                # right click: opens its context menu, if it
 key ctrl+s
 drag "Item 3" "Done"               # in an app with draggable rows: press, move in steps, release
 dropfile "Attachments" /tmp/a.txt   # files dropped from another app (droptext for text)
+clipboard files /tmp/a.png   # or text "..." or image <file>, as a copy in another app leaves it; key ctrl+v pastes
+scroll 420 310 -120 ctrl     # a wheel at a point with Ctrl held; scroll "Board" takes keys too
+drag 40 40 300 200 shift     # a drag with Shift held; menu 420 310 right-clicks a point
 dragfile "Drop to attach"           # hold such a drag over what it shows (leavedrag takes it away)
 dragout moved                       # the last drag out to another app: its files, ended as the target took it
 windows                             # window "Main" active / window "Settings" [300x200] ...

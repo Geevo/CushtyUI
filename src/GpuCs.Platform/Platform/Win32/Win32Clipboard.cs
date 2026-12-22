@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Text;
 
 namespace GpuCs.Platform.Win32;
@@ -10,23 +11,26 @@ internal static unsafe class Win32Clipboard
 {
     private const uint UnicodeText = 13; // CF_UNICODETEXT
     private const uint Moveable = 0x0002; // GMEM_MOVEABLE
+    private const uint DeviceIndependentBitmap = 8; // CF_DIB, which Windows makes of any other bitmap format
     private static uint s_htmlFormat;
+    private static uint s_pngFormat;
     private static byte[] s_utf8 = new byte[256];
 
-    private static uint HtmlFormat
-    {
-        get
-        {
-            if (s_htmlFormat == 0)
-            {
-                fixed (char* name = "HTML Format")
-                {
-                    s_htmlFormat = Win32.RegisterClipboardFormatW(name);
-                }
-            }
+    private static uint HtmlFormat => Named(ref s_htmlFormat, "HTML Format");
 
-            return s_htmlFormat;
+    private static uint PngFormat => Named(ref s_pngFormat, "PNG"); // browsers and screenshot tools offer it
+
+    private static uint Named(ref uint format, string name)
+    {
+        if (format == 0)
+        {
+            fixed (char* text = name)
+            {
+                format = Win32.RegisterClipboardFormatW(text);
+            }
         }
+
+        return format;
     }
 
     // Another app may have it open a moment: a few tries, then nothing.
@@ -228,6 +232,90 @@ internal static unsafe class Win32Clipboard
         {
             Win32.CloseClipboard();
         }
+    }
+
+    /// <summary>The files copied in Explorer or another file manager; none otherwise.</summary>
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    public static List<string> GetFiles(nint owner)
+    {
+        if (Win32.IsClipboardFormatAvailable(Win32Window.HDrop) == 0 || !Open(owner))
+        {
+            return [];
+        }
+
+        try
+        {
+            nint files = Win32.GetClipboardData(Win32Window.HDrop);
+            return files == 0 ? [] : Win32Window.Paths(files);
+        }
+        finally
+        {
+            Win32.CloseClipboard();
+        }
+    }
+
+    /// <summary>The picture on the clipboard: a PNG as it is, or a bitmap as a BMP file; null with neither.</summary>
+    public static byte[]? GetImage(nint owner)
+    {
+        bool png = Win32.IsClipboardFormatAvailable(PngFormat) != 0;
+        if ((!png && Win32.IsClipboardFormatAvailable(DeviceIndependentBitmap) == 0) || !Open(owner))
+        {
+            return null;
+        }
+
+        try
+        {
+            nint memory = Win32.GetClipboardData(png ? PngFormat : DeviceIndependentBitmap);
+            byte* data = memory == 0 ? null : (byte*)Win32.GlobalLock(memory);
+            if (data == null)
+            {
+                return null;
+            }
+
+            var bytes = new ReadOnlySpan<byte>(data, (int)Win32.GlobalSize(memory));
+            byte[]? image = png ? bytes.ToArray() : BitmapFile(bytes);
+            Win32.GlobalUnlock(memory);
+            return image;
+        }
+        finally
+        {
+            Win32.CloseClipboard();
+        }
+    }
+
+    // A BMP file is the clipboard's bitmap (its header, its masks or palette, its pixels) after a 14-byte header that
+    // says where the pixels start.
+    internal static byte[]? BitmapFile(ReadOnlySpan<byte> bitmap)
+    {
+        const int FileHeader = 14, InfoHeader = 40, BitFields = 3;
+        if (bitmap.Length < InfoHeader)
+        {
+            return null;
+        }
+
+        int header = BinaryPrimitives.ReadInt32LittleEndian(bitmap);
+        int bits = BinaryPrimitives.ReadUInt16LittleEndian(bitmap[14..]);
+        int compression = BinaryPrimitives.ReadInt32LittleEndian(bitmap[16..]);
+        int colours = BinaryPrimitives.ReadInt32LittleEndian(bitmap[32..]);
+        if (colours == 0 && bits <= 8)
+        {
+            colours = 1 << bits;
+        }
+
+        int masks = header == InfoHeader && compression == BitFields ? 3 * sizeof(uint) : 0;
+        long pixels = FileHeader + (long)header + masks + ((long)colours * sizeof(uint));
+        if (header < InfoHeader || colours < 0 || pixels > FileHeader + bitmap.Length)
+        {
+            return null;
+        }
+
+        byte[] file = new byte[FileHeader + bitmap.Length];
+        file[0] = (byte)'B';
+        file[1] = (byte)'M';
+        BinaryPrimitives.WriteInt32LittleEndian(file.AsSpan(2), file.Length);
+        BinaryPrimitives.WriteInt32LittleEndian(file.AsSpan(10), (int)pixels);
+        bitmap.CopyTo(file.AsSpan(FileHeader));
+        return file;
     }
 
     // A header's offset by name, or -1.

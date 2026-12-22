@@ -734,7 +734,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
     }
 
     // What goes from a parent still on screen fades out where it was, as what appears fades in (Appears), when it
-    // moves, by its own Animate in a parent that doesn't too: not a popup (its own fade), a virtual list's row (LeaveRow) or what typing or a hold took.
+    // moves, by its own Animate in a parent that doesn't too: not a popup (its own fade), a virtual list's row
+    // (LeaveRow) or what typing or a hold took.
     private bool Disappears(int index, int parent)
     {
         ref Node node = ref _nodes[index];
@@ -2511,6 +2512,11 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
         if (keyEvent.Key == 'v' && (keyEvent.Modifiers & (KeyModifiers.Ctrl | KeyModifiers.Meta)) != 0)
         {
             int length = host?.GetClipboardText(ref _clipboard) ?? 0;
+            if (length == 0)
+            {
+                return EditResult.None; // files or a picture, say: the page's own paste may take them
+            }
+
             return PutIn(field, _clipboard.AsSpan(0, length));
         }
 

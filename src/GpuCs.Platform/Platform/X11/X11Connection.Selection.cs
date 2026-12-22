@@ -174,6 +174,25 @@ internal static unsafe partial class X11Connection
         return text.Length;
     }
 
+    /// <summary>What another app holds as the clipboard in the first of these types it has, or null.</summary>
+    public static byte[]? GetClipboardData(params string[] types)
+    {
+        if (Connection == 0 || Owned.ContainsKey(X11Atoms.Clipboard))
+        {
+            return null; // empty, or ours, which is text
+        }
+
+        foreach (uint type in X11Atoms.InternAll(Connection, types))
+        {
+            if (Convert(X11Atoms.Clipboard, type) is { Length: > 0 } data)
+            {
+                return data;
+            }
+        }
+
+        return null;
+    }
+
     // Asks the selection's owner for it as this type and waits (up to a second) for the answer, handling the other
     // events that come meanwhile; null where it's refused or doesn't come.
     private static byte[]? Convert(uint selection, uint target)

@@ -31,6 +31,9 @@ public static class Png
 {
     private static ReadOnlySpan<byte> Signature => [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
 
+    /// <summary>Whether these are a PNG file's bytes, by how they start.</summary>
+    internal static bool IsPng(ReadOnlySpan<byte> data) => data.StartsWith(Signature);
+
     public static void Save(RgbaImage image, string path)
     {
         using FileStream file = File.Create(path);

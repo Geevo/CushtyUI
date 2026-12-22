@@ -958,6 +958,11 @@ public sealed unsafe class WaylandWindow : IPlatformWindow
 
     public int GetClipboardHtml(ref char[] buffer) => WaylandConnection.GetClipboard(ref buffer, html: true);
 
+    public IReadOnlyList<string> GetClipboardFiles() =>
+        UriList.Files(WaylandConnection.GetClipboardData(UriList.Type));
+
+    public byte[]? GetClipboardImage() => WaylandConnection.GetClipboardData("image/png", "image/bmp", "image/jpeg");
+
     public void SetPrimarySelection(ReadOnlySpan<char> text) => WaylandConnection.SetPrimarySelection(text);
 
     public int GetPrimarySelection(ref char[] buffer) => WaylandConnection.GetPrimarySelection(ref buffer);
