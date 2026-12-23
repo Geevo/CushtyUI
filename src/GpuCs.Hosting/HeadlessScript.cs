@@ -1316,7 +1316,8 @@ public static partial class HeadlessScript
     private static bool IsNumber(string text)
         => double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out _);
 
-    private const float WheelPastAnyEnd = 1e7f;
+    // Longer than any list: a million rows are 28 million px.
+    private const float WheelPastAnyEnd = 1e12f;
 
     // wait <seconds>: real time passes, what other threads post to the app running as it comes, as a stream from a
     // server does. wait "name" [role] [seconds]: the same until an element of that name is there (10 s at most).

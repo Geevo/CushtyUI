@@ -589,6 +589,14 @@ public class HeadlessScriptTests
             + "scroll \"Orders\" listbox top\nexpect \"Order 0\" visible\nhover 20 20\n");
         await Assert.That(ends).DoesNotContain("error");
 
+        // Bottom stopped 10 million px down, about a third of the way through a million rows, and said ok.
+        var million = new ListBoxTests.ListApp(1_000_000, virtualize: true) { Theme = Theme.Dark };
+        using var tall = new HeadlessHost(million,
+            new HeadlessOptions { Width = 400, Height = 400, Fonts = fonts, Render = false });
+        string far = Run(tall, "scroll \"Orders\" listbox bottom\nexpect \"Order 999999\" visible\n"
+            + "scroll \"Orders\" listbox top\nexpect \"Order 0\" visible\n");
+        await Assert.That(far).DoesNotContain("error");
+
         var clicked = new List<Msg>();
         var app = new SceneApp(
             ui =>
