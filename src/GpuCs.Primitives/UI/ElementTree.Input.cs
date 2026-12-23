@@ -42,27 +42,31 @@ public sealed partial class ElementTree<TMsg>
                 return -1;
             }
 
-            if (!_nodes[node].HasInput)
-            {
-                continue;
-            }
-
-            ref readonly InputDesc<TMsg> input = ref _inputs[node];
-            bool has = kind switch
-            {
-                InputKind.Drag => input.Drag != null,
-                InputKind.Move => input.Move != null,
-                InputKind.Wheel => input.Wheel != null,
-                InputKind.DoubleClick => input.HasDoubleClick,
-                _ => input.TakesFocus && !input.NoPressFocus,
-            };
-            if (has)
+            if (_nodes[node].HasInput && Hears(node, kind))
             {
                 return node;
+            }
+
+            if (kind == InputKind.Drag && (_nodes[node].HasClick || _nodes[node].Draggable || IsListRow(node)))
+            {
+                return -1; // a button in what is dragged: the press is its own
             }
         }
 
         return -1;
+    }
+
+    private bool Hears(int node, InputKind kind)
+    {
+        ref readonly InputDesc<TMsg> input = ref _inputs[node];
+        return kind switch
+        {
+            InputKind.Drag => input.Drag != null,
+            InputKind.Move => input.Move != null,
+            InputKind.Wheel => input.Wheel != null,
+            InputKind.DoubleClick => input.HasDoubleClick,
+            _ => input.TakesFocus && !input.NoPressFocus,
+        };
     }
 
     private enum InputKind : byte { Focus, Drag, Move, Wheel, DoubleClick }

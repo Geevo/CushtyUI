@@ -73,4 +73,54 @@ public class DragHandleTests
         await Assert.That(app.Clicks).IsEqualTo(clicks);
         await Assert.That(app.Block.Phase).IsEqualTo(DragPhase.Up);
     }
+
+    private sealed class BandApp : App<Act>
+    {
+        public readonly PointerDrag Band = new();
+        public readonly PointerDrag Knob = new();
+        public int Clicks;
+
+        protected override void Render()
+        {
+            using (Column(label: "Area").Grow().Pad(20).Gap(20).ItemsStart().OnDrag(Band, Act.Drag))
+            {
+                Button("Save", Act.Click);
+                Box(id: "tile", label: "Tile", role: Role.Option).Size(60).OnClick(Act.Click);
+                Box(id: "moved", label: "Moved", role: Role.Option).Size(60).Draggable(1);
+                Box(id: "knob", label: "Knob", role: Role.Image).Size(60).OnDrag(Knob, Act.Drag);
+                Text("Notes");
+            }
+        }
+
+        protected override void Update(UiContext ui, Act message)
+        {
+            if (message == Act.Click)
+            {
+                Clicks++;
+            }
+        }
+    }
+
+    // A pane drawing a selection box took every press in it, so nothing in it could be clicked or dragged.
+    [Test]
+    [Arguments("Save", 1, false)]
+    [Arguments("Tile", 1, false)]
+    [Arguments("Moved", 0, false)]
+    [Arguments("Knob", 0, false)]
+    [Arguments("Notes", 0, true)]
+    public async Task APressOnAControlInADraggedPaneIsTheControls(string name, int clicks, bool drags)
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new BandApp();
+        using var host = new HeadlessHost(
+            app, new HeadlessOptions { Width = 300, Height = 400, Fonts = fonts, Render = false });
+        host.Settle();
+        RectF at = host.Find(name).Bounds;
+        host.PointerDown(at.Center.X, at.Center.Y);
+        host.Settle();
+        await Assert.That(app.Band.Phase != DragPhase.Up).IsEqualTo(drags);
+        host.PointerUp(at.Center.X, at.Center.Y);
+        host.Settle();
+        await Assert.That(app.Clicks).IsEqualTo(clicks);
+    }
 }

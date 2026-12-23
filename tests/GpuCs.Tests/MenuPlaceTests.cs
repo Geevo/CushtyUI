@@ -76,4 +76,22 @@ public class MenuPlaceTests
         await Assert.That(menu.X).IsEqualTo(more.X).Within(1f);
         await Assert.That(menu.Y).IsEqualTo(more.Bottom).Within(1f);
     }
+
+    // Where it was opened is past the edge of a window made smaller since, and the menu went out there with it.
+    [Test]
+    public async Task AMenuStaysInAWindowMadeSmaller()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        using HeadlessHost host = CommandTests.Open(new ButtonMenuApp(), fonts);
+        host.Settle();
+        RectF more = host.Find("More", Role.Button).Bounds;
+        host.Click(more.Center.X, more.Center.Y);
+        host.Settle();
+        float height = more.Center.Y - 6;
+        host.Resize((int)Menu(host).Right + 40, (int)height);
+        host.Settle();
+        RectF menu = Menu(host);
+        await Assert.That(menu.Y).IsGreaterThanOrEqualTo(0f);
+        await Assert.That(menu.Bottom).IsLessThanOrEqualTo(height);
+    }
 }

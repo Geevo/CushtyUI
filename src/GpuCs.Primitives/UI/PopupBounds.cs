@@ -115,7 +115,10 @@ internal sealed class PopupBounds(Nodes nodes, OnScreen onScreen)
     {
         if (node.HasPoint)
         {
-            return new RectF(node.Point.X, node.Point.Y, 0, 0);
+            // A window made smaller since can end before the point: the popup keeps to what there is.
+            RectF window = nodes[0].Rect;
+            float x = Math.Clamp(node.Point.X, window.X, window.Right);
+            return new RectF(x, Math.Clamp(node.Point.Y, window.Y, window.Bottom), 0, 0);
         }
 
         int anchor = node.AnchorNode >= 0 && nodes[node.AnchorNode].Alive ? node.AnchorNode : node.Parent;
