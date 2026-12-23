@@ -968,8 +968,9 @@ public static class ElementChecks
         private void PastPadding(in ElementInfo element)
         {
             Edges pad = element.Layout.Padding;
-            float least = MathF.Min(pad.Start, pad.End);
-            if (least < 8 || (element.Flags & (ElementFlags.Clips | ElementFlags.Scrolls)) != 0)
+            float scale = DrawnScale(in element);
+            float least = MathF.Min(pad.Start, pad.End) * scale;
+            if (least < 8 * scale || (element.Flags & (ElementFlags.Clips | ElementFlags.Scrolls)) != 0)
             {
                 return;
             }
@@ -979,7 +980,9 @@ public static class ElementChecks
                 element.Bounds.X + least, element.Bounds.Y, element.Bounds.Width - (2 * least), element.Bounds.Height);
             foreach (ElementInfo kid in _kids)
             {
-                float over = MathF.Max(kid.Bounds.Right - room.Right, room.X - kid.Bounds.X);
+                // Without what turning it adds: a spinner's corners go round past the box it was given.
+                float turned = MathF.Max(0, (kid.Bounds.Width - (kid.LayoutBounds.Width * scale)) / 2);
+                float over = MathF.Max(kid.Bounds.Right - room.Right, room.X - kid.Bounds.X) - turned;
                 Edges margin = kid.Layout.Margin;
                 if (kid.Layout.Absolute || margin.Start < 0 || margin.End < 0
                     || (kid.Flags & ElementFlags.Popup) != 0
@@ -1390,6 +1393,21 @@ public static class ElementChecks
             return null;
         }
 
+        // How much larger an element is drawn than it was laid out (a canvas zoomed with Scale), for its padding, which
+        // is as laid out. 1 for one turned, whose bounds on screen say nothing of it.
+        private static float DrawnScale(in ElementInfo element)
+        {
+            RectF laidOut = element.LayoutBounds;
+            if (laidOut.Width <= 0 || laidOut.Height <= 0)
+            {
+                return 1;
+            }
+
+            float across = element.Bounds.Width / laidOut.Width;
+            float down = element.Bounds.Height / laidOut.Height;
+            return MathF.Abs(across - down) < 0.05f * across ? across : 1;
+        }
+
         // A row filled without a border as wide as the column it's in, one of a stack of lines: a diff's added line, a
         // highlighted row. Its text runs to its top and bottom as the line before and after it does; only its ends
         // need room.
@@ -1402,9 +1420,10 @@ public static class ElementChecks
             }
 
             Edges pad = column.Layout.Padding;
+            float scale = DrawnScale(in column);
             return element.Layout.Direction == Axis.Row && column.Layout.Direction == Axis.Column && !column.Layout.Wrap
-                && MathF.Abs(element.Bounds.X - (column.Bounds.X + pad.Start)) < 1
-                && MathF.Abs(element.Bounds.Right - (column.Bounds.Right - pad.End)) < 1;
+                && MathF.Abs(element.Bounds.X - (column.Bounds.X + (pad.Start * scale))) < 1
+                && MathF.Abs(element.Bounds.Right - (column.Bounds.Right - (pad.End * scale))) < 1;
         }
 
         // How close any text drawn inside comes to the box's judged edges (left and right, top): where its glyphs

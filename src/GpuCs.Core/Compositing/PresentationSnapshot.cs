@@ -18,9 +18,10 @@ public sealed class PresentationSnapshot
     /// <summary>
     /// A presented visual. <see cref="Bounds"/> is where layout and scrolling put it; with a <see cref="Transform"/>
     /// (index into the snapshot's transforms, 0 = none) it is drawn through that transform, and <see cref="Clip"/> is
-    /// in the same untransformed space.
+    /// in the same untransformed space. The pointer goes through one with <see cref="NoHit"/> to what is under it.
     /// </summary>
-    public readonly record struct Entry(int Id, RectF Bounds, float Opacity, RectF Clip, int Transform = 0);
+    public readonly record struct Entry(
+        int Id, RectF Bounds, float Opacity, RectF Clip, int Transform = 0, bool NoHit = false);
 
     /// <summary>
     /// A presented transform: window to the visuals' own space and back, and the window clip outside it.
@@ -380,7 +381,7 @@ public sealed class PresentationSnapshot
         }
     }
 
-    /// <summary>Returns the id of the top-most visible visual under the point, or -1.</summary>
+    /// <summary>Returns the id of the top-most visible visual under the point that takes the pointer, or -1.</summary>
     public int HitTest(float x, float y) => HitTest(x, y, []);
 
     /// <summary>
@@ -398,7 +399,7 @@ public sealed class PresentationSnapshot
             for (int i = Math.Min(_frontCount, front.Length) - 1; i >= 0; i--)
             {
                 ref readonly Entry entry = ref front[i];
-                if (entry.Opacity <= 0.01f || (!skip.IsEmpty && skip.IndexOf(entry.Id) >= 0))
+                if (entry.NoHit || entry.Opacity <= 0.01f || (!skip.IsEmpty && skip.IndexOf(entry.Id) >= 0))
                 {
                     continue;
                 }

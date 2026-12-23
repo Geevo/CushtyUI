@@ -73,7 +73,8 @@ internal static class LayoutRules
 
     /// <summary>
     /// An absolute child's place inside its parent's padding (inner, the content box, not CSS's padding box): pinned to
-    /// a side or the middle of each axis, then moved by its offset, which may reach back into the padding.
+    /// a side or the middle of each axis, then moved by its offset, which may reach back into the padding. One that
+    /// scrolls is its content's size as far as the parent has room for it.
     /// </summary>
     public static RectF AbsoluteRect(ref Node child, RectF inner)
     {
@@ -82,6 +83,18 @@ internal static class LayoutRules
         bool fillsHeight = childLayout.Height.Kind == SizeKind.Fill;
         float width = SizeIn(childLayout.Width, inner.Width, child.Measured.X, fillsWidth);
         float height = SizeIn(childLayout.Height, inner.Height, child.Measured.Y, fillsHeight);
+        if (childLayout.Width.Kind == SizeKind.Auto && (childLayout.Scroll & ScrollMode.Horizontal) != 0)
+        {
+            float least = MathF.Max(childLayout.MinWidth, childLayout.Padding.Horizontal);
+            width = ScrollerSize(width, least, inner.Width, childLayout.PinX, childLayout.Offset.X);
+        }
+
+        if (childLayout.Height.Kind == SizeKind.Auto && (childLayout.Scroll & ScrollMode.Vertical) != 0)
+        {
+            float least = MathF.Max(childLayout.MinHeight, childLayout.Padding.Vertical);
+            height = ScrollerSize(height, least, inner.Height, childLayout.PinY, childLayout.Offset.Y);
+        }
+
         float x = childLayout.PinX switch
         {
             Align.Center => (inner.Width - width) / 2,
@@ -95,6 +108,18 @@ internal static class LayoutRules
             _ => 0,
         };
         return new RectF(inner.X + x + childLayout.Offset.X, inner.Y + y + childLayout.Offset.Y, width, height);
+    }
+
+    // A placed scroller's size: its content's, or the room between where it starts and the parent's far side.
+    private static float ScrollerSize(float content, float least, float room, Align pin, float offset)
+    {
+        float taken = pin switch
+        {
+            Align.End => -offset,
+            Align.Center => 2 * MathF.Abs(offset),
+            _ => offset,
+        };
+        return MathF.Min(content, MathF.Max(least, room - MathF.Max(0, taken)));
     }
 
     /// <summary>

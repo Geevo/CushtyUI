@@ -764,7 +764,8 @@ public static class Semantics
     {
         bool cut = text.Length > longest;
         // not between a surrogate pair's halves
-        int shown = cut && char.IsHighSurrogate(text[longest - 1]) ? longest - 1 : Math.Min(text.Length, longest);
+        bool splits = cut && longest > 0 && char.IsHighSurrogate(text[longest - 1]);
+        int shown = splits ? longest - 1 : Math.Min(text.Length, longest);
         var quoted = new StringBuilder(shown + 2).Append('"');
         foreach (char character in text.AsSpan(0, shown))
         {

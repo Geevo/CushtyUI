@@ -228,6 +228,25 @@ internal sealed class SwapButtonApp : App<SetMsg>
 
 public class WindowTests
 {
+    // Each window had a clipboard of its own, so nothing copied in one could be pasted in another by a test.
+    [Test]
+    public async Task EveryWindowHasTheOneClipboard()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        (HeadlessHost host, _) = Make(fonts);
+        using (host)
+        {
+            host.Click("Open settings");
+            host.Settle();
+            HeadlessHost settings = host.Activate("Settings");
+            host.TextInput.SetClipboard("hello", "<b>hello</b>");
+            await Assert.That(settings.TextInput.Clipboard).IsEqualTo("hello");
+            await Assert.That(settings.TextInput.ClipboardHtml).IsEqualTo("<b>hello</b>");
+            settings.TextInput.PrimarySelection = "there";
+            await Assert.That(host.TextInput.PrimarySelection).IsEqualTo("there");
+        }
+    }
+
     internal static (HeadlessHost Host, MainWindowApp App) Make(FontLibrary fonts)
     {
         var app = new MainWindowApp();

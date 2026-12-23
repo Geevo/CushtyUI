@@ -52,9 +52,13 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         Element<TMsg> arrow = Between(x0, y0, x1 - x0, y1 - y0, length, head, 0);
         using (Open(arrow))
         {
-            BoxCore().Id(0).Decorative().Absolute(0, (head - width) / 2).Size(shaft, width).Fill(ink);
-            IconCore(mirrors ? ArrowHead.Turned : ArrowHead).Id(1).Decorative()
+            bool offGrid = Items[arrow.Index].Layout.OffGrid;
+            Element<TMsg> line = BoxCore().Id(0).Decorative().Absolute(0, (head - width) / 2).Size(shaft, width)
+                .Fill(ink);
+            Items[line.Index].Layout.OffGrid = offGrid;
+            Element<TMsg> tip = IconCore(mirrors ? ArrowHead.Turned : ArrowHead).Id(1).Decorative()
                 .Absolute(length - head, 0).Size(head, head).TextColor(ink);
+            Items[tip.Index].Layout.OffGrid = offGrid;
         }
 
         return arrow;
@@ -72,9 +76,13 @@ public sealed partial class Ui<TMsg> where TMsg : struct
             origin = 1 - origin;
         }
 
-        return BoxCore().Decorative().HitTest(false).Snap()
+        Element<TMsg> box = BoxCore().Decorative().HitTest(false).Snap()
             .Absolute(x, y - (height / 2)).Size(length, height)
             .Rotate(degrees).TransformOrigin(origin, 0.5f);
+        // A level or upright line keeps to whole pixels, where its edges are sharp; a sloping one's ends stay where
+        // they were given, for the next line to meet.
+        Items[box.Index].Layout.OffGrid = dx != 0 && dy != 0;
+        return box;
     }
 
     // Whether what goes in the open element is placed from its right, as ElementLayout works out once it is laid out.

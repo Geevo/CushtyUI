@@ -958,9 +958,9 @@ public sealed partial class Compositor(GlyphCache? glyphCache = null, ImageCache
             }
 
             ref Visual visual = ref _visuals[i];
-            if (!frame.Visible || visual.RetireGroup != 0 || visual.Id >= InertVisualIds || visual.NoHit)
+            if (!frame.Visible || visual.RetireGroup != 0 || visual.Id >= InertVisualIds)
             {
-                continue; // a closing popup can't be hit, nor a mark, nor what the app let the pointer through
+                continue; // a closing popup can't be hit, nor a mark
             }
             // Hit testing follows where opacity is heading: an opening popup is clickable from its first frame,
             // and anything under a group fading to 0 stops taking clicks at once.
@@ -979,7 +979,7 @@ public sealed partial class Compositor(GlyphCache? glyphCache = null, ImageCache
                             textRect.Rect.Z,
                             textRect.Rect.W);
                         entries[count++] = new PresentationSnapshot.Entry(
-                            visual.Id, box, frame.HitAlpha, frame.Clip, frame.World);
+                            visual.Id, box, frame.HitAlpha, frame.Clip, frame.World, visual.NoHit);
                     }
                 }
 
@@ -987,7 +987,7 @@ public sealed partial class Compositor(GlyphCache? glyphCache = null, ImageCache
             }
 
             entries[count++] = new PresentationSnapshot.Entry(
-                visual.Id, frame.Rect, frame.HitAlpha, frame.Clip, frame.World);
+                visual.Id, frame.Rect, frame.HitAlpha, frame.Clip, frame.World, visual.NoHit);
         }
 
         snapshot.EndWrite(count);

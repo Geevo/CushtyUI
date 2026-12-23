@@ -96,6 +96,9 @@ public class HitTestTests
         await Assert.That(host.Snapshot.HitTest(100, 30)).IsEqualTo(host.Find("Save", Role.Button).VisualId);
         // Still drawn and still read, and the tree says the pointer goes through it.
         await Assert.That(host.Dump()).Contains("3 new");
+        await Assert.That(host.Dump(0)).DoesNotContain("3 new"); // no length at all: only how long it is
+        SemanticNode note = host.Semantics().First(node => node.Name.Contains("3 new"));
+        await Assert.That(note.State.HasFlag(SemanticState.Visible)).IsTrue();
         await Assert.That(host.ElementDump()).Contains("nohit");
     }
 

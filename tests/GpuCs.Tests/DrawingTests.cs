@@ -130,6 +130,57 @@ public class DrawingTests
         }
     }
 
+    // The middle of what a column of pixels shows of a line, from top down.
+    private static float MiddleAt(RgbaImage shot, int x, int top, int height)
+    {
+        float sum = 0, weighted = 0;
+        for (int y = top; y < top + height; y++)
+        {
+            int red = RedAt(shot, x, y);
+            sum += red;
+            weighted += red * (y - top);
+        }
+
+        return weighted / sum;
+    }
+
+    // Each piece's box went to whole pixels, so a curve drawn as short lines had a step where two of them met.
+    [Test]
+    [Arguments("en")]
+    [Arguments("ar")]
+    public async Task ALineInPiecesLiesWhereItDoesInOne(string language)
+    {
+        const int Pieces = 9;
+        string before = AppLanguage.Shown;
+        AppLanguage.Set(language);
+        try
+        {
+            using FontLibrary fonts = Headless.BundledFonts();
+            var app = new SceneApp(ui =>
+            {
+                ui.Root.Fill(new ColorF(0, 0, 0));
+                for (int i = 0; i < Pieces; i++)
+                {
+                    ui.Line(10 + (i * 20), 40 + (i * 1.3f), 30 + (i * 20), 41.3f + (i * 1.3f), Red, 3, id: i);
+                }
+
+                ui.Line(10, 140, 190, 140 + (Pieces * 1.3f), Red, 3);
+            });
+            using HeadlessHost host = Open(app, fonts);
+            host.Settle();
+            RgbaImage shot = host.Capture();
+            for (int x = 14; x < 186; x++)
+            {
+                float apart = MathF.Abs(MiddleAt(shot, x, 20, 60) - MiddleAt(shot, x, 120, 60));
+                await Assert.That(apart).IsLessThan(0.15f).Because($"x {x}");
+            }
+        }
+        finally
+        {
+            AppLanguage.Set(before);
+        }
+    }
+
     [Test]
     public async Task AClickGoesThroughALine()
     {

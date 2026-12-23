@@ -253,6 +253,11 @@ public record struct LayoutStyle
     /// <summary>Taken out of flow and placed at <see cref="Offset"/> inside the parent's padding box.</summary>
     public bool Absolute;
     public Vector2 Offset;
+
+    // Drawn where it is laid out, between two pixels too, not moved to whole ones: a sloping line's box, whose ends
+    // are to meet the next line's.
+    internal bool OffGrid;
+
     /// <summary>
     /// An absolute element's place in its parent before <see cref="Offset"/>: at the start (the default), the middle
     /// or the end of each axis. Set by <c>Pin</c>.

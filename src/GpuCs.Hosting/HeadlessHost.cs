@@ -331,13 +331,27 @@ public sealed class HeadlessDragOut(DragOutData data, Action<DragOutResult> ende
     }
 }
 
-/// <summary>Text input for a headless host: records what the app asked for and keeps an in-memory clipboard.</summary>
+/// <summary>
+/// Text input for a headless host: records what the app asked for and keeps an in-memory clipboard, one for all the
+/// app's windows as a computer has one.
+/// </summary>
 public sealed class HeadlessTextInput : ITextInputHost
 {
+    private readonly HeldText _held;
+
+    public HeadlessTextInput() => _held = new HeldText();
+
+    /// <summary>A further window's, with the clipboard and the primary selection of <paramref name="first"/>.</summary>
+    internal HeadlessTextInput(HeadlessTextInput first) => _held = first._held;
+
     public bool Active { get; private set; }
     public RectF Area { get; private set; }
     public float CaretX { get; private set; }
-    public string Clipboard { get; set; } = "";
+    public string Clipboard
+    {
+        get => _held.Text;
+        set => _held.Text = value;
+    }
 
     /// <summary>The pointer shape the app last asked for.</summary>
     public PointerCursor Cursor { get; private set; }
@@ -354,13 +368,25 @@ public sealed class HeadlessTextInput : ITextInputHost
     }
 
     /// <summary>The clipboard's HTML, beside <see cref="Clipboard"/> ("" when only plain text was put there).</summary>
-    public string ClipboardHtml { get; set; } = "";
+    public string ClipboardHtml
+    {
+        get => _held.Html;
+        set => _held.Html = value;
+    }
 
     /// <summary>Files on the clipboard, put there by a test as a file manager's copy would; gone with a copy.</summary>
-    public IReadOnlyList<string> ClipboardFiles { get; set; } = [];
+    public IReadOnlyList<string> ClipboardFiles
+    {
+        get => _held.Files;
+        set => _held.Files = value;
+    }
 
     /// <summary>A picture on the clipboard, an image file's bytes, put there by a test; gone with a copy.</summary>
-    public byte[]? ClipboardImage { get; set; }
+    public byte[]? ClipboardImage
+    {
+        get => _held.Image;
+        set => _held.Image = value;
+    }
 
     public void SetClipboardText(ReadOnlySpan<char> text) => SetClipboard(text, []);
 
@@ -378,39 +404,36 @@ public sealed class HeadlessTextInput : ITextInputHost
 
     public int GetClipboardText(ref char[] buffer) => Read(Clipboard, ref buffer);
 
-    private char[] _primary = new char[256];
-    private int _primaryLength;
-
     /// <summary>
     /// The primary selection: what the app last offered, or what a test put there as another app would. Kept as
     /// characters, so offering it allocates nothing.
     /// </summary>
     public string PrimarySelection
     {
-        get => new(_primary, 0, _primaryLength);
+        get => new(_held.Primary, 0, _held.PrimaryLength);
         set => SetPrimarySelection(value);
     }
 
     public void SetPrimarySelection(ReadOnlySpan<char> text)
     {
-        if (_primary.Length < text.Length)
+        if (_held.Primary.Length < text.Length)
         {
-            _primary = new char[Math.Max(_primary.Length * 2, text.Length)];
+            _held.Primary = new char[Math.Max(_held.Primary.Length * 2, text.Length)];
         }
 
-        text.CopyTo(_primary);
-        _primaryLength = text.Length;
+        text.CopyTo(_held.Primary);
+        _held.PrimaryLength = text.Length;
     }
 
     public int GetPrimarySelection(ref char[] buffer)
     {
-        if (buffer.Length < _primaryLength)
+        if (buffer.Length < _held.PrimaryLength)
         {
-            buffer = new char[_primaryLength];
+            buffer = new char[_held.PrimaryLength];
         }
 
-        _primary.AsSpan(0, _primaryLength).CopyTo(buffer);
-        return _primaryLength;
+        _held.Primary.AsSpan(0, _held.PrimaryLength).CopyTo(buffer);
+        return _held.PrimaryLength;
     }
 
     public int GetClipboardHtml(ref char[] buffer) => Read(ClipboardHtml, ref buffer);
@@ -424,6 +447,17 @@ public sealed class HeadlessTextInput : ITextInputHost
 
         text.CopyTo(buffer);
         return text.Length;
+    }
+
+    // What the computer holds for every window: the clipboard and the primary selection.
+    private sealed class HeldText
+    {
+        public string Text = "";
+        public string Html = "";
+        public IReadOnlyList<string> Files = [];
+        public byte[]? Image;
+        public char[] Primary = new char[256];
+        public int PrimaryLength;
     }
 }
 
@@ -584,6 +618,7 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
         Clock = root?.Clock ?? new ManualAnimationClock(options.StartTime);
         Snapshot = new PresentationSnapshot();
         FileDialogs = root?.FileDialogs ?? new HeadlessFileDialogs();
+        TextInput = root is null ? new HeadlessTextInput() : new HeadlessTextInput(root.TextInput);
         WindowOptions mainOptions = options.Window ?? new WindowOptions
         {
             Title = options.Title,
@@ -773,7 +808,7 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
     public double Now => Clock.Now;
     public Compositor Compositor { get; }
     public PresentationSnapshot Snapshot { get; }
-    public HeadlessTextInput TextInput { get; } = new();
+    public HeadlessTextInput TextInput { get; }
     public GlyphCache? GlyphCache => _glyphs;
 
     /// <summary>

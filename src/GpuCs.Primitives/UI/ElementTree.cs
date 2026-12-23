@@ -2194,7 +2194,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
     private void SyncBounds(int index)
     {
         ref Node node = ref _nodes[index];
-        RectF rect = _sender.Snap(node.Rect);
+        RectF rect = node.Layout.OffGrid ? node.Rect : _sender.Snap(node.Rect);
         if (node.HasSentRect && node.SentRect == rect)
         {
             return;

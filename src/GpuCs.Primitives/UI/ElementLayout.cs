@@ -189,12 +189,14 @@ internal sealed class ElementLayout
         // a popup fits its content too: placing it in the window bounds it. So does a scroller that shrinks, as CSS's
         // flex: its content's size until its parent's line runs out of room, then less, and across the line its
         // content's size too, which a line of a fixed size bounds by stretching it (a list beside a label in a row).
+        // And one placed out of the flow, a panel over a canvas, which AbsoluteRect bounds by its parent.
         bool shrinks = layout.Shrink && layout.Grow <= 0 && node.Parent >= 0;
 
         // A max, in pixels or as a share of the parent, bounds a scroller, which is then its content's size up to it.
         if ((layout.Scroll & ScrollMode.Horizontal) != 0
             && layout.MaxWidth <= 0
             && layout.MaxWidthOfParent <= 0
+            && !layout.Absolute
             && !shrinks)
         {
             contentW = 0;
@@ -204,6 +206,7 @@ internal sealed class ElementLayout
         if ((layout.Scroll & ScrollMode.Vertical) != 0
             && layout.MaxHeight <= 0
             && layout.MaxHeightOfParent <= 0
+            && !layout.Absolute
             && !node.Overlay
             && !shrinks
             && !FillsSizedDialog(ref node)

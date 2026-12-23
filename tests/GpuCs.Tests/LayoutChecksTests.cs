@@ -282,6 +282,31 @@ public class LayoutChecksTests
         await Assert.That(spills.Length).IsEqualTo(expected);
     }
 
+    // The place was measured as drawn and the padding as laid out, so all of a canvas zoomed out was out of width.
+    [Test]
+    [Arguments(60f, 0)]
+    [Arguments(70f, 1)]
+    public async Task ARowDrawnSmallerIsJudgedByItsPaddingDrawnSmaller(float width, int expected)
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new SceneApp(ui =>
+        {
+            using (ui.Column().Width(300).Scale(0.7f))
+            using (ui.Row().Id(1).Width(3 * 60 + 32).PadX(16))
+            {
+                for (int i = 0; i < 3; i++)
+                {
+                    ui.Box(id: 10 + i, role: Role.Button, label: "Move").Size(i == 2 ? width : 60, 30).KeepSize();
+                }
+            }
+        });
+        using var host = new HeadlessHost(
+            app, new HeadlessOptions { Width = 400, Height = 100, Fonts = fonts, Render = false });
+        host.Settle();
+        ElementProblem[] spills = [.. host.Check().Where(problem => problem.Code == "spills")];
+        await Assert.That(spills.Length).IsEqualTo(expected);
+    }
+
     [Test]
     public async Task ATablesRuledRowsArentBoxesThatNeedPadding()
     {
