@@ -199,7 +199,7 @@ public static partial class HeadlessScript
     /// <summary>
     /// Runs a script on an app and returns the process's exit code: 0, or 1 where a command failed or <c>check</c>
     /// found something. <paramref name="source"/> is a file's path, the commands themselves with
-    /// <paramref name="inline"/>, or <c>-</c> for stdin, which carries on past a failure and returns 0.
+    /// <paramref name="inline"/>, or <c>-</c> for stdin, where a failed command is reported and doesn't count.
     /// </summary>
     public static int Run(AppBase app, WindowOptions window, DesktopOptions options, string source, bool inline = false)
     {
