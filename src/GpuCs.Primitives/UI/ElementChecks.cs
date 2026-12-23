@@ -48,6 +48,7 @@ internal static class ElementChecks
           squeezed     text pressed into a box a letter or two wide, ending in … or a word a line
           contrast     text too faint against what's behind it (under 4.5:1, or 3:1 from 24 px)
           no-id        three or more siblings from one line (a loop) with no Id(): state and motion follow places
+          same-id      two siblings with one id: the later loses its state and motion as their order changes
           lone-item    a wrapping row whose last line holds one item under fuller lines
           cell-fill    a grid cell's child with a fixed Width() narrower than its neighbours, not filling its cell
           no-padding   text touching the edge of the card or panel it sits on
@@ -121,6 +122,7 @@ internal static class ElementChecks
         }
 
         ShortcutClashes(tree, root, problems);
+        SharedIds(tree, problems);
         return problems;
     }
 
@@ -202,6 +204,23 @@ internal static class ElementChecks
     // A shortcut is looked for from the focused element (or the last one pressed) out, an ancestor at a time. Of two
     // enabled controls with one chord, the later in tree order is reached only from inside its own branch below
     // the two's nearest common ancestor; when that branch is the control itself, only from the control.
+    private static void SharedIds(IElementInspector tree, List<ElementProblem> problems)
+    {
+        foreach ((int element, long key) in tree.InspectSharedIds)
+        {
+            if (tree.TryInspect(element, out ElementInfo info))
+            {
+                // Of a string id only the hash is kept.
+                string id = ElementInspection.KeyText(key);
+                string named = id.StartsWith('#') ? $" ({id})" : "";
+                problems.Add(Problem(tree, info, "same-id",
+                    $"has the id of a sibling before it{named}: what's asked for by that id is the first, and when "
+                        + "their order changes this one's state (focus, hover, text, motion) goes to another.",
+                    "give each sibling an id of its own."));
+            }
+        }
+    }
+
     private static void ShortcutClashes(IElementInspector tree, int root, List<ElementProblem> problems)
     {
         var bound = new List<ElementInfo>();

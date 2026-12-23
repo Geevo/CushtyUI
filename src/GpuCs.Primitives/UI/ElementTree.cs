@@ -89,6 +89,9 @@ internal sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree
     /// </summary>
     public int DuplicateIds { get; private set; }
 
+    // The elements of the last update given an id an earlier sibling had, with that id: for ElementChecks.
+    private readonly List<(int Element, long Key)> _sharedIds = [];
+
     // An element the app made without a Key() is known by the line that made it, and among elements from that line by
     // which one it is: one shown or hidden above it (an error, a bar) doesn't move it to another's place. A control's
     // own parts, which have no line, go by position. Ui.IdentityOf works out the same key for a query.
@@ -351,6 +354,7 @@ internal sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree
         _animateLayout = animate && !ui.Resizing;
         LastCommands = 0;
         _generation++;
+        _sharedIds.Clear();
         _nodes[0].Generation = _generation;
         _focus.NotePlace();
         _menus.NotePlaces();

@@ -147,6 +147,45 @@ public class LayoutChecksTests
         await Assert.That(string.Join("\n", host.Check())).IsEqualTo("");
     }
 
+    // Two siblings with one id: the check says so of the later, by its line, for as long as they share it.
+    [Test]
+    public async Task TwoSiblingsWithOneIdAreFound()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        int second = 1;
+        int line = 0;
+        var app = new SceneApp(ui =>
+        {
+            using (ui.Column().Id(1).Pad(20).Gap(8))
+            {
+                ui.Text("Milk").Id(1);
+                line = LineHere() + 1;
+                ui.Text("Bread").Id(second);
+                ui.Text("Eggs").Id("eggs");
+            }
+        })
+        { Theme = Theme.Light };
+        using var host = new HeadlessHost(app,
+            new HeadlessOptions { Width = 400, Height = 200, Fonts = fonts, Render = false });
+        host.Settle();
+        List<ElementProblem> problems = host.Check();
+        await Assert.That(problems.Count).IsEqualTo(1);
+        await Assert.That(problems[0].Code).IsEqualTo("same-id");
+        await Assert.That(problems[0].SourceLine).IsEqualTo(line);
+        await Assert.That(problems[0].Message).Contains("(#1)");
+
+        // The same page rendered again still shares it; given its own, it's gone.
+        app.Rerender();
+        host.Settle();
+        await Assert.That(host.Check().Count).IsEqualTo(1);
+        second = 2;
+        app.Rerender();
+        host.Settle();
+        await Assert.That(string.Join("\n", host.Check())).IsEqualTo("");
+    }
+
+    private static int LineHere([System.Runtime.CompilerServices.CallerLineNumber] int line = 0) => line;
+
     // Expander and Table hand back their body: a key on it keys the whole control, so a section removed from the
     // middle doesn't hand its open state to the next.
     [Test]

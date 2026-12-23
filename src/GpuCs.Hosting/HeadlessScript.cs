@@ -130,8 +130,10 @@ public static partial class HeadlessScript
                                         the first theme; fails as check does, each problem with its size, theme and
                                         scale (light@2x); an app with a theme of its own is checked in it alone;
                                         then each size with the system's text at 1.5 times its size (light text
-                                        1.5x); then in pseudo and pseudo-rtl (a debug build), where it finds words
-                                        from no key too, or in the languages named (sweep fr ar pseudo-rtl)
+                                        1.5x), and each side of the widths the layout changes at
+                                        in that text; then in pseudo and pseudo-rtl (a debug build),
+                                        where it finds words from no key too, or in the languages
+                                        named (sweep fr ar pseudo-rtl)
           diff <a.png> [b.png] [out=<diff.png>] [tolerance=N]
                                         where two images differ (one: against the window now), as a box in
                                         logical px, with the difference in red in out=
@@ -948,7 +950,15 @@ public static partial class HeadlessScript
                 found.KeepPlaces();
                 found.Begin(string.Create(CultureInfo.InvariantCulture, $" text {SweepTextScale:0.##}x"));
                 root.SetSystemPreferences(host.Ui.SystemReducedMotion, SweepTextScale);
-                foreach ((float width, float height) in sizes)
+                List<(float W, float H)> largerTextSizes = sizes;
+                if (request.Sizes.Count == 0)
+                {
+                    // A width worked out from TextScale has moved with the text: its new sides are checked too.
+                    root.Settle();
+                    largerTextSizes = [.. sizes.Union(SweepSizes(host))];
+                }
+
+                foreach ((float width, float height) in largerTextSizes)
                 {
                     SweepOne(root, host, request, (width, height), themes[0], follows, found, output);
                 }

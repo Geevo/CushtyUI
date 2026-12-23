@@ -232,7 +232,7 @@ public class HeadlessScriptTests
     [Test]
     public async Task EveryCodeInTheListIsKnown()
     {
-        string[] codes = ["unnamed", "no-id", "not-a-number", "untranslated", "two-content"];
+        string[] codes = ["unnamed", "no-id", "not-a-number", "untranslated", "two-content", "same-id"];
         await Assert.That(codes.All(ElementChecks.IsCode)).IsTrue();
         await Assert.That(ElementChecks.IsCode("a")).IsFalse();
         await Assert.That(ElementChecks.IsCode("")).IsFalse();
@@ -432,6 +432,39 @@ public class HeadlessScriptTests
         }
 
         await Assert.That(host.Ui.Width).IsEqualTo(600);
+    }
+
+    // A layout that turns at 300 px times the text's size turns at 450 px in larger text: sweep checks each side of
+    // that too, where alone this text runs past its box.
+    [Test]
+    public async Task SweepChecksEachSideOfABreakpointThatMovesWithTheText()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new SceneApp(ui =>
+        {
+            bool stacked = ui.Below(300 * ui.TextScale);
+            bool tight = ui.TextScale > 1 && !stacked && ui.Width < 460;
+            using (ui.Column().Id(1).Pad(20).Fill(ui.Theme.Background))
+            {
+                ui.Text("Remaining").Id(2).Width(tight ? 60 : 200).Wrap(false);
+            }
+        })
+        { Theme = Theme.System };
+        using var host = new HeadlessHost(app, new HeadlessOptions
+        {
+            Width = 600,
+            Height = 300,
+            MinWidth = 280,
+            MinHeight = 200,
+            Fonts = fonts,
+            Render = false,
+        });
+        host.Settle();
+        string text = Run(host, "sweep light\n");
+        await Assert.That(text).Contains("[450x300 light text 1.5x]");
+        await Assert.That(text).Contains("1 problem(s)");
+        await Assert.That(host.Ui.Width).IsEqualTo(600);
+        await Assert.That(host.Ui.TextScale).IsEqualTo(1f);
     }
 
     // An element 1,500 px down a 300 px window: shot scrolls it into view and keeps it and 10 px round it.

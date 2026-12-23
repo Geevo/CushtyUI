@@ -54,7 +54,8 @@ public static class AppLanguage
 
     /// <summary>
     /// How numbers, money and dates are written: a hole in a render's text with no culture of its own takes it. It is
-    /// the person's own, <see cref="CultureInfo.CurrentCulture"/> as the app started, in an app with no Strings or one
+    /// the person's own, <see cref="CultureInfo.CurrentCulture"/> as the app started (on Linux with the formats its
+    /// region settings name, <c>LC_TIME</c> and the like), in an app with no Strings or one
     /// shown in their language (English in Britain writes £ and the day first); shown in another, it is that
     /// language's, with the person's currency. The process's own culture stays as it was, so logs and files the app
     /// writes don't change with the language.
@@ -230,7 +231,10 @@ public static class AppLanguage
         Version++;
     }
 
-    /// <summary>For a test: the person's own way of writing numbers and dates, in place of the system's.</summary>
+    /// <summary>
+    /// The person's own way of writing numbers and dates, in place of the one .NET read: Linux's region settings, or
+    /// a test's.
+    /// </summary>
     internal static void UsePerson(CultureInfo culture, string language)
     {
         s_person = culture;

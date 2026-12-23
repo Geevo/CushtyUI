@@ -1,5 +1,6 @@
 using GpuCs.UI;
 using System.Diagnostics;
+using System.Globalization;
 using System.Runtime.InteropServices;
 using GpuCs.Diagnostics;
 using GpuCs.Imaging;
@@ -87,6 +88,15 @@ public static class DesktopHost
         }
 
         long launchStart = Stopwatch.GetTimestamp();
+        if (OperatingSystem.IsLinux())
+        {
+            CultureInfo person = CultureInfo.CurrentCulture;
+            if (SystemRegion.Read(person, Environment.GetEnvironmentVariable, SystemRegion.Find) is { } region)
+            {
+                AppLanguage.UsePerson(region, person.TwoLetterISOLanguageName);
+            }
+        }
+
         // A script shows the source language, the same on every machine; a person their own.
         if (options.Language == null && SystemLanguage.Read() is string language)
         {

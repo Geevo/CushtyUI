@@ -875,6 +875,7 @@ internal sealed partial class ElementTree<TMsg>
         long key = KeyOf(in desc, item, position);
         int child = _nodes.Find(parent, key);
         bool found = child >= 0;
+        long described = key;
         if (found && _nodes[child].Generation == _generation)
         {
             // A key already used by an earlier sibling this update (or a Key() equal to an unkeyed
@@ -917,6 +918,11 @@ internal sealed partial class ElementTree<TMsg>
                 old.ReplacedBy = child + 1;
                 old.ReplacerLoops = motion.Loop.X != 0;
             }
+        }
+
+        if (key != described)
+        {
+            _sharedIds.Add((child, described));
         }
 
         _nodes[child].Generation = _generation;

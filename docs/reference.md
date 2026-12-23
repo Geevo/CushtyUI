@@ -1507,7 +1507,8 @@ a person's: `SettingsSaved(Section section) = select section`, then indented lin
 Numbers and dates are written as the language writes them: `{amount:N2}` is `1 234,50` in French and `1.234,50` in
 German, `{date:dddd d MMMM}` `dimanche 8 mars`, and a date field's calendar names its days and starts its week as
 the language does. In the person's own language they are written the way their system is set to
-(`CultureInfo.CurrentCulture`): `{price:C}` in an English app is `£7.99` in Britain and `$7.99` in the US. In
+(`CultureInfo.CurrentCulture`, and on Linux the formats its region settings name, `LC_TIME`, `LC_MONETARY` and
+`LC_NUMERIC`): `{price:C}` in an English app is `£7.99` in Britain and `$7.99` in the US. In
 another language they are written as that language does, with the person's currency. For money in a currency of the
 data's own, give the culture: `Text(euros, $"{price:C}")`. The other languages' data is CLDR's, written by the
 generator into the app for each it ships, and for no other. gpu-cs has it for French, German, Spanish, Arabic (Latin digits) and
@@ -1814,7 +1815,7 @@ running past the window
 (`off-window`), controls under 24 × 24 with another close by (`small-target`), text a neighbour has pressed into
 a letter or two before an ellipsis or a word a line (`squeezed`) and text under 4.5:1 against what's behind it,
 3:1 from 24 px (`contrast`). It also finds what only eyes caught before: three or more siblings from one line
-(a loop) with no id (`no-id`), a tile alone on the last line of a wrapping row (`lone-item`), a grid
+(a loop) with no id (`no-id`), two siblings with one id (`same-id`), a tile alone on the last line of a wrapping row (`lone-item`), a grid
 child with a fixed width narrower than its cell (`cell-fill`), text at the very edge of the card it sits on
 (`no-padding`), content running past a card that doesn't clip it (`spills`) and a control whose shortcut another one with the same chord answers first from everywhere but the control itself (`shortcut`), and a box that draws nothing and takes nothing lying over a control, which takes its clicks (`covered`; give it `.HitTest(false)`), and an element whose size or place isn't a number,
 `float.NaN` given for no size where `Length.Auto` is meant (`not-a-number`), and a control missing one of the children it lays out, a `Drawer` with its panel and no page in it (`lacks-child`; a `LayoutState` of the app's own says so in `Lacks`). `ColorF.ReadableOn(background)`, `Theme.AccentText` and `Theme.Readable(text,
@@ -1825,7 +1826,8 @@ window allows (`WindowOptions.MinWidth`, `MinHeight`), just under and at each wi
 at its own, in light and dark, then each of those sizes at scales 1.5 and 2 (as laptops' screens have) in the
 first theme, or at the sizes and themes given (`sweep 800x600 1400x900 dark`), labels each problem
 `[800x600 dark]` or `[800x600 light@2x]` (`light+dark` where it's found in each; a problem at every scale says
-none), then with the system's text at 1.5 times its size, saying what only that broke (`[800x600 light text
+none), then with the system's text at 1.5 times its size, at those sizes and each side of the widths the layout
+changes at in that text (`Below(600 * TextScale)`), saying what only that broke (`[800x600 light text
 1.5x]`: `Width(44)` round "100%"), and goes back to where it was. A layout that changes with the window says where with
 `Below(1200)`, `ByWidth(1200, narrow, wide)` or `ByWidth(900, small, 1300, medium, large)`, and `Ui`
 remembers each width asked (`Ui.Breakpoints`), so `sweep` finds them with nothing to keep in step: the tightest
