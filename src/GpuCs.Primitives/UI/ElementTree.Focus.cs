@@ -38,8 +38,8 @@ internal sealed partial class ElementTree<TMsg>
 
         _semanticChanges++;
         _controls.TellInside();
-        // Focus going into a menu or a context menu leaves a text's selection showing, as Qt and GTK do: only the
-        // caret goes. The selection goes once the focus lands anywhere else.
+        // Focus going into a menu or a context menu leaves a text's selection showing: only the caret
+        // goes. The selection goes once the focus lands anywhere else.
         bool toMenu = node >= 0 && InPopup(node);
         int unparked = _focus.Unpark(node, toMenu);
         if (unparked >= 0 && _nodes[unparked].Alive)

@@ -123,7 +123,9 @@ public class KeysOfWhatHoldsAFieldTests
         using HeadlessHost host = Open(app, fonts);
         Press(host, "No undo", Keys.Z, KeyModifiers.Ctrl);
         await Assert.That(app.Undone).IsEqualTo(1);
-        Press(host, "Plain", Keys.Z, KeyModifiers.Ctrl);
+        host.Focus("Plain", Role.TextField);
+        host.Type("x");
+        host.Key(Keys.Z, KeyModifiers.Ctrl);
         await Assert.That(app.Undone).IsEqualTo(1).Because("this one has an undo of its own");
         Press(host, "Password", Keys.Z, KeyModifiers.Ctrl);
         await Assert.That(app.Undone).IsEqualTo(1).Because("a typing slip in a password undoes nothing elsewhere");

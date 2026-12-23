@@ -13,7 +13,8 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// A dialog: a card centred in the window over a scrim that covers the rest. It is modal: presses on the scrim
     /// go nowhere, and the keyboard stays inside it. Escape sends its <c>OnDismiss</c>. Opening it focuses its first
     /// single-line text field, or else its <c>Default()</c> button, or else its first focusable element; Enter presses
-    /// the default button; closing it gives the focus back. A <c>DialogTitle</c> inside it names it, or else a
+    /// the default button; closing it gives the focus back. It is as wide as its content, from 320 to 480 px, or the
+    /// <c>Width</c> it is given. A <c>DialogTitle</c> inside it names it, or else a
     /// <c>Label</c> or <c>LabelledBy</c>.
     /// Describe it while it is open, anywhere:
     /// <c>using (ui.Dialog().OnDismiss(Msg.Cancel).Label("Rename")) { ... }</c>.
@@ -31,7 +32,8 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         scrimOverlay.Scrim = true;
         scrimDesc.Layout.Absolute = true;
 
-        Element<TMsg> card = ColumnCore().Gap(12).Pad(20).MinWidth(320).MaxWidth(480).Radius(12)
+        Element<TMsg> card = ColumnCore().Gap(12).Pad(20).Radius(12)
+            .MinWidth(DialogMinWidth).MaxWidth(DialogMaxWidth)
             .Fill(Theme.RaisedSurface).Border(1, Theme.Border)
             .Shadow(0, 12, 32, new ColorF(0, 0, 0, Theme.IsDark ? 0.5f : 0.22f));
         ref ElementDesc<TMsg> cardDesc = ref Items[card.Index];
@@ -44,6 +46,11 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         Semantics.Of(ref cardDesc.Semantics, ref cardDesc.Parts).Role = Role.Dialog;
         return card;
     }
+
+    // How narrow and how wide a dialog is by its content. Each is a hair off a round number, which tells it from a
+    // limit the app sets: a Width the app gives is held to its own limits only.
+    internal static readonly float DialogMinWidth = MathF.BitIncrement(320);
+    internal static readonly float DialogMaxWidth = MathF.BitIncrement(480);
 
     /// <summary>The id a dialog's title has, so the dialog is named by it.</summary>
     [EditorBrowsable(EditorBrowsableState.Never)]

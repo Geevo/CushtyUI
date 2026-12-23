@@ -170,6 +170,11 @@ internal sealed partial class ElementTree<TMsg>
             TakeLineNumbers(index, ref desc);
         }
 
+        if ((desc.Parts & Features.Overlay) != 0 && _render.Overlays[desc.Overlay].Modal)
+        {
+            LetDialogBeItsWidth(ref desc.Layout);
+        }
+
         TakeLayout(ref node, index, ref desc);
         TakeState(ref node, index, in desc, in state, disabled);
         if ((parts & Features.Handlers) != 0)
@@ -261,6 +266,25 @@ internal sealed partial class ElementTree<TMsg>
         keepsSpans = TakeText(items, ref node, index, ref desc, in state, keepsSpans);
         TakePaint(ref node, index, in desc, drawnToggled);
         return keepsSpans;
+    }
+
+    // A dialog given a width is that wide: the limits every dialog starts with are for one as wide as its content.
+    private static void LetDialogBeItsWidth(ref LayoutStyle layout)
+    {
+        if (layout.Width.Kind != SizeKind.Fixed)
+        {
+            return;
+        }
+
+        if (layout.MinWidth == Ui<TMsg>.DialogMinWidth)
+        {
+            layout.MinWidth = 0;
+        }
+
+        if (layout.MaxWidth == Ui<TMsg>.DialogMaxWidth)
+        {
+            layout.MaxWidth = 0;
+        }
     }
 
     private void TakeLayout(ref Node node, int index, ref ElementDesc<TMsg> desc)

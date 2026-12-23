@@ -106,6 +106,47 @@ public class CommandGeneratorTests
         await Assert.That(messages.Any(message => message.Contains("returns a Task; make it async void"))).IsTrue();
     }
 
+    // Each compiled, and threw as the page was first drawn.
+    [Test]
+    public async Task AValueACommandCantHoldIsAnError()
+    {
+        const string Wrong = """
+            using System;
+            using GpuCs.UI;
+            public record struct Size(int Width, int Height);
+            public record struct Box(Size Size, int Depth);
+            public record struct Named(int Id, string Name);
+            public sealed partial class Page
+            {
+                [Command] private void Ask(Command then) { }
+                [Command] private void Open(Named item) { }
+                [Command] private void Pair((int Id, string Name) item) { }
+                [Command] private void Pack(Box box) { }
+                [Command] private void Find(Guid id) { }
+                [Command] private void Pay(decimal amount) { }
+                [Command] private void Both(Size size, int by) { }
+                [Command] private void Resize(Size size) { }
+                [Command] private void Go(DateTime when) { }
+                [Command] private void Day(DateOnly day) { }
+                [Command] private void Set(int? value) { }
+                [Command] private void Swap((short From, short To) rows, int by) { }
+                [Command] private void Say(string word, Size size) { }
+            }
+            """;
+        (_, ImmutableArray<Diagnostic> found) = Run(Wrong);
+        string[] messages =
+        [
+            .. found
+                .Where(diagnostic => diagnostic.Id == "GPUCS006")
+                .Select(diagnostic => diagnostic.GetMessage()),
+        ];
+        await Assert.That(messages.Length).IsEqualTo(7).Because(string.Join("\n", messages));
+        await Assert.That(messages.Count(message => message.Contains("a struct with references in it"))).IsEqualTo(3);
+        await Assert.That(messages.Count(message => message.Contains("keep the command in a field"))).IsEqualTo(1);
+        await Assert.That(messages.Count(message => message.Contains("more than the 8 bytes"))).IsEqualTo(3);
+        await Assert.That(messages.Count(message => message.Contains("more than 8 bytes together"))).IsEqualTo(1);
+    }
+
     // C# reports a constant and a method of one name as CS0102 at whichever it meets second, which names the
     // constant: the command's own error says which two clash and what to name the command instead.
     [Test]

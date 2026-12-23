@@ -296,7 +296,7 @@ means the dialog's element (`click "Refund" button`).
   (`Location` is the folder to start in), and `answer.Path` is where to write, null if cancelled. `using (Popup(PopupPlacement.AboveEnd).OnDismiss(CloseCommand))` inside the button it opens from
   (`Below Above Start End BelowEnd AboveEnd`). A control that isn't opened with `using` opens with `Within`:
   `using (Within(Button("Sort", ToggleSortCommand))) { if (_sorting) { using (Menu().OnDismiss(ToggleSortCommand)) { ... } } }`.
-  A menu item's command closes its menu (`_sorting = false`), as nothing else does. An app styled like a web page sets
+  Choosing a menu item closes the menu, by its `OnDismiss`; a `MenuCheck` leaves it open. An app styled like a web page sets
   `ClickCursor = PointerCursor.Pointer` for the hand over what can be clicked; a chromeless top bar takes
   `.WindowDrag()`. A dialog that closes on a press outside it, as a picker does: `Dialog().OnDismiss(CloseCommand)
   .DismissOnScrim()` (the command palette does), and one over the whole window: `Dialog().FillWindow()`. A light through a text's glyphs, for "Working…":
@@ -306,8 +306,8 @@ means the dialog's element (`click "Refund" button`).
   `.TextMarks(marks)` (`TextMark(start, length, NoticeKind.Warning)`, a wavy line in that colour),
   `.TextMatches(matches, current)` (`TextMatch(start, length)`, what a find box found, highlighted; a field's
   selection stays, paler, while the focus is elsewhere),
-  suggestions under a field, typing going on: `editor.Suggesting = true` while they show, which leaves Up, Down, Enter
-  and Tab to the field's `.OnKey(Keys.Down, NextCommand)`, their rows `.Focusable(false).KeepsFocus()`;
+  suggestions under a field, typing going on: `editor.Suggesting = true` while their `Popup` shows, which leaves the
+  focus in the field, and Up, Down, Enter and Tab to its `.OnKey(Keys.Down, NextCommand)`;
   `.LineNumbers()` and `.Wrap(false)` (long lines scroll across instead of wrapping); `.ReadOnly()` to read, select
   and copy but not edit (a code viewer);
   `NumberField(new NumberState(value: 4, min: 1, max: 24))` (no command needed), read `.Value`, set with `.Set(6)`;

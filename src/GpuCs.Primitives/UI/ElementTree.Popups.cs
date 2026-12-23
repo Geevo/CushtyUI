@@ -231,9 +231,22 @@ internal sealed partial class ElementTree<TMsg>
         }
     }
 
+    // Whether an open popup of the app's own is what the focused field suggests: the keys stay the field's.
+    private bool Suggests(int popup) =>
+        !_nodes[popup].Modal && !_nodes[popup].ControlPopup && FocusedEditor is { Suggesting: true };
+
+    // A press in the suggestions of the focused field: typing goes on in it.
+    private bool IsInSuggestions(int hit) =>
+        _popups.Top is >= 0 and int top && Suggests(top) && _nodes.IsInside(hit, top);
+
     // A popup that takes the keys has opened: what in it has the focus first.
     private void FocusInto(int top)
     {
+        if (Suggests(top))
+        {
+            return; // the suggestions for what is being typed: typing goes on
+        }
+
         if (_nodes[top].ControlPopup && _parts.Around(top) is >= 0 and int control)
         {
             ControlAt(control)!.FireOpened(this, control);
@@ -341,6 +354,57 @@ internal sealed partial class ElementTree<TMsg>
                 return false;
         }
     }
+
+    // A click on an item of an open menu: the menu is noted, the outermost of those it opened from, to be closed once
+    // the item's command has run. An item that opens a submenu leaves it, and so does a check, a menu of them being
+    // for ticking several.
+    private void NoteMenuItem(int item)
+    {
+        bool isItem = _nodes[item].Role is Role.MenuItem or Role.None;
+        if (!isItem || ((IControlElements)this).ExpandedAt(item) is not null)
+        {
+            return;
+        }
+
+        _menuToClose = -1;
+        for (int node = _nodes[item].Parent; node >= 0; node = _nodes[node].Parent)
+        {
+            if (!_nodes[node].Overlay)
+            {
+                continue;
+            }
+
+            if (_nodes[node].Role != Role.Menu)
+            {
+                break;
+            }
+
+            if (_nodes[node].HasDismiss)
+            {
+                _menuToClose = node;
+                _menuToCloseMade = _nodes[node].Made;
+            }
+        }
+    }
+
+    // The window was rendered after an item's command: a menu the command left open is asked to close, one it closed
+    // isn't, whose OnDismiss may be the toggle that would open it again.
+    private void CloseChosenMenu()
+    {
+        int menu = _menuToClose;
+        _menuToClose = -1;
+        if (menu >= 0
+            && _nodes[menu].Alive
+            && _nodes[menu].Made == _menuToCloseMade
+            && _nodes[menu].Overlay
+            && _nodes[menu].HasDismiss)
+        {
+            QueueMessage(_dismiss[menu]);
+        }
+    }
+
+    private int _menuToClose = -1; // the menu whose item was clicked, until the next render
+    private uint _menuToCloseMade;
 
     // Tooltips -------------------------------------------------------------------------------------
 

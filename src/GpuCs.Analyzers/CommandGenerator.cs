@@ -30,7 +30,7 @@ public sealed class CommandGenerator : IIncrementalGenerator
         isEnabledByDefault: true,
         description: "A command calls an instance method that returns void and takes nothing, a UiContext, one or " +
             "two values, or a UiContext and then one or two values, in a partial class; two values are together up " +
-            "to 8 bytes, or one is a reference.");
+            "to 8 bytes, or one is a reference. A value is not a struct with references in it, as a Command is.");
 
     public void Initialize(IncrementalGeneratorInitializationContext context)
     {
@@ -94,14 +94,29 @@ public sealed class CommandGenerator : IIncrementalGenerator
             return "it takes more than two values; give it one or two (a row and a step, an index and an enum)";
         }
 
+        ITypeSymbol? holder = values.FirstOrDefault(value => value.IsValueType && HoldsReference(value));
+        if (holder != null)
+        {
+            string instead = holder.ToDisplayString() == "GpuCs.UI.Command"
+                ? "keep the command in a field and have the method run that"
+                : "pass an index, an id or a class";
+            return $"it takes a {Named(holder)}, a struct with references in it, which a command can't hold; {instead}";
+        }
+
         if (values.Length == 2 && values[0].IsReferenceType && values[1].IsReferenceType)
         {
             return "both its values are references, and a command holds one; pass one, or an index for the other";
         }
 
+        if (values.FirstOrDefault(value => Size(value) > 8) is { } wide)
+        {
+            return $"it takes a {Named(wide)}, which is more than the 8 bytes a command holds; "
+                + "pass an index, or a class";
+        }
+
         if (values.Length == 2 && Size(values[0]) + Size(values[1]) > 8)
         {
-            return $"its two values, {values[0].Name} and {values[1].Name}, are more than 8 bytes together; "
+            return $"its two values, {Named(values[0])} and {Named(values[1])}, are more than 8 bytes together; "
                 + "a command holds two ints, an int and an enum, or a reference and one such value";
         }
 
@@ -137,8 +152,31 @@ public sealed class CommandGenerator : IIncrementalGenerator
         return "";
     }
 
-    // The size of a value the command packs, where it is known here: a number, a bool, a char or an enum. Anything
-    // else counts as nothing and is checked as the command is made.
+    private static string Named(ITypeSymbol type) => type.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat);
+
+    private static IEnumerable<ITypeSymbol> Fields(ITypeSymbol type) => type.GetMembers()
+        .OfType<IFieldSymbol>()
+        .Where(field => !field.IsStatic && !field.IsConst)
+        // A named tuple's fields are there twice, by their names and as Item1, Item2.
+        .Where(field => field.CorrespondingTupleField is not { } item
+            || SymbolEqualityComparer.Default.Equals(item, field))
+        .Select(field => field.Type);
+
+    private static bool HoldsReference(ITypeSymbol type)
+    {
+        if (type.IsReferenceType)
+        {
+            return true;
+        }
+
+        // A number's own field is of its own type; a type parameter or a pointer has no fields to look at.
+        bool isPlain = type.SpecialType is >= SpecialType.System_Boolean and <= SpecialType.System_Double
+            || type.TypeKind != TypeKind.Struct;
+        return !isPlain && Fields(type).Any(HoldsReference);
+    }
+
+    // The least room a value the command packs takes, as far as it is known here: what isn't counts as nothing and is
+    // checked as the command is made.
     private static int Size(ITypeSymbol type)
     {
         if (type is INamedTypeSymbol { TypeKind: TypeKind.Enum, EnumUnderlyingType: { } underlying })
@@ -152,8 +190,27 @@ public sealed class CommandGenerator : IIncrementalGenerator
             SpecialType.System_Char or SpecialType.System_Int16 or SpecialType.System_UInt16 => 2,
             SpecialType.System_Int32 or SpecialType.System_UInt32 or SpecialType.System_Single => 4,
             SpecialType.System_Int64 or SpecialType.System_UInt64 or SpecialType.System_Double => 8,
-            _ => 0,
+            SpecialType.System_DateTime => 8,
+            SpecialType.System_Decimal => 16,
+            _ => StructSize(type),
         };
+    }
+
+    private static int StructSize(ITypeSymbol type)
+    {
+        // The library's own: a build sees them without their fields.
+        switch (type.ToDisplayString())
+        {
+            case "System.Guid" or "System.DateTimeOffset" or "System.Int128" or "System.UInt128":
+                return 16;
+        }
+
+        // Fields laid over each other don't add up.
+        bool overlaid = type.GetAttributes()
+            .Any(attribute => attribute.AttributeClass?.Name == "StructLayoutAttribute");
+        return type.TypeKind == TypeKind.Struct && type.SpecialType == SpecialType.None && !overlaid
+            ? Fields(type).Sum(Size)
+            : 0;
     }
 
     private static string Kind(ISymbol member) => member switch

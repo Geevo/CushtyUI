@@ -195,7 +195,8 @@ public sealed partial class TextEditor(int capacity = 64)
     /// A list of suggestions is open for the text at the caret (a message box's commands or files): Up, Down, Enter
     /// and Tab go to the field's <c>OnKey</c>, to move through the list and pick from it, rather than moving the
     /// caret, starting a line or leaving the field. Escape goes there too, as it does to any field with an
-    /// <c>OnKey</c>. Turn it off when the list closes.
+    /// <c>OnKey</c>. The popup the list is in leaves the focus in the field, as it opens and as it's pressed. Turn it
+    /// off when the list closes.
     /// </summary>
     public bool Suggesting { get; set; }
 

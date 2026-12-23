@@ -83,7 +83,7 @@ internal sealed partial class ElementTree<TMsg>
         int hit = _nodes.OfVisual(hitVisualId);
         int target = FindUp(hit, pressable: true);
         _focus.IsKeptByPress = false;
-        if (KeepsFocusAbove(hit))
+        if (KeepsFocusAbove(hit) || IsInSuggestions(hit))
         {
             _focus.IsKeptByPress = _focus.Node >= 0; // a toolbar: the editor keeps it
         }

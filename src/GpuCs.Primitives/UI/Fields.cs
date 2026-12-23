@@ -37,7 +37,9 @@ internal sealed class Fields(Nodes nodes, Sender sender, Marks marks, Scrollers 
     /// <summary>Whether element <paramref name="index"/> is a field that shows its text as dots.</summary>
     public bool IsMasked(int index) => nodes[index].Field is { Masked: true };
 
-    /// <summary>The field <paramref name="node"/> is or is in, or -1.</summary>
+    /// <summary>
+    /// The field <paramref name="node"/> is or is in, or -1. What a popup holds isn't in the field it opens from.
+    /// </summary>
     public int Above(int node)
     {
         for (; node >= 0; node = nodes[node].Parent)
@@ -45,6 +47,11 @@ internal sealed class Fields(Nodes nodes, Sender sender, Marks marks, Scrollers 
             if (nodes[node].Field != null)
             {
                 return nodes[node].Disabled ? -1 : node;
+            }
+
+            if (nodes[node].Overlay)
+            {
+                break;
             }
         }
 
@@ -647,7 +654,7 @@ internal sealed class Fields(Nodes nodes, Sender sender, Marks marks, Scrollers 
                 }
 
                 break;
-            case 'z' or 'y' when ctrl && !editor.KeepsUndo && !field.Masked:
+            case 'z' or 'y' when ctrl && !field.Masked && LeavesUndo(editor, in input, redo: shift || input.Key == 'y'):
                 return EditResult.None; // nothing of its own to undo: the page's undo, if it has one
             case 'z' when ctrl && !shift:
                 editor.Undo();
@@ -669,6 +676,15 @@ internal sealed class Fields(Nodes nodes, Sender sender, Marks marks, Scrollers 
         }
 
         return editor.TextVersion != textVersion ? EditResult.TextChanged : EditResult.Handled;
+    }
+
+    // Whether undo's key, or redo's, finds nothing to do in the field and is the page's. A key held down to take back
+    // all that was typed stops there: the page's undo needs a press of its own.
+    private static bool LeavesUndo(TextEditor editor, in PlatformEvent input, bool redo)
+    {
+        bool can = !editor.ReadOnly && (redo ? editor.CanRedo : editor.CanUndo);
+        bool heldOver = input.Repeat && (editor.CanUndo || editor.CanRedo);
+        return !can && !heldOver;
     }
 
     // A Mac's own text keys, where they aren't a PC's: ⌥ moves and deletes by a word, ⌘ (Ctrl as the window reports

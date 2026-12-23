@@ -553,8 +553,8 @@ using (Row(id: i).OnClick(OpenCommand(i)).OnContextMenu(MenuCommand(i)))
 }
 ```
 
-An item's command closes its menu, as `Archive` sets `_menuFor = -1`: choosing one doesn't close it by itself, so a menu
-of checks can stay open.
+Choosing an item closes the menu: once the item's command has run, a menu still open is sent its `OnDismiss`. A
+`MenuCheck` leaves it open, to tick several, and its command closes it if one is all there is to choose (`_menuFor = -1`).
 
 A press outside a context menu closes it and goes on to what it's on, so a right click on another row opens
 that row's menu and a left click opens the row, each in one click; a press outside a menu beside its opener (a
@@ -1843,7 +1843,7 @@ compiler and the editor report these at the line:
 | GPUCS003 | warning | `.Width(1).Grow()` and the like along the line's axis, a basis of one pixel to make growing elements equal: use `.Share()` |
 | GPUCS004 | warning | an element made in a loop with no `Id()`, where neither it nor a parent with an id inside the loop says which one it is; calls marked `[SetsId]` give themselves one (`TableRow`) |
 | GPUCS005 | warning | a clickable element holding only icons, or `Button("", SaveCommand)` / `Button(icon, SaveCommand)`, with no `.Label()` or `.Tooltip()`, so a screen reader has nothing to say. A tooltip names an element with no label of its own, so `.Tooltip("Larger text")` alone does both; a `label:` beside it is only for a name that differs |
-| GPUCS006 | error | a `[Command]` method that can't be made a command: static, returning a value (an `async Task` one is made `async void`), generic, taking more than two values, two references or two values over 8 bytes together, or a `ref`, or in a class that isn't `partial` |
+| GPUCS006 | error | a `[Command]` method that can't be made a command: static, returning a value (an `async Task` one is made `async void`), generic, taking more than two values, two references, values over 8 bytes together, a struct with references in it (a `Command`) or a `ref`, or in a class that isn't `partial` |
 | GPUCS007 | warning | a lambda in a method taking a `Ui` that captures something: capturing a local, its closure is made where the local's scope starts, every render, whether or not the lambda's line runs; capturing the page, a new delegate each time it runs. Use a loop for `Find` or `Any`, a `[Command]` for a click, or move the code into a method of its own |
 | GPUCS009 | warning | a container that opens made as a statement of its own, `Row().Gap(8);`, or as the body of a `void Bar() => Row();`, with nothing to close it: what follows goes in it to the end of the render and the frame ends with "Unbalanced Open/Dispose". Put a `using` round it; its block is what goes in it |
 | GPUCS011 | warning | a page's field, property, event or nested type named as one of its calls (a `TableState` called `Table`, a `bool Menu`): in the page the name finds the member, so `Table(...)` fails at every call. Name it for what it holds (`TableState`, `OpenMenu`) |

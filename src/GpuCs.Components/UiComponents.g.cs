@@ -3822,7 +3822,7 @@ public static partial class UiComponents
 
     /// <summary>
     /// A menu item: <paramref name="icon"/> if given, its label, and <paramref name="shortcut"/>'s name at the right.
-    /// Its command closes the menu: choosing an item doesn't by itself.
+    /// Choosing it closes the menu: its <c>OnDismiss</c> is sent once the item's command has run, if that left it open.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> MenuItem<TMsg>(
@@ -3854,7 +3854,7 @@ public static partial class UiComponents
 
     /// <summary>
     /// A menu item: <paramref name="icon"/> if given, its label, and <paramref name="shortcut"/>'s name at the right.
-    /// Its command closes the menu: choosing an item doesn't by itself.
+    /// Choosing it closes the menu: its <c>OnDismiss</c> is sent once the item's command has run, if that left it open.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> MenuItem<TMsg>(
@@ -3887,7 +3887,7 @@ public static partial class UiComponents
 
     /// <summary>
     /// A menu item: <paramref name="icon"/> if given, its label, and <paramref name="shortcut"/>'s name at the right.
-    /// Its command closes the menu: choosing an item doesn't by itself.
+    /// Choosing it closes the menu: its <c>OnDismiss</c> is sent once the item's command has run, if that left it open.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> MenuItem<TMsg>(

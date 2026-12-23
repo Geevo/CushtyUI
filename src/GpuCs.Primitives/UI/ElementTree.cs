@@ -393,6 +393,7 @@ internal sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree
         _controlsRendering = true;
         _controls.Rendered();
         _controlsRendering = false;
+        CloseChosenMenu();
         if (themeChanged)
         {
             RepaintAll();
@@ -2648,7 +2649,8 @@ internal sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree
         // The app's command on a key that a field uses too: it may come first.
         bool bound = keyEvent.Key is Keys.Up or Keys.Down or Keys.Escape && TakesKey(field, keyEvent.Key);
         EditResult result = _fields.Key(field, in keyEvent, host, bound, out bool leaves);
-        if (leaves && !_popups.IsInTop(field))
+        bool closesPopup = _popups.IsInTop(field) || (_popups.Top is >= 0 and int popup && Suggests(popup));
+        if (leaves && !closesPopup)
         {
             if (BindsAround(field, keyEvent.Key, keyEvent.Modifiers))
             {
@@ -2668,7 +2670,7 @@ internal sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree
             CaretMoved(field);
         }
 
-        return result; // None for Escape in a dialog or a popup, which it closes
+        return result; // None for Escape in a dialog or a popup, or with suggestions open, which it closes
     }
 
     // Pastes text into a field, at its caret: the control round it may deal with it instead.
@@ -2879,6 +2881,7 @@ internal sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree
             if (found >= 0)
             {
                 message = _clicks[found];
+                NoteMenuItem(found);
                 return true;
             }
 
@@ -3137,6 +3140,11 @@ internal sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree
     {
         _clicked = node;
         ClickSends = !(_nodes[node].HasInput && _inputs[node].ClickIsQuiet);
+        if (ClickSends)
+        {
+            NoteMenuItem(node);
+        }
+
         if (_nodes[node].TellsClick && _tags[node] is IClickTarget target)
         {
             target.Clicked(_nodes[node].OptionIndex);

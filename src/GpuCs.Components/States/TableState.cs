@@ -87,6 +87,7 @@ public enum TableDensity : byte
 public sealed class TableState : RowsState
 {
     private bool[] _selected = new bool[64];
+    private int _chosen = -1; // a row chosen that isn't there yet: the next render may bring it
 
     /// <summary>A table with these columns: make it once and keep it in a field.</summary>
     public TableState(params TableColumn[] columns)
@@ -789,14 +790,17 @@ public sealed class TableState : RowsState
 
     /// <summary>
     /// Selects only this row and makes it the one the keyboard is on and a Shift range starts from, as a click on it
-    /// does; a row there isn't changes nothing, and with <see cref="Selectable"/> off none is selected. It sends no
-    /// message and takes no focus, so a search box being typed in keeps it: <c>Focus("table", row)</c> from a command
-    /// also scrolls the row into view and gives it the keyboard focus.
+    /// does. One the same command added is selected once the window is rendered with it; a row there isn't then changes
+    /// nothing, and with <see cref="Selectable"/> off none is selected. It sends no message and takes no focus, so a
+    /// search box being typed in keeps it: <c>Focus("table", row)</c> from a command also scrolls the row into view and
+    /// gives it the keyboard focus.
     /// </summary>
     public override void Choose(int row)
     {
+        _chosen = -1;
         if ((uint)row >= (uint)Count)
         {
+            _chosen = row;
             return;
         }
 
@@ -816,6 +820,7 @@ public sealed class TableState : RowsState
     /// <summary>Deselects every row.</summary>
     public void ClearSelection()
     {
+        _chosen = -1;
         if (SelectedCount == 0)
         {
             return;
@@ -941,6 +946,13 @@ public sealed class TableState : RowsState
         if (Anchor >= count)
         {
             Anchor = count - 1;
+        }
+
+        int chosen = _chosen;
+        _chosen = -1;
+        if ((uint)chosen < (uint)count)
+        {
+            Choose(chosen);
         }
     }
 

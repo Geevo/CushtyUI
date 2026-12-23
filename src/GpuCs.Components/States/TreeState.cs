@@ -58,9 +58,18 @@ public sealed class TreeState(int selected = -1) : RowsState
     // The rows of the last render (the app's array, not copied), for keys that reach rows not realised.
     private TreeRow[] _rows = [];
     private int _count;
+    private int _chosen = -1; // a row chosen that isn't there yet: the next render may bring it
 
     /// <summary>The selected row (an index into the rows), or -1.</summary>
-    public int Selected { get; set; } = selected;
+    public int Selected
+    {
+        get;
+        set
+        {
+            field = value;
+            _chosen = -1;
+        }
+    } = selected;
 
     /// <summary>
     /// A click anywhere on a row with children selects it and opens or closes it, as in an editor's file tree. Off
@@ -90,6 +99,12 @@ public sealed class TreeState(int selected = -1) : RowsState
         count = Math.Clamp(count, 0, rows.Length);
         _rows = rows;
         _count = count;
+        if (_chosen >= 0)
+        {
+            Selected = _chosen < count ? _chosen : Selected;
+            _chosen = -1;
+        }
+
         if (Selected >= count)
         {
             Selected = count - 1;
@@ -102,10 +117,21 @@ public sealed class TreeState(int selected = -1) : RowsState
     protected override int CurrentRow => Selected;
 
     /// <summary>
-    /// Selects a row, as a click on it does; a row there isn't leaves the one selected. It sends no message:
-    /// <c>Focus("tree", row)</c> from a command also scrolls the row into view and gives it the keyboard focus.
+    /// Selects a row, as a click on it does: one the same command added is selected once the window is rendered with
+    /// it, and a row there isn't then leaves the one selected. It sends no message: <c>Focus("tree", row)</c> from a
+    /// command also scrolls the row into view and gives it the keyboard focus.
     /// </summary>
-    public override void Choose(int row) => Selected = (uint)row < (uint)_count ? row : Selected;
+    public override void Choose(int row)
+    {
+        if ((uint)row < (uint)_count)
+        {
+            Selected = row;
+        }
+        else
+        {
+            _chosen = row;
+        }
+    }
 
     /// <inheritdoc/>
     protected override string? TextOfRow(int row) => _rows[row].Label;

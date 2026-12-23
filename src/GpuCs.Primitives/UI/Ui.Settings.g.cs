@@ -869,7 +869,8 @@ public sealed partial class Ui<TMsg>
     /// A dialog: a card centred in the window over a scrim that covers the rest. It is modal: presses on the scrim
     /// go nowhere, and the keyboard stays inside it. Escape sends its <c>OnDismiss</c>. Opening it focuses its first
     /// single-line text field, or else its <c>Default()</c> button, or else its first focusable element; Enter presses
-    /// the default button; closing it gives the focus back. A <c>DialogTitle</c> inside it names it, or else a
+    /// the default button; closing it gives the focus back. It is as wide as its content, from 320 to 480 px, or the
+    /// <c>Width</c> it is given. A <c>DialogTitle</c> inside it names it, or else a
     /// <c>Label</c> or <c>LabelledBy</c>.
     /// Describe it while it is open, anywhere:
     /// <c>using (ui.Dialog().OnDismiss(Msg.Cancel).Label("Rename")) { ... }</c>.

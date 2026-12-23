@@ -745,8 +745,9 @@ internal sealed partial class ElementTree<TMsg>
     // Keys ---------------------------------------------------------------------------------------------
 
     /// <summary>
-    /// The next element key handler for a key, walking out from the focused element: each element's <c>OnKey</c>, then
-    /// its <c>OnStep</c>. Start with <paramref name="cursor"/> at -1. Each true return is one handler's turn:
+    /// The next element key handler for a key, walking out from the focused element, or with nothing focused from
+    /// where the page's own keys are (<see cref="UnfocusedStart"/>): each element's <c>OnKey</c>, then its
+    /// <c>OnStep</c>. Start with <paramref name="cursor"/> at -1. Each true return is one handler's turn:
     /// deliver the message if <paramref name="deliver"/>; stop if <paramref name="key"/> is null (a step took it)
     /// or its <see cref="KeyState.Handled"/> is still true afterwards, otherwise call again.
     /// </summary>
@@ -762,10 +763,12 @@ internal sealed partial class ElementTree<TMsg>
         deliver = false;
         message = default;
         key = null;
+        bool unfocused = _focus.Node < 0;
+        int edge = unfocused ? _popups.Top : -1; // a popup's keys, not those of the page under it
         int node, phase;
         if (cursor == -1)
         {
-            node = _focus.Node;
+            node = unfocused ? UnfocusedStart() : _focus.Node;
             phase = 0;
             KeyUpElement = -1;
         }
@@ -775,8 +778,14 @@ internal sealed partial class ElementTree<TMsg>
             phase = cursor & 1;
         }
 
-        for (; node >= 0 && node < _nodes.HighWater && _nodes[node].Alive; node = _nodes[node].Parent, phase = 0)
+        for (; node >= 0 && node < _nodes.HighWater && _nodes[node].Alive; node = ParentWithin(node, edge), phase = 0)
         {
+            // A field or a control that isn't focused takes no keys, though it was the last thing pressed.
+            if (unfocused && (_nodes[node].Disabled || IsFocusable(node)))
+            {
+                continue;
+            }
+
             if (_nodes[node].Disabled)
             {
                 break;
@@ -846,6 +855,38 @@ internal sealed partial class ElementTree<TMsg>
 
         cursor = -2;
         return false;
+    }
+
+    private int ParentWithin(int node, int edge) => node == edge ? -1 : _nodes[node].Parent;
+
+    // Where the keys go with nothing focused: a page's own bindings, on what holds it, work before anything in it is
+    // focused and after a press on its empty space. The last press says which part of the page is being worked in, and
+    // one outside the page (on a sidebar) leaves the keys the page's. An open popup has them instead of the page.
+    private int UnfocusedStart()
+    {
+        int within = _popups.Top;
+        if (within < 0)
+        {
+            within = MainContent();
+        }
+
+        int pressed = _pointer.LastPress;
+        bool worksThere = pressed >= 0 && _nodes[pressed].Alive && _nodes.IsInside(pressed, within);
+        return worksThere ? pressed : within;
+    }
+
+    // The window's Content, or all of it where it has none.
+    private int MainContent()
+    {
+        for (int node = 0; node < _nodes.HighWater; node++)
+        {
+            if (_nodes[node].Alive && _nodes[node].Role == Role.Main)
+            {
+                return node;
+            }
+        }
+
+        return 0;
     }
 
     /// <summary>
