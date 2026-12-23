@@ -699,6 +699,7 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
         {
             TextInput = TextInput,
             IsHeadless = true,
+            TakesPictures = true,
             Windows = _root,
             Window = handle,
             FileDialogs = FileDialogs,
@@ -1687,6 +1688,11 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
             }
         }
 
+        if (Compositor.PicturesDue(now))
+        {
+            ElementPictures.Take(_queue.Pictures, Compositor, _scene, _glyphs, _options.Renderer, now);
+        }
+
         Compositor.WriteSnapshot(Snapshot, now);
         LastFrameAllocatedBytes = GC.GetAllocatedBytesForCurrentThread() - before;
         FramesRendered++;
@@ -2243,10 +2249,18 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
         return node;
     }
 
-    /// <summary>Presses Tab (as a user would) until the element with this name (and role) has focus.</summary>
+    /// <summary>
+    /// Presses Tab (as a user would) until the element with this name (and role) has focus: a combo box or date that is
+    /// typed in has it in its text field, which is returned.
+    /// </summary>
     public SemanticNode Focus(string name, Role role = Role.None)
     {
         SemanticNode target = Find(name, role);
+        if (target.Role == Role.ComboBox && !target.Is(SemanticState.Focusable))
+        {
+            target = UI.Semantics.FindAll(Semantics(), name, Role.TextField).FirstOrDefault() ?? target;
+        }
+
         if (!target.Is(SemanticState.Focusable))
         {
             throw new InvalidOperationException($"{target.Role} \"{name}\" can't take focus.");

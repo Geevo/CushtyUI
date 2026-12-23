@@ -110,6 +110,38 @@ public class ProgressTests
     }
 
     [Test]
+    public async Task AProgressBarIsFilledInTheColourGiven()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        ColorF red = new(1, 0, 0, 1);
+        var app = new SceneApp(ui =>
+        {
+            ui.Root.Pad(12).Gap(8);
+            ui.Progress(0.5f, red).Id(1).Width(200).Label("Disk");
+            ui.Progress(red).Id(2).Width(200).Label("Working");
+        });
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 320, Height = 100, Fonts = fonts });
+        host.Settle();
+        host.Advance(0.5);
+        RgbaImage picture = host.Capture();
+        await Assert.That(RedRun(picture, host.Find("Disk", Role.ProgressBar).Bounds)).IsEqualTo(100);
+        await Assert.That(RedRun(picture, host.Find("Working", Role.ProgressBar).Bounds)).IsGreaterThan(20);
+    }
+
+    // Red pixels along the middle of a bar.
+    private static int RedRun(RgbaImage image, RectF bar)
+    {
+        int count = 0;
+        for (int x = (int)bar.X; x < bar.Right; x++)
+        {
+            Span<byte> pixel = image.Pixel(x, (int)bar.Center.Y);
+            count += pixel[0] > 225 && pixel[1] < 30 && pixel[2] < 30 ? 1 : 0;
+        }
+
+        return count;
+    }
+
+    [Test]
     public async Task ASpinnerTurnsOnlyWhileItIsOnScreen()
     {
         using FontLibrary fonts = Headless.BundledFonts();

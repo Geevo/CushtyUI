@@ -86,6 +86,10 @@ internal sealed partial class ElementTree<TMsg>
         {
             QueueMessage(_clicks[root]);
         }
+        else if (root == _focus.Node)
+        {
+            PlaceAtCaret();
+        }
     }
 
     /// <summary>

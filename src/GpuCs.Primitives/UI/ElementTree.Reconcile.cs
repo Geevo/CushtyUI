@@ -547,6 +547,8 @@ internal sealed partial class ElementTree<TMsg>
             || node.MatchAnchorWidth != overlay.MatchAnchorWidth
             || node.HasPoint != overlay.HasPoint
             || node.Point != overlay.Point
+            || node.AtCaret != overlay.AtCaret
+            || node.CaretBack != overlay.CaretBack
             || node.Follow != overlay.Follow
             || node.HasPointer != overlay.HasPointer
             || node.Pointer != overlay.Pointer;
@@ -559,6 +561,8 @@ internal sealed partial class ElementTree<TMsg>
             node.MatchAnchorWidth = overlay.MatchAnchorWidth;
             node.HasPoint = overlay.HasPoint;
             node.Point = overlay.Point;
+            node.AtCaret = overlay.AtCaret;
+            node.CaretBack = overlay.CaretBack;
             node.Follow = overlay.Follow;
             node.HasPointer = overlay.HasPointer;
             node.Pointer = overlay.Pointer;

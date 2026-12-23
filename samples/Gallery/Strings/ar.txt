@@ -78,7 +78,7 @@ NewMessages =
 
 # The Fields page's date card
 DateTitle = التاريخ
-DateIntro = يفتح Enter أو Alt+الأسفل التقويم؛ تنتقل الأسهم يومًا وأسبوعًا.
+DateIntro = اكتب تاريخًا أو اختره: يفتح Alt+الأسفل التقويم. ينقل السهمان الأعلى والأسفل يومًا.
 Arrival = الوصول
 ArrivingIn =
     zero  {date:dddd d MMMM}، اليوم.

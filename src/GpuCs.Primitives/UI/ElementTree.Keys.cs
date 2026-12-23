@@ -43,6 +43,9 @@ internal sealed partial class ElementTree<TMsg>
         return -1;
     }
 
+    /// <summary>What the compositor knows the first element with this key by, or -1 with none.</summary>
+    internal int VisualOf(ElementId key) => WithKey(key.Value) is >= 0 and int node ? node + 1 : -1;
+
     /// <summary>
     /// The bounds of the first element with this key, a control's own part too (a table's selection box): for tests of
     /// the controls, which no page can find by its key.

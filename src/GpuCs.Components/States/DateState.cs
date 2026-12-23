@@ -1,12 +1,14 @@
 using System.Globalization;
 using GpuCs.Platform;
+using GpuCs.Text;
 
 namespace GpuCs.UI;
 
 /// <summary>
-/// App-owned state of a <c>DateField</c>: keep one instance per field and pass it on every render. The field opens and
-/// closes the calendar itself, moves through it, and writes <see cref="Value"/> when a day is picked (or Up and Down
-/// move it on the closed field), then delivers the field's message. A date that may be left out (a due date) is
+/// App-owned state of a <c>DateField</c>: keep one instance per field and pass it on every render. A date is typed as
+/// people write it (<c>8/3/2026</c>, <c>8 mar</c>, <c>2026-03-08</c>), read into <see cref="Value"/> on Enter or as
+/// the focus leaves the field, or picked in the calendar the field opens; Up and Down move it a day. The field delivers
+/// its message when the date changed. A date that may be left out (a due date) is
 /// <c>new DateState(null)</c>, <see cref="Optional"/>: it shows <see cref="Placeholder"/> while it has none, a button
 /// that clears it while it has one, and <see cref="Date"/> is null while it has none.
 /// </summary>
@@ -17,9 +19,13 @@ public sealed class DateState : ControlState, IValueSource
     internal const int PreviousPart = -2;
     internal const int NextPart = -3;
     internal const int ClearPart = -4;
+    internal const int ButtonPart = -5;
+
+    private const int MostText = 64;
 
     private DateOnly _value;
     private bool _empty;
+    private bool _typed; // the text was edited and isn't read yet
 
     /// <summary>A date field with a starting date, or empty, and the earliest and latest it takes.</summary>
     /// <param name="value">The starting date, or null for none: a field that may be left empty.</param>
@@ -73,14 +79,16 @@ public sealed class DateState : ControlState, IValueSource
         get => _empty ? Clamp(TodayOrNow) : _value;
         set
         {
-            _value = Clamp(value);
+            DateOnly day = Clamp(value);
+            _typed &= day == _value && !_empty; // the date it had, set each render, leaves what is being typed
+            _value = day;
             _empty = false;
         }
     }
 
     /// <summary>
     /// The date, or null while an <see cref="Optional"/> field has none. Setting null empties it, as its clear button
-    /// and Delete do.
+    /// and deleting its text do.
     /// </summary>
     public DateOnly? Date
     {
@@ -99,13 +107,17 @@ public sealed class DateState : ControlState, IValueSource
                     "Only an optional date can be empty: new DateState(null), or { Optional = true }.");
             }
 
+            _typed &= _empty;
             _empty = true;
         }
     }
 
+    /// <summary>The text in the field: the date as shown, or what is being typed.</summary>
+    public TextEditor Editor { get; } = new(16) { MaxLength = MostText };
+
     /// <summary>
     /// The field may be left without a date: it shows <see cref="Placeholder"/> while it has none and a button that
-    /// clears it while it has one, and Delete or Backspace on it clears it too. True when made with no date.
+    /// clears it while it has one, and deleting its text clears it too. True when made with no date.
     /// </summary>
     public bool Optional { get; init; }
 
@@ -350,6 +362,7 @@ public sealed class DateState : ControlState, IValueSource
     {
         day = Clamp(day);
         IsOpen = false;
+        _typed = false;
         if (day == _value && !_empty)
         {
             return false;
@@ -379,13 +392,95 @@ public sealed class DateState : ControlState, IValueSource
     {
         get
         {
-            Span<char> text = stackalloc char[64];
+            Span<char> text = stackalloc char[MostText];
             return text[..FormatValue(text)].ToString();
         }
     }
 
-    // The closed field: Space, Enter and Alt+Down open it, Up and Down move a day. The calendar: the arrows, Home, End,
-    // Page Up and Page Down (Shift: a year) move the day, Enter and Space pick it, and Alt+Up closes it.
+    // The text is the date's again, in the format and language of now, unless it's being typed.
+    internal void ShowDate()
+    {
+        if (_typed)
+        {
+            return;
+        }
+
+        Span<char> text = stackalloc char[MostText];
+        text = text[..FormatValue(text)];
+        if (!Editor.Text.SequenceEqual(text))
+        {
+            Editor.SetText(text);
+        }
+    }
+
+    private bool TryReadTyped(out DateOnly day)
+    {
+        // In a format that leaves the year out, the date's own.
+        DateOnly near = DateText.HasYear(Format) ? TodayOrNow : Value;
+        bool read = DateText.TryRead(Editor.Text, Format, Culture, near, out day);
+        day = Clamp(day);
+        return read;
+    }
+
+    // Reads what was typed, putting the date back if it can't be read.
+    private void ReadTyped()
+    {
+        if (!_typed)
+        {
+            return;
+        }
+
+        bool read = TryReadTyped(out DateOnly day);
+        DateOnly? before = Date;
+        _typed = false;
+        if (read)
+        {
+            Value = day;
+        }
+
+        ShowDate();
+        Redraw();
+        if (Date != before)
+        {
+            Send();
+        }
+    }
+
+    // The calendar, if open, follows what is typed. An optional date whose text is gone is cleared.
+    /// <inheritdoc/>
+    protected override void OnEdited()
+    {
+        _typed = true;
+        if (Optional && Editor.Text.IsWhiteSpace())
+        {
+            Clear();
+        }
+        else if (!Focused)
+        {
+            ReadTyped(); // set by a screen reader
+        }
+        else if (IsOpen && TryReadTyped(out DateOnly day) && MoveFocus(day))
+        {
+            Redraw();
+        }
+    }
+
+    // Space on a date nobody is typing opens or closes the calendar, and isn't typed too.
+    /// <inheritdoc/>
+    protected override bool OnTyping(ReadOnlySpan<char> text) => !_typed && text is " ";
+
+    /// <inheritdoc/>
+    protected override void OnFocus()
+    {
+        if (!Focused)
+        {
+            ReadTyped();
+        }
+    }
+
+    // The closed field: Space, Enter and Alt+Down open it, Up and Down move a day. While a date is typed Enter reads it
+    // and goes on, to a dialog's default button. The calendar: the arrows, Home, End, Page Up and Page Down (Shift: a
+    // year) move the day, Enter and Space pick it, and Alt+Up closes it.
     /// <inheritdoc/>
     protected override bool OnKey(int key, KeyModifiers modifiers)
     {
@@ -400,14 +495,7 @@ public sealed class DateState : ControlState, IValueSource
         switch (FocusedPart)
         {
             case null or FieldPart:
-                // Opened with the pointer, nothing in it has the focus: the keys that move go to the day.
-                if (plain && IsMove(key))
-                {
-                    FocusPart(Focus.DayNumber);
-                    return true;
-                }
-
-                return false;
+                return OpenFieldKey(key, modifiers, plain, activate);
             case PreviousPart or NextPart:
                 if (activate)
                 {
@@ -427,21 +515,51 @@ public sealed class DateState : ControlState, IValueSource
         }
     }
 
-    private static bool IsMove(int key) =>
-        key is Keys.Up or Keys.Down or Keys.Left or Keys.Right or Keys.PageUp or Keys.PageDown or Keys.Home or Keys.End;
+    // The calendar is open and the focus not in it: the keys that move go to the day, but for those the text uses.
+    private bool OpenFieldKey(int key, KeyModifiers modifiers, bool plain, bool activate)
+    {
+        bool inText = FocusedPart == FieldPart;
+        bool closes = key == Keys.Up && (modifiers & KeyModifiers.Alt) != 0;
+        if (inText && (closes || (activate && !(_typed && key == Keys.Space))))
+        {
+            ReadTyped();
+            OnDismiss();
+            return true;
+        }
+
+        if (inText && plain && key == Keys.Tab && (modifiers & KeyModifiers.Shift) != 0)
+        {
+            OnDismiss();
+            return false;
+        }
+
+        bool moves = key is Keys.Up or Keys.Down or Keys.PageUp or Keys.PageDown
+            || (inText ? key == Keys.Tab : key is Keys.Left or Keys.Right or Keys.Home or Keys.End);
+        if (!plain || !moves)
+        {
+            return false;
+        }
+
+        FocusPart(Focus.DayNumber);
+        return true;
+    }
 
     private bool ClosedKey(int key, bool alt, bool plain, bool activate)
     {
         bool upOrDown = key is Keys.Up or Keys.Down;
+        if (activate && _typed)
+        {
+            if (key != Keys.Space)
+            {
+                ReadTyped();
+            }
+
+            return false;
+        }
+
         if (activate || (alt && upOrDown))
         {
             Open(byKey: true);
-            return true;
-        }
-
-        if (plain && key is Keys.Delete or Keys.Backspace && Optional)
-        {
-            Clear();
             return true;
         }
 
@@ -450,12 +568,16 @@ public sealed class DateState : ControlState, IValueSource
             return false;
         }
 
-        // An empty field starts from today; one with a date moves a day.
+        // An empty field starts from today; one with a date moves a day, from what is typed if it can be read.
         DateOnly? before = Date;
-        Value = before is { } day ? AddDays(day, key == Keys.Up ? 1 : -1) : TodayOrNow;
+        DateOnly? from = _typed && TryReadTyped(out DateOnly typed) ? typed : before;
+        _typed = false;
+        Value = from is { } day ? AddDays(day, key == Keys.Up ? 1 : -1) : TodayOrNow;
+        ShowDate();
+        Editor.SelectAll(); // to type over
+        Redraw();
         if (Date != before)
         {
-            Redraw();
             Send();
         }
 
@@ -464,12 +586,15 @@ public sealed class DateState : ControlState, IValueSource
 
     private void Clear()
     {
+        _typed = false;
+        ShowDate();
         if (_empty)
         {
             return;
         }
 
         _empty = true;
+        ShowDate();
         Redraw();
         Send();
     }
@@ -525,16 +650,48 @@ public sealed class DateState : ControlState, IValueSource
         return true;
     }
 
+    // A press on the text puts the caret there and opens the calendar, unless a date is being typed.
+    /// <inheritdoc/>
+    protected override bool OnPress(int part)
+    {
+        if (part == FieldPart && !IsOpen && !_typed)
+        {
+            Open(byKey: false);
+        }
+
+        return false;
+    }
+
+    // A screen reader opens and closes the calendar.
+    /// <inheritdoc/>
+    protected override bool OnExpand(int? part, bool expand)
+    {
+        if (expand && !IsOpen)
+        {
+            Open(byKey: true);
+        }
+        else if (!expand && IsOpen)
+        {
+            if (FocusedPart is not (null or FieldPart))
+            {
+                FocusMainPart();
+            }
+
+            OnDismiss();
+        }
+
+        return true;
+    }
+
     /// <inheritdoc/>
     protected override void OnClick(int part)
     {
         switch (part)
         {
-            case FieldPart when IsOpen:
-                OnDismiss();
-                break;
             case FieldPart:
-                Open(ClickedByKey);
+                break; // its press opened it
+            case ButtonPart:
+                Open(byKey: false);
                 break;
             case PreviousPart or NextPart:
                 TurnMonth(part == NextPart ? 1 : -1);
@@ -570,6 +727,7 @@ public sealed class DateState : ControlState, IValueSource
 
     private void Open(bool byKey)
     {
+        ReadTyped();
         Focus = Value;
         Shown = FirstOfMonth(Focus);
         IsOpen = true;
@@ -604,6 +762,8 @@ public sealed class DateState : ControlState, IValueSource
             Send();
         }
 
+        ShowDate();
+        Editor.SelectAll();
         Redraw();
     }
 

@@ -19,21 +19,24 @@ public static partial class UiComponents
         VectorPath.Parse("M12 3a9 9 0 1 1-9 9").WithStroke(2.5f, LineCap.Round, LineJoin.Round);
 
     /// <summary>
-    /// A progress bar, filled to <paramref name="fraction"/> (0 to 1) in the accent colour. Each new value springs
-    /// in. It fills the width it is given; set one with <c>Width</c> in a row.
+    /// A progress bar, filled to <paramref name="fraction"/> (0 to 1) in <paramref name="color"/>, the accent colour
+    /// unless given: <c>color: Colors.Error</c> for a disk nearly full. Each new value springs in. It fills
+    /// the width it is given; set one with <c>Width</c> in a row.
     /// </summary>
     private static Element<TMsg> ProgressCore<TMsg>(
         Ui<TMsg> ui,
         float fraction,
+        ColorF? color = null,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
     {
         float clamped = float.IsNaN(fraction) ? 0 : Math.Clamp(fraction, 0, 1);
+        ColorF fill = color ?? ui.Theme.Accent;
         Element<TMsg> track = ProgressTrack(ui, clamped, callerFile, callerLine, callerMember);
         using (ui.Open(track))
         {
-            ui.Box(id: 1).Grow(clamped).Radius(3).Fill(ui.Theme.Accent).Animate(ui.Theme.Spring).Role(Role.Decoration);
+            ui.Box(id: 1).Grow(clamped).Radius(3).Fill(fill).Animate(ui.Theme.Spring).Role(Role.Decoration);
             ui.Box(id: 2).Grow(1 - clamped).Role(Role.Decoration);
         }
 
@@ -41,10 +44,12 @@ public static partial class UiComponents
     }
 
     /// <summary>
-    /// A progress bar for work of unknown length: a segment sliding across the track, run by the compositor.
+    /// A progress bar for work of unknown length: a segment sliding across the track in <paramref name="color"/>, the
+    /// accent colour unless given, run by the compositor.
     /// </summary>
     private static Element<TMsg> ProgressCore<TMsg>(
         Ui<TMsg> ui,
+        ColorF? color = null,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
@@ -61,7 +66,7 @@ public static partial class UiComponents
                 .Loop(LoopKind.Slide, 1.6f, -0.4f, 1.4f);
             using (ui.Open(slider))
             {
-                ui.Box().Grow(0.4f).Radius(3).Fill(ui.Theme.Accent);
+                ui.Box().Grow(0.4f).Radius(3).Fill(color ?? ui.Theme.Accent);
                 ui.Box().Grow(0.6f);
             }
         }

@@ -789,6 +789,7 @@ public abstract partial class App<TMsg>
     /// <inheritdoc cref="UiComponents.Progress{TMsg}(
     ///     Ui{TMsg},
     ///     float,
+    ///     ColorF?,
     ///     ElementId?,
     ///     Role?,
     ///     UiLabel{TMsg},
@@ -798,6 +799,7 @@ public abstract partial class App<TMsg>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<TMsg> Progress(
         float fraction,
+        ColorF? color = null,
         ElementId? id = null,
         Role? role = null,
         [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
@@ -805,11 +807,12 @@ public abstract partial class App<TMsg>
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
         => CurrentUi.Progress(
-            fraction, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
+            fraction, color, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
     /// <inheritdoc cref="UiComponents.Progress{TMsg}(
     ///     Ui{TMsg},
+    ///     ColorF?,
     ///     ElementId?,
     ///     Role?,
     ///     UiLabel{TMsg},
@@ -818,6 +821,7 @@ public abstract partial class App<TMsg>
     ///     string)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<TMsg> Progress(
+        ColorF? color = null,
         ElementId? id = null,
         Role? role = null,
         [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
@@ -825,7 +829,7 @@ public abstract partial class App<TMsg>
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
         => CurrentUi.Progress(
-            id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
+            color, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
     /// <inheritdoc cref="UiComponents.ProgressRing{TMsg}"/>

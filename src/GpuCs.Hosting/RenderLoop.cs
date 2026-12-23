@@ -695,6 +695,11 @@ internal sealed class RenderLoop
         }
 
         AfterPresent?.Invoke();
+        if (_compositor.PicturesDue(now))
+        {
+            ElementPictures.Take(_queue.Pictures, _compositor, _scene, _glyphs, _options.Renderer, now);
+        }
+
         _pacer?.AfterPresent(Stopwatch.GetTimestamp());
         _continuing = _compositor.IsAnimating || _compositor.IsLooping;
         marks.AllocAfterEnd = GC.GetAllocatedBytesForCurrentThread();

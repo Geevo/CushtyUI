@@ -47,6 +47,15 @@ internal sealed partial class Compositor
             case CommandKind.SetBackground:
                 SetWindowColor(0, command);
                 break;
+            case CommandKind.TakePicture:
+                if (PicturesAsked.Count == 0)
+                {
+                    _picturesBy = command.Time + PictureWait;
+                }
+
+                PicturesAsked.Add(command.VisualId);
+                NeedsRedraw = true;
+                break;
             case CommandKind.Trim:
                 Trim();
                 break;

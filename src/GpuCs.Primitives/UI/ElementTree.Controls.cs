@@ -238,6 +238,11 @@ internal sealed partial class ElementTree<TMsg> : IControlHost<TMsg>, IControlEl
         {
             ControlAt(around)!.FireCaretMoved(this, around);
         }
+
+        if (field == _focus.Node)
+        {
+            PlaceAtCaret();
+        }
     }
 
     /// <summary>
@@ -322,11 +327,19 @@ internal sealed partial class ElementTree<TMsg> : IControlHost<TMsg>, IControlEl
         _renderRequested = true;
     }
 
-    // A press outside a control's open popup, the control included, closes it and goes no further.
+    // A press outside a control's open popup, the control included, closes it and goes no further. One in the text the
+    // control is typed in is the text's: a date typed with its calendar open.
     private bool DismissControlOutside(int hitVisualId)
     {
         int popup = OpenControlPopup();
-        if (popup < 0 || _nodes.IsInside(_nodes.OfVisual(hitVisualId), popup))
+        int hit = _nodes.OfVisual(hitVisualId);
+        if (popup < 0 || _nodes.IsInside(hit, popup))
+        {
+            return false;
+        }
+
+        int text = InnerPart(_parts.Around(popup));
+        if (_fields.At(text) != null && _nodes.IsInside(hit, text))
         {
             return false;
         }

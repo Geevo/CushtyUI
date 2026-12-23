@@ -75,7 +75,7 @@ NewMessages(int count) =
 
 # The Fields page's date card: a date and a count, each as the language writes them
 DateTitle = Date
-DateIntro = Enter or Alt+Down opens the calendar; arrows move by day and week.
+DateIntro = Type a date, or pick one: Alt+Down opens the calendar. Up and Down move a day.
 Arrival = Arrival
 ArrivingIn(DateOnly date, int nights) =
     one   {date:dddd d MMMM}, in {nights} day.

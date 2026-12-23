@@ -235,6 +235,8 @@ internal struct OverlayDesc
     public float WindowMargin; // and how far from the window's edges
     public bool HasPoint;      // a Popup placed at Point (window logical px) instead of beside its anchor
     public Vector2 Point;
+    public bool AtCaret;       // AtCaret(): a Popup at the focused text's caret,
+    public int CaretBack;      // or this many characters before it
     public bool Follow;     // a DragPreview: at Point, kept in the window without flipping, never hit
     public bool HasPointer; // a tooltip: by Pointer, where the pointer rested (window logical px)
     public Vector2 Pointer;

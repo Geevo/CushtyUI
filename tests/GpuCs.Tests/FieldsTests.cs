@@ -290,7 +290,7 @@ public class FieldsTests
         await Assert.That(shown.Value).IsEqualTo("hunter");
         await Assert.That(shown.State.HasFlag(SemanticState.Focused)).IsTrue();
         host.Key(Keys.Tab);
-        await Assert.That(host.Find("Start date", Role.ComboBox).State.HasFlag(SemanticState.Focused)).IsTrue();
+        await Assert.That(host.Find("Start date", Role.TextField).State.HasFlag(SemanticState.Focused)).IsTrue();
     }
 
     // A held stepper went on stepping under a dialog opened while it was held, from 4 to 10 in 0.8 s.
@@ -417,7 +417,7 @@ public class FieldsTests
     }
 
     // A date that may be left out (a due date): made with none, it shows its placeholder and no day is selected; a
-    // day picked fills it, and its clear button, or Delete on it, empties it again. A required one can't be emptied.
+    // day picked fills it, and its clear button, or deleting its text, empties it again. A required one can't be.
     [Test]
     public async Task AnOptionalDateStartsEmptyAndIsClearedByItsButtonOrDelete()
     {
@@ -563,7 +563,7 @@ public class FieldsTests
         host.Settle();
         await Assert.That(app.Start.Value).IsEqualTo(new DateOnly(2027, 5, 30));
         await Assert.That(app.Start.IsOpen).IsFalse();
-        await Assert.That(host.Find("Start date", Role.ComboBox).State.HasFlag(SemanticState.Focused)).IsTrue();
+        await Assert.That(host.Find("Start date", Role.TextField).State.HasFlag(SemanticState.Focused)).IsTrue();
         await Assert.That(app.Counts[4]).IsEqualTo(2);
         host.Key(Keys.Space);              // Escape closes without a change
         host.Settle();
@@ -994,9 +994,9 @@ public class FieldsTests
         host.Settle();
         host.Key(Keys.Escape);
         host.Settle();
-        SemanticNode field = host.Find(name, Role.ComboBox);
-        await Assert.That(field.Is(SemanticState.Expanded)).IsFalse();
-        await Assert.That(field.Is(SemanticState.Focused)).IsTrue();
+        await Assert.That(host.Find(name, Role.ComboBox).Is(SemanticState.Expanded)).IsFalse();
+        Role focused = name == "Date" ? Role.TextField : Role.ComboBox; // a date is typed in its text
+        await Assert.That(host.Find(name, focused).Is(SemanticState.Focused)).IsTrue();
     }
 }
 
@@ -1005,16 +1005,16 @@ public class FieldsTests
 internal sealed class CalendarApp(DateState date) : App<FieldsMsg>
 {
     public readonly DateState Date = date;
+    public int Changes;
 
     protected override void Render()
     {
-        Root.Fill(Colors.Background).Pad(24);
+        Root.Fill(Colors.Background).Pad(24).Gap(12);
         DateField(Date, new FieldsMsg(4)).Id(1).Width(180).Label("Day");
+        Button("Next", new FieldsMsg(1)).Id(2);
     }
 
-    protected override void Update(UiContext ui, FieldsMsg message)
-    {
-    }
+    protected override void Update(UiContext ui, FieldsMsg message) => Changes += message.Kind == 4 ? 1 : 0;
 }
 
 internal sealed class AskPasswordApp : App<FieldsMsg>

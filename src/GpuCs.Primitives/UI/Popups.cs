@@ -28,6 +28,23 @@ internal sealed class Popups(Nodes nodes)
         }
     }
 
+    /// <summary>Whether one is placed at the caret, and so goes with it.</summary>
+    public bool AnyAtCaret
+    {
+        get
+        {
+            foreach (int popup in _open)
+            {
+                if (nodes[popup].Alive && nodes[popup].AtCaret)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+    }
+
     /// <summary>The topmost dialog, or -1.</summary>
     public int TopModal
     {

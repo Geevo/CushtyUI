@@ -398,6 +398,21 @@ public sealed class ImageSource : IDisposable
         return levels;
     }
 
+    /// <summary>
+    /// Writes the picture to a PNG file at its full size, over any there. False, and no file, when it hasn't loaded.
+    /// </summary>
+    public bool SavePng(string path)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(path);
+        if (ToRgba() is not { } picture)
+        {
+            return false;
+        }
+
+        Png.Save(picture, path);
+        return true;
+    }
+
     /// <summary>The picture at its full size with straight alpha, as a file holds it; null until it's ready.</summary>
     internal RgbaImage? ToRgba()
     {

@@ -459,6 +459,34 @@ internal sealed class Documents(Nodes nodes, Sender sender, Marks marks, Scrolle
         return true;
     }
 
+    /// <summary>
+    /// The line of the caret of document <paramref name="root"/>, <paramref name="back"/> characters before it in the
+    /// caret's block, where it is laid out; false while that block isn't described.
+    /// </summary>
+    public bool CaretLine(int root, int back, out RectF line)
+    {
+        line = default;
+        if (!IsCurrent(root))
+        {
+            return false;
+        }
+
+        DocumentState document = _documents[root].State;
+        int block = document.BlockOf(document.Caret);
+        int paragraph = Paragraph(root, block);
+        if (paragraph < 0 || nodes[paragraph].TextLayout is not { } layout)
+        {
+            return false;
+        }
+
+        ref Node para = ref nodes[paragraph];
+        Vector4 box = para.SentTextBox;
+        int at = para.ShowsPlaceholder ? 0 : Math.Max(0, document.Caret - document.BlockStart(block) - back);
+        Vector3 place = Marks.CaretPlace(layout, at, box.X, box.Y + layout.PlaceOffsetY(box.W), box.Z);
+        line = new RectF(para.SentRect.X + place.X, para.SentRect.Y + place.Y, 0, place.Z);
+        return true;
+    }
+
     // The presented offset of root's blocks from where they were laid out (scrolling, a moving window).
     private Vector2 Shift(int root, PresentationSnapshot? snapshot)
     {

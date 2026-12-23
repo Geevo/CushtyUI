@@ -7,13 +7,14 @@ namespace GpuCs.UI;
 /// <summary>
 /// An element's accessible name given in its call: a string the app keeps, <c>label: "Close"</c>, or one with values
 /// in it formatted into the render's text as <c>Text($"...")</c> is, <c>label: $"Remove {name}"</c>, which allocates
-/// nothing. The same as chaining <see cref="Element{TMsg}.Label(string)"/> after the call.
+/// nothing. A sentence of the app's in the language shown is one too, <c>label: Strings.RemoveNote(name)</c>. The same
+/// as chaining <see cref="Element{TMsg}.Label(string)"/> after the call.
 /// </summary>
 [InterpolatedStringHandler]
 public readonly ref struct UiLabel<TMsg> where TMsg : struct
 {
-    // The Ui it is formatted into from _start, or the string given; null for none. One field, so a call given no
-    // label passes 16 bytes of zeros.
+    // The Ui it is formatted into from _start, the string given, or where a phrase is from _start; null for none.
+    // One field, so a call given no label passes 16 bytes of zeros.
     private readonly object? _source;
     private readonly int _start;
 
@@ -37,8 +38,21 @@ public readonly ref struct UiLabel<TMsg> where TMsg : struct
 
     private UiLabel(string? text) => _source = text;
 
+    private UiLabel(PhraseLabels phrases, int start)
+    {
+        _source = phrases;
+        _start = start;
+    }
+
     /// <summary>A label the app keeps: a literal, a field, or null for none.</summary>
     public static implicit operator UiLabel<TMsg>(string? text) => new(text);
+
+    /// <summary>A sentence of the app's with values in it, <c>label: Strings.RemoveNote(name)</c>.</summary>
+    public static implicit operator UiLabel<TMsg>(Phrase phrase)
+    {
+        PhraseLabels phrases = PhraseLabels.Current;
+        return new UiLabel<TMsg>(phrases, phrases.Write(phrase));
+    }
 
     /// <summary>Whether a label was given: false for <c>default</c> and null.</summary>
     public bool HasValue => _source != null;
@@ -113,6 +127,10 @@ public readonly ref struct UiLabel<TMsg> where TMsg : struct
         else if (_source is string text)
         {
             element.Label(text);
+        }
+        else if (_source is PhraseLabels phrases)
+        {
+            element.Label(phrases.Read(_start));
         }
     }
 

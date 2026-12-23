@@ -403,6 +403,16 @@ public sealed class UiContext : ICompositorSink
         return true;
     }
 
+    /// <summary>The host answers <see cref="TakePicture"/>: a browser tab's doesn't.</summary>
+    internal bool TakesPictures { get; init; }
+
+    /// <summary>Asks for a picture of a visual as the next frame shows it; null when none of it is shown.</summary>
+    internal void TakePicture(int visualId, TaskCompletionSource<ElementPicture?> answer)
+    {
+        _queue.Pictures.Add(answer);
+        Send(new CompositorCommand { Kind = CommandKind.TakePicture, VisualId = visualId, Time = Now });
+    }
+
     /// <summary>The clipboard's plain text, as a Paste command reads it; "" when it holds none.</summary>
     public string ClipboardText()
     {

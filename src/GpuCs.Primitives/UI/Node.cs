@@ -155,6 +155,8 @@ internal struct Node
     public KeyChord Shortcut;
     public bool HasPoint;           // a popup at Point (window px) instead of beside its anchor
     public Vector2 Point;
+    public bool AtCaret;            // a popup at the focused text's caret,
+    public int CaretBack;           // or this many characters before it
     public bool Follow;             // a drag preview: at Point, clamped without flipping, never hit
     public bool HasPointer;         // a tooltip: by Pointer, where the pointer rested (window logical px)
     public Vector2 Pointer;

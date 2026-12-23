@@ -997,6 +997,25 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     }
 
     /// <summary>
+    /// For a <see cref="Ui{TMsg}.Popup"/>: opens at the caret of the text being typed in rather than beside its
+    /// anchor, under the caret's line or over it where there's no room, and goes with the caret. Suggestions stay
+    /// under the start of the word they are for with <paramref name="back"/>, how many characters before the caret that
+    /// is. With no text focused it stays where it last was, or goes beside its anchor.
+    /// </summary>
+    /// <example>
+    /// <code>
+    /// using (Popup().AtCaret(back: _word.Length).OnDismiss(CloseCommand)) { ... }
+    /// </code>
+    /// </example>
+    public Element<TMsg> AtCaret(int back = 0)
+    {
+        OverlayPart.AtCaret = true;
+        OverlayPart.CaretBack = back;
+        OverlayPart.MatchAnchorWidth = false;
+        return this;
+    }
+
+    /// <summary>
     /// Turns the element and everything in it off: clicks, hover, presses, drags, typing and assistive
     /// actions are ignored, Tab skips it, it loses focus, and it is dimmed by the theme's
     /// <see cref="Theme.DisabledOpacity"/>. Tooltips still show. Reported as disabled in the semantic tree.

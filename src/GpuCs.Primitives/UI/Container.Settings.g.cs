@@ -1892,6 +1892,14 @@ public readonly partial struct Container<TMsg>
         return this;
     }
 
+    /// <inheritdoc cref="Element{TMsg}.AtCaret(int)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> AtCaret(int back = 0)
+    {
+        _element.AtCaret(back);
+        return this;
+    }
+
     /// <inheritdoc cref="Element{TMsg}.Disabled(bool)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> Disabled(bool disabled = true)

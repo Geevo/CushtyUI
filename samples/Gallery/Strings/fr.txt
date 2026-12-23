@@ -74,7 +74,7 @@ NewMessages =
 
 # La carte de date de la page Fields
 DateTitle = Date
-DateIntro = Entrée ou Alt+Bas ouvre le calendrier ; les flèches avancent d'un jour ou d'une semaine.
+DateIntro = Saisissez une date ou choisissez-la : Alt+Bas ouvre le calendrier. Haut et Bas changent d'un jour.
 Arrival = Arrivée
 ArrivingIn =
     one   {date:dddd d MMMM}, dans {nights} jour.

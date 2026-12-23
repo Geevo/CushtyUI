@@ -610,6 +610,50 @@ internal sealed partial class Compositor
         return new RectF(min.X, min.Y, max.X - min.X, max.Y - min.Y);
     }
 
+    /// <summary>
+    /// The visuals a picture was asked for and not yet taken (<see cref="CommandKind.TakePicture"/>).
+    /// </summary>
+    public List<int> PicturesAsked { get; } = [];
+
+    // How long a picture waits for motion to end (seconds): the change it was asked for with fades or slides in, and
+    // a picture from the middle of that is no use. A page that never rests is taken as it is by then.
+    private const double PictureWait = 1;
+    private double _picturesBy;
+
+    /// <summary>Whether the frame just drawn is the one to take the pictures asked for from.</summary>
+    public bool PicturesDue(double time) => PicturesAsked.Count > 0 && (!IsAnimating || time >= _picturesBy);
+
+    /// <summary>
+    /// The part of the surface, in its pixels, that the visual shows in: its box where it's moved, scaled or turned
+    /// to, less what clips it. Null when none of it is in the window.
+    /// </summary>
+    public (int X, int Y, int Width, int Height)? ShownPixels(int id, double time)
+    {
+        ComputeFrame(time);
+        if (!_indexById.TryGetValue(id, out int index))
+        {
+            return null;
+        }
+
+        ref Frame frame = ref _frame[index];
+        RectF shown = frame.Rect.Intersect(frame.Clip);
+        if (frame.World > 0)
+        {
+            ref World world = ref _worlds[frame.World];
+            shown = Bounds(world.Matrix, shown).Intersect(world.ScreenClip);
+        }
+
+        // A box between two pixels takes in both, less what rounding alone puts past an edge.
+        const float Slack = 0.01f;
+        int left = Math.Max(Inset, Inset + (int)MathF.Floor((shown.X * Scale) + Slack));
+        int top = Math.Max(Inset, Inset + (int)MathF.Floor((shown.Y * Scale) + Slack));
+        float right = MathF.Ceiling((shown.Right * Scale) - Slack);
+        float bottom = MathF.Ceiling((shown.Bottom * Scale) - Slack);
+        int width = (int)MathF.Min(ViewportPixelWidth - Inset, Inset + right) - left;
+        int height = (int)MathF.Min(ViewportPixelHeight - Inset, Inset + bottom) - top;
+        return width > 0 && height > 0 ? (left, top, width, height) : null;
+    }
+
     /// <summary>Presented rect (after ancestors' scroll offsets) and the clip applied to it.</summary>
     public bool TryGetPresented(int id, double time, out RectF rect, out RectF clip)
     {

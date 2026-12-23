@@ -209,6 +209,7 @@ internal sealed class DesktopWindows(
             Windows = this,
             Window = handle,
             FileDialogs = window.FileDialogs,
+            TakesPictures = true,
             UrlOpener = DesktopPlatform.UrlOpener,
             ThreadWake = window.WakePlain, // thread-safe
             WindowControls = window,

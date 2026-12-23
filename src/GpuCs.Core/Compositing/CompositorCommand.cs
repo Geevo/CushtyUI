@@ -177,6 +177,10 @@ internal enum CommandKind : byte
     /// selection's colour at half its strength.
     /// </summary>
     InactiveSelectRect,
+    /// <summary>
+    /// A picture of the visual as the next frame shows it, answered through <see cref="PictureRequests"/>.
+    /// </summary>
+    TakePicture,
 }
 
 /// <summary>How a visual goes with another's sideways scroll (<see cref="CommandKind.SetScrollFollow"/>).</summary>

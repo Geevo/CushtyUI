@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Numerics;
+using GpuCs.Compositing;
 using GpuCs.Imaging;
 using GpuCs.Platform;
 
@@ -1082,6 +1083,7 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
         && _inspector == null
         && RenderStats.TooltipShownFor <= 0
         && _requests.Count == 0
+        && _pictures.Count == 0
         && _retries.Count == 0
         && _language == AppLanguage.Version
         && !Tree.MiddleScroll.Active
@@ -1721,6 +1723,7 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
         }
 
         _requests.Clear();
+        TakePictures(ui);
         _found?.Run(Tree, _ui, ui.Now, RequestMissed);
         // After the focus: focusing a field shows its caret, scrolling to it, and a ScrollTo in the same command (back
         // to where a document was left) is what was asked.
@@ -1778,6 +1781,55 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
                 RequestMissed($"ScrollToRow({id}, {row}): no Virtualize list has that id, or it has no row {row}");
                 break;
         }
+    }
+
+    // Pictures a command asked for, taken once the render it leads to is laid out.
+    private readonly List<(ElementId Id, TaskCompletionSource<ElementPicture?> Answer)> _pictures = [];
+
+    /// <summary>
+    /// A picture of the element with the id <paramref name="id"/> (the first one) and what's in it, as the window
+    /// shows it once this command's render is drawn and has stopped moving (or after a second): a chart to put on the
+    /// clipboard or in a file. An <c>async</c> command awaits it,
+    /// <c>if (await PictureOf("chart") is { } picture) { SetClipboard(picture); }</c>, or
+    /// <c>picture.SavePng(path)</c>. It's at the window's own scale and has what is on screen: the page behind an
+    /// element with no fill, whatever is over it, and only the part that isn't scrolled away. A web view's page isn't
+    /// in it. Null when none of it is on screen or no element has the id; a minimised window answers once it's back.
+    /// Not in a browser tab, where it throws <see cref="NotSupportedException"/>.
+    /// </summary>
+    public async Task<ImageSource?> PictureOf(ElementId id)
+    {
+        if (!Context.TakesPictures)
+        {
+            throw new NotSupportedException("This host can't take a picture of an element.");
+        }
+
+        var answer = new TaskCompletionSource<ElementPicture?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _pictures.Add((id, answer));
+        Invalidate();
+        if (await answer.Task is not { } taken)
+        {
+            return null;
+        }
+
+        return ImageSource.FromPixels(taken.Pixels.Width, taken.Pixels.Height, taken.Pixels.Pixels, taken.Scale);
+    }
+
+    private void TakePictures(UiContext ui)
+    {
+        foreach ((ElementId id, TaskCompletionSource<ElementPicture?> answer) in _pictures)
+        {
+            int visual = Tree.VisualOf(id);
+            if (visual < 0)
+            {
+                RequestMissed($"PictureOf({id}): no element has that id");
+                answer.SetResult(null);
+                continue;
+            }
+
+            ui.TakePicture(visual, answer);
+        }
+
+        _pictures.Clear();
     }
 
     /// <summary>

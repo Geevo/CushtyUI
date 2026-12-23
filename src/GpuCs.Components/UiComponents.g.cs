@@ -1103,8 +1103,8 @@ public static partial class UiComponents
     }
 
     /// <summary>
-    /// A date field showing the date and opening a calendar popup. An optional one (<c>new DateState(null)</c>) shows
-    /// its placeholder while empty and a button that clears it while set.
+    /// A date, typed as people write one or picked in the calendar it opens, shown as the language writes it. An
+    /// optional one (<c>new DateState(null)</c>) shows its placeholder while empty, and while set a button to clear it.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> DateField<TMsg>(
@@ -1199,13 +1199,15 @@ public static partial class UiComponents
     }
 
     /// <summary>
-    /// A progress bar, filled to <paramref name="fraction"/> (0 to 1) in the accent colour. Each new value springs
-    /// in. It fills the width it is given; set one with <c>Width</c> in a row.
+    /// A progress bar, filled to <paramref name="fraction"/> (0 to 1) in <paramref name="color"/>, the accent colour
+    /// unless given: <c>color: Colors.Error</c> for a disk nearly full. Each new value springs in. It fills
+    /// the width it is given; set one with <c>Width</c> in a row.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Progress<TMsg>(
         this Ui<TMsg> ui,
         float fraction,
+        ColorF? color = null,
         ElementId? id = null,
         Role? role = null,
         [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
@@ -1213,7 +1215,7 @@ public static partial class UiComponents
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
     {
-        Element<TMsg> element = ProgressCore(ui, fraction, callerFile, callerLine, callerMember);
+        Element<TMsg> element = ProgressCore(ui, fraction, color, callerFile, callerLine, callerMember);
 
         if (id.HasValue)
         {
@@ -1231,11 +1233,13 @@ public static partial class UiComponents
     }
 
     /// <summary>
-    /// A progress bar for work of unknown length: a segment sliding across the track, run by the compositor.
+    /// A progress bar for work of unknown length: a segment sliding across the track in <paramref name="color"/>, the
+    /// accent colour unless given, run by the compositor.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Progress<TMsg>(
         this Ui<TMsg> ui,
+        ColorF? color = null,
         ElementId? id = null,
         Role? role = null,
         [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
@@ -1243,7 +1247,7 @@ public static partial class UiComponents
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
     {
-        Element<TMsg> element = ProgressCore(ui, callerFile, callerLine, callerMember);
+        Element<TMsg> element = ProgressCore(ui, color, callerFile, callerLine, callerMember);
 
         if (id.HasValue)
         {

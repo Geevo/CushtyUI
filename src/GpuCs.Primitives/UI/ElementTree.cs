@@ -277,7 +277,7 @@ internal sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree
         _matches = new Matches(_nodes, _marks, _scrollers, _documents);
         _misspellings = new Misspellings(_nodes, _marks, _documents);
         _popups = new Popups(_nodes);
-        _popupBounds = new PopupBounds(_nodes, _onScreen);
+        _popupBounds = new PopupBounds(_nodes, _onScreen, this);
         _menus = new OpenMenus(_nodes, _popups);
         _wheel = new WheelScroll(_nodes, _sender);
         _listPlace = new ListPlace(_nodes, _sender, _onScreen, TopRowChanged, list => QueueMessage(_changes[list]));
@@ -2468,6 +2468,8 @@ internal sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree
         {
             _documents.Sync(_focus.Node, focused: true);
         }
+
+        PlaceAtCaret();
     }
 
     /// <summary>

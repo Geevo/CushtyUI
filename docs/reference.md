@@ -59,7 +59,8 @@ the state changes, so none re-runs `Render`.
   methods on a `partial` class (`SwitchCommand`, `PickSizeCommand(size)` for one taking a value, `MoveCommand(card, -1)` for
   one taking two: two ints, an int and an enum, or a reference and one such value). A command reaches the window in bare calls, as a render does: `Now`, `Focus("email")`,
   `SetClipboard(text)` (or a picture, `SetClipboard(_photo)`), `ClipboardText()`, `ClipboardFiles()`, `ClipboardImage()`,
-  `OpenWindow(...)`, `ShowFileDialog(...)`, and `Context` for the rest. A command is a struct holding the
+  `OpenWindow(...)`, `ShowFileDialog(...)`, `await PictureOf("chart")` (an element as the window shows it, an `ImageSource` to copy or
+  `SavePng(path)`), and `Context` for the rest. A command is a struct holding the
   view, a delegate made once and the value, so a click allocates nothing. The window renders again after every
   command by itself; call `Invalidate()` only when state changes somewhere else (a method called from
   outside). A timer is asked for in a render, as an element is described: `At(_next, StepCommand)` runs a command
@@ -98,8 +99,12 @@ the state changes, so none re-runs `Render`.
   `SearchField(_search, "Search mail")` is a text field with a search icon in one box that takes its layout,
   `OnChange` and `OnKey` (`.Width(240).OnChange(FilterCommand).OnKey(Keys.Down, NextCommand)`); Escape clears what
   it holds, and with nothing to clear leaves it, unless the page binds Escape.
+  `DateField` is typed in as people write a date (`8/3/2026`, `8.3.26`, `8 mar`, `March 8th, 2026`, `2026-03-08`; the
+  day and month in the language's order, no year meaning this one), read on Enter or as the focus leaves; Up and Down
+  move it a day, and a click or Alt+Down opens its calendar. What can't be read goes back to the date it had, and a date
+  outside `Min` and `Max` to the nearer of them.
   A date that may be left out (a due date) is `_due = new DateState(null)`: the field shows "No date"
-  (`Placeholder`) while it has none and a × that clears it while it has one (Delete on it too), and `_due.Date` is
+  (`Placeholder`) while it has none and a × that clears it while it has one (deleting its text too), and `_due.Date` is
   null while empty; `new DateState(day) { Optional = true }` starts with one.
   `TimeField` is a time of day, `_start = new TimeState(new TimeOnly(9, 0), step: 15)`: typed as people write one
   (`9:30`, `930`, `9.30 pm`, `14:05`), shown on the language's 12 or 24 hour clock, moved to the next quarter hour by
@@ -274,7 +279,10 @@ the state changes, so none re-runs `Render`.
   a layer, about 6 µs of GPU a layer on an RTX 5080. A group holding glass fades part by part.
 - **Popups.** A popup you describe yourself (a menu, a custom dropdown) exists while you describe it: keep an
   `_open` flag, describe the popup when it is set, and clear it in its `.OnDismiss()` command. `Select` and
-  tooltips manage their own popups.
+  tooltips manage their own popups. `Popup().AtCaret()` opens at the caret of the text being typed in, under its line or
+  over it where there's no room, and goes with it: suggestions, under the start of their word with
+  `AtCaret(back: _word.Length)`. In a text field set `editor.Suggesting` while it shows, which leaves the focus there; over
+  a rich text editor describe it with no `.OnDismiss()`, and close it from the editor's keys.
 - **Positions.** `Absolute(x, y)` places an element in its parent, out of the flow. `HitTest(false)` lets the pointer through an element and what's in it to what's under, as CSS's
   `pointer-events: none`: a shade, a badge or a glow drawn over a control, still drawn and read. `At(x, y)` places a popup at
   a point in the window (a context menu at the pointer). `BoundsOf(id)` in a command reads where an element
@@ -318,7 +326,7 @@ the state changes, so none re-runs `Render`.
     time, as the toasts do; and keys before its text has them (`OnKey`), the focus going (`OnFocus`), a part held down
     (`OnPress`, `Held`, `OnRelease`) and a value set by a screen reader (`OnSetValue`), as the number field does;
   - `.ControlPopup()` on a `Popup` the control opens and closes itself (`OnOpened`, `OnDismiss`), with the keys its own
-    meanwhile and `FocusPart(3)` to move through it, and `.OnClick()` for a click only the control hears: a date field;
+    meanwhile and `FocusPart(3)` to move through it, and `.OnClick()` for a click only the control hears;
     for one that finds as it's typed in, as a combo box does, `OnTyping`, `OnEdited`, `OnPressOutside`, and
     `RevealRow(row)` in its virtual list; and `OnUnusedKey` for the keys a page may want first, as a dropdown's
     arrows;
@@ -690,7 +698,8 @@ say in `Action` and `Target` what a command is about. The divider drags and take
 is one Tab stop: arrows move, Right opens or steps in, Left closes or steps out, typing finds a row.
 Its rows take a right click and a drop through the tree: `TreeView(...).OnContextMenu(MenuCommand).OnDrop(DropCommand)`,
 with `_folders.MenuRow` the row the menu is for (the Menu key's too) and `_folders.DropRow` the one under the drag, which
-shows it, each -1 under the rows. The same goes on a table for all its rows. A tree whose rows hold more than an icon
+shows it, each -1 under the rows. A table does the same: `Table(...).OnContextMenu(MenuCommand)`, and `_table.MenuRow` in the
+command. A tree whose rows hold more than an icon
 and a name is opened, as a table is, each row drawing its indent and arrow and the page the rest:
 
 ```csharp
@@ -1479,7 +1488,7 @@ Due = À rendre le {date:d MMM}
 
 A key with no holes is a `string`, `Strings.AddNote`; one with holes a method returning a `Phrase`,
 `Strings.RemoveNote(text)`. A phrase goes wherever a text does, `Text`, `Span`, `Button`, `MenuItem`, `Tab`, a
-`.Label(...)` and every call that takes one text, and into a sentence of the page's, `Text($"{Strings.Due(date)} ·
+`.Label(...)`, a `label:` and every call that takes one text, and into a sentence of the page's, `Text($"{Strings.Due(date)} ·
 {project}")`; `Format(phrase)` gives the span for the rest and `phrase.ToString()` a string to keep (a toast).
 It is written into the render's text as `Text($"...")` is: 0 B a frame. A hole is a string, a number, an enum of the
 app's (written as its member's name), or a `DateTime`, `DateTimeOffset`, `DateOnly`, `TimeOnly` or `TimeSpan`, with

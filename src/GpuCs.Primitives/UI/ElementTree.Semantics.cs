@@ -128,6 +128,12 @@ internal sealed partial class ElementTree<TMsg>
             return true;
         }
 
+        // The box of a text with a popup, a date or a combo box, which only its text and its button take a click in.
+        if (node >= 0 && _nodes[node].HasInput && _inputs[node].Expanded != 0 && FramesText(node))
+        {
+            return TryExpand(visualId, expand: _inputs[node].Expanded != 2, out deliver, out message);
+        }
+
         message = default;
         deliver = false;
         return false;

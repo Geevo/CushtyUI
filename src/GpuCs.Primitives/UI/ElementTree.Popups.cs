@@ -1,3 +1,4 @@
+using System.Numerics;
 using GpuCs.Compositing;
 using GpuCs.Imaging;
 using GpuCs.Platform;
@@ -6,10 +7,59 @@ namespace GpuCs.UI;
 
 // Popups: the tree's half of which are open (Popups), where each goes (PopupBounds) and what has the focus back when
 // one closes (OpenMenus). Here is what a press, Escape and Enter do to them, the focus's moves in one, and tooltips.
-internal sealed partial class ElementTree<TMsg>
+internal sealed partial class ElementTree<TMsg> : IFocusedCaret
 {
     private readonly Popups _popups;
     private readonly PopupBounds _popupBounds;
+
+    int IFocusedCaret.FocusedText => _focus.Node;
+
+    bool IFocusedCaret.TryGetCaretLine(int back, out RectF line, out Vector2 ahead)
+    {
+        line = default;
+        ahead = default;
+        int text = _focus.Node;
+        if (text < 0 || !_nodes[text].Alive)
+        {
+            return false;
+        }
+
+        bool found = _nodes[text].Part == DocumentPart.Document
+            ? _documents.CaretLine(text, back, out line)
+            : _fields.CaretLine(text, back, out line);
+        if (!found)
+        {
+            return false;
+        }
+
+        // Laid out in the text's own scroll: what that was last presented at is taken off.
+        ref Node node = ref _nodes[text];
+        Vector2 shift = _onScreen.ShiftIn(node.SentClip);
+        Vector2 scrolled = node.Layout.Scroll != ScrollMode.None ? _onScreen.ScrollOf(text) : default;
+        Vector2 place = new Vector2(line.X, line.Y) + shift - scrolled;
+        // Typed past what the text shows, it scrolls to its caret only once this is presented: the caret comes to the
+        // edge it was past.
+        float top = node.SentRect.Y + shift.Y;
+        float left = node.SentRect.X + shift.X;
+        float lowest = MathF.Max(top, top + node.SentRect.Height - line.Height);
+        var shown = new Vector2(
+            Math.Clamp(place.X, left, left + node.SentRect.Width),
+            Math.Clamp(place.Y, top, lowest));
+        ahead = shown - place;
+        line = new RectF(shown.X, shown.Y, 0, line.Height);
+        return true;
+    }
+
+    // The caret moved with nothing rendered: what is open at it goes with it.
+    private void PlaceAtCaret()
+    {
+        if (_popups.AnyAtCaret)
+        {
+            _animateLayout = false;
+            LayOut(typed: false);
+        }
+    }
+
     private readonly OpenMenus _menus;
 
     /// <summary>Gap between a popup and its anchor, and the least distance it keeps from the window edge.</summary>

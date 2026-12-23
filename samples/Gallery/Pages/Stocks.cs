@@ -728,7 +728,7 @@ public sealed partial class StocksPage : GalleryView
             Watchlist(1);
             using (Column().Share().Gap(20))
             {
-                ChartCard(1);
+                ChartCard();
                 // Side by side, or one above the other where the window is too narrow for both: wider than the
                 // rest of the page needs, as the two share what the watchlist leaves.
                 Axis direction = ByWidth(CardsSideBySide, Axis.Column, Axis.Row);
@@ -947,7 +947,7 @@ public sealed partial class StocksPage : GalleryView
 
     // The chart: the price, the range, the line with the area under it, the price axis on the right and the times
     // under it. Hover for a crosshair and the price at that time.
-    private void ChartCard(int key)
+    private void ChartCard()
     {
         int stock = _stock;
         float last = _chartTarget[_chartCount - 1];
@@ -958,7 +958,7 @@ public sealed partial class StocksPage : GalleryView
         string arrow = change >= 0 ? "▲" : "▼";
         float percent = change / baseline * 100;
         ColorF tone = UpDown(last - baseline);
-        using (Column(id: key)
+        using (Column(id: "stocks.card")
             .FillWidth().Pad(24).Gap(16)
             .Fill(Colors.Surface).Radius(Look.CardRadius).Border(1, Colors.Border))
         {
@@ -1003,6 +1003,8 @@ public sealed partial class StocksPage : GalleryView
                             .Tooltip(RangeLabels[range]);
                     }
                 }
+
+                Button(Icons.Copy, CopyChartCommand, label: "Copy the chart as a picture");
             }
 
             float plotW = MathF.Max(40, _chartW - ChartGutter);
@@ -1552,6 +1554,16 @@ public sealed partial class StocksPage : GalleryView
         _range = range;
         _hover = -1;
         ChartRetarget(Now);
+    }
+
+    [Command]
+    private async void CopyChart()
+    {
+        // A picture has only what's on screen.
+        ScrollIntoView("stocks.card");
+        bool copied = await PictureOf("stocks.card") is { } picture && SetClipboard(picture);
+        _toasts.Show(copied ? "Copied the chart." : "The chart couldn't be copied.",
+            copied ? NoticeKind.Success : NoticeKind.Error, timeout: 2);
     }
 
     [Command]

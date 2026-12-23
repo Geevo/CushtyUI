@@ -292,8 +292,8 @@ public static partial class UiComponents
             .Border(1, theme.FieldBorder);
 
     /// <summary>
-    /// A date field showing the date and opening a calendar popup. An optional one (<c>new DateState(null)</c>) shows
-    /// its placeholder while empty and a button that clears it while set.
+    /// A date, typed as people write one or picked in the calendar it opens, shown as the language writes it. An
+    /// optional one (<c>new DateState(null)</c>) shows its placeholder while empty, and while set a button to clear it.
     /// </summary>
     private static Element<TMsg> DateFieldCore<TMsg>(
         Ui<TMsg> ui,
@@ -304,50 +304,53 @@ public static partial class UiComponents
         [CallerMemberName] string callerMember = "") where TMsg : struct
     {
         ArgumentNullException.ThrowIfNull(state);
+        state.ShowDate();
         Theme theme = ui.Theme;
-        Element<TMsg> button = ui.Box(
-                role: Role.ComboBox,
-                callerFile: callerFile,
-                callerLine: callerLine,
-                callerMember: callerMember)
-            .PickerButton(theme)
+        Element<TMsg> box = FieldBox(ui, callerFile, callerLine, callerMember)
+            .Role(Role.ComboBox)
             .Control(state, changed)
-            .OnClick()
-            .FocusOnPress(false)
-            .ClickPart(DateState.FieldPart)
             .Value(state)
             .Expanded(state.IsOpen);
-        using (ui.Open(button))
+        using (ui.Open(box))
         {
-            Span<char> text = stackalloc char[64];
-            bool empty = state.Date is null;
-            Element<TMsg> shown = empty
-                ? ui.Text(state.Placeholder, id: 1).TextColor(theme.MutedText)
-                : ui.Text(text[..state.FormatValue(text)], id: 1);
-            shown.Grow().Ellipsis();
-            button.ForwardTextTo(shown);
-            if (state.Optional && !empty)
+            string? placeholder = state.Optional ? state.Placeholder : null;
+            Element<TMsg> text = FieldText(ui, state.Editor, placeholder).Id(1);
+            box.ForwardTextTo(text.MainPart().ClickPart(DateState.FieldPart));
+            if (state.Optional && state.Date is not null)
             {
                 ClearDateButton(ui, theme);
             }
 
-            ui.Icon(CalendarIcon, id: 2).Size(16, 16).TextColor(theme.MutedText).Role(Role.Decoration);
+            // The keyboard opens the calendar from the text, and so does a screen reader.
+            Element<TMsg> open = ui.Box(id: 2, role: Role.Decoration)
+                .Width(28)
+                .Center()
+                .HoverFill(theme.Hover)
+                .PressedFill(theme.Pressed)
+                .OnClick()
+                .FocusOnPress(false)
+                .TabIndex(-1)
+                .ClickPart(DateState.ButtonPart);
+            using (ui.Open(open))
+            {
+                ui.Icon(CalendarIcon).Size(16, 16).TextColor(theme.MutedText);
+            }
+
             if (state.IsOpen)
             {
                 Calendar(ui, state);
             }
         }
 
-        return button;
+        return box;
     }
 
-    // An optional date's ×, which empties it; Delete on the field does as much from the keyboard.
+    // An optional date's ×, which empties it; deleting the text does as much from the keyboard.
     private static void ClearDateButton<TMsg>(Ui<TMsg> ui, Theme theme) where TMsg : struct
     {
         Element<TMsg> clear = ui.Box(id: 4, role: Role.Button, label: GpuCsWords.ClearDate)
-            .Size(24, 24)
+            .Width(24)
             .Center()
-            .Radius(theme.Radius)
             .HoverFill(theme.Hover)
             .PressedFill(theme.Pressed)
             .OnClick()

@@ -152,6 +152,9 @@ public abstract partial class UiView<TMsg> : IUiHost<TMsg> where TMsg : struct
     /// <inheritdoc cref="UiContext.SetClipboardImage"/>
     protected bool SetClipboard(ImageSource picture) => Running.SetClipboardImage(picture);
 
+    /// <inheritdoc cref="UiApp{TMsg}.PictureOf(ElementId)"/>
+    protected Task<ImageSource?> PictureOf(ElementId id) => RunningApp.PictureOf(id);
+
     /// <summary>The text on the clipboard, empty when there is none.</summary>
     protected string ClipboardText() => Running.ClipboardText();
 

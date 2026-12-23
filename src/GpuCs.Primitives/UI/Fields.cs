@@ -408,6 +408,27 @@ internal sealed class Fields(Nodes nodes, Sender sender, Marks marks, Scrollers 
         return true;
     }
 
+    /// <summary>
+    /// The line of the caret of field <paramref name="index"/>, <paramref name="back"/> characters before it, where it
+    /// is laid out: its own scrolling not counted, but for a one-line field's.
+    /// </summary>
+    public bool CaretLine(int index, int back, out RectF line)
+    {
+        ref Node node = ref nodes[index];
+        if (node.Field is not { } field || node.TextLayout is not { } layout || !node.HasRect)
+        {
+            line = default;
+            return false;
+        }
+
+        Vector2 room = Room(in node);
+        Vector2 origin = TextOrigin(in node, field, layout, room);
+        int at = node.ShowsPlaceholder ? 0 : Math.Max(0, field.Editor.Caret - back);
+        Vector3 place = Marks.CaretPlace(layout, at, origin.X, origin.Y, room.X);
+        line = new RectF(node.SentRect.X + place.X, node.SentRect.Y + place.Y, 0, place.Z);
+        return true;
+    }
+
     private RectF ShownAt(int index, PresentationSnapshot? snapshot) =>
         snapshot != null && snapshot.TryGetBounds(index + 1, out RectF presented) ? presented : nodes[index].SentRect;
 

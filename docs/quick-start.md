@@ -97,7 +97,7 @@ for a leaf and `using (Column()) { ... }` for a box with children. A call takes 
 its own content (a text, a command and a label) and its
 `id:`, `role:` and `label:`; how it's laid out, looks and acts chains after it, layout first, then look, then
 input: `Row(id: note.Id).Gap(8).PadX(12).PadY(8).Fill(Colors.Surface).Border(1, Colors.Border).Radius(8).OnClick(OpenCommand)`.
-A value that may be absent can stay in the chain: a setter given null does nothing (`.TextColor(bad ? Colors.Danger : null)`),
+A value that may be absent can stay in the chain: a setter given null does nothing (`.TextColor(bad ? Colors.Error : null)`),
 and one that turns something on takes a bool (`.Center(centred)`, `.Muted(done)`); one value of several worked
 out from state takes the long form, `.TextSize(compact ? TextSize.Small : TextSize.Body)`, not `.Small()`. A `[Command]` method in a partial
 class becomes `AddCommand`, `RemoveCommand(id)` for one taking a value and `MoveCommand(card, -1)` for one taking
@@ -185,7 +185,8 @@ means the dialog's element (`click "Refund" button`).
 - A text button already has a name. Give an icon-only button `label: "Close"`. Add `id: "email"` when code calls
   `Focus("email")`, or use a data id for a row whose identity must survive reordering.
 - A tree's rows: `TreeView(...).OnContextMenu(MenuCommand).OnDrop(DropCommand)`, the row read from the state in the
-  command, `_tree.MenuRow` and `_tree.DropRow` (-1 under the rows). Rows of your own content: `TreeItems(...)` with a
+  command, `_tree.MenuRow` and `_tree.DropRow` (-1 under the rows). A table's the same, on `Table(...)` and its state
+  (`_table.MenuRow`). Rows of your own content: `TreeItems(...)` with a
   `TreeItem(_tree, row)` for each of its `RowsOnScreen`.
 - `ComboBox(state, values, Changed)` shows the values that hold what's typed (`Filters = false` on its state: all it's
   given); `descriptions: labels` puts what each is for beside it, muted.
@@ -205,7 +206,7 @@ means the dialog's element (`click "Refund" button`).
   command; they stack in the bottom right, or down from the top right under a title bar and toolbar with
   `.Pin(Align.End, Align.Start, 0, 96)`.
 - A bar for a share (a chart's row, a quota): `Progress(fraction).Height(14).Radius(7).Label("Food")`, its fill
-  clipped to the track's round ends and springing to each new value. Two `Box().Share()`s give the same widths,
+  clipped to the track's round ends and springing to each new value, in the accent or `color: Colors.Warning`. Two `Box().Share()`s give the same widths,
   but a share narrower than the bar is tall draws as a dot of its own.
 - A ring or pie chart: in a `Row().Size(160)`, a `Box(id: slice).Absolute(0, 0).Size(160)` a slice with
   `.RingSlice(colour, fromDegrees, angleDegrees, thickness)`, 0 at 12 o'clock, going clockwise, square ends that meet;
@@ -265,6 +266,8 @@ means the dialog's element (`click "Refund" button`).
   is an int, a long or a string, `id: "ing-7-name"` then `Focus("ing-7-name")`. A miss (no element with that id) is
   printed by the headless script as `note:`. `SetClipboard(text)` and `ClipboardText()` copy and paste;
   `SetClipboard(_photo)` copies an `ImageSource`, false when it hasn't loaded;
+  `await PictureOf("chart")` in an `async void` command is an element as the window shows it, to copy or
+  `picture.SavePng(path)`: only what's on screen, so `ScrollIntoView("chart")` first, and null when none of it is;
   `ClipboardFiles()` are the files copied in a file manager and `ClipboardImage()` a copied picture as a PNG's bytes
   (`ImageSource.FromEncoded`): read them in a command bound to `.OnKey(Keys.V, KeyModifiers.Ctrl, PasteCommand)` on
   the page, which a focused field passes on when the clipboard has no text;
@@ -308,6 +311,8 @@ means the dialog's element (`click "Refund" button`).
   selection stays, paler, while the focus is elsewhere),
   suggestions under a field, typing going on: `editor.Suggesting = true` while their `Popup` shows, which leaves the
   focus in the field, and Up, Down, Enter and Tab to its `.OnKey(Keys.Down, NextCommand)`;
+  `Popup().AtCaret(back: _word.Length)` opens it at the caret, under the start of the word (over a rich text editor leave
+  out `.OnDismiss`, which would take the focus from it);
   `.LineNumbers()` and `.Wrap(false)` (long lines scroll across instead of wrapping); `.ReadOnly()` to read, select
   and copy but not edit (a code viewer);
   `NumberField(new NumberState(value: 4, min: 1, max: 24))` (no command needed), read `.Value`, set with `.Set(6)`;
@@ -335,7 +340,8 @@ means the dialog's element (`click "Refund" button`).
   names the control, a text field or any other (`using (Field("Priority")) { Select(_priority, ["Low", "High"]); }`,
   a `Segmented`, a `DateField`); a non-null error turns its border red, marks it invalid and shows under it, scrolled
   into view. Fields side by side: `Row().Gap(12).ItemsStart()`, a button after them in `Field("")` (the label's line,
-  no name) so it lines up and an error moves nothing. A date that may be left out: `_due = new DateState(null)`,
+  no name) so it lines up and an error moves nothing. A date is typed as people write one (`8/3/2026`, `8 mar`,
+  `2026-03-08`), read on Enter or as the focus leaves, or picked in the calendar. A date that may be left out: `_due = new DateState(null)`,
   `_due.Date` null until picked, a × clears it; in its calendar Page Up and Page Down go a month, with Shift a year. A time of
   day: `_start = new TimeState(new TimeOnly(9, 0), step: 15)`, `TimeField(_start, label: "Starts")`, `_start.Value`. `Focus("email")` on the field's id focuses its control (a page's
   ids only, never a control's own parts). Checked on save:
@@ -411,7 +417,8 @@ means the dialog's element (`click "Refund" button`).
 - Other languages: `Strings/en.txt` declares keys, `Save = Save`, `RemoveNote(string name) = Remove {name}`, a
   plural's forms on indented lines (`one {count} file`, `other {count} files`); `Strings/fr.txt` translates them
   (`RemoveNote = Supprimer {name}`). The build makes `Strings.Save`, a string, and `Strings.RemoveNote(name)`, a
-  `Phrase` that goes where a text does, 0 B a frame: `Button(Strings.Remove, ...).Label(Strings.RemoveNote(text))`.
+  `Phrase` that goes where a text does, 0 B a frame: `Button(Strings.Remove, ...).Label(Strings.RemoveNote(text))`,
+  or `label: Strings.RemoveNote(text)`.
   `Language = "fr"` in a command shows every window in French, its numbers and dates as French writes them;
   headless `lang fr`, and in a debug build `lang pseudo` (longer, bracketed words) then `check untranslated`.
   The person's own words (a note's body) are marked `.Untranslated()`. An enum hole picks a line of a select key

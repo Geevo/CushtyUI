@@ -24,6 +24,8 @@ public class LanguageTests
         await Assert.That(host.Find("1 new message", Role.Text)).IsNotNull();
         await Assert.That(host.Find("Discard, 3 new messages", Role.Button)).IsNotNull();
         await Assert.That(host.Find("2 new messages · Chat", Role.Text)).IsNotNull();
+        await Assert.That(host.Find("4 new messages", Role.Button)).IsNotNull(); // a phrase as a label, twice a render
+        await Assert.That(host.Find("5 new messages", Role.Switch)).IsNotNull();
         await Assert.That(host.Find("Sunday 8 March, in 12 days.", Role.Text)).IsNotNull();
         await Assert.That(host.Find("Total 1,234.50", Role.Text)).IsNotNull();
 
@@ -33,6 +35,8 @@ public class LanguageTests
         await Assert.That(host.Find("1 nouveau message", Role.Text)).IsNotNull();
         await Assert.That(host.Find("Annuler, 3 nouveaux messages", Role.Button)).IsNotNull();
         await Assert.That(host.Find("2 nouveaux messages · Chat", Role.Text)).IsNotNull();
+        await Assert.That(host.Find("4 nouveaux messages", Role.Button)).IsNotNull();
+        await Assert.That(host.Find("5 nouveaux messages", Role.Switch)).IsNotNull();
 
         // Its dates and numbers as French writes them, in a phrase and in a hole of the page's own.
         await Assert.That(host.Find("dimanche 8 mars, dans 12 jours.", Role.Text)).IsNotNull();
@@ -204,6 +208,8 @@ internal sealed partial class TranslatedApp : App
         Text(Strings.NewMessages(_messages));
         Text($"{Strings.NewMessages(2)} · Chat");
         Button(Strings.Discard, DiscardCommand).Label($"{Strings.Discard}, {Strings.NewMessages(3)}");
+        Button("×", DiscardCommand, label: Strings.NewMessages(4));
+        Switch(OpensWindow, DiscardCommand, label: Strings.NewMessages(5));
         Text(Strings.ArrivingIn(new DateOnly(2026, 3, 8), 12));
         Text($"Total {1234.5m:N2}").Untranslated();
         if (HasOwnWords)

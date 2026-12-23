@@ -2,13 +2,31 @@ using System.Numerics;
 
 namespace GpuCs.UI;
 
+/// <summary>Where the caret of the text with the focus is, for a popup placed at it.</summary>
+internal interface IFocusedCaret
+{
+    /// <summary>The element of the text with the focus, or -1.</summary>
+    int FocusedText { get; }
+
+    /// <summary>
+    /// The caret's line in the window, no wider than a caret, <paramref name="back"/> characters before it; false with
+    /// no text focused. It is kept inside what its text shows: <paramref name="ahead"/> is how far the text has yet to
+    /// scroll to have it there.
+    /// </summary>
+    bool TryGetCaretLine(int back, out RectF line, out Vector2 ahead);
+}
+
 /// <summary>
 /// Where a popup goes, once it is measured: a dialog in the middle of the window, a pinned one in a corner of it, and
 /// any other beside its anchor or at its point, on the side with room. It is worked out on the screen, from what was
 /// last presented, and given in the popup's own scroll context, as it moves with what scrolls its anchor.
 /// </summary>
-internal sealed class PopupBounds(Nodes nodes, OnScreen onScreen)
+internal sealed class PopupBounds(Nodes nodes, OnScreen onScreen, IFocusedCaret? caret = null)
 {
+    private int _caretPopup = -1; // the last popup placed at a caret, and where that was: it stays there while the
+    private RectF _caretLine;     // focus is in what it holds
+    private Vector2 _caretAhead;  // how far the text a popup scrolls with has yet to scroll to its caret
+
     /// <summary>Between a popup and its anchor, and the least it keeps from the window's edge.</summary>
     public const float Gap = 4;
 
@@ -29,6 +47,7 @@ internal sealed class PopupBounds(Nodes nodes, OnScreen onScreen)
         ref Node node = ref nodes[popup];
         RectF window = nodes[0].Rect;
         RectF bounds;
+        Vector2 ahead = default;
         if (node.Modal && !node.FillsWindow)
         {
             bounds = InTheMiddle(ref node, window);
@@ -43,16 +62,18 @@ internal sealed class PopupBounds(Nodes nodes, OnScreen onScreen)
         }
         else if (node.Follow)
         {
-            return Following(ref node, window, AnchorOf(ref node), pixelScale);
+            return Following(ref node, window, AnchorOf(popup), pixelScale);
         }
         else
         {
+            _caretAhead = default;
             // Right to left, its start is the anchor's right edge, and Beside is to the left.
             int anchor = node.AnchorNode >= 0 && nodes[node.AnchorNode].Alive ? node.AnchorNode : node.Parent;
-            bounds = Beside(ref node, window, AnchorOf(ref node), nodes[Math.Max(0, anchor)].RightToLeft);
+            bounds = Beside(ref node, window, AnchorOf(popup), nodes[Math.Max(0, anchor)].RightToLeft);
+            ahead = _caretAhead;
         }
 
-        Vector2 shift = onScreen.ShiftIn(node.SentClip);
+        Vector2 shift = onScreen.ShiftIn(node.SentClip) + ahead;
         return new RectF(bounds.X - shift.X, bounds.Y - shift.Y, bounds.Width, bounds.Height);
     }
 
@@ -110,9 +131,25 @@ internal sealed class PopupBounds(Nodes nodes, OnScreen onScreen)
         return new RectF(left + offsetX, top + layout.Offset.Y, width, height);
     }
 
-    // What it goes beside, as it is on the screen: its anchor, or the point it opens at.
-    private RectF AnchorOf(ref Node node)
+    // What it goes beside, as it is on the screen: its anchor, the caret or the point it opens at.
+    private RectF AnchorOf(int popup)
     {
+        ref Node node = ref nodes[popup];
+        if (node.AtCaret)
+        {
+            if (caret != null && caret.TryGetCaretLine(node.CaretBack, out RectF line, out Vector2 ahead))
+            {
+                _caretPopup = popup;
+                _caretLine = line;
+                _caretAhead = caret.FocusedText == node.SentClip ? ahead : default;
+            }
+
+            if (_caretPopup == popup)
+            {
+                return _caretLine;
+            }
+        }
+
         if (node.HasPoint)
         {
             // A window made smaller since can end before the point: the popup keeps to what there is.

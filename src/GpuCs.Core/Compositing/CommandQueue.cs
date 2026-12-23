@@ -44,6 +44,9 @@ internal sealed class CommandQueue : IDisposable
 
     public int Capacity => _ring.Length;
 
+    /// <summary>The pictures asked for with <see cref="CommandKind.TakePicture"/>, waiting for their frame.</summary>
+    public PictureRequests Pictures { get; } = new();
+
     public int Count => (int)(Volatile.Read(ref _tail) - Volatile.Read(ref _head));
 
     /// <summary>Commands sent so far, committed or not: a position a reader's <see cref="Taken"/> reaches.</summary>
