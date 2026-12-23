@@ -529,6 +529,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
 
             ref MorphSource src = ref _morphFrom[found];
             src.Matched = true;
+            PassFadeAround(index);
+            node.Appears = false;
             ref readonly Transition transition = ref _ownMotions[index].Transition;
             if (transition.Kind != TransitionKind.Morph)
             {
@@ -906,6 +908,35 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
             {
                 SyncPaint(node, interaction: false);
             }
+        }
+    }
+
+    // What grows from another is there from the start, so a page it comes with doesn't fade in as one: what is
+    // beside it does, at each level down to it.
+    private void PassFadeAround(int index)
+    {
+        int parent = _nodes[index].Parent;
+        if (parent < 0 || _nodes[parent].HasSentRect)
+        {
+            return;
+        }
+
+        PassFadeAround(parent);
+        ref Node container = ref _nodes[parent];
+        if (!container.Appears)
+        {
+            return;
+        }
+
+        container.Appears = false;
+        if (container.SentFill.A > 0)
+        {
+            FadeIn(parent, VisualProperty.Fill, container.SentFill.ToVector4());
+        }
+
+        for (int child = container.FirstChild; child >= 0; child = _nodes[child].NextSibling)
+        {
+            _nodes[child].Appears = !_nodes[child].Overlay;
         }
     }
 

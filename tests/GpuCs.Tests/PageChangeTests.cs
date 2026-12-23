@@ -50,6 +50,36 @@ public sealed partial class PageChangeTests
         await Assert.That(bounds.Width).IsEqualTo(expected.Width).Within(0.5f);
     }
 
+    // The picture is there from the first frame, whole, as the rest of its page fades in beside it.
+    [Test]
+    public async Task APictureThatGrowsIntoItsPageDoesNotFadeInWithIt()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new PicturesApp();
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 300, Fonts = fonts });
+        host.Settle();
+        int whole = BlueAt(host, "Small");
+
+        app.Show(open: true);
+        host.Pump();
+        host.Advance(0.02);
+        await Assert.That(BlueAt(host, "Big")).IsEqualTo(whole);
+        int coming = BlueAt(host, "Beside");
+
+        host.Settle();
+        await Assert.That(BlueAt(host, "Big")).IsEqualTo(whole);
+        await Assert.That(BlueAt(host, "Beside")).IsEqualTo(whole);
+        await Assert.That(coming).IsLessThan(whole / 2);
+    }
+
+    private static int BlueAt(HeadlessHost host, string name)
+    {
+        RectF bounds = host.Find(name).Bounds;
+        int x = (int)(bounds.X + (bounds.Width / 2));
+        int y = (int)(bounds.Y + (bounds.Height / 2));
+        return host.Capture().Pixel(x, y)[2];
+    }
+
     // The rows on screen fade out with their list, however far down it is.
     [Test]
     [Arguments(0)]
@@ -104,6 +134,7 @@ public sealed partial class PageChangeTests
                 using (Column(id: "album").Grow().PadTop(20))
                 {
                     Box(label: "Big").Role(Role.Image).Size(200).Fill(Colors.Accent).Morph("cover");
+                    Box(label: "Beside").Role(Role.Image).Size(50).Fill(Colors.Accent);
                 }
 
                 return;
