@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using GpuCs.Motion;
 
 namespace GpuCs.Compositing;
@@ -28,12 +29,19 @@ internal sealed class VisualChannels(double[] restDelta)
     private struct Floats
     {
         private float _element0;
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public readonly float At(int index) => MemoryMarshal.CreateReadOnlySpan(in _element0, FirstExact)[index];
     }
 
     [InlineArray(Count - FirstExact)]
     private struct Doubles
     {
         private double _element0;
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public readonly double At(int index) =>
+            MemoryMarshal.CreateReadOnlySpan(in _element0, Count - FirstExact)[index];
     }
 
     internal struct Values
@@ -43,7 +51,10 @@ internal sealed class VisualChannels(double[] restDelta)
 
         public double this[int channel]
         {
-            readonly get => channel < FirstExact ? _floats[channel] : _exact[channel - FirstExact];
+            // Read for each of a visual's channels each frame. NativeAOT makes a call of an inline array's own indexer,
+            // and another of this one.
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            readonly get => channel < FirstExact ? _floats.At(channel) : _exact.At(channel - FirstExact);
             set
             {
                 if (channel < FirstExact)
