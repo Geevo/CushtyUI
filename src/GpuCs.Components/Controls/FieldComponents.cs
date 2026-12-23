@@ -78,6 +78,46 @@ public static partial class UiComponents
     }
 
     /// <summary>
+    /// An amount of money, typed or stepped, in a <see cref="decimal"/>: <c>MoneyField(_price)</c> with
+    /// <c>_price = new MoneyState(12.50m, currency: "£")</c>. It's shown with its sign and its thousands parted, as the
+    /// app's language writes them, and <see cref="MoneyState.Value"/> follows the typing.
+    /// </summary>
+    private static Element<TMsg> MoneyFieldCore<TMsg>(
+        Ui<TMsg> ui,
+        MoneyState state,
+        TMsg changed,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "") where TMsg : struct
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        state.FollowLanguage();
+        bool signAfter = MoneyState.SignIsAfter;
+        Element<TMsg> box = FieldBox(ui, callerFile, callerLine, callerMember).Control(state, changed);
+        using (ui.Open(box))
+        {
+            if (state.Currency is { } sign && !signAfter)
+            {
+                CurrencySign(ui, sign).PadStart(8);
+            }
+
+            FieldText(ui, state.Editor, null).Id(1).Role(Role.SpinButton).MainPart().Value(state);
+            if (state.Currency is { } last && signAfter)
+            {
+                CurrencySign(ui, last).PadEnd(8);
+            }
+
+            Steppers(ui, state);
+        }
+
+        return box;
+    }
+
+    // Read with the amount, not on its own.
+    private static Element<TMsg> CurrencySign<TMsg>(Ui<TMsg> ui, string sign) where TMsg : struct =>
+        ui.Text(sign, id: 4).TextColor(ui.Theme.MutedText).KeepSize().SelfCenter().Role(Role.Decoration);
+
+    /// <summary>
     /// A time of day, typed or stepped, shown as the language writes it. An optional one (<c>new TimeState(null)</c>)
     /// shows its placeholder while empty.
     /// </summary>

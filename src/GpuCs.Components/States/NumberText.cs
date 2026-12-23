@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Numerics;
 using System.Runtime.CompilerServices;
 
 namespace GpuCs.UI;
@@ -21,9 +22,10 @@ internal static class NumberText
     /// follow one to three (<c>2.345</c> in German); a culture's other mark is a decimal point too where that can't be
     /// meant (<c>2.5</c> in German). Of two kinds the last is the point.
     /// </summary>
-    public static bool TryRead(ReadOnlySpan<char> text, CultureInfo culture, out double value)
+    public static bool TryRead<TNumber>(ReadOnlySpan<char> text, CultureInfo culture, out TNumber value)
+        where TNumber : struct, INumber<TNumber>
     {
-        value = 0;
+        value = TNumber.Zero;
         Characters plain = default;
         int length = 0;
         foreach (char character in text)
@@ -63,8 +65,8 @@ internal static class NumberText
             }
         }
 
-        return double.TryParse(number[..kept], NumberStyles.Float, CultureInfo.InvariantCulture, out value)
-            && double.IsFinite(value);
+        return TNumber.TryParse(number[..kept], NumberStyles.Float, CultureInfo.InvariantCulture, out value)
+            && TNumber.IsFinite(value);
     }
 
     // Where the decimal point is: -1 for a whole number.

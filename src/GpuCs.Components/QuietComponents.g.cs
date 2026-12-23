@@ -36,6 +36,26 @@ public static class QuietComponents
             callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.MoneyField{TMsg}"/>
+    public static Element<Command> MoneyField(
+        this Ui<Command> ui,
+        MoneyState state,
+        ElementId? id = null,
+        Role? role = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<Command> label = default,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+        => ui.MoneyField(
+            state,
+            default(Command),
+            id: id,
+            role: role,
+            label: label,
+            callerFile: callerFile,
+            callerLine: callerLine,
+            callerMember: callerMember);
+
     /// <inheritdoc cref="UiComponents.CodeEditor{TMsg}"/>
     public static Element<Command> CodeEditor(
         this Ui<Command> ui,

@@ -710,6 +710,21 @@ public abstract partial class View<TMsg>
             state, changed, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
+    /// <inheritdoc cref="UiComponents.MoneyField{TMsg}"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected Element<TMsg> MoneyField(
+        MoneyState state,
+        TMsg changed,
+        ElementId? id = null,
+        Role? role = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+        => CurrentUi.MoneyField(
+            state, changed, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
+            callerMember: callerMember);
+
     /// <inheritdoc cref="UiComponents.CodeEditor{TMsg}"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected Element<TMsg> CodeEditor(

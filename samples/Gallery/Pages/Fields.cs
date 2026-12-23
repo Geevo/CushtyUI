@@ -37,7 +37,7 @@ public sealed partial class FieldsPage : GalleryView
     private readonly TextEditor _password = new();
     private bool _revealed;
     private readonly NumberState _quantity = new(3, 1, 99);
-    private readonly NumberState _price = new(12.5, 0, 1000, 0.5, decimals: 2);
+    private readonly MoneyState _price = new(12.50m, max: 1000, step: 0.50m, currency: "£");
     private readonly DateState _date = MakeDate();
     private readonly DateState _leaving = MakeDate(optional: true);
     private readonly TimeState _checkIn = new(new TimeOnly(15, 0), step: 15);
@@ -170,15 +170,15 @@ public sealed partial class FieldsPage : GalleryView
 
                     using (Column().Gap(6))
                     {
-                        FieldLabel(1, "Price, £");
-                        NumberField(_price, label: "Price in pounds").Width(140);
+                        FieldLabel(1, "Price");
+                        MoneyField(_price, label: "Price").Width(140);
                     }
                 }
 
                 using (Row().Gap(8).ItemsEnd())
                 {
                     Text("Total").Small().Muted();
-                    Text($"£{_quantity.Value * _price.Value:N2}").FontSize(Look.Heading + 4).Bold();
+                    Text($"£{(decimal)_quantity.Value * _price.Value:N2}").FontSize(Look.Heading + 4).Bold();
                 }
             }
         }

@@ -341,7 +341,8 @@ public static partial class UiComponents
     /// <summary>
     /// A horizontal slider over <paramref name="state"/> (app state: the same instance every render).
     /// Dragging, clicking the track, or the arrow, Page and Home/End keys while focused set
-    /// <see cref="SliderState.Value"/> and deliver <paramref name="changed"/>, at most once per presented frame.
+    /// <see cref="SliderState.Value"/> and deliver <paramref name="changed"/>, at most once per presented frame, and
+    /// once more as the pointer lets go: <c>if (!_volume.Held) { Save(); }</c> there saves once a drag, not each step.
     /// Give it a width (or <c>Grow</c>).
     /// </summary>
     private static Element<TMsg> SliderCore<TMsg>(

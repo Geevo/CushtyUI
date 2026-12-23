@@ -34,7 +34,11 @@ public sealed class SliderState
     /// </summary>
     public PointerDrag Drag { get; }
 
-    /// <summary>Whether the pointer holds the slider: from the press until it lets go.</summary>
+    /// <summary>
+    /// Whether the pointer holds the slider, from the press until it lets go. A slider moved by the pointer runs its
+    /// command once more as it's let go, so work too slow for every step waits for that:
+    /// <c>if (!_volume.Held) { Save(); }</c> in the command. A key or a screen reader moves it without holding it.
+    /// </summary>
     public bool Held { get; private set; }
 
     /// <summary>
@@ -48,9 +52,11 @@ public sealed class SliderState
 
     private sealed class KnobDrag(SliderState slider) : PointerDrag
     {
+        private bool _moved; // since the press
+
         protected override bool OnDrag()
         {
-            // Taking hold and letting go re-render, with no message: the knob is a droplet while held.
+            // Taking hold and letting go re-render, whether or not the value moved: the knob is a droplet while held.
             if (slider.Held != Held)
             {
                 Redraw();
@@ -59,12 +65,16 @@ public sealed class SliderState
             slider.Held = Held;
             if (Phase == DragPhase.Up)
             {
-                return false;
+                return _moved;
             }
+
+            _moved &= Phase != DragPhase.Down;
 
             float travel = Size.X - KnobSize;
             float fraction = travel > 0 ? Math.Clamp((Along - (KnobSize / 2)) / travel, 0, 1) : 0;
-            return slider.Set(slider.Min + (fraction * (slider.Max - slider.Min)));
+            bool changed = slider.Set(slider.Min + (fraction * (slider.Max - slider.Min)));
+            _moved |= changed;
+            return changed;
         }
     }
 

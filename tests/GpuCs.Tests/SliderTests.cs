@@ -121,13 +121,36 @@ public class SliderTests
         await Assert.That(app.RenderStats.RenderCount).IsEqualTo(renders + 2);
         await Assert.That(app.Received[(int)Msg.None]).IsEqualTo(2);
 
-        // A move then the release in the same frame: the release delivers the final value at once.
+        // A move then the release in the same frame: the final value goes at once, then the release.
         app.OnEvent(host.Ui, new PlatformEvent { Kind = PlatformEventKind.PointerMove, X = 168, Y = y });
         app.OnEvent(host.Ui,
             new PlatformEvent { Kind = PlatformEventKind.PointerUp, Button = PointerButton.Left, X = 168, Y = y });
-        await Assert.That(app.Received[(int)Msg.None]).IsEqualTo(3);
+        await Assert.That(app.Received[(int)Msg.None]).IsEqualTo(4);
         await Assert.That(app.Volume.Value).IsEqualTo(75f);
         await Assert.That(app.AppTree.DraggingSlider).IsFalse();
+    }
+
+    // Letting go sent nothing, so a page had no moment to save at but each step of the drag.
+    [Test]
+    public async Task ASliderMovedRunsItsCommandAsItIsLetGo()
+    {
+        var (host, app) = ControlFixtures.Start();
+        RectF slider = app.AppTree.LayoutRect(ControlFixtures.Child(app.AppTree, 1));
+        float y = slider.Y + slider.Height / 2;
+        host.Send(app, PlatformEventKind.PointerDown, 118, y); // to the middle
+        host.Frame();
+        await Assert.That(app.Received[(int)Msg.None]).IsEqualTo(1);
+        await Assert.That(app.Volume.Held).IsTrue();
+        host.Send(app, PlatformEventKind.PointerUp, 118, y);
+        host.Frame();
+        await Assert.That(app.Received[(int)Msg.None]).IsEqualTo(2);
+        await Assert.That(app.Volume.Held).IsFalse();
+
+        // Pressed where it is already and let go: nothing changed, so nothing is said.
+        host.Send(app, PlatformEventKind.PointerDown, 118, y);
+        host.Send(app, PlatformEventKind.PointerUp, 118, y);
+        host.Frame();
+        await Assert.That(app.Received[(int)Msg.None]).IsEqualTo(2);
     }
 
     [Test]

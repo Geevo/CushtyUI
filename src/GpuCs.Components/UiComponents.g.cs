@@ -1030,6 +1030,40 @@ public static partial class UiComponents
     }
 
     /// <summary>
+    /// An amount of money, typed or stepped, in a <see cref="decimal"/>: <c>MoneyField(_price)</c> with
+    /// <c>_price = new MoneyState(12.50m, currency: "£")</c>. It's shown with its sign and its thousands parted, as the
+    /// app's language writes them, and <see cref="MoneyState.Value"/> follows the typing.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static Element<TMsg> MoneyField<TMsg>(
+        this Ui<TMsg> ui,
+        MoneyState state,
+        TMsg changed,
+        ElementId? id = null,
+        Role? role = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "") where TMsg : struct
+    {
+        Element<TMsg> element = MoneyFieldCore(ui, state, changed, callerFile, callerLine, callerMember);
+
+        if (id.HasValue)
+        {
+            element.Id(id.Value);
+        }
+
+        if (role.HasValue)
+        {
+            element.Role(role.Value);
+        }
+
+        label.ApplyTo(element);
+
+        return element;
+    }
+
+    /// <summary>
     /// A code editor: a multiline text field in the theme's monospace face, its code coloured as it's written, its
     /// lines numbered and long ones scrolling across, with the indents, brackets and line commands of
     /// <see cref="CodeEditorState"/>. It sends <paramref name="changed"/> after an edit, and shows
@@ -2141,7 +2175,8 @@ public static partial class UiComponents
     /// <summary>
     /// A horizontal slider over <paramref name="state"/> (app state: the same instance every render).
     /// Dragging, clicking the track, or the arrow, Page and Home/End keys while focused set
-    /// <see cref="SliderState.Value"/> and deliver <paramref name="changed"/>, at most once per presented frame.
+    /// <see cref="SliderState.Value"/> and deliver <paramref name="changed"/>, at most once per presented frame, and
+    /// once more as the pointer lets go: <c>if (!_volume.Held) { Save(); }</c> there saves once a drag, not each step.
     /// Give it a width (or <c>Grow</c>).
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
