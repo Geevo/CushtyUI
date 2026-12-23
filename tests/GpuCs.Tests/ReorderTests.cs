@@ -111,16 +111,22 @@ public class ReorderTests
 
     // The slot was counted from the target's edge as if it weren't scrolled, and in a mirrored row from the wrong end.
     [Test]
-    public async Task TheSlotCountsWhatIsScrolledPastAndAMirroredRowFromItsRight()
+    [NotInParallel]
+    [Arguments(ScrollMode.Vertical, "en")]
+    [Arguments(ScrollMode.Horizontal, "en")]
+    [Arguments(ScrollMode.None, "ar")]
+    [Arguments(ScrollMode.Horizontal, "ar")]
+    public async Task TheSlotCountsWhatIsScrolledPastAndAMirroredRowFromItsRight(ScrollMode scroll, string language)
     {
         const int Count = 10, Side = 40;
-        bool down = false, mirrored = false;
+        int room = scroll == ScrollMode.None ? Count : Count / 2;
         var app = new SceneApp(
             ui =>
             {
-                Container<Msg> list = down ? ui.Column() : ui.Row();
-                using (list.Id("list").Size(5 * Side, 5 * Side).ItemsStart().Mirror(mirrored).OnDrop(Msg.Toggle)
-                    .Scroll(down ? ScrollMode.Vertical : ScrollMode.Horizontal))
+                // Tabs, as a strip of them is the row that turns round when it scrolls sideways.
+                Container<Msg> list = scroll == ScrollMode.Vertical ? ui.Column() : ui.Row();
+                using (list.Id("list").Size(room * Side, room * Side).ItemsStart().OnDrop(Msg.Toggle)
+                    .Scroll(scroll).RovingFocus(Roving.Tabs))
                 {
                     for (int item = 0; item < Count; item++)
                     {
@@ -129,12 +135,13 @@ public class ReorderTests
                 }
             },
             _ => { });
-        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 300, Render = false });
-        foreach ((bool Down, bool Mirrored) way in new[] { (true, false), (false, false), (false, true) })
+        AppLanguage.Set(language);
+        try
         {
-            (down, mirrored) = way;
-            app.Rerender();
+            using var host = new HeadlessHost(app, new HeadlessOptions { Width = 500, Height = 500, Render = false });
             host.Settle();
+            float turned = host.Find("Item 0").Bounds.X - host.Find("Item 1").Bounds.X;
+            await Assert.That(turned > 0).IsEqualTo(language == "ar");
             foreach ((int from, int onto) in new[] { (1, 3), (9, 7) })
             {
                 host.ScrollIntoView(host.Find($"Item {from}"));
@@ -143,10 +150,14 @@ public class ReorderTests
                 host.PointerDown(item.X + 20, item.Y + 20);
                 host.PointerMove(place.X + 20, place.Y + 20);
                 host.Settle();
-                await Assert.That(app.Drag.Slot).IsEqualTo(onto).Because($"{way}: {from} onto {onto}");
+                await Assert.That(app.Drag.Slot).IsEqualTo(onto).Because($"{from} onto {onto}");
                 host.PointerUp(place.X + 20, place.Y + 20);
                 host.Settle();
             }
+        }
+        finally
+        {
+            AppLanguage.Set("en");
         }
     }
 
