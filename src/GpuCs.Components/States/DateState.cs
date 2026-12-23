@@ -112,9 +112,10 @@ public sealed class DateState : ControlState, IValueSource
     public string Placeholder { get => field ?? GpuCsWords.NoDate; set; }
 
     /// <summary>
-    /// How the field shows the date (a <see cref="DateOnly"/> format string, in <see cref="Culture"/>).
+    /// How the field shows the date (a <see cref="DateOnly"/> format string, in <see cref="Culture"/>): as the
+    /// language writes one with a short month unless set, <c>8 Mar 2026</c> or <c>8. März 2026</c>.
     /// </summary>
-    public string Format { get; set; } = "d MMM yyyy";
+    public string Format { get => field ?? DatePatterns.Of(Culture).Short; set; }
 
     /// <summary>The culture given, or the app's language's as it is now.</summary>
     public CultureInfo Culture => _culture ?? AppLanguage.Culture;
@@ -545,7 +546,7 @@ public sealed class DateState : ControlState, IValueSource
     }
 
     protected override string? NameOf(int part) =>
-        part >= 0 ? DateOnly.FromDayNumber(part).ToString("dddd, d MMMM yyyy", Culture) : null;
+        part >= 0 ? DateOnly.FromDayNumber(part).ToString(DatePatterns.Of(Culture).Named, Culture) : null;
 
     protected override void OnOpened()
     {

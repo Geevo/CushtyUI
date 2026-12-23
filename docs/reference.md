@@ -278,7 +278,8 @@ the state changes, so none re-runs `Render`.
   - `.OnKey(Keys.Enter, OpenCommand)`, `.OnKey(Keys.Up, KeyModifiers.Alt, MoveUpCommand)`: one key and its
     command while it or anything inside has the focus, innermost first; a key it doesn't bind goes on to the
     elements around it, and a null command binds nothing (`.OnKey(Keys.Escape, replying ? CancelCommand : null)`).
-    `Keys.Enter` is the keypad's too; docs/quick-start.md lists every key's name. On a one-line field, a bound Escape, Up, Down or Enter is the page's, and an
+    `Keys.Enter` is the keypad's too; docs/quick-start.md lists every key's name. On a one-line field, a bound Escape, Up, Down or Enter is the page's,
+    and on any field a chord with Ctrl or Command bound on the field itself (`.OnKey(Keys.Enter, KeyModifiers.Ctrl, SendCommand)`); an
     Escape bound neither on the field nor on what it's in leaves the field. `.OnKey(KeyState, command)` sees every key, for a control reading the
     modifiers or the repeat itself, passed on when the command sets `Handled = false` (Tab never comes here);
   - `.OnFocusChange(command)`: the focus came into it or anything inside from outside, or left for outside, as

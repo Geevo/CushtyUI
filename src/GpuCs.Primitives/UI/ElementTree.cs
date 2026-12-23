@@ -2635,6 +2635,15 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
             return PutIn(field, _clipboard.AsSpan(0, length));
         }
 
+        // A chord the page binds on the field itself is the page's, Ctrl+Enter to send or Ctrl+Delete, though the
+        // field has a use for it.
+        if (keyEvent.Kind == PlatformEventKind.KeyDown
+            && (keyEvent.Modifiers & (KeyModifiers.Ctrl | KeyModifiers.Meta)) != 0
+            && BindsChord(field, keyEvent.Key, keyEvent.Modifiers))
+        {
+            return EditResult.None;
+        }
+
         // The app's command on a key that a field uses too: it may come first.
         bool bound = keyEvent.Key is Keys.Up or Keys.Down or Keys.Escape && TakesKey(field, keyEvent.Key);
         EditResult result = _fields.Key(field, in keyEvent, host, bound, out bool leaves);

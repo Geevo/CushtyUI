@@ -66,6 +66,7 @@ public static partial class UiComponents
         [CallerMemberName] string callerMember = "") where TMsg : struct
     {
         ArgumentNullException.ThrowIfNull(state);
+        state.FollowLanguage();
         Element<TMsg> box = FieldBox(ui, callerFile, callerLine, callerMember).Control(state, changed);
         using (ui.Open(box))
         {

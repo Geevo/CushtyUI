@@ -867,6 +867,15 @@ public sealed partial class ElementTree<TMsg>
         return BindsKey(node, keyCode) || (box >= 0 && BindsKey(box, keyCode));
     }
 
+    // Whether a field, or the box it is the text of, binds this key with these modifiers to a command.
+    private bool BindsChord(int field, int keyCode, KeyModifiers modifiers)
+    {
+        int box = FrameOf(field);
+        return (_nodes[field].HasInput && BoundKey(_inputs[field].KeyBindings, keyCode, modifiers) is not null)
+            || (box >= 0 && _nodes[box].HasInput
+                && BoundKey(_inputs[box].KeyBindings, keyCode, modifiers) is not null);
+    }
+
     // Whether something from this element out to the popup it's in, or the window, binds the key to a command.
     private bool BindsAround(int from, int keyCode, KeyModifiers modifiers)
     {

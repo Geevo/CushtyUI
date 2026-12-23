@@ -221,7 +221,8 @@ public sealed partial class TextEditor(int capacity = 64)
     /// <summary>True if <paramref name="character"/> passes <paramref name="filter"/>.</summary>
     public static bool Accepts(TextFilter filter, char character) => filter switch
     {
-        TextFilter.Number => char.IsAsciiDigit(character) || character is '-' or '+' or '.' or ',' or '\u2212',
+        TextFilter.Number => char.IsAsciiDigit(character)
+            || character is '-' or '+' or '.' or ',' or '\u2212' or '\u066B' or '\u066C', // and Arabic's two marks
         TextFilter.Hex => char.IsAsciiHexDigit(character) || character == '#',
         _ => true,
     };

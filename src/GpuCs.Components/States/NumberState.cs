@@ -8,11 +8,13 @@ namespace GpuCs.UI;
 /// App-owned state of a <c>NumberField</c>: keep one instance per field and pass it on every render. The text being
 /// typed is the field's own (<see cref="StepperState.Editor"/>); the field reads it into <see cref="Value"/> when
 /// editing ends (Enter, or focus leaving the field), or when it steps, and delivers the field's message if the value
-/// changed.
+/// changed. It is written and read as the app's language writes numbers: <c>1234,50</c> in German, where
+/// <c>2.345,50</c> can be typed too.
 /// </summary>
 public sealed class NumberState : StepperState, IValueSource
 {
     private readonly string _format;
+    private CultureInfo? _shownIn;
 
     /// <param name="value">The starting value (clamped and rounded).</param>
     /// <param name="min">The least value.</param>
@@ -102,25 +104,7 @@ public sealed class NumberState : StepperState, IValueSource
         return true;
     }
 
-    private bool TryRead(out double value)
-    {
-        ReadOnlySpan<char> text = Editor.Text.Trim();
-        Span<char> plain = stackalloc char[Math.Min(64, text.Length)];
-        if (text.Length > plain.Length)
-        {
-            value = 0;
-            return false;
-        }
-
-        int length = 0;
-        foreach (char character in text)
-        {
-            plain[length++] = character switch { ',' => '.', '−' => '-', _ => character };
-        }
-
-        return double.TryParse(plain[..length], NumberStyles.Float, CultureInfo.InvariantCulture, out value)
-            && double.IsFinite(value);
-    }
+    private bool TryRead(out double value) => NumberText.TryRead(Editor.Text, AppLanguage.Culture, out value);
 
     private double Fit(double value)
     {
@@ -150,10 +134,20 @@ public sealed class NumberState : StepperState, IValueSource
         return least <= most ? Math.Clamp(value, least, most) : Math.Clamp(value, Min, Max);
     }
 
+    // The text again when the language changed, unless it's being typed.
+    internal void FollowLanguage()
+    {
+        if (!Focused && !ReferenceEquals(_shownIn, AppLanguage.Culture))
+        {
+            Show();
+        }
+    }
+
     private void Show()
     {
+        _shownIn = AppLanguage.Culture;
         Span<char> text = stackalloc char[40];
-        if (!Value.TryFormat(text, out int length, _format, CultureInfo.InvariantCulture))
+        if (!Value.TryFormat(text, out int length, _format, _shownIn))
         {
             length = 0;
         }

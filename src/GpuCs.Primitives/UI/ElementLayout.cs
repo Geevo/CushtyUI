@@ -357,20 +357,26 @@ internal sealed class ElementLayout
             return node.Virtual || node.Roving == Roving.Tabs;
         }
 
+        int beside = SidewaysBeside(ref node);
+        return beside < 0 || TurnsRound(beside);
+    }
+
+    // The scroller an element that follows one goes sideways with; -1 where none does, as beside the rows of a table
+    // that fits its columns to its width: its content is then no wider than it is.
+    private int SidewaysBeside(ref Node node)
+    {
         if (!node.Layout.FollowsSideways || node.Parent < 0)
         {
-            return true;
+            return -1;
         }
 
-        for (int beside = _nodes[node.Parent].FirstChild; beside >= 0; beside = _nodes[beside].NextSibling)
+        int beside = _nodes[node.Parent].FirstChild;
+        while (beside >= 0 && !ScrollsSideways(ref _nodes[beside]))
         {
-            if (ScrollsSideways(ref _nodes[beside]))
-            {
-                return TurnsRound(beside);
-            }
+            beside = _nodes[beside].NextSibling;
         }
 
-        return true;
+        return beside;
     }
 
     // How wide an element's children are together, along it or across it, with its padding, and it at the least.
@@ -486,7 +492,7 @@ internal sealed class ElementLayout
             baseTotal += layout.Gap * (flow - 1);
         }
 
-        if (node.Mirrors && GoesSideways(ref node))
+        if (node.Mirrors && (ScrollsSideways(ref node) || SidewaysBeside(ref node) >= 0))
         {
             node.TurnsWithin = WidthOfContent(index, rect, baseTotal);
         }

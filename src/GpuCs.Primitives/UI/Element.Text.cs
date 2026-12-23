@@ -169,7 +169,8 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     }
 
     /// <summary>
-    /// The colour of its text, and of the text in it. Take it from the theme: <c>Colors.TextMuted</c>.
+    /// The colour of its text; on a control, of its label and its icon. A container's isn't passed on to the text in
+    /// it: that is set on each. Take it from the theme: <c>Colors.TextMuted</c>.
     /// </summary>
     public Element<TMsg> TextColor(ColorF color)
     {

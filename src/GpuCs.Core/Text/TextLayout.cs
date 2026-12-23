@@ -706,7 +706,8 @@ public sealed partial class TextLayout
         ref ShapedGlyph[]? scratch = ref s_scratch;
         scratch ??= new ShapedGlyph[64];
         int count = start == end ? 0 : ShapeGlyphs(shaper, all[start..end], start, end, ref scratch);
-        bool rtl = count > 0 && shaper.LastParagraphRtl;
+        // A blank line runs as the text does, so the caret is where the first letter comes.
+        bool rtl = count > 0 ? shaper.LastParagraphRtl : Style.Direction == TextDirection.RightToLeft;
         if (Style.LineHeight <= 0)
         {
             SlotFonts(scratch, start, count);
