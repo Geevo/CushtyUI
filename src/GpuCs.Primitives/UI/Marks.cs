@@ -71,6 +71,10 @@ internal sealed class Marks(Nodes nodes, Sender sender)
     private readonly List<MarkRange> _given = [];
     private readonly Stack<MarkSet> _spare = new();
 
+    // Whether the glyphs of the line last asked about are in the text's order, for the text being sent.
+    private int _checkedLine = -1;
+    private bool _isInOrder;
+
     public ITextShaper? Shaper { get; set; }
     /// <summary>Goes up when a text's selection changes, which a screen reader is told.</summary>
     public int SelectionChanges { get; private set; }
@@ -206,6 +210,7 @@ internal sealed class Marks(Nodes nodes, Sender sender)
         bool squiggles = marks.BySource[(int)MarkSource.Spelling].Count > 0
             || marks.BySource[(int)MarkSource.Field].Count > 0;
         float below = squiggles ? SquiggleDrop(layout.Style) : 0;
+        _checkedLine = -1;
         int count = Draw(index, marks, layout, below, send: false);
         sender.Send(CompositorCommand.Rects(index + 1, count, sender.Now));
         Draw(index, marks, layout, below, send: true);
@@ -288,8 +293,20 @@ internal sealed class Marks(Nodes nodes, Sender sender)
             float top = box.Y + offsetY + line.Top;
             float squiggleY = box.Y + offsetY + line.Baseline + below;
             int lineEnd = line.Start + line.Count - glyphBase;
-            for (int glyph = line.Start - glyphBase; glyph < lineEnd;)
+            int firstGlyph = line.Start - glyphBase;
+            bool inOrder = IsInOrder(lineIndex, glyphs[firstGlyph..lineEnd]);
+            if (inOrder)
             {
+                firstGlyph += FirstFrom(glyphs[firstGlyph..lineEnd], start);
+            }
+
+            for (int glyph = firstGlyph; glyph < lineEnd;)
+            {
+                if (inOrder && glyphs[glyph].Cluster >= end)
+                {
+                    break;
+                }
+
                 if (!IsIn(glyphs[glyph].Cluster, start, end, in line))
                 {
                     glyph++;
@@ -317,6 +334,46 @@ internal sealed class Marks(Nodes nodes, Sender sender)
         }
 
         return rects;
+    }
+
+    // Whether a line's glyphs are in the text's order, as all but right-to-left text's are: a range is then found by
+    // searching, where thousands on one long line would each read all of it. Asked for each range, it's looked at once.
+    private bool IsInOrder(int line, ReadOnlySpan<LayoutGlyph> glyphs)
+    {
+        if (line == _checkedLine)
+        {
+            return _isInOrder;
+        }
+
+        _checkedLine = line;
+        _isInOrder = true;
+        for (int glyph = 1; glyph < glyphs.Length && _isInOrder; glyph++)
+        {
+            _isInOrder = glyphs[glyph].Cluster >= glyphs[glyph - 1].Cluster;
+        }
+
+        return _isInOrder;
+    }
+
+    // The first glyph, of those in order, at or after a place in the text.
+    private static int FirstFrom(ReadOnlySpan<LayoutGlyph> glyphs, int start)
+    {
+        int low = 0;
+        int high = glyphs.Length;
+        while (low < high)
+        {
+            int middle = (low + high) >>> 1;
+            if (glyphs[middle].Cluster < start)
+            {
+                low = middle + 1;
+            }
+            else
+            {
+                high = middle;
+            }
+        }
+
+        return low;
     }
 
     private static bool IsIn(int cluster, int start, int end, in TextLine line) =>

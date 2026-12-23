@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Numerics;
 using GpuCs.Compositing;
 using GpuCs.Hosting;
@@ -65,5 +66,36 @@ public class FieldFindTests
         app.Rerender();
         host.Settle();
         await Assert.That(host.Compositor.GetTextRects(visual, CommandKind.MatchRect, rects)).IsEqualTo(0);
+    }
+
+    // Each match read every glyph of its line, twice: ten thousand on one long line took over twenty seconds.
+    [Test]
+    public async Task ThousandsOfMatchesOnOneLongLineAreFoundBySearching()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        const int Count = 10_000;
+        const string Piece = "a needle in some hay, ";
+        var code = new TextEditor { Multiline = true, KeepsUndo = false };
+        code.SetText(string.Concat(Enumerable.Repeat(Piece, Count)));
+        TextMatch[] all = [.. Enumerable.Range(0, Count).Select(piece => new TextMatch((piece * Piece.Length) + 2, 6))];
+        TextMatch[] matches = [];
+        var app = new SceneApp(ui =>
+            ui.TextField(code, "Code").Size(300, 100).Label("Code").Wrap(false).TextMatches(matches, current: -1));
+        using var host = new HeadlessHost(
+            app, new HeadlessOptions { Width = 400, Height = 220, Fonts = fonts, Render = false });
+        host.Settle();
+        matches = all;
+        app.Rerender();
+        long started = Stopwatch.GetTimestamp();
+        host.Settle();
+        await Assert.That(Stopwatch.GetElapsedTime(started)).IsLessThan(TimeSpan.FromSeconds(4));
+
+        int visual = host.Find("Code", Role.TextField).VisualId;
+        var rects = new Vector4[Count];
+        await Assert.That(host.Compositor.GetTextRects(visual, CommandKind.MatchRect, rects)).IsEqualTo(Count);
+        float width = rects[0].Z;
+        await Assert.That(width).IsGreaterThan(20);
+        await Assert.That(rects.All(rect => MathF.Abs(rect.Z - width) < 0.5f)).IsTrue();
+        await Assert.That(rects[Count - 1].X).IsGreaterThan(rects[Count - 2].X);
     }
 }
