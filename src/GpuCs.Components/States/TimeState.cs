@@ -96,7 +96,7 @@ public sealed class TimeState : StepperState, IValueSource
     public bool Optional { get; init; }
 
     /// <summary>What an <see cref="Optional"/> field shows while it is empty.</summary>
-    public string Placeholder { get; set; } = "No time";
+    public string Placeholder { get => field ?? GpuCsWords.NoTime; set; }
 
     /// <summary>The culture given, or the app's language's as it is now.</summary>
     public CultureInfo Culture => _culture ?? AppLanguage.Culture;

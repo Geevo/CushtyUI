@@ -58,7 +58,8 @@ public static partial class UiComponents
             .Expanded(state.IsOpen);
         using (ui.Open(button))
         {
-            ui.Text((uint)selected < (uint)options.Length ? options[selected].Label : "", id: 1).Grow().Ellipsis();
+            string shown = (uint)selected < (uint)options.Length ? options[selected].Label : "";
+            button.ForwardTextTo(ui.Text(shown, id: 1).Grow().Ellipsis());
             ui.Icon(ChevronDownIcon, id: 2).Size(16, 16).TextColor(theme.MutedText).Role(Role.Decoration);
             if (state.IsOpen)
             {

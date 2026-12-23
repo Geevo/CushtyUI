@@ -14,6 +14,9 @@ Notifications = Notifications
 ShowPassword = Show password
 HidePassword = Hide password
 Calendar = Calendar
+ClearDate = Clear date
+NoDate = No date
+NoTime = No time
 PreviousMonth = Previous month
 NextMonth = Next month
 Days = Days
@@ -33,6 +36,11 @@ Commands = Commands
 SearchCommands = Search commands
 TypeACommand = Type a command
 NoCommandsMatch = No commands match
+
+# The sidebar's button
+Sidebar = Sidebar
+HideSidebar = Hide the sidebar
+ShowSidebar = Show the sidebar
 
 # The window's own buttons
 Minimize = Minimize

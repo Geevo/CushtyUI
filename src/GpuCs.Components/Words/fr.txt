@@ -10,6 +10,9 @@ Notifications = Notifications
 ShowPassword = Afficher le mot de passe
 HidePassword = Masquer le mot de passe
 Calendar = Calendrier
+ClearDate = Effacer la date
+NoDate = Aucune date
+NoTime = Aucune heure
 PreviousMonth = Mois précédent
 NextMonth = Mois suivant
 Days = Jours
@@ -27,6 +30,10 @@ Commands = Commandes
 SearchCommands = Rechercher une commande
 TypeACommand = Tapez une commande
 NoCommandsMatch = Aucune commande ne correspond
+
+Sidebar = Barre latérale
+HideSidebar = Masquer la barre latérale
+ShowSidebar = Afficher la barre latérale
 
 Minimize = Réduire
 Maximize = Agrandir

@@ -283,6 +283,7 @@ public static partial class UiComponents
                 ? ui.Text(state.Placeholder, id: 1).TextColor(theme.MutedText)
                 : ui.Text(text[..state.FormatValue(text)], id: 1);
             shown.Grow().Ellipsis();
+            button.ForwardTextTo(shown);
             if (state.Optional && !empty)
             {
                 ClearDateButton(ui, theme);
@@ -301,7 +302,7 @@ public static partial class UiComponents
     // An optional date's ×, which empties it; Delete on the field does as much from the keyboard.
     private static void ClearDateButton<TMsg>(Ui<TMsg> ui, Theme theme) where TMsg : struct
     {
-        Element<TMsg> clear = ui.Box(id: 4, role: Role.Button, label: "Clear date")
+        Element<TMsg> clear = ui.Box(id: 4, role: Role.Button, label: GpuCsWords.ClearDate)
             .Size(24, 24)
             .Center()
             .Radius(theme.Radius)
@@ -460,7 +461,8 @@ public static partial class UiComponents
         {
             Swatch(ui, color, 22).Id(1);
             Span<char> hex = stackalloc char[9];
-            ui.Text(hex[..ColorState.WriteHex(color, state.HasAlpha, hex)], id: 2).Grow();
+            Element<TMsg> shown = ui.Text(hex[..ColorState.WriteHex(color, state.HasAlpha, hex)], id: 2).Grow();
+            button.ForwardTextTo(shown);
             ui.Icon(ChevronDownIcon, id: 3).Size(16, 16).TextColor(theme.MutedText).Role(Role.Decoration);
             if (state.IsOpen)
             {

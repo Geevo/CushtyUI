@@ -104,8 +104,8 @@ public static partial class UiComponents
             .Shortcut(Keys.B, KeyModifiers.Ctrl)
             .Role(Role.Button)
             .Expanded(state.Open)
-            .Label("Sidebar")
-            .Tooltip(state.Open ? "Hide the sidebar" : "Show the sidebar");
+            .Label(GpuCsWords.Sidebar)
+            .Tooltip(state.Open ? GpuCsWords.HideSidebar : GpuCsWords.ShowSidebar);
         ColorF look = ApplyButtonLook(button, theme, ButtonKind.Ghost);
         using (ui.Open(button))
         {

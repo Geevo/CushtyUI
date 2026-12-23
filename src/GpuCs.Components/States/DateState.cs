@@ -109,7 +109,7 @@ public sealed class DateState : ControlState, IValueSource
     public bool Optional { get; init; }
 
     /// <summary>What an <see cref="Optional"/> field shows while it has no date.</summary>
-    public string Placeholder { get; set; } = "No date";
+    public string Placeholder { get => field ?? GpuCsWords.NoDate; set; }
 
     /// <summary>
     /// How the field shows the date (a <see cref="DateOnly"/> format string, in <see cref="Culture"/>).
