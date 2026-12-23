@@ -212,6 +212,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         return Text(text.AsSpan());
     }
 
+    /// <summary>A text element. Its characters are copied into the pass's arena (no allocation once warm).</summary>
     private Element<TMsg> TextCore(
         ReadOnlySpan<char> text, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
@@ -303,10 +304,10 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
-        return TextField(editor, placeholder, masked: false);
+        return MakeField(editor, placeholder, masked: false);
     }
 
-    private Element<TMsg> TextField(TextEditor editor, string? placeholder, bool masked)
+    private Element<TMsg> MakeField(TextEditor editor, string? placeholder, bool masked)
     {
         int start = CharCount;
         ReadOnlySpan<char> text = editor.Text, preedit = editor.Preedit;

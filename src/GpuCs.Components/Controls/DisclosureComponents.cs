@@ -142,6 +142,10 @@ public static partial class UiComponents
             .Tag(AccordionTag);
     }
 
+    /// <summary>
+    /// A message in the page that stays until the app drops it: <paramref name="kind"/> gives its icon and colour
+    /// (info, success, warning, error) and <paramref name="text"/> is what it says.
+    /// </summary>
     private static Element<TMsg> BannerCore<TMsg>(
         Ui<TMsg> ui,
         NoticeKind kind,
@@ -151,6 +155,11 @@ public static partial class UiComponents
         [CallerMemberName] string callerMember = "") where TMsg : struct =>
         BuildBanner(ui, kind, text, default, hasClose: false, ownWords: false, callerFile, callerLine, callerMember);
 
+    /// <summary>
+    /// A message in the page that stays until the app drops it: <paramref name="kind"/> gives its icon and colour
+    /// (info, success, warning, error), <paramref name="text"/> is what it says, and its Dismiss button runs
+    /// <paramref name="close"/>.
+    /// </summary>
     private static Element<TMsg> BannerCore<TMsg>(
         Ui<TMsg> ui,
         NoticeKind kind,
@@ -161,6 +170,10 @@ public static partial class UiComponents
         [CallerMemberName] string callerMember = "") where TMsg : struct =>
         BuildBanner(ui, kind, text, close, hasClose: true, ownWords: false, callerFile, callerLine, callerMember);
 
+    /// <summary>
+    /// A message in the page that stays until the app drops it: <paramref name="kind"/> gives its icon and colour
+    /// (info, success, warning, error). Its words, and any buttons, go in its <c>using</c>.
+    /// </summary>
     private static Element<TMsg> BannerCore<TMsg>(
         Ui<TMsg> ui,
         NoticeKind kind,
@@ -169,6 +182,11 @@ public static partial class UiComponents
         [CallerMemberName] string callerMember = "") where TMsg : struct =>
         BuildBanner(ui, kind, default, default, hasClose: false, ownWords: true, callerFile, callerLine, callerMember);
 
+    /// <summary>
+    /// A message in the page that stays until the app drops it: <paramref name="kind"/> gives its icon and colour
+    /// (info, success, warning, error). Its words, and any buttons, go in its <c>using</c>, and its Dismiss button runs
+    /// <paramref name="close"/>.
+    /// </summary>
     private static Element<TMsg> BannerCore<TMsg>(
         Ui<TMsg> ui,
         NoticeKind kind,

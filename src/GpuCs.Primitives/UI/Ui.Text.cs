@@ -346,6 +346,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         return Span(text.AsSpan());
     }
 
+    /// <summary>A styled run of the enclosing <see cref="Paragraph"/>.</summary>
     private Element<TMsg> SpanCore(
         ReadOnlySpan<char> text, [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")

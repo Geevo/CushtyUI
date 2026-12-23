@@ -49,6 +49,12 @@ public static partial class UiComponents
         return theme.OnAccent;
     }
 
+    /// <summary>
+    /// A button saying <paramref name="text"/> that runs <paramref name="click"/> on a click, Enter or Space.
+    /// <paramref name="kind"/> is how much it stands out: <c>Primary</c> for the one main action, <c>Destructive</c>
+    /// for one that can't be undone, <c>Ghost</c> or <c>Link</c> for a quiet one. It keeps its content's width in a
+    /// column: <c>FillWidth()</c> widens it. <c>Disabled()</c> after it turns it off.
+    /// </summary>
     private static Element<TMsg> ButtonCore<TMsg>(
         Ui<TMsg> ui,
         TMsg click,
@@ -77,6 +83,11 @@ public static partial class UiComponents
         return button.TextColor(look);
     }
 
+    /// <summary>
+    /// A button with an icon, and a text after it or none. An icon alone needs a name for screen readers,
+    /// <c>label:</c>, and a <c>Tooltip</c> helps everyone else. It runs <paramref name="click"/> on a click, Enter or
+    /// Space.
+    /// </summary>
     private static Element<TMsg> ButtonCore<TMsg>(
         Ui<TMsg> ui,
         TMsg click,
@@ -121,6 +132,11 @@ public static partial class UiComponents
         return button;
     }
 
+    /// <summary>
+    /// A checkbox and its label, for a choice that takes effect when a form is saved, or one of several. It shows
+    /// <paramref name="isChecked"/> and changes nothing itself: <paramref name="toggle"/> runs on a click or Space, and
+    /// the app flips the value.
+    /// </summary>
     private static Element<TMsg> CheckboxCore<TMsg>(
         Ui<TMsg> ui,
         bool isChecked,
@@ -169,6 +185,10 @@ public static partial class UiComponents
         control.ForwardTextTo(words);
     }
 
+    /// <summary>
+    /// Holds the <c>Radio</c>s that answer one question, in its <c>using</c>: Tab reaches the group once and the arrow
+    /// keys choose within it. Name it with <c>label:</c> or <c>LabelledBy</c>.
+    /// </summary>
     private static Element<TMsg> RadioGroupCore<TMsg>(
         Ui<TMsg> ui,
         [CallerFilePath] string callerFile = "",
@@ -182,6 +202,10 @@ public static partial class UiComponents
             .RovingFocus(Roving.Radio);
     }
 
+    /// <summary>
+    /// One choice of several, in a <c>RadioGroup</c>. It shows <paramref name="selected"/> and runs
+    /// <paramref name="select"/> when it's chosen, by a click or the arrow keys.
+    /// </summary>
     private static Element<TMsg> RadioCore<TMsg>(
         Ui<TMsg> ui,
         bool selected,
@@ -221,6 +245,11 @@ public static partial class UiComponents
         return row;
     }
 
+    /// <summary>
+    /// A switch and its label, for a setting that takes effect at once. It shows <paramref name="on"/> and changes
+    /// nothing itself: <paramref name="toggle"/> runs on a click or Space, and the app flips the value.
+    /// <paramref name="style"/> changes its size and colours.
+    /// </summary>
     private static Element<TMsg> SwitchCore<TMsg>(
         Ui<TMsg> ui,
         bool on,
@@ -287,6 +316,10 @@ public static partial class UiComponents
             .RovingFocus(Roving.Options);
     }
 
+    /// <summary>
+    /// A row of a <c>ListBox</c>, holding what goes in its <c>using</c>. It shows <paramref name="selected"/> and runs
+    /// <paramref name="select"/> when it's chosen. Rows that come, go or move need an <c>id:</c>.
+    /// </summary>
     private static Element<TMsg> ListItemCore<TMsg>(
         Ui<TMsg> ui,
         bool selected,
@@ -309,6 +342,9 @@ public static partial class UiComponents
             .PreserveSelectionFill(selected);
     }
 
+    /// <summary>
+    /// What the chosen tab shows, a column under the <c>Tabs</c>: a screen reader finds it from its tab.
+    /// </summary>
     private static Element<TMsg> TabPanelCore<TMsg>(
         Ui<TMsg> ui,
         [CallerFilePath] string callerFile = "",
@@ -320,6 +356,9 @@ public static partial class UiComponents
             .Role(Role.TabPanel);
     }
 
+    /// <summary>
+    /// A dialog's heading, first in its <c>using</c>. It also names the dialog for a screen reader.
+    /// </summary>
     private static Element<TMsg> DialogTitleCore<TMsg>(
         Ui<TMsg> ui,
         ReadOnlySpan<char> title,
@@ -334,6 +373,10 @@ public static partial class UiComponents
             .Wrap();
     }
 
+    /// <summary>
+    /// A dialog that tells the person something, with an OK button. Describe it while it should show: it has no
+    /// <c>using</c>, and <paramref name="ok"/> runs on OK, Enter or Escape, for the app to stop describing it.
+    /// </summary>
     private static Element<TMsg> MessageBoxCore<TMsg>(
         Ui<TMsg> ui,
         ReadOnlySpan<char> title,
@@ -361,6 +404,12 @@ public static partial class UiComponents
         return dialog;
     }
 
+    /// <summary>
+    /// A dialog that asks before doing something, with a button to do it, saying <paramref name="confirmLabel"/>, and
+    /// a Cancel button. Describe it while it should show: it has no <c>using</c>. <paramref name="cancel"/> runs on
+    /// Cancel or Escape. <see cref="ButtonKind.Destructive"/> as <paramref name="kind"/> is for what can't be undone:
+    /// Enter then cancels.
+    /// </summary>
     private static Element<TMsg> ConfirmCore<TMsg>(
         Ui<TMsg> ui,
         ReadOnlySpan<char> title,
