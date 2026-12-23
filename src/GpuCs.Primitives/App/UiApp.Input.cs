@@ -28,6 +28,12 @@ public abstract partial class UiApp<TMsg>
             return;
         }
 
+        if (platformEvent.Kind == PlatformEventKind.KeyUp)
+        {
+            _eventModifiers = platformEvent.Modifiers;
+            KeyLetGo(ui, tree, in platformEvent);
+        }
+
         if (ui.DragOutBegun)
         {
             HandOffPress(ui);
@@ -72,6 +78,7 @@ public abstract partial class UiApp<TMsg>
                 Presented(ui, tree);
                 break;
             case PlatformEventKind.Deactivated:
+                KeysLetGo(ui, tree, keepModifiers: false);
                 FocusLost(ui, tree);
                 break;
             case PlatformEventKind.PointerMove:
@@ -217,6 +224,11 @@ public abstract partial class UiApp<TMsg>
         if (button || kind is PlatformEventKind.KeyDown or PlatformEventKind.Wheel)
         {
             _eventModifiers = platformEvent.Modifiers;
+        }
+
+        if (kind == PlatformEventKind.KeyDown)
+        {
+            _invalid |= _heldKeys.Press(in platformEvent) && _heldKeys.Asked;
         }
 
         // The focus ring shows once a key has moved the focus and not after a press, as Windows' focus cues: what the

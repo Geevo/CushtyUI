@@ -69,9 +69,10 @@ internal struct WindowShortcut<TMsg> where TMsg : struct
     public TMsg Message;
 }
 
-// A key an element binds with OnKey(key, message), and the element's next one (its index + 1; 0 for none).
+// A key an element binds with OnKey(key, message) or OnKeyUp, and the element's next one (its index + 1; 0 for none).
 internal struct KeyBinding<TMsg> where TMsg : struct
 {
+    public bool Up; // the key let go, whatever modifiers are held
     public KeyChord Chord;
     public TMsg Message;
     public int Next;

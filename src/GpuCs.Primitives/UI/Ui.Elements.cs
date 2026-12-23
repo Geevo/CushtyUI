@@ -227,8 +227,9 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// An image (<paramref name="source"/> is app state: create it once, not in Render). Its natural size is the
     /// image's size in logical px; with only a width or a height set, the other follows the aspect ratio.
     /// Drawn in the element's whole box (padding doesn't inset it) by <c>Fit</c> (default
-    /// <see cref="ImageFit.Contain"/>), clipped to <c>Radius</c>. Nothing is drawn while it loads or if it
-    /// failed; it lays out again when it finishes. Give it a <c>Label</c>, or <c>Role(Role.Decoration)</c> if it
+    /// <see cref="ImageFit.Contain"/>), clipped to <c>Radius</c>, and smoothed when it's enlarged unless
+    /// <c>Pixelated()</c>. Nothing is drawn while it loads or if it failed;
+    /// it lays out again when it finishes. Give it a <c>Label</c>, or <c>Role(Role.Decoration)</c> if it
     /// says nothing.
     /// </summary>
     private Element<TMsg> ImageCore(

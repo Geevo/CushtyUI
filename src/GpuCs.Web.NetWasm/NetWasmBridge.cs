@@ -155,6 +155,8 @@ public sealed class NetWasmBridge : IWebBridge
 
     public void SetClipboardText(string text) => HostSetClipboardText(text);
 
+    public void SetClipboardImage(byte[] png) => HostSetClipboardImage(png);
+
     public void SetTextInputActive(bool active) => HostSetTextInputActive(active);
 
     public void SetTextInputArea(float x, float y, float width, float height, float caretX) =>
@@ -269,6 +271,9 @@ public sealed class NetWasmBridge : IWebBridge
 
     [JSImport("setClipboardText", ModuleName)]
     private static extern void HostSetClipboardText(string text);
+
+    [JSImport("setClipboardImage", ModuleName)]
+    private static extern void HostSetClipboardImage(byte[] png);
 
     [JSImport("setTextInputActive", ModuleName)]
     private static extern void HostSetTextInputActive(bool active);

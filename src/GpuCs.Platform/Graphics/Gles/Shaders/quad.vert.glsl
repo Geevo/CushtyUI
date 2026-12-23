@@ -1,6 +1,6 @@
 #version 300 es
 // Made by eng/gles-shaders.cs from quad.hlsl; run it again after a change there, rather than edit this.
-// sha256 ee23bfe626a8603c4ae922d290321265186117aae4ed6c58227062214b0eb579
+// sha256 92df3bb0cf8609bd95aff6ff728ecf14a3330a3231233c33788a7f815e35e3fc
 precision highp float;
 precision highp int;
 precision highp sampler2D;

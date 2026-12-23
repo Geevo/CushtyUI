@@ -304,6 +304,12 @@ export function setLanguage(tag, rightToLeft) {
     document.documentElement.dir = rightToLeft ? "rtl" : "ltr";
 }
 export function setClipboardText(text) { navigator.clipboard?.writeText(text).catch(() => {}); }
+export function setClipboardImage(png) {
+    if (globalThis.ClipboardItem) {
+        const item = new ClipboardItem({ "image/png": new Blob([png], { type: "image/png" }) });
+        navigator.clipboard?.write([item]).catch(() => {});
+    }
+}
 export function setTextInputActive(active) {
     if (!imeInput) {
         return;

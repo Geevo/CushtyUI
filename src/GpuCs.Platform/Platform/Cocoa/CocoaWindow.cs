@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using GpuCs.Diagnostics;
 
 namespace GpuCs.Platform.Cocoa;
 
@@ -778,6 +779,8 @@ internal sealed unsafe partial class CocoaWindow : IPlatformWindow
     public IReadOnlyList<string> GetClipboardFiles() => CocoaApp.GetClipboardFiles();
 
     public byte[]? GetClipboardImage() => CocoaApp.GetClipboardImage();
+
+    public void SetClipboardImage(RgbaImage picture) => CocoaApp.SetClipboardImage(Png.Encode(picture));
 
     public void SetCursor(PointerCursor cursor) => CocoaApp.SetCursor(cursor);
 

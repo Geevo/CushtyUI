@@ -110,6 +110,7 @@ internal sealed partial class Compositor
                 {
                     _visuals[imageIndex].ImageId = (int)command.Value.X;
                     _visuals[imageIndex].ImageFit = (ImageFit)(int)command.Value.Y;
+                    _visuals[imageIndex].ImagePixelated = command.Value.W != 0;
                 }
 
                 break;

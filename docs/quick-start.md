@@ -163,7 +163,7 @@ means the dialog's element (`click "Refund" button`).
 - Controls: `Button("text", SaveCommand, ButtonKind.Standard|Primary|Destructive|Link|Ghost)`, `Button(Icons.Back, "Orders", BackCommand)`
   (stock `Icons`: `Back Forward ChevronDown ChevronUp Search Close Check Plus Minus Menu More`; with no text,
   `label: "Close"`; a picker showing its value, `Button("Large", PickCommand, label: "Model: Large")`), `Checkbox Switch Radio RadioGroup
-  Segmented Slider Select ComboBox CommandPalette Results TextField PasswordField SearchField NumberField DateField TimeField
+  Segmented Slider Select ComboBox CommandPalette Results TextField PasswordField SearchField NumberField MoneyField DateField TimeField
   ColorField Chip
   ChipField Tabs Tab
   TabPanel Menu MenuBar ContextMenu Tooltip Dialog Confirm MessageBox Toasts Banner Progress ProgressRing Spinner
@@ -219,6 +219,7 @@ means the dialog's element (`click "Refund" button`).
 - A look for a state, chained, with no re-render: `.HoverFill(Colors.Hover)`, `.HoverTextColor(Colors.Accent)`,
   `.HoverBorder(Colors.Accent)`, `.PressedFill(Colors.Pressed)`, `.PressedTextColor(...)`, and on a drop target
   `.DragOverFill(lit).DragOverBorder(litBorder)`, where `ColorF? lit` is null unless the drag is one it takes.
+- A small picture enlarged (pixel art, a photo zoomed right in): `.Pixelated()` keeps its pixels sharp.
 - A thumbnail on hover: `.TooltipImage(_thumb).Tooltip("cat.png")`, the picture fitted in a 160 px square
   (`.TooltipImage(_thumb, 120)`) over its caption, `_thumb` an `ImageSource` kept in a field.
 - Drags from other apps: `.OnFileDrop(DropCommand)` on a target (on a dialog, its scrim too), `Drag.Files`/`Drag.Text`
@@ -236,7 +237,8 @@ means the dialog's element (`click "Refund" button`).
   elements around and a null command binding nothing (`.OnKey(Keys.Escape, replying ? CancelCommand : null)`; on a
   one-line field an Escape bound neither on it nor around it leaves it; Tab is bound only on the focused element itself, an editor indenting,
   and then needs a key that unbinds it, `tabMoves ? null : IndentCommand`). What's held at a click is `Modifiers`
-  in its command, `if (Modifiers.HasFlag(KeyModifiers.Shift)) { ExtendTo(row); }`. Characters typed with no field
+  in its command, `if (Modifiers.HasFlag(KeyModifiers.Shift)) { ExtendTo(row); }`. A key let go is `.OnKeyUp(Keys.F8,
+  StopCommand)`, and whether one is down now, for a game, `KeyHeld(Keys.Left)`. Characters typed with no field
   (a terminal, a game): `readonly TextState _typed = new();`, `.Focusable().OnText(_typed, TypedCommand)`, and
   `_typed.Text` in the command. Window-wide keys:
   `Shortcut(Keys.F, KeyModifiers.Ctrl, FindCommand)`, `Shortcut(Keys.Delete, DeleteCommand)`; the codes are
@@ -262,6 +264,7 @@ means the dialog's element (`click "Refund" button`).
   come into it or leave it); an id
   is an int, a long or a string, `id: "ing-7-name"` then `Focus("ing-7-name")`. A miss (no element with that id) is
   printed by the headless script as `note:`. `SetClipboard(text)` and `ClipboardText()` copy and paste;
+  `SetClipboard(_photo)` copies an `ImageSource`, false when it hasn't loaded;
   `ClipboardFiles()` are the files copied in a file manager and `ClipboardImage()` a copied picture as a PNG's bytes
   (`ImageSource.FromEncoded`): read them in a command bound to `.OnKey(Keys.V, KeyModifiers.Ctrl, PasteCommand)` on
   the page, which a focused field passes on when the clipboard has no text;
@@ -304,6 +307,7 @@ means the dialog's element (`click "Refund" button`).
   `.LineNumbers()` and `.Wrap(false)` (long lines scroll across instead of wrapping); `.ReadOnly()` to read, select
   and copy but not edit (a code viewer);
   `NumberField(new NumberState(value: 4, min: 1, max: 24))` (no command needed), read `.Value`, set with `.Set(6)`;
+  money is `MoneyField(_price)` with `_price = new MoneyState(12.50m, currency: "£")`, its `.Value` a `decimal`;
   `ChipField(chips, suggestions, TagsCommand)` with `chips = new ChipState()`, `chips.Chips` the list, `chips.Event` in
   that command (`ComboEvent.ChipAdded`, `ChipRemoved`, `ChipRefused` for one already there, `chips.Refused` naming it);
   each chip's button reads "Remove <chip>". `Icon(Icons.Menu)` draws in `theme.Text` unless given `.TextColor()`;

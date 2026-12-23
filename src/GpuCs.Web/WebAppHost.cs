@@ -1,4 +1,5 @@
 using GpuCs.Compositing;
+using GpuCs.Diagnostics;
 using GpuCs.Imaging;
 using GpuCs.Motion;
 using GpuCs.Platform;
@@ -39,6 +40,12 @@ public sealed class WebAppHost : IWebHost
         {
             _clipboard = text.ToString();
             bridge.SetClipboardText(_clipboard);
+        }
+
+        public void SetClipboardImage(RgbaImage picture)
+        {
+            _clipboard = "";
+            bridge.SetClipboardImage(Png.Encode(picture));
         }
 
         public int GetClipboardText(ref char[] buffer)

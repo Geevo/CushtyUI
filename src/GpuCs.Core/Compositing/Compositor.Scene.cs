@@ -746,6 +746,7 @@ internal sealed partial class Compositor
         quad.Opacity = opacity;
         quad.Clip = ToVector(frame.Clip);
         quad.Kind = QuadPrimitive.KindImage;
+        quad.GlyphScale = visual.ImagePixelated ? worldScale : 0;
         return true;
     }
 

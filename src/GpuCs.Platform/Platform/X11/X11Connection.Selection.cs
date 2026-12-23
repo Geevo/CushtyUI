@@ -12,7 +12,12 @@ namespace GpuCs.Platform.X11;
 internal static unsafe partial class X11Connection
 {
     private static uint s_selectionWindow; // an unmapped window that owns the app's selections and reads others'
-    private static readonly Dictionary<uint, (string Text, string Html)> Owned = [];
+    private const string PngType = "image/png";
+    private static readonly Dictionary<uint, Held> Owned = [];
+    private static uint s_png; // the atom of PngType, asked for as the first picture is copied
+
+    // What this app has copied: text, with HTML beside it unless empty, or a picture as a PNG.
+    private readonly record struct Held(string Text, string Html, byte[]? Png);
 
     private static uint SelectionWindow
     {
@@ -31,15 +36,22 @@ internal static unsafe partial class X11Connection
         }
     }
 
-    /// <summary>Takes a selection (the clipboard or the primary) with text, and HTML beside it unless empty.</summary>
-    public static void SetSelection(uint selection, ReadOnlySpan<char> text, ReadOnlySpan<char> html)
+    /// <summary>Takes a selection (the clipboard or the primary) with text, and HTML beside it unless empty, or with
+    /// a picture as a PNG.</summary>
+    public static void SetSelection(
+        uint selection, ReadOnlySpan<char> text, ReadOnlySpan<char> html, byte[]? png = null)
     {
         if (Connection == 0)
         {
             return;
         }
 
-        Owned[selection] = (text.ToString(), html.ToString());
+        if (png != null && s_png == 0)
+        {
+            s_png = X11Atoms.InternAll(Connection, [PngType])[0];
+        }
+
+        Owned[selection] = new Held(text.ToString(), html.ToString(), png);
         Xcb.xcb_set_selection_owner(Connection, SelectionWindow, selection, LastTime);
         Xcb.xcb_flush(Connection);
     }
@@ -61,8 +73,7 @@ internal static unsafe partial class X11Connection
             property = target; // an old client's way of asking
         }
 
-        if (!Owned.TryGetValue(selection, out (string Text, string Html) held) || !Answer(requestor, property, target,
-            held.Text, held.Html))
+        if (!Owned.TryGetValue(selection, out Held held) || !Answer(requestor, property, target, held))
         {
             property = 0; // refused
         }
@@ -79,8 +90,26 @@ internal static unsafe partial class X11Connection
         Xcb.xcb_flush(Connection);
     }
 
-    private static bool Answer(uint requestor, uint property, uint target, string text, string html)
+    private static bool Answer(uint requestor, uint property, uint target, Held held)
     {
+        (string text, string html, byte[]? png) = held;
+        if (png != null)
+        {
+            if (target == X11Atoms.Targets)
+            {
+                SetProperty(requestor, property, X11Atoms.Atom, [X11Atoms.Targets, s_png]);
+                return true;
+            }
+
+            if (target != s_png)
+            {
+                return false;
+            }
+
+            WriteBytes(requestor, property, target, png);
+            return true;
+        }
+
         if (target == X11Atoms.Targets)
         {
             List<uint> targets =
@@ -144,7 +173,7 @@ internal static unsafe partial class X11Connection
         }
 
         string text;
-        if (Owned.TryGetValue(selection, out (string Text, string Html) held))
+        if (Owned.TryGetValue(selection, out Held held))
         {
             text = html ? held.Html : held.Text; // ours: the server would ask us, and we'd wait on ourselves
         }
@@ -177,9 +206,14 @@ internal static unsafe partial class X11Connection
     /// <summary>What another app holds as the clipboard in the first of these types it has, or null.</summary>
     public static byte[]? GetClipboardData(params string[] types)
     {
-        if (Connection == 0 || Owned.ContainsKey(X11Atoms.Clipboard))
+        if (Connection == 0)
         {
-            return null; // empty, or ours, which is text
+            return null;
+        }
+
+        if (Owned.TryGetValue(X11Atoms.Clipboard, out Held held))
+        {
+            return types.Contains(PngType) ? held.Png : null;
         }
 
         foreach (uint type in X11Atoms.InternAll(Connection, types))

@@ -306,6 +306,7 @@ internal sealed partial class Compositor(GlyphCache? glyphCache = null, ImageCac
         public bool ScrollbarDragging;
         public bool HasSizeChange;  // FontSize has changed, at Detail.SizeChangedAt
         public ImageFit ImageFit;
+        public bool ImagePixelated;
         public Vector4 Base;        // sampled x, y, w, h (before ancestors' scroll offsets)
         public float BaseOpacity;
         public float BaseHitOpacity;   // the opacity it is going to

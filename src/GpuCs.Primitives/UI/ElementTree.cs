@@ -1227,7 +1227,7 @@ internal sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree
         int id = image?.Id ?? 0;
         ImageState state = image?.State ?? ImageState.Loading;
         bool changed = id != sent.ImageId || state != sent.ImageState;
-        if (!changed && (id == 0 || picture.Fit == sent.Fit))
+        if (!changed && (id == 0 || (picture.Fit == sent.Fit && picture.Pixelated == sent.Pixelated)))
         {
             return;
         }
@@ -1249,7 +1249,8 @@ internal sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree
         sent.ImageId = id;
         sent.ImageState = state;
         sent.Fit = picture.Fit;
-        Send(CompositorCommand.Image(index + 1, id, picture.Fit, (int)state, Now));
+        sent.Pixelated = picture.Pixelated;
+        Send(CompositorCommand.Image(index + 1, id, picture.Fit, (int)state, Now, picture.Pixelated));
     }
 
     /// <summary>Sends the icon's path when it changed; a new view box size lays out again.</summary>

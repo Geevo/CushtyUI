@@ -3,7 +3,7 @@
 
 export const GLES_QUAD_VERT = `#version 300 es
 // Made by eng/gles-shaders.cs from quad.hlsl; run it again after a change there, rather than edit this.
-// sha256 ee23bfe626a8603c4ae922d290321265186117aae4ed6c58227062214b0eb579
+// sha256 92df3bb0cf8609bd95aff6ff728ecf14a3330a3231233c33788a7f815e35e3fc
 precision highp float;
 precision highp int;
 precision highp sampler2D;
@@ -229,7 +229,7 @@ void main() {
 
 export const GLES_QUAD_FRAG = `#version 300 es
 // Made by eng/gles-shaders.cs from quad.hlsl; run it again after a change there, rather than edit this.
-// sha256 ee23bfe626a8603c4ae922d290321265186117aae4ed6c58227062214b0eb579
+// sha256 92df3bb0cf8609bd95aff6ff728ecf14a3330a3231233c33788a7f815e35e3fc
 precision highp float;
 precision highp int;
 precision highp sampler2D;
@@ -444,6 +444,20 @@ vec4 image_sample(vec4 src, vec2 uv) {
     vec2 f = p - floor(p);
     ivec2 last = ivec2(floor(hi - vec2(0.5, 0.5)));
     ivec2 j = min(i + ivec2(1, 1), last);
+    vec4 top = mix(texelFetch(image_atlas, i, 0), texelFetch(image_atlas, ivec2(j.x, i.y), 0), f.x);
+    vec4 bottom = mix(texelFetch(image_atlas, ivec2(i.x, j.y), 0), texelFetch(image_atlas, j, 0), f.x);
+    return mix(top, bottom, f.y);
+}
+
+// An image drawn larger than it is with its pixels shown, not smoothed: each is one colour to its edges, which blend
+// over the one device pixel they cross. px is how many device pixels a texel covers.
+vec4 image_sample_sharp(vec4 src, vec2 uv, vec2 px) {
+    vec2 lo = floor(src.xy + vec2(0.001, 0.001)) + vec2(0.5, 0.5);
+    vec2 hi = max(lo, ceil(src.xy + src.zw - vec2(0.001, 0.001)) - vec2(0.5, 0.5));
+    vec2 p = clamp(uv, lo, hi) - vec2(0.5, 0.5);
+    ivec2 i = ivec2(floor(p));
+    vec2 f = clamp((p - floor(p) - vec2(0.5, 0.5)) * max(px, vec2(1.0, 1.0)) + vec2(0.5, 0.5), 0.0, 1.0);
+    ivec2 j = min(i + ivec2(1, 1), ivec2(floor(hi - vec2(0.5, 0.5))));
     vec4 top = mix(texelFetch(image_atlas, i, 0), texelFetch(image_atlas, ivec2(j.x, i.y), 0), f.x);
     vec4 bottom = mix(texelFetch(image_atlas, ivec2(i.x, j.y), 0), texelFetch(image_atlas, j, 0), f.x);
     return mix(top, bottom, f.y);
@@ -1074,7 +1088,14 @@ vec4 shade(VsOut frag_in) {
         }
 
         vec2 t = (at - q.bounds.xy * s) / (q.bounds.zw * s);
-        vec4 c = image_sample(q.border_color, q.border_color.xy + t * q.border_color.zw);
+        vec2 uv = q.border_color.xy + t * q.border_color.zw;
+        vec4 c;
+        if (q.params.w > 0.0) {
+            c = image_sample_sharp(q.border_color, uv, q.bounds.zw * s * q.params.w / q.border_color.zw);
+        } else {
+            c = image_sample(q.border_color, uv);
+        }
+
         return c * (coverage * q.params.y * q.background.a);
     }
 

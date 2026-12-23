@@ -418,7 +418,10 @@ public sealed class HeadlessTextInput : ITextInputHost
         set => _held.Files = value;
     }
 
-    /// <summary>A picture on the clipboard, an image file's bytes, put there by a test; gone with a copy.</summary>
+    /// <summary>
+    /// A picture on the clipboard, an image file's bytes: a PNG the app copied, or put there by a test. Gone with the
+    /// next copy.
+    /// </summary>
     public byte[]? ClipboardImage
     {
         get => _held.Image;
@@ -442,6 +445,13 @@ public sealed class HeadlessTextInput : ITextInputHost
 
     /// <inheritdoc/>
     public byte[]? GetClipboardImage() => ClipboardImage;
+
+    /// <inheritdoc/>
+    public void SetClipboardImage(RgbaImage picture)
+    {
+        SetClipboard([], []);
+        ClipboardImage = Png.Encode(picture);
+    }
 
     /// <inheritdoc/>
     public int GetClipboardText(ref char[] buffer) => Read(Clipboard, ref buffer);
@@ -2042,6 +2052,33 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
         Post(new PlatformEvent { Kind = PlatformEventKind.KeyUp, Key = key, Modifiers = modifiers });
         Pump();
     }
+
+    /// <summary>
+    /// Presses a key and holds it, until <see cref="KeyUp"/>; called again while it's held, it repeats, as a keyboard's
+    /// does.
+    /// </summary>
+    public void KeyDown(int key, KeyModifiers modifiers = KeyModifiers.None)
+    {
+        bool repeat = !_keysDown.Add(key);
+        Post(new PlatformEvent
+        {
+            Kind = PlatformEventKind.KeyDown,
+            Key = key,
+            Modifiers = modifiers,
+            Repeat = repeat,
+        });
+        Pump();
+    }
+
+    /// <summary>Lets go of a key <see cref="KeyDown"/> holds.</summary>
+    public void KeyUp(int key, KeyModifiers modifiers = KeyModifiers.None)
+    {
+        _keysDown.Remove(key);
+        Post(new PlatformEvent { Kind = PlatformEventKind.KeyUp, Key = key, Modifiers = modifiers });
+        Pump();
+    }
+
+    private readonly HashSet<int> _keysDown = [];
 
     /// <summary>Types text as committed text input (as a keyboard without an IME delivers it).</summary>
     public void Type(ReadOnlySpan<char> text)

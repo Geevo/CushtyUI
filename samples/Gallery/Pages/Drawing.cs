@@ -1,6 +1,7 @@
 // Drawing: shadows, gradients, borders and corners, icons, images, and transforms and opacity. Each one
 // changes on the page, and each change moves on the element's spring rather than jumping.
 
+using System.Buffers.Binary;
 using GpuCs;
 using GpuCs.Imaging;
 using GpuCs.Platform;
@@ -57,6 +58,7 @@ public sealed partial class DrawingPage(GalleryApp app) : GalleryView
     private ImageSource? _picture;
     private ImageSource? _ownPicture;
     private string? _pictureName;
+    private ImageSource? _heart;
     private int _turns;
     private int _scaleStep;
     private int _nudge;
@@ -312,6 +314,7 @@ public sealed partial class DrawingPage(GalleryApp app) : GalleryView
                 using (Row().Gap(10))
                 {
                     Button("Open a picture…", OpenPictureCommand);
+                    Button("Copy", CopyPictureCommand, label: "Copy the picture");
                     if (_ownPicture != null)
                     {
                         Button("Back to the drawing", BackToDrawingCommand);
@@ -320,7 +323,22 @@ public sealed partial class DrawingPage(GalleryApp app) : GalleryView
 
                 ColorF noteColor = _ownPicture?.State == ImageState.Failed ? Colors.Error : Colors.MutedText;
                 PictureNote().Wrap().MaxWidth(300).Small().TextColor(noteColor);
+                using (Row().Gap(20))
+                {
+                    EnlargedHeart("Smoothed", pixelated: false);
+                    EnlargedHeart("Pixelated", pixelated: true);
+                }
             }
+        }
+    }
+
+    // Eight pixels across, drawn at twelve times that.
+    private void EnlargedHeart(string caption, bool pixelated)
+    {
+        using (Column().Gap(6).ItemsCenter())
+        {
+            Image(_heart ??= PaintHeart()).Decorative().Width(96).Pixelated(pixelated);
+            Text(caption).Small().Muted();
         }
     }
 
@@ -505,6 +523,14 @@ public sealed partial class DrawingPage(GalleryApp app) : GalleryView
     }
 
     [Command]
+    private void CopyPicture()
+    {
+        bool copied = SetClipboard(Picture);
+        _app.Notices.Show(copied ? "Copied the picture." : "The picture hasn't loaded.",
+            copied ? NoticeKind.Success : NoticeKind.Error, timeout: 2);
+    }
+
+    [Command]
     private void BackToDrawing()
     {
         _ownPicture?.Dispose();
@@ -535,6 +561,38 @@ public sealed partial class DrawingPage(GalleryApp app) : GalleryView
 
     [Command]
     private void Press() => _presses++;
+
+    private static readonly string[] HeartRows =
+    [
+        ".##..##.",
+        "#oo##oo#",
+        "#owoooo#",
+        "#oooooo#",
+        ".#oooo#.",
+        "..#oo#..",
+        "...##...",
+    ];
+
+    // The heart above, a pixel a letter.
+    private static ImageSource PaintHeart()
+    {
+        byte[] pixels = new byte[HeartRows.Length * HeartRows[0].Length * 4];
+        int next = 0;
+        foreach (char letter in string.Concat(HeartRows))
+        {
+            uint colour = letter switch
+            {
+                '#' => 0x7A1230FF,
+                'o' => 0xF0436BFF,
+                'w' => 0xFFFFFFFF,
+                _ => 0,
+            };
+            BinaryPrimitives.WriteUInt32BigEndian(pixels.AsSpan(next), colour);
+            next += 4;
+        }
+
+        return ImageSource.FromPixels(HeartRows[0].Length, HeartRows.Length, pixels);
+    }
 
     private const int HillsWidth = 640;
     private const int HillsHeight = 400;

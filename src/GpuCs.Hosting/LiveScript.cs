@@ -19,7 +19,7 @@ internal sealed class LiveScript
           wait <seconds>                    let it run
           click "name" [role] [dx=0] [dy=0] move there and click its middle, or dx and dy px from it
           menu "name" [role] [dx=0] [dy=0]  the same with the right button, as for a context menu
-          key <combo>                       press and release, e.g. end, ctrl+a, alt+down
+          key <combo> [hold|release]        press and release, e.g. end, ctrl+a, alt+down; or only one of the two
           wheel "name" <seconds> [dy=60] [hz=60] [flip=1.5]
                                             wheel ticks over its middle, dy each, turning round every flip seconds
           type "text" [seconds] [cps=30]    type the text once, or over and over for the seconds (\b is Backspace)
@@ -322,8 +322,32 @@ internal sealed class LiveScript
             case "key":
                 {
                     (int key, KeyModifiers mods) = HeadlessScript.ParseKey(words[HeadlessScript.Arg(words, 1)]);
-                    ui.PostEvent(new PlatformEvent { Kind = PlatformEventKind.KeyDown, Key = key, Modifiers = mods });
-                    ui.PostEvent(new PlatformEvent { Kind = PlatformEventKind.KeyUp, Key = key, Modifiers = mods });
+                    string part = words.Count > 2 ? words[2] : "";
+                    if (part is not ("" or "hold" or "release"))
+                    {
+                        throw new ArgumentException($"key {words[1]} takes hold or release after it, not \"{part}\"");
+                    }
+
+                    if (part != "release")
+                    {
+                        ui.PostEvent(new PlatformEvent
+                        {
+                            Kind = PlatformEventKind.KeyDown,
+                            Key = key,
+                            Modifiers = mods,
+                        });
+                    }
+
+                    if (part != "hold")
+                    {
+                        ui.PostEvent(new PlatformEvent
+                        {
+                            Kind = PlatformEventKind.KeyUp,
+                            Key = key,
+                            Modifiers = mods,
+                        });
+                    }
+
                     return Pause(now);
                 }
             case "wheel":

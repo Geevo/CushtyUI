@@ -1596,6 +1596,22 @@ public readonly partial struct Container<TMsg>
         return this;
     }
 
+    /// <inheritdoc cref="Element{TMsg}.OnKeyUp(int, TMsg)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> OnKeyUp(int key, TMsg command)
+    {
+        _element.OnKeyUp(key, command);
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.OnKeyUp(int, TMsg?)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> OnKeyUp(int key, TMsg? command)
+    {
+        _element.OnKeyUp(key, command);
+        return this;
+    }
+
     /// <inheritdoc cref="Element{TMsg}.OnKey(KeyState, TMsg)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> OnKey(KeyState key, TMsg message)
@@ -1905,6 +1921,14 @@ public readonly partial struct Container<TMsg>
     public Container<TMsg> Fit(ImageFit fit)
     {
         _element.Fit(fit);
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.Pixelated(bool)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> Pixelated(bool pixelated = true)
+    {
+        _element.Pixelated(pixelated);
         return this;
     }
 

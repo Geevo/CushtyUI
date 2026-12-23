@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using GpuCs.Diagnostics;
 
 namespace GpuCs.Platform.Win32;
 
@@ -420,4 +421,7 @@ internal sealed unsafe partial class Win32Window
 
     /// <inheritdoc/>
     public byte[]? GetClipboardImage() => Win32Clipboard.GetImage(_hwnd);
+
+    /// <inheritdoc/>
+    public void SetClipboardImage(RgbaImage picture) => Win32Clipboard.SetImage(_hwnd, picture);
 }

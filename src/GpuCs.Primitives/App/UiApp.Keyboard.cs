@@ -29,6 +29,50 @@ public abstract partial class UiApp<TMsg>
         }
     }
 
+    private readonly HeldKeys _heldKeys = new();
+
+    /// <summary>
+    /// Whether a key is down in this window now: <c>if (KeyHeld(Keys.Left)) { ... }</c>, in a command that
+    /// <c>At(time, StepCommand)</c> runs for a game, or in <c>Render()</c>, which runs again when a key goes down or
+    /// up. True whatever has the focus, a text field being typed in too, and false once the window loses the
+    /// keyboard. The modifiers held are <see cref="Modifiers"/>; a command as a key is let go is <c>.OnKeyUp(key,
+    /// command)</c> on an element.
+    /// </summary>
+    public bool KeyHeld(int key) => _heldKeys.IsHeld(key);
+
+    private void KeyLetGo(UiContext ui, ElementTree<TMsg> tree, in PlatformEvent platformEvent)
+    {
+        if (_heldKeys.TryRelease(in platformEvent, out HeldKey released))
+        {
+            TellLetGo(ui, tree, in released);
+        }
+
+        // A Mac says nothing of a key let go while Command is held: with Command up, none of them is taken as down.
+        bool command = Keys.IsModifier(platformEvent.Key) && (platformEvent.Modifiers & KeyModifiers.Ctrl) == 0;
+        if (command && OperatingSystem.IsMacOS())
+        {
+            KeysLetGo(ui, tree, keepModifiers: true);
+        }
+    }
+
+    // The window won't hear these keys let go.
+    private void KeysLetGo(UiContext ui, ElementTree<TMsg> tree, bool keepModifiers)
+    {
+        while (_heldKeys.TryTakeAny(keepModifiers, out HeldKey released))
+        {
+            TellLetGo(ui, tree, in released);
+        }
+    }
+
+    private void TellLetGo(UiContext ui, ElementTree<TMsg> tree, in HeldKey released)
+    {
+        _invalid |= _heldKeys.Asked;
+        if (tree.TryKeyUp(in released, out TMsg message))
+        {
+            Dispatch(ui, message);
+        }
+    }
+
     private bool EscapeEndsDrag(UiContext ui, ElementTree<TMsg> tree, in PlatformEvent platformEvent)
     {
         if (platformEvent.Key != Keys.Escape)
@@ -269,7 +313,8 @@ public abstract partial class UiApp<TMsg>
     private bool ElementKey(ElementTree<TMsg> tree, UiContext ui, in PlatformEvent platformEvent)
     {
         int cursor = -1;
-        while (tree.NextKeyHandler(
+        bool taken = false;
+        while (!taken && tree.NextKeyHandler(
             platformEvent.Key,
             platformEvent.Modifiers,
             platformEvent.Repeat,
@@ -283,13 +328,15 @@ public abstract partial class UiApp<TMsg>
                 Dispatch(ui, message);
             }
 
-            if (key == null || key.Handled)
-            {
-                return true;
-            }
+            taken = key == null || key.Handled;
         }
 
-        return false;
+        if (!platformEvent.Repeat && tree.KeyUpElement is >= 0 and int element)
+        {
+            _heldKeys.TellElement(platformEvent.Key, element, tree.Identity(element));
+        }
+
+        return taken;
     }
 
     private bool _textInputActive;

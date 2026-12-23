@@ -398,6 +398,35 @@ public sealed class ImageSource : IDisposable
         return levels;
     }
 
+    /// <summary>The picture at its full size with straight alpha, as a file holds it; null until it's ready.</summary>
+    internal RgbaImage? ToRgba()
+    {
+        if (State != ImageState.Ready)
+        {
+            return null;
+        }
+
+        ImageLevel full = _levels[0];
+        var picture = new RgbaImage(full.Width, full.Height);
+        full.Pixels.AsSpan(0, picture.Pixels.Length).CopyTo(picture.Pixels);
+        Span<byte> pixels = picture.Pixels;
+        for (int i = 0; i < pixels.Length; i += 4)
+        {
+            int alpha = pixels[i + 3];
+            if (alpha is 0 or 255)
+            {
+                continue;
+            }
+
+            for (int channel = i; channel < i + 3; channel++)
+            {
+                pixels[channel] = (byte)Math.Min(255, ((pixels[channel] * 255) + (alpha / 2)) / alpha);
+            }
+        }
+
+        return picture;
+    }
+
     private static void Premultiply(byte[] pixels)
     {
         for (int i = 0; i < pixels.Length; i += 4)

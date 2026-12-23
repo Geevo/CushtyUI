@@ -94,6 +94,11 @@ public interface IWebBridge
     /// <summary>Copies text to the browser clipboard (best-effort).</summary>
     void SetClipboardText(string text);
 
+    /// <summary>Copies a picture, a PNG file's bytes, to the browser clipboard (best-effort).</summary>
+    void SetClipboardImage(byte[] png)
+    {
+    }
+
     /// <summary>Enables or disables browser IME / soft-keyboard text input capture.</summary>
     void SetTextInputActive(bool active)
     {

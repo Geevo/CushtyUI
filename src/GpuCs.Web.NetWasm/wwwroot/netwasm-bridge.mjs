@@ -81,6 +81,12 @@ export function createNetWasmBridge(canvas) {
             document.documentElement.dir = rightToLeft ? "rtl" : "ltr";
         },
         setClipboardText: (text) => { navigator.clipboard?.writeText(text).catch(() => {}); },
+        setClipboardImage: (png) => {
+            if (globalThis.ClipboardItem) {
+                const item = new ClipboardItem({ "image/png": new Blob([png], { type: "image/png" }) });
+                navigator.clipboard?.write([item]).catch(() => {});
+            }
+        },
         setTextInputActive: (active) => {
             if (!imeInput) { return; }
             if (active) {

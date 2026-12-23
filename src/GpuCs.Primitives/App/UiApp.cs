@@ -1948,6 +1948,9 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
     protected void SetClipboard(ReadOnlySpan<char> text, ReadOnlySpan<char> html) =>
         Context.TextInput?.SetClipboard(text, html);
 
+    /// <inheritdoc cref="UiContext.SetClipboardImage"/>
+    protected bool SetClipboard(ImageSource picture) => Context.SetClipboardImage(picture);
+
     /// <summary>The text on the clipboard, empty when there is none.</summary>
     protected string ClipboardText() => Context.ClipboardText();
 

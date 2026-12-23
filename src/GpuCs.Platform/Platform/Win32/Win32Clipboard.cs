@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Text;
+using GpuCs.Diagnostics;
 
 namespace GpuCs.Platform.Win32;
 
@@ -84,6 +85,72 @@ internal static unsafe class Win32Clipboard
         {
             Win32.CloseClipboard();
         }
+    }
+
+    /// <summary>
+    /// Puts a picture on the clipboard: as a PNG, which keeps what shows through it, and as a bitmap on white for the
+    /// apps that read only those. Windows makes the other bitmap formats of that one.
+    /// </summary>
+    public static void SetImage(nint owner, RgbaImage picture)
+    {
+        byte[] png = Png.Encode(picture), bitmap = Bitmap(picture);
+        if (!Open(owner))
+        {
+            return;
+        }
+
+        try
+        {
+            Win32.EmptyClipboard();
+            Give(PngFormat, png);
+            Give(DeviceIndependentBitmap, bitmap);
+        }
+        finally
+        {
+            Win32.CloseClipboard();
+        }
+    }
+
+    private static void Give(uint format, byte[] data)
+    {
+        nint memory = Copy(data, terminator: 0);
+        if (memory != 0 && Win32.SetClipboardData(format, memory) == 0)
+        {
+            Win32.GlobalFree(memory);
+        }
+    }
+
+    // A device-independent bitmap, 24 bits a pixel: its header, then its rows from the bottom up, each a whole number
+    // of four bytes.
+    internal static byte[] Bitmap(RgbaImage picture)
+    {
+        const int InfoHeader = 40, BytesAPixel = 3;
+        int stride = ((picture.Width * BytesAPixel) + 3) & ~3;
+        byte[] bitmap = new byte[InfoHeader + (stride * picture.Height)];
+        BinaryPrimitives.WriteInt32LittleEndian(bitmap, InfoHeader);
+        BinaryPrimitives.WriteInt32LittleEndian(bitmap.AsSpan(4), picture.Width);
+        BinaryPrimitives.WriteInt32LittleEndian(bitmap.AsSpan(8), picture.Height);
+        BinaryPrimitives.WriteInt16LittleEndian(bitmap.AsSpan(12), 1); // planes
+        BinaryPrimitives.WriteInt16LittleEndian(bitmap.AsSpan(14), BytesAPixel * 8);
+        BinaryPrimitives.WriteInt32LittleEndian(bitmap.AsSpan(20), stride * picture.Height);
+        for (int y = 0; y < picture.Height; y++)
+        {
+            ReadOnlySpan<byte> source = picture.Pixels.AsSpan(y * picture.Width * 4, picture.Width * 4);
+            Span<byte> row = bitmap.AsSpan(InfoHeader + ((picture.Height - 1 - y) * stride), stride);
+            for (int x = 0; x < picture.Width; x++)
+            {
+                ReadOnlySpan<byte> pixel = source.Slice(x * 4, 4);
+                Span<byte> target = row.Slice(x * BytesAPixel, BytesAPixel);
+                target[0] = OnWhite(pixel[2], pixel[3]);
+                target[1] = OnWhite(pixel[1], pixel[3]);
+                target[2] = OnWhite(pixel[0], pixel[3]);
+            }
+        }
+
+        return bitmap;
+
+        static byte OnWhite(int channel, int alpha) =>
+            (byte)(((channel * alpha) + (255 * (255 - alpha)) + 127) / 255);
     }
 
     private static ReadOnlySpan<byte> MemoryMarshalBytes(ReadOnlySpan<char> text) =>

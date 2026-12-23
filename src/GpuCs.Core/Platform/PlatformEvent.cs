@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
+using GpuCs.Diagnostics;
 
 namespace GpuCs.Platform;
 
@@ -298,6 +299,8 @@ public interface ITextInputHost
     /// picture.
     /// </summary>
     byte[]? GetClipboardImage() => null;
+    /// <summary>Puts a picture on the clipboard, in place of what was there.</summary>
+    void SetClipboardImage(RgbaImage picture) { }
     /// <summary>
     /// Offers <paramref name="text"/> as the primary selection, the text a middle click pastes on Linux: what was last
     /// selected, in this app or another. Nothing where there is none (Windows, macOS).

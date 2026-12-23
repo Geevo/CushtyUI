@@ -745,7 +745,8 @@ internal sealed partial class ElementTree<TMsg> : IElementInspector
         for (int binding = input.KeyBindings; binding > 0; binding = _renderKeyBindings[binding - 1].Next)
         {
             ref KeyBinding<TMsg> bound = ref _renderKeyBindings[binding - 1];
-            into.Add(new(bound.Chord + where, ActionName(bound.Message), index));
+            string letGo = bound.Up ? " let go" : "";
+            into.Add(new(bound.Chord + letGo + where, ActionName(bound.Message), index));
         }
 
         into.Reverse(first, into.Count - first);

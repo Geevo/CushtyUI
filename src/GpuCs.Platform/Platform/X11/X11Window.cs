@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using GpuCs.Diagnostics;
 using GpuCs.Platform.Linux;
 
 namespace GpuCs.Platform.X11;
@@ -1018,6 +1019,9 @@ internal sealed unsafe class X11Window : IPlatformWindow
         UriList.Files(X11Connection.GetClipboardData(UriList.Type));
 
     public byte[]? GetClipboardImage() => X11Connection.GetClipboardData("image/png", "image/bmp", "image/jpeg");
+
+    public void SetClipboardImage(RgbaImage picture) =>
+        X11Connection.SetSelection(X11Atoms.Clipboard, [], [], Png.Encode(picture));
 
     public void SetPrimarySelection(ReadOnlySpan<char> text) =>
         X11Connection.SetSelection(X11Atoms.Primary, text, []);

@@ -228,6 +228,20 @@ float4 image_sample(float4 src, float2 uv) {
     return lerp(top, bottom, f.y);
 }
 
+// An image drawn larger than it is with its pixels shown, not smoothed: each is one colour to its edges, which blend
+// over the one device pixel they cross. px is how many device pixels a texel covers.
+float4 image_sample_sharp(float4 src, float2 uv, float2 px) {
+    float2 lo = floor(src.xy + float2(0.001, 0.001)) + float2(0.5, 0.5);
+    float2 hi = max(lo, ceil(src.xy + src.zw - float2(0.001, 0.001)) - float2(0.5, 0.5));
+    float2 p = clamp(uv, lo, hi) - float2(0.5, 0.5);
+    int2 i = int2(floor(p));
+    float2 f = clamp((p - floor(p) - float2(0.5, 0.5)) * max(px, float2(1.0, 1.0)) + float2(0.5, 0.5), 0.0, 1.0);
+    int2 j = min(i + int2(1, 1), int2(floor(hi - float2(0.5, 0.5))));
+    float4 top = lerp(image_atlas.Load(int3(i, 0)), image_atlas.Load(int3(j.x, i.y, 0)), f.x);
+    float4 bottom = lerp(image_atlas.Load(int3(i.x, j.y, 0)), image_atlas.Load(int3(j, 0)), f.x);
+    return lerp(top, bottom, f.y);
+}
+
 float2 erf2(float2 x) {
     float2 s = sign(x);
     float2 a = abs(x);
@@ -853,7 +867,14 @@ float4 shade(VsOut input) {
         }
 
         float2 t = (at - q.bounds.xy * s) / (q.bounds.zw * s);
-        float4 c = image_sample(q.border_color, q.border_color.xy + t * q.border_color.zw);
+        float2 uv = q.border_color.xy + t * q.border_color.zw;
+        float4 c;
+        if (q.params.w > 0.0) {
+            c = image_sample_sharp(q.border_color, uv, q.bounds.zw * s * q.params.w / q.border_color.zw);
+        } else {
+            c = image_sample(q.border_color, uv);
+        }
+
         return c * (coverage * q.params.y * q.background.a);
     }
 

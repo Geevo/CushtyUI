@@ -964,7 +964,22 @@ public static partial class HeadlessScript
     {
         bool settle = !TakeNoSettle(words, 2);
         (int key, KeyModifiers mods) = ParseKey(words[Arg(words, 1)]);
-        host.Key(key, mods);
+        string part = words.Count > 2 ? words[2] : "";
+        switch (part)
+        {
+            case "":
+                host.Key(key, mods);
+                break;
+            case "hold":
+                host.KeyDown(key, mods);
+                break;
+            case "release":
+                host.KeyUp(key, mods);
+                break;
+            default:
+                throw new ArgumentException($"key {words[1]} takes hold, release or nosettle after it, not \"{part}\"");
+        }
+
         if (settle)
         {
             host.Settle();

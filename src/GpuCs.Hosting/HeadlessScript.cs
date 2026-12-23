@@ -68,6 +68,8 @@ public static partial class HeadlessScript
         + "\n  key <combo> [nosettle]        e.g. tab, shift+tab, enter, escape, space, down, ctrl+a, backspace, "
         + "x, f5, shift+f10, menu\n"
         + """
+          key <combo> hold              press it and keep it down, as a game's keys are; again, and it repeats
+          key <combo> release           let go of it
           type "text" [nosettle]        type text into the focused element
           typeinto "name" "text"        focus a field (text, password, number or combo box), select all, type; a
                                         number is taken on key enter or as the focus leaves

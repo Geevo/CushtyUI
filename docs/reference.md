@@ -58,7 +58,7 @@ the state changes, so none re-runs `Render`.
   `Container<Command>`), and wire clicks with `[Command]`
   methods on a `partial` class (`SwitchCommand`, `PickSizeCommand(size)` for one taking a value, `MoveCommand(card, -1)` for
   one taking two: two ints, an int and an enum, or a reference and one such value). A command reaches the window in bare calls, as a render does: `Now`, `Focus("email")`,
-  `SetClipboard(text)`, `ClipboardText()`, `ClipboardFiles()`, `ClipboardImage()`,
+  `SetClipboard(text)` (or a picture, `SetClipboard(_photo)`), `ClipboardText()`, `ClipboardFiles()`, `ClipboardImage()`,
   `OpenWindow(...)`, `ShowFileDialog(...)`, and `Context` for the rest. A command is a struct holding the
   view, a delegate made once and the value, so a click allocates nothing. The window renders again after every
   command by itself; call `Invalidate()` only when state changes somewhere else (a method called from
@@ -93,7 +93,7 @@ the state changes, so none re-runs `Render`.
   `.ItemsCenter()`) takes none: its long form takes the value. A virtual list walks the rows on screen in its using,
   `foreach (int row in list.RowsOnScreen)`.
 - **Controls that keep their own value need no command**: `Slider(_volume)`, `Select(_role, options)`,
-  `Split(_split)`, `NumberField(_count)`, `DateField(_from)`, `TimeField(_start)`, `ColorField(_tint)` and the text fields
+  `Split(_split)`, `NumberField(_count)`, `MoneyField(_price)`, `DateField(_from)`, `TimeField(_start)`, `ColorField(_tint)` and the text fields
   write into their state and the window renders again. Give one a command to run code of your own when it changes.
   `SearchField(_search, "Search mail")` is a text field with a search icon in one box that takes its layout,
   `OnChange` and `OnKey` (`.Width(240).OnChange(FilterCommand).OnKey(Keys.Down, NextCommand)`); Escape clears what
@@ -105,6 +105,9 @@ the state changes, so none re-runs `Render`.
   (`9:30`, `930`, `9.30 pm`, `14:05`), shown on the language's 12 or 24 hour clock, moved to the next quarter hour by
   Up, Down and its arrows and an hour by Page Up and Page Down. `new TimeState(null)` may be left empty, and
   `_start.Time` is null while it is.
+  `MoneyField` is an amount, `_price = new MoneyState(12.50m, currency: "£")`: `_price.Value` is a `decimal`, exact to
+  the penny, and follows the typing, so a total beside it keeps up (`NumberField` reads its number on Enter or as the
+  focus leaves). The sign and the thousands' marks go where the app's language puts them.
 - **Ring and pie charts.** `.RingSlice(colour, fromDegrees, angleDegrees, thickness)` on a `Box` a slice, laid over
   each other, each with an `id`: 0 is 12 o'clock, going clockwise, and a change of either angle springs. The ends are
   square and meet the next slice's with no line between; a thickness of half the box or more leaves no hole, a pie.
@@ -286,6 +289,10 @@ the state changes, so none re-runs `Render`.
     and on any field a chord with Ctrl or Command bound on the field itself (`.OnKey(Keys.Enter, KeyModifiers.Ctrl, SendCommand)`); an
     Escape bound neither on the field nor on what it's in leaves the field. `.OnKey(KeyState, command)` sees every key, for a control reading the
     modifiers or the repeat itself, passed on when the command sets `Handled = false` (Tab never comes here);
+  - `.OnKeyUp(Keys.F8, StopCommand)`: the key let go, once a press, for hold to talk. It runs wherever the focus has
+    gone since, and when the window loses the keyboard with the key down, so nothing stays stuck on;
+  - `KeyHeld(Keys.Left)`: whether a key is down in the window now, for a game that moves while it is, in the command
+    `At(_next, StepCommand)` runs each step or in `Render()`, which runs again as keys go down and up;
   - `.OnFocusChange(command)`: the focus came into it or anything inside from outside, or left for outside, as
     `focusin` and `focusout`; `FocusIsIn("id")` in the command says which (a path field closing back to its crumbs);
   - `.OnDrag(PointerDrag, command)`: Down, Move (once a frame) and Up with the point, the travel and
@@ -413,6 +420,7 @@ private readonly SliderState _volume = new(0, 100, value: 40, step: 1);   // app
 Checkbox("Wrap long lines", _wrap, ToggleWrapCommand);
 Switch("Dark panels", _dark, ToggleDarkCommand);
 Slider(_volume).Grow();                             // sets _volume.Value; no command needed
+Slider(_volume, VolumeCommand).Grow();              // each step, and as it's let go: if (!_volume.Held) { Save(); }
 Button("Save", SaveCommand, ButtonKind.Primary);    // Standard, Primary, Destructive, Link or Ghost
 using (RadioGroup(label: "Size"))
 {
@@ -466,6 +474,7 @@ private readonly ImageSource _logo = ImageSource.Load("logo@2x.png", density: 2)
 
 Image(_photo, label: "Harbour at dusk").Width(300).Radius(12);        // height follows the aspect ratio
 Image(_photo, label: "Thumbnail").Width(120).Height(80).Fit(ImageFit.Cover); // Contain (default), Cover, Fill, None
+Image(_sprite, label: "Player").Width(320).Pixelated();               // enlarged with sharp pixels, not smoothed
 Image(_logo).Decorative();                                                   // decorative: no name needed
 Button("Save", SaveCommand).Disabled(!_dirty);                               // no clicks, focus or AT actions; dimmed
 using (Column().Disabled(_busy)) { /* the whole group is off */ }

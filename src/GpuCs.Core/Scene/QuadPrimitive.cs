@@ -60,7 +60,8 @@ internal struct QuadPrimitive
     /// <summary>
     /// A premultiplied RGBA image from the image atlas: <see cref="BorderColor"/> is the source rect in atlas
     /// texels (x, y, w, h; fractional when cropped), stretched over <see cref="Bounds"/> with bilinear filtering,
-    /// rounded by <see cref="CornerRadii"/>, faded by <see cref="Background"/>.W and <see cref="Opacity"/>.
+    /// rounded by <see cref="CornerRadii"/>, faded by <see cref="Background"/>.W and <see cref="Opacity"/>. With
+    /// <see cref="GlyphScale"/> above 0, its pixels are shown, not smoothed: how much its transform enlarges it.
     /// </summary>
     public const float KindImage = 3;
     /// <summary>

@@ -171,14 +171,13 @@ internal static class WindowEvents
         ui.EndInput();
     }
 
-    // What a window with a modal child open doesn't get: leaving, focus and size changes still arrive.
+    // What a window with a modal child open doesn't get: leaving, focus, size changes and a key let go still arrive.
     private static bool BlockedByModal(PlatformEventKind kind) => kind
         is PlatformEventKind.PointerMove
         or PlatformEventKind.PointerDown
         or PlatformEventKind.PointerUp
         or PlatformEventKind.Wheel
         or PlatformEventKind.KeyDown
-        or PlatformEventKind.KeyUp
         or PlatformEventKind.TextInput
         or PlatformEventKind.TextEditing
         or PlatformEventKind.DropBegin

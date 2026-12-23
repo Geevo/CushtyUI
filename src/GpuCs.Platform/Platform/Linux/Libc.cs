@@ -7,7 +7,7 @@ namespace GpuCs.Platform.Linux;
 internal static unsafe partial class Libc
 {
     private const string Lib = "libc";
-    public const short PollIn = 1;
+    public const short PollIn = 1, PollOut = 4;
 
     [LibraryImport(Lib, SetLastError = true)]
     public static partial int poll(PollFd* fds, nuint count, int timeout);

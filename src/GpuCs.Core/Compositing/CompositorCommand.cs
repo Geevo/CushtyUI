@@ -80,7 +80,8 @@ internal enum CommandKind : byte
     RetireVisual,
     /// <summary>
     /// Draws an image in the visual: Value = (<see cref="Imaging.ImageSource.Id"/>, <see cref="Imaging.ImageFit"/>,
-    /// a version that changes when the image finishes loading). Id 0 removes it. It paints above the fill, below text.
+    /// a version that changes when the image finishes loading, 1 to show its pixels when enlarged). Id 0 removes it.
+    /// It paints above the fill, below text.
     /// </summary>
     SetImage,
     /// <summary>
@@ -625,8 +626,15 @@ internal struct CompositorCommand
             Time = time,
         };
 
-    public static CompositorCommand Image(int id, int imageId, Imaging.ImageFit fit, int version, double time) =>
-        new() { Kind = CommandKind.SetImage, VisualId = id, Value = new(imageId, (float)fit, version, 0), Time = time };
+    public static CompositorCommand Image(
+        int id, int imageId, Imaging.ImageFit fit, int version, double time, bool pixelated = false) =>
+        new()
+        {
+            Kind = CommandKind.SetImage,
+            VisualId = id,
+            Value = new(imageId, (float)fit, version, pixelated ? 1 : 0),
+            Time = time,
+        };
 
     public static CompositorCommand Path(int id, int pathId, double time) =>
         new() { Kind = CommandKind.SetPath, VisualId = id, Value = new(pathId, 0, 0, 0), Time = time };

@@ -497,7 +497,10 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// pressed while this element or anything inside it has the focus, as <see cref="OnKey(int, TMsg)"/>:
     /// <c>.OnKey(Keys.Up, KeyModifiers.Alt, MoveUpCommand)</c>.
     /// </summary>
-    public Element<TMsg> OnKey(int key, KeyModifiers modifiers, TMsg command)
+    public Element<TMsg> OnKey(int key, KeyModifiers modifiers, TMsg command) =>
+        BindKey(new KeyChord(key, modifiers), command, up: false);
+
+    private Element<TMsg> BindKey(KeyChord chord, TMsg command, bool up)
     {
         ref InputDesc<TMsg> input = ref InputPart;
         if (_ui.KeyBindingCount == _ui.KeyBindings.Length)
@@ -507,7 +510,8 @@ public readonly partial struct Element<TMsg> where TMsg : struct
 
         _ui.KeyBindings[_ui.KeyBindingCount] = new KeyBinding<TMsg>
         {
-            Chord = new KeyChord(key, modifiers),
+            Up = up,
+            Chord = chord,
             Message = command,
             Next = input.KeyBindings,
         };
@@ -525,6 +529,22 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// <inheritdoc cref="OnKey(int, TMsg?)"/>
     public Element<TMsg> OnKey(int key, KeyModifiers modifiers, TMsg? command) =>
         command.HasValue ? OnKey(key, modifiers, command.Value) : this;
+
+    /// <summary>
+    /// Runs <paramref name="command"/> when <paramref name="key"/> is let go, having been pressed while this element or
+    /// anything inside it had the focus, with any modifiers: hold to talk is
+    /// <c>.OnKey(Keys.F8, TalkCommand).OnKeyUp(Keys.F8, StopCommand)</c> (a held key repeats its <c>OnKey</c>). It runs
+    /// once a press, wherever the focus has gone since, and when the window loses the keyboard with the key still
+    /// down. A key a text field typed, or something inside took, isn't this element's to let go. Whether a key is
+    /// down now, for a game that moves while it is, is <c>KeyHeld(Keys.Left)</c>.
+    /// </summary>
+    public Element<TMsg> OnKeyUp(int key, TMsg command) =>
+        BindKey(new KeyChord(key, KeyModifiers.None), command, up: true);
+
+    /// <summary>
+    /// As <see cref="OnKeyUp(int, TMsg)"/> when <paramref name="command"/> has one; null binds nothing.
+    /// </summary>
+    public Element<TMsg> OnKeyUp(int key, TMsg? command) => command.HasValue ? OnKeyUp(key, command.Value) : this;
 
     /// <summary>
     /// Delivers <paramref name="message"/> for each key pressed while this element, or anything inside it, has the
@@ -1009,6 +1029,17 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     public Element<TMsg> Fit(ImageFit fit)
     {
         PicturePart.Fit = fit;
+        return this;
+    }
+
+    /// <summary>
+    /// For an <see cref="Ui{TMsg}.Image"/> drawn larger than it is: shows its pixels as squares with sharp edges rather
+    /// than smoothing between them, for pixel art, an icon being drawn or a photo zoomed right in. One drawn at its
+    /// size or smaller looks the same either way.
+    /// </summary>
+    public Element<TMsg> Pixelated(bool pixelated = true)
+    {
+        PicturePart.Pixelated = pixelated;
         return this;
     }
 

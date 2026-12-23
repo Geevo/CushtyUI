@@ -11,12 +11,13 @@ namespace GpuCs.Platform.Wayland;
 internal static unsafe partial class WaylandConnection
 {
     public static nint DataDevice;
-    private const string PlainText = "text/plain;charset=utf-8", Html = "text/html";
+    private const string PlainText = "text/plain;charset=utf-8", Html = "text/html", PngType = "image/png";
 
     private static readonly Dictionary<nint, List<string>> Offers = [];
     private static nint s_selection; // the offer on the clipboard, another app's; 0 when it's ours or empty
     private static nint s_source; // our offer on the clipboard
     private static string s_copiedText = "", s_copiedHtml = "";
+    private static byte[]? s_copiedPng; // a picture, in place of text
 
     private static nint s_dropOffer;
     private static WaylandWindow? s_dropWindow;
@@ -135,8 +136,8 @@ internal static unsafe partial class WaylandConnection
         return [.. read];
     }
 
-    /// <summary>Puts text, and HTML beside it unless empty, on the clipboard.</summary>
-    public static void SetClipboard(ReadOnlySpan<char> text, ReadOnlySpan<char> html)
+    /// <summary>Puts text, and HTML beside it unless empty, on the clipboard, or a picture as a PNG.</summary>
+    public static void SetClipboard(ReadOnlySpan<char> text, ReadOnlySpan<char> html, byte[]? png = null)
     {
         if (DataDeviceManager == 0 || DataDevice == 0)
         {
@@ -145,6 +146,7 @@ internal static unsafe partial class WaylandConnection
 
         s_copiedText = text.ToString();
         s_copiedHtml = html.ToString();
+        s_copiedPng = png;
         if (s_source != 0)
         {
             Wl.Destroy(s_source, 1);
@@ -152,9 +154,17 @@ internal static unsafe partial class WaylandConnection
 
         s_source = Wl.Create(DataDeviceManager, 0, WaylandProtocols.DataSource, [default]);
         Listen(s_source, WaylandObject.DataSource);
-        Offer(s_source, PlainText);
-        Offer(s_source, "text/plain");
-        Offer(s_source, "UTF8_STRING");
+        if (png != null)
+        {
+            Offer(s_source, PngType);
+        }
+        else
+        {
+            Offer(s_source, PlainText);
+            Offer(s_source, "text/plain");
+            Offer(s_source, "UTF8_STRING");
+        }
+
         if (html.Length > 0)
         {
             Offer(s_source, Html);
@@ -172,6 +182,12 @@ internal static unsafe partial class WaylandConnection
         {
             case 1: // send(type, fd)
                 string type = Wl.Text((byte*)args[0].Pointer) ?? "";
+                if (s_copiedPng is { } png)
+                {
+                    WritePicture(args[1].Int, png);
+                    break;
+                }
+
                 WriteAndClose(args[1].Int, type == Html ? s_copiedHtml : s_copiedText);
                 break;
             case 2: // cancelled: another app's copy replaced ours
@@ -187,14 +203,27 @@ internal static unsafe partial class WaylandConnection
         }
     }
 
+    // A picture is more than a pipe holds, so it's written as fast as the other app reads it, off the app's thread.
+    private static void WritePicture(int fd, byte[] png) =>
+        ThreadPool.UnsafeQueueUserWorkItem(static to => WriteAndClose(to.fd, to.png), (fd, png), preferLocal: false);
+
     // Writes text to the pipe another app reads what we offer from, and closes our end.
-    private static void WriteAndClose(int fd, string text)
+    private static void WriteAndClose(int fd, string text) => WriteAndClose(fd, Encoding.UTF8.GetBytes(text));
+
+    private static void WriteAndClose(int fd, byte[] bytes)
     {
-        byte[] bytes = Encoding.UTF8.GetBytes(text);
+        const int PatienceMs = 5000;
         fixed (byte* data = bytes)
         {
             for (int written = 0; written < bytes.Length;)
             {
+                // The other app made the pipe, and may have made it one whose writes don't wait for room.
+                var room = new PollFd { Fd = fd, Events = Libc.PollOut };
+                if (Libc.poll(&room, 1, PatienceMs) <= 0)
+                {
+                    break;
+                }
+
                 nint count = Libc.write(fd, data + written, (nuint)(bytes.Length - written));
                 if (count <= 0)
                 {
@@ -232,9 +261,14 @@ internal static unsafe partial class WaylandConnection
     /// <summary>What another app put on the clipboard in the first of these types it offers, or null.</summary>
     public static byte[]? GetClipboardData(params string[] types)
     {
-        if (s_source != 0 || s_selection == 0 || Pick(s_selection, types) is not { } type)
+        if (s_source != 0)
         {
-            return null; // ours, which is text, or none of these
+            return types.Contains(PngType) ? s_copiedPng : null; // ours
+        }
+
+        if (s_selection == 0 || Pick(s_selection, types) is not { } type)
+        {
+            return null;
         }
 
         return Receive(s_selection, type) is { Length: > 0 } data ? data : null;

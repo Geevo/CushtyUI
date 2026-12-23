@@ -311,6 +311,7 @@ internal struct PictureDesc
 {
     public ImageSource? Image;
     public ImageFit Fit;
+    public bool Pixelated;       // an image's pixels shown when it's enlarged, not smoothed
     public VectorPath? IconPath; // drawn in the text colour, fitted into the element's box
     public PlotSeries? Plot;     // its line drawn in the text colour
     public float PlotWidth, PlotArea;

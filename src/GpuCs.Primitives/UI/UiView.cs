@@ -1,5 +1,6 @@
 using System.Numerics;
 using System.Runtime.CompilerServices;
+using GpuCs.Imaging;
 using GpuCs.Platform;
 
 namespace GpuCs.UI;
@@ -148,6 +149,9 @@ public abstract partial class UiView<TMsg> : IUiHost<TMsg> where TMsg : struct
     protected void SetClipboard(ReadOnlySpan<char> text, ReadOnlySpan<char> html) =>
         Running.TextInput?.SetClipboard(text, html);
 
+    /// <inheritdoc cref="UiContext.SetClipboardImage"/>
+    protected bool SetClipboard(ImageSource picture) => Running.SetClipboardImage(picture);
+
     /// <summary>The text on the clipboard, empty when there is none.</summary>
     protected string ClipboardText() => Running.ClipboardText();
 
@@ -267,6 +271,9 @@ public abstract partial class UiView<TMsg> : IUiHost<TMsg> where TMsg : struct
 
     /// <inheritdoc cref="UiApp{TMsg}.Modifiers"/>
     protected KeyModifiers Modifiers => RunningApp.Modifiers;
+
+    /// <inheritdoc cref="UiApp{TMsg}.KeyHeld"/>
+    protected bool KeyHeld(int key) => RunningApp.KeyHeld(key);
 
     /// <inheritdoc cref="UiApp{TMsg}.ShowFileDialog(UiContext, FileDialog, TMsg)"/>
     protected void ShowFileDialog(FileDialog dialog, TMsg onAnswer) => RunningApp.ShowFileDialog(dialog, onAnswer);

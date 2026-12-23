@@ -584,6 +584,17 @@ fn image_sample(src: vec4<f32>, uv: vec2<f32>) -> vec4<f32> {
     return textureSampleLevel(image_atlas, linear_sampler, p / dims, 0.0);
 }
 
+// Each pixel of an enlarged image one colour to its edges, which blend over the one device pixel they cross.
+fn image_sample_sharp(src: vec4<f32>, uv: vec2<f32>, px: vec2<f32>) -> vec4<f32> {
+    let dims = vec2<f32>(textureDimensions(image_atlas));
+    let lo = floor(src.xy + vec2<f32>(0.001)) + vec2<f32>(0.5);
+    let hi = max(lo, ceil(src.xy + src.zw - vec2<f32>(0.001)) - vec2<f32>(0.5));
+    let p = clamp(uv, lo, hi) - vec2<f32>(0.5);
+    let f = clamp((fract(p) - vec2<f32>(0.5)) * max(px, vec2<f32>(1.0)) + vec2<f32>(0.5), vec2<f32>(0.0), vec2<f32>(1.0));
+    let at = clamp(floor(p) + f + vec2<f32>(0.5), lo, hi);
+    return textureSampleLevel(image_atlas, linear_sampler, at / dims, 0.0);
+}
+
 fn shade(in: VsOut) -> vec4<f32> {
     let q = quads[in.instance];
     let s = globals.scale;
@@ -669,7 +680,14 @@ fn shade(in: VsOut) -> vec4<f32> {
         let coverage = clamp(0.5 - rounded_box_sdf(p, half_size, corner_radius(q, p, half_size, s)) * aa, 0.0, 1.0);
         if (coverage <= 0.0) { discard; }
         let t = (at - q.bounds.xy * s) / max(q.bounds.zw * s, vec2<f32>(1.0));
-        let c = image_sample(q.border_color, q.border_color.xy + t * q.border_color.zw);
+        let uv = q.border_color.xy + t * q.border_color.zw;
+        var c: vec4<f32>;
+        if (q.params.w > 0.0) {
+            c = image_sample_sharp(q.border_color, uv, q.bounds.zw * s * q.params.w / q.border_color.zw);
+        } else {
+            c = image_sample(q.border_color, uv);
+        }
+
         return c * (coverage * q.params.y * q.background.a);
     }
 

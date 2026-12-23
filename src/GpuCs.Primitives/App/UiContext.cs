@@ -387,6 +387,22 @@ public sealed class UiContext : ICompositorSink
     /// </summary>
     public void SetClipboardText(ReadOnlySpan<char> text) => TextInput?.SetClipboardText(text);
 
+    /// <summary>
+    /// Puts a picture on the clipboard at its full size, for an image editor, a chat or a document to paste,
+    /// see-through parts and all. False, and the clipboard as it was, when <paramref name="picture"/> hasn't loaded.
+    /// </summary>
+    public bool SetClipboardImage(ImageSource picture)
+    {
+        ArgumentNullException.ThrowIfNull(picture);
+        if (picture.ToRgba() is not { } pixels)
+        {
+            return false;
+        }
+
+        TextInput?.SetClipboardImage(pixels);
+        return true;
+    }
+
     /// <summary>The clipboard's plain text, as a Paste command reads it; "" when it holds none.</summary>
     public string ClipboardText()
     {

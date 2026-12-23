@@ -54,6 +54,7 @@ internal struct SentPicture
 {
     public int ImageId;
     public ImageFit Fit;
+    public bool Pixelated;
     public ImageState ImageState;
     public int PathId;
     public VectorPath? IconPath;    // the icon's path, held while shown: the registry holds paths only weakly

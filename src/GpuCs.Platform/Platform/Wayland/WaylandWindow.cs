@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using GpuCs.Diagnostics;
 using GpuCs.Platform.Linux;
 
 namespace GpuCs.Platform.Wayland;
@@ -962,6 +963,8 @@ internal sealed unsafe class WaylandWindow : IPlatformWindow
         UriList.Files(WaylandConnection.GetClipboardData(UriList.Type));
 
     public byte[]? GetClipboardImage() => WaylandConnection.GetClipboardData("image/png", "image/bmp", "image/jpeg");
+
+    public void SetClipboardImage(RgbaImage picture) => WaylandConnection.SetClipboard([], [], Png.Encode(picture));
 
     public void SetPrimarySelection(ReadOnlySpan<char> text) => WaylandConnection.SetPrimarySelection(text);
 

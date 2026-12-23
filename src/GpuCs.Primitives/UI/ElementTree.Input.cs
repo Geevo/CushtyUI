@@ -767,6 +767,7 @@ internal sealed partial class ElementTree<TMsg>
         {
             node = _focus.Node;
             phase = 0;
+            KeyUpElement = -1;
         }
         else
         {
@@ -792,6 +793,11 @@ internal sealed partial class ElementTree<TMsg>
             bool movesFocus = keyCode == Keys.Tab && (modifiers & ~KeyModifiers.Shift) == 0
                 && FocusedEditor is not { Suggesting: true }
                 && !(OfTheFocus(node) && BoundKey(input.KeyBindings, keyCode, modifiers) is not null);
+            if (phase == 0 && !movesFocus && KeyUpElement < 0 && BoundKeyUp(input.KeyBindings, keyCode) is not null)
+            {
+                KeyUpElement = node + 1;
+            }
+
             if (phase == 0 && !movesFocus && BoundKey(input.KeyBindings, keyCode, modifiers) is { } bound)
             {
                 cursor = (node << 1) | 1;
@@ -842,6 +848,44 @@ internal sealed partial class ElementTree<TMsg>
         return false;
     }
 
+    /// <summary>
+    /// The visual id of the innermost element the last <see cref="NextKeyHandler"/> walk came to whose
+    /// <c>OnKeyUp</c> binds the key, or -1.
+    /// </summary>
+    public int KeyUpElement { get; private set; } = -1;
+
+    /// <summary>The command of the element a key went down on, for the key let go.</summary>
+    public bool TryKeyUp(in HeldKey released, out TMsg message)
+    {
+        message = default;
+        int node = _nodes.OfVisual(released.Element);
+        if (node < 0
+            || _nodes[node].Made != released.Identity
+            || !_nodes[node].HasInput
+            || BoundKeyUp(_inputs[node].KeyBindings, released.Key) is not { } bound)
+        {
+            return false;
+        }
+
+        message = bound;
+        return true;
+    }
+
+    private TMsg? BoundKeyUp(int binding, int keyCode)
+    {
+        int key = keyCode == Keys.KeypadEnter ? Keys.Enter : keyCode;
+        for (; binding > 0; binding = _renderKeyBindings[binding - 1].Next)
+        {
+            ref KeyBinding<TMsg> bound = ref _renderKeyBindings[binding - 1];
+            if (bound.Up && bound.Chord.Key == key)
+            {
+                return bound.Message;
+            }
+        }
+
+        return null;
+    }
+
     // The command an element's OnKey(key, ...) binds to this key, the keypad's Enter as Enter.
     private TMsg? BoundKey(int binding, int keyCode, KeyModifiers modifiers)
     {
@@ -849,7 +893,7 @@ internal sealed partial class ElementTree<TMsg>
         for (; binding > 0; binding = _renderKeyBindings[binding - 1].Next)
         {
             ref KeyBinding<TMsg> bound = ref _renderKeyBindings[binding - 1];
-            if (bound.Chord.Matches(key, modifiers))
+            if (!bound.Up && bound.Chord.Matches(key, modifiers))
             {
                 return bound.Message;
             }
@@ -919,7 +963,7 @@ internal sealed partial class ElementTree<TMsg>
 
         for (int binding = input.KeyBindings; binding > 0; binding = _renderKeyBindings[binding - 1].Next)
         {
-            if (_renderKeyBindings[binding - 1].Chord.Key == keyCode)
+            if (_renderKeyBindings[binding - 1] is { Up: false } bound && bound.Chord.Key == keyCode)
             {
                 return true;
             }
