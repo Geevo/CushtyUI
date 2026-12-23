@@ -35,6 +35,12 @@ public abstract class LayoutState
     /// <summary>Places the children. Runs whenever the room, what's in it or this state has changed.</summary>
     protected abstract void OnLayout();
 
+    /// <summary>
+    /// What the children it was given lack, as <c>check</c> says it at the element's line: "a second pane, beside the
+    /// first". Null when there is nothing amiss.
+    /// </summary>
+    protected virtual string? Lacks => null;
+
     /// <summary>What places the children changed: the next render lays them out again.</summary>
     protected void Changed() => Version++;
 
@@ -60,6 +66,8 @@ public abstract class LayoutState
     }
 
     internal void Run() => OnLayout();
+
+    internal string? Lacking => Count == 0 ? null : Lacks;
 
     internal RectF RectOf(int child) => _rects[child];
 }

@@ -214,7 +214,7 @@ internal sealed class LiveScript
             _retrying = false;
             // A role after the name narrows it, and the numbers after it keep their places.
             _role = Role.None;
-            bool findsElement = _command is "click" or "menu" or "wheel" or "drag" or "thumb";
+            bool findsElement = _command is "click" or "menu" or "middleclick" or "wheel" or "drag" or "thumb";
             if (findsElement && _words.Count > 2 && Semantics.TryParseRole(_words[2], out Role role))
             {
                 _role = role;
@@ -294,12 +294,17 @@ internal sealed class LiveScript
                 _due = now + HeadlessScript.Num(words[HeadlessScript.Arg(words, 1)]);
                 _command = "";
                 return true;
-            case "click" or "menu":
+            case "click" or "menu" or "middleclick":
                 {
                     Middle(Find(words, 1), out float x, out float y);
                     x += Option(words, "dx", 0);
                     y += Option(words, "dy", 0);
-                    PointerButton button = _command == "menu" ? PointerButton.Right : PointerButton.Left;
+                    PointerButton button = _command switch
+                    {
+                        "menu" => PointerButton.Right,
+                        "middleclick" => PointerButton.Middle,
+                        _ => PointerButton.Left,
+                    };
                     ui.PostEvent(new PlatformEvent { Kind = PlatformEventKind.PointerMove, X = x, Y = y });
                     ui.PostEvent(new PlatformEvent
                     {
@@ -334,7 +339,7 @@ internal sealed class LiveScript
                         {
                             Kind = PlatformEventKind.KeyDown,
                             Key = key,
-                            Modifiers = mods,
+                            Modifiers = mods | Keys.ModifierOf(key), // down as its own press arrives, up as it's let go
                         });
                     }
 

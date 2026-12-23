@@ -40,6 +40,27 @@ internal sealed partial class TwoOfEachApp : App
 
 // A board as an app of its own draws it: it hears the wheel, a drag and a right click where they land, and
 // takes a paste.
+internal sealed partial class HeldModifierApp : App
+{
+    private readonly KeyState _key = new();
+
+    public string Heard = "";
+    public int MiddleClicks;
+
+    protected override void Render() =>
+        Box(id: "pad", label: "Pad", role: Role.Group)
+            .Size(200, 100)
+            .Focusable()
+            .OnKey(_key, KeyCommand)
+            .OnMiddleClick(MiddleCommand);
+
+    [Command]
+    private void Key() => Heard += $"{Keys.Name(_key.Key)}+{_key.Modifiers} ";
+
+    [Command]
+    private void Middle() => MiddleClicks++;
+}
+
 internal sealed partial class PlotApp : App
 {
     public readonly TextEditor Note = new("");
@@ -281,7 +302,8 @@ public class HeadlessScriptTests
     }
 
     // A session kept open reads commands piped in: each is echoed as a script's is, so the log reads as one, and a
-    // failed line doesn't end it, so the next command appended still runs.
+    // failed line doesn't end it, so the next command appended still runs; the run fails at its end, so what started it
+    // knows. At a terminal a person saw the error.
     [Test]
     public async Task APipedSessionEchoesEachCommandAndGoesOnAfterAnError()
     {
@@ -290,11 +312,78 @@ public class HeadlessScriptTests
         using var host = new HeadlessHost(app,
             new HeadlessOptions { Width = 300, Height = 100, Fonts = fonts, Render = false });
         var output = new StringWriter();
-        HeadlessScript.Execute(host, new StringReader("click \"Sned\"\nclick \"Save\"\n"), output,
+        int code = HeadlessScript.Execute(host, new StringReader("click \"Sned\"\nclick \"Save\"\n"), output,
             interactive: true, echo: true);
         string log = output.ToString();
+        await Assert.That(code).IsEqualTo(1);
         await Assert.That(log).Contains("> click \"Sned\"\nerror: ".ReplaceLineEndings());
-        await Assert.That(log).EndsWith("> click \"Save\"\nok\n".ReplaceLineEndings());
+        await Assert.That(log).EndsWith("> click \"Save\"\nok\n1 command failed\n".ReplaceLineEndings());
+    }
+
+    [Test]
+    [Arguments("click \"Sned\"\nclick \"Save\"\n", false, 0)]
+    [Arguments("click \"Save\"\nquit\n", true, 0)]
+    [Arguments("click \"Sned\"\nquit\n", true, 1)]
+    public async Task AnInteractiveSessionFailsOnlyWhenPiped(string script, bool piped, int expected)
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new SceneApp(ui => ui.Button("Save", Msg.None).Id(1));
+        using var host = new HeadlessHost(app,
+            new HeadlessOptions { Width = 300, Height = 100, Fonts = fonts, Render = false });
+        var output = new StringWriter();
+        int code = HeadlessScript.Execute(host, new StringReader(script), output, interactive: true, echo: piped);
+        await Assert.That(code).IsEqualTo(expected);
+    }
+
+    // Text in a fixed width fits at the usual size and is cut off for a person who has the system's text larger.
+    [Test]
+    public async Task SweepChecksLargerText()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new SceneApp(ui =>
+        {
+            using (ui.Column().Id(1).Pad(20).Fill(ui.Theme.Background))
+            {
+                ui.Text("Remaining").Id(2).Width(80).Wrap(false);
+            }
+        })
+        { Theme = Theme.System };
+        using var host = new HeadlessHost(app,
+            new HeadlessOptions { Width = 400, Height = 200, Fonts = fonts, Render = false });
+        host.Settle();
+        string text = Run(host, "sweep 400x200 light\n");
+        await Assert.That(text).Contains("[400x200 light text 1.5x]");
+        await Assert.That(text).Contains("1 problem(s)");
+        await Assert.That(host.Ui.TextScale).IsEqualTo(1f);
+    }
+
+    [Test]
+    public async Task AModifierIsPressedAloneAndHeldForAClick()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new HeldModifierApp();
+        using var host = new HeadlessHost(app,
+            new HeadlessOptions { Width = 300, Height = 200, Fonts = fonts, Render = false });
+        host.Settle();
+        host.Focus("Pad");
+        Run(host, "key alt\n");
+        await Assert.That(app.Heard).IsEqualTo("Alt+Alt ");
+        app.Heard = "";
+        Run(host, "key shift hold\nkey a\nkey shift release\nkey a\n");
+        await Assert.That(app.Heard).IsEqualTo("Shift+Shift A+Shift A+None ");
+        await Assert.That(Run(host, "key hyper\n")).Contains("one of those four alone");
+    }
+
+    [Test]
+    public async Task MiddleClickPressesTheWheelButton()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new HeldModifierApp();
+        using var host = new HeadlessHost(app,
+            new HeadlessOptions { Width = 300, Height = 200, Fonts = fonts, Render = false });
+        host.Settle();
+        Run(host, "middleclick \"Pad\"\nmiddleclick 20 20\n");
+        await Assert.That(app.MiddleClicks).IsEqualTo(2);
     }
 
     // A page that stacks below 500 px: Below remembers the width, and sweep with no sizes checks 499 and 500 as well as

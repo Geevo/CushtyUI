@@ -96,6 +96,66 @@ public class LanguageTests
         await Assert.That(host.Find("Settings", Role.Text)).IsNotNull();
     }
 
+    // Sweep's pseudo pass finds the words from no key as check untranslated does, each once with the size it was in,
+    // and leaves them out where asked.
+    [Test]
+    public async Task SweepFindsWordsFromNoKey()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        AppLanguage.Set("en");
+        using HeadlessHost host = CommandTests.Open(new TranslatedApp { HasOwnWords = true }, fonts);
+        host.Settle();
+        string said = HeadlessScriptTests.Run(host, "sweep 500x400 untranslated");
+        await Assert.That(said).Contains("1 problem(s)");
+        await Assert.That(said).Contains(" pseudo] ").And.Contains("shows \"Words from no key\"");
+        await Assert.That(HeadlessScriptTests.Run(host, "sweep 500x400 -untranslated"))
+            .DoesNotContain("Words from no key");
+        await Assert.That(AppLanguage.Current).IsEqualTo("en");
+    }
+
+    // What two languages break names both, not the first alone.
+    [Test]
+    public async Task SweepNamesEachLanguageAProblemIsIn()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        AppLanguage.Set("en");
+        using HeadlessHost host = CommandTests.Open(new TranslatedApp { HasNarrowTitle = true }, fonts);
+        host.Settle();
+        string said = HeadlessScriptTests.Run(host, "textscale 1.5\nsweep 500x400 light text-fit");
+        await Assert.That(said).DoesNotContain(" text 1.5x"); // the text is that large already
+        await Assert.That(said).Contains("[500x400 light pseudo+light pseudo-rtl]");
+    }
+
+    // A page not translated yet has dozens of such words: a few are shown, and what lists the rest.
+    [Test]
+    public async Task SweepShowsAFewOfManyWordsFromNoKey()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        AppLanguage.Set("en");
+        var app = new TranslatedApp { HasManyOwnWords = true };
+        using HeadlessHost host = CommandTests.Open(app, fonts);
+        host.Settle();
+        string said = HeadlessScriptTests.Run(host, "sweep 500x400");
+        await Assert.That(said).Contains("shows \"Three\"").And.Contains("3 more words from no key");
+        await Assert.That(said).DoesNotContain("shows \"Four\"");
+        await Assert.That(HeadlessScriptTests.Run(host, "sweep 500x400 untranslated")).Contains("shows \"Six\"");
+    }
+
+    // An app that opened in English goes back to it, shipped or not.
+    [Test]
+    public async Task LangResetGoesBackToTheLanguageItOpenedIn()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        AppLanguage.Set("en");
+        using HeadlessHost host = CommandTests.Open(new TranslatedApp(), fonts);
+        string said = HeadlessScriptTests.Run(host, "lang pseudo-rtl");
+        await Assert.That(said).DoesNotContain("error:");
+        await Assert.That(AppLanguage.Current).IsEqualTo("pseudo-rtl");
+        said = HeadlessScriptTests.Run(host, "lang reset");
+        await Assert.That(said).DoesNotContain("error:");
+        await Assert.That(AppLanguage.Current).IsEqualTo("en");
+    }
+
     // A language the app doesn't ship said ok and showed the page in its source language.
     [Test]
     [Arguments("lang de", false)]
@@ -197,6 +257,8 @@ internal sealed partial class TranslatedApp : App
     public bool OpensWindow;
     public bool CountsUp;
     public bool HasOwnWords;
+    public bool HasManyOwnWords;
+    public bool HasNarrowTitle;
     private int _messages = 1;
 
     public new string Language => base.Language;
@@ -212,6 +274,21 @@ internal sealed partial class TranslatedApp : App
         Switch(OpensWindow, DiscardCommand, label: Strings.NewMessages(5));
         Text(Strings.ArrivingIn(new DateOnly(2026, 3, 8), 12));
         Text($"Total {1234.5m:N2}").Untranslated();
+        if (HasNarrowTitle)
+        {
+            Text(Strings.SettingsTitle).Width(90).Wrap(false);
+        }
+
+        if (HasManyOwnWords)
+        {
+            Text("One");
+            Text("Two");
+            Text("Three");
+            Text("Four");
+            Text("Five");
+            Text("Six");
+        }
+
         if (HasOwnWords)
         {
             Text("Words from no key");

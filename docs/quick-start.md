@@ -453,7 +453,7 @@ Minus EqualsSign Backquote`, each by what it types without Shift, so Ctrl and + 
 `KeypadEnter` (a binding for `Enter` hears it too); `Application`, the context-menu key (`Menu` on some keyboards); `BrowserBack` and
 `BrowserForward`, a mouse's side buttons too. Modifiers: `KeyModifiers.Ctrl`, `Shift`, `Alt` and `Meta` (the Windows
 key, or Command on a Mac), joined with `|`. A script writes them in small letters: `key ctrl+shift+p`, `key pagedown`,
-`key ctrl+equals`.
+`key ctrl+equals`, and a modifier alone, `key alt` (`Keys.LeftAlt`).
 
 ## A test
 
@@ -489,6 +489,10 @@ is; `host.Capture()` is a picture of the window,
 `Png.Save(picture, "page.png")` (`GpuCs.Diagnostics`) a file of it or of any `RgbaImage`. `host.WaitFor(() => app.Loaded)` lets real time pass for another
 thread's work, and `Language = "ar"` in the options shows the app in Arabic while the host is open.
 `Render = false` needs no GPU, and has no `Capture`.
+
+`host.RequestClose()` closes the window as its close button does, so an app with unsaved changes can ask first
+(`host.QuitRequested` is whether it let go), and `host.Close()` ends the app without asking. Either runs its `OnClosed`,
+once, where it saves; the `using` that disposes the host doesn't.
 
 ## More, in the gpu-cs repository (not in the package)
 

@@ -118,6 +118,9 @@ internal interface IElementInspector
     /// <summary>The element <paramref name="id"/>, if it lives.</summary>
     bool TryInspect(int id, out ElementInfo info);
 
+    /// <summary>What the element's own layout says its children lack (<see cref="LayoutState.Lacks"/>).</summary>
+    string? InspectLacking(int id);
+
     /// <summary>The element a hit-tested visual belongs to, or -1.</summary>
     int ElementOfVisual(int visualId);
 
@@ -552,6 +555,9 @@ internal sealed partial class ElementTree<TMsg> : IElementInspector
     public int ElementOfVisual(int visualId) => Lives(visualId - 1) ? visualId - 1 : -1;
 
     public ColorF InspectBackground => _theme.Background;
+
+    public string? InspectLacking(int id) =>
+        Lives(id) && _nodes[id].HasInput ? _inputs[id].Layout?.Lacking : null;
 
     // Its layout with its sides as they are on screen: an inspector and the checks compare them with its bounds.
     private static LayoutStyle OnScreen(in Node node)

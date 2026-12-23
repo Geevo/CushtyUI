@@ -131,7 +131,50 @@ public class DrawerTests
         host.Settle();
         await Assert.That(host.Find("Sure?").Name).IsEqualTo("Sure?");
         await Assert.That(host.Find("Page").Bounds.Width).IsEqualTo(700);
+        await Assert.That(host.Check().Any(problem => problem.Code == "lacks-child")).IsFalse();
     }
+
+    [Test]
+    public async Task CheckSaysADrawerLacksItsPage()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        using var host = new HeadlessHost(
+            new DrawerAloneApp(), new HeadlessOptions { Width = 700, Height = 400, Fonts = fonts, Render = false });
+        host.Settle();
+        ElementProblem[] problems = [.. host.Check()];
+        Console.WriteLine(string.Join('\n', problems.Select(problem => problem.ToString())));
+        ElementProblem lacks = problems.Single(problem => problem.Code == "lacks-child");
+        await Assert.That(lacks.ToString()).Contains("lacks a page");
+        await Assert.That(lacks.SourceFile).EndsWith("DrawerTests.cs");
+    }
+}
+
+// The page after the drawer rather than in it: what is easily written first.
+internal sealed partial class DrawerAloneApp : App
+{
+    private readonly DrawerState _places = new(width: 200);
+
+    protected override void Render()
+    {
+        using (Row().Grow())
+        {
+            using (Drawer(_places, ToggleCommand))
+            {
+                using (Column(label: "Places").Pad(8))
+                {
+                    Text("Home");
+                }
+            }
+
+            using (Content("Page"))
+            {
+                Text("The page");
+            }
+        }
+    }
+
+    [Command]
+    private void Toggle() => _places.Toggle();
 }
 
 internal sealed partial class DrawerDialogApp : App

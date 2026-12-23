@@ -35,7 +35,8 @@ The loop for a page you wrote:
    4.5:1, rows with no id and more, one line a problem with `file:line` and a fix in the framework's calls.
 2. `sweep`: `check` at the window's smallest size, each side of each breakpoint (`Below`, `ByWidth`,
    a container's `panel.Below`) and its own size, light and dark, then at scales 1.5 and 2 (`scale 2` alone
-   moves the window to such a screen). A layout breaks most often at a breakpoint
+   moves the window to such a screen), with the system's text 1.5 times as large (`textscale 1.5`) and in the
+   pseudo languages, where it finds words from no key too. A layout breaks most often at a breakpoint
    itself. A state the page reaches by input (an error shown, a dialog open) is checked by getting there first:
    `click "Invite"; sweep`.
 3. `shot page.png`, or `shot part.png "Order" group` for one element scrolled into view, then look at the

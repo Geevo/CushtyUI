@@ -47,6 +47,19 @@ public class ClosingTests
         await Assert.That(app.Saved).IsEqualTo(1);
     }
 
+    // Without asking, as a test ends an app to see what it saves; closing it again tells it no more.
+    [Test]
+    public async Task ATestClosesTheApp()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new SavingApp();
+        using HeadlessHost host = Open(app, fonts);
+        host.Close();
+        host.Close();
+        host.RequestClose();
+        await Assert.That(app.Saved).IsEqualTo(1);
+    }
+
     [Test]
     [Arguments("size 300 200\n", 0)]
     [Arguments("size 300 200\nquit\n", 0)]

@@ -663,6 +663,7 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
             };
         }
 
+        StartLanguage = root?.StartLanguage ?? options.Language ?? AppLanguage.Current;
         if (root is null && options.Language is { } language)
         {
             _languageBefore = AppLanguage.Current;
@@ -1004,6 +1005,7 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
             Pointer = new Vector2(platformEvent.X, platformEvent.Y);
         }
 
+        platformEvent.Modifiers |= _root._modifiersDown;
         Ui.PostEvent(platformEvent);
     }
 
@@ -1049,10 +1051,11 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
     }
 
     /// <summary>
-    /// The app has ended, as the desktop host ends one: the other windows close, then the main one, each told by its
-    /// <c>OnClosed</c>, once. A script's end calls it too; disposing a host doesn't.
+    /// Ends the app without asking it, as the system does one it can't wait for: the other windows close, then the main
+    /// one, each told by its <c>OnClosed</c>, once, where an app saves. <see cref="RequestClose"/> asks first, as the
+    /// close button does. Disposing a host calls neither.
     /// </summary>
-    internal void Close()
+    public void Close()
     {
         if (_closed)
         {
@@ -1074,6 +1077,9 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
             _app.OnClosed(Ui);
         }
     }
+
+    /// <summary>The app describes the window again at the next <see cref="Pump"/>, whatever changed.</summary>
+    internal void RenderAgain() => _app.RenderAgain();
 
     /// <summary>The window's size as the app started it, and the smallest it allows (0 where it sets none).</summary>
     public (int Width, int Height, int MinWidth, int MinHeight) StartSize =>
@@ -1116,6 +1122,9 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
     private int _pumps, _allocatingPumps;
     private bool _closed;
     private readonly string? _languageBefore;
+
+    /// <summary>The language the app opened in, which a script's <c>lang reset</c> goes back to.</summary>
+    internal string StartLanguage { get; }
 
     private void PumpOne()
     {
@@ -2051,9 +2060,19 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
         Pump();
     }
 
-    /// <summary>Presses and lets go of a key (<see cref="Keys"/>) with these modifiers held, and handles it.</summary>
+    /// <summary>
+    /// Presses and lets go of a key (<see cref="Keys"/>) with these modifiers held, and handles it. A modifier's own
+    /// key, <c>Key(Keys.LeftAlt)</c>, is pressed alone.
+    /// </summary>
     public void Key(int key, KeyModifiers modifiers = KeyModifiers.None)
     {
+        if (Keys.IsModifier(key))
+        {
+            KeyDown(key, modifiers);
+            KeyUp(key, modifiers);
+            return;
+        }
+
         Post(new PlatformEvent { Kind = PlatformEventKind.KeyDown, Key = key, Modifiers = modifiers });
         Post(new PlatformEvent { Kind = PlatformEventKind.KeyUp, Key = key, Modifiers = modifiers });
         Pump();
@@ -2061,10 +2080,11 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
 
     /// <summary>
     /// Presses a key and holds it, until <see cref="KeyUp"/>; called again while it's held, it repeats, as a keyboard's
-    /// does.
+    /// does. A modifier's own key (<see cref="Keys.LeftShift"/>) is held for the clicks, wheels and keys until then.
     /// </summary>
     public void KeyDown(int key, KeyModifiers modifiers = KeyModifiers.None)
     {
+        _root._modifiersDown |= Keys.ModifierOf(key);
         bool repeat = !_keysDown.Add(key);
         Post(new PlatformEvent
         {
@@ -2080,11 +2100,13 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
     public void KeyUp(int key, KeyModifiers modifiers = KeyModifiers.None)
     {
         _keysDown.Remove(key);
+        _root._modifiersDown &= ~Keys.ModifierOf(key);
         Post(new PlatformEvent { Kind = PlatformEventKind.KeyUp, Key = key, Modifiers = modifiers });
         Pump();
     }
 
     private readonly HashSet<int> _keysDown = [];
+    private KeyModifiers _modifiersDown; // by their own keys, for every window: the root's is the one read
 
     /// <summary>Types text as committed text input (as a keyboard without an IME delivers it).</summary>
     public void Type(ReadOnlySpan<char> text)

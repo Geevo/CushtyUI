@@ -1550,9 +1550,10 @@ A debug build has two pseudo languages more, made from the source file: `lang ps
 third longer, accented and bracketed, `⟦Àdd ñöţé···⟧`, so text cut off in a longer language shows at once and text
 with no brackets came from no key; `lang pseudo-rtl` the same, right to left. `check untranslated`, in either, lists
 the words shown and the names a screen reader says that came from no key, each at its line; the person's own words
-(a note's body, a name) are marked `.Untranslated()`, which changes nothing on screen. On a page showing words from
-keys, `sweep` checks each size in both after the usual passes, and says what they found that the others didn't
-(`[800x600 light pseudo]`); `sweep fr ar` checks in the languages named. A release build has neither
+(a note's body, a name) are marked `.Untranslated()`, which changes nothing on screen. `lang reset` goes back to the
+language the app opened in. On a page showing words from keys, `sweep` checks each size in both after the usual
+passes, and says what they found that the others didn't (`[800x600 light pseudo]`), the first few words from no key
+with it: `sweep untranslated` lists them all, `sweep -untranslated` none. `sweep fr ar` checks in the languages named. A release build has neither
 (`-p:GpuCsPseudoLanguages=true` adds them).
 
 In a language written right to left (Arabic, Hebrew, Persian, Urdu, `pseudo-rtl`) the window is laid out turned
@@ -1724,7 +1725,7 @@ drives them, and saves screenshots:
 
 ```bash
 dotnet run --project samples/Gallery -- --headless script.txt   # stops at the first error, exit code 1
-dotnet run --project samples/Gallery -- --headless              # commands from stdin, one at a time; goes on past errors, exit code 0
+dotnet run --project samples/Gallery -- --headless              # commands from stdin, one at a time; goes on past errors, exit code 1 at the end if one failed (0 typed at a terminal)
 dotnet run --project samples/Gallery -- --headless -c "size 900 640; check; shot c.png"   # commands inline, ; between
 ```
 
@@ -1741,7 +1742,10 @@ scroll "Conversation" bottom        # or top: as far as it goes
 click "Rename" #2                   # the second of two elements of that name, as the error listing them numbers them
 wait "Reply arrived" 5              # real time passes, what other threads post running, until it's there (wait 2: two seconds, the page as it is then, its own work still running)
 menu "build.log (0)"                # right click: opens its context menu, if it has one
+middleclick "Report" tab            # the wheel's button; middleclick 420 310 at a point
 key ctrl+s
+key alt                             # a modifier alone: alt, shift, ctrl or meta
+key shift hold                      # held for the clicks, wheels and keys after it, until key shift release
 drag "Item 3" "Done"               # in an app with draggable rows: press, move in steps, release
 dropfile "Attachments" /tmp/a.txt   # files dropped from another app (droptext for text)
 clipboard files /tmp/a.png   # or text "..." or image <file>, as a copy in another app leaves it; key ctrl+v pastes
@@ -1756,6 +1760,7 @@ size 900 640                        # lay the window out at another size
 theme light                         # as if the system switched to light
 lang fr                             # the app's Strings in French, every window rendered again (lang alone: which, and what ships)
 lang pseudo                         # a debug build's words longer, accented, bracketed; pseudo-rtl right to left too
+lang reset                          # back to the language the app opened in
 lang report                         # each language shipped: how many keys it has, the ones it lacks (debug build)
 check untranslated                  # in a pseudo language: words shown that came from no key, at their lines
 tree "Settings" depth=2             # elements with bounds, flags and the app's line: Button "Save" [..]  #3 · Toolbar · Pages/Edit.cs:212
@@ -1765,7 +1770,7 @@ actions "Invoice" listitem          # what it does: "click, Space or Enter → I
 find "Notes" full                   # a value past 200 characters is cut, with its length, unless full (dump, actions too)
 check                               # what a person would trip on, each with file:line and a fix (see below)
 sweep shots=out                     # check at the smallest size, each side of each breakpoint and its own size, light and dark,
-                                    # then at scales 1.5 and 2
+                                    # then at scales 1.5 and 2, with larger text, and in the pseudo languages
 scale 2                             # the window on a screen of another scale: same logical size, twice the pixels
 diff before.png after.png out=d.png # where two pictures differ, as a box in logical px (one picture: against now)
 alloc scroll "Inbox" 600            # what the app's frames allocated while the command ran (run it once before)
@@ -1812,7 +1817,7 @@ a letter or two before an ellipsis or a word a line (`squeezed`) and text under 
 (a loop) with no id (`no-id`), a tile alone on the last line of a wrapping row (`lone-item`), a grid
 child with a fixed width narrower than its cell (`cell-fill`), text at the very edge of the card it sits on
 (`no-padding`), content running past a card that doesn't clip it (`spills`) and a control whose shortcut another one with the same chord answers first from everywhere but the control itself (`shortcut`), and a box that draws nothing and takes nothing lying over a control, which takes its clicks (`covered`; give it `.HitTest(false)`), and an element whose size or place isn't a number,
-`float.NaN` given for no size where `Length.Auto` is meant (`not-a-number`). `ColorF.ReadableOn(background)`, `Theme.AccentText` and `Theme.Readable(text,
+`float.NaN` given for no size where `Length.Auto` is meant (`not-a-number`), and a control missing one of the children it lays out, a `Drawer` with its panel and no page in it (`lacks-child`; a `LayoutState` of the app's own says so in `Lacks`). `ColorF.ReadableOn(background)`, `Theme.AccentText` and `Theme.Readable(text,
 tint)` give a colour that passes. `check text-fit cut-off` checks only those; `check -contrast` leaves one
 out. Decorations, disabled text and content inside a scroller are left alone. A problem the same line causes
 many times (a list's rows) is reported once with how many. `sweep` runs `check` at the smallest size the
@@ -1820,7 +1825,8 @@ window allows (`WindowOptions.MinWidth`, `MinHeight`), just under and at each wi
 at its own, in light and dark, then each of those sizes at scales 1.5 and 2 (as laptops' screens have) in the
 first theme, or at the sizes and themes given (`sweep 800x600 1400x900 dark`), labels each problem
 `[800x600 dark]` or `[800x600 light@2x]` (`light+dark` where it's found in each; a problem at every scale says
-none) and goes back to where it was. A layout that changes with the window says where with
+none), then with the system's text at 1.5 times its size, saying what only that broke (`[800x600 light text
+1.5x]`: `Width(44)` round "100%"), and goes back to where it was. A layout that changes with the window says where with
 `Below(1200)`, `ByWidth(1200, narrow, wide)` or `ByWidth(900, small, 1300, medium, large)`, and `Ui`
 remembers each width asked (`Ui.Breakpoints`), so `sweep` finds them with nothing to keep in step: the tightest
 a wide layout gets, at the breakpoint itself, is where it most often breaks. A part of a page that lays out by the
@@ -1837,7 +1843,7 @@ element has, prints `note: ...` before the `ok` of the command that caused it. `
 them all. `GPUCS_HEADLESS_GPU=0` runs with no GPU (everything but `capture`), and
 `GPUCS_HEADLESS_SCALE=1.5` sets the pixel density, and `GPUCS_HEADLESS_SHUFFLE=random` (or a seed) runs the rest
 of awaiting commands shuffled, printing the seed. In tests, `HeadlessHost` does the same from C#
-(`host.Click("Save", Role.Button)`, `host.FindAll("Save")`, `host.Dump()`, `host.Capture()`); docs/quick-start.md has
+(`host.Click("Save", Role.Button)`, `host.FindAll("Save")`, `host.Dump()`, `host.Capture()`, `host.Close()`); docs/quick-start.md has
 a whole test.
 
 ## Analyzers: mistakes found as you type

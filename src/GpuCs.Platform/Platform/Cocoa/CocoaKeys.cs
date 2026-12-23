@@ -6,12 +6,6 @@ namespace GpuCs.Platform.Cocoa;
 /// </summary>
 internal static class CocoaKeys
 {
-    private const int Mask = 1 << 30;
-
-    // The modifier keys as SDL's scancodes number them, which Keys.IsModifier reads.
-    private const int LeftCtrl = Mask | 224, LeftShift = Mask | 225, LeftAlt = Mask | 226, LeftMeta = Mask | 227;
-    private const int RightCtrl = Mask | 228, RightShift = Mask | 229, RightAlt = Mask | 230, RightMeta = Mask | 231;
-
     /// <summary>The key for a key code that types nothing (Return, the arrows, F5, a modifier), or 0.</summary>
     public static int Named(ushort keyCode) => keyCode switch
     {
@@ -44,14 +38,14 @@ internal static class CocoaKeys
         0x67 => Keys.F11,
         0x6F => Keys.F12,
         0x6E => Keys.Application, // kVK_ContextualMenu
-        0x37 => LeftCtrl, // Command, the Mac's Ctrl: what a shortcut is held with
-        0x36 => RightCtrl,
-        0x38 => LeftShift,
-        0x3C => RightShift,
-        0x3A => LeftAlt, // Option
-        0x3D => RightAlt,
-        0x3B => LeftMeta, // Control
-        0x3E => RightMeta,
+        0x37 => Keys.LeftCtrl, // Command, the Mac's Ctrl: what a shortcut is held with
+        0x36 => Keys.RightCtrl,
+        0x38 => Keys.LeftShift,
+        0x3C => Keys.RightShift,
+        0x3A => Keys.LeftAlt, // Option
+        0x3D => Keys.RightAlt,
+        0x3B => Keys.LeftMeta, // Control
+        0x3E => Keys.RightMeta,
         _ => 0,
     };
 

@@ -57,7 +57,8 @@ internal static class ElementChecks
           covered      a control under a box that draws nothing and takes nothing, which takes its clicks
           not-a-number a size, place or opacity worked out as NaN, which draws nothing
           two-content  a second Content() (main landmark) in one window: a window shows one, and is named after it
-          untranslated (asked for by name, in lang pseudo) words shown or named that came from no key
+          lacks-child  a control that lays out several children without one of them: a Drawer with no page in it
+          untranslated (by check when named, in lang pseudo, and by sweep) words shown or named that came from no key
         """;
 
     /// <summary>Whether <paramref name="code"/> is one of the problem codes in <see cref="Codes"/>.</summary>
@@ -513,6 +514,12 @@ internal static class ElementChecks
                     "has a size or place that isn't a number (NaN), so it can't be laid out or seen.",
                     "give Length.Auto for no size rather than float.NaN, or keep a size worked out from 0 / 0."));
                 return;
+            }
+
+            if (tree.InspectLacking(element.Id) is { } lacking)
+            {
+                problems.Add(Problem(tree, element, "lacks-child", $"lacks {lacking}.",
+                    "describe it inside this one's using, after what's there, rather than after the using."));
             }
 
             float opacity = around.Opacity * element.Paint.Opacity;

@@ -43,6 +43,7 @@ public static partial class HeadlessScript
           click <x> <y> [keys] [double] click at a point (logical px)
           click <x> <y> clicks <n>      one press the system counts as the nth of quick ones: whether a press
                                         after one on a neighbouring row is a double click
+          middleclick "name" [role]     press the wheel's button on an element; middleclick <x> <y> at a point
           menu "name" [role]            right-click an element (opens its context menu)
           menu <x> <y>                  right-click a point (logical px)
           drag "from" [role] [#n] "to" [role] [#n] [keys] [hold] [nosettle]
@@ -66,10 +67,11 @@ public static partial class HeadlessScript
           focus "name" [role]           press Tab until the element has focus
         """
         + "\n  key <combo> [nosettle]        e.g. tab, shift+tab, enter, escape, space, down, ctrl+a, backspace, "
-        + "x, f5, shift+f10, menu\n"
+        + "x, f5, shift+f10, menu; alt, shift, ctrl or meta alone\n"
         + """
           key <combo> hold              press it and keep it down, as a game's keys are; again, and it repeats
-          key <combo> release           let go of it
+          key <combo> release           let go of it; a click, a wheel or a key between key shift hold and
+                                        key shift release has Shift held
           type "text" [nosettle]        type text into the focused element
           typeinto "name" "text"        focus a field (text, password, number or combo box), select all, type; a
                                         number is taken on key enter or as the focus leaves
@@ -105,6 +107,7 @@ public static partial class HeadlessScript
                                         every window renders again; alone, the language and those it ships;
                                         pseudo (words longer, accented, bracketed) and pseudo-rtl (and right to
                                         left) in a debug build, where check untranslated finds words from no key
+          lang reset                    back to the language the app started in
           lang report                   for a translator: each language shipped, its keys and those it lacks
           textscale <n>                 change the system's text size, as a multiple (1.25 makes 14 px 17.5)
           scale <n>                     move the window to a screen of another scale (physical px per logical px,
@@ -126,8 +129,9 @@ public static partial class HeadlessScript
                                         then go back; then each size at the scales 1, 1.5 and 2 (but its own), in
                                         the first theme; fails as check does, each problem with its size, theme and
                                         scale (light@2x); an app with a theme of its own is checked in it alone;
-                                        then each size in pseudo and pseudo-rtl (a debug build), or in the
-                                        languages named (sweep fr ar pseudo-rtl)
+                                        then each size with the system's text at 1.5 times its size (light text
+                                        1.5x); then in pseudo and pseudo-rtl (a debug build), where it finds words
+                                        from no key too, or in the languages named (sweep fr ar pseudo-rtl)
           diff <a.png> [b.png] [out=<diff.png>] [tolerance=N]
                                         where two images differ (one: against the window now), as a box in
                                         logical px, with the difference in red in out=
@@ -201,7 +205,8 @@ public static partial class HeadlessScript
     /// <summary>
     /// Runs a script on an app and returns the process's exit code: 0, or 1 where a command failed or <c>check</c>
     /// found something. <paramref name="source"/> is a file's path, the commands themselves with
-    /// <paramref name="inline"/>, or <c>-</c> for stdin, where a failed command is reported and doesn't count.
+    /// <paramref name="inline"/>, or <c>-</c> for stdin, which goes on past a failed command: piped in, the code is
+    /// still 1 at the end, while at a terminal, where a person sees each answer, it is 0.
     /// </summary>
     public static int Run(AppBase app, WindowOptions window, DesktopOptions options, string source, bool inline = false)
     {
@@ -246,7 +251,7 @@ public static partial class HeadlessScript
             $"[gpu-cs] headless {window.Width}x{window.Height} at {scale:0.##}x, {host.ThemeDescription} | "
                 + $"{host.RendererDescription}{prompt}");
         // Piped in (tail -f cmds.txt | app --headless, a session kept open), each command is echoed as a script's is,
-        // so the log reads as one, and a failed line doesn't end it, as at a terminal.
+        // so the log reads as one, and a failed line doesn't end it, as at a terminal, but fails the run at its end.
         try
         {
             return Execute(host, input, Console.Out, interactive, echo: interactive && Console.IsInputRedirected);
@@ -280,7 +285,8 @@ public static partial class HeadlessScript
     }
 
     /// <summary>
-    /// Runs commands from <paramref name="input"/> against <paramref name="host"/>; 1 if a script line failed.
+    /// Runs commands from <paramref name="input"/> against <paramref name="host"/>; 1 if a line of a script failed,
+    /// or, with <paramref name="echo"/>, one piped to an <paramref name="interactive"/> session.
     /// </summary>
     public static int Execute(
         HeadlessHost host,
@@ -292,6 +298,7 @@ public static partial class HeadlessScript
         host.Settle(untilAutoScroll: true); // a drag held at an edge from the last script scrolls as advance says
         int lineNumber = 0;
         int result = 0;
+        int failed = 0;
         int patches = host.Patches;
         while (input.ReadLine() is { } line)
         {
@@ -337,6 +344,7 @@ public static partial class HeadlessScript
             {
                 string where = interactive ? "" : $"line {lineNumber}: ";
                 output.WriteLine($"error: {where}{problems.Message}");
+                failed++;
                 result = 1; // the rest of the script still runs: the shot after a check is what shows the problem
             }
             catch (Exception error) when (error
@@ -348,6 +356,7 @@ public static partial class HeadlessScript
             {
                 string where = interactive ? "" : $"line {lineNumber}: ";
                 output.WriteLine($"error: {where}{error.Message}");
+                failed++;
                 if (!interactive)
                 {
                     host.Close();
@@ -364,7 +373,14 @@ public static partial class HeadlessScript
         }
 
         host.Close();
-        return result;
+        if (interactive && echo && failed > 0)
+        {
+            output.WriteLine(failed == 1 ? "1 command failed" : $"{failed} commands failed");
+            output.Flush();
+            return 1;
+        }
+
+        return interactive ? 0 : result;
     }
 
     // The app closed with commands left: the script asked for what it didn't get, so it says so and fails.
@@ -650,26 +666,9 @@ public static partial class HeadlessScript
     private static List<string> Report(HeadlessHost host, HashSet<string> only, HashSet<string> skip) =>
         Problems(host, only, skip).ConvertAll(problem => problem.Line + Alike(problem.Alike));
 
-    // The words from no key, each line once with how many alike (a loop's rows).
-    private static List<string> Untranslated(HeadlessHost host)
-    {
-        var counts = new Dictionary<string, (string Line, int Count)>();
-        var order = new List<string>();
-        foreach (ElementProblem problem in ElementChecks.Untranslated(host.Elements))
-        {
-            string key = problem.SourceFile != null ? problem.Where : problem.ToString();
-            if (counts.TryGetValue(key, out (string Line, int Count) seen))
-            {
-                counts[key] = (seen.Line, seen.Count + 1);
-                continue;
-            }
-
-            counts[key] = (problem.ToString(), 1);
-            order.Add(key);
-        }
-
-        return order.ConvertAll(key => counts[key].Line + Alike(counts[key].Count));
-    }
+    // The words from no key.
+    private static List<(string Key, string Line, int Alike)> Untranslated(HeadlessHost host) =>
+        OneACause(ElementChecks.Untranslated(host.Elements));
 
     // " (8 alike)" after a problem a loop's rows repeat.
     private static string Alike(int alike) => alike > 1 ? $" ({alike} alike)" : "";
@@ -677,19 +676,20 @@ public static partial class HeadlessScript
     private static List<(string Key, string Line, int Alike)> Problems(
         HeadlessHost host,
         HashSet<string> only,
-        HashSet<string> skip)
+        HashSet<string> skip) =>
+        OneACause(host.Check().Where(problem => Wanted(problem.Code, only, skip)));
+
+    // Whether the problems of a code were asked for: those named, or all but those left out.
+    private static bool Wanted(string code, HashSet<string> only, HashSet<string> skip) =>
+        (only.Count == 0 || only.Contains(code)) && !skip.Contains(code);
+
+    // One line per cause: a loop's rows that differ only in their text ("Maya", "Theo") are one problem at one line.
+    private static List<(string Key, string Line, int Alike)> OneACause(IEnumerable<ElementProblem> problems)
     {
-        // One line per cause: a loop's rows that differ only in their text ("Maya", "Theo") are one problem at one
-        // line.
         var counts = new Dictionary<string, (string Line, int Count)>();
         var order = new List<string>();
-        foreach (ElementProblem problem in host.Check())
+        foreach (ElementProblem problem in problems)
         {
-            if ((only.Count > 0 && !only.Contains(problem.Code)) || skip.Contains(problem.Code))
-            {
-                continue;
-            }
-
             string key = problem.SourceFile != null ? $"{problem.Where}: {problem.Code}" : problem.ToString();
             if (counts.TryGetValue(key, out (string Line, int Count) seen))
             {
@@ -777,6 +777,73 @@ public static partial class HeadlessScript
         string? Shots,
         List<string> Languages);
 
+    // What a sweep has found so far, each problem once with where, and the pass it is on.
+    private sealed class SweepFindings
+    {
+        private readonly Dictionary<string, (List<string> Where, int Alike, string Line)> _found = [];
+        private readonly List<string> _order = [];
+        private readonly List<string> _untranslated = [];
+        private HashSet<string> _before = [];
+
+        // What the pass changes besides the size, theme and scale, as a label says it: " text 1.5x", " pseudo".
+        public string Pass { get; private set; } = "";
+
+        // Whether this pass looks for words from no key too.
+        public bool FindsUntranslated { get; private set; }
+
+        public int Count => _order.Count + _untranslated.Count;
+
+        public void Begin(string pass, bool findsUntranslated = false)
+        {
+            Pass = pass;
+            FindsUntranslated = findsUntranslated;
+        }
+
+        // The passes from here say only what they broke: a problem found before them too keeps the places it has.
+        public void KeepPlaces() => _before = [.. _found.Keys];
+
+        public void Add(
+            string label, List<(string Key, string Line, int Alike)> problems, bool untranslated = false)
+        {
+            foreach ((string key, string line, int alike) in problems)
+            {
+                if (_before.Contains(key))
+                {
+                    continue;
+                }
+
+                if (!_found.TryGetValue(key, out (List<string> Where, int Alike, string Line) entry))
+                {
+                    entry = ([], 0, line);
+                    (untranslated ? _untranslated : _order).Add(key);
+                }
+
+                entry.Where.Add(label);
+                _found[key] = (entry.Where, Math.Max(entry.Alike, alike), entry.Line);
+            }
+        }
+
+        // The words from no key last, and only the first few unless all were asked for: a page not translated yet has
+        // dozens, which would bury the rest.
+        public List<string> Lines(bool everyUntranslated)
+        {
+            const int Few = 3;
+            List<string> lines = _order.ConvertAll(LineOf);
+            int shown = everyUntranslated || _untranslated.Count <= Few + 1 ? _untranslated.Count : Few;
+            lines.AddRange(_untranslated.Take(shown).Select(LineOf));
+            if (shown < _untranslated.Count)
+            {
+                int more = _untranslated.Count - shown;
+                lines.Add($"... and {more} more words from no key: sweep untranslated lists them");
+            }
+
+            return lines;
+        }
+
+        private string LineOf(string key) =>
+            $"[{Places(_found[key].Where)}] {_found[key].Line}{Alike(_found[key].Alike)}";
+    }
+
     // check at each size and theme, a shot of each when asked, then back to where it was.
     private static void Sweep(HeadlessHost root, List<string> words, TextWriter output)
     {
@@ -785,6 +852,7 @@ public static partial class HeadlessScript
         float nowWidth = host.Ui.Width;
         float nowHeight = host.Ui.Height;
         float nowScale = host.Ui.Scale;
+        float nowTextScale = host.Ui.TextScale;
         SystemTheme nowTheme = host.Ui.SystemTheme;
         string nowLanguage = AppLanguage.Current;
         List<(float W, float H)> sizes = request.Sizes;
@@ -817,12 +885,12 @@ public static partial class HeadlessScript
 
         // Each size again in the pseudo languages, when the build has them: words a third longer find what is cut
         // off in German or Finnish, and pseudo-rtl what doesn't turn round for Arabic or Hebrew.
-        // A page that shows no words from keys looks the same in them: it's rendered once, a pixel wider, to see.
+        // A page that shows no words from keys looks the same in them: it's rendered once to see.
         List<string> languages = request.Languages;
         if (languages.Count == 0 && AppLanguage.HasPseudo)
         {
             int keysRead = StringBook.KeysRead;
-            host.Resize(nowWidth + 1, nowHeight);
+            host.RenderAgain();
             root.Settle();
             if (StringBook.KeysRead != keysRead)
             {
@@ -830,17 +898,25 @@ public static partial class HeadlessScript
             }
         }
 
+        // The words from no key show without brackets in either pseudo language: looked for in the first.
+        string? bracketed = languages.Find(AppLanguage.IsPseudo);
+        if (bracketed == null && request.Only.Contains(UntranslatedCode))
+        {
+            throw new ArgumentException(
+                "sweep untranslated looks for words from no key in the pseudo languages, and this page shows none "
+                    + "from one, or the build has no pseudo languages (a debug build does)");
+        }
+
         // A problem found at several sizes and themes is one problem: printed once with where it was found, as
         // check prints a list's rows once (a narrow column in 8 rows at 2 themes was 16 lines, 4.6 KB).
-        var found = new Dictionary<string, (List<string> Where, int Alike, string Line)>();
-        var order = new List<string>();
+        var found = new SweepFindings();
         try
         {
             foreach ((float width, float height) in sizes)
             {
                 foreach (SystemTheme theme in themes)
                 {
-                    SweepOne(root, host, request, (width, height), theme, follows, found, order, output);
+                    SweepOne(root, host, request, (width, height), theme, follows, found, output);
                 }
             }
 
@@ -856,7 +932,7 @@ public static partial class HeadlessScript
                 host.SetScale(scale);
                 foreach ((float width, float height) in sizes)
                 {
-                    SweepOne(root, host, request, (width, height), themes[0], follows, found, order, output);
+                    SweepOne(root, host, request, (width, height), themes[0], follows, found, output);
                 }
             }
 
@@ -865,22 +941,41 @@ public static partial class HeadlessScript
                 host.SetScale(nowScale);
             }
 
-            // A language pass says what the language broke: a problem the passes before found too keeps their places.
-            HashSet<string> foundBefore = [.. found.Keys];
+            // Then with the system's text larger, as people who read small text badly set it: what holds text in a
+            // fixed width or height cuts it off there.
+            if (nowTextScale < SweepTextScale)
+            {
+                found.KeepPlaces();
+                found.Begin(string.Create(CultureInfo.InvariantCulture, $" text {SweepTextScale:0.##}x"));
+                root.SetSystemPreferences(host.Ui.SystemReducedMotion, SweepTextScale);
+                foreach ((float width, float height) in sizes)
+                {
+                    SweepOne(root, host, request, (width, height), themes[0], follows, found, output);
+                }
+
+                root.SetSystemPreferences(host.Ui.SystemReducedMotion, nowTextScale);
+            }
+
+            found.KeepPlaces(); // once for them all: one that two languages break says both
+            bool wantsUntranslated = Wanted(UntranslatedCode, request.Only, request.Skip);
             foreach (string language in languages)
             {
+                found.Begin(" " + language, wantsUntranslated && language == bracketed);
                 AppLanguage.Set(language);
                 foreach ((float width, float height) in sizes)
                 {
-                    SweepOne(
-                        root, host, request, (width, height), themes[0], follows, found, order, output,
-                        foundBefore);
+                    SweepOne(root, host, request, (width, height), themes[0], follows, found, output);
                 }
             }
         }
         finally
         {
             AppLanguage.Set(nowLanguage);
+            if (host.Ui.TextScale != nowTextScale)
+            {
+                root.SetSystemPreferences(host.Ui.SystemReducedMotion, nowTextScale);
+            }
+
             if (host.Ui.Scale != nowScale)
             {
                 host.SetScale(nowScale);
@@ -891,16 +986,20 @@ public static partial class HeadlessScript
             root.Settle();
         }
 
-        if (order.Count > 0)
+        if (found.Count > 0)
         {
-            List<string> each = order.ConvertAll(key =>
-                $"[{Places(found[key].Where)}] {found[key].Line}{Alike(found[key].Alike)}");
-            throw new ProblemsFound($"{order.Count} problem(s):\n" + string.Join('\n', each));
+            List<string> lines = found.Lines(everyUntranslated: request.Only.Contains(UntranslatedCode));
+            throw new ProblemsFound($"{found.Count} problem(s):\n" + string.Join('\n', lines));
         }
     }
 
     // The device scales sweep checks at: a plain screen's, and the two most laptops and 4K screens are set to.
     private static readonly float[] SweepScales = [1, 1.5f, 2];
+
+    // The text size sweep checks at, as a multiple of the usual.
+    private const float SweepTextScale = 1.5f;
+
+    private const string UntranslatedCode = "untranslated";
 
     // sweep's words: sizes as 800x600, light or dark, shots=folder, -name to leave out, a name to check alone.
     private static SweepRequest ReadSweep(List<string> words)
@@ -1010,12 +1109,9 @@ public static partial class HeadlessScript
         (float Width, float Height) size,
         SystemTheme theme,
         bool follows,
-        Dictionary<string, (List<string> Where, int Alike, string Line)> found,
-        List<string> order,
-        TextWriter output,
-        HashSet<string>? foundBefore = null)
+        SweepFindings found,
+        TextWriter output)
     {
-        bool languagePass = foundBefore != null;
         (float width, float height) = size;
         host.Resize(width, height);
         root.SetSystemTheme(theme);
@@ -1023,33 +1119,23 @@ public static partial class HeadlessScript
         string themeName = theme == SystemTheme.Dark ? "dark" : "light";
         float scale = host.Ui.Scale;
         string scaled = scale == 1 ? "" : string.Create(CultureInfo.InvariantCulture, $"@{scale:0.##}x");
-        string language = languagePass ? " " + AppLanguage.Current : "";
         string label = follows
-            ? $"{width:0}x{height:0} {themeName}{scaled}{language}"
-            : $"{width:0}x{height:0} own theme{scaled}{language}";
+            ? $"{width:0}x{height:0} {themeName}{scaled}{found.Pass}"
+            : $"{width:0}x{height:0} own theme{scaled}{found.Pass}";
         List<(string Key, string Line, int Alike)> lines = Problems(host, request.Only, request.Skip);
-        foreach ((string key, string line, int alike) in lines)
+        found.Add(label, lines);
+        if (found.FindsUntranslated)
         {
-            if (foundBefore != null && foundBefore.Contains(key))
-            {
-                continue;
-            }
-
-            if (!found.TryGetValue(key, out (List<string> Where, int Alike, string Line) entry))
-            {
-                entry = ([], 0, line);
-                order.Add(key);
-            }
-
-            entry.Where.Add(label);
-            found[key] = (entry.Where, Math.Max(entry.Alike, alike), entry.Line);
+            List<(string Key, string Line, int Alike)> words = Untranslated(host);
+            found.Add(label, words, untranslated: true);
+            lines.AddRange(words);
         }
 
         string shot = "";
         if (request.Shots != null)
         {
             string path = Path.Combine(
-                request.Shots, $"{width:0}x{height:0}-{themeName}{scaled}{language.Replace(' ', '-')}.png");
+                request.Shots, $"{width:0}x{height:0}-{themeName}{scaled}{found.Pass.Replace(' ', '-')}.png");
             Png.Save(host.Capture(), path);
             shot = $", {path}";
         }
@@ -1435,7 +1521,7 @@ public static partial class HeadlessScript
     private const string KeyNames =
         "a key is one character (a, 7, [) or one of tab enter escape space backspace delete left right up down home "
         + "end pageup pagedown insert menu f1-f12 comma period slash backslash semicolon quote leftbracket "
-        + "rightbracket minus equals plus backquote, after ctrl+, shift+, alt+ or meta+";
+        + "rightbracket minus equals plus backquote, after ctrl+, shift+, alt+ or meta+, or one of those four alone";
 
     internal static (int Key, KeyModifiers Mods) ParseKey(string combo)
     {
@@ -1443,14 +1529,10 @@ public static partial class HeadlessScript
         string[] parts = combo.ToLowerInvariant().Split('+');
         for (int i = 0; i < parts.Length - 1; i++)
         {
-            mods |= parts[i] switch
-            {
-                "ctrl" or "control" => KeyModifiers.Ctrl,
-                "shift" => KeyModifiers.Shift,
-                "alt" => KeyModifiers.Alt,
-                "meta" or "super" or "cmd" => KeyModifiers.Meta,
-                _ => throw new ArgumentException($"unknown modifier \"{parts[i]}\""),
-            };
+            int modifier = ModifierKey(parts[i]);
+            mods |= modifier != 0
+                ? Keys.ModifierOf(modifier)
+                : throw new ArgumentException($"unknown modifier \"{parts[i]}\"");
         }
 
         string name = parts[^1];
@@ -1489,10 +1571,21 @@ public static partial class HeadlessScript
                 && int.TryParse(name.AsSpan(1), out int number)
                 && number is >= 1 and <= 12 => Keys.F1 + number - 1,
             _ when name.Length == 1 => name[0],
+            _ when ModifierKey(name) is not 0 and int modifier => modifier,
             _ => throw new ArgumentException($"unknown key \"{name}\"; {KeyNames}"),
         };
         return (key, mods);
     }
+
+    // The left one of a modifier's two keys; 0 for a word that names none.
+    private static int ModifierKey(string name) => name switch
+    {
+        "ctrl" or "control" => Keys.LeftCtrl,
+        "shift" => Keys.LeftShift,
+        "alt" => Keys.LeftAlt,
+        "meta" or "super" or "cmd" => Keys.LeftMeta,
+        _ => 0,
+    };
 
     /// <summary>
     /// Splits on spaces like a shell: double quotes group anywhere in a word (<c>value="a b"</c> is one token,

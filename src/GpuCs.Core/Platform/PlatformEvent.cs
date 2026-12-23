@@ -405,6 +405,11 @@ public static class Keys
     /// </summary>
     public const int BrowserBack = Mask | 282, BrowserForward = Mask | 283;
 
+    /// <summary>A modifier key pressed on its own: what was held with another key is its event's modifiers.</summary>
+    public const int LeftCtrl = Mask | 224, LeftShift = Mask | 225, LeftAlt = Mask | 226, LeftMeta = Mask | 227;
+    /// <summary>A modifier key pressed on its own: what was held with another key is its event's modifiers.</summary>
+    public const int RightCtrl = Mask | 228, RightShift = Mask | 229, RightAlt = Mask | 230, RightMeta = Mask | 231;
+
     /// <summary>A key that goes back or forward: one a focused text field leaves to the page's shortcuts.</summary>
     public static bool IsBrowserKey(int key) => key is BrowserBack or BrowserForward;
 
@@ -437,7 +442,17 @@ public static class Keys
     public static bool IsFunctionKey(int key) => key is >= F1 and <= F12;
 
     /// <summary>Shift, Ctrl, Alt or the Windows or Command key, left or right, pressed on its own.</summary>
-    public static bool IsModifier(int key) => key is >= (Mask | 224) and <= (Mask | 231);
+    public static bool IsModifier(int key) => key is >= LeftCtrl and <= RightMeta;
+
+    /// <summary>What holding a key holds: Shift for either Shift key, none for a key that isn't a modifier.</summary>
+    public static KeyModifiers ModifierOf(int key) => key switch
+    {
+        LeftCtrl or RightCtrl => KeyModifiers.Ctrl,
+        LeftShift or RightShift => KeyModifiers.Shift,
+        LeftAlt or RightAlt => KeyModifiers.Alt,
+        LeftMeta or RightMeta => KeyModifiers.Meta,
+        _ => KeyModifiers.None,
+    };
 
     /// <summary>
     /// The keys that move the focus between elements, and so bring back the focus ring a click hid: the arrows, Home,
@@ -447,7 +462,7 @@ public static class Keys
     /// </summary>
     public static bool IsNavigation(int key) =>
         key is Up or Down or Left or Right or Home or End or PageUp or PageDown or F6 or F10 or Application or Menu
-            or (Mask | 226) or (Mask | 230); // the left and right Alt
+            or LeftAlt or RightAlt;
 
     /// <summary>A short English name for a key code: "S", "F5", "Delete", "PageUp", "/".</summary>
     public static string Name(int key) => key switch
@@ -471,6 +486,10 @@ public static class Keys
         Application or Menu => "Menu",
         BrowserBack => "BrowserBack",
         BrowserForward => "BrowserForward",
+        LeftCtrl or RightCtrl => "Ctrl",
+        LeftShift or RightShift => "Shift",
+        LeftAlt or RightAlt => "Alt",
+        LeftMeta or RightMeta => "Meta",
         >= F1 and <= F12 => "F" + (key - F1 + 1),
         >= 'a' and <= 'z' => ((char)(key - 32)).ToString(),
         > 0x20 and < 0x7F => ((char)key).ToString(),

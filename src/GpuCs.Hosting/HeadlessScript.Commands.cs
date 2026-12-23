@@ -104,6 +104,9 @@ public static partial class HeadlessScript
             case "click":
                 Click(host, words);
                 break;
+            case "middleclick":
+                MiddleClick(host, words);
+                break;
             case "film":
                 Film(host, words, output);
                 break;
@@ -459,7 +462,7 @@ public static partial class HeadlessScript
 
         KnowCodes("check", only, skip);
         List<string> lines = Report(host, only, skip);
-        if (only.Contains("untranslated"))
+        if (only.Contains(UntranslatedCode))
         {
             if (!AppLanguage.IsPseudo(AppLanguage.Shown))
             {
@@ -470,7 +473,7 @@ public static partial class HeadlessScript
                         : " (in a debug build, or one built with -p:GpuCsPseudoLanguages=true)"));
             }
 
-            lines.AddRange(Untranslated(host));
+            lines.AddRange(Untranslated(host).ConvertAll(problem => problem.Line + Alike(problem.Alike)));
         }
 
         if (lines.Count > 0)
@@ -635,8 +638,16 @@ public static partial class HeadlessScript
             return;
         }
 
-        RequireLanguage(words[1]);
-        AppLanguage.Set(words[1]);
+        if (words[1] == "reset")
+        {
+            AppLanguage.Set(root.StartLanguage);
+        }
+        else
+        {
+            RequireLanguage(words[1]);
+            AppLanguage.Set(words[1]);
+        }
+
         root.Settle();
     }
 
@@ -667,7 +678,9 @@ public static partial class HeadlessScript
         string ships = shipped.Count > 0
             ? $"it ships {string.Join(", ", shipped.Select(each => each.Tag))}"
             : "it has no Strings folder";
-        string instead = AppLanguage.WritesRightToLeft(tag) ? "; pseudo-rtl shows its pages right to left" : "";
+        string instead = AppLanguage.WritesRightToLeft(tag)
+            ? "; pseudo-rtl shows its pages right to left"
+            : "; lang reset goes back to the one it started in";
         throw new ArgumentException($"the app isn't in \"{tag}\": {ships}{instead}");
     }
 
@@ -817,6 +830,21 @@ public static partial class HeadlessScript
         else
         {
             host.ContextClick(words[Arg(words, 1)], LastRoleAt(words, 2));
+        }
+    }
+
+    // middleclick "name" [role], or middleclick x y.
+    private static void MiddleClick(HeadlessHost host, List<string> words)
+    {
+        if (StartsAtPoint(words))
+        {
+            NothingFrom(words, 3);
+            host.MiddleClick(Num(words[1]), Num(words[2]));
+            host.Settle();
+        }
+        else
+        {
+            host.MiddleClick(words[Arg(words, 1)], LastRoleAt(words, 2));
         }
     }
 

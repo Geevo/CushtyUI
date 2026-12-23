@@ -17,14 +17,14 @@ internal static class LinuxKeys
         15 => 0x09, // Tab
         28 => 0x0D, // Enter
         111 => 0x7F, // Delete
-        29 => Mask | 224, // left Ctrl
-        42 => Mask | 225, // left Shift
-        56 => Mask | 226, // left Alt
-        125 => Mask | 227, // left Meta
-        97 => Mask | 228, // right Ctrl
-        54 => Mask | 229, // right Shift
-        100 => Mask | 230, // right Alt
-        126 => Mask | 231, // right Meta
+        29 => Keys.LeftCtrl,
+        42 => Keys.LeftShift,
+        56 => Keys.LeftAlt,
+        125 => Keys.LeftMeta,
+        97 => Keys.RightCtrl,
+        54 => Keys.RightShift,
+        100 => Keys.RightAlt,
+        126 => Keys.RightMeta,
         58 => Mask | 57, // Caps Lock
         >= 59 and <= 68 => Mask | (int)(58 + evdev - 59), // F1 to F10
         87 => Mask | 68, // F11

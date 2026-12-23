@@ -107,6 +107,10 @@ public sealed class DrawerState
             Put(1, shown, MathF.Max(0, Room.X - shown));
         }
 
+        // The page put after the drawer rather than in it is laid out as if the drawer were the whole window.
+        protected override string? Lacks =>
+            Count < 2 ? "a page: it holds its panel alone, and lays out the page as its second child" : null;
+
         private void Put(int child, float x, float width)
         {
             if (child < Count)
