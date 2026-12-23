@@ -761,7 +761,8 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     }
 
     /// <summary>
-    /// The value as words, such as "3 of 5 stars". Keep the string in app state; don't build it here.
+    /// The value as words, such as "3 of 5 stars", with <c>Value</c> or alone. Keep the string in app state;
+    /// don't build it here.
     /// </summary>
     public Element<TMsg> ValueText(string? text)
     {

@@ -579,6 +579,30 @@ public class LayoutChecksTests
         {
         }
     }
+
+    // A control's text past its box was let by, as controls were left out with their small padding.
+    [Test]
+    public async Task TextPastAControlsEdgeSpills()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        using var host = new HeadlessHost(
+            new SpillingButtonApp(), new HeadlessOptions { Width = 400, Height = 300, Fonts = fonts, Render = false });
+        host.Settle();
+        string found = string.Join("\n", host.Check());
+        await Assert.That(found).Contains("spills");
+    }
+
+    // What an open menu lies over isn't beside its items.
+    [Test]
+    public async Task AMenuOverASmallButtonDoesntCrowdIt()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        using var host = new HeadlessHost(
+            new MenuOverButtonApp(), new HeadlessOptions { Width = 400, Height = 300, Fonts = fonts, Render = false });
+        host.Settle();
+        string found = string.Join("\n", host.Check());
+        await Assert.That(found).DoesNotContain("small-target");
+    }
 }
 
 // A reader that scrolls itself: its rows are a column moved up by Translate, and each line is pinned sideways inside a
@@ -626,5 +650,43 @@ internal sealed partial class MovedReaderApp : App
                 }
             }
         }
+    }
+}
+
+internal sealed partial class SpillingButtonApp : App
+{
+    protected override void Render()
+    {
+        using (Row(role: Role.Button, label: "Pick").Size(80, 32).PadX(6).Border(1, Colors.Border).OnClick(PickCommand))
+        {
+            Text("A name far longer than its button");
+        }
+    }
+
+    [Command]
+    private void Pick()
+    {
+    }
+}
+
+internal sealed partial class MenuOverButtonApp : App
+{
+    protected override void Render()
+    {
+        using (Row(role: Role.Button, label: "Sort").Size(120, 30).OnClick(PickCommand))
+        {
+            using (Menu().OnDismiss(PickCommand))
+            {
+                MenuItem("Name", PickCommand);
+                MenuItem("Date", PickCommand);
+            }
+        }
+
+        Box(role: Role.Button, label: "Close").Size(16).Margin(new Edges(20, 8, 0, 0)).OnClick(PickCommand);
+    }
+
+    [Command]
+    private void Pick()
+    {
     }
 }

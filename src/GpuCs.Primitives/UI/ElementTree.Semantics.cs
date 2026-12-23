@@ -734,6 +734,10 @@ internal sealed partial class ElementTree<TMsg>
                 value.Text = MathF.Round(node.Progress, 3).ToString("0.###", CultureInfo.InvariantCulture);
             }
         }
+        else if (node.HasInput && _inputs[index].ValueText is { } words)
+        {
+            value.Text = words; // words alone, with no number behind them
+        }
         else if (_marks.SelectionOf(index) is var (from, to) && to > from && node.TextLayout is { } selected)
         {
             // Selected text, in the trimmed text the name gives; the caret is where the selection's focus is.

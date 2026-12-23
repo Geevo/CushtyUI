@@ -290,7 +290,11 @@ internal static class ElementChecks
                 int crowded = -1;
                 foreach ((int otherId, RectF whole, RectF otherHit) in Targets)
                 {
-                    if (otherId == id || Inside(id, otherId) || Inside(otherId, id))
+                    // An open menu lies over the page: what's under it isn't beside what's in it.
+                    if (otherId == id
+                        || Inside(id, otherId)
+                        || Inside(otherId, id)
+                        || PopupOf(id) != PopupOf(otherId))
                     {
                         continue;
                     }
@@ -410,6 +414,20 @@ internal static class ElementChecks
             }
 
             return false;
+        }
+
+        // The popup an element is in, or -1 for one on the page.
+        private int PopupOf(int id)
+        {
+            for (int node = id; node >= 0 && tree.TryInspect(node, out ElementInfo element); node = element.Parent)
+            {
+                if ((element.Flags & ElementFlags.Popup) != 0)
+                {
+                    return node;
+                }
+            }
+
+            return -1;
         }
 
         private bool Inside(int id, int ancestor)
@@ -1307,11 +1325,11 @@ internal static class ElementChecks
             if (!drawn
                 || element.Bounds.Width < 48
                 || element.Bounds.Height < 24
-                || (element.Flags & ElementFlags.Clickable) != 0
                 || IsEditor(element.Role))
             {
                 return;
             }
+
             // Past the edge of a box that doesn't clip: drawn over the box's border and what's beside it. A box that
             // clips or scrolls is cut-off's.
             if ((element.Flags & (ElementFlags.Clips | ElementFlags.Scrolls)) == 0)
@@ -1344,6 +1362,11 @@ internal static class ElementChecks
                         return;
                     }
                 }
+            }
+
+            if ((element.Flags & ElementFlags.Clickable) != 0)
+            {
+                return; // a control's own padding is its design: small in a toolbar
             }
 
             // A box that scrolls moves its content under its edges by design (a dialog opened on its default button

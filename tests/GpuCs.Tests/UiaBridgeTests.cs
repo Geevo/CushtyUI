@@ -258,4 +258,16 @@ public class UiaBridgeTests
         bridge.Refresh(force: true);
         await Assert.That(expander.GetExpandCollapseState()).IsEqualTo(1);
     }
+
+    // Words given without a number were dropped.
+    [Test]
+    public async Task ValueTextAloneIsRead()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new SceneApp(ui => ui.Box().Id(1).Size(100, 20).Role(Role.Image).Label("Rating")
+            .ValueText("3 of 5 stars"));
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 300, Height = 200, Fonts = fonts });
+        host.Settle();
+        await Assert.That(host.Find("Rating").Value).IsEqualTo("3 of 5 stars");
+    }
 }
