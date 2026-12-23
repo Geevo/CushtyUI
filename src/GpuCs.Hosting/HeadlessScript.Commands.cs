@@ -635,16 +635,44 @@ public static partial class HeadlessScript
             return;
         }
 
-        if (AppLanguage.IsPseudo(words[1]) && !AppLanguage.HasPseudo)
-        {
-            throw new ArgumentException(
-                $"this build has no {words[1]}: the pseudo languages are in a debug build of an app with a Strings "
-                    + "folder, or one built with -p:GpuCsPseudoLanguages=true");
-        }
-
+        RequireLanguage(words[1]);
         AppLanguage.Set(words[1]);
         root.Settle();
     }
+
+    // A language the app doesn't ship would show its source language and say nothing.
+    private static void RequireLanguage(string tag)
+    {
+        IReadOnlyList<LanguageInfo> shipped = AppLanguage.Shipped;
+        if (AppLanguage.IsPseudo(tag))
+        {
+            // An app with no words from keys still turns round in pseudo-rtl.
+            bool turnsRound = shipped.Count == 0 && AppLanguage.WritesRightToLeft(tag);
+            if (AppLanguage.HasPseudo || turnsRound)
+            {
+                return;
+            }
+
+            throw new ArgumentException(
+                $"this build has no {tag}: the pseudo languages are in a debug build of an app with a Strings "
+                    + "folder, or one built with -p:GpuCsPseudoLanguages=true");
+        }
+
+        string language = LanguageOf(tag);
+        if (shipped.Any(each => LanguageOf(each.Tag).Equals(language, StringComparison.OrdinalIgnoreCase)))
+        {
+            return;
+        }
+
+        string ships = shipped.Count > 0
+            ? $"it ships {string.Join(", ", shipped.Select(each => each.Tag))}"
+            : "it has no Strings folder";
+        string instead = AppLanguage.WritesRightToLeft(tag) ? "; pseudo-rtl shows its pages right to left" : "";
+        throw new ArgumentException($"the app isn't in \"{tag}\": {ships}{instead}");
+    }
+
+    // A tag's language without its region: pt of pt-BR.
+    private static string LanguageOf(string tag) => tag.Split('-', '_')[0];
 
     // For a translator: each language the app ships, how many of the source's keys it has, and the ones it lacks,
     // shown in the source language until translated.

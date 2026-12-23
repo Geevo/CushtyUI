@@ -332,6 +332,36 @@ public class MotionTests
         host.PointerUp(x + 40, y);
     }
 
+    // A turn or a move that never settles was said to be "still animating" with nothing named, as only the box's own
+    // springs were looked at.
+    [Test]
+    public async Task WhatIsStillMovingIsNamed()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        bool turned = false;
+        var app = new SceneApp(ui => ui.Box(role: Role.Image, label: "Dial").Size(40, 40).Fill(ColorF.Black)
+            .Rotate(turned ? 90 : 0).Animate(SpringSpec.Smooth), _ => { });
+        using HeadlessHost host = new(app, new HeadlessOptions { Width = 200, Height = 100, Fonts = fonts });
+        host.Settle();
+        turned = true;
+        app.Rerender();
+        host.Pump();
+        await Assert.That(host.Compositor.DescribeActive(host.Now, _ => "Dial")).StartsWith("Dial: rotation ");
+        Exception? stuck = null;
+        try
+        {
+            host.Settle(maxSeconds: 0.05);
+        }
+        catch (Exception error)
+        {
+            stuck = error;
+        }
+
+        await Assert.That(stuck?.Message).Contains("'Dial' (").And.Contains("rotation").And.Contains("MotionTests.cs:");
+        host.Settle();
+        await Assert.That(host.Compositor.DescribeActive(host.Now)).IsEqualTo("");
+    }
+
     private sealed class NotesApp : App<SMsg>
     {
         public readonly TextEditor Notes = new(2048) { Multiline = true };

@@ -92,6 +92,23 @@ public class LanguageTests
         await Assert.That(host.Find("Settings", Role.Text)).IsNotNull();
     }
 
+    // A language the app doesn't ship said ok and showed the page in its source language.
+    [Test]
+    [Arguments("lang de", false)]
+    [Arguments("lang he", true)]
+    public async Task AScriptSaysTheAppIsNotInALanguage(string command, bool rightToLeft)
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        AppLanguage.Set("en");
+        using HeadlessHost host = CommandTests.Open(new TranslatedApp(), fonts);
+        string said = HeadlessScriptTests.Run(host, command);
+
+        await Assert.That(said).Contains("error:").And.Contains("the app isn't in").And.Contains("fr");
+        await Assert.That(said.Contains("pseudo-rtl shows")).IsEqualTo(rightToLeft);
+        await Assert.That(AppLanguage.Current).IsEqualTo("en");
+        await Assert.That(HeadlessScriptTests.Run(host, "lang fr-CA\nlang en")).DoesNotContain("error:");
+    }
+
     [Test]
     public async Task EveryWindowRendersInTheNewLanguage()
     {

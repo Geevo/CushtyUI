@@ -410,6 +410,39 @@ public class HeadlessScriptTests
         await Assert.That(output.ToString()).Contains("line 3:");
     }
 
+    // A second command after a closing quote was typed into the field with the text, and said ok.
+    [Test]
+    [Arguments("typeinto \"Note\" \"milk\"; key enter")]
+    [Arguments("typeinto \"Note\" \"milk\" key enter")]
+    [Arguments("typeinto \"Note\" #1 \"milk\" key enter")]
+    [Arguments("type \"milk\" and eggs")]
+    [Arguments("click \"Note\"field")]
+    public async Task WordsAfterAClosingQuoteAreAnError(string line)
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new TwoOfEachApp();
+        using HeadlessHost host = CommandTests.Open(app, fonts);
+        host.Click("Note", Role.TextField);
+
+        await Assert.That(Run(host, line)).Contains("error:").And.Contains("whose quote has closed");
+        await Assert.That(app.Note.Value).IsEqualTo("one");
+        string fine = Run(host, "typeinto \"Note\" \"milk\" nosettle\ntype and \"two\" eggs");
+        await Assert.That(fine).DoesNotContain("error:");
+    }
+
+    // It looked for a text field by that name, and there is none.
+    [Test]
+    public async Task TypeIntoFillsANumberField()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new QuietFieldApp();
+        using HeadlessHost host = CommandTests.Open(app, fonts);
+
+        string said = Run(host, "typeinto \"Items per page\" \"75\"\nkey enter");
+        await Assert.That(said).DoesNotContain("error:");
+        await Assert.That(app.ItemsPerPage.Value).IsEqualTo(75);
+    }
+
     [Test]
     public async Task ScriptLinesSplitOnQuotesAndKeysParse()
     {

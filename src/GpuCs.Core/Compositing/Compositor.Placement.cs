@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Numerics;
 using GpuCs.Motion;
 using Channel = GpuCs.Compositing.VisualChannels.Channel;
@@ -644,27 +645,92 @@ public sealed partial class Compositor
         return true;
     }
 
-    /// <summary>Diagnostics only (allocates): lists still-moving channels as "id.channel=value→target".</summary>
-    public string DescribeActive(double time)
+    private static readonly string[] ChannelNames =
+    [
+        "x", "y", "width", "height", "red", "green", "blue", "alpha", "radius", "opacity", "border width",
+        "border red", "border green", "border blue", "border alpha", "text red", "text green", "text blue",
+        "text alpha", "scroll x", "scroll y",
+    ];
+
+    private static readonly string[] ExtraNames =
+    [
+        "shadow x", "shadow y", "shadow blur", "shadow spread", "shadow red", "shadow green", "shadow blue",
+        "shadow alpha", "gradient red", "gradient green", "gradient blue", "gradient alpha", "gradient angle",
+        "gradient start", "trail left", "trail top", "trail right", "trail bottom", "scrollbar",
+    ];
+
+    private static readonly string[] XformNames = ["move x", "move y", "scale x", "scale y", "rotation"];
+
+    /// <summary>
+    /// Diagnostics only (allocates): what is still moving, <c>visual 12: opacity 0.4→1, move x 3→0; visual 15: …</c>,
+    /// each visual as <paramref name="name"/> calls it. Past <paramref name="most"/> visuals, how many more.
+    /// </summary>
+    public string DescribeActive(double time, Func<int, string>? name = null, int most = 8)
     {
         Compact();
         var builder = new System.Text.StringBuilder();
+        var moving = new List<string>();
+        int more = 0;
         for (int i = 0; i < _count; i++)
         {
-            for (int channel = 0; channel < ChannelCount; channel++)
+            moving.Clear();
+            ref Visual visual = ref _visuals[i];
+            AddMoving(_tracks[visual.TrackSlot], ChannelNames, time, moving);
+            if (visual.Extra != 0)
             {
-                Channel track = _tracks[_visuals[i].TrackSlot][channel];
-                if (!track.IsActive)
-                {
-                    continue;
-                }
-
-                track.Track.Sample(time, out double value, out double velocity);
-                builder.Append($"{_visuals[i].Id}.{channel}={value:G6}→{track.Target:G6}");
-                builder.Append($" (v {velocity:G3}, rest {track.Track.RestDelta}) ");
+                AddMoving(_extraTracks[_extras[visual.Extra].Tracks], ExtraNames, time, moving);
             }
+
+            if (visual.Xf != 0)
+            {
+                for (int channel = 0; channel < XformChannelCount; channel++)
+                {
+                    SpringTrack track = _xforms[visual.Xf].Tracks[channel];
+                    if (track.IsActive)
+                    {
+                        moving.Add(Moving(XformNames[channel], track, time));
+                    }
+                }
+            }
+
+            if (moving.Count == 0)
+            {
+                continue;
+            }
+
+            if (most-- <= 0)
+            {
+                more++;
+                continue;
+            }
+
+            builder.Append(builder.Length > 0 ? "; " : "")
+                .Append(name?.Invoke(visual.Id) ?? $"visual {visual.Id}")
+                .Append(": ")
+                .AppendJoin(", ", moving);
         }
 
-        return builder.ToString();
+        return more > 0 ? builder.Append($"; and {more} more").ToString() : builder.ToString();
+    }
+
+    private static void AddMoving(
+        VisualChannels.Channels channels,
+        string[] names,
+        double time,
+        List<string> moving)
+    {
+        for (int channel = 0; channel < names.Length; channel++)
+        {
+            if (channels[channel].IsActive)
+            {
+                moving.Add(Moving(names[channel], channels[channel].Track, time));
+            }
+        }
+    }
+
+    private static string Moving(string name, in SpringTrack track, double time)
+    {
+        track.Sample(time, out double value, out _);
+        return string.Create(CultureInfo.InvariantCulture, $"{name} {value:G4}→{track.Target:G4}");
     }
 }

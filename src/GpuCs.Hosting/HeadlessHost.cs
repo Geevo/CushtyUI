@@ -1300,12 +1300,25 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
             if (window.Compositor.IsAnimating)
             {
                 text.Append(_root._windows.Count > 1 ? $"[{window.Title}] " : "")
-                    .Append(window.Compositor.DescribeActive(Now))
+                    .Append(window.Compositor.DescribeActive(Now, window.NameOfVisual))
                     .Append(' ');
             }
         }
 
         return text.ToString().TrimEnd();
+    }
+
+    // What a visual shows and the app's line that described it: Button "Send" (Pages/Chat.cs:612 in Composer).
+    private string NameOfVisual(int visual)
+    {
+        int id = visual - 1;
+        if (!Elements.TryInspect(id, out ElementInfo info))
+        {
+            return $"visual {visual}";
+        }
+
+        string described = ElementInspection.Describe(in info);
+        return ElementInspection.SourceOf(Elements, id, out _) is { } source ? $"{described} ({source})" : described;
     }
 
     // Windows ------------------------------------------------------------------------------------
@@ -2164,18 +2177,13 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
     }
 
     /// <summary>
-    /// Focuses the text or password field with this name, selects all its text and types <paramref name="text"/>
-    /// over it.
+    /// Focuses the field with this name (text, password, number or a combo box's), selects all its text and types
+    /// <paramref name="text"/> over it. A number field takes it as a person's typing: Enter, or leaving the field,
+    /// makes it the value.
     /// </summary>
     public void TypeInto(string name, string text)
     {
-        bool password = false;
-        foreach (SemanticNode node in Semantics())
-        {
-            password |= node.Role == Role.PasswordText && node.Name == name;
-        }
-
-        Focus(name, password ? Role.PasswordText : Role.TextField);
+        Focus(name, FieldRole(name));
         Key('a', KeyModifiers.Ctrl);
         if (text.Length == 0)
         {
@@ -2184,6 +2192,24 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
         }
 
         Type(text);
+    }
+
+    // What kind of field has the name: a text field where several kinds do, or none.
+    private Role FieldRole(string name)
+    {
+        IReadOnlyList<SemanticNode> nodes = Semantics();
+        foreach (Role role in (ReadOnlySpan<Role>)[Role.PasswordText, Role.TextField, Role.SpinButton, Role.ComboBox])
+        {
+            foreach (SemanticNode node in nodes)
+            {
+                if (node.Role == role && node.Name == name)
+                {
+                    return role;
+                }
+            }
+        }
+
+        return Role.TextField;
     }
 
     public void Dispose()

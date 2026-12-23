@@ -110,7 +110,7 @@ internal sealed class LiveScript
                 continue;
             }
 
-            lines.Add(HeadlessScript.Tokenize(line));
+            lines.Add(HeadlessScript.Tokenize(line, textIsLast: false));
         }
 
         return new LiveScript(lines);

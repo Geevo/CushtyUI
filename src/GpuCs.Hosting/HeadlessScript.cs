@@ -68,7 +68,8 @@ public static partial class HeadlessScript
         + "x, f5, shift+f10, menu\n"
         + """
           type "text" [nosettle]        type text into the focused element
-          typeinto "name" "text"        focus a text or password field, select all, type
+          typeinto "name" "text"        focus a field (text, password, number or combo box), select all, type; a
+                                        number is taken on key enter or as the focus leaves
           scroll "name" [role] <dy> [dx] [keys]  wheel over an element (positive dy scrolls down, dx right),
                                         with keys held: ctrl zooms where the app takes it
           scroll <x> <y> <dy> [dx] [keys]  the same at a point (logical px)
@@ -906,6 +907,7 @@ public static partial class HeadlessScript
             }
             else if (IsLanguage(word))
             {
+                RequireLanguage(word);
                 request.Languages.Add(word);
             }
             else if (word is "light" or "dark")
@@ -1486,13 +1488,16 @@ public static partial class HeadlessScript
 
     /// <summary>
     /// Splits on spaces like a shell: double quotes group anywhere in a word (<c>value="a b"</c> is one token,
-    /// <c>value=a b</c>), with \" and \\ escapes inside them.
+    /// <c>value=a b</c>), with \" and \\ escapes inside them. A word that opens with a quote ends with it, and a text
+    /// to type in quotes is the whole of it: what follows is an error, rather than typed with it.
+    /// A live script's type has settings after its text: <paramref name="textIsLast"/> false.
     /// </summary>
-    internal static List<string> Tokenize(string line)
+    internal static List<string> Tokenize(string line, bool textIsLast = true)
     {
         var tokens = new List<string>();
         var token = new StringBuilder();
         int at = 0;
+        int quotedText = -1; // where a type or typeinto's text in quotes ends in tokens
         while (true)
         {
             while (at < line.Length && char.IsWhiteSpace(line[at]))
@@ -1507,12 +1512,19 @@ public static partial class HeadlessScript
 
             token.Clear();
             bool quoted = false;
+            bool opensQuoted = line[at] == '"';
+            int start = at;
             for (; at < line.Length && (quoted || !char.IsWhiteSpace(line[at])); at++)
             {
                 char character = line[at];
                 if (character == '"')
                 {
                     quoted = !quoted;
+                    bool ends = at + 1 == line.Length || char.IsWhiteSpace(line[at + 1]);
+                    if (opensQuoted && !quoted && !ends)
+                    {
+                        throw AfterQuote(line[start..(at + 1)], line[(at + 1)..]);
+                    }
                 }
                 else if (quoted && character == '\\' && at + 1 < line.Length && line[at + 1] is '"' or '\\')
                 {
@@ -1529,9 +1541,39 @@ public static partial class HeadlessScript
                 throw new FormatException("unclosed quote");
             }
 
-            tokens.Add(token.ToString());
+            string word = token.ToString();
+            if (quotedText >= 0 && word != "nosettle" && PickOf(word) == 0)
+            {
+                throw AfterQuote($"\"{tokens[quotedText]}\"", line[start..]);
+            }
+
+            tokens.Add(word);
+            if (textIsLast && opensQuoted && tokens.Count - 1 == TextAt(tokens))
+            {
+                quotedText = tokens.Count - 1;
+            }
         }
 
         return tokens;
     }
+
+    // Which word of a type or typeinto starts the text to type, or -1: typeinto "Name" #2 "text" has a pick first.
+    private static int TextAt(List<string> words)
+    {
+        if (words[0] == "type")
+        {
+            return 1;
+        }
+
+        if (words[0] != "typeinto")
+        {
+            return -1;
+        }
+
+        return words.Count > 2 && PickOf(words[2]) > 0 ? 3 : 2;
+    }
+
+    private static FormatException AfterQuote(string quoted, string left) => new(
+        $"\"{left.Trim()}\" follows {quoted}, whose quote has closed: put it inside the quotes (\\\" for a quote), or "
+            + "on a line of its own if it's another command (; separates commands in -c and --live only)");
 }
