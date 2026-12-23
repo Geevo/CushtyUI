@@ -285,7 +285,7 @@ public sealed partial class ElementTree<TMsg>
         int end = forward ? _nodes.NextOutside(around) : _nodes.NextOutside(from);
         for (int node = start; node >= 0 && node != end; node = _nodes.Next(node))
         {
-            if (!IsFocusable(node) || OverlayAbove(node) != OverlayAbove(around))
+            if (!TakesLostFocus(node) || OverlayAbove(node) != OverlayAbove(around))
             {
                 continue;
             }
@@ -307,6 +307,10 @@ public sealed partial class ElementTree<TMsg>
         return another ? _groups.EntryOf(group) : found;
     }
 
+    // What neither Tab nor a press focuses isn't given the focus either: a title bar's Close, which Enter would press.
+    private bool TakesLostFocus(int node) =>
+        IsFocusable(node) && !(TabIndexOf(node) < 0 && KeepsFocusAbove(node));
+
     // The first thing inside an element that takes the focus, or a group's entry for one in a group; not into a popup
     // that's open. -1 for none.
     private int FirstFocusableIn(int around)
@@ -314,7 +318,7 @@ public sealed partial class ElementTree<TMsg>
         int end = _nodes.NextOutside(around);
         for (int node = _nodes[around].FirstChild; node >= 0 && node != end; node = _nodes.Next(node))
         {
-            if (!IsFocusable(node) || OverlayAbove(node) != OverlayAbove(around))
+            if (!TakesLostFocus(node) || OverlayAbove(node) != OverlayAbove(around))
             {
                 continue;
             }

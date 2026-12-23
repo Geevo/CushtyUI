@@ -61,6 +61,9 @@ public sealed class ListRows(float estimate, int capacity = 64)
     // the list can put it back where it was.
     internal int AnchorRow = -1;
     internal float AnchorWithin;
+    // Rows came in above the view since the list was last laid out: older history, which a scroll on its way to the
+    // top stops short of.
+    internal bool InsertedAbove;
     // Set until the list is first laid out: then it starts at its end if it sticks to its end.
     internal bool Fresh = true;
     // ShowAtTop's row and how far into it, until the list is next laid out; -1 for none.
@@ -74,7 +77,7 @@ public sealed class ListRows(float estimate, int capacity = 64)
     public int TopRow => WantRow >= 0 ? WantRow : Math.Max(0, AnchorRow);
 
     /// <summary>How far into <see cref="TopRow"/> the view starts, in logical px.</summary>
-    public float TopWithin => WantRow >= 0 ? WantWithin : AnchorWithin;
+    public float TopWithin => WantRow >= 0 ? WantWithin : MathF.Max(0, AnchorWithin);
 
     /// <summary>
     /// Puts <paramref name="row"/> at the top of the view, <paramref name="within"/> px into it, when the list is next
@@ -142,6 +145,7 @@ public sealed class ListRows(float estimate, int capacity = 64)
         if (AnchorRow >= at)
         {
             AnchorRow += count;
+            InsertedAbove = true;
         }
 
         Version++;

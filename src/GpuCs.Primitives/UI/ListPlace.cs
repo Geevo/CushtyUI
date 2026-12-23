@@ -66,6 +66,8 @@ internal sealed class ListPlace(
     {
         ref Node node = ref nodes[index];
         ListRows rows = node.VRows!;
+        bool inserted = rows.InsertedAbove;
+        rows.InsertedAbove = false;
         float max = MathF.Max(0, node.SentExtent.Y - node.Rect.Height);
         if (rows.WantRow >= 0)
         {
@@ -124,7 +126,7 @@ internal sealed class ListPlace(
             return;
         }
 
-        sender.Send(CompositorCommand.ScrollShift(index + 1, 0, delta, sender.Now));
+        sender.Send(CompositorCommand.ScrollShift(index + 1, 0, delta, sender.Now, toTop: !inserted));
         node.ScrollY += delta;
         Shifted(index);
         // The anchor stays as it was (the offset may be clamped short of it); the edges move with the offset.
@@ -158,7 +160,8 @@ internal sealed class ListPlace(
     {
         ref Node node = ref nodes[index];
         ListRows rows = node.VRows!;
-        double y = Math.Max(0, node.VOrigin + node.ScrollY - node.Layout.Padding.Top);
+        // Before the first row at the very top, in the list's padding: a row's top less than nothing into the view.
+        double y = node.VOrigin + node.ScrollY - node.Layout.Padding.Top;
         int anchor = rows.RowAt(y, node.Layout.Gap), was = rows.AnchorRow;
         rows.AnchorRow = rows.Count == 0 ? -1 : anchor;
         rows.AnchorWithin = (float)(y - RowPlaces.DocumentTop(ref node, anchor));

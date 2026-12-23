@@ -276,4 +276,55 @@ public class FocusWhenGoneTests
         host.Settle();
         await Assert.That(host.Focused?.Name).IsEqualTo("Remove Bins");
     }
+
+    // The part of the window with the focus is another at this width: the focus goes to a control of the new one, not
+    // to the title bar's Close, where Enter would shut the window.
+    [Test]
+    public async Task FocusLostAsTheLayoutChangesStaysOffTheWindowsButtons()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        using var host = new HeadlessHost(
+            new TitledApp(),
+            new HeadlessOptions { Width = 500, Height = 300, Fonts = fonts, Frame = WindowFrame.Custom });
+        host.Settle();
+        host.Click("Wide", Role.Button);
+        host.Settle();
+        host.Resize(350, 300);
+        host.Settle();
+        await Assert.That(host.Focused?.Name).IsEqualTo("Narrow");
+    }
+}
+
+// A title bar of the app's own over a page laid out in two ways.
+internal sealed partial class TitledApp : App
+{
+    protected override void Render()
+    {
+        using (TitleBar())
+        {
+            Text("Titled").Grow();
+            WindowButtons();
+        }
+
+        if (Below(400))
+        {
+            using (Row().Pad(20))
+            {
+                Text("A row");
+                Button("Narrow", NoneCommand);
+            }
+        }
+        else
+        {
+            using (Column().Pad(20))
+            {
+                Button("Wide", NoneCommand);
+            }
+        }
+    }
+
+    [Command]
+    private void None()
+    {
+    }
 }

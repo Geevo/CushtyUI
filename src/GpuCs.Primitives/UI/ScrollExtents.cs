@@ -67,6 +67,14 @@ internal sealed class ScrollExtents(Nodes nodes, Sender sender, Fields fields, L
         float width = (node.Layout.Scroll & ScrollMode.Horizontal) != 0 ? snapped.Width : 0;
         float height = (node.Layout.Scroll & ScrollMode.Vertical) != 0 ? snapped.Height : 0;
         var extent = new Vector2(width, height);
+        float turned = node.Mirrors && width > 0 ? MathF.Max(0, node.TurnsWithin - node.Rect.Width) : 0;
+        float moved = turned - node.SentTurnedOver;
+        node.SentTurnedOver = turned;
+        if (moved < 0)
+        {
+            sender.Send(CompositorCommand.ScrollShift(index + 1, moved, 0, sender.Now));
+        }
+
         float bar = node.Layout.Scrollbar;
         bool stick = node.Layout.StickToEnd;
         if (node.Gutter != node.SentGutter)
@@ -81,6 +89,7 @@ internal sealed class ScrollExtents(Nodes nodes, Sender sender, Fields fields, L
         {
             // The band laid out is as long as it was, but the document it's part of, or where it starts in it, may
             // not be: rows measured or added past the band, or the band moved along.
+            KeepFromStart(index, moved);
             SendRange(index);
             return;
         }
@@ -91,12 +100,24 @@ internal sealed class ScrollExtents(Nodes nodes, Sender sender, Fields fields, L
         node.SentScrollbar = bar;
         node.SentStick = stick;
         sender.Send(CompositorCommand.ScrollExtent(index + 1, extent.X, extent.Y, sender.Now, bar, stick));
+        KeepFromStart(index, moved);
         SendRange(index);
         // A scrolled box that keeps to its end (a chat's messages, a log) opens at its end, as a list of measured
         // rows does in ListPlace.Hold; from then on the compositor follows the end while it's there.
         if (first && stick && node.VRows == null)
         {
             place.Jump(index, MathF.Max(0, extent.Y - node.Rect.Height));
+        }
+    }
+
+    // Tabs right to left start at their right end, the furthest offset: as that moves, with a tab added or the window
+    // narrowed, the offset goes with it, so what's in view stays. Before a shorter extent, after a longer one, or the
+    // render thread keeps the offset within the old one.
+    private void KeepFromStart(int index, float moved)
+    {
+        if (moved > 0)
+        {
+            sender.Send(CompositorCommand.ScrollShift(index + 1, moved, 0, sender.Now));
         }
     }
 
@@ -110,6 +131,7 @@ internal sealed class ScrollExtents(Nodes nodes, Sender sender, Fields fields, L
         node.SentGutter = default;
         node.Gutter = default;
         node.ScrollY = 0;
+        node.SentTurnedOver = 0;
         sender.Send(CompositorCommand.NoScroll(index + 1, sender.Now));
     }
 

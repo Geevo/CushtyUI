@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using GpuCs.Compositing;
 using GpuCs.Diagnostics;
 using GpuCs.Motion;
@@ -54,6 +55,12 @@ public sealed record HeadlessOptions
     /// changes it); 1 by default, whatever this machine's is, so a script draws the same everywhere.
     /// </summary>
     public float TextScale { get; init; } = 1;
+
+    /// <summary>
+    /// The language the app is shown in (<c>ar</c>, <c>pseudo-rtl</c>) while this host is open; disposing it puts the
+    /// one before back. The language is the process's, so tests that set one don't run beside others.
+    /// </summary>
+    public string? Language { get; init; }
 
     /// <summary>Whether the OS asks for reduced motion as the windows start.</summary>
     public bool SystemReducedMotion { get; init; }
@@ -565,6 +572,12 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
             };
         }
 
+        if (root is null && options.Language is { } language)
+        {
+            _languageBefore = AppLanguage.Current;
+            AppLanguage.Set(language);
+        }
+
         _app = app;
         _root = root ?? this;
         _options = options;
@@ -929,6 +942,32 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
                 break;
             }
         }
+
+        if (root.QuitRequested)
+        {
+            root.Close();
+        }
+    }
+
+    /// <summary>
+    /// The app has ended, as the desktop host ends one: the other windows close, then the main one, each told by its
+    /// <c>OnClosed</c>, once. A script's end calls it too; disposing a host doesn't.
+    /// </summary>
+    internal void Close()
+    {
+        if (_closed)
+        {
+            return;
+        }
+
+        _closed = true;
+        for (int i = _windows.Count - 1; i > 0; i = Math.Min(i, _windows.Count) - 1)
+        {
+            CloseTree(_windows[i].Window);
+        }
+
+        Window.IsOpen = false;
+        _app.OnClosed(Ui);
     }
 
     /// <summary>The window's size as the app started it, and the smallest it allows (0 where it sets none).</summary>
@@ -968,6 +1007,8 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
     public int AllocatingPumps => _root._allocatingPumps;
     private long _allocated;
     private int _pumps, _allocatingPumps;
+    private bool _closed;
+    private readonly string? _languageBefore;
 
     private void PumpOne()
     {
@@ -1063,6 +1104,51 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
         {
             Clock.Set(Math.Min(end, Now + frameInterval));
             Pump();
+        }
+    }
+
+    /// <summary>
+    /// Lets real time pass, the app's clock with it, until <paramref name="condition"/> holds: for what comes from
+    /// another thread or a server, or to see a page while its work still runs, which <see cref="Settle"/> would wait
+    /// out: <c>host.WaitFor(() => host.FindAll("Cancel").Count > 0)</c>. Throws after <paramref name="maxSeconds"/>.
+    /// </summary>
+    public void WaitFor(
+        Func<bool> condition,
+        double maxSeconds = 10,
+        [CallerArgumentExpression(nameof(condition))] string what = "")
+    {
+        ArgumentNullException.ThrowIfNull(condition);
+        if (!RunFor(maxSeconds, condition))
+        {
+            throw new TimeoutException($"Still not so after {maxSeconds:0.###} s: {what}");
+        }
+    }
+
+    /// <summary>
+    /// Lets real time pass, the app's clock with it, so its timers run and its motion goes on as they would; stops as
+    /// soon as <paramref name="until"/> holds, and says whether it did.
+    /// </summary>
+    internal bool RunFor(double seconds, Func<bool>? until = null)
+    {
+        const int BetweenPumps = 5;
+        long start = System.Diagnostics.Stopwatch.GetTimestamp();
+        double from = Now;
+        while (true)
+        {
+            double passed = System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalSeconds;
+            Clock.Set(Math.Max(Now, from + passed));
+            Pump();
+            if (until?.Invoke() == true)
+            {
+                return true;
+            }
+
+            if (passed >= seconds)
+            {
+                return false;
+            }
+
+            Thread.Sleep(BetweenPumps);
         }
     }
 
@@ -2041,5 +2127,9 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
         _rasterizer?.Dispose();
         _shaper?.Dispose();
         _queue.Dispose();
+        if (_languageBefore != null)
+        {
+            AppLanguage.Set(_languageBefore);
+        }
     }
 }

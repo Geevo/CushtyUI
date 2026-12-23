@@ -196,6 +196,23 @@ internal sealed class ChildRoom(Nodes nodes)
         return grow > 0 && !(node.HasText && along.Kind == SizeKind.Auto);
     }
 
+    /// <summary>
+    /// How much of its height a list in a dialog gives up before the dialog itself scrolls: down to a few rows. Nothing
+    /// for a child that doesn't scroll, or keeps its size.
+    /// </summary>
+    public float SpareInDialog(int childIndex, bool byContent)
+    {
+        const float FewRows = 120;
+        ref LayoutStyle layout = ref nodes[childIndex].Layout;
+        bool scrolls = (layout.Scroll & ScrollMode.Vertical) != 0;
+        if (!scrolls || layout.KeepsSize || (layout.Grow <= 0 && !layout.Shrink))
+        {
+            return 0;
+        }
+
+        return MathF.Max(0, Basis(childIndex, row: false, byContent) - MathF.Max(layout.MinHeight, FewRows));
+    }
+
     // Can be narrower than it measured: text that wraps, or text that ends in an ellipsis when cut (as CSS shrinks a
     // flex item whose min-content is nothing).
     private bool ShrinksAlong(int child, bool row) =>

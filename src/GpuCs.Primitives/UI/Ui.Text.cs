@@ -411,7 +411,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         desc.TextStart = start;
         desc.TextLength = TextEnd(start) - start;
         desc.Text.Size = Theme.FontSize * TextScale;
-        if (desc.Text.Language == 0)
+        if (desc.Text.Direction == GpuCs.Text.TextDirection.Auto)
         {
             desc.Text.Direction = TextDirectionNow;
         }

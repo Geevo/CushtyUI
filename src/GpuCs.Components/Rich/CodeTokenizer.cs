@@ -51,11 +51,39 @@ public static class CodeTokenizer
     /// The run of <paramref name="code"/> starting at <paramref name="at"/>: its kind and how many characters it
     /// takes. A run never crosses a line break, which is a <see cref="CodeToken.Plain"/> run of its own.
     /// </summary>
-    public static (CodeToken Kind, int Length) Next(ReadOnlySpan<char> code, int at, ReadOnlySpan<char> language)
+    public static (CodeToken Kind, int Length) Next(ReadOnlySpan<char> code, int at, ReadOnlySpan<char> language) =>
+        Next(code, at, TraitsOf(language));
+
+    /// <summary>What sets a language's runs apart, worked out once for a file, not at each run.</summary>
+    [Flags]
+    internal enum Traits : byte
+    {
+        None,
+        HashComments = 1,
+        DashComments = 2,
+        Data = 4,
+        Toml = 8,
+        Yaml = 16,
+        TypeScript = 32,
+    }
+
+    internal static Traits TraitsOf(ReadOnlySpan<char> language)
+    {
+        Traits traits = IsHashCommented(language) ? Traits.HashComments : Traits.None;
+        traits |= language is "sql" or "lua" or "haskell" ? Traits.DashComments : Traits.None;
+        traits |= language is "toml" ? Traits.Toml : Traits.None;
+        traits |= language is "yaml" or "yml" ? Traits.Yaml : Traits.None;
+        traits |= IsData(language) ? Traits.Data : Traits.None;
+        traits |= IsTypeScript(language) ? Traits.TypeScript : Traits.None;
+        return traits;
+    }
+
+    /// <inheritdoc cref="Next(ReadOnlySpan{char}, int, ReadOnlySpan{char})"/>
+    internal static (CodeToken Kind, int Length) Next(ReadOnlySpan<char> code, int at, Traits language)
     {
         ReadOnlySpan<char> rest = code[at..];
         char first = rest[0];
-        bool hashComments = IsHashCommented(language);
+        bool hashComments = (language & Traits.HashComments) != 0;
 
         if (first == '\n')
         {
@@ -64,11 +92,12 @@ public static class CodeTokenizer
 
         if (first is ' ' or '\t')
         {
-            return (CodeToken.Plain, Span(rest, static ch => ch is ' ' or '\t'));
+            int blank = rest.IndexOfAnyExcept(' ', '\t');
+            return (CodeToken.Plain, blank < 0 ? rest.Length : blank);
         }
 
         if (rest.StartsWith("//") || (hashComments && first == '#') || (first == '-' && rest.StartsWith("--")
-            && language is "sql" or "lua" or "haskell"))
+            && (language & Traits.DashComments) != 0))
         {
             return (CodeToken.Comment, LineLength(rest));
         }
@@ -80,7 +109,7 @@ public static class CodeTokenizer
             return (CodeToken.Comment, close >= 0 && close + 4 <= line ? close + 4 : line);
         }
 
-        bool data = IsData(language);
+        bool data = (language & Traits.Data) != 0;
         if (first is '"' or '\'' or '`')
         {
             int length = StringLength(rest);
@@ -106,7 +135,7 @@ public static class CodeTokenizer
                 return (CodeToken.Keyword, length);
             }
 
-            if (IsTypeScript(language) && IsPrimitiveType(word))
+            if ((language & Traits.TypeScript) != 0 && IsPrimitiveType(word))
             {
                 return (CodeToken.Type, length);
             }
@@ -142,7 +171,7 @@ public static class CodeTokenizer
     private static (CodeToken Kind, int Length) DataWord(
         ReadOnlySpan<char> rest,
         ReadOnlySpan<char> word,
-        ReadOnlySpan<char> language)
+        Traits language)
     {
         if (word is "true" or "false" or "null")
         {
@@ -159,7 +188,7 @@ public static class CodeTokenizer
 
     // Whether the run of `length` at the start of `rest` is a key: followed, past spaces, by TOML's `=` or another
     // language's `:`, which in YAML ends the line or has a space after it, as `http://` doesn't.
-    private static bool IsKey(ReadOnlySpan<char> rest, int length, ReadOnlySpan<char> language)
+    private static bool IsKey(ReadOnlySpan<char> rest, int length, Traits language)
     {
         int after = length;
         while (after < rest.Length && rest[after] is ' ' or '\t')
@@ -172,7 +201,7 @@ public static class CodeTokenizer
             return false;
         }
 
-        if (language is "toml")
+        if ((language & Traits.Toml) != 0)
         {
             return rest[after] == '=';
         }
@@ -182,7 +211,7 @@ public static class CodeTokenizer
             return false;
         }
 
-        bool yaml = language is "yaml" or "yml";
+        bool yaml = (language & Traits.Yaml) != 0;
         return !yaml || after + 1 >= rest.Length || rest[after + 1] is ' ' or '\t' or '\n' or '\r';
     }
 
@@ -228,24 +257,28 @@ public static class CodeTokenizer
     private static int StringLength(ReadOnlySpan<char> rest)
     {
         char quote = rest[0];
-        for (int i = 1; i < rest.Length; i++)
+        char lineEnd = quote == '`' ? quote : '\n'; // a template goes on past its line
+        int at = 1;
+        while (at < rest.Length)
         {
-            char character = rest[i];
-            if (character == '\\')
+            int next = rest[at..].IndexOfAny('\\', quote, lineEnd);
+            if (next < 0)
             {
-                i++;
-                continue;
+                break;
             }
 
-            if (character == quote)
+            at += next;
+            if (rest[at] == quote)
             {
-                return i + 1;
+                return at + 1;
             }
 
-            if (character == '\n' && quote != '`')
+            if (rest[at] == '\n')
             {
-                return i;
+                return at;
             }
+
+            at += 2; // a backslash, and what it escapes
         }
 
         return rest.Length;

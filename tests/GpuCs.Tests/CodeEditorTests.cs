@@ -369,6 +369,29 @@ public class CodeEditorTests
         await Assert.That(pieces).IsNotEmpty();
     }
 
+    // A long file's runs are put in a few thousand at a time: each repeat of a piece is coloured as the piece alone is.
+    [Test]
+    [Arguments("cs", "/* a\nb */ int x = 1; // c\nvar s = $\"\"\"\n1\n\"\"\"; f(2);\n")]
+    [Arguments("json", "{ \"name\": \"a\\\"b\", \"n\": -1.5e3, \"on\": true },\n")]
+    [Arguments("ts", "const t = `a\n1 ${b}`; /* 2\n*/ g('x');\n")]
+    public async Task ALongFileIsColouredThroughoutAsAShortOneIs(string language, string piece)
+    {
+        const int Repeats = 3000;
+        var editor = new TextEditor { Multiline = true };
+        editor.SetText(piece);
+        var one = new CodeHighlighter();
+        one.Update(editor, language);
+        StyledRun[] runs = [.. one.Runs];
+
+        editor.SetText(string.Concat(Enumerable.Repeat(piece, Repeats)));
+        var all = new CodeHighlighter();
+        all.Update(editor, language);
+        IEnumerable<StyledRun> expected = Enumerable.Range(0, Repeats)
+            .SelectMany(repeat => runs.Select(run => run with { Start = run.Start + (repeat * piece.Length) }));
+        await Assert.That(all.Runs.Count).IsGreaterThan(8192);
+        await Assert.That(all.Runs.SequenceEqual(expected)).IsTrue();
+    }
+
     [Test]
     public async Task ALetterTypedReadsOnlyItsLineAgain()
     {

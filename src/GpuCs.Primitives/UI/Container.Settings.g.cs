@@ -1740,9 +1740,9 @@ public readonly partial struct Container<TMsg>
         return this;
     }
 
-    /// <inheritdoc cref="Element{TMsg}.Expanded(bool)"/>
+    /// <inheritdoc cref="Element{TMsg}.Expanded(bool?)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> Expanded(bool expanded)
+    public Container<TMsg> Expanded(bool? expanded)
     {
         _element.Expanded(expanded);
         return this;
@@ -1836,9 +1836,9 @@ public readonly partial struct Container<TMsg>
         return this;
     }
 
-    /// <inheritdoc cref="Element{TMsg}.Draggable(long, DragAxis)"/>
+    /// <inheritdoc cref="Element{TMsg}.Draggable(long?, DragAxis)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> Draggable(long payload, DragAxis axis = DragAxis.Both)
+    public Container<TMsg> Draggable(long? payload, DragAxis axis = DragAxis.Both)
     {
         _element.Draggable(payload, axis);
         return this;

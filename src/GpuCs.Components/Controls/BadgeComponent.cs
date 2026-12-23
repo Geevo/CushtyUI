@@ -28,7 +28,9 @@ public static partial class UiComponents
             ui.Box(id: 1).Size(6, 6).Radius(3)
                 .Fill(color.ReadableOn(theme.Surface, 3).ReadableOn(theme.Background, 3))
                 .Role(Role.Decoration);
-            ui.Text(text, id: 2).FontSize(theme.FontSize - 2).Bold().TextColor(theme.Readable(color, fill));
+            Element<TMsg> words = ui.Text(text, id: 2).FontSize(theme.FontSize - 2).Bold()
+                .TextColor(theme.Readable(color, fill));
+            badge.ForwardTextTo(words);
         }
 
         return badge;

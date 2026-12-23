@@ -756,11 +756,11 @@ public readonly partial struct Element<TMsg> where TMsg : struct
 
     /// <summary>
     /// Read as expanded or collapsed. A screen reader's expand or collapse is a click on the element when it is in the
-    /// other state.
+    /// other state. Null for one with nothing to open, a tree's leaf.
     /// </summary>
-    public Element<TMsg> Expanded(bool expanded)
+    public Element<TMsg> Expanded(bool? expanded)
     {
-        InputPart.Expanded = expanded ? (byte)2 : (byte)1;
+        InputPart.Expanded = expanded switch { true => 2, false => 1, null => 0 };
         return this;
     }
 
@@ -903,12 +903,13 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// A press that doesn't move still clicks. Not while disabled. With <paramref name="axis"/> the drag moves only
     /// that way, inside the source's parent: a tab slides along its strip, a row up and down its list.
     /// <see cref="DragState.Point"/> is then the pointer held on that line, so the preview, the target under it
-    /// and the drop all follow the line, wherever the pointer goes.
+    /// and the drop all follow the line, wherever the pointer goes. A null payload makes it no source: a row that may
+    /// not be moved.
     /// </summary>
-    public Element<TMsg> Draggable(long payload, DragAxis axis = DragAxis.Both)
+    public Element<TMsg> Draggable(long? payload, DragAxis axis = DragAxis.Both)
     {
-        DragPart.Draggable = true;
-        DragPart.Payload = payload;
+        DragPart.Draggable = payload.HasValue;
+        DragPart.Payload = payload ?? 0;
         DragPart.DragAxis = axis;
         return this;
     }

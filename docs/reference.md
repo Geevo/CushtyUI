@@ -660,11 +660,29 @@ private void TableChanged()
 ```
 
 The app keeps its data; the tree and table keep the selection, the column widths and the sort shown, and
-say in `Action` and `Target` what a command is about. The divider drags and takes the arrow keys. The tree
+say in `Action` and `Target` what a command is about. The divider drags and takes the arrow keys;
+`Split(_split, SplitMovedCommand).Direction(Axis.Column)` splits down the page, one pane over the other. The tree
 is one Tab stop: arrows move, Right opens or steps in, Left closes or steps out, typing finds a row.
 Its rows take a right click and a drop through the tree: `TreeView(...).OnContextMenu(MenuCommand).OnDrop(DropCommand)`,
 with `_folders.MenuRow` the row the menu is for (the Menu key's too) and `_folders.DropRow` the one under the drag, which
-shows it, each -1 under the rows. The same goes on a table for all its rows. The
+shows it, each -1 under the rows. The same goes on a table for all its rows. A tree whose rows hold more than an icon
+and a name is opened, as a table is, each row drawing its indent and arrow and the page the rest:
+
+```csharp
+using (Container tree = TreeItems(_folders, _rows, _rowCount, TreeChangedCommand))
+{
+    foreach (int row in tree.RowsOnScreen)
+    {
+        using (TreeItem(_folders, row).Draggable(_rows[row].HasChildren ? null : _rows[row].Id))  // null: stays put
+        {
+            Text(_methods[row]).TextColor(Colors.Success);
+            Text(_rows[row].Label).Grow();
+        }
+    }
+}
+```
+
+The
 table selects with Ctrl and Shift as a file manager does (Ctrl+Shift+click adding the range to what is selected, a
 double click opening its row whatever is held), and with a box dragged from a row (anywhere but a
 control in it) or from under the rows, which scrolls them at their edge and adds to the selection with Ctrl
@@ -1480,8 +1498,10 @@ left. The sides a page names are its start and end, not left and right: `.PadSta
 write twice. Popups open on the side the line runs to, toasts pin to the mirrored corner, Left and Right step a
 slider, a tab strip and a menu bar the way they point on screen, and an icon marked `.Directional()` (`Icons.Back`,
 `Icons.Forward`, an arrow of the app's own) points the other way. What runs left to right in every language stays
-so: a code field (`.LineNumbers()`), a horizontal scroller's content, a colour square; `.Mirror(false)` keeps any
-other element and what's in it left to right, a media player's controls or a chart's axis. `sweep ar` checks a page
+so: a code field (`.LineNumbers()`), a horizontal scroller's content (a tab strip's turns round), a colour square;
+`.Mirror(false)` keeps any other element and what's in it left to right, a media player's controls or a chart's axis.
+That is where things go; the text in them still reads the language's way, and an address, a path or a status code
+takes `.TextDirection(TextDirection.LeftToRight)`, on itself or on what holds it. `sweep ar` checks a page
 in Arabic, `lang pseudo-rtl` without a translation.
 
 An element in another language than the window's, a quote, a name in its own script, a language picker's entries,
@@ -1653,7 +1673,7 @@ key tab
 scroll "build.log (0)" 300
 scroll "Conversation" bottom        # or top: as far as it goes
 click "Rename" #2                   # the second of two elements of that name, as the error listing them numbers them
-wait "Reply arrived" 5              # real time passes, what other threads post running, until it's there (wait 2: two seconds)
+wait "Reply arrived" 5              # real time passes, what other threads post running, until it's there (wait 2: two seconds, the page as it is then, its own work still running)
 menu "build.log (0)"                # right click: opens its context menu, if it has one
 key ctrl+s
 drag "Item 3" "Done"               # in an app with draggable rows: press, move in steps, release
@@ -1718,7 +1738,8 @@ samples/Gallery/Pages/Rmm.cs:503: text-fit: Text "66% up to date" (in RmSummary)
 ```
 
 It looks for controls with no name a screen reader could say (`unnamed`), text wider or taller than its box
-(`text-fit`), content cut off by a box that clips and doesn't scroll (`cut-off`) or running past the window
+(`text-fit`), content cut off by a box that clips and doesn't scroll, or in a list left 0 px high (`cut-off`), or
+running past the window
 (`off-window`), controls under 24 × 24 with another close by (`small-target`), text a neighbour has pressed into
 a letter or two before an ellipsis or a word a line (`squeezed`) and text under 4.5:1 against what's behind it,
 3:1 from 24 px (`contrast`). It also finds what only eyes caught before: three or more siblings from one line

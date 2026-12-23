@@ -135,4 +135,52 @@ public class ScrollWhileGrowingTests
         host.Settle();
         await Assert.That(before - YOf(host, reading)).IsEqualTo(60f).Within(0.5f);
     }
+
+    // Rows added at the end, and the top asked for before the list has gone back to its first row.
+    [Test]
+    public async Task TheTopOfALogBeingStreamedIsItsFirstRow()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new StreamedLogApp();
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 300, Fonts = fonts });
+        host.Settle();
+        for (int batch = 0; batch < 40; batch++)
+        {
+            app.Stream(4);
+            host.Advance(0.016);
+        }
+
+        HeadlessScript.Execute(host, new StringReader("scroll \"Log\" top\n"), new StringWriter(), interactive: false);
+        float top = host.Find("Log", Role.Log).Bounds.Y + StreamedLogApp.Pad;
+        await Assert.That(host.Find("Line 0", Role.Text).Bounds.Y).IsEqualTo(top).Within(0.5f);
+    }
+}
+
+// A log that keeps to its end as lines come, each a little shorter than the list guesses.
+internal sealed partial class StreamedLogApp : App
+{
+    public const float Pad = 4;
+    private readonly ListRows _rows = new(22);
+
+    protected override void Render()
+    {
+        using (Container<Command> log = Column(id: "log", role: Role.Log).Label("Log").Grow().Scrollbars()
+            .Virtualize(_rows, EdgesCommand).StickToEnd().PadY(Pad))
+        {
+            foreach (int row in log.RowsOnScreen)
+            {
+                Text($"Line {row}", id: row + 1).Small();
+            }
+        }
+    }
+
+    public void Stream(int lines) => Post(AddCommand(lines));
+
+    [Command]
+    private void Add(int lines) => _rows.Add(lines);
+
+    [Command]
+    private void Edges()
+    {
+    }
 }

@@ -60,6 +60,16 @@ internal sealed class PopupBounds(Nodes nodes, OnScreen onScreen)
     {
         float width = MathF.Min(dialog.Measured.X, MathF.Max(0, window.Width - (2 * DialogMargin)));
         float height = MathF.Min(dialog.Measured.Y, MathF.Max(0, window.Height - (2 * DialogMargin)));
+        if (dialog.Layout.MaxWidthOfParent > 0)
+        {
+            width = MathF.Min(width, window.Width * dialog.Layout.MaxWidthOfParent);
+        }
+
+        if (dialog.Layout.MaxHeightOfParent > 0)
+        {
+            height = MathF.Min(height, window.Height * dialog.Layout.MaxHeightOfParent);
+        }
+
         float top = dialog.DialogTop > 0
             ? MathF.Min(dialog.DialogTop, MathF.Max(DialogMargin, window.Height - DialogMargin - height))
             : (window.Height - height) / 2;

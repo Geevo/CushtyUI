@@ -153,7 +153,8 @@ means the dialog's element (`click "Refund" button`).
   `.Ellipsis(EllipsisAt.Start)` (or `Middle`). Code and checksums: `.Font(FontId.Monospace)`, the system's, with
   `.Bold()` and `.Italic()` staying monospace; tabs stop every 8 spaces, or `.TabSize(4)`. Text is left to right,
   as a browser's is; text in any language (a message's body) sets `.TextDirection(TextDirection.Auto)` to run as
-  its first strong letter does, and a right-to-left app sets its theme's `TextDirection`.
+  its first strong letter does, and a right-to-left app sets its theme's `TextDirection`. Both reach the text in a
+  container they're set on.
   A checkbox's, radio button's or switch's `.TextColor()` is its label's.
   Highlighted code, a run a token: `_code = new StyledText(text, runs)` when highlighted, each
   `new StyledRun(start, length, (int)kind)`, then `Paragraph(_code, looks).Wrap()` with
@@ -166,7 +167,8 @@ means the dialog's element (`click "Refund" button`).
   ColorField Chip
   ChipField Tabs Tab
   TabPanel Menu MenuBar ContextMenu Tooltip Dialog Confirm MessageBox Toasts Banner Progress ProgressRing Spinner
-  Skeleton Accordion Expander TreeView Table TableRow Virtualize RichTextEditor CodeEditor Plot Image Icon Paragraph Span Field
+  Skeleton Accordion Expander TreeView TreeItems TreeItem Table TableRow Virtualize RichTextEditor CodeEditor Plot Image Icon
+  Paragraph Span Field
   Badge(text, NoticeKind.Success|Warning|Error|Info|Neutral) Avatar(name, color, size)`.
 - A line chart: `readonly PlotSeries _sales = new(30);` (room for 30 values) in a field, `_sales.Set(values)` or
   `_sales.Add(value)` in a command (when full the oldest goes, so it scrolls; fewer fill part of the width, or all of it with `_sales.Slots = _sales.Count`), then
@@ -183,7 +185,8 @@ means the dialog's element (`click "Refund" button`).
 - A text button already has a name. Give an icon-only button `label: "Close"`. Add `id: "email"` when code calls
   `Focus("email")`, or use a data id for a row whose identity must survive reordering.
 - A tree's rows: `TreeView(...).OnContextMenu(MenuCommand).OnDrop(DropCommand)`, the row read from the state in the
-  command, `_tree.MenuRow` and `_tree.DropRow` (-1 under the rows).
+  command, `_tree.MenuRow` and `_tree.DropRow` (-1 under the rows). Rows of your own content: `TreeItems(...)` with a
+  `TreeItem(_tree, row)` for each of its `RowsOnScreen`.
 - `ComboBox(state, values, Changed)` shows the values that hold what's typed (`Filters = false` on its state: all it's
   given); `descriptions: labels` puts what each is for beside it, muted.
 - Command palette: `readonly PaletteState _palette = new();`, a `PaletteCommand<Command>[]` made once
@@ -452,7 +455,9 @@ public sealed class NotesTests
 
 `host.Type("milk")` types into what has the focus and `host.Key(Keys.S, KeyModifiers.Ctrl)` presses keys;
 `host.Advance(5)` moves the clock, for a timer or a toast; `host.Find("Save", Role.Button).Bounds` is where an element
-is; `host.Capture()` is a picture of the window. `Render = false` in the options needs no GPU, and has no `Capture`.
+is; `host.Capture()` is a picture of the window. `host.WaitFor(() => app.Loaded)` lets real time pass for another
+thread's work, and `Language = "ar"` in the options shows the app in Arabic while the host is open.
+`Render = false` needs no GPU, and has no `Capture`.
 
 ## More, in the gpu-cs repository (not in the package)
 

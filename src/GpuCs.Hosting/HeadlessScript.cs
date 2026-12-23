@@ -77,7 +77,8 @@ public static partial class HeadlessScript
           clipboard text "text" | files <path>... | image <file.png>
                                         put it there, as a copy in another app would; key ctrl+v pastes it
           wait <seconds>                real time passes, what other threads post to the app (a server's stream)
-                                        running as it comes; the clock stands still
+                                        running as it comes and the app's clock with it; its own async
+                                        work isn't waited for, so a page can be seen while it loads
           wait "name" [role] [seconds]  the same until an element of that name is there (10 s at most)
           expect "name" [role] <check>  fail unless: checked, unchecked, focused, visible, hidden, selected, unselected,
                                         disabled, enabled, invalid, valid, present, gone (no such element), value=TEXT
@@ -86,7 +87,8 @@ public static partial class HeadlessScript
           advance <seconds>             move the clock forward frame by frame (for tooltips, timers)
           windows                       list the open windows (the active one gets the commands)
           window "title"                send the commands to another window
-          close                         press the active window's close button (the app may refuse)
+          close                         press the active window's close button (the app may refuse); a
+                                        command after the main window has closed fails the script
           urls                          the links the app opened, oldest first
           dragout [copied|moved|cancelled]  what the last drag out to another app carried; with a word,
                                         end it as a target that took a copy, moved it or refused it would
@@ -338,6 +340,7 @@ public static partial class HeadlessScript
                 output.WriteLine($"error: {where}{error.Message}");
                 if (!interactive)
                 {
+                    host.Close();
                     return 1;
                 }
             }
@@ -345,11 +348,52 @@ public static partial class HeadlessScript
             output.Flush();
             if (host.QuitRequested)
             {
+                result = Math.Max(result, interactive ? 0 : NotRun(input, output, lineNumber));
                 break;
             }
         }
 
+        host.Close();
         return result;
+    }
+
+    // The app closed with commands left: the script asked for what it didn't get, so it says so and fails.
+    private static int NotRun(TextReader input, TextWriter output, int lineNumber)
+    {
+        int first = 0;
+        int count = 0;
+        string next = "";
+        while (input.ReadLine() is { } line)
+        {
+            lineNumber++;
+            string trimmed = line.Trim();
+            if (trimmed.Length == 0 || trimmed[0] == '#')
+            {
+                continue;
+            }
+
+            if (count == 0)
+            {
+                if (trimmed is "quit" or "exit")
+                {
+                    return 0;
+                }
+
+                first = lineNumber;
+                next = trimmed;
+            }
+
+            count++;
+        }
+
+        if (count == 0)
+        {
+            return 0;
+        }
+
+        string left = count == 1 ? "1 command wasn't run" : $"{count} commands weren't run";
+        output.WriteLine($"error: line {first}: the app has closed, so {left}, from \"{next}\" on");
+        return 1;
     }
 
     // The words from the one at index on, as typed: the text of a type or typeinto, quoted or not.
@@ -1276,7 +1320,7 @@ public static partial class HeadlessScript
 
     // wait <seconds>: real time passes, what other threads post to the app running as it comes, as a stream from a
     // server does. wait "name" [role] [seconds]: the same until an element of that name is there (10 s at most).
-    // The clock stands still, then settles.
+    // The app's clock goes with real time, then what moves settles.
     private static void Wait(HeadlessHost host, List<string> words, TextWriter output)
     {
         string first = words[Arg(words, 1)];
@@ -1289,32 +1333,32 @@ public static partial class HeadlessScript
             limit = Num(words[secondsAt]);
         }
 
-        long start = System.Diagnostics.Stopwatch.GetTimestamp();
-        while (true)
+        if (forTime)
         {
-            host.Pump();
-            double seconds = System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalSeconds;
-            if (!forTime && Semantics.FindAll(host.Semantics(), first, role).Count > 0)
+            host.RunFor(limit);
+        }
+        else
+        {
+            long start = System.Diagnostics.Stopwatch.GetTimestamp();
+            if (!host.RunFor(limit, () => Semantics.FindAll(host.Semantics(), first, role).Count > 0))
             {
-                output.WriteLine($"there after {seconds:0.###} s");
-                break;
-            }
-
-            if (seconds >= limit)
-            {
-                if (forTime)
-                {
-                    break;
-                }
-
                 string nearest = Semantics.Nearest(host.Semantics(), first, role);
                 throw new TimeoutException($"no element \"{first}\" after {limit:0.###} s." + nearest);
             }
 
-            Thread.Sleep(5);
+            double seconds = System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalSeconds;
+            output.WriteLine($"there after {seconds:0.###} s");
         }
 
-        host.Settle();
+        // Not for the app's own work: a page while it loads is what a wait is for. What goes on moving (a clock, a
+        // bar that a timer keeps filling) is as it is at the end of the time.
+        try
+        {
+            host.Settle(maxSeconds: 1, work: false);
+        }
+        catch (TimeoutException)
+        {
+        }
     }
 
     internal static float Num(string text)

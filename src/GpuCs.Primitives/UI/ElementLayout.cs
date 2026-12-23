@@ -206,6 +206,7 @@ internal sealed class ElementLayout
             && layout.MaxHeightOfParent <= 0
             && !node.Overlay
             && !shrinks
+            && !FillsSizedDialog(ref node)
             && node.Field == null)
         {
             contentH = 0;
@@ -224,6 +225,23 @@ internal sealed class ElementLayout
             LayoutRules.Clamp(height, layout.MinHeight, layout.MaxHeight));
         node.MeasureDirty = false;
         return node.Measured;
+    }
+
+    // A growing list in a dialog that is as tall as its content: it has its rows' height, and gives way where the
+    // window is too short for them. In one given a height it fills what is left, as in any column.
+    private bool FillsSizedDialog(ref Node node)
+    {
+        if (node.Layout.Grow <= 0 || node.Parent < 0)
+        {
+            return false;
+        }
+
+        ref Node parent = ref _nodes[node.Parent];
+        return parent.Overlay
+            && !parent.FillsWindow
+            && parent.Layout.Direction == Axis.Column
+            && parent.Layout.Height.Kind == SizeKind.Auto
+            && parent.Layout.MinHeight <= 0;
     }
 
     /// <summary>
@@ -278,7 +296,8 @@ internal sealed class ElementLayout
         if (parentMirrors && !node.Overlay && !node.IsSpan && !node.TabIndicator)
         {
             RectF room = _nodes[parent].Rect;
-            rect = new RectF((2 * room.X) + room.Width - rect.X - rect.Width, rect.Y, rect.Width, rect.Height);
+            float width = ScrollsSideways(ref _nodes[parent]) ? _nodes[parent].TurnsWithin : room.Width;
+            rect = new RectF((2 * room.X) + width - rect.X - rect.Width, rect.Y, rect.Width, rect.Height);
         }
 
         node.RightToLeft = node.Layout.Flow switch
@@ -288,8 +307,9 @@ internal sealed class ElementLayout
             _ => parent < 0 ? _rightToLeft : _nodes[parent].RightToLeft,
         };
 
-        // A box that scrolls sideways keeps its content where it is: its extent is measured to the right.
-        bool mirrors = node.RightToLeft && (node.Layout.Scroll & ScrollMode.Horizontal) == 0;
+        // A box that scrolls sideways keeps its content where it is: its extent is measured to the right. A strip of
+        // tabs turns round within its content's width, and the chosen tab is brought into view.
+        bool mirrors = node.RightToLeft && (!ScrollsSideways(ref node) || node.Roving == Roving.Tabs);
         if (mirrors != node.Mirrors)
         {
             node.Mirrors = mirrors;
@@ -319,6 +339,8 @@ internal sealed class ElementLayout
 
         ArrangeChildren(index, rect);
     }
+
+    private static bool ScrollsSideways(ref Node node) => (node.Layout.Scroll & ScrollMode.Horizontal) != 0;
 
     private void ArrangeChildren(int index, RectF rect)
     {
@@ -378,7 +400,8 @@ internal sealed class ElementLayout
         bool row = layout.Direction == Axis.Row;
         float innerMain = row ? inner.Width : inner.Height;
         bool byContent = !row && HasNoRoomToShare(index, innerMain);
-        float baseTotal = 0, growTotal = 0, shrinkTotal = 0;
+        bool dialogScrolls = !row && node.Overlay && (layout.Scroll & ScrollMode.Vertical) != 0;
+        float baseTotal = 0, growTotal = 0, shrinkTotal = 0, spareTotal = 0;
         int flow = 0;
         for (int childIndex = node.FirstChild; childIndex >= 0; childIndex = _nodes[childIndex].NextSibling)
         {
@@ -386,6 +409,11 @@ internal sealed class ElementLayout
             if (child.Layout.Absolute || child.IsSpan)
             {
                 continue;
+            }
+
+            if (dialogScrolls)
+            {
+                spareTotal += _room.SpareInDialog(childIndex, byContent);
             }
 
             float basis = _room.Basis(childIndex, row, byContent);
@@ -406,12 +434,20 @@ internal sealed class ElementLayout
             baseTotal += layout.Gap * (flow - 1);
         }
 
+        if (node.Mirrors && ScrollsSideways(ref node))
+        {
+            node.TurnsWithin = MathF.Max(rect.Width, baseTotal + layout.Padding.Horizontal);
+        }
+
         float free = innerMain - baseTotal;
         // Overflow along a scrolling axis scrolls; otherwise growable children give the space back.
         bool scrollsMain = (layout.Scroll & (row ? ScrollMode.Horizontal : ScrollMode.Vertical)) != 0;
         float shrink = !scrollsMain && free < 0 && shrinkTotal > 0
             ? _room.ShrinkFactor(index, row, -free, shrinkTotal, byContent)
             : 0;
+
+        // A dialog's lists give way before the dialog scrolls, so its title and its buttons stay in view.
+        float spareUsed = spareTotal > 0 && free < 0 ? MathF.Min(1, -free / spareTotal) : 0;
 
         // A growing child that reaches its max size keeps it, and the others share what it couldn't take, as in CSS.
         bool capping = growTotal > 0 && free > 0;
@@ -462,6 +498,10 @@ internal sealed class ElementLayout
             else if (shrink > 0 && _room.Shrinks(childIndex, grow, row))
             {
                 size -= size * shrink;
+            }
+            else if (spareUsed > 0)
+            {
+                size -= _room.SpareInDialog(childIndex, byContent) * spareUsed;
             }
 
             size = row

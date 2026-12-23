@@ -265,6 +265,23 @@ public class WindowFrameTests
         await Assert.That(glyph.G).IsGreaterThan(0.6f);
     }
 
+    // The white cross shows with the focus on Close too, so the red has to be under it there as well.
+    [Test]
+    public async Task CloseIsRedUnderItsWhiteCrossWhileItHasTheFocus()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        using HeadlessHost host = Open(new FramedApp(), fonts, style: FrameStyle.Windows);
+        host.Key(Keys.Tab); // the keyboard is in use, so the focus shows
+        int button = host.WindowSemantics().First(node => node.Name == "Close").VisualId;
+        host.WindowActions.Focus(button); // as a screen reader moves it
+        host.Settle();
+        await Assert.That(host.Focused?.Name).IsEqualTo("Close");
+        RectF close = host.Find("Close", Role.Button).Bounds;
+        ColorF red = PixelAt(host.Capture(), close.X + 8, close.Y + 8);
+        await Assert.That((MathF.Round(red.R * 255), MathF.Round(red.G * 255), MathF.Round(red.B * 255)))
+            .IsEqualTo((196f, 43f, 28f));
+    }
+
     [Test]
     public async Task WindowsDimsTheTitleBarsContentsWhileTheWindowIsInactive()
     {

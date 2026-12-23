@@ -78,6 +78,18 @@ public sealed class StyledRunList : IReadOnlyList<StyledRun>
         Version++;
     }
 
+    /// <summary>
+    /// Makes room for <paramref name="total"/> runs at once, so a long file's, added a few thousand at a time, aren't
+    /// moved to a larger array again and again.
+    /// </summary>
+    public void Reserve(int total)
+    {
+        if (total > _runs.Length)
+        {
+            Grow(total - Count);
+        }
+    }
+
     public void Clear()
     {
         _roomStart = 0;

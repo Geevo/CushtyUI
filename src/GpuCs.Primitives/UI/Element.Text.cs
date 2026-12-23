@@ -20,7 +20,10 @@ public readonly partial struct Element<TMsg> where TMsg : struct
         return this;
     }
 
-    /// <summary>The font its text is in, and the text in it.</summary>
+    /// <summary>
+    /// The font its text is in; on a container, that of the text in it that names no other (<c>.Bold()</c> there keeps
+    /// the family).
+    /// </summary>
     public Element<TMsg> Font(FontId font)
     {
         TextDesc.Text.Font = font;
@@ -264,7 +267,8 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// Which way the text's paragraphs run, as CSS's <c>direction</c>: the theme's (<c>Theme.TextDirection</c>, left
     /// to right unless set) unless set here. Text that may be in any language, a message's body, sets
     /// <see cref="GpuCs.Text.TextDirection.Auto"/> to take each paragraph's way from its first strong letter, as
-    /// HTML's <c>dir="auto"</c>.
+    /// HTML's <c>dir="auto"</c>. An address, a code or a number reads left to right in every language:
+    /// <see cref="GpuCs.Text.TextDirection.LeftToRight"/>. On a container it is that of the text in it.
     /// </summary>
     public Element<TMsg> TextDirection(TextDirection direction)
     {

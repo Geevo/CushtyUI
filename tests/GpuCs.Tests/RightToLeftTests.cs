@@ -121,10 +121,88 @@ public class RightToLeftTests
         AppLanguage.Set("en");
         await Allocations.AssertNone(bytes);
     }
+
+    // They scroll sideways when they don't fit, which a scroller's content otherwise does left to right.
+    [Test]
+    [Arguments(400)]
+    [Arguments(150)]
+    public async Task TabsRunFromTheRight(int width)
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        using var host = new HeadlessHost(
+            new MirroredTabsApp(),
+            new HeadlessOptions { Width = width, Height = 200, Fonts = fonts, Language = "pseudo-rtl" });
+        host.Settle();
+        float right = width - MirroredApp.Pad;
+        SemanticNode first = host.Find("First", Role.Tab);
+        await Assert.That(first.Bounds.Right).IsEqualTo(right).Within(1);
+        await Assert.That(first.Bounds.X).IsGreaterThanOrEqualTo(host.Find("Second", Role.Tab).Bounds.Right);
+
+        // Narrower or wider, it still starts at the first.
+        host.Resize(width - 20, 200);
+        host.Settle();
+        await Assert.That(host.Find("First", Role.Tab).Bounds.Right).IsEqualTo(right - 20).Within(1);
+    }
+
+    // An address reads left to right in any language, in a field or a badge: what TextDirection is for.
+    [Test]
+    public async Task ABadgesTextDirectionReachesItsText()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        using var host = new HeadlessHost(
+            new BadgeDirectionApp(),
+            new HeadlessOptions { Width = 300, Height = 120, Fonts = fonts, Language = "ar" });
+        host.Settle();
+        List<SemanticNode> badges = host.FindAll("200 OK");
+        var shot = host.Capture();
+        int differ = 0;
+        for (int y = 0; y < (int)badges[0].Bounds.Height; y++)
+        {
+            for (int x = 0; x < (int)badges[0].Bounds.Width; x++)
+            {
+                byte one = shot.Pixel((int)badges[0].Bounds.X + x, (int)badges[0].Bounds.Y + y)[1];
+                byte other = shot.Pixel((int)badges[1].Bounds.X + x, (int)badges[1].Bounds.Y + y)[1];
+                differ += Math.Abs(one - other) > 40 ? 1 : 0;
+            }
+        }
+
+        await Assert.That(badges[1].Bounds.X).IsEqualTo(badges[0].Bounds.X);
+        await Assert.That(differ).IsGreaterThan(20).Because("Arabic turns the first round and not the second");
+    }
+
 }
 
 // Two rows of buttons, one turned round with the language and one kept left to right, and a button after a padding
 // at its start.
+internal sealed partial class MirroredTabsApp : App
+{
+    protected override void Render()
+    {
+        Root.Pad(MirroredApp.Pad);
+        using (Tabs().Label("Pages"))
+        {
+            Tab("First", true, NoneCommand);
+            Tab("Second", false, NoneCommand);
+            Tab("Third", false, NoneCommand);
+        }
+    }
+
+    [Command]
+    private void None()
+    {
+    }
+}
+
+internal sealed class BadgeDirectionApp : App
+{
+    protected override void Render()
+    {
+        Root.Pad(MirroredApp.Pad).Gap(8).ItemsStart();
+        Badge("200 OK");
+        Badge("200 OK").TextDirection(TextDirection.LeftToRight);
+    }
+}
+
 internal sealed partial class MirroredApp : App
 {
     public const float Pad = 16;

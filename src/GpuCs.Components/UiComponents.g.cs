@@ -2864,6 +2864,73 @@ public static partial class UiComponents
         return element;
     }
 
+    /// <inheritdoc cref="TreeItemsCore{TMsg}(Ui{TMsg}, TreeState, TreeRow[], int, TMsg, string, int, string)"/>
+    /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
+    [Opens]
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static Container<TMsg> TreeItems<TMsg>(
+        this Ui<TMsg> ui,
+        TreeState state,
+        TreeRow[] rows,
+        int count,
+        TMsg changed,
+        ElementId? id = null,
+        Role? role = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "") where TMsg : struct
+    {
+        Element<TMsg> element = TreeItemsCore(ui, state, rows, count, changed, callerFile, callerLine, callerMember);
+
+        if (id.HasValue)
+        {
+            element.Id(id.Value);
+        }
+
+        if (role.HasValue)
+        {
+            element.Role(role.Value);
+        }
+
+        label.ApplyTo(element);
+
+        return ui.Open(element);
+    }
+
+    /// <inheritdoc cref="TreeItemCore{TMsg}(Ui{TMsg}, TreeState, int, string, int, string)"/>
+    /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
+    [SetsId]
+    [Opens]
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static Container<TMsg> TreeItem<TMsg>(
+        this Ui<TMsg> ui,
+        TreeState state,
+        int row,
+        ElementId? id = null,
+        Role? role = null,
+        [InterpolatedStringHandlerArgument("ui")] UiLabel<TMsg> label = default,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "") where TMsg : struct
+    {
+        Element<TMsg> element = TreeItemCore(ui, state, row, callerFile, callerLine, callerMember);
+
+        if (id.HasValue)
+        {
+            element.Id(id.Value);
+        }
+
+        if (role.HasValue)
+        {
+            element.Role(role.Value);
+        }
+
+        label.ApplyTo(element);
+
+        return ui.Open(element);
+    }
+
     /// <inheritdoc cref="TableCore{TMsg}(Ui{TMsg}, TableState, int, TMsg, string, int, string)"/>
     /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]

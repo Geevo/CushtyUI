@@ -26,6 +26,7 @@ internal sealed class CodeHighlighter
     private TextEditor? _editor; // whose text the runs are of, at this version
     private int _version;
     private string _language = "";
+    private CodeTokenizer.Traits _traits;
     private bool _blockComments;
     private bool _templates;
     private bool _rawStrings; // a backslash in a string of several lines escapes nothing
@@ -63,6 +64,7 @@ internal sealed class CodeHighlighter
         if (change == null)
         {
             _language = language;
+            _traits = CodeTokenizer.TraitsOf(language);
             _blockComments = !CodeTokenizer.IsHashCommented(language)
                 && language is not ("json" or "md" or "markdown" or "html" or "xml" or "text" or "txt" or "lua");
             _rawStrings = language is "cs" or "csharp" or "c#" or "go" or "golang";
@@ -97,6 +99,7 @@ internal sealed class CodeHighlighter
         int open = OpenBefore(first);
         int lineStart = start;
         int past = _runs.Count;
+        bool whole = past == 0;
         _fresh.Clear();
         while (lineStart <= text.Length)
         {
@@ -105,6 +108,17 @@ internal sealed class CodeHighlighter
             ReadLine(text.Slice(lineStart, length), lineStart, ref open);
             LinesRead++;
             lineStart += length + 1;
+            if (whole && _fresh.Count >= MostFreshKept)
+            {
+                // A whole file's runs go in as they're read, into room for as many more as there have been so far.
+                double shareRead = Math.Min(1, lineStart / (double)text.Length);
+                _runs.Reserve((int)((first + _fresh.Count) / shareRead));
+                _runs.Replace(first, first, CollectionsMarshal.AsSpan(_fresh));
+                first += _fresh.Count;
+                past = first;
+                _fresh.Clear();
+            }
+
             if (lineStart > change.End && lineStart <= text.Length)
             {
                 // From here the text is what it was: the runs are too, if they start in the same.
@@ -144,7 +158,7 @@ internal sealed class CodeHighlighter
                 continue;
             }
 
-            (CodeToken kind, int length) = CodeTokenizer.Next(line, at, _language);
+            (CodeToken kind, int length) = CodeTokenizer.Next(line, at, _traits);
             if (kind != CodeToken.Plain)
             {
                 _fresh.Add(new StyledRun(offset + at, length, (int)kind));

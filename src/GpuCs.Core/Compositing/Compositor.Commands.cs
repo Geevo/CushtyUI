@@ -425,6 +425,8 @@ public sealed partial class Compositor
             bool toEnd = visual.StickToEnd
                 && !visual.ScrollbarDragging
                 && tracks[ScrollY].Target >= MaxScroll(ref visual, 1) - 1;
+            // And on the way to the very top, rows measured above don't move where that is.
+            bool toTop = command.Value.Z != 0 && tracks[ScrollY].IsActive && tracks[ScrollY].Target <= 0;
             if (command.Value.X != 0)
             {
                 tracks[ScrollX].Shift(command.Value.X);
@@ -445,6 +447,10 @@ public sealed partial class Compositor
                 {
                     tracks[ScrollY].Snap(MaxScroll(ref visual, 1));
                 }
+            }
+            else if (toTop)
+            {
+                tracks[ScrollY].AnimateTo(0, ScrollSpring, time);
             }
         }
     }

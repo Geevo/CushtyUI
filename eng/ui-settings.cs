@@ -31,7 +31,7 @@ string[] callerParameters =
 string[] callerArguments = ["callerFile: callerFile", "callerLine: callerLine", "callerMember: callerMember"];
 
 // Calls that give their element an id themselves, so GPUCS004 doesn't ask for one in a loop.
-string[] setsId = ["TableRow"];
+string[] setsId = ["TableRow", "TreeItem"];
 
 // The setters a value that may be absent goes to: the name and the type it takes. Each gets an overload taking the
 // type as nullable that does nothing for null, so a setting worked out in a local stays in the chain,
@@ -76,7 +76,7 @@ HashSet<string> componentNames =
     "Select", "ComboBox", "Chip", "ChipField", "CommandPalette", "Results", "ResultList", "Result",
     "NumberField", "PasswordField", "SearchField", "DateField", "TimeField", "ColorField",
     "Field",
-    "Split", "TreeView", "Table", "TableRow", "Drawer", "DrawerButton",
+    "Split", "TreeView", "TreeItems", "TreeItem", "Table", "TableRow", "Drawer", "DrawerButton",
     "CodeEditor", "RichText", "CodeBlock", "MarkdownTable", "Markdown", "RichTextEditor",
 ];
 
@@ -219,6 +219,8 @@ Call[] elementCalls =
         "buffer, colors, font, bold, fontSize, cursor"),
     new("WebView", "WebViewState state, TMsg changed", "state, changed"),
     new("TreeView", "TreeState state, TreeRow[] rows, int count, TMsg changed", "state, rows, count, changed"),
+    new("TreeItems", "TreeState state, TreeRow[] rows, int count, TMsg changed", "state, rows, count, changed", Opens: true),
+    new("TreeItem", "TreeState state, int row", "state, row", Opens: true),
     new("Table", "TableState state, int count, TMsg changed", "state, count, changed", Opens: true),
     new("TableRow", "TableState state, int row", "state, row", Opens: true),
     new("Split", "SplitState state, TMsg changed", "state, changed", Opens: true),

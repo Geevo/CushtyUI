@@ -237,7 +237,7 @@ public sealed class TreeState(int selected = -1) : RowsState
         return true;
     }
 
-    private TreeRow RowAt(int row) => (uint)row < (uint)_count ? _rows[row] : default;
+    internal TreeRow RowAt(int row) => (uint)row < (uint)_count ? _rows[row] : default;
 
     // The row a row is in, or -1.
     private int Above(int row)

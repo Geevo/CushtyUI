@@ -568,8 +568,8 @@ public struct CompositorCommand
         new() { Kind = CommandKind.BoundsFollow, VisualId = id, Value = new(parent, dx, dy, 0), Time = time };
 
     /// <summary>See <see cref="CommandKind.ScrollShift"/>.</summary>
-    public static CompositorCommand ScrollShift(int id, float dx, float dy, double time) =>
-        new() { Kind = CommandKind.ScrollShift, VisualId = id, Value = new(dx, dy, 0, 0), Time = time };
+    public static CompositorCommand ScrollShift(int id, float dx, float dy, double time, bool toTop = false) =>
+        new() { Kind = CommandKind.ScrollShift, VisualId = id, Value = new(dx, dy, toTop ? 1 : 0, 0), Time = time };
 
     /// <summary>See <see cref="CommandKind.ScrollTo"/>; pass NaN for an axis to leave it alone.</summary>
     public static CompositorCommand ScrollTo(

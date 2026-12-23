@@ -94,8 +94,38 @@ public static partial class UiComponents
         public static float DividerSize => SplitState.DividerThickness;
     }
 
-    /// <summary>A virtualised tree over the app's visible rows.</summary>
+    /// <summary>
+    /// A virtualised tree over the app's visible rows, each its icon, label and detail. For rows of the app's own
+    /// content (a coloured name, a field to rename one), open a <c>TreeItems</c> instead.
+    /// </summary>
     private static Element<TMsg> TreeViewCore<TMsg>(
+        Ui<TMsg> ui,
+        TreeState state,
+        TreeRow[] rows,
+        int count,
+        TMsg changed,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "") where TMsg : struct
+    {
+        Element<TMsg> list = TreeItemsCore(ui, state, rows, count, changed, callerFile, callerLine, callerMember);
+        using (Container<TMsg> open = ui.Open(list))
+        {
+            foreach (int row in open.RowsOnScreen)
+            {
+                TreeLabel(ui, in rows[row], TreeItemCore(ui, state, row));
+            }
+        }
+
+        return list;
+    }
+
+    /// <summary>
+    /// A <c>TreeView</c> whose rows the app describes:
+    /// <c>using (Container tree = TreeItems(state, rows, count, changed)) { ... }</c>, and inside it, for each
+    /// <c>int row in tree.RowsOnScreen</c>, a <c>TreeItem(state, row)</c> with the row's content in its <c>using</c>.
+    /// </summary>
+    private static Element<TMsg> TreeItemsCore<TMsg>(
         Ui<TMsg> ui,
         TreeState state,
         TreeRow[] rows,
@@ -121,6 +151,7 @@ public static partial class UiComponents
             .Scrollbars()
             .Tag(state) // its rows are asked for before an id chained on it is known
             .Control(state, changed)
+            .ClickMessage(changed) // what its rows send
             .RovingFocus(Roving.List);
         if (count > 0 && rows[0].Id >= 0)
         {
@@ -131,23 +162,37 @@ public static partial class UiComponents
             list.Snap();
         }
 
-        using (Container<TMsg> open = ui.Open(list))
-        {
-            foreach (int row in open.RowsOnScreen)
-            {
-                TreeItem(ui, state, in rows[row], row, changed);
-            }
-        }
-
         return list;
     }
 
-    private static void TreeItem<TMsg>(Ui<TMsg> ui, TreeState state, in TreeRow row, int index, TMsg changed)
-        where TMsg : struct
+    /// <summary>
+    /// One row of a <see cref="TreeItems{TMsg}"/>: its indent and its chevron, and in its <c>using</c> what the app
+    /// puts after them. Its <see cref="TreeRow"/> still says how deep it is, whether it opens and what typing finds
+    /// it by.
+    /// </summary>
+    [SetsId]
+    private static Element<TMsg> TreeItemCore<TMsg>(
+        Ui<TMsg> ui,
+        TreeState state,
+        int index,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "") where TMsg : struct
     {
+        ArgumentNullException.ThrowIfNull(state);
+        if (ui.Parent.Tag is not TreeState)
+        {
+            throw new InvalidOperationException("TreeItem() goes inside a TreeItems()'s using.");
+        }
+
+        TreeRow row = state.RowAt(index);
         Theme theme = ui.Theme;
         bool selected = index == state.Selected;
-        Element<TMsg> item = ui.Box(id: row.Id >= 0 ? row.Id : index)
+        Element<TMsg> item = ui.Box(
+                id: row.Id >= 0 ? row.Id : index,
+                callerFile: callerFile,
+                callerLine: callerLine,
+                callerMember: callerMember)
             .Direction(Axis.Row)
             .PadEnd(8)
             .Gap(4)
@@ -157,7 +202,7 @@ public static partial class UiComponents
             .HoverFill(selected ? theme.Selection : theme.Hover)
             .DragOverFill(theme.Selection)
             .DragOverBorder(1, theme.Accent)
-            .OnClick(changed)
+            .OnClick(ui.ParentClick)
             .Role(Role.TreeItem, selected)
             .Level(row.Depth + 1)
             .ClickPart(index);
@@ -193,7 +238,17 @@ public static partial class UiComponents
                     }
                 }
             }
+        }
 
+        return item;
+    }
+
+    // What a TreeView shows in a row after its chevron.
+    private static void TreeLabel<TMsg>(Ui<TMsg> ui, in TreeRow row, Element<TMsg> item) where TMsg : struct
+    {
+        Theme theme = ui.Theme;
+        using (ui.Open(item))
+        {
             if (row.Icon is { } icon)
             {
                 ui.Icon(icon, id: 2)

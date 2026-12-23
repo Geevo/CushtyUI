@@ -223,14 +223,20 @@ public static partial class UiComponents
         float glyphY = (buttonHeight - 10) / 2;
         Element<TMsg> button = CaptionButton(ui, part, buttonWidth, buttonHeight).InstantFeedback();
         float hover = ui.Theme.IsDark ? 0.06f : 0.041f;
-        button.Fill(ColorF.Transparent)
-            .HoverFill(close ? red : text.WithAlpha(text.A * hover))
-            .PressedFill(close ? red.WithAlpha(0.9f) : text.WithAlpha(text.A * hover * 0.7f));
+        button.Fill(ColorF.Transparent);
+        if (!close)
+        {
+            button.HoverFill(text.WithAlpha(text.A * hover)).PressedFill(text.WithAlpha(text.A * hover * 0.7f));
+        }
+
         using (ui.Open(button))
         {
             ui.Icon(glyph, id: 1).Size(10, 10).Absolute(glyphX, glyphY).TextColor(text).Role(Role.Decoration);
             if (close)
             {
+                // The red shows with the white cross, on hover and when the focus is on the button.
+                ui.Box(id: 3).Size(buttonWidth, buttonHeight).Absolute(0, 0).SharesHover().InstantFeedback()
+                    .Fill(red).PressedFill(red.WithAlpha(0.9f)).ShowOnHover().Role(Role.Decoration);
                 ui.Icon(glyph, id: 2).Size(10, 10).Absolute(glyphX, glyphY).TextColor(ColorF.White)
                     .InstantFeedback().ShowOnHover().Role(Role.Decoration);
             }
@@ -275,14 +281,15 @@ public static partial class UiComponents
         using (ui.Open(CaptionButton(ui, part, size).InstantFeedback()))
         {
             ui.Icon(mark, id: 1).Size(size, size).Absolute(0, 0).TextColor(text).Role(Role.Decoration);
-            ui.Box(id: 2).Size(18 * unit, 18 * unit).Absolute(unit, unit).Radius(9 * unit).SharesHover()
-                .InstantFeedback().Fill(redAtRest ? red : ColorF.Transparent)
+            Element<TMsg> disc = ui.Box(id: 2).Size(18 * unit, 18 * unit).Absolute(unit, unit).Radius(9 * unit)
+                .SharesHover().InstantFeedback().Fill(redAtRest ? red : hover)
                 .HoverFill(hover)
                 .PressedFill(close ? FrameStyle.QtLighter(red, 0.5f) : bar.Mix(text, 0.3f)).Role(Role.Decoration);
             Element<TMsg> over = ui.Icon(mark, id: 3).Size(size, size).Absolute(0, 0).TextColor(bar)
                 .InstantFeedback().Role(Role.Decoration);
             if (!redAtRest)
             {
+                disc.ShowOnHover();
                 over.ShowOnHover();
             }
         }

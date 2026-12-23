@@ -80,7 +80,8 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     // Whether what goes in the open element is placed from its right, as ElementLayout works out once it is laid out.
     private bool OpenElementMirrors()
     {
-        if ((Items[_stack[_depth - 1]].Layout.Scroll & ScrollMode.Horizontal) != 0)
+        ref ElementDesc<TMsg> open = ref Items[_stack[_depth - 1]];
+        if ((open.Layout.Scroll & ScrollMode.Horizontal) != 0 && Controls[open.Control].Roving != Roving.Tabs)
         {
             return false;
         }

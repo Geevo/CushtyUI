@@ -482,6 +482,11 @@ public static class ElementChecks
             float opacity = around.Opacity * element.Paint.Opacity;
             if (opacity <= 0.01f || element.Bounds.Width <= 0 || element.Bounds.Height <= 0)
             {
+                if (opacity > 0.01f && element.Bounds.Width > 0)
+                {
+                    FindHiddenList(in element);
+                }
+
                 return; // not seen: nothing to trip on
             }
 
@@ -532,6 +537,43 @@ public static class ElementChecks
             }
 
             VisitChildrenNext(in element, in here);
+        }
+
+        // A list with rows in it that its column gave no height: the column often has none either, so what's looked at
+        // is down to the first that has. One set to a height of 0 is closed on purpose, and so is what it holds.
+        private void FindHiddenList(in ElementInfo element)
+        {
+            if ((element.Flags & (ElementFlags.Inert | ElementFlags.Popup)) != 0
+                || element.Layout.Height.Kind == SizeKind.Fixed
+                || element.Paint.Opacity <= 0.01f)
+            {
+                return;
+            }
+
+            bool scrolls = (element.Layout.Scroll & ScrollMode.Vertical) != 0;
+            for (int child = tree.InspectFirstChild(element.Id); child >= 0; child = tree.InspectNextSibling(child))
+            {
+                if (!tree.TryInspect(child, out ElementInfo inside))
+                {
+                    continue;
+                }
+
+                if (inside.Bounds.Height <= 0)
+                {
+                    FindHiddenList(in inside);
+                }
+                else if (scrolls)
+                {
+                    problems.Add(Problem(
+                        tree,
+                        element,
+                        "cut-off",
+                        "scrolls but is 0 px high, so nothing in it shows.",
+                        "give it room: Grow() in a column that has a height (each one round it growing too), or "
+                            + "MaxHeight() or Shrink() to be its content's size up to a point."));
+                    return;
+                }
+            }
         }
 
         // Content past the box that clips it, or past the window with nothing to scroll it there. A box that runs over

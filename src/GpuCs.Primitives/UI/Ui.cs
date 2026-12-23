@@ -662,6 +662,13 @@ public sealed partial class Ui<TMsg> where TMsg : struct
             desc.Text.Direction = parentDesc.Text.Direction;
         }
 
+        if (!parentDesc.HasText)
+        {
+            // A container's font and the way its text runs are those of the text in it.
+            desc.Text.Font = parentDesc.Text.Font;
+            desc.Text.Direction = parentDesc.Text.Direction;
+        }
+
         desc.SourceFile = _sourceFile;
         desc.SourceLine = _sourceLine;
         desc.SourceMember = _sourceMember;
