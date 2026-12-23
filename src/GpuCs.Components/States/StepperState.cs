@@ -4,7 +4,7 @@ using GpuCs.Text;
 namespace GpuCs.UI;
 
 /// <summary>
-/// What a field typed in and stepped keeps, a <see cref="NumberState"/>, a <see cref="MoneyState"/> or a
+/// What a field typed in and stepped keeps, a <see cref="NumberState"/>, a <see cref="DecimalState"/> or a
 /// <see cref="TimeState"/>: Up and Down and its two steppers move it, and what is typed is read when Enter is pressed
 /// or the focus leaves it.
 /// </summary>

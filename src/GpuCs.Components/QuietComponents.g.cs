@@ -36,17 +36,17 @@ public static class QuietComponents
             callerLine: callerLine,
             callerMember: callerMember);
 
-    /// <inheritdoc cref="UiComponents.MoneyField{TMsg}"/>
-    public static Element<Command> MoneyField(
+    /// <inheritdoc cref="UiComponents.DecimalField{TMsg}"/>
+    public static Element<Command> DecimalField(
         this Ui<Command> ui,
-        MoneyState state,
+        DecimalState state,
         ElementId? id = null,
         Role? role = null,
         [InterpolatedStringHandlerArgument("ui")] UiLabel<Command> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
-        => ui.MoneyField(
+        => ui.DecimalField(
             state,
             default(Command),
             id: id,

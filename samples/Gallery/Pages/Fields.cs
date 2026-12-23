@@ -37,7 +37,7 @@ public sealed partial class FieldsPage : GalleryView
     private readonly TextEditor _password = new();
     private bool _revealed;
     private readonly NumberState _quantity = new(3, 1, 99);
-    private readonly MoneyState _price = new(12.50m, max: 1000, step: 0.50m, currency: "£");
+    private readonly DecimalState _price = new(12.50m, max: 1000, step: 0.50m, currency: "£");
     private readonly DateState _date = MakeDate();
     private readonly DateState _leaving = MakeDate(optional: true);
     private readonly TimeState _checkIn = new(new TimeOnly(15, 0), step: 15);
@@ -171,7 +171,7 @@ public sealed partial class FieldsPage : GalleryView
                     using (Column().Gap(6))
                     {
                         FieldLabel(1, "Price");
-                        MoneyField(_price, label: "Price").Width(140);
+                        DecimalField(_price, label: "Price").Width(140);
                     }
                 }
 

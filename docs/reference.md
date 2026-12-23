@@ -93,7 +93,7 @@ the state changes, so none re-runs `Render`.
   `.ItemsCenter()`) takes none: its long form takes the value. A virtual list walks the rows on screen in its using,
   `foreach (int row in list.RowsOnScreen)`.
 - **Controls that keep their own value need no command**: `Slider(_volume)`, `Select(_role, options)`,
-  `Split(_split)`, `NumberField(_count)`, `MoneyField(_price)`, `DateField(_from)`, `TimeField(_start)`, `ColorField(_tint)` and the text fields
+  `Split(_split)`, `NumberField(_count)`, `DecimalField(_price)`, `DateField(_from)`, `TimeField(_start)`, `ColorField(_tint)` and the text fields
   write into their state and the window renders again. Give one a command to run code of your own when it changes.
   `SearchField(_search, "Search mail")` is a text field with a search icon in one box that takes its layout,
   `OnChange` and `OnKey` (`.Width(240).OnChange(FilterCommand).OnKey(Keys.Down, NextCommand)`); Escape clears what
@@ -105,9 +105,10 @@ the state changes, so none re-runs `Render`.
   (`9:30`, `930`, `9.30 pm`, `14:05`), shown on the language's 12 or 24 hour clock, moved to the next quarter hour by
   Up, Down and its arrows and an hour by Page Up and Page Down. `new TimeState(null)` may be left empty, and
   `_start.Time` is null while it is.
-  `MoneyField` is an amount, `_price = new MoneyState(12.50m, currency: "£")`: `_price.Value` is a `decimal`, exact to
-  the penny, and follows the typing, so a total beside it keeps up (`NumberField` reads its number on Enter or as the
-  focus leaves). The sign and the thousands' marks go where the app's language puts them.
+  `DecimalField` is an exact amount, a price, a weight or a rate: `_weight = new DecimalState(2.125m, decimals: 3)`, or
+  `_price = new DecimalState(12.50m, currency: "£")` with a currency's sign. `.Value` is a `decimal` and follows the
+  typing, so a total beside it keeps up (`NumberField` reads its number on Enter or as the focus leaves). The sign and
+  the thousands' marks go where the app's language puts them.
 - **Ring and pie charts.** `.RingSlice(colour, fromDegrees, angleDegrees, thickness)` on a `Box` a slice, laid over
   each other, each with an `id`: 0 is 12 o'clock, going clockwise, and a change of either angle springs. The ends are
   square and meet the next slice's with no line between; a thickness of half the box or more leaves no hole, a pie.

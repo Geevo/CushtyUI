@@ -163,7 +163,7 @@ means the dialog's element (`click "Refund" button`).
 - Controls: `Button("text", SaveCommand, ButtonKind.Standard|Primary|Destructive|Link|Ghost)`, `Button(Icons.Back, "Orders", BackCommand)`
   (stock `Icons`: `Back Forward ChevronDown ChevronUp Search Close Check Plus Minus Menu More`; with no text,
   `label: "Close"`; a picker showing its value, `Button("Large", PickCommand, label: "Model: Large")`), `Checkbox Switch Radio RadioGroup
-  Segmented Slider Select ComboBox CommandPalette Results TextField PasswordField SearchField NumberField MoneyField DateField TimeField
+  Segmented Slider Select ComboBox CommandPalette Results TextField PasswordField SearchField NumberField DecimalField DateField TimeField
   ColorField Chip
   ChipField Tabs Tab
   TabPanel Menu MenuBar ContextMenu Tooltip Dialog Confirm MessageBox Toasts Banner Progress ProgressRing Spinner
@@ -307,7 +307,8 @@ means the dialog's element (`click "Refund" button`).
   `.LineNumbers()` and `.Wrap(false)` (long lines scroll across instead of wrapping); `.ReadOnly()` to read, select
   and copy but not edit (a code viewer);
   `NumberField(new NumberState(value: 4, min: 1, max: 24))` (no command needed), read `.Value`, set with `.Set(6)`;
-  money is `MoneyField(_price)` with `_price = new MoneyState(12.50m, currency: "£")`, its `.Value` a `decimal`;
+  an exact amount is `DecimalField(_price)` with `_price = new DecimalState(12.50m, currency: "£")` (the sign is
+  optional), its `.Value` a `decimal`;
   `ChipField(chips, suggestions, TagsCommand)` with `chips = new ChipState()`, `chips.Chips` the list, `chips.Event` in
   that command (`ComboEvent.ChipAdded`, `ChipRemoved`, `ChipRefused` for one already there, `chips.Refused` naming it);
   each chip's button reads "Remove <chip>". `Icon(Icons.Menu)` draws in `theme.Text` unless given `.TextColor()`;

@@ -8,7 +8,7 @@ using GpuCs.UI;
 namespace GpuCs.Tests;
 
 // A price, how many changes its command heard, and somewhere else for the focus to go.
-internal sealed partial class MoneyApp(MoneyState price) : App
+internal sealed partial class DecimalApp(DecimalState price) : App
 {
     public int Changes;
 
@@ -16,7 +16,7 @@ internal sealed partial class MoneyApp(MoneyState price) : App
     {
         using (Column().Pad(16).Gap(8).ItemsStart())
         {
-            MoneyField(price, ChangeCommand, label: "Price").Width(180);
+            DecimalField(price, ChangeCommand, label: "Price").Width(180);
             Button("Pay", ChangeCommand);
             Text($"Total {price.Value * 3:N2}");
         }
@@ -27,9 +27,9 @@ internal sealed partial class MoneyApp(MoneyState price) : App
 }
 
 [NotInParallel] // one sets the language
-public class MoneyFieldTests
+public class DecimalFieldTests
 {
-    private static HeadlessHost Open(MoneyApp app, FontLibrary fonts)
+    private static HeadlessHost Open(DecimalApp app, FontLibrary fonts)
     {
         HeadlessHost host = CommandTests.Open(app, fonts);
         host.Settle();
@@ -49,7 +49,7 @@ public class MoneyFieldTests
     [Test]
     public async Task AnAmountIsExact()
     {
-        var price = new MoneyState(0, step: 0.10m);
+        var price = new DecimalState(0, step: 0.10m);
         for (int i = 0; i < 10; i++)
         {
             price.StepBy(1);
@@ -69,8 +69,8 @@ public class MoneyFieldTests
     public async Task TheValueFollowsTheTyping()
     {
         using FontLibrary fonts = Headless.BundledFonts();
-        var price = new MoneyState(5, currency: "£");
-        var app = new MoneyApp(price);
+        var price = new DecimalState(5, currency: "£");
+        var app = new DecimalApp(price);
         using HeadlessHost host = Open(app, fonts);
         host.Key(Keys.Tab); // selects it all
         host.Type("1");
@@ -92,8 +92,8 @@ public class MoneyFieldTests
     public async Task ThousandsMarksStepAsideForAnEdit()
     {
         using FontLibrary fonts = Headless.BundledFonts();
-        var price = new MoneyState(1234.50m);
-        using HeadlessHost host = Open(new MoneyApp(price), fonts);
+        var price = new DecimalState(1234.50m);
+        using HeadlessHost host = Open(new DecimalApp(price), fonts);
         host.Click("Price", Role.SpinButton);
         host.Key(Keys.Home);
         host.Key(Keys.Right);
@@ -118,8 +118,8 @@ public class MoneyFieldTests
     public async Task AnAmountThatCantBeReadGoesBackToTheOneBeforeTheTyping()
     {
         using FontLibrary fonts = Headless.BundledFonts();
-        var price = new MoneyState(150, max: 200);
-        using HeadlessHost host = Open(new MoneyApp(price), fonts);
+        var price = new DecimalState(150, max: 200);
+        using HeadlessHost host = Open(new DecimalApp(price), fonts);
         host.Click("Price", Role.SpinButton);
         host.Key(Keys.End);
         for (int i = 0; i < 6; i++)
@@ -147,11 +147,11 @@ public class MoneyFieldTests
     {
         using FontLibrary fonts = Headless.BundledFonts();
         AppLanguage.Set("en");
-        var price = new MoneyState(1234.5m, currency: "€");
+        var price = new DecimalState(1234.5m, currency: "€");
         AppLanguage.UsePerson(German(), "en");
         try
         {
-            using HeadlessHost host = Open(new MoneyApp(price), fonts);
+            using HeadlessHost host = Open(new DecimalApp(price), fonts);
             await Assert.That(price.Editor.Text.ToString()).IsEqualTo("1.234,50");
             await Assert.That(((IValueSource)price).ValueText).IsEqualTo("1.234,50\u00a0€");
             host.Click("Price", Role.SpinButton);
@@ -173,7 +173,7 @@ public class MoneyFieldTests
     public async Task ItPassesTheChecks()
     {
         using FontLibrary fonts = Headless.BundledFonts();
-        using HeadlessHost host = Open(new MoneyApp(new MoneyState(9.99m, currency: "£")), fonts);
+        using HeadlessHost host = Open(new DecimalApp(new DecimalState(9.99m, currency: "£")), fonts);
         await Assert.That(string.Join("\n", host.Check())).IsEqualTo("");
     }
 }

@@ -5,13 +5,13 @@ using GpuCs.Text;
 namespace GpuCs.UI;
 
 /// <summary>
-/// App-owned state of a <c>MoneyField</c>: keep one instance per field and pass it on every render.
-/// <see cref="Value"/> is a <see cref="decimal"/>, exact to the penny, and follows the typing: each amount typed that
-/// the field takes is the value at once and delivers the field's message, so a total beside it keeps up. The amount is
-/// written as the app's language writes one, thousands parted (<c>1,234.50</c>, in German <c>1.234,50</c>), once Enter
-/// is pressed or the focus leaves; the marks step aside while it's typed in.
+/// App-owned state of a <c>DecimalField</c>: keep one instance per field and pass it on every render.
+/// <see cref="Value"/> is a <see cref="decimal"/>, exact to its last place, and follows the typing: each amount
+/// typed that the field takes is the value at once and delivers the field's message, so a total beside it keeps up.
+/// The amount is written as the app's language writes one, thousands parted (<c>1,234.50</c>, in German
+/// <c>1.234,50</c>), once Enter is pressed or the focus leaves; the marks step aside while it's typed in.
 /// </summary>
-public sealed class MoneyState : StepperState, IValueSource
+public sealed class DecimalState : StepperState, IValueSource
 {
     private const decimal Largest = 1_000_000_000_000_000_000m; // room to step from either end
     private const int LongestTyped = 48;
@@ -27,7 +27,7 @@ public sealed class MoneyState : StepperState, IValueSource
     private decimal _settled; // what an amount that can't be read goes back to
     private bool _parted; // the thousands' marks in the text are the field's own
 
-    /// <summary>A money field with a starting amount and the least and most it takes.</summary>
+    /// <summary>A decimal field with a starting amount and the least and most it takes.</summary>
     /// <param name="value">The starting amount (clamped and rounded).</param>
     /// <param name="min">The least amount; below 0 for one that may be owed.</param>
     /// <param name="max">The greatest amount.</param>
@@ -36,7 +36,7 @@ public sealed class MoneyState : StepperState, IValueSource
     /// <param name="currency">
     /// The sign shown in the field, <c>"£"</c>, on the side the app's language puts one; null for none.
     /// </param>
-    public MoneyState(
+    public DecimalState(
         decimal value = 0,
         decimal min = 0,
         decimal max = 999_999_999.99m,

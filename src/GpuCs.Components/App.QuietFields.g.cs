@@ -31,17 +31,17 @@ public abstract partial class App
             callerLine: callerLine,
             callerMember: callerMember);
 
-    /// <inheritdoc cref="UiComponents.MoneyField{TMsg}"/>
+    /// <inheritdoc cref="UiComponents.DecimalField{TMsg}"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<Command> MoneyField(
-        MoneyState state,
+    protected Element<Command> DecimalField(
+        DecimalState state,
         ElementId? id = null,
         Role? role = null,
         [InterpolatedStringHandlerArgument("")] UiLabel<Command> label = default,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
-        => CurrentUi.MoneyField(
+        => CurrentUi.DecimalField(
             state,
             default(Command),
             id: id,

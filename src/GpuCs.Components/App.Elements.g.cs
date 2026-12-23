@@ -710,10 +710,10 @@ public abstract partial class App<TMsg>
             state, changed, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 
-    /// <inheritdoc cref="UiComponents.MoneyField{TMsg}"/>
+    /// <inheritdoc cref="UiComponents.DecimalField{TMsg}"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected Element<TMsg> MoneyField(
-        MoneyState state,
+    protected Element<TMsg> DecimalField(
+        DecimalState state,
         TMsg changed,
         ElementId? id = null,
         Role? role = null,
@@ -721,7 +721,7 @@ public abstract partial class App<TMsg>
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
-        => CurrentUi.MoneyField(
+        => CurrentUi.DecimalField(
             state, changed, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
 

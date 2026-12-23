@@ -79,7 +79,7 @@ HashSet<string> componentNames =
     "ContextMenu", "TitleBar",
     "Expander", "Accordion", "Banner", "BannerWithContent", "Toasts",
     "Select", "ComboBox", "Chip", "ChipField", "CommandPalette", "Results", "ResultList", "Result",
-    "NumberField", "MoneyField", "PasswordField", "SearchField", "DateField", "TimeField", "ColorField",
+    "NumberField", "DecimalField", "PasswordField", "SearchField", "DateField", "TimeField", "ColorField",
     "Field",
     "Split", "TreeView", "TreeItems", "TreeItem", "Table", "TableRow", "Drawer", "DrawerButton",
     "CodeEditor", "RichText", "CodeBlock", "MarkdownTable", "Markdown", "RichTextEditor",
@@ -139,7 +139,7 @@ Call[] elementCalls =
         "editor, placeholder, revealed, toggleReveal"),
     new("SearchField", "TextEditor editor, string? placeholder = null", "editor, placeholder"),
     new("NumberField", "NumberState state, TMsg changed", "state, changed"),
-    new("MoneyField", "MoneyState state, TMsg changed", "state, changed"),
+    new("DecimalField", "DecimalState state, TMsg changed", "state, changed"),
     new("CodeEditor",
         "CodeEditorState state, TMsg changed, string? placeholder = null",
         "state, changed, placeholder"),
@@ -278,7 +278,7 @@ Call[] elementCalls =
 QuietCall[] quietCalls =
 [
     new("NumberField", "NumberState state", "state"),
-    new("MoneyField", "MoneyState state", "state"),
+    new("DecimalField", "DecimalState state", "state"),
     new("CodeEditor", "CodeEditorState state, string? placeholder = null", "state", "placeholder: placeholder"),
     new("DateField", "DateState state", "state"),
     new("TimeField", "TimeState state", "state"),

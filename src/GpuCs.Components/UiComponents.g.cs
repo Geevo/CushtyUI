@@ -1030,14 +1030,15 @@ public static partial class UiComponents
     }
 
     /// <summary>
-    /// An amount of money, typed or stepped, in a <see cref="decimal"/>: <c>MoneyField(_price)</c> with
-    /// <c>_price = new MoneyState(12.50m, currency: "£")</c>. It's shown with its sign and its thousands parted, as the
-    /// app's language writes them, and <see cref="MoneyState.Value"/> follows the typing.
+    /// An exact amount, typed or stepped, in a <see cref="decimal"/>: a price, a weight, a rate.
+    /// <c>DecimalField(_price)</c> with <c>_price = new DecimalState(12.50m, currency: "£")</c>, the currency's sign
+    /// only if it has one. It's shown with its thousands parted, as the app's language writes them, and
+    /// <see cref="DecimalState.Value"/> follows the typing.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static Element<TMsg> MoneyField<TMsg>(
+    public static Element<TMsg> DecimalField<TMsg>(
         this Ui<TMsg> ui,
-        MoneyState state,
+        DecimalState state,
         TMsg changed,
         ElementId? id = null,
         Role? role = null,
@@ -1046,7 +1047,7 @@ public static partial class UiComponents
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct
     {
-        Element<TMsg> element = MoneyFieldCore(ui, state, changed, callerFile, callerLine, callerMember);
+        Element<TMsg> element = DecimalFieldCore(ui, state, changed, callerFile, callerLine, callerMember);
 
         if (id.HasValue)
         {
