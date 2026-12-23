@@ -38,16 +38,66 @@ internal static class Deflate
     private static ReadOnlySpan<byte> DistanceExtra =>
         [0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13];
 
-    /// <summary>The zlib stream of <paramref name="data"/>: header, one fixed-code block, and its Adler-32.</summary>
-    public static byte[] Compress(ReadOnlySpan<byte> data)
+    // What one thread compresses at a time: a big photo is shared between the cores, a small picture isn't.
+    private const int PieceSize = 1 << 20;
+
+    /// <summary>The zlib stream of <paramref name="data"/>: header, a fixed-code block for each piece, and its
+    /// Adler-32.</summary>
+    public static byte[] Compress(byte[] data)
     {
         // 32 KB window, deflate (0x78); the check bits make the header a multiple of 31.
         const byte Method = 0x78;
         const byte Flags = 0x01;
+        byte[][] pieces = Blocks(data);
+        byte[] output = new byte[2 + pieces.Sum(piece => piece.Length) + 4];
+        output[0] = Method;
+        output[1] = Flags;
+        int written = 2;
+        foreach (byte[] piece in pieces)
+        {
+            piece.CopyTo(output, written);
+            written += piece.Length;
+        }
+
+        BinaryPrimitives.WriteUInt32BigEndian(output.AsSpan(written), Adler32(data));
+        return output;
+    }
+
+    // Every piece's block, made by this thread and as many of the pool's as there are cores for. The pool is used by
+    // hand because Parallel.For adds 188 KB to every app.
+    private static byte[][] Blocks(byte[] data)
+    {
+        var pieces = new byte[Math.Max(1, (data.Length + PieceSize - 1) / PieceSize)][];
+        var left = new CountdownEvent(pieces.Length);
+        int taken = 0;
+        int helpers = OperatingSystem.IsBrowser() ? 0 : Math.Min(pieces.Length, Environment.ProcessorCount) - 1;
+        for (int helper = 0; helper < helpers; helper++)
+        {
+            ThreadPool.UnsafeQueueUserWorkItem(_ => Work(), null);
+        }
+
+        Work();
+        left.Wait();
+        return pieces;
+
+        void Work()
+        {
+            while (Interlocked.Increment(ref taken) - 1 is int piece && piece < pieces.Length)
+            {
+                pieces[piece] = Block(data, piece);
+                left.Signal();
+            }
+        }
+    }
+
+    // One piece as a block of its own, ended on a whole byte so the next can follow it.
+    private static byte[] Block(byte[] whole, int piece)
+    {
+        int start = piece * PieceSize;
+        ReadOnlySpan<byte> data = whole.AsSpan(start, Math.Min(PieceSize, whole.Length - start));
+        bool last = start + data.Length == whole.Length;
         var output = new BitWriter(data.Length / 4);
-        output.Bits(Method, 8);
-        output.Bits(Flags, 8);
-        output.Bits(1, 1); // the last block
+        output.Bits(last ? 1 : 0, 1);
         output.Bits(1, 2); // fixed Huffman codes
 
         int[] head = new int[HashMask + 1];
@@ -80,14 +130,15 @@ internal static class Deflate
         }
 
         WriteLiteral(ref output, 256); // the end of the block
-        output.Flush();
-        Span<byte> adler = stackalloc byte[4];
-        BinaryPrimitives.WriteUInt32BigEndian(adler, Adler32(data));
-        foreach (byte value in adler)
+        if (!last)
         {
-            output.Bits(value, 8);
+            output.Bits(0, 3); // an empty stored block, which starts on a whole byte: its length, then that inverted
+            output.Flush();
+            output.Bits(0, 16);
+            output.Bits(0xFFFF, 16);
         }
 
+        output.Flush();
         return output.ToArray();
     }
 

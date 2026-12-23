@@ -48,7 +48,15 @@ public static class Png
 
     /// <summary>Writes the image as a PNG to a stream.</summary>
     public static void Write(RgbaImage image, Stream output) =>
-        Write(image, output, rows => Deflate.Compress(rows));
+        Write(image, output, Deflate.Compress);
+
+    /// <summary>The image as a PNG file's bytes.</summary>
+    internal static byte[] Encode(RgbaImage image)
+    {
+        var file = new MemoryStream();
+        Write(image, file);
+        return file.ToArray();
+    }
 
     /// <summary>Written with a compressor of the caller's, giving a zlib stream: the tests' goldens take a stronger
     /// one.</summary>
