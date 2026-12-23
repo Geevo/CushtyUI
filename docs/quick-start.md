@@ -118,11 +118,11 @@ means the dialog's element (`click "Refund" button`).
 ## What there is
 
 - Layout: `Row Column Box Grid Spacer Split Drawer`, `.Scroll()` on a column to scroll it; `Gap Pad PadX PadY PadTop PadBottom PadStart PadEnd Margin Size Width
-  Height Min/MaxWidth Grow Share Shrink KeepSize FillWidth Justify AlignItems Wrap WrapItems Direction(Axis.Row|Column)`
+  Height Min/MaxWidth Grow Share Shrink KeepSize FillWidth Justify JustifyCenter JustifyEnd AlignItems ItemsCenter ItemsEnd Wrap WrapItems Direction(Axis.Row|Column)`
   (`.PadX(12).PadY(8)`, `.PadTop(8)` for one side, `.Pad(12).PadTop(16)` for all but one, each changing only its
   sides; `.Margin(new Edges(Top: 16))` for room above one child of a column, on top of its gap); a column stretches
   its children across but a button keeps its width (`.SelfStretch()` or `.FillWidth()` widens it); Start and End
-  are left and right, turned round in a language written right to left (`.Mirror(false)` keeps one left to right);
+  are left and right, turned round in a language written right to left (`.Mirror(false)` keeps one left to right, `.Mirror(true)` in it follows the language again);
   `Grow()` splits spare space after sizing to content. `Share()` splits by weight alone. Both follow the parent's
   main axis, as does `Shrink()`. `FillWidth()` always asks for width.
   breakpoints `Below(w)`, `ByWidth(w, narrow, wide)`; by a container's own width, inside its using,
@@ -235,7 +235,10 @@ means the dialog's element (`click "Refund" button`).
   `.OnKey(Keys.Enter, OpenCommand).OnKey(Keys.Up, KeyModifiers.Alt, MoveUpCommand)`, a key not bound going on to the
   elements around and a null command binding nothing (`.OnKey(Keys.Escape, replying ? CancelCommand : null)`; on a
   one-line field an Escape bound neither on it nor around it leaves it; Tab is bound only on the focused element itself, an editor indenting,
-  and then needs a key that unbinds it, `tabMoves ? null : IndentCommand`). Window-wide keys:
+  and then needs a key that unbinds it, `tabMoves ? null : IndentCommand`). What's held at a click is `Modifiers`
+  in its command, `if (Modifiers.HasFlag(KeyModifiers.Shift)) { ExtendTo(row); }`. Characters typed with no field
+  (a terminal, a game): `readonly TextState _typed = new();`, `.Focusable().OnText(_typed, TypedCommand)`, and
+  `_typed.Text` in the command. Window-wide keys:
   `Shortcut(Keys.F, KeyModifiers.Ctrl, FindCommand)`, `Shortcut(Keys.Delete, DeleteCommand)`; the codes are
   under "Key names" below. `Content("Inbox")`, one a window, is what it shows: a column that fills its room, the
   window's main landmark and its title, following the page placed in it. Timers are asked for in a render too, each
@@ -414,6 +417,16 @@ means the dialog's element (`click "Refund" button`).
   a size off the scale. A scrollbar easier to grab:
   `Theme.Dark with { ScrollbarHoverThickness = 10, ScrollbarHover = ... }` widens and lights it under the pointer;
   `.Scrollbars(gutter: true)` keeps text out from under the bars (code, a document).
+
+- Moving between two places: give what goes and what comes in the same key, `.Morph(card.Id)` on a card in a list and
+  on the panel it opens as. When one render drops the first and adds the second, the second starts at the first's
+  place, size, corners and fill and springs to its own. A key with no match does nothing.
+- One text in two editors: give both the same state, `CodeEditor(_code, id: "left")` and `CodeEditor(_code, id:
+  "right")`. They share its text, its undo and its caret.
+- The window: `Window.State`, `Window.Bounds`; the app overrides `OnStart(UiContext ui)`,
+  `OnWindowChanged(UiContext ui, WindowChanges changes)`, `bool OnCloseRequested(UiContext ui, CloseReason reason)`
+  and `OnClosed(UiContext ui)`, all public. Asking about unsaved work before it closes: docs/reference.md,
+  "Asking before a window closes".
 
 ## Key names
 

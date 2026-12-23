@@ -175,6 +175,10 @@ the state changes, so none re-runs `Render`.
   `OnDrag`, slider or column edge changes while held), what typing reflows, a virtual list's rows as it
   scrolls or when an update also moves its window, an element's first frame and a window resize. A drag and drop is not a hold: the cards and
   buckets it opens room in spring.
+- **An element can turn into another.** Give both the same key, `.Morph(card.Id)` on a card in a list and on the panel
+  it opens as. When one render drops the first and adds the second, the second starts at the first's place, size,
+  corners and fill and springs to its own, on its `.Animate(spring)` if it has one, their contents fading over. They
+  can be anywhere in the window. A key with no match does nothing: the element comes or goes as any other.
 - **Glass is liquid.** `.Glass()` shows what is behind an element, blurred and bent at its rim, and `.Liquid()`
   runs its children together like drops. A control on glass shows its selection as a droplet (a
   `Segmented`'s, or `Tabs(TabLook.Droplet)`'s; `Tabs` has an underline by default) that thins as it stretches
@@ -289,6 +293,12 @@ the state changes, so none re-runs `Render`.
     element holding the pointer meanwhile. With an `.OnClick` too, a press that moves 4 or more is no click;
     `.OnPointerMove`, `.OnWheel`, `.OnDoubleClick`,
     `.Cursor(PointerCursor.Grab)`;
+  - `.OnText(TextState, command)`: the characters typed, from the keyboard or an input method, while it or anything in
+    it that isn't a text field has the focus: `_typed.Text` in the command, with `readonly TextState _typed = new();`
+    in a field. Add `.Focusable()` for it to take the focus itself. A terminal reads its typing this way and its other
+    keys with `.OnKey`;
+  - `Modifiers`, in any command: the keys held at the click, key or wheel that ran it, so a row's `OnClick` adds to a
+    selection with Ctrl and extends it with Shift, `Modifiers.HasFlag(KeyModifiers.Shift)`;
   - `.OnStep(StepState, command)`: arrows, Page keys, Home and End as steps, from screen readers too;
   - `.Value`, `.ValueText`, `.Checked`, `.Expanded`, `.Selected` and `.Role` for screen readers
     (`Role.Document` for a viewer's text or bytes, read as content rather than controls; the landmarks a screen
@@ -962,7 +972,8 @@ Python). Brackets and quotes close as they're opened, are typed over, and go rou
 `IndentSize` is 4 spaces unless set, `IndentWithTabs` uses tabs, `SetText(...)` opens another text with nothing to undo,
 and `Editor` is the field's own `TextEditor`. The settings above chain on it as on any field: `.TextMarks(problems)`,
 `.ReadOnly()`, `.Wrap()`, and `.TextMatches(found, at)`, which takes the place of the matching brackets while there's a
-find. An edit of your own is `_code.Editor.Replace(start, length, text, anchor, caret)`, one undo that leaves the
+find. Two editors given the same state (a split view of one file) show one text, with one undo and one caret between
+them; each scrolls on its own. An edit of your own is `_code.Editor.Replace(start, length, text, anchor, caret)`, one undo that leaves the
 selection from `anchor` to `caret`.
 
 Spellchecking:
@@ -1126,7 +1137,36 @@ come as the keys `Keys.BrowserBack` and `Keys.BrowserForward`, as a keyboard's B
 `Shortcut(Keys.BrowserBack, BackCommand)` takes both, a focused text field too.
 
 Closing a window asks its app (`OnCloseRequested(ui, reason)`) and closes the windows it owns; closing the main
-window quits, or with `DesktopOptions.QuitWhenLastWindowCloses` closing the last one does.
+window quits, or with `DesktopOptions.QuitWhenLastWindowCloses` closing the last one does. `OnClosed(UiContext ui)` is
+called once it has.
+
+**Asking before a window closes.** Answer false, show a dialog, and close from its button: `CloseWindow()` asks nothing.
+
+```csharp
+public override bool OnCloseRequested(UiContext ui, CloseReason reason)
+{
+    _asksToClose = _unsaved;
+    return !_unsaved;                                    // false keeps it open, and renders again
+}
+
+protected override void Render()
+{
+    // ...
+    if (_asksToClose)
+    {
+        Confirm("Discard your changes?", "They aren't saved.", "Discard", DiscardCommand, KeepCommand,
+            ButtonKind.Destructive);
+    }
+}
+
+[Command]
+private void Discard() => CloseWindow();
+
+[Command]
+private void Keep() => _asksToClose = false;
+```
+
+A test plays the close button with `host.RequestClose()`.
 
 Shadows, gradients and icons:
 
@@ -1501,7 +1541,8 @@ write twice. Popups open on the side the line runs to, toasts pin to the mirrore
 slider, a tab strip and a menu bar the way they point on screen, and an icon marked `.Directional()` (`Icons.Back`,
 `Icons.Forward`, an arrow of the app's own) points the other way. What runs left to right in every language stays
 so: a code field (`.LineNumbers()`), a horizontal scroller's content (a tab strip's turns round), a colour square;
-`.Mirror(false)` keeps any other element and what's in it left to right, a media player's controls or a chart's axis.
+`.Mirror(false)` keeps any other element and what's in it left to right, a media player's controls or a chart's axis,
+and `.Mirror(true)` in one of those follows the language again, a panel of text over a map.
 That is where things go; the text in them still reads the language's way, and an address, a path or a status code
 takes `.TextDirection(TextDirection.LeftToRight)`, on itself or on what holds it. `sweep ar` checks a page
 in Arabic, `lang pseudo-rtl` without a translation.
