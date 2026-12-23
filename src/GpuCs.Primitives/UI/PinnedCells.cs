@@ -85,6 +85,8 @@ internal sealed class PinnedCells(Nodes nodes, Sender sender)
     private void PinCells(int row, int scroller, int start, int end, int columns)
     {
         const float Open = 1e7f; // no column pinned on that side: nothing clipped there
+        // Right to left the first cells are the ones at the right, held where the compositor holds the last.
+        bool turned = nodes[row].Mirrors;
         float startEdge = -Open, endEdge = Open;
         int place = 0;
         for (int cell = nodes[row].FirstChild; cell >= 0 && place < columns; cell = nodes[cell].NextSibling)
@@ -94,12 +96,13 @@ internal sealed class PinnedCells(Nodes nodes, Sender sender)
                 continue;
             }
 
-            if (place == start - 1)
+            bool lastAtStart = place == start - 1, firstAtEnd = place == columns - end;
+            if (turned ? firstAtEnd : lastAtStart)
             {
                 startEdge = nodes[cell].Rect.Right;
             }
 
-            if (place == columns - end)
+            if (turned ? lastAtStart : firstAtEnd)
             {
                 endEdge = nodes[cell].Rect.X;
             }
@@ -118,11 +121,11 @@ internal sealed class PinnedCells(Nodes nodes, Sender sender)
             ScrollFollowMode mode = ScrollFollowMode.Under;
             if (place < start)
             {
-                mode = ScrollFollowMode.PinStart;
+                mode = turned ? ScrollFollowMode.PinEnd : ScrollFollowMode.PinStart;
             }
             else if (place >= columns - end)
             {
-                mode = ScrollFollowMode.PinEnd;
+                mode = turned ? ScrollFollowMode.PinStart : ScrollFollowMode.PinEnd;
             }
 
             place++;

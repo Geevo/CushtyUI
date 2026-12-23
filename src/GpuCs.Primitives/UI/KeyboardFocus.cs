@@ -104,15 +104,17 @@ internal sealed class KeyboardFocus(Nodes nodes, Func<int, bool> hears)
 
     /// <summary>
     /// The element with the focus went from the tree. <paramref name="list"/> holds it for a row that may come back;
-    /// with none (-1) nothing has it, and what it was in is kept for <see cref="TakeLost"/>.
+    /// with none (-1) nothing has it, and what it was in is kept for <see cref="TakeLost"/>, unless it was
+    /// <paramref name="scrolledOut"/> of a virtual list's rows: it isn't gone, and focusing another scrolls back.
     /// </summary>
-    public void Leave(int list)
+    public void Leave(int list, bool scrolledOut = false)
     {
         bool noted = _placeOf == Node && !_place.IsEmpty;
         int parent = nodes[Node].Parent;
         Node = list;
-        // What was in a virtual list and scrolled out of its window isn't gone: focusing another would scroll back.
-        if (list >= 0 || (parent >= 0 && nodes[parent].Virtual))
+        if (list >= 0
+            || scrolledOut
+            || (parent >= 0 && nodes[parent].Virtual))
         {
             _lost.Clear();
             return;

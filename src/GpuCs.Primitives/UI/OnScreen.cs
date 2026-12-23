@@ -302,15 +302,50 @@ internal sealed class OnScreen(Nodes nodes, NodeStore<SentEffects> effects)
             return true;
         }
 
+        RectF within = AreaIn(index, in area);
         for (int child = node.FirstChild; child >= 0; child = nodes[child].NextSibling)
         {
-            if (MayShow(child, in area))
+            if (MayShow(child, in within))
             {
                 return true;
             }
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// <paramref name="area"/>, of what element <paramref name="index"/> is in, for what is in the element itself: in a
+    /// scroller, moved by as far as it has scrolled.
+    /// </summary>
+    public RectF AreaIn(int index, in RectF area)
+    {
+        if (nodes[index].Layout.Scroll == ScrollMode.None)
+        {
+            return area;
+        }
+
+        Vector2 scrolled = ScrollOf(index);
+        return new RectF(area.X + scrolled.X, area.Y + scrolled.Y, area.Width, area.Height);
+    }
+
+    /// <summary>
+    /// How far the scrollers element <paramref name="index"/> is in have moved it, together: where it was sent, less
+    /// this, is where it is in the window.
+    /// </summary>
+    public Vector2 ScrolledAbove(int index)
+    {
+        Vector2 scrolled = default;
+        for (int above = nodes[index].Parent; above >= 0; above = nodes[above].Parent)
+        {
+            // One made in this update has scrolled nowhere, whatever had its place last.
+            if (nodes[above].Layout.Scroll != ScrollMode.None && nodes[above].HasSentRect)
+            {
+                scrolled += ScrollOf(above);
+            }
+        }
+
+        return scrolled;
     }
 
     /// <summary>

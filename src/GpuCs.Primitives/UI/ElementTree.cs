@@ -378,6 +378,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
         _stickies.Clear();
         var window = new Inherited { Animated = defaultMotion, Spring = ui.Theme.Spring, Clip = -1 };
         Reconcile(ui.Items, 0, 0, in window);
+        TakeLeavingMorphs();
         Leave();
         if (_morphFromCount > 0 || _morphToCount > 0)
         {
@@ -803,12 +804,13 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
     private void RemoveUnseen(int index, in RectF area)
     {
         int kept = -1;
+        RectF within = _onScreen.AreaIn(index, in area);
         for (int child = _nodes[index].FirstChild; child >= 0;)
         {
             int next = _nodes[child].NextSibling;
-            if (_onScreen.MayShow(child, in area))
+            if (_onScreen.MayShow(child, in within))
             {
-                RemoveUnseen(child, in area);
+                RemoveUnseen(child, in within);
                 kept = child;
             }
             else
@@ -907,6 +909,68 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
         }
     }
 
+    // A page that goes takes along the tile the page that comes grows from: once what came is known, each element it
+    // wants is taken out of what goes, to be paired as one that went by itself is.
+    private void TakeLeavingMorphs()
+    {
+        if (_morphToCount == 0)
+        {
+            return;
+        }
+
+        foreach ((int old, int _) in _leaving)
+        {
+            TakeMorphsIn(old);
+        }
+    }
+
+    private void TakeMorphsIn(int index)
+    {
+        int kept = -1;
+        for (int child = _nodes[index].FirstChild; child >= 0;)
+        {
+            int next = _nodes[child].NextSibling;
+            if (_nodes[child].HasSentRect && _nodes[child].HasSentPaint && IsMorphWanted(_nodes[child].Paint.Morph))
+            {
+                AddMorphSource(child);
+                if (kept < 0)
+                {
+                    _nodes[index].FirstChild = next;
+                }
+                else
+                {
+                    _nodes[kept].NextSibling = next;
+                }
+            }
+            else
+            {
+                TakeMorphsIn(child);
+                kept = child;
+            }
+
+            child = next;
+        }
+    }
+
+    private bool IsMorphWanted(long key)
+    {
+        if (key == 0)
+        {
+            return false;
+        }
+
+        for (int target = 0; target < _morphToCount; target++)
+        {
+            ref Node node = ref _nodes[_morphTo[target]];
+            if (node.Alive && node.Paint.Morph == key)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     // Removal of an element with a morph key waits until the update has reconciled everything (ResolveMorphs).
     // It is already out of its parent's children; its slot isn't freed, so no new node can take it meanwhile.
     private void AddMorphSource(int index)
@@ -924,6 +988,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
             Key = replacer != 0 ? 0 : node.Paint.Morph,
             Node = index,
             Rect = node.SentRect,
+            Scrolled = _onScreen.ScrolledAbove(index),
             Fill = node.SentFill,
             Radius = node.SentRadius,
             Matched = replacer != 0,
@@ -1081,6 +1146,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
         public long Key;
         public int Node;
         public RectF Rect;
+        public Vector2 Scrolled;        // how far the scrollers it was in had moved it
         public ColorF Fill;
         public float Radius;
         public bool Matched;
@@ -1254,6 +1320,21 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
         }
     }
 
+    // Whether it's in a row of a virtual list that is out of the rows the list now makes: scrolled away, not deleted.
+    private bool IsInRowScrolledOut(int index)
+    {
+        for (int row = index, list = _nodes[index].Parent; list >= 0; row = list, list = _nodes[list].Parent)
+        {
+            if (_nodes[list].Virtual)
+            {
+                int place = _nodes[row].RowIndex;
+                return _nodes[list].Alive && (place < _nodes[list].VFirst || place >= _nodes[list].VEnd);
+            }
+        }
+
+        return false;
+    }
+
     private void RemoveSubtree(int index)
     {
         _pageSelection.Leave(index);
@@ -1297,7 +1378,7 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
         {
             // the list holds it while the row is away
             bool rowLeft = IsListRow(index) && _nodes[node.Parent].Alive;
-            _focus.Leave(list: rowLeft ? node.Parent : -1);
+            _focus.Leave(list: rowLeft ? node.Parent : -1, scrolledOut: IsInRowScrolledOut(index));
         }
 
         _focus.Forget(index);
@@ -2122,7 +2203,10 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
         ref Arrival arrival = ref _arrivals.Of(index);
         if (arrival.MorphFrom != 0)
         {
+            // Where it was on the screen, as what this is in lays it out: the two may be in different scrollers.
+            Vector2 moved = _onScreen.ScrolledAbove(index) - _morphFrom[arrival.MorphFrom - 1].Scrolled;
             RectF src = _morphFrom[arrival.MorphFrom - 1].Rect;
+            src = new RectF(src.X + moved.X, src.Y + moved.Y, src.Width, src.Height);
             arrival.MorphFrom = 0;
             arrival.MorphShift = new Vector2(src.X - rect.X, src.Y - rect.Y);
             arrival.MorphSpec = node.OwnSpring ? node.Spring : MorphSpring;

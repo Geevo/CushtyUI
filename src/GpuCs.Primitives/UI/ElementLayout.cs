@@ -296,7 +296,7 @@ internal sealed class ElementLayout
         if (parentMirrors && !node.Overlay && !node.IsSpan && !node.TabIndicator)
         {
             RectF room = _nodes[parent].Rect;
-            float width = ScrollsSideways(ref _nodes[parent]) ? _nodes[parent].TurnsWithin : room.Width;
+            float width = GoesSideways(ref _nodes[parent]) ? _nodes[parent].TurnsWithin : room.Width;
             rect = new RectF((2 * room.X) + width - rect.X - rect.Width, rect.Y, rect.Width, rect.Height);
         }
 
@@ -307,9 +307,7 @@ internal sealed class ElementLayout
             _ => parent < 0 ? _rightToLeft : _nodes[parent].RightToLeft,
         };
 
-        // A box that scrolls sideways keeps its content where it is: its extent is measured to the right. A strip of
-        // tabs turns round within its content's width, and the chosen tab is brought into view.
-        bool mirrors = node.RightToLeft && (!ScrollsSideways(ref node) || node.Roving == Roving.Tabs);
+        bool mirrors = node.RightToLeft && TurnsRound(index);
         if (mirrors != node.Mirrors)
         {
             node.Mirrors = mirrors;
@@ -342,10 +340,61 @@ internal sealed class ElementLayout
 
     private static bool ScrollsSideways(ref Node node) => (node.Layout.Scroll & ScrollMode.Horizontal) != 0;
 
+    // Scrolls sideways, or goes along with what does, as a table's titles: its content may be wider than it is.
+    private static bool GoesSideways(ref Node node) => ScrollsSideways(ref node) || node.Layout.FollowsSideways;
+
+    // Whether what's in it turns round in a window right to left. A box that scrolls sideways keeps its content where
+    // it is: its extent is measured to the right. A strip of tabs and a list's rows (a wide table's) turn round within
+    // their content's width, and it opens at their start, the right; the titles over a list go as it does.
+    private bool TurnsRound(int index)
+    {
+        ref Node node = ref _nodes[index];
+        if (ScrollsSideways(ref node))
+        {
+            return node.Virtual || node.Roving == Roving.Tabs;
+        }
+
+        if (!node.Layout.FollowsSideways || node.Parent < 0)
+        {
+            return true;
+        }
+
+        for (int beside = _nodes[node.Parent].FirstChild; beside >= 0; beside = _nodes[beside].NextSibling)
+        {
+            if (ScrollsSideways(ref _nodes[beside]))
+            {
+                return TurnsRound(beside);
+            }
+        }
+
+        return true;
+    }
+
+    // How wide an element's children are together, along it or across it, with its padding, and it at the least.
+    private float WidthOfContent(int index, RectF rect, float alongRow)
+    {
+        ref LayoutStyle layout = ref _nodes[index].Layout;
+        float width = alongRow;
+        if (layout.Direction == Axis.Column)
+        {
+            width = 0;
+            for (int child = _nodes[index].FirstChild; child >= 0; child = _nodes[child].NextSibling)
+            {
+                if (!_nodes[child].Layout.Absolute)
+                {
+                    width = MathF.Max(width, _nodes[child].Measured.X + _nodes[child].Layout.Margin.Horizontal);
+                }
+            }
+        }
+
+        return MathF.Max(rect.Width, width + layout.Padding.Horizontal);
+    }
+
     private void ArrangeChildren(int index, RectF rect)
     {
         ref Node node = ref _nodes[index];
         ref LayoutStyle layout = ref node.Layout;
+        node.TurnsWithin = rect.Width;
         var inner = new RectF(rect.X + layout.Padding.Start, rect.Y + layout.Padding.Top,
             MathF.Max(0, rect.Width - layout.Padding.Horizontal), MathF.Max(0, rect.Height - layout.Padding.Vertical));
         if (node.Virtual)
@@ -434,9 +483,9 @@ internal sealed class ElementLayout
             baseTotal += layout.Gap * (flow - 1);
         }
 
-        if (node.Mirrors && ScrollsSideways(ref node))
+        if (node.Mirrors && GoesSideways(ref node))
         {
-            node.TurnsWithin = MathF.Max(rect.Width, baseTotal + layout.Padding.Horizontal);
+            node.TurnsWithin = WidthOfContent(index, rect, baseTotal);
         }
 
         float free = innerMain - baseTotal;
@@ -866,6 +915,16 @@ internal sealed class ElementLayout
     }
 
     /// <summary>Rows of a virtual list sit at their index's slot; each is one row tall and fills the width.</summary>
+    private static float WidthOfRow(ref Node list, ref Node row, RectF inner, out Align align)
+    {
+        ref LayoutStyle layout = ref row.Layout;
+        align = LayoutRules.CrossAlign(layout, list.Layout.AlignItems, row: false);
+        bool stretch = layout.Width.Kind == SizeKind.Fill
+            || (layout.Width.Kind == SizeKind.Auto && align == Align.Stretch);
+        float width = LayoutRules.SizeIn(layout.Width, inner.Width, row.Measured.X, stretch);
+        return LayoutRules.Clamp(width, layout.MinWidth, layout.MaxWidth);
+    }
+
     private void ArrangeRows(int list, RectF inner)
     {
         if (_nodes[list].VRows != null)
@@ -876,6 +935,18 @@ internal sealed class ElementLayout
         ref Node node = ref _nodes[list];
         float stride = node.VRowHeight + node.Layout.Gap;
         int index = node.VFirst;
+        if (node.Mirrors && ScrollsSideways(ref node))
+        {
+            for (int row = node.FirstChild; row >= 0; row = _nodes[row].NextSibling)
+            {
+                if (!_nodes[row].Overlay && !_nodes[row].Layout.Absolute)
+                {
+                    float wide = WidthOfRow(ref node, ref _nodes[row], inner, out _) + node.Layout.Padding.Horizontal;
+                    node.TurnsWithin = MathF.Max(node.TurnsWithin, wide);
+                }
+            }
+        }
+
         for (int childIndex = node.FirstChild; childIndex >= 0; childIndex = _nodes[childIndex].NextSibling)
         {
             ref Node child = ref _nodes[childIndex];
@@ -891,11 +962,7 @@ internal sealed class ElementLayout
                 continue;
             }
 
-            Align align = LayoutRules.CrossAlign(childLayout, node.Layout.AlignItems, row: false);
-            bool stretch = childLayout.Width.Kind == SizeKind.Fill
-                || (childLayout.Width.Kind == SizeKind.Auto && align == Align.Stretch);
-            float width = LayoutRules.SizeIn(childLayout.Width, inner.Width, child.Measured.X, stretch);
-            width = LayoutRules.Clamp(width, childLayout.MinWidth, childLayout.MaxWidth);
+            float width = WidthOfRow(ref node, ref child, inner, out Align align);
             // A row narrower than the list sits where the list's ItemsCenter or ItemsEnd, or its own SelfCenter, puts
             // it, as a column's child does.
             float x = align switch

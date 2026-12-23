@@ -494,12 +494,14 @@ public sealed partial class ElementTree<TMsg>
 
     private bool FocusNodeOfKey(long elementKey, double now)
     {
-        int node = InnerPart(WithKey(elementKey));
-        if (node >= 0 && !IsFocusable(node) && !IsListContainer(node))
+        int node = -1;
+        for (int met = WithKey(elementKey); met >= 0 && node < 0; met = WithKey(elementKey, after: met))
         {
             // What doesn't take the focus itself (a form's Field round its text field, a card) hands it to the first
-            // thing inside it that does, as a click on a field's label does.
-            node = FirstFocusableIn(node);
+            // thing inside it that does, as a click on a field's label does. One with nothing that does, a bar of a
+            // chart that has a row's id, isn't what was meant.
+            int part = InnerPart(met);
+            node = IsFocusable(part) || IsListContainer(part) ? part : FirstFocusableIn(part);
         }
 
         if (node >= 0 && IsListContainer(node))

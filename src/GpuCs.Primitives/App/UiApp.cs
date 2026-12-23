@@ -1716,7 +1716,7 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
         }
 
         string call = kind == 0 ? $"Focus({id})" : $"ScrollIntoView({id})";
-        RequestMissed($"{call}: more than one element has that id ({lines}), and it took the first; "
+        RequestMissed($"{call}: more than one element has that id ({lines}), and it took the first that can; "
             + "give the one meant an id no other has (a string, \"card-1\")");
     }
 

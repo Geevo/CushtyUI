@@ -461,7 +461,9 @@ public static partial class UiComponents
         {
             Swatch(ui, color, 22).Id(1);
             Span<char> hex = stackalloc char[9];
-            Element<TMsg> shown = ui.Text(hex[..ColorState.WriteHex(color, state.HasAlpha, hex)], id: 2).Grow();
+            Element<TMsg> shown = ui.Text(hex[..ColorState.WriteHex(color, state.HasAlpha, hex)], id: 2)
+                .TextDirection(TextDirection.LeftToRight) // #C0392B, not C0392B#, right to left too
+                .Grow();
             button.ForwardTextTo(shown);
             ui.Icon(ChevronDownIcon, id: 3).Size(16, 16).TextColor(theme.MutedText).Role(Role.Decoration);
             if (state.IsOpen)
@@ -542,6 +544,7 @@ public static partial class UiComponents
                 Swatch(ui, color, 30).Id(1);
                 ui.TextField(state.Hex, id: 2, label: GpuCsWords.Hex)
                     .Grow()
+                    .TextDirection(TextDirection.LeftToRight)
                     .ClickPart(ColorState.HexPart);
             }
         }

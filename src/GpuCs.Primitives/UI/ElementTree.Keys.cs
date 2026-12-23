@@ -28,10 +28,11 @@ public sealed partial class ElementTree<TMsg>
         return false;
     }
 
-    // The first live element with this key that the page described, not a control's part; -1 for none.
-    private int WithKey(long key)
+    // The first live element with this key that the page described, not a control's part, or the next one after the
+    // element given; -1 for none.
+    private int WithKey(long key, int after = -1)
     {
-        for (int node = 0; node < _nodes.HighWater; node++)
+        for (int node = after + 1; node < _nodes.HighWater; node++)
         {
             if (_nodes[node].Alive && _nodes[node].Key == key && !IsControlPart(node))
             {

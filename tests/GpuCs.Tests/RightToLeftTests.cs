@@ -1,3 +1,4 @@
+using GpuCs.Diagnostics;
 using GpuCs.Hosting;
 using GpuCs.Platform;
 using GpuCs.Text.FreeType;
@@ -170,6 +171,146 @@ public class RightToLeftTests
         await Assert.That(differ).IsGreaterThan(20).Because("Arabic turns the first round and not the second");
     }
 
+    // A colour's code reads the same in any language: #C0392B, not C0392B#.
+    [Test]
+    public async Task AColoursCodeReadsLeftToRight()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new ColourCodeApp();
+        using var host = new HeadlessHost(
+            app,
+            new HeadlessOptions { Width = 400, Height = 400, Fonts = fonts, Language = "ar" });
+        host.Settle();
+
+        // Its last character is a letter, not the #: the code's own text, as it is drawn by itself below it.
+        RectF field = host.Find("Text colour").Bounds;
+        RectF code = host.Find("#C0392B", Role.Text).Bounds;
+        RgbaImage shot = host.Capture();
+        int best = int.MaxValue;
+        for (int right = (int)(field.X + code.Width); right < (int)field.Right; right++)
+        {
+            best = Math.Min(best, Differing(shot, right, (int)(field.Y + (field.Height / 2)), code));
+        }
+
+        await Assert.That(best).IsLessThan(20).Because("the code is drawn somewhere in the field as it is by itself");
+    }
+
+    // How many pixels differ between the text placed at code and what ends at right, centred at middle, over the
+    // rows of its letters; the fill behind each may differ a little.
+    private static int Differing(RgbaImage shot, int right, int middle, RectF code)
+    {
+        int best = int.MaxValue;
+        for (int shift = -2; shift <= 2; shift++)
+        {
+            int differ = 0;
+            for (int row = -5; row <= 5; row++)
+            {
+                for (int back = 1; back < (int)code.Width; back++)
+                {
+                    byte one = shot.Pixel(right - back, middle + shift + row)[1];
+                    int y = (int)(code.Y + (code.Height / 2)) + row;
+                    byte other = shot.Pixel((int)code.Right - back, y)[1];
+                    differ += Math.Abs(one - other) > 60 ? 1 : 0;
+                }
+            }
+
+            best = Math.Min(best, differ);
+        }
+
+        return best;
+    }
+
+    // A table wider than its window starts at the right, each title over its cells as it scrolls, and the columns
+    // pinned at the start and the end are held at the right and the left.
+    [Test]
+    [Arguments(0, 0)]
+    [Arguments(1, 1)]
+    public async Task ATableWiderThanItsWindowRunsFromTheRight(int pinnedAtStart, int pinnedAtEnd)
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new WideTableApp();
+        app.Columns.PinnedAtStart = pinnedAtStart;
+        app.Columns.PinnedAtEnd = pinnedAtEnd;
+        using var host = new HeadlessHost(
+            app,
+            new HeadlessOptions { Width = 460, Height = 200, Fonts = fonts, Language = "ar" });
+        host.Settle();
+        await Assert.That(Placed(host, "Name", Role.ColumnHeader).Right).IsEqualTo(460f).Within(6);
+        await AssertTitlesOverCells(host);
+        float city = Placed(host, "City", Role.ColumnHeader).X;
+        float year = Placed(host, "Year", Role.ColumnHeader).X;
+        await Assert.That(pinnedAtEnd == 0 || Math.Abs(year) < 6).IsTrue();
+
+        host.Wheel(230, 120, -100, 0);
+        host.Settle();
+        await Assert.That(Placed(host, "City", Role.ColumnHeader).X).IsEqualTo(city + 100).Within(1);
+        float moved = Placed(host, "Year", Role.ColumnHeader).X - year;
+        await Assert.That(moved).IsEqualTo(pinnedAtEnd == 0 ? 100 : 0).Within(1);
+        await AssertTitlesOverCells(host);
+    }
+
+    // Where it is, what clips it left out.
+    private static RectF Placed(HeadlessHost host, string name, Role role) =>
+        host.Snapshot.TryGetBounds(host.Find(name, role).VisualId, out RectF bounds) ? bounds : default;
+
+    private static async Task AssertTitlesOverCells(HeadlessHost host)
+    {
+        foreach (string column in (string[])["Name", "City", "Year"])
+        {
+            RectF title = Placed(host, column, Role.ColumnHeader);
+            RectF cell = Placed(host, $"{column} 1", Role.TableCell);
+            await Assert.That(cell.X).IsEqualTo(title.X).Within(5).Because(column);
+            await Assert.That(cell.Right).IsEqualTo(title.Right).Within(5).Because(column);
+        }
+    }
+}
+
+internal sealed partial class WideTableApp : App
+{
+    public readonly TableState Columns = new(
+        new TableColumn("Name", 200), new TableColumn("City", 200), new TableColumn("Year", 200))
+    {
+        ScrollSideways = true,
+    };
+
+    protected override void Render()
+    {
+        Root.Pad(0);
+        using (Container table = Table(Columns, 50, ChangedCommand, id: "table", label: "People"))
+        {
+            foreach (int row in table.RowsOnScreen)
+            {
+                using (TableRow(Columns, row))
+                {
+                    Text($"Name {row}");
+                    Text($"City {row}");
+                    Text($"Year {row}");
+                }
+            }
+        }
+    }
+
+    [Command]
+    private void Changed()
+    {
+    }
+}
+
+internal sealed partial class ColourCodeApp : App
+{
+    private readonly ColorState _colour = new(new ColorF(0xC0 / 255f, 0x39 / 255f, 0x2B / 255f));
+
+    protected override void Render()
+    {
+        Root.Pad(MirroredApp.Pad).Gap(8).ItemsStart();
+        ColorField(_colour, ChangedCommand, label: "Text colour");
+        Text("#C0392B").TextDirection(TextDirection.LeftToRight);
+    }
+
+    [Command]
+    private void Changed()
+    {
+    }
 }
 
 // Two rows of buttons, one turned round with the language and one kept left to right, and a button after a padding
