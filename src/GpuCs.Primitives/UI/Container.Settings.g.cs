@@ -1972,6 +1972,22 @@ public readonly partial struct Container<TMsg>
         return this;
     }
 
+    /// <inheritdoc cref="Element{TMsg}.JustifyCenter()"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> JustifyCenter()
+    {
+        _element.JustifyCenter();
+        return this;
+    }
+
+    /// <inheritdoc cref="Element{TMsg}.JustifyEnd()"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> JustifyEnd()
+    {
+        _element.JustifyEnd();
+        return this;
+    }
+
     /// <inheritdoc cref="Element{TMsg}.ItemsStart()"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> ItemsStart()

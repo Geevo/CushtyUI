@@ -97,6 +97,11 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         for (int level = _depth - 1; level >= 0; level--)
         {
             Flow flow = Items[_stack[level]].Layout.Flow;
+            if (flow == Flow.Language)
+            {
+                break;
+            }
+
             if (flow != Flow.Inherit)
             {
                 return flow == Flow.RightToLeft;

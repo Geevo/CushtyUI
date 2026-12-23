@@ -49,6 +49,16 @@ public readonly partial struct Element<TMsg>
         return this;
     }
 
+    /// <summary>Puts children in the middle of the main axis (<see cref="GpuCs.UI.Justify.Center"/>).</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Element<TMsg> JustifyCenter() => Justify(GpuCs.UI.Justify.Center);
+
+    /// <summary>
+    /// Puts children at the end of the main axis (<see cref="GpuCs.UI.Justify.End"/>): a dialog's buttons.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Element<TMsg> JustifyEnd() => Justify(GpuCs.UI.Justify.End);
+
     /// <summary>Aligns children to the start of the cross axis (<see cref="Align.Start"/>).</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Element<TMsg> ItemsStart() => AlignItems(Align.Start);

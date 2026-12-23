@@ -307,6 +307,7 @@ internal sealed class ElementLayout
         {
             Flow.LeftToRight => false,
             Flow.RightToLeft => true,
+            Flow.Language => _rightToLeft,
             _ => parent < 0 ? _rightToLeft : _nodes[parent].RightToLeft,
         };
 

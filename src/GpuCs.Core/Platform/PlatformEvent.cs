@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Runtime.CompilerServices;
 
 namespace GpuCs.Platform;
@@ -339,6 +340,14 @@ public static class Keys
     // Ctrl+[ and Ctrl+], Ctrl+/ for a comment, Ctrl+, for settings.
     public const int Comma = ',', Period = '.', Slash = '/', Backslash = '\\', Semicolon = ';', Quote = '\'';
     public const int LeftBracket = '[', RightBracket = ']', Minus = '-', EqualsSign = '=', Backquote = '`';
+
+    /// <summary>
+    /// Every type has an <c>Equals</c>, which <c>Keys.Equals</c> would otherwise find: an error about a method group.
+    /// </summary>
+    [Obsolete("The = key is Keys.EqualsSign", error: true)]
+    [EditorBrowsable(EditorBrowsableState.Never)]
+    public new const int Equals = EqualsSign;
+
     public const int D0 = '0', D1 = '1', D2 = '2', D3 = '3', D4 = '4', D5 = '5', D6 = '6', D7 = '7', D8 = '8', D9 = '9';
 
     /// <summary>True for F1–F12.</summary>

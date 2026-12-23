@@ -97,9 +97,10 @@ public enum Justify : byte
 
 /// <summary>
 /// Which way an element's content runs: as what it's in (the window's language's way, right to left in Arabic), or
-/// left to right whatever the language (<c>Mirror(false)</c>: a media player's controls, a map), or right to left.
+/// left to right whatever the language (<c>Mirror(false)</c>: a media player's controls, a map), right to left, or the
+/// window's language's way whatever it's in (<c>Mirror(true)</c>).
 /// </summary>
-public enum Flow : byte { Inherit, LeftToRight, RightToLeft }
+public enum Flow : byte { Inherit, LeftToRight, RightToLeft, Language }
 
 /// <summary>Scroll axes of a scroll container (see <c>Element.Scroll</c>).</summary>
 [Flags]

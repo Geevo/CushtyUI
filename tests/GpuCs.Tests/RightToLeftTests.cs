@@ -32,6 +32,26 @@ public class RightToLeftTests
         await Assert.That(padded.Bounds.Right).IsEqualTo(400 - MirroredApp.Pad - MirroredApp.Start);
     }
 
+    // A panel of text over a map: the map stays left to right, and its panel follows the language, in what it lays
+    // out and in what it draws.
+    [Test]
+    public async Task MirrorTrueInsideMirrorFalseFollowsTheLanguage()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        AppLanguage.Set("pseudo-rtl");
+        using HeadlessHost host = new(
+            new PanelOverMapApp(), new HeadlessOptions { Width = 400, Height = 300, Fonts = fonts });
+        host.Settle();
+        SemanticNode first = host.Find("First", Role.Button);
+        SemanticNode second = host.Find("Second", Role.Button);
+        RgbaImage shot = host.Capture();
+        AppLanguage.Set("en");
+
+        await Assert.That(first.Bounds.X).IsGreaterThan(second.Bounds.X);
+        await Assert.That(shot.Pixel(20, 80)[0] > 200).IsTrue(); // the line from the panel's start is at its right
+        await Assert.That(shot.Pixel(380, 80)[0] < 50).IsTrue();
+    }
+
     // The border was drawn on the old side until the element's look next changed.
     [Test]
     public async Task ABorderOnTheStartGoesOverWhenTheLanguageTurnsTheWindowRound()
@@ -399,6 +419,32 @@ internal sealed class BadgeDirectionApp : App
         Root.Pad(MirroredApp.Pad).Gap(8).ItemsStart();
         Badge("200 OK");
         Badge("200 OK").TextDirection(TextDirection.LeftToRight);
+    }
+}
+
+internal sealed partial class PanelOverMapApp : App
+{
+    protected override void Render()
+    {
+        Root.Fill(ColorF.White);
+        using (Column().FillWidth().Mirror(false))
+        {
+            using (Row().Gap(8).Mirror(true))
+            {
+                Button("First", NoneCommand);
+                Button("Second", NoneCommand);
+            }
+
+            using (Column().Absolute(0, 60).Size(400, 40).Mirror(true))
+            {
+                Line(0, 20, 60, 20, ColorF.Black, 6);
+            }
+        }
+    }
+
+    [Command]
+    private void None()
+    {
     }
 }
 

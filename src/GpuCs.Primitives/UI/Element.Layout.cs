@@ -11,11 +11,12 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// window does: its start on the right, its first child rightmost. <c>Mirror(false)</c> keeps it left to right in
     /// every language, for what is laid out as the world is rather than as text is: a media player's controls, a
     /// map, a clock face, a phone's keypad. Its text still runs the language's way: an address or a code, in a field
-    /// too, takes <see cref="TextDirection"/>.
+    /// too, takes <see cref="TextDirection"/>. <c>Mirror(true)</c> in one of those follows the language again: a panel
+    /// of text over a map.
     /// </summary>
     public Element<TMsg> Mirror(bool mirrors)
     {
-        Desc.Layout.Flow = mirrors ? Flow.Inherit : Flow.LeftToRight;
+        Desc.Layout.Flow = mirrors ? Flow.Language : Flow.LeftToRight;
         return this;
     }
 
