@@ -294,7 +294,9 @@ means the dialog's element (`click "Refund" button`).
   AllowMany = true })` in an `async void` command, then `answer.Paths` (empty if cancelled; headless `dialog a.txt
   b.txt` answers it). To save, `Kind = FileDialogKind.Save, FileName = "report.csv"` suggests the name
   (`Location` is the folder to start in), and `answer.Path` is where to write, null if cancelled. `using (Popup(PopupPlacement.AboveEnd).OnDismiss(CloseCommand))` inside the button it opens from
-  (`Below Above Start End BelowEnd AboveEnd`). An app styled like a web page sets
+  (`Below Above Start End BelowEnd AboveEnd`). A control that isn't opened with `using` opens with `Within`:
+  `using (Within(Button("Sort", ToggleSortCommand))) { if (_sorting) { using (Menu().OnDismiss(ToggleSortCommand)) { ... } } }`.
+  A menu item's command closes its menu (`_sorting = false`), as nothing else does. An app styled like a web page sets
   `ClickCursor = PointerCursor.Pointer` for the hand over what can be clicked; a chromeless top bar takes
   `.WindowDrag()`. A dialog that closes on a press outside it, as a picker does: `Dialog().OnDismiss(CloseCommand)
   .DismissOnScrim()` (the command palette does), and one over the whole window: `Dialog().FillWindow()`. A light through a text's glyphs, for "Working…":
@@ -304,6 +306,8 @@ means the dialog's element (`click "Refund" button`).
   `.TextMarks(marks)` (`TextMark(start, length, NoticeKind.Warning)`, a wavy line in that colour),
   `.TextMatches(matches, current)` (`TextMatch(start, length)`, what a find box found, highlighted; a field's
   selection stays, paler, while the focus is elsewhere),
+  suggestions under a field, typing going on: `editor.Suggesting = true` while they show, which leaves Up, Down, Enter
+  and Tab to the field's `.OnKey(Keys.Down, NextCommand)`, their rows `.Focusable(false).KeepsFocus()`;
   `.LineNumbers()` and `.Wrap(false)` (long lines scroll across instead of wrapping); `.ReadOnly()` to read, select
   and copy but not edit (a code viewer);
   `NumberField(new NumberState(value: 4, min: 1, max: 24))` (no command needed), read `.Value`, set with `.Set(6)`;
@@ -332,7 +336,7 @@ means the dialog's element (`click "Refund" button`).
   a `Segmented`, a `DateField`); a non-null error turns its border red, marks it invalid and shows under it, scrolled
   into view. Fields side by side: `Row().Gap(12).ItemsStart()`, a button after them in `Field("")` (the label's line,
   no name) so it lines up and an error moves nothing. A date that may be left out: `_due = new DateState(null)`,
-  `_due.Date` null until picked, a × clears it. A time of
+  `_due.Date` null until picked, a × clears it; in its calendar Page Up and Page Down go a month, with Shift a year. A time of
   day: `_start = new TimeState(new TimeOnly(9, 0), step: 15)`, `TimeField(_start, label: "Starts")`, `_start.Value`. `Focus("email")` on the field's id focuses its control (a page's
   ids only, never a control's own parts). Checked on save:
 
@@ -429,9 +433,9 @@ means the dialog's element (`click "Refund" button`).
   place, size, corners and fill and springs to its own. A key with no match does nothing.
 - One text in two editors: give both the same state, `CodeEditor(_code, id: "left")` and `CodeEditor(_code, id:
   "right")`. They share its text, its undo and its caret.
-- The window: `Window.State`, `Window.Bounds`; the app overrides `OnStart(UiContext ui)`,
-  `OnWindowChanged(UiContext ui, WindowChanges changes)`, `bool OnCloseRequested(UiContext ui, CloseReason reason)`
-  and `OnClosed(UiContext ui)`, all public. Asking about unsaved work before it closes: docs/reference.md,
+- The window: `Window.State`, `Window.Bounds`; the app overrides
+  `protected override void Started(UiContext ui)`, and the public `OnWindowChanged(UiContext ui, WindowChanges changes)`,
+  `bool OnCloseRequested(UiContext ui, CloseReason reason)` and `OnClosed(UiContext ui)`. Asking about unsaved work before it closes: docs/reference.md,
   "Asking before a window closes".
 
 ## Key names
@@ -474,7 +478,8 @@ public sealed class NotesTests
 
 `host.Type("milk")` types into what has the focus and `host.Key(Keys.S, KeyModifiers.Ctrl)` presses keys;
 `host.Advance(5)` moves the clock, for a timer or a toast; `host.Find("Save", Role.Button).Bounds` is where an element
-is; `host.Capture()` is a picture of the window. `host.WaitFor(() => app.Loaded)` lets real time pass for another
+is; `host.Capture()` is a picture of the window,
+`Png.Save(picture, "page.png")` (`GpuCs.Diagnostics`) a file of it or of any `RgbaImage`. `host.WaitFor(() => app.Loaded)` lets real time pass for another
 thread's work, and `Language = "ar"` in the options shows the app in Arabic while the host is open.
 `Render = false` needs no GPU, and has no `Capture`.
 

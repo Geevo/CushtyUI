@@ -436,8 +436,8 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
         string how;
         if (name is "Text" or "Span" && branch)
         {
-            how = $"ui.{name}($\"...\") formats with nothing allocated only when the $\"...\" is its whole argument, "
-                + $"so call ui.{name} in each branch: if (...) ui.{name}(\"...\"); else ui.{name}($\"...\");";
+            how = $"{name}($\"...\") formats with nothing allocated only when the $\"...\" is its whole argument, "
+                + $"so call ui.{name} in each branch: if (...) {name}(\"...\"); else {name}($\"...\");";
         }
         else if (argument.Parameter?.Name == "label" && !span)
         {
@@ -446,8 +446,8 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
         }
         else if (span)
         {
-            how = $"ui.Format($\"...\") formats into the render's own text with nothing allocated: "
-                + $"{name}(..., ui.Format($\"...\"))";
+            how = $"Format($\"...\") formats into the render's own text with nothing allocated: "
+                + $"{name}(..., Format($\"...\"))";
         }
         else
         {
@@ -506,13 +506,13 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
         string how;
         if (name is "Text" or "Span" && !branch)
         {
-            how = $"write it as one $\"...\" with the values in holes, ui.{name}($\"Total: {{n}}\"), and it is "
+            how = $"write it as one $\"...\" with the values in holes, {name}($\"Total: {{n}}\"), and it is "
                 + "formatted into the render's own text";
         }
         else if (span)
         {
-            how = $"write it as ui.Format($\"...\") with the values in holes: "
-                + $"{name}(..., ui.Format($\"Total: {{n}}\"))";
+            how = $"write it as Format($\"...\") with the values in holes: "
+                + $"{name}(..., Format($\"Total: {{n}}\"))";
         }
         else
         {

@@ -287,7 +287,8 @@ the state changes, so none re-runs `Render`.
     command while it or anything inside has the focus, innermost first; a key it doesn't bind goes on to the
     elements around it, and a null command binds nothing (`.OnKey(Keys.Escape, replying ? CancelCommand : null)`).
     `Keys.Enter` is the keypad's too; docs/quick-start.md lists every key's name. On a one-line field, a bound Escape, Up, Down or Enter is the page's,
-    and on any field a chord with Ctrl or Command bound on the field itself (`.OnKey(Keys.Enter, KeyModifiers.Ctrl, SendCommand)`); an
+    and on any field a chord with Ctrl or Command bound on the field itself (`.OnKey(Keys.Delete, KeyModifiers.Ctrl, RemoveCommand)`);
+    Enter with Ctrl, Command or Alt adds no line, so a `Shortcut` on it runs from a field too; an
     Escape bound neither on the field nor on what it's in leaves the field. `.OnKey(KeyState, command)` sees every key, for a control reading the
     modifiers or the repeat itself, passed on when the command sets `Handled = false` (Tab never comes here);
   - `.OnKeyUp(Keys.F8, StopCommand)`: the key let go, once a press, for hold to talk. It runs wherever the focus has
@@ -486,7 +487,7 @@ An image measures as an empty box until it has decoded, then the window lays out
 that is missing or isn't an image draws nothing; `_photo.Error` says why and the dump shows `failed`.
 An app decodes every format. One that knows which it shows can list them, and the other decoders stay out of its
 executable (about 140 KB for all six): `<GpuCsImageFormats>png;jpeg</GpuCsImageFormats>` (`webp`, `gif`, `bmp`,
-`qoi`, `tga`; PNG and SVG always). A GIF in an app that listed only those fails with an `Error` that says so.
+`qoi`, `tga`; PNG and SVG always; an SVG's `<text>` isn't drawn: save it as paths). A GIF in an app that listed only those fails with an `Error` that says so.
 
 Web pages, drawn by the browser engine the system has (WebView2 on Windows, WKWebView on macOS; gpu-cs ships none):
 
@@ -551,6 +552,9 @@ using (Row(id: i).OnClick(OpenCommand(i)).OnContextMenu(MenuCommand(i)))
     }
 }
 ```
+
+An item's command closes its menu, as `Archive` sets `_menuFor = -1`: choosing one doesn't close it by itself, so a menu
+of checks can stay open.
 
 A press outside a context menu closes it and goes on to what it's on, so a right click on another row opens
 that row's menu and a left click opens the row, each in one click; a press outside a menu beside its opener (a
@@ -1711,7 +1715,7 @@ drives them, and saves screenshots:
 
 ```bash
 dotnet run --project samples/Gallery -- --headless script.txt   # stops at the first error, exit code 1
-dotnet run --project samples/Gallery -- --headless              # commands from stdin, one at a time
+dotnet run --project samples/Gallery -- --headless              # commands from stdin, one at a time; goes on past errors, exit code 0
 dotnet run --project samples/Gallery -- --headless -c "size 900 640; check; shot c.png"   # commands inline, ; between
 ```
 

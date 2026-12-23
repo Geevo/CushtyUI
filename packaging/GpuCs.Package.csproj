@@ -30,11 +30,20 @@
     <None Include="..\src\GpuCs.Analyzers\bin\$(Configuration)\netstandard2.0\GpuCs.Analyzers.dll"
           Pack="true" PackagePath="analyzers/dotnet/cs/" Visible="false" />
   </ItemGroup>
-  <!-- The libraries, and the XML comments an editor shows of those that build them. -->
+  <!-- The libraries, and the XML comments an editor shows of those that build them: only an app's members, as
+       eng/public-help.cs leaves out the internal ones the compiler writes too. -->
   <Target Name="GpuCsPackLibraries" DependsOnTargets="ResolveReferences">
+    <PropertyGroup>
+      <GpuCsHelpFolder>$(MSBuildProjectDirectory)/$(IntermediateOutputPath)help/</GpuCsHelpFolder>
+    </PropertyGroup>
     <ItemGroup>
+      <GpuCsHelp Include="@(ReferenceCopyLocalPaths)" Condition="'%(Extension)' == '.xml'" />
       <TfmSpecificPackageFile PackagePath="lib/$(TargetFramework)/" Include="@(ReferenceCopyLocalPaths)"
-                              Condition="'%(Extension)' == '.dll' or '%(Extension)' == '.xml'" />
+                              Condition="'%(Extension)' == '.dll'" />
+      <TfmSpecificPackageFile PackagePath="lib/$(TargetFramework)/"
+                              Include="@(GpuCsHelp->'$(GpuCsHelpFolder)%(Filename)%(Extension)')" />
     </ItemGroup>
+    <Exec Command="dotnet run eng/public-help.cs -- &quot;$(GpuCsHelpFolder.TrimEnd('/'))&quot; @(GpuCsHelp->'&quot;%(FullPath)&quot;', ' ')"
+          WorkingDirectory="$(MSBuildProjectDirectory)/.." />
   </Target>
 </Project>
