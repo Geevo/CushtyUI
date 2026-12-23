@@ -332,6 +332,11 @@ public static class ElementChecks
             var reported = new HashSet<int>();
             foreach ((int id, _, RectF hit) in Targets)
             {
+                if (ShownOnHover(id))
+                {
+                    continue; // away while its row isn't pointed at: the click there isn't meant for it
+                }
+
                 int over = hitTest(hit.Center.X, hit.Center.Y) - 1;
                 if (over < 0 || Inside(over, id) || Inside(id, over) || !tree.TryInspect(over, out ElementInfo at))
                 {
@@ -363,6 +368,19 @@ public static class ElementChecks
                         + "drawing nothing.",
                     "give it hitTest: false (HitTest(false)) so the pointer goes through it, or move it off."));
             }
+        }
+
+        private bool ShownOnHover(int id)
+        {
+            for (int node = id; node >= 0 && tree.TryInspect(node, out ElementInfo element); node = element.Parent)
+            {
+                if ((element.Flags & ElementFlags.ShowOnHover) != 0)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         // Draws nothing a person could see and takes no pointer of its own: a click on it does nothing.

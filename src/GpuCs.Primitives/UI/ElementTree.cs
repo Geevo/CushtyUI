@@ -2835,10 +2835,8 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
         {
             return false;
         }
-        // On screen as a popup anchored to it would be: its layout rect moved with its clip ancestor's scrolling.
-        RectF rect = _nodes[_focus.Node].Rect;
-        Vector2 shift = _onScreen.ShiftIn(_nodes[_focus.Node].SentClip);
-        point = new Vector2(rect.X + shift.X, rect.Bottom + shift.Y);
+
+        point = CornerUnder(_focus.Node);
         return true;
     }
 
@@ -3088,9 +3086,46 @@ public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, 
     /// </summary>
     public bool ClickSends { get; private set; }
 
+    // The element last clicked, for the menu it may open.
+    private int _clicked = -1;
+
+    /// <summary>
+    /// Where a menu opened by the click just delivered goes when a key made it: the bottom-left corner of what was
+    /// clicked. False for a click on a menu's own item, which leaves the menu, and one opened from it, where it is.
+    /// </summary>
+    public bool TryMenuPointOfClick(out Vector2 corner)
+    {
+        corner = default;
+        for (int node = _clicked; node >= 0; node = _nodes[node].Parent)
+        {
+            if (!_nodes[node].Alive || _nodes[node].Role == Role.Menu)
+            {
+                return false;
+            }
+        }
+
+        if (_clicked < 0)
+        {
+            return false;
+        }
+
+        corner = CornerUnder(_clicked);
+        return true;
+    }
+
+    // An element's bottom-left corner on screen, where a popup anchored to it would be: its layout rect moved with its
+    // clip ancestor's scrolling.
+    private Vector2 CornerUnder(int node)
+    {
+        RectF rect = _nodes[node].Rect;
+        Vector2 shift = _onScreen.ShiftIn(_nodes[node].SentClip);
+        return new Vector2(rect.X + shift.X, rect.Bottom + shift.Y);
+    }
+
     // A click's message, noting a caption button's part for the host (TakeWindowAction).
     private TMsg Click(int node)
     {
+        _clicked = node;
         ClickSends = !(_nodes[node].HasInput && _inputs[node].ClickIsQuiet);
         if (_nodes[node].TellsClick && _tags[node] is IClickTarget target)
         {

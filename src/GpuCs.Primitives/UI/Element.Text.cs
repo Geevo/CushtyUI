@@ -272,8 +272,34 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// </summary>
     public Element<TMsg> TextDirection(TextDirection direction)
     {
-        TextDesc.Text.Direction = direction;
+        ref ElementDesc<TMsg> desc = ref TextDesc;
+        (bool wasSet, TextDirection was) = (desc.DirectionSet, desc.Text.Direction);
+        desc.Text.Direction = direction;
+        desc.DirectionSet = true;
+        // Text drawn before this was asked, a Markdown's or what's above in the same using, runs as it says too.
+        for (int child = desc.FirstChild; child >= 0; child = _ui.Items[child].NextSibling)
+        {
+            TurnText(child, wasSet, was, direction);
+        }
+
         return this;
+    }
+
+    // What says its own way, a code block's text, keeps it.
+    private void TurnText(int index, bool wasSet, TextDirection was, TextDirection direction)
+    {
+        ref ElementDesc<TMsg> desc = ref _ui.Items[index];
+        if (desc.DirectionSet != wasSet || (wasSet && desc.Text.Direction != was))
+        {
+            return;
+        }
+
+        desc.Text.Direction = direction;
+        desc.DirectionSet = true;
+        for (int child = desc.FirstChild; child >= 0; child = _ui.Items[child].NextSibling)
+        {
+            TurnText(child, wasSet, was, direction);
+        }
     }
 
     /// <summary>Line height as a multiple of the font size (0 = the font's own).</summary>

@@ -64,8 +64,52 @@ internal sealed class ListPlace(
     /// </summary>
     public void Hold(int index)
     {
+        Keep(index);
+        Aim(index, start: false);
+    }
+
+    /// <summary>
+    /// Scrolls to <paramref name="row"/>, going on to where it proves to be as the rows on the way are measured, until
+    /// it's there or the list is scrolled otherwise.
+    /// </summary>
+    public void Seek(int index, int row, bool centred)
+    {
+        ListRows rows = nodes[index].VRows!;
+        rows.SeekRow = row;
+        rows.SeekCentred = centred;
+        Aim(index, start: true);
+    }
+
+    /// <summary>The list was presented at rest: a row it was on its way to that is measured has been reached.</summary>
+    public void Rested(int index)
+    {
         ref Node node = ref nodes[index];
         ListRows rows = node.VRows!;
+        int row = rows.SeekRow;
+        if (row >= node.VFirst && row < node.VEnd && rows.IsMeasured(row))
+        {
+            rows.SeekRow = -1;
+        }
+    }
+
+    private void Aim(int index, bool start)
+    {
+        ref Node node = ref nodes[index];
+        ListRows rows = node.VRows!;
+        if (rows.SeekRow < 0 || rows.SeekRow >= node.VCount)
+        {
+            return;
+        }
+
+        RectF area = RowPlaces.RevealedRect(ref node, rows.SeekRow);
+        sender.Send(CompositorCommand.Seek(index + 1, area.Y, area.Height, rows.SeekCentred, start, sender.Now));
+    }
+
+    private void Keep(int index)
+    {
+        ref Node node = ref nodes[index];
+        ListRows rows = node.VRows!;
+        rows.AnchorMoved = false;
         bool inserted = rows.InsertedAbove;
         rows.InsertedAbove = false;
         float max = MathF.Max(0, node.SentExtent.Y - node.Rect.Height);
@@ -116,6 +160,13 @@ internal sealed class ListPlace(
         {
             Anchor(index); // the first rows of a list that had none, or fewer than there were
             return;
+        }
+
+        if (node.ScrollY > max)
+        {
+            // Rows measured shorter than estimated: the render thread has put it at the new end by itself.
+            node.ScrollY = max;
+            Shifted(index);
         }
 
         float want = node.Layout.Padding.Top + RowPlaces.TopOf(ref node, anchorRow) + rows.AnchorWithin;

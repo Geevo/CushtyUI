@@ -639,12 +639,15 @@ public sealed partial class ElementTree<TMsg>
 
         Now = now;
         ref Node scroller = ref _nodes[node];
-        if (!float.IsNaN(y) && scroller.VRows is { } rows && scroller.SentDocExtent > 0)
+        if (!float.IsNaN(y) && scroller.VRows is { Count: > 0 } rows)
         {
-            // Past the band laid out: the row there goes to the top when the list is next laid out.
-            double within = Math.Max(0, y - scroller.Layout.Padding.Top);
-            int row = rows.RowAt(within, scroller.Layout.Gap);
-            rows.ShowAtTop(row, (float)(within - RowPlaces.DocumentTop(ref scroller, row)));
+            // The row there goes to the top when the list is next laid out, which measures those round it: how far down
+            // they are, and how far it goes, were estimates.
+            double from = Math.Max(0, y) - scroller.Layout.Padding.Top;
+            bool toEnd = y >= RowPlaces.DocumentHeight(ref scroller) - scroller.Rect.Height;
+            int row = toEnd ? rows.Count - 1 : rows.RowAt(Math.Max(0, from), scroller.Layout.Gap);
+            double within = toEnd ? RowPlaces.BandLength : from - RowPlaces.DocumentTop(ref scroller, row);
+            rows.GoTo(row, (float)within);
             y = float.NaN;
         }
 
@@ -709,10 +712,14 @@ public sealed partial class ElementTree<TMsg>
 
     private void RevealRowOf(int list, int row, double now, bool centred = false)
     {
-        // The first and last rows take the list's padding with them: revealing the newest message of a chat goes to
-        // the very end, where the list keeps to the end as messages come, not a padding's width short of it.
         ref Node node = ref _nodes[list];
-        if (node.VRows is { } rows && node.SentDocExtent > 0)
+        if (node.VRows is not { } rows)
+        {
+            Send(CompositorCommand.Reveal(list + 1, RowPlaces.RevealedRect(ref node, row), now, centred));
+            return;
+        }
+
+        if (node.SentDocExtent > 0)
         {
             // A row out of the part of a long document laid out is put at the top; the next layout moves the part.
             double top = RowPlaces.DocumentTop(ref node, row) - node.VOrigin;
@@ -723,18 +730,8 @@ public sealed partial class ElementTree<TMsg>
             }
         }
 
-        RectF rect = RowPlaces.RectOf(ref _nodes[list], row);
-        if (row == 0)
-        {
-            rect = new RectF(rect.X, 0, rect.Width, rect.Bottom);
-        }
-
-        if (row == node.VCount - 1)
-        {
-            rect = new RectF(rect.X, rect.Y, rect.Width, rect.Height + node.Layout.Padding.Bottom);
-        }
-
-        Send(CompositorCommand.Reveal(list + 1, rect, now, centred));
+        Now = now;
+        _listPlace.Seek(list, row, centred);
     }
 
     // Keys ---------------------------------------------------------------------------------------------

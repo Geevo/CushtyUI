@@ -171,6 +171,46 @@ public class RightToLeftTests
         await Assert.That(differ).IsGreaterThan(20).Because("Arabic turns the first round and not the second");
     }
 
+    // A message goes the way its own words do in an app of any language: asked for as Auto, it took the app's.
+    [Test]
+    public async Task TextAskedToGoItsOwnWayDoes()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        using var host = new HeadlessHost(
+            new OwnDirectionApp(),
+            new HeadlessOptions { Width = 400, Height = 300, Fonts = fonts, Language = "ar" });
+        host.Settle();
+        RgbaImage shot = host.Capture();
+        await Assert.That(IsAtLeft(host, shot, "The app's")).IsFalse();
+        await Assert.That(IsAtLeft(host, shot, "Its own")).IsTrue();
+        await Assert.That(IsAtLeft(host, shot, "Its row's")).IsTrue();
+        await Assert.That(IsAtLeft(host, shot, "A document's")).IsTrue();
+    }
+
+    // Whether what's drawn along a text's box is in the left of it, not the right.
+    private static bool IsAtLeft(HeadlessHost host, RgbaImage shot, string text)
+    {
+        int middle = (int)host.Find(text).Bounds.Center.Y;
+        (int left, int right) = (0, 0);
+        for (int y = middle - 6; y < middle + 6; y++)
+        {
+            for (int x = 1; x < shot.Width; x++)
+            {
+                int change = Math.Abs(shot.Pixel(x, y)[1] - shot.Pixel(x - 1, y)[1]);
+                if (x < shot.Width / 2)
+                {
+                    left += change;
+                }
+                else
+                {
+                    right += change;
+                }
+            }
+        }
+
+        return left > right;
+    }
+
     // A colour's code reads the same in any language: #C0392B, not C0392B#.
     [Test]
     public async Task AColoursCodeReadsLeftToRight()
@@ -331,6 +371,24 @@ internal sealed partial class MirroredTabsApp : App
     [Command]
     private void None()
     {
+    }
+}
+
+internal sealed class OwnDirectionApp : App
+{
+    private static readonly MarkdownDocument Document = MarkdownDocument.Parse("A document's");
+
+    protected override void Render()
+    {
+        Root.Pad(MirroredApp.Pad).Gap(8);
+        Text("The app's").FillWidth();
+        Text("Its own").FillWidth().TextDirection(TextDirection.Auto);
+        using (Column().FillWidth().TextDirection(TextDirection.Auto))
+        {
+            Text("Its row's").FillWidth();
+        }
+
+        Markdown(Document).FillWidth().TextDirection(TextDirection.Auto);
     }
 }
 

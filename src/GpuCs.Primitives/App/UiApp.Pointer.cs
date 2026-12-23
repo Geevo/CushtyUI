@@ -335,6 +335,7 @@ public abstract partial class UiApp<TMsg>
         }
         else if (tree.PointerUp(PointerHit(tree, ui, x, y), ui.Now, out TMsg message))
         {
+            PlaceMenuOfClick(tree, new Vector2(x, y));
             Dispatch(ui, message);
         }
     }
@@ -356,6 +357,7 @@ public abstract partial class UiApp<TMsg>
 
         if (click)
         {
+            PlaceMenuOfClick(tree, new Vector2(x, y));
             Dispatch(ui, clickMessage);
         }
 

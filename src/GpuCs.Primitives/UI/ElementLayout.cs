@@ -914,7 +914,7 @@ internal sealed class ElementLayout
         }
     }
 
-    /// <summary>Rows of a virtual list sit at their index's slot; each is one row tall and fills the width.</summary>
+    // How wide a list's row is, and where it goes across the list when that's narrower.
     private static float WidthOfRow(ref Node list, ref Node row, RectF inner, out Align align)
     {
         ref LayoutStyle layout = ref row.Layout;
@@ -925,6 +925,7 @@ internal sealed class ElementLayout
         return LayoutRules.Clamp(width, layout.MinWidth, layout.MaxWidth);
     }
 
+    /// <summary>Rows of a virtual list sit at their index's slot; each is one row tall and fills the width.</summary>
     private void ArrangeRows(int list, RectF inner)
     {
         if (_nodes[list].VRows != null)

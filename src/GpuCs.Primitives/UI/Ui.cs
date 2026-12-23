@@ -33,6 +33,7 @@ internal struct ElementDesc<TMsg> where TMsg : struct
     public bool Inert;              // a shut expander's body: no input, not dimmed, left out of the semantic tree
     public bool ReadOnly;           // ReadOnly(): no input, not dimmed, read as read-only
     public bool NoHit;              // HitTest(false): the pointer goes through it and its subtree to what's under
+    public bool DirectionSet;       // TextDirection() on it or what it's in: its text doesn't take the theme's
     public bool GutterTaken;        // Scrollbars(gutter: true) is in the padding: met again, it isn't added twice
     public TextDecoration Decoration;
     public bool Selectable;         // Selectable(): the text inside it can be selected and copied
@@ -255,8 +256,9 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     }
 
     /// <summary>
-    /// Where the last context menu was asked for, in window logical px: the pointer for a right click, the
-    /// focused element's bottom-left corner for the Menu key or Shift+F10. <c>ContextMenu</c> opens there.
+    /// Where the last context menu was asked for, in window logical px: the pointer for a right click or
+    /// a click, the focused element's bottom-left corner for the Menu key, Shift+F10 or a click made with Enter or
+    /// Space. <c>ContextMenu</c> opens there.
     /// </summary>
     public Vector2 ContextPoint { get; internal set; }
 
@@ -660,6 +662,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
             // In an element of a language of its own (Language("ar")): its words are in it too.
             desc.Text.Language = parentDesc.Text.Language;
             desc.Text.Direction = parentDesc.Text.Direction;
+            desc.DirectionSet = parentDesc.DirectionSet;
         }
 
         if (!parentDesc.HasText)
@@ -667,6 +670,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
             // A container's font and the way its text runs are those of the text in it.
             desc.Text.Font = parentDesc.Text.Font;
             desc.Text.Direction = parentDesc.Text.Direction;
+            desc.DirectionSet = parentDesc.DirectionSet;
         }
 
         desc.SourceFile = _sourceFile;

@@ -546,9 +546,15 @@ public sealed partial class ElementTree<TMsg>
                 continue;
             }
 
+            bool rested = node.ScrollY == offset.Y;
             node.ScrollY = offset.Y;
             if (node.VRows != null && node.HasRect && !node.VRows.Fresh && node.VRows.WantRow < 0)
             {
+                if (rested)
+                {
+                    _listPlace.Rested(index);
+                }
+
                 _listPlace.Anchor(index);
             }
         }

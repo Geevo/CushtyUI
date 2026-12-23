@@ -49,6 +49,12 @@ public enum CommandKind : byte
     /// </summary>
     ScrollIntoViewCentred,
     /// <summary>
+    /// Scrolls down or up to show a part whose place is an estimate until it's measured: Value = (y, height, 1 to put
+    /// it in the middle, 1 at the start). Sent again, with 0, as that place becomes known, it goes on there from where
+    /// it is, unless the container has been scrolled otherwise since.
+    /// </summary>
+    SeekScroll,
+    /// <summary>
     /// Scrolls to a position: Value = (x, y, <see cref="ScrollToMode"/>, 1 while a scrollbar is being dragged).
     /// NaN leaves that axis alone; the result is clamped to the content (never overscrolls).
     /// </summary>
@@ -596,6 +602,16 @@ public struct CompositorCommand
             Kind = centred ? CommandKind.ScrollIntoViewCentred : CommandKind.ScrollIntoView,
             VisualId = id,
             Value = new(contentRect.X, contentRect.Y, contentRect.Width, contentRect.Height),
+            Time = time,
+        };
+
+    /// <summary>See <see cref="CommandKind.SeekScroll"/>.</summary>
+    public static CompositorCommand Seek(int id, float y, float height, bool centred, bool start, double time) =>
+        new()
+        {
+            Kind = CommandKind.SeekScroll,
+            VisualId = id,
+            Value = new(y, height, centred ? 1 : 0, start ? 1 : 0),
             Time = time,
         };
 

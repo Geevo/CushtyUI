@@ -69,6 +69,27 @@ internal static class RowPlaces
         return new RectF(0, node.Layout.Padding.Top + TopOf(ref node, row), node.Rect.Width, SlotOf(ref node, row));
     }
 
+    /// <summary>
+    /// What to show of a row scrolled to: the first and last take the list's padding with them, so revealing the newest
+    /// message of a chat goes to the very end, where the list keeps to the end as messages come, not a padding's width
+    /// short of it.
+    /// </summary>
+    public static RectF RevealedRect(ref Node node, int row)
+    {
+        RectF rect = RectOf(ref node, row);
+        if (row == 0)
+        {
+            rect = new RectF(rect.X, 0, rect.Width, rect.Bottom);
+        }
+
+        if (row == node.VCount - 1)
+        {
+            rect = new RectF(rect.X, rect.Y, rect.Width, rect.Height + node.Layout.Padding.Bottom);
+        }
+
+        return rect;
+    }
+
     /// <summary>The first count rows' height with their gaps (each row's gap after it).</summary>
     public static float RowsHeight(ref Node node, int count, float stride)
     {
@@ -135,7 +156,7 @@ internal static class RowPlaces
     {
         if (node.VRows is { } rows)
         {
-            return MeasuredWindow(ref node, rows);
+            return MeasuredWindow(ref node, rows, Math.Min(rows.Count, count));
         }
 
         float viewport = MathF.Max(stride, node.Rect.Height - node.Layout.Padding.Vertical);
@@ -166,9 +187,8 @@ internal static class RowPlaces
     }
 
     // Rows of their own heights: the screens around the one holding the top of the view, by pixels.
-    private static VirtualWindow MeasuredWindow(ref Node node, ListRows rows)
+    private static VirtualWindow MeasuredWindow(ref Node node, ListRows rows, int count)
     {
-        int count = Math.Min(rows.Count, node.VCount);
         if (count == 0)
         {
             return default;
@@ -178,9 +198,17 @@ internal static class RowPlaces
         double viewport = MathF.Max(rows.Estimate, node.Rect.Height - node.Layout.Padding.Vertical);
         double total = rows.TopOf(count) + (count * gap);
         int want = Math.Min(rows.WantRow, count - 1);
-        double top = want >= 0
-            ? rows.TopOf(want) + (want * gap) + rows.WantWithin
-            : node.VOrigin + node.ScrollY - node.Layout.Padding.Top;
+        double top = node.VOrigin + node.ScrollY - node.Layout.Padding.Top;
+        if (want >= 0)
+        {
+            top = rows.TopOf(want) + (want * gap) + rows.WantWithin;
+        }
+        else if (rows.AnchorMoved && !rows.Fresh)
+        {
+            // Where the row being read is now, with the rows added above it: those stay, and the focus in one of them.
+            top = ViewTarget(ref node, count, total);
+        }
+
         double offset = Math.Clamp(top, 0, Math.Max(0, total - viewport));
         long at = (long)(offset / viewport);
         int first = at < 1 ? 0 : rows.RowAt((at - 1) * viewport, gap);

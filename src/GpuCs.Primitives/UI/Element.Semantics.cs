@@ -136,9 +136,11 @@ public readonly partial struct Element<TMsg> where TMsg : struct
         Desc.Layout.Flow = rightToLeft ? Flow.RightToLeft : Flow.LeftToRight;
         Desc.Text.Language = shaping;
         Desc.Text.Direction = direction;
+        Desc.DirectionSet = true;
         ref ElementDesc<TMsg> text = ref TextDesc;
         text.Text.Language = shaping;
         text.Text.Direction = direction;
+        text.DirectionSet = true;
         return this;
     }
 

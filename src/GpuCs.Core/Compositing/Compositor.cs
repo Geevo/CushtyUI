@@ -302,6 +302,7 @@ public sealed partial class Compositor(GlyphCache? glyphCache = null, ImageCache
         public bool Scrollable;
         public bool StickToEnd;     // at the bottom, stays at the bottom as the content grows
         public bool Overscrolled;
+        public bool Seeking;        // on its way to a part that isn't measured yet (CommandKind.SeekScroll)
         public bool ScrollbarDragging;
         public bool HasSizeChange;  // FontSize has changed, at Detail.SizeChangedAt
         public ImageFit ImageFit;

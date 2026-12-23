@@ -1387,6 +1387,7 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
         HideTooltip(ui);
         if (deliver)
         {
+            PlaceMenuOfClick(Tree, pointer: null);
             Dispatch(ui, message);
         }
 

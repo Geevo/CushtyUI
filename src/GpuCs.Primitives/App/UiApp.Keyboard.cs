@@ -135,6 +135,15 @@ public abstract partial class UiApp<TMsg>
         return false;
     }
 
+    // A ContextMenu() a click opens goes where the click was: at the pointer, or under what a key clicked.
+    private void PlaceMenuOfClick(ElementTree<TMsg> tree, Vector2? pointer)
+    {
+        if (tree.TryMenuPointOfClick(out Vector2 corner))
+        {
+            _ui.ContextPoint = pointer ?? corner;
+        }
+    }
+
     // What a key does in any window: Tab, Enter and Space on what has the focus, Enter on the default button, and the
     // keys that scroll.
     private bool WindowTakesKey(UiContext ui, ElementTree<TMsg> tree, in PlatformEvent platformEvent)
@@ -151,6 +160,7 @@ public abstract partial class UiApp<TMsg>
         {
             if (tree.ClickSends)
             {
+                PlaceMenuOfClick(tree, pointer: null);
                 Dispatch(ui, activated);
             }
 

@@ -179,4 +179,38 @@ public class HitTestTests
             await Assert.That(covered).IsEmpty();
         }
     }
+
+    // A row's buttons shown on hover are away while it isn't pointed at, so the row under them has the click there.
+    [Test]
+    public async Task CheckLeavesButtonsShownOnHoverAlone()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        using HeadlessHost host = CommandTests.Open(new HoverToolsApp(), fonts);
+        host.Settle();
+        await Assert.That(host.Check().FindAll(problem => problem.Code == "covered")).IsEmpty();
+    }
+}
+
+internal sealed partial class HoverToolsApp : App
+{
+    protected override void Render()
+    {
+        using (Row().Height(40))
+        {
+            Text("Today");
+        }
+
+        using (Row(role: Role.Article, label: "Message").Height(60).Focusable().HoverFill(Colors.Hover))
+        {
+            using (Row().Pin(Align.End, Align.Start, -12, -34).ShowOnHover())
+            {
+                Button("React", NoneCommand);
+            }
+        }
+    }
+
+    [Command]
+    private void None()
+    {
+    }
 }

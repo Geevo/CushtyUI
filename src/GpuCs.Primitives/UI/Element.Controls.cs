@@ -448,6 +448,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
         {
             Desc.Layout.Flow = Flow.LeftToRight;
             Desc.Text.Direction = GpuCs.Text.TextDirection.LeftToRight;
+            Desc.DirectionSet = true;
         }
 
         return this;

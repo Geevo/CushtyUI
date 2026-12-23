@@ -64,6 +64,13 @@ public sealed class ListRows(float estimate, int capacity = 64)
     // Rows came in above the view since the list was last laid out: older history, which a scroll on its way to the
     // top stops short of.
     internal bool InsertedAbove;
+
+    // Rows came or went above the anchor since the last layout: the offset is from before that, the anchor isn't.
+    internal bool AnchorMoved;
+
+    // The row a ScrollToRow is on its way to, -1 for none: where it is was estimated, and is known once it's measured.
+    internal int SeekRow = -1;
+    internal bool SeekCentred;
     // Set until the list is first laid out: then it starts at its end if it sticks to its end.
     internal bool Fresh = true;
     // ShowAtTop's row and how far into it, until the list is next laid out; -1 for none.
@@ -89,6 +96,14 @@ public sealed class ListRows(float estimate, int capacity = 64)
         WantRow = Math.Max(0, row);
         WantWithin = MathF.Max(0, within);
         AtEnd = false;
+        SeekRow = -1;
+    }
+
+    // As ShowAtTop, for a place in the list's padding too: less than nothing into its first row.
+    internal void GoTo(int row, float within)
+    {
+        ShowAtTop(row);
+        WantWithin = within;
     }
 
     /// <summary>
@@ -108,6 +123,7 @@ public sealed class ListRows(float estimate, int capacity = 64)
         NearEnd = false;
         Fresh = true;
         WantRow = -1;
+        SeekRow = -1;
         Version++;
     }
 
@@ -146,6 +162,12 @@ public sealed class ListRows(float estimate, int capacity = 64)
         {
             AnchorRow += count;
             InsertedAbove = true;
+            AnchorMoved = true;
+        }
+
+        if (SeekRow >= at)
+        {
+            SeekRow += count;
         }
 
         Version++;
@@ -169,11 +191,18 @@ public sealed class ListRows(float estimate, int capacity = 64)
         if (AnchorRow >= at + count)
         {
             AnchorRow -= count;
+            AnchorMoved = true;
         }
         else if (AnchorRow >= at)
         {
             AnchorRow = Math.Min(at, Count - 1);
             AnchorWithin = 0;
+            AnchorMoved = true;
+        }
+
+        if (SeekRow >= at)
+        {
+            SeekRow = SeekRow >= at + count ? SeekRow - count : -1;
         }
 
         Version++;

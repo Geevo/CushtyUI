@@ -151,6 +151,7 @@ public sealed partial class Compositor
             return;
         }
 
+        visual.Seeking = false;
         bool any = false;
         for (int axis = 0; axis < 2; axis++)
         {
@@ -208,37 +209,56 @@ public sealed partial class Compositor
             return;
         }
 
-        for (int axis = 0; axis < 2; axis++)
+        visual.Seeking = false;
+        RevealAlong(ref visual, 0, area.X, area.Z, time, centred, again: false);
+        RevealAlong(ref visual, 1, area.Y, area.W, time, centred, again: false);
+    }
+
+    // To a part whose place was estimated, and again as the place becomes known, unless scrolled otherwise since.
+    private void Seek(ref Visual visual, Vector4 value, double time)
+    {
+        bool begins = value.W != 0;
+        if (!visual.Scrollable || (!begins && !visual.Seeking))
         {
-            Channel track = _tracks[visual.TrackSlot][ScrollX + axis];
-            double view = _tracks[visual.TrackSlot][axis == 0 ? Width : Height].Target;
-            double start = axis == 0 ? area.X : area.Y, end = start + (axis == 0 ? area.Z : area.W);
-            double offset = track.Target;
-            bool outOfView = end <= offset || start >= offset + view;
-            if (centred && outOfView && end - start < view)
-            {
-                offset = ((start + end) / 2) - (view / 2);
-            }
-            else if (start < offset)
-            {
-                offset = start;
-            }
-            else if (end > offset + view)
-            {
-                offset = Math.Min(end - view, start); // taller than the view: its start, not flipping between ends
-            }
+            return;
+        }
 
-            offset = Math.Clamp(offset, 0, MaxScroll(ref visual, axis));
-            if (offset == track.Target)
-            {
-                continue;
-            }
+        visual.Seeking = true;
+        RevealAlong(ref visual, 1, value.X, value.Y, time, centred: value.Z != 0, again: !begins);
+    }
 
-            track.AnimateTo(offset, ScrollSpring, time);
-            if (track.IsActive)
-            {
-                ActiveTrackCount++;
-            }
+    // again: it's to be in the middle though it's in view, on its way there.
+    private void RevealAlong(
+        ref Visual visual, int axis, double start, double length, double time, bool centred, bool again)
+    {
+        Channel track = _tracks[visual.TrackSlot][ScrollX + axis];
+        double view = _tracks[visual.TrackSlot][axis == 0 ? Width : Height].Target;
+        double end = start + length;
+        double offset = track.Target;
+        bool outOfView = end <= offset || start >= offset + view;
+        if (centred && (outOfView || again) && length < view)
+        {
+            offset = ((start + end) / 2) - (view / 2);
+        }
+        else if (start < offset)
+        {
+            offset = start;
+        }
+        else if (end > offset + view)
+        {
+            offset = Math.Min(end - view, start); // taller than the view: its start, not flipping between ends
+        }
+
+        offset = Math.Clamp(offset, 0, MaxScroll(ref visual, axis));
+        if (offset == track.Target)
+        {
+            return;
+        }
+
+        track.AnimateTo(offset, ScrollSpring, time);
+        if (track.IsActive)
+        {
+            ActiveTrackCount++;
         }
     }
 
@@ -279,6 +299,7 @@ public sealed partial class Compositor
             return;
         }
 
+        visual.Seeking = false;
         var mode = (ScrollToMode)(int)value.Z;
         visual.ScrollbarDragging = value.W != 0;
         for (int axis = 0; axis < 2; axis++)

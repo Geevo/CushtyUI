@@ -189,6 +189,14 @@ public sealed partial class Compositor
                 }
 
                 break;
+            case CommandKind.SeekScroll:
+                if (_indexById.TryGetValue(command.VisualId, out int seekIndex))
+                {
+                    _visuals[seekIndex].Live = true;
+                    Seek(ref _visuals[seekIndex], command.Value, time);
+                }
+
+                break;
             case CommandKind.ScrollBy:
                 if (_indexById.TryGetValue(command.VisualId, out int scrollByIndex))
                 {
