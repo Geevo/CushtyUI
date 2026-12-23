@@ -55,7 +55,8 @@ public static partial class UiComponents
     // panel over both.
     private static void ArrangeDrawer<TMsg>(Ui<TMsg> ui, Element<TMsg> drawer) where TMsg : struct
     {
-        if (drawer.FirstChild is not { } panel || panel.NextSibling is not { } page)
+        // A dialog a panel's view describes after its column is over the window, not the page.
+        if (InFlow(drawer.FirstChild) is not { } panel || InFlow(panel.NextSibling) is not { } page)
         {
             return;
         }
@@ -78,6 +79,17 @@ public static partial class UiComponents
         page.Inert(open);
         shade.MoveAfter(page);
         panel.MoveAfter(shade);
+    }
+
+    // This child, or the first after it that is laid out beside the others.
+    private static Element<TMsg>? InFlow<TMsg>(Element<TMsg>? child) where TMsg : struct
+    {
+        while (child is { IsInFlow: false } over)
+        {
+            child = over.NextSibling;
+        }
+
+        return child;
     }
 
     /// <summary>

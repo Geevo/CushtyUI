@@ -190,14 +190,14 @@ internal sealed class ElementLayout
         // flex: its content's size until its parent's line runs out of room, then less, and across the line its
         // content's size too, which a line of a fixed size bounds by stretching it (a list beside a label in a row).
         // And one placed out of the flow, a panel over a canvas, which AbsoluteRect bounds by its parent.
-        bool shrinks = layout.Shrink && layout.Grow <= 0 && node.Parent >= 0;
+        bool shrinks = layout.Shrink && node.Parent >= 0;
 
         // A max, in pixels or as a share of the parent, bounds a scroller, which is then its content's size up to it.
         if ((layout.Scroll & ScrollMode.Horizontal) != 0
             && layout.MaxWidth <= 0
             && layout.MaxWidthOfParent <= 0
             && !layout.Absolute
-            && !shrinks)
+            && !(shrinks && !GrowsAlong(ref node, row: true)))
         {
             contentW = 0;
         }
@@ -208,7 +208,7 @@ internal sealed class ElementLayout
             && layout.MaxHeightOfParent <= 0
             && !layout.Absolute
             && !node.Overlay
-            && !shrinks
+            && !(shrinks && !GrowsAlong(ref node, row: false))
             && !FillsSizedDialog(ref node)
             && node.Field == null)
         {
@@ -228,6 +228,14 @@ internal sealed class ElementLayout
             LayoutRules.Clamp(height, layout.MinHeight, layout.MaxHeight));
         node.MeasureDirty = false;
         return node.Measured;
+    }
+
+    // Whether an element grows on this axis: only along the line it's in, so a list growing across a row still has its
+    // rows' height.
+    private bool GrowsAlong(ref Node node, bool row)
+    {
+        ref LayoutStyle parent = ref _nodes[node.Parent].Layout;
+        return node.Layout.Grow > 0 && (parent.Grid || parent.Direction == Axis.Row == row);
     }
 
     // A growing list in a dialog that is as tall as its content: it has its rows' height, and gives way where the

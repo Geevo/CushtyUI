@@ -79,4 +79,10 @@ public readonly partial struct Element<TMsg> where TMsg : struct
 
     /// <summary>Whether it has padding on any side.</summary>
     public bool HasPadding => Desc.Layout.Padding != default;
+
+    /// <summary>
+    /// Whether it takes its place among what else is in its parent: not a popup, a dialog or one placed by
+    /// <c>Absolute</c>, which go over them.
+    /// </summary>
+    public bool IsInFlow => !_ui.Overlays[Desc.Overlay].Shown && !Desc.Layout.Absolute;
 }

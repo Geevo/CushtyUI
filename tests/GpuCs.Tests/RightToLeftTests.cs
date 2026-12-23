@@ -323,6 +323,45 @@ public class RightToLeftTests
             await Assert.That(cell.Right).IsEqualTo(title.Right).Within(5).Because(column);
         }
     }
+
+    private static byte Red(RgbaImage picture, int x, int y) => picture.Pixels[((y * picture.Width) + x) * 4];
+
+    // An open row's arrow turned clockwise whichever way it pointed closed, so right to left it pointed up.
+    [Test]
+    public async Task AnOpenTreeRowsArrowPointsDownRightToLeft()
+    {
+        try
+        {
+            using FontLibrary fonts = Headless.BundledFonts();
+            AppLanguage.Set("ar");
+            using var host = new HeadlessHost(
+                new OwnRowsApp(), new HeadlessOptions { Width = 300, Height = 200, Fonts = fonts });
+            host.Settle();
+            RectF row = host.Semantics().First(node => node.Role == Role.TreeItem).Bounds;
+            RgbaImage picture = host.Capture();
+
+            // The arrow is in the row's first 20 px, from the right: its arms are apart at the top and meet below.
+            var arrow = new RectF(row.Right - 20, row.Center.Y - 8, 20, 16);
+            List<int> widths = [];
+            for (int y = (int)arrow.Y; y < (int)arrow.Bottom; y++)
+            {
+                byte ground = Red(picture, (int)arrow.X, y);
+                List<int> inked = [.. Enumerable.Range((int)arrow.X, 20)
+                    .Where(x => Math.Abs(Red(picture, x, y) - ground) > 40)];
+                if (inked.Count > 0)
+                {
+                    widths.Add(inked[^1] - inked[0]);
+                }
+            }
+
+            await Assert.That(widths.Count).IsGreaterThan(2);
+            await Assert.That(widths[0]).IsGreaterThan(widths[^1]);
+        }
+        finally
+        {
+            AppLanguage.Set("en");
+        }
+    }
 }
 
 internal sealed partial class WideTableApp : App

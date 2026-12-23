@@ -211,6 +211,9 @@ public static partial class UiComponents
             item.Expanded(row.Expanded);
         }
 
+        // An open row's chevron points down: clockwise, or the other way right to left.
+        float openTurn = AppLanguage.IsRightToLeft ? -90 : 90;
+
         using (ui.Open(item))
         {
             Element<TMsg> chevron = ui.Box(id: 1, role: Role.Decoration)
@@ -228,7 +231,7 @@ public static partial class UiComponents
                         ui.Icon(ChevronRightIcon, id: 1)
                             .Size(16, 16)
                             .TextColor(theme.MutedText)
-                            .Rotate(row.Expanded ? 90 : 0);
+                            .Rotate(row.Expanded ? openTurn : 0);
                     }
                     else
                     {

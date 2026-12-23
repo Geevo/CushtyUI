@@ -240,4 +240,43 @@ public class ListBoxTests
         await Assert.That(ui.Items[before.Index].Paint.Fill).IsEqualTo(mine);
         await Assert.That(ui.Items[kept.Index].Paint.Fill).IsEqualTo(ColorF.White);
     }
+
+    // Growing across a row counted as growing down it too, which left the list no height of its own.
+    [Test]
+    public async Task AListGrowingAcrossARowKeepsItsRowsHeight()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        using var host = new HeadlessHost(
+            new GrowingListApp(), new HeadlessOptions { Width = 400, Height = 300, Fonts = fonts, Render = false });
+        host.Settle();
+        RectF list = host.Find("Towns").Bounds;
+        await Assert.That(list.Height).IsGreaterThan(60).Because("three rows");
+        await Assert.That(list.Width).IsGreaterThan(250).Because("it grows across the row");
+    }
+}
+
+internal sealed partial class GrowingListApp : App
+{
+    protected override void Render()
+    {
+        using (Row().ItemsStart())
+        {
+            Text("Town");
+            using (ListBox(label: "Towns").Grow())
+            {
+                for (int town = 0; town < 3; town++)
+                {
+                    using (ListItem(town == 0, PickCommand, id: town))
+                    {
+                        Text($"Town {town}");
+                    }
+                }
+            }
+        }
+    }
+
+    [Command]
+    private void Pick()
+    {
+    }
 }

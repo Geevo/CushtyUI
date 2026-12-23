@@ -120,4 +120,45 @@ public class DrawerTests
         host.Settle();
         await Assert.That(app.Places.Open).IsFalse().Because("narrowed, it starts closed");
     }
+
+    // A panel's view with a dialog after its column: the dialog was taken for the page, and the page for the panel.
+    [Test]
+    public async Task ADialogAPanelOpensLeavesThePageItsRoom()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        using var host = new HeadlessHost(
+            new DrawerDialogApp(), new HeadlessOptions { Width = 700, Height = 400, Fonts = fonts, Render = false });
+        host.Settle();
+        await Assert.That(host.Find("Sure?").Name).IsEqualTo("Sure?");
+        await Assert.That(host.Find("Page").Bounds.Width).IsEqualTo(700);
+    }
+}
+
+internal sealed partial class DrawerDialogApp : App
+{
+    private readonly DrawerState _places = new(width: 200, overlayBelow: 800);
+
+    protected override void Render()
+    {
+        using (Drawer(_places, ToggleCommand))
+        {
+            using (Column(label: "Places").Pad(8))
+            {
+                Text("Home");
+            }
+
+            using (Dialog(label: "Sure?"))
+            {
+                Text("Really?");
+            }
+
+            using (Content("Page"))
+            {
+                Text("The page");
+            }
+        }
+    }
+
+    [Command]
+    private void Toggle() => _places.Toggle();
 }
