@@ -92,7 +92,7 @@ public sealed partial class DrawingPage(GalleryApp app) : GalleryView
             for (int i = 0; i < Elevations.Length; i++)
             {
                 using (Column(id: i + 1)
-                    .Width(132).Height(96).Pad(14).Justify(Justify.End)
+                    .Width(132 * TextScale).Height(96 * TextScale).Pad(14).Justify(Justify.End)
                     .Fill(Colors.RaisedSurface).Radius(14).Shadow(Dark(ElevationShadows[i], Colors)))
                 {
                     Text(Elevations[i]).Small().Bold();
@@ -102,26 +102,26 @@ public sealed partial class DrawingPage(GalleryApp app) : GalleryView
             BoxShadow liftShadow = Dark(ElevationShadows[_lifted ? 3 : 0], Colors);
             float lift = _lifted ? -8 : 0;
             using (Column(label: "Raise the card")
-                .Width(132).Height(96).Pad(14).Justify(Justify.SpaceBetween)
+                .Width(132 * TextScale).Height(96 * TextScale).Pad(14).Justify(Justify.SpaceBetween)
                 .Fill(Colors.RaisedSurface).Radius(14).Shadow(liftShadow).Animate(Colors.Spring)
                 .OnClick(ToggleLiftCommand).Role(Role.Switch, _lifted).Translate(0, lift))
             {
                 Icon(Look.Bolt).Decorative().Size(18).TextColor(Colors.AccentText);
                 Text(_lifted ? "Press to lower" : "Press to raise").Decorative()
-                    .Small().Bold();
+                    .Small().Bold().Wrap();
             }
 
             ColorF glowFrom = Colors.Accent.ReadableOn(Colors.OnAccent);
             ColorF glowTo = partner.ReadableOn(Colors.OnAccent);
             using (Column()
-                .Width(132).Height(96).Pad(14).Justify(Justify.End)
+                .Width(132 * TextScale).Height(96 * TextScale).Pad(14).Justify(Justify.End)
                 .Radius(14).LinearGradient(glowFrom, glowTo, 135).Shadow(0, 12, 28, Colors.Accent.WithAlpha(0.45f)))
             {
-                Text("A coloured glow").Small().Bold().TextColor(Colors.OnAccent);
+                Text("A coloured glow").Small().Bold().Wrap().TextColor(Colors.OnAccent);
             }
 
             using (Column()
-                .Width(132).Height(96).Pad(14).Justify(Justify.End)
+                .Width(132 * TextScale).Height(96 * TextScale).Pad(14).Justify(Justify.End)
                 .Fill(Colors.RaisedSurface).Radius(14).Shadow(0, 0, 0, Colors.Accent.WithAlpha(0.5f), spread: 4))
             {
                 Text("Spread, no blur: a ring").Small().Bold().Wrap();
@@ -441,7 +441,7 @@ public sealed partial class DrawingPage(GalleryApp app) : GalleryView
     private void SwatchLabel(string label) =>
         Text(label)
             .PadX(8).PadY(4).SelfStart()
-            .Fill(Colors.Surface.WithAlpha(0.85f)).Radius(8).Small().Bold();
+            .Fill(Colors.Surface.WithAlpha(0.85f)).Radius(8).Small().Bold().Wrap();
 
     private Container Edge(int key) =>
         Column(id: key).Width(150).Height(72).Pad(12).Justify(Justify.Center).Radius(Look.ControlRadius);

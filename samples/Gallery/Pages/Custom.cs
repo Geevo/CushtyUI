@@ -634,13 +634,15 @@ public sealed partial class CustomPage(GalleryApp gallery) : GalleryView
                 .Value(scroll.Offset, 0, scroll.Max, OwnScrollState.Line)
                 .ValueText(Letters[inView]))
             {
-                // Every other letter, as a phone's index does where all 26 won't fit: a press between two still goes
-                // to the letter under it, and the bubble names it.
-                for (int slot = 0; slot < 13; slot++)
+                // Every other letter, as a phone's index does where all 26 won't fit, and fewer when the text is
+                // larger: a press between two still goes to the letter under it, and the bubble names it.
+                int every = Math.Max(2, (int)MathF.Ceiling(2 * TextScale));
+                int slots = 26 / every;
+                for (int slot = 0; slot < slots; slot++)
                 {
-                    bool lit = slot == inView / 2;
-                    Text(Letters[slot * 2], id: slot + 1).Decorative()
-                        .Absolute(0, slot * 2 * letterStep).Width(BarWidth).Height(2 * letterStep)
+                    bool lit = slot == Math.Min(inView / every, slots - 1);
+                    Text(Letters[slot * every], id: slot + 1).Decorative()
+                        .Absolute(0, slot * every * letterStep).Width(BarWidth).Height(every * letterStep)
                         .TextAlign(TextAlign.Center).Small().Bold(lit)
                         .TextColor(lit ? Colors.AccentText : Colors.MutedText);
                 }

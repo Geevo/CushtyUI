@@ -149,7 +149,7 @@ public sealed partial class MenusPage : GalleryView
         MenuBarCard(2);
         PaletteCard(5);
         ContextCard(3);
-        using (Grid().Gap(16).Columns(2))
+        using (CardGrid())
         {
             PopupCard(1);
             TooltipCard(2);
@@ -554,7 +554,7 @@ public sealed partial class MenusPage : GalleryView
 
             string watching = _watching ? "Watching." : "Not watching.";
             Text($"{_likes} likes, {_boosts} boosts, {_adds} added to lists. {watching}")
-                .Small().Muted();
+                .Small().Muted().Wrap();
         }
     }
 

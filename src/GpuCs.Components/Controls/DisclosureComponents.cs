@@ -99,7 +99,7 @@ public static partial class UiComponents
         {
             ui.Icon(ChevronRightIcon, id: 1).Size(16, 16).TextColor(theme.MutedText).Rotate(open ? openTurn : 0)
                 .Role(Role.Decoration);
-            ui.Text(title, id: 2).Grow().Bold();
+            ui.Text(title, id: 2).Grow().Bold().Wrap();
         }
 
         // The clip springs between no height and the body's; the body keeps its own size inside it.

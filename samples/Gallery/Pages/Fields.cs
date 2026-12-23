@@ -94,7 +94,7 @@ public sealed partial class FieldsPage : GalleryView
             "Places to type and to pick. Every field edits with the keys you know, undoes and redoes, copies and " +
             "pastes, and takes input methods for other languages.");
 
-        using (Grid().Gap(16).Columns(2))
+        using (CardGrid())
         {
             using (Card(1, "Text", "A placeholder until something is typed; checked as you go."))
             using (Column().Gap(14))
@@ -107,7 +107,7 @@ public sealed partial class FieldsPage : GalleryView
                     .FillWidth()
                     .Border(1, bad ? Colors.Error : Colors.FieldBorder).DescribedBy(5);
                 string verdict = bad ? "That doesn't look like an email address yet." : "Looks good.";
-                Text(verdict).Small().TextColor(bad ? Colors.Error : Colors.Success);
+                Text(verdict).Small().Wrap().TextColor(bad ? Colors.Error : Colors.Success);
                 FieldLabel(6, "Disabled");
                 TextField(_locked, label: "Disabled").FillWidth().Disabled();
             }
@@ -131,7 +131,7 @@ public sealed partial class FieldsPage : GalleryView
             }
         }
 
-        using (Grid().Gap(16).Columns(2))
+        using (CardGrid())
         {
             using (Card(1, "Passwords", "Dots, not copied, and shown only when you ask."))
             {
@@ -183,13 +183,13 @@ public sealed partial class FieldsPage : GalleryView
             }
         }
 
-        using (Grid().Gap(16).Columns(2))
+        using (CardGrid())
         {
             using (Card(1, Strings.DateTitle, Strings.DateIntro))
             {
                 DateField(_date, label: Strings.Arrival).Width(200);
                 int nights = _date.Value.DayNumber - (_date.Today ?? _date.Value).DayNumber;
-                Text(Strings.ArrivingIn(_date.Value, nights)).Small().Muted();
+                Text(Strings.ArrivingIn(_date.Value, nights)).Small().Muted().Wrap();
                 DateField(_leaving, label: "Departure, if known").Width(200);
                 TimeField(_checkIn, label: "Check-in").Width(200);
             }

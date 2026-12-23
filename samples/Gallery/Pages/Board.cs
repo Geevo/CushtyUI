@@ -86,6 +86,7 @@ public sealed partial class BoardPage(GalleryApp app) : GalleryView
     private readonly int[] _shown = new int[MaxCards]; // scratch: the cards a column shows
     private int _cards;
     private int _added;
+    private float _factGap = 10; // between a card's person, date and steps
     private int _tagFilter = -1;
     private int _openCard = -1;
     private int _movedCard = -1;
@@ -148,8 +149,12 @@ public sealed partial class BoardPage(GalleryApp app) : GalleryView
             + "checklist, or move the focused card with Alt and the arrows.");
         Toolbar(2);
         int dragged = DraggedCard();
-        using (Row().FillWidth().Gap(12).ItemsStretch())
+        using (Container board = Grid().FillWidth().Gap(12))
         {
+            // Two and two where four across would squeeze the cards.
+            bool twoAcross = board.Below(800 * TextScale);
+            board.Columns(twoAcross ? 2 : 4);
+            _factGap = !twoAcross && board.Below(930 * TextScale) ? 5 : 10;
             for (int column = 0; column < 4; column++)
             {
                 CardColumn(column, dragged);
@@ -318,7 +323,7 @@ public sealed partial class BoardPage(GalleryApp app) : GalleryView
 
             // The list is the drop target.
             using (Column()
-                .MinHeight(CardHeight * 2).FillWidth().Grow().Pad(ListPadding).Gap(CardGap).OnDrop(drop))
+                .MinHeight(ScaledCardHeight * 2).FillWidth().Grow().Pad(ListPadding).Gap(CardGap).OnDrop(drop))
             {
                 // The cards, with the gap before the card at its slot, or after the last.
                 int next = 0;
@@ -392,6 +397,9 @@ public sealed partial class BoardPage(GalleryApp app) : GalleryView
         return false;
     }
 
+    // Half of a card is its text, which grows with the system's; its face and gaps don't.
+    private float ScaledCardHeight => CardHeight * (1 + TextScale) / 2;
+
     private void CardButton(int card, int column)
     {
         int steps = _cardSteps[card].Length;
@@ -399,7 +407,7 @@ public sealed partial class BoardPage(GalleryApp app) : GalleryView
         ColorF border = _movedCard == card ? Colors.Accent.WithAlpha(0.6f) : Colors.Border;
         var shadow = new ColorF(0, 0, 0, Colors.IsDark ? 0.3f : 0.06f);
         using (Column(id: CardKeyBase + card, role: Role.Button, label: _cardTitle[card])
-            .Height(CardHeight).FillWidth().Pad(12).Gap(8)
+            .Height(ScaledCardHeight).FillWidth().Pad(12).Gap(8)
             .Fill(Colors.RaisedSurface).Radius(12).Border(1, border).Shadow(0, 1, 3, shadow)
             .Morph(CardMorphBase + card)
             .OnClick(OpenCardCommand(card)).Cursor(PointerCursor.Grab)
@@ -445,7 +453,7 @@ public sealed partial class BoardPage(GalleryApp app) : GalleryView
             .Fill(tagFill).Radius(6).FontSize(Look.Caption - 0.5f).Bold()
             .TextColor(Colors.Readable(tag, tagFill, Colors.RaisedSurface));
         Text(_cardTitle[card]).Decorative().Body().Bold().Ellipsis();
-        using (Row().Decorative().Gap(10).ItemsCenter())
+        using (Row().Decorative().Gap(_factGap).ItemsCenter())
         {
             Face(1, _cardWho[card], 22);
             Spacer();

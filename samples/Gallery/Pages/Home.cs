@@ -61,8 +61,9 @@ public sealed partial class HomePage(GalleryApp app) : GalleryView
                 }
             }
 
-            using (Grid().Gap(16).Columns(3))
+            using (Container features = Grid().Gap(16))
             {
+                features.Columns(features.Below(630 * TextScale) ? 2 : 3);
                 for (int i = 0; i < Features.Length; i++)
                 {
                     FeatureCard(i, Features[i]);
@@ -157,7 +158,7 @@ public sealed partial class HomePage(GalleryApp app) : GalleryView
     // The app's own numbers, read from its stats as it runs: nothing here is made up.
     private void Numbers()
     {
-        using (Grid().Gap(16).Columns(ByWidth(GalleryApp.Wide, 2, 4)))
+        using (Grid().Gap(16).Columns(ByWidth(GalleryApp.Wide * TextScale, 2, 4)))
         {
             Number(1, GalleryApp.Pages.Length - 1, "pages to explore", Look.Layout);
             NumberRenders();
@@ -185,7 +186,7 @@ public sealed partial class HomePage(GalleryApp app) : GalleryView
         using (Tile(key, icon))
         {
             Text($"{value}").PadTop(8).FontSize(28).Bold();
-            Text(caption).Small().Muted();
+            Text(caption).Small().Muted().Wrap();
         }
     }
 
@@ -243,7 +244,7 @@ public sealed partial class HomePage(GalleryApp app) : GalleryView
                 Icon(Look.Arrow).Decorative().Size(16).Muted();
             }
 
-            Text(feature.Title).PadTop(6).Lead().Bold();
+            Text(feature.Title).PadTop(6).Lead().Bold().Wrap();
             Text(feature.Text).Small().Muted().Wrap().LineHeight(1.45f);
         }
     }

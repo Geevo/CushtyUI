@@ -225,7 +225,7 @@ public sealed partial class InboxPage : GalleryView
     private void Sidebar()
     {
         // Where the window is narrow, the folders are their icons, named in a tooltip, to leave the reader room.
-        bool narrow = Below(GalleryApp.Wide);
+        bool narrow = Below(GalleryApp.Wide * TextScale);
         TabLook look = narrow ? TabLook.Rail : TabLook.Sidebar;
         using (Tabs(look, label: "Folders")
             .Width(narrow ? 62 : 180).FillHeight().Pad(12).PadTop(16)
@@ -275,7 +275,7 @@ public sealed partial class InboxPage : GalleryView
             Text($"{_shown:N0} shown").PadX(18).Caption().Muted();
             using (Container list = Column(id: "mail-list", role: Role.List, label: MailFolders[_folder])
                 .FillWidth().Grow().Pad(8).PadTop(6).Gap(2).Scrollbars()
-                .Virtualize(_shown, MailRowHeight))
+                .Virtualize(_shown, MailRowHeight * TextScale))
             {
                 foreach (int row in list.RowsOnScreen)
                 {
@@ -318,7 +318,7 @@ public sealed partial class InboxPage : GalleryView
         ColorF hoverFill = open ? Colors.Selection : Colors.Hover;
         ColorF under = open ? Colors.Selection : default;
         using (Row(id: MailRowKey + row, label: MailFirst[first])
-            .Height(MailRowHeight - 2).FillWidth().PadStart(10).PadEnd(8).Gap(10).ItemsCenter()
+            .Height((MailRowHeight * TextScale) - 2).FillWidth().PadStart(10).PadEnd(8).Gap(10).ItemsCenter()
             .Fill(fill).HoverFill(hoverFill).Radius(Look.ControlRadius - 2)
             .OnClick(OpenMessageCommand(mail))
             .Role(Role.Option, open)

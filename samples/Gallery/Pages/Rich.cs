@@ -89,7 +89,7 @@ public sealed partial class RichPage : GalleryView
         EditorCard();
         PasteCard();
 
-        using (Grid().Gap(16).Columns(2))
+        using (CardGrid())
         {
             using (Card(1, "Empty",
                 "Its placeholder shows until the first letter. Four lines tall until it is given a height."))

@@ -74,7 +74,7 @@ public sealed partial class WebPage : GalleryView
                 .Radius(12)
                 .Translate(shift, 0)
                 .Opacity(opacity);
-            using (Row().Gap(8).ItemsCenter())
+            using (Row().Gap(8).ItemsCenter().WrapItems())
             {
                 Text(_web.Title.Length > 0 ? _web.Title : "No title").Small().Muted().Grow().Ellipsis();
                 ReadOnlySpan<char> heard = _heard == null
@@ -97,7 +97,8 @@ public sealed partial class WebPage : GalleryView
 
         Text("The page is drawn in the window like any other element: it moves, fades and goes under menus.")
             .Small()
-            .Muted();
+            .Muted()
+            .Wrap();
         PageMenu();
 
         if (_aboutOpen)

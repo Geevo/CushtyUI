@@ -409,7 +409,7 @@ public sealed partial class MailPage(GalleryApp app) : GalleryView
     private Container Field(int key, string label)
     {
         Container row = Row(id: key).FillWidth().Gap(12).ItemsCenter();
-        Text(label).Decorative().Width(64).Muted();
+        Text(label).Decorative().Width(64 * TextScale).Muted();
         return row;
     }
 

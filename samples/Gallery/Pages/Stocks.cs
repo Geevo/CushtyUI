@@ -758,8 +758,9 @@ public sealed partial class StocksPage : GalleryView
         double percent = before > 0 ? change / before * 100 : 0;
         string orders = _openOrders == 1 ? "order" : "orders";
         int minutes = OpenMinutes + ((_dayCount - 1) * 5); // the last bar's time
-        using (Grid(id: key).FillWidth().Gap(20).Columns(3))
+        using (Container tiles = Grid(id: key).FillWidth().Gap(20))
         {
+            tiles.Columns(tiles.Below(600 * TextScale) ? 1 : 3); // large text takes the width of all three
             using (SummaryTile(1, "Portfolio"))
             {
                 Text($"${_cash + value:N2}").FontSize(28).Bold();
@@ -976,7 +977,7 @@ public sealed partial class StocksPage : GalleryView
                         Text(Names[stock]).Lead().Bold().Ellipsis();
                     }
 
-                    using (Row().Gap(12).ItemsEnd())
+                    using (Row().Gap(12, 0).ItemsEnd().WrapItems())
                     {
                         Text($"{shown:N2}").FontSize(40).Bold();
                         Text($"{arrow} {Math.Abs(change):N2} ({percent:+0.00;−0.00}%)")
@@ -1007,7 +1008,7 @@ public sealed partial class StocksPage : GalleryView
                 Button(Icons.Copy, CopyChartCommand, label: "Copy the chart as a picture");
             }
 
-            float plotW = MathF.Max(40, _chartW - ChartGutter);
+            float plotW = MathF.Max(40, _chartW - ChartGutter * TextScale);
             ChartPlot(stock, tone, hovering, plotW);
             ChartTimes(plotW);
         }
@@ -1109,13 +1110,21 @@ public sealed partial class StocksPage : GalleryView
     // Times along the bottom.
     private void ChartTimes(float plotW)
     {
-        using (Column().Decorative().Height(16).FillWidth().Snap())
+        using (Column().Decorative().Height(16 * TextScale).FillWidth().Snap())
         {
             (int At, string Text)[] axis = _axis[_range];
             int slots = RangePoints[_range];
+            float room = 36 * TextScale; // what a time needs: one that would touch the last is left out
+            float free = float.NegativeInfinity;
             for (int i = 0; i < axis.Length; i++)
             {
-                float x = (axis[i].At / (float)(slots - 1) * plotW) - 16; // about centred on its point
+                float x = (axis[i].At / (float)(slots - 1) * plotW) - (16 * TextScale); // about centred on its point
+                if (x < free)
+                {
+                    continue;
+                }
+
+                free = x + room;
                 Text(axis[i].Text, id: i + 1).Absolute(x, 0).Caption().Muted();
             }
         }
@@ -1255,7 +1264,7 @@ public sealed partial class StocksPage : GalleryView
             ColorF to = Colors.Success.WithAlpha(0.7f);
             using (Column(role: Role.Group, label: "52-week range").FillWidth().Gap(8))
             {
-                using (Row().FillWidth())
+                using (Row().FillWidth().WrapItems())
                 {
                     Text("52-week range").Grow().Small().Muted();
                     Text($"{low:N2} – {high:N2}").Small();
@@ -1297,7 +1306,7 @@ public sealed partial class StocksPage : GalleryView
             .FillWidth(stacked).Share(!stacked).Pad(24).Gap(14)
             .Fill(Colors.Surface).Radius(Look.CardRadius).Border(1, Colors.Border))
         {
-            using (Row().FillWidth().Gap(12).ItemsCenter())
+            using (Row().FillWidth().Gap(12).ItemsCenter().WrapItems())
             {
                 Text($"Trade {Symbols[stock]}").Grow().Lead().Bold();
                 using (Segmented(label: "Side"))
@@ -1459,16 +1468,24 @@ public sealed partial class StocksPage : GalleryView
     // What you hold, worth what, and how it has done today and since you bought it.
     private static readonly string[] HoldingHeads =
         ["Stock", "Shares", "Avg cost", "Price", "Value", "Today", "Return"];
+    private const int AverageCost = 2; // the column that goes first when they don't all fit: the return says as much
 
     private void HoldingsCard(int key)
     {
         using (Card(key, "Holdings", "Click a row to chart it. Values move with the price."))
-        using (Column(role: Role.Table, label: "Holdings").FillWidth().Gap(2))
+        using (Container table = Column(role: Role.Table, label: "Holdings").FillWidth().Gap(2))
         {
+            // Large text: a column fewer, and the name under the symbol.
+            bool tight = table.Below(600 * TextScale);
             using (Row().FillWidth().PadX(12).PadY(6))
             {
                 for (int column = 0; column < HoldingHeads.Length; column++)
                 {
+                    if (tight && column == AverageCost)
+                    {
+                        continue;
+                    }
+
                     TextAlign align = column == 0 ? TextAlign.Start : TextAlign.End;
                     Text(HoldingHeads[column], id: column + 1)
                         .Share()
@@ -1496,14 +1513,20 @@ public sealed partial class StocksPage : GalleryView
                     .Fill(fill).HoverFill(Colors.Hover).Radius(10)
                     .OnClick(SelectCommand(stock)))
                 {
-                    using (Row().Share().Gap(8).ItemsCenter())
+                    Axis nameRuns = tight ? Axis.Column : Axis.Row;
+                    Align nameAlign = tight ? Align.Stretch : Align.Center;
+                    using (Column().Direction(nameRuns).Share().Gap(tight ? 0 : 8).AlignItems(nameAlign))
                     {
                         Text(Symbols[stock]).Bold();
                         Text(Names[stock]).Caption().Muted().Ellipsis();
                     }
 
                     HoldingCell(2, Text($"{_held[stock]}"));
-                    HoldingCell(3, Text($"{_cost[stock]:N2}"));
+                    if (!tight)
+                    {
+                        HoldingCell(3, Text($"{_cost[stock]:N2}"));
+                    }
+
                     HoldingCell(4, Text($"{price:N2}"));
                     HoldingCell(5, Text($"{value:N2}")).Bold();
                     HoldingCell(6, Text($"{today:+#,0.00;−#,0.00}"))
@@ -1576,7 +1599,7 @@ public sealed partial class StocksPage : GalleryView
     [Command]
     private void ChartHover()
     {
-        float plotWidth = _chartW - ChartGutter;
+        float plotWidth = _chartW - ChartGutter * TextScale;
         bool overPlot = _chartPointer.Inside && _chartPointer.Point.X < plotWidth;
         _hover = overPlot ? _chart.IndexAt(_chartPointer.Point.X / MathF.Max(1, plotWidth)) : -1;
     }

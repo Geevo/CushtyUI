@@ -362,14 +362,18 @@ public sealed partial class GalleryApp : App
     // light, dark or system, the page transition and the accent.
     private void LookButton()
     {
-        using (Within(Row(label: "Appearance")
+        using (Container button = Within(Row(label: "Appearance")
             .PadX(10).PadY(8).Gap(10).ItemsCenter()
             .Radius(Look.ControlRadius).HoverFill(Colors.Hover).PressedFill(Colors.Pressed)
             .OnClick(ToggleLookCommand).Role(Role.Button).Expanded(_lookOpen)))
         {
             Icon(Look.Palette).Decorative().Size(18).Muted();
             Text("Appearance").Grow().Small();
-            Text(Modes[_mode]).Decorative().Caption().Muted();
+            if (!button.Below(190 * TextScale)) // the popover says it too
+            {
+                Text(Modes[_mode]).Decorative().Caption().Muted();
+            }
+
             Box().Decorative().Size(12).Radius(6).Fill(Colors.Accent);
             if (_lookOpen)
             {

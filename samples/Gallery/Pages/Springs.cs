@@ -87,7 +87,7 @@ public sealed partial class SpringsPage(GalleryApp app) : GalleryView
         {
             // The spring.
             using (Column()
-                .Width(narrow ? 270 : 320).FillHeight().Pad(22).Gap(16)
+                .Width((narrow ? 270 : 320) * TextScale).FillHeight().Pad(22).Gap(16)
                 .BorderEnd(1, Colors.Border))
             {
                 Text("The spring").Lead().Bold();
@@ -179,7 +179,7 @@ public sealed partial class SpringsPage(GalleryApp app) : GalleryView
                     .FillWidth().Pad(16).Gap(10).ItemsCenter()
                     .BorderTop(1, Colors.Border))
                 {
-                    Text("Hover").Width(52).Small().Muted();
+                    Text("Hover").Width(52 * TextScale).Small().Muted();
                     for (int i = 0; i < Tiles; i++)
                     {
                         Box(id: 10 + i).Decorative()

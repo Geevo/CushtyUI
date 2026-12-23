@@ -206,8 +206,8 @@ public static partial class UiComponents
                 callerLine: callerLine,
                 callerMember: callerMember)
             .Direction(Axis.Row)
-            .Height(24)
-            .Pad(new Edges(10, 0, hasRemove ? 2 : 10, 0))
+            .MinHeight(24)
+            .Pad(new Edges(10, 2, hasRemove ? 2 : 10, 2))
             .Gap(2)
             .AlignItems(Align.Center)
             .Radius(12)

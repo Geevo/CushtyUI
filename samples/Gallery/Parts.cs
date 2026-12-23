@@ -26,7 +26,7 @@ public abstract class GalleryView : Page
                 CodeButton(2, spot);
             }
 
-            Text(title).Title().Bold().LineHeight(1.1f).HeadingLevel(1);
+            Text(title).Title().Bold().Wrap().LineHeight(1.1f).HeadingLevel(1);
             Text(text).MaxWidth(680).Lead().Muted().Wrap().LineHeight(1.45f);
         }
     }
@@ -47,7 +47,7 @@ public abstract class GalleryView : Page
         {
             using (Column().Grow().Gap(4))
             {
-                Text(title).Lead().Bold().HeadingLevel(2);
+                Text(title).Lead().Bold().Wrap().HeadingLevel(2);
                 Text(text).Small().Muted().Wrap().LineHeight(1.4f);
             }
 
@@ -55,6 +55,20 @@ public abstract class GalleryView : Page
         }
 
         return card;
+    }
+
+    /// <summary>Cards side by side, or one under another where the system's text is too large for them to share the
+    /// width. <paramref name="cardWidth"/> is the least a card wants at the usual size.</summary>
+    [Opens]
+    protected Container CardGrid(
+        int columns = 2,
+        float cardWidth = 300,
+        [CallerFilePath] string file = "",
+        [CallerLineNumber] int line = 0)
+    {
+        Container grid = Grid(callerFile: file, callerLine: line).Gap(16);
+        bool stacked = grid.Below(cardWidth * columns * TextScale);
+        return grid.Columns(stacked ? 1 : columns);
     }
 
     /// <summary>An icon button sized 36x36 with hover/pressed feedback and tooltip.</summary>

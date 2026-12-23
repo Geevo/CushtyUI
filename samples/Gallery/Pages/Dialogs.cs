@@ -71,7 +71,7 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts) :
             "focus, progress for work of known and unknown length, skeletons while a page loads, the desktop's own " +
             "file dialogs, and more windows.");
         DialogCard(2);
-        using (Grid().Gap(16).Columns(2))
+        using (CardGrid())
         {
             BannerCard(1);
             ToastCard(2);
@@ -79,7 +79,7 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts) :
 
         ProgressCard(4);
         SkeletonCard(6);
-        using (Grid().Gap(16).Columns(2))
+        using (CardGrid())
         {
             FileDialogCard(1);
             WindowCard(2);
@@ -96,7 +96,7 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts) :
             "Escape cancels, and the focus comes back to the button that opened it."))
         {
             using (Row()
-                .FillWidth().Pad(14).Gap(14).ItemsCenter()
+                .FillWidth().Pad(14).Gap(14).ItemsCenter().WrapItems()
                 .Fill(StageFill()).Radius(Look.ControlRadius).Border(1, Colors.Border))
             {
                 ColorF iconFill = Colors.Tint(Colors.Accent);
@@ -121,18 +121,21 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts) :
                     Text(state).Small().Muted();
                 }
 
-                if (_docGone)
+                using (Row().Gap(14).WrapItems())
                 {
-                    Button("Bring it back", RestoreDocumentCommand);
-                }
-                else
-                {
-                    Button("Rename", ShowDialogCommand(RenameDialog));
-                    Button("Discard changes", ShowDialogCommand(DiscardDialog)).Disabled(!_docEdited);
-                    Button("Delete", ShowDialogCommand(DeleteDialog), ButtonKind.Destructive);
-                }
+                    if (_docGone)
+                    {
+                        Button("Bring it back", RestoreDocumentCommand);
+                    }
+                    else
+                    {
+                        Button("Rename", ShowDialogCommand(RenameDialog));
+                        Button("Discard changes", ShowDialogCommand(DiscardDialog)).Disabled(!_docEdited);
+                        Button("Delete", ShowDialogCommand(DeleteDialog), ButtonKind.Destructive);
+                    }
 
-                Button("About", ShowDialogCommand(AboutDialog));
+                    Button("About", ShowDialogCommand(AboutDialog));
+                }
             }
 
             bool answered = _dialogStatus.Length > 0;
@@ -313,7 +316,7 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts) :
             }
 
             Text($"{_archived} archived. {toasts.Count} toasts held; three show at once.")
-                .Small().Muted();
+                .Small().Muted().Wrap();
             bool closed = _toastLog.Length > 0;
             Status(3, closed ? _toastLog : "No toast has closed yet.", closed);
         }

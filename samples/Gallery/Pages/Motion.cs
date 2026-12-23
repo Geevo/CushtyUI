@@ -374,12 +374,12 @@ public sealed partial class MotionPage(GalleryApp app) : GalleryView
                 }
 
                 using (Column()
-                    .Width(320).Height(108).Pad(20).Gap(6).Justify(Justify.Center).Absolute(162, 46)
+                    .Width(320).MinHeight(108).Pad(20).Gap(6).Justify(Justify.Center).Absolute(162, 46)
                     .Radius(26).Glass())
                 {
                     Text("Glass").Lead().Bold();
                     Text("Its tint, blur and lens come from the theme.")
-                        .Small().Muted();
+                        .Small().Muted().Wrap();
                 }
             }
 
@@ -411,9 +411,9 @@ public sealed partial class MotionPage(GalleryApp app) : GalleryView
             {
                 for (int i = 0; i < MoveNames.Length; i++)
                 {
-                    using (Row(id: i + 1).Gap(16).ItemsCenter())
+                    using (Row(id: i + 1).Gap(16, 4).ItemsCenter().WrapItems())
                     {
-                        Text(MoveNames[i]).Width(130).Small();
+                        Text(MoveNames[i]).Width(130 * TextScale).Small();
                         using (Column().Width(420).Height(40).Fill(Colors.Hover).Radius(20))
                         {
                             // A 100 px chip, 4 px in from either end of the 420 px track.
@@ -455,7 +455,7 @@ public sealed partial class MotionPage(GalleryApp app) : GalleryView
             }
 
             Text(LaneNames[lane]).Small().Bold();
-            Text(LaneNotes[lane]).Caption().Muted();
+            Text(LaneNotes[lane]).Caption().Muted().Wrap();
         }
     }
 
@@ -463,7 +463,7 @@ public sealed partial class MotionPage(GalleryApp app) : GalleryView
     {
         using (Row(id: key).Gap(12).ItemsCenter())
         {
-            Text(label).Width(64).Small();
+            Text(label).Width(64 * TextScale).Small();
             Slider(state, label: label).Width(240);
         }
     }

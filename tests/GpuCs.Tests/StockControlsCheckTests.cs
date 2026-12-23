@@ -209,4 +209,37 @@ public class StockControlsCheckTests
         await Assert.That(MathF.Abs(pills[0] - pills[1])).IsLessThan(1);
         await Assert.That(pills[1]).IsLessThan(100);
     }
+
+    // A chip was 24 px high whatever its text's size, and an expander's title ran on past its header.
+    [Test]
+    [Arguments(1f, 320)]
+    [Arguments(1.5f, 320)]
+    [Arguments(2f, 320)]
+    [Arguments(1f, 160)]
+    public async Task ChipsAndExpandersMakeRoomForTheirText(float textScale, int width)
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new SceneApp(ui =>
+        {
+            using (ui.Column().Id(1).Grow().Fill(ui.Theme.Background).Pad(16).Gap(12))
+            {
+                ui.Chip("Maya").Id("plain").SelfStart();
+                ui.Chip("Noor", Msg.Inner).Id("removable").SelfStart();
+                using (ui.Expander("Can more than one section be open?", false, Msg.Inner).Id("question"))
+                {
+                    ui.Text("Yes").Id(1);
+                }
+            }
+        });
+        using var host = new HeadlessHost(app, new HeadlessOptions
+        {
+            Width = width,
+            Height = 360,
+            Fonts = fonts,
+            Render = false,
+            TextScale = textScale,
+        });
+        host.Settle();
+        await Assert.That(string.Join("\n", host.Check())).IsEqualTo("");
+    }
 }

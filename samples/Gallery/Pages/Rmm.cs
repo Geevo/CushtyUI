@@ -856,7 +856,7 @@ public sealed partial class RmmPage : GalleryView
             alertsColour = Colors.Success;
         }
 
-        using (Grid(id: key).FillWidth().Gap(20).Columns(ByWidth(GalleryApp.Wide, 2, 4)))
+        using (Grid(id: key).FillWidth().Gap(20).Columns(ByWidth(GalleryApp.Wide * TextScale, 2, 4)))
         {
             using (SummaryTile(1, "Devices"))
             {
@@ -903,7 +903,7 @@ public sealed partial class RmmPage : GalleryView
             .Height(480).FillWidth()
             .Fill(Colors.Surface).Radius(Look.CardRadius).Border(1, Colors.Border).Clip())
         {
-            using (Row().FillWidth().PadX(14).PadY(10).Gap(12).ItemsCenter())
+            using (Row().FillWidth().PadX(14).PadY(10).Gap(12).ItemsCenter().WrapItems())
             {
                 Text("Devices").Lead().Bold();
                 Text($"{_rowCount} shown").Grow().Caption().Muted();
@@ -916,7 +916,7 @@ public sealed partial class RmmPage : GalleryView
                 }
 
                 SearchField(_search, "Device, client or user", id: "rm-search", label: "Search devices")
-                    .Width(230).Height(36)
+                    .Width(Below(GalleryApp.Wide) ? 220 : 230).Height(36)
                     .OnChange(SearchChangedCommand);
             }
 
@@ -1063,7 +1063,7 @@ public sealed partial class RmmPage : GalleryView
 
     private void DetailTitle(int key, Device device)
     {
-        using (Row(id: key).FillWidth().Gap(14).ItemsCenter())
+        using (Row(id: key).FillWidth().Gap(Below(GalleryApp.Wide) ? 10 : 14).ItemsCenter())
         {
             GpuCs.Imaging.VectorPath icon = device.Kind switch
             {
@@ -1080,7 +1080,7 @@ public sealed partial class RmmPage : GalleryView
 
             using (Column().Grow().Gap(3))
             {
-                Text(device.Name).FontSize(Look.Lead + 2).Bold();
+                Text(device.Name).FontSize(Look.Lead + 2).Bold().Wrap();
                 Text($"{Clients[device.Client]} · {device.Who}")
                     .Small().Muted().Wrap();
             }
@@ -1177,7 +1177,7 @@ public sealed partial class RmmPage : GalleryView
 
             using (Fact(2, "IP address"))
             {
-                Text(device.Ip);
+                Text(device.Ip).Wrap();
             }
 
             using (Fact(3, online ? "Up for" : "Offline for"))
@@ -1204,7 +1204,7 @@ public sealed partial class RmmPage : GalleryView
 
             using (Fact(4, "Hardware"))
             {
-                Text($"{Kinds[device.Kind]}, {device.RamGb:0} GB");
+                Text($"{Kinds[device.Kind]}, {device.RamGb:0} GB").Wrap();
             }
         }
     }
@@ -1311,7 +1311,7 @@ public sealed partial class RmmPage : GalleryView
     private Container Fact(int key, string name)
     {
         Container fact = Column(id: key, role: Role.Group, label: name).Gap(4);
-        Text(name).Caption().Muted();
+        Text(name).Caption().Muted().Wrap();
         return fact;
     }
 
@@ -1567,7 +1567,7 @@ public sealed partial class RmmPage : GalleryView
                 }
 
                 Text($"{device.Name} · {Ago(buffer, _clock - _alertAt[alert])}")
-                    .Small().Muted();
+                    .Small().Muted().Wrap();
                 if (cleared)
                 {
                     Text("Cleared").Caption().Bold().TextColor(Colors.Success);

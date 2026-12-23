@@ -61,7 +61,7 @@ public sealed partial class TextPage : GalleryView
             }
         }
 
-        using (Grid().Gap(16).Columns(2))
+        using (CardGrid())
         {
             using (Card(1, "Styles", "Weights, decorations and colours, alone or together."))
             using (Column().Gap(10))
@@ -140,7 +140,7 @@ public sealed partial class TextPage : GalleryView
             }
         }
 
-        using (Grid().Gap(16).Columns(2))
+        using (CardGrid())
         {
             using (Card(1, "Alignment and truncation", "Start, centre and end, and a line too long for its box."))
             using (Column().Gap(8))

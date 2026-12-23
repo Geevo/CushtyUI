@@ -90,7 +90,7 @@ public sealed partial class LayoutPage(GalleryApp app) : GalleryView
             "Rows and columns that space, align, grow and wrap their children, the grid, splitters, scrolling, "
             + "absolute placement, tabs and expanders. Change a setting and the boxes spring to their new places.");
         FlexCard(2);
-        using (Grid().Gap(16).Columns(2))
+        using (CardGrid())
         {
             GrowCard(1);
             GridCard(2);
@@ -98,13 +98,13 @@ public sealed partial class LayoutPage(GalleryApp app) : GalleryView
 
         WrapCard(4);
         SplitCard(5);
-        using (Grid().Gap(16).Columns(2))
+        using (CardGrid())
         {
             ScrollCard(1);
             PlaceCard(2);
         }
 
-        using (Grid().Gap(16).Columns(2))
+        using (CardGrid())
         {
             TabsCard(1);
             DisclosureCard(2);
@@ -149,7 +149,7 @@ public sealed partial class LayoutPage(GalleryApp app) : GalleryView
                     Text("Gap").Small().Muted();
                     Slider(_gap, label: "Gap").Width(140);
                     Text($"{_gap.Value:0} px")
-                        .Width(40)
+                        .Width(40 * TextScale)
                         .Small().Muted();
                 }
             }

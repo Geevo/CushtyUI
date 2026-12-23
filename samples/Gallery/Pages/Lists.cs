@@ -290,7 +290,7 @@ public sealed partial class ListsPage : GalleryView
             "rest scroll sideways. Ctrl and Shift select more than one. Set the rows closer or further apart, " +
             "stripe them, or choose cells as a spreadsheet does."))
         {
-            using (Row().Gap(16).ItemsCenter())
+            using (Row().Gap(16).ItemsCenter().WrapItems())
             {
                 using (Segmented(label: "Density"))
                 {
@@ -318,7 +318,7 @@ public sealed partial class ListsPage : GalleryView
                 }
             }
 
-            OrderStatus().Small().Muted();
+            OrderStatus().Small().Muted().Wrap();
         }
 
         using (Card(6, "A table read as it scrolls",
@@ -395,7 +395,7 @@ public sealed partial class ListsPage : GalleryView
     {
         using (Container list = Column(role: Role.List, label: "People")
             .Height(440).FillWidth().Pad(6).Scrollbars()
-            .Radius(Look.ControlRadius).Border(1, Colors.Border).Virtualize(_shownCount, PersonRow)
+            .Radius(Look.ControlRadius).Border(1, Colors.Border).Virtualize(_shownCount, PersonRow * TextScale)
             .VirtualHeaders(_letters, _letterCount, LetterHeading))
         {
             VirtualWindow rows = list.RowsOnScreen;
@@ -439,7 +439,7 @@ public sealed partial class ListsPage : GalleryView
             ColorF fill = selected ? Colors.Selection : ColorF.Transparent;
             ColorF hoverFill = selected ? Colors.Selection : Colors.Hover;
             using (Row()
-                .Height(PersonRow).FillWidth().PadX(12).Gap(12).ItemsCenter()
+                .Height(PersonRow * TextScale).FillWidth().PadX(12).Gap(12).ItemsCenter()
                 .Fill(fill).HoverFill(hoverFill).Radius(Look.ControlRadius - 2)
                 .OnClick(PickPersonCommand(index)).Role(Role.Option, selected))
             {

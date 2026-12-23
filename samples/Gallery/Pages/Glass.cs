@@ -275,9 +275,9 @@ public sealed partial class GlassPage(GalleryApp app) : GalleryView
     {
         using (Row(id: key).Gap(10).ItemsCenter())
         {
-            Text(label, id: "label").Width(44).Small();
+            Text(label, id: "label").Width(44 * TextScale).Small();
             Slider(state).Grow().LabelledBy("label");
-            Text($"{state.Value:F0}").Width(26).Small().TextAlign(TextAlign.End);
+            Text($"{state.Value:F0}").Width(26 * TextScale).Small().TextAlign(TextAlign.End);
         }
     }
 

@@ -74,7 +74,7 @@ public sealed partial class ButtonsPage(GalleryApp app) : GalleryView
             Result(2, _lastButton < 0 ? "Nothing pressed yet." : null);
         }
 
-        using (Grid().Gap(16).Columns(3))
+        using (CardGrid(3, 210))
         {
             using (Card(1, "Checkboxes", "Any number at once."))
             using (Column().Gap(12))
@@ -114,7 +114,7 @@ public sealed partial class ButtonsPage(GalleryApp app) : GalleryView
             }
         }
 
-        using (Grid().Gap(16).Columns(2))
+        using (CardGrid())
         {
             using (Card(
                 1,
