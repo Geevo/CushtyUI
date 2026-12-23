@@ -81,15 +81,31 @@ internal sealed class TabOrder(Nodes nodes, RovingGroups groups, IFocusable focu
             }
 
             lastGroup = group >= 0 ? group : lastGroup;
-            if (node == from || (group >= 0 && group == fromGroup))
+            if (node == from)
             {
                 search.Current = node;
+            }
+            else if (group >= 0 && group == fromGroup)
+            {
+                // Back from anywhere in a group leaves it; on goes to the fields after the item the focus is on.
+                search.Current = backward ? node : PlaceIn(group, from, node);
             }
             else if (picks)
             {
                 Consider(node, group, backward, ref search);
             }
         }
+    }
+
+    // Where the focus is in a group: its item, or for a list that has the focus itself, the row it's on.
+    private int PlaceIn(int group, int from, int first)
+    {
+        if (from != group)
+        {
+            return from;
+        }
+
+        return focusable.CurrentRowOf(group) is >= 0 and int row ? row : first;
     }
 
     private void Consider(int node, int group, bool backward, ref Search search)

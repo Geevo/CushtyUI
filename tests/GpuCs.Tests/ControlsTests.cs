@@ -208,6 +208,8 @@ public class ControlsTests : IControlElements, IControlHost, IFocusable
 
     bool IFocusable.IsTabGroup(int node) => false;
 
+    bool IFocusable.IsEntry(int node) => false;
+
     int IFocusable.CurrentRowOf(int list) => -1;
 
     double IControlHost.Now => _elements.Sender.Now;

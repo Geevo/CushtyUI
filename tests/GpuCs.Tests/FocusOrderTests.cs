@@ -26,6 +26,8 @@ public class FocusOrderTests : IFocusable
 
     bool IFocusable.IsTabGroup(int node) => _tabGroups.Contains(node);
 
+    bool IFocusable.IsEntry(int node) => false;
+
     int IFocusable.CurrentRowOf(int list) => _currentRow;
 
     private void GoToRow(int row) => _currentRow = row;

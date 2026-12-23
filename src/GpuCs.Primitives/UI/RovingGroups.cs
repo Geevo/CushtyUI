@@ -11,6 +11,9 @@ internal interface IFocusable
     /// <summary>The element's <c>TabIndex</c>: 0 in page order, above it first, under it no stop.</summary>
     int TabIndexOf(int node);
 
+    /// <summary>Whether the element is typed in or opens to pick from, so a stop of its own in any group.</summary>
+    bool IsEntry(int node);
+
     /// <summary>Whether the tab indices in the element count among themselves.</summary>
     bool IsTabGroup(int node);
 
@@ -43,9 +46,17 @@ internal readonly record struct GroupNeighbours(int Previous, int Next, int Firs
 /// </summary>
 internal sealed class RovingGroups(Nodes nodes, IFocusable focusable)
 {
-    /// <summary>The group <paramref name="node"/> is an item of, or -1.</summary>
+    /// <summary>
+    /// The group <paramref name="node"/> is an item of, or -1: a field in a list's row or beside a radio button is in
+    /// no group, and Tab goes to it.
+    /// </summary>
     public int Of(int node)
     {
+        if (focusable.IsEntry(node))
+        {
+            return -1;
+        }
+
         for (int ancestor = nodes[node].Parent; ancestor >= 0; ancestor = nodes[ancestor].Parent)
         {
             if (nodes[ancestor].Roving != Roving.None)
@@ -68,7 +79,7 @@ internal sealed class RovingGroups(Nodes nodes, IFocusable focusable)
         int end = nodes.NextOutside(group), first = -1, selected = -1;
         for (int node = nodes[group].FirstChild; node >= 0 && node != end; node = nodes.Next(node))
         {
-            if (!focusable.TakesFocus(node))
+            if (!focusable.TakesFocus(node) || focusable.IsEntry(node))
             {
                 continue;
             }
@@ -98,10 +109,11 @@ internal sealed class RovingGroups(Nodes nodes, IFocusable focusable)
         int end = nodes.NextOutside(group);
         int previous = -1, next = -1, first = -1, last = -1;
         bool passed = false;
+        bool isGroup = nodes[group].Roving != Roving.None; // else a menu, whose fields the arrows do go to
         for (int node = nodes[group].FirstChild; node >= 0 && node != end; node = nodes.Next(node))
         {
             passed |= node == from;
-            if (!focusable.TakesFocus(node))
+            if (!focusable.TakesFocus(node) || (isGroup && focusable.IsEntry(node)))
             {
                 continue;
             }

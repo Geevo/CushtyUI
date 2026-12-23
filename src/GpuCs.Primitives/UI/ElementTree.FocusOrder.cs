@@ -18,6 +18,8 @@ internal sealed partial class ElementTree<TMsg> : IFocusable
 
     int IFocusable.TabIndexOf(int node) => TabIndexOf(node);
 
+    bool IFocusable.IsEntry(int node) => _fields.At(node) != null || _nodes[node].Role == Role.ComboBox;
+
     bool IFocusable.IsTabGroup(int node) => _nodes[node].HasInput && _inputs[node].TabGroup;
 
     int IFocusable.CurrentRowOf(int list) => RowsAt(list) is { } rows ? RowNode(list, rows.RowNow) : -1;

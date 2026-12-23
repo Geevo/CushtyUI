@@ -148,6 +148,28 @@ public class FieldLanguageTests
         host.Key(Keys.Backspace, KeyModifiers.Ctrl); // not bound: the field's own
         await Assert.That(app.Note.Text.ToString()).IsEqualTo("two ");
     }
+
+    // Ctrl+Enter added a line to a field of several, so a page's own shortcut on it never ran.
+    [Test]
+    public async Task CtrlEnterInAFieldOfSeveralLinesIsAShortcuts()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new SendShortcutApp();
+        using HeadlessHost host = CommandTests.Open(app, fonts);
+        host.Settle();
+        host.Click("Note", Role.TextField);
+        host.Type("one");
+        host.Key(Keys.Enter, KeyModifiers.Ctrl);
+        host.Click("Code", Role.TextField);
+        host.Type("two");
+        host.Key(Keys.Enter, KeyModifiers.Ctrl);
+        await Assert.That(app.Sent).IsEqualTo(2);
+        await Assert.That(app.Note.Text.ToString()).IsEqualTo("one");
+        await Assert.That(app.Code.Text.ToString()).IsEqualTo("two");
+
+        host.Key(Keys.Enter);
+        await Assert.That(app.Code.Text.ToString()).IsEqualTo("two\n");
+    }
 }
 
 internal sealed partial class FieldApp(NumberState price) : App
@@ -197,4 +219,21 @@ internal sealed partial class ChordApp : App
 
     [Command]
     private void Delete() => Ran.Add("delete");
+}
+
+internal sealed partial class SendShortcutApp : App
+{
+    public readonly TextEditor Note = new() { Multiline = true };
+    public readonly CodeEditorState Code = new();
+    public int Sent;
+
+    protected override void Render()
+    {
+        Shortcut(Keys.Enter, KeyModifiers.Ctrl, SendCommand);
+        TextField(Note, label: "Note").Height(100);
+        CodeEditor(Code, label: "Code").Height(100);
+    }
+
+    [Command]
+    private void Send() => Sent++;
 }

@@ -308,11 +308,12 @@ internal sealed partial class ElementTree<TMsg> : IControlHost<TMsg>, IControlEl
         return top >= 0 && _nodes[top].ControlPopup && _parts.Around(top) >= 0 ? top : -1;
     }
 
-    // The focus goes first, so that a field being edited in it is read.
+    // The focus goes first, so that a field being edited in it is read. A key that closes it leaves the focus on the
+    // control, though the press that opened it focused nothing.
     private void DismissControlPopup(int popup, bool byKey)
     {
         int control = _parts.Around(popup);
-        if (_focus.IsIn(popup))
+        if (_focus.IsIn(popup) || (byKey && _focus.Node < 0))
         {
             SetFocus(byKey ? InnerPart(control) : -1);
         }

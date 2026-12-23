@@ -565,6 +565,7 @@ internal sealed class Fields(Nodes nodes, Sender sender, Marks marks, Scrollers 
         TextEditor editor = field.Editor;
         bool shift = (input.Modifiers & KeyModifiers.Shift) != 0;
         bool ctrl = (input.Modifiers & (KeyModifiers.Ctrl | KeyModifiers.Meta)) != 0;
+        bool chord = ctrl || (input.Modifiers & KeyModifiers.Alt) != 0;
         int textVersion = editor.TextVersion;
         bool vertical = false;
         leaves = false;
@@ -604,8 +605,8 @@ internal sealed class Fields(Nodes nodes, Sender sender, Marks marks, Scrollers 
                 break;
             case Keys.Enter:
             case Keys.KeypadEnter:
-                // The app's to handle: submit, or pick the suggestion.
-                if (!editor.Multiline || (editor.EnterSends && !shift) || editor.Suggesting)
+                // The app's to handle: submit, pick the suggestion, or Ctrl+Enter's shortcut.
+                if (chord || !editor.Multiline || (editor.EnterSends && !shift) || editor.Suggesting)
                 {
                     return EditResult.None;
                 }

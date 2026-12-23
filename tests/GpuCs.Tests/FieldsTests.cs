@@ -979,6 +979,25 @@ public class FieldsTests
 
         await Assert.That(cut).IsGreaterThan(0);
     }
+
+    // Opened by a press, which focuses nothing, a picker closed by Escape left the keyboard nowhere.
+    [Test]
+    [Arguments("Date")]
+    [Arguments("Colour")]
+    public async Task EscapeLeavesTheFocusOnAPickerOpenedByThePointer(string name)
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        using var host = new HeadlessHost(
+            new PickersApp(), new HeadlessOptions { Width = 500, Height = 500, Fonts = fonts, Render = false });
+        host.Settle();
+        host.Click(name, Role.ComboBox);
+        host.Settle();
+        host.Key(Keys.Escape);
+        host.Settle();
+        SemanticNode field = host.Find(name, Role.ComboBox);
+        await Assert.That(field.Is(SemanticState.Expanded)).IsFalse();
+        await Assert.That(field.Is(SemanticState.Focused)).IsTrue();
+    }
 }
 
 // A password field that appears in an open dialog and is focused by its key, with a change message on each edit.
@@ -1083,5 +1102,17 @@ public class PasswordFieldTests
             await Assert.That(Math.Abs(edgeColour[channel] - errorColour[channel])).IsLessThan(40)
                 .Because($"the ring's left edge is {string.Join(",", edgeColour)}");
         }
+    }
+}
+
+internal sealed partial class PickersApp : App
+{
+    private readonly DateState _date = new(new DateOnly(2026, 5, 4));
+    private readonly ColorState _colour = new(new ColorF(0, 0, 0, 1), alpha: true);
+
+    protected override void Render()
+    {
+        DateField(_date, label: "Date");
+        ColorField(_colour, label: "Colour");
     }
 }

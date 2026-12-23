@@ -858,4 +858,66 @@ public class TableTests
         await Assert.That(string.Join("\n", host.Check().FindAll(problem => problem.Code is "cut-off")))
             .IsEqualTo("");
     }
+
+    // A selectable table is one Tab stop, which passed over the fields in its rows.
+    [Test]
+    public async Task TabGoesToTheFieldsInASelectableTablesRow()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        using var host = new HeadlessHost(
+            new FieldTableApp(), new HeadlessOptions { Width = 600, Height = 300, Fonts = fonts, Render = false });
+        host.Settle();
+        host.Focus("Before", Role.Button);
+        host.Key(Keys.Tab);
+        string row = Focused(host);
+        List<string> forward = [];
+        for (int stop = 0; stop < 5; stop++)
+        {
+            host.Key(Keys.Tab);
+            forward.Add(Focused(host));
+        }
+
+        await Assert.That(string.Join(",", forward)).IsEqualTo("Name 0,Town 0,Name 1,Town 1,After");
+        List<string> back = [];
+        for (int stop = 0; stop < 6; stop++)
+        {
+            host.Key(Keys.Tab, KeyModifiers.Shift);
+            back.Add(Focused(host));
+        }
+
+        await Assert.That(string.Join(",", back)).IsEqualTo($"Town 1,Name 1,Town 0,Name 0,{row},Before");
+    }
+
+    private static string Focused(HeadlessHost host) =>
+        host.Semantics().Last(node => node.Is(SemanticState.Focused)).Name;
+}
+
+internal sealed partial class FieldTableApp : App
+{
+    private readonly TableState _table = new(new TableColumn("Name", 200), new TableColumn("Town", 200));
+    private readonly TextEditor[] _names = [new("Ada"), new("Ben")];
+    private readonly TextEditor[] _towns = [new("Leeds"), new("York")];
+
+    protected override void Render()
+    {
+        Button("Before", NothingCommand);
+        using (Container list = Table(_table, 2, NothingCommand, id: "table", label: "People").Height(200))
+        {
+            foreach (int row in list.RowsOnScreen)
+            {
+                using (TableRow(_table, row))
+                {
+                    TextField(_names[row], label: $"Name {row}");
+                    TextField(_towns[row], label: $"Town {row}");
+                }
+            }
+        }
+
+        Button("After", NothingCommand);
+    }
+
+    [Command]
+    private void Nothing()
+    {
+    }
 }
