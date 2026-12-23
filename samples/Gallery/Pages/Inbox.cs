@@ -228,7 +228,7 @@ public sealed partial class InboxPage : GalleryView
         bool narrow = Below(GalleryApp.Wide * TextScale);
         TabLook look = narrow ? TabLook.Rail : TabLook.Sidebar;
         using (Tabs(look, label: "Folders")
-            .Width(narrow ? 62 : 180).FillHeight().Pad(12).PadTop(16)
+            .Width(narrow ? 62 : 180 * TextScale).FillHeight().Pad(12).PadTop(16)
             .Fill(StageFill()))
         {
             if (!narrow)

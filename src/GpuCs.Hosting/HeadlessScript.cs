@@ -1059,7 +1059,7 @@ public static partial class HeadlessScript
 
     // The sizes a sweep takes when given none: the smallest the window allows, each side of each breakpoint, the
     // window's own and the container's found by resizing, and the size it starts at.
-    private static List<(float W, float H)> SweepSizes(HeadlessHost host)
+    internal static List<(float W, float H)> SweepSizes(HeadlessHost host)
     {
         (int startWidth, int startHeight, int minWidth, int minHeight) = host.StartSize;
         var sizes = new List<(float W, float H)>();

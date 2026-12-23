@@ -916,7 +916,7 @@ public sealed partial class RmmPage : GalleryView
                 }
 
                 SearchField(_search, "Device, client or user", id: "rm-search", label: "Search devices")
-                    .Width(Below(GalleryApp.Wide) ? 220 : 230).Height(36)
+                    .Width(Below(GalleryApp.Wide) ? 220 : 230).Height(36 * TextScale)
                     .OnChange(SearchChangedCommand);
             }
 

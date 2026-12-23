@@ -80,6 +80,54 @@ public class GalleryTests
         }
     }
 
+    // The fonts the Gallery opens with: the goldens' own is wider, and cuts off what fits in this one.
+    private static FontLibrary GalleryOwnFonts()
+    {
+        string own = Path.Combine(Headless.ProjectDir, "..", "..", "samples", "Gallery", "Fonts");
+        string shared = Path.Combine(AppContext.BaseDirectory, "Fonts");
+        var fonts = new FontLibrary();
+        fonts.Add(Path.Combine(own, "Inter-Regular.ttf"));
+        fonts.Add(Path.Combine(own, "Inter-SemiBold.ttf"));
+        fonts.Add(Path.Combine(shared, "NotoSans-Italic.ttf"));
+        fonts.Add(Path.Combine(shared, "NotoSans-SemiBoldItalic.ttf"));
+        fonts.AddMonospace(Path.Combine(shared, "NotoSansMono-Regular.ttf"));
+        fonts.DiscoverFallbacks = false;
+        return fonts;
+    }
+
+    // Many of the pages' breakpoints move with the text, so the sizes a sweep begun at the larger text tries aren't a
+    // plain one's. Not a sweep itself: its languages are the process's, and the other tests run beside this one.
+    [Test]
+    [MethodDataSource(nameof(AllPages))]
+    public async Task EveryPageFitsLargerTextAtEverySize(Screen page)
+    {
+        using FontLibrary fonts = GalleryOwnFonts();
+        GalleryApp app = App(page);
+        using var host = new HeadlessHost(app, new HeadlessOptions
+        {
+            Width = GalleryApp.Width,
+            Height = GalleryApp.Height,
+            TextScale = 1.5f,
+            Fonts = fonts,
+        });
+        host.Settle();
+        List<(float W, float H)> sizes = HeadlessScript.SweepSizes(host);
+        var problems = new List<string>();
+        foreach (float scale in (float[])[1, 1.5f, 2])
+        {
+            host.SetScale(scale);
+            foreach ((float width, float height) in sizes)
+            {
+                host.Resize(width, height);
+                host.Settle();
+                problems.AddRange(host.Check().Select(problem => $"{width}x{height}@{scale}: {problem}"));
+            }
+        }
+
+        await Assert.That(string.Join("\n", problems)).IsEqualTo("");
+        await Assert.That(app.Tree.DuplicateIds).IsEqualTo(0);
+    }
+
     [Test]
     [MethodDataSource(nameof(AllPages))]
     public async Task EveryPageMatchesItsGolden(Screen page)

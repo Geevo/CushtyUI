@@ -760,7 +760,7 @@ public sealed partial class StocksPage : GalleryView
         int minutes = OpenMinutes + ((_dayCount - 1) * 5); // the last bar's time
         using (Container tiles = Grid(id: key).FillWidth().Gap(20))
         {
-            tiles.Columns(tiles.Below(600 * TextScale) ? 1 : 3); // large text takes the width of all three
+            tiles.Columns(tiles.Below(640 * TextScale) ? 1 : 3); // large text takes the width of all three
             using (SummaryTile(1, "Portfolio"))
             {
                 Text($"${_cash + value:N2}").FontSize(28).Bold();

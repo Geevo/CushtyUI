@@ -271,7 +271,7 @@ public sealed partial class LayoutPage(GalleryApp app) : GalleryView
                     // A tile of three cells or more has room for its value in the heading size.
                     bool big = columnSpan * rowSpan >= 3;
                     ColorF fill = i == 0 ? firstFill : StageFill();
-                    float sides = ByWidth(GalleryApp.Wide, 6, 10);
+                    float sides = ByWidth(GalleryApp.Wide * TextScale, 6, 10);
                     using (Container tile = Column(id: i + 1).Decorative()
                         .PadX(sides).PadY(8).Gap(2)
                         .Fill(fill).Radius(10).Border(1, Colors.Border))
@@ -435,7 +435,7 @@ public sealed partial class LayoutPage(GalleryApp app) : GalleryView
                 {
                     for (int column = 1; column * 46 < _stageWidth; column++)
                     {
-                        Box(id: 100 + (row * 16) + column).Decorative()
+                        Box(id: (row * 1000) + column).Decorative()
                             .Size(3).Absolute((column * 46) - 1.5f, (row * 44) - 1.5f)
                             .Fill(Colors.MutedText.WithAlpha(0.25f)).Radius(1.5f);
                     }
