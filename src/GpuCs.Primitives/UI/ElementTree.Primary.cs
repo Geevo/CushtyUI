@@ -7,7 +7,7 @@ namespace GpuCs.UI;
 // The primary selection, Linux's second clipboard: what was last selected, in any app, which a middle click pastes.
 // A selection made here is offered once it's finished (not on each step of a drag), and a middle press in a field or
 // a document puts the caret there and pastes it.
-public sealed partial class ElementTree<TMsg>
+internal sealed partial class ElementTree<TMsg>
 {
     // Which selection was last offered: its kind (1 a field, 2 a document, 3 selectable text), where it is and how
     // far it goes, or none.

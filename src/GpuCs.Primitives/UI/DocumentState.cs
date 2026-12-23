@@ -103,6 +103,10 @@ public abstract class DocumentState
     /// <summary>Where it ends.</summary>
     public int SelectionEnd => Math.Max(Caret, Anchor);
 
+    /// <summary>
+    /// Puts the caret at <paramref name="index"/> in the text. With <paramref name="extend"/> the other end of the
+    /// selection stays, as Shift and an arrow do; without it nothing is selected.
+    /// </summary>
     public void MoveTo(int index, bool extend = false)
     {
         index = Math.Clamp(index, 0, Length);
@@ -121,6 +125,10 @@ public abstract class DocumentState
         Changed();
     }
 
+    /// <summary>
+    /// Selects from <paramref name="anchor"/>, which stays, to <paramref name="caret"/>, where the caret goes: either
+    /// may be the earlier.
+    /// </summary>
     public void Select(int anchor, int caret)
     {
         anchor = Math.Clamp(anchor, 0, Length);
@@ -155,6 +163,10 @@ public abstract class DocumentState
         Select(BlockStart(block), BlockEnd(block));
     }
 
+    /// <summary>
+    /// Moves the caret as a key does. With <paramref name="extend"/> the selection grows or shrinks to it; without it,
+    /// Left and Right go to a selection's end first.
+    /// </summary>
     public void Move(CaretMove move, bool extend = false)
     {
         ReadOnlySpan<char> text = Text;
@@ -184,6 +196,7 @@ public abstract class DocumentState
     /// <summary>The input method's composition, shown at the caret, in its block.</summary>
     public ReadOnlySpan<char> Preedit => _preedit.AsSpan(0, _preeditLength);
 
+    /// <summary>Where the caret is in <see cref="Preedit"/>.</summary>
     public int PreeditCursor { get; private set; }
 
     /// <summary>

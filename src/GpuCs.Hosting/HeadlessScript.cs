@@ -18,6 +18,7 @@ namespace GpuCs.Hosting;
 /// </summary>
 public static partial class HeadlessScript
 {
+    /// <summary>The list of commands that <c>help</c> prints.</summary>
     public static readonly string Help = ("""
         Commands (names are matched exactly; quote them; a role narrows the match):
           dump [all] [focus] [full]     print the semantic tree (role "name" value state key #id [x,y wxh]);
@@ -195,6 +196,11 @@ public static partial class HeadlessScript
         return true;
     }
 
+    /// <summary>
+    /// Runs a script on an app and returns the process's exit code: 0, or 1 where a command failed or <c>check</c>
+    /// found something. <paramref name="source"/> is a file's path, the commands themselves with
+    /// <paramref name="inline"/>, or <c>-</c> for stdin, which carries on past a failure and returns 0.
+    /// </summary>
     public static int Run(AppBase app, WindowOptions window, DesktopOptions options, string source, bool inline = false)
     {
         bool interactive = source == "-" && !inline;

@@ -33,9 +33,13 @@ public enum TransitionKind : byte
 /// </summary>
 public enum TransitionEdge : byte
 {
+    /// <summary>From where reading ends: the right in English.</summary>
     End,
+    /// <summary>From where reading starts: the left in English.</summary>
     Start,
+    /// <summary>From the bottom.</summary>
     Bottom,
+    /// <summary>From the top.</summary>
     Top,
 }
 
@@ -68,11 +72,16 @@ public readonly record struct Transition(
     /// </summary>
     public static readonly SpringSpec PushSpring = new(0.5, 0);
 
+    /// <inheritdoc cref="TransitionKind.Morph"/>
     public static Transition Morph => new(TransitionKind.Morph);
+    /// <inheritdoc cref="TransitionKind.None"/>
     public static Transition None => new(TransitionKind.None);
+    /// <inheritdoc cref="TransitionKind.Fade"/>
     public static Transition Fade(SpringSpec spring = default) => new(TransitionKind.Fade, Spring: spring);
+    /// <inheritdoc cref="TransitionKind.Slide"/>
     public static Transition Slide(TransitionEdge from, float distance = 0, SpringSpec spring = default) =>
         new(TransitionKind.Slide, from, distance, spring);
+    /// <inheritdoc cref="TransitionKind.Push"/>
     public static Transition Push(TransitionEdge from, SpringSpec spring = default) =>
         new(TransitionKind.Push, from, Spring: spring);
     /// <summary>

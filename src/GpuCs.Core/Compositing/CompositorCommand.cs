@@ -4,7 +4,7 @@ using GpuCs.Motion;
 
 namespace GpuCs.Compositing;
 
-public enum CommandKind : byte
+internal enum CommandKind : byte
 {
     CreateVisual,
     RemoveVisual,
@@ -197,11 +197,21 @@ public enum ScrollFollowMode : byte
     Sticky,
 }
 
+/// <summary>
+/// A movement an element repeats by itself, <c>.Loop(kind, period)</c>, drawn without the page rendering.
+/// </summary>
 public enum LoopKind : byte
 {
+    /// <summary>No movement.</summary>
     None,
+    /// <summary>Turns round its centre, once a period: a spinner.</summary>
     Spin,
+    /// <summary>
+    /// Moves sideways once a period, easing in and out, from <c>from</c> to <c>from + span</c> of its own width: the
+    /// bar of a progress whose end isn't known.
+    /// </summary>
     Slide,
+    /// <summary>Hops up and back down, then waits for the period to end: typing dots.</summary>
     Bounce,
     /// <summary>Across the window from its left edge to its right at a steady pace, then a rest of the period's
     /// length; at the same place on every visual sweeping at once, so a skeleton's blocks shimmer as one.</summary>
@@ -215,7 +225,7 @@ public enum LoopKind : byte
 }
 
 /// <summary>Colours the compositor draws itself, set from the window's theme.</summary>
-public enum ChromeColor : byte
+internal enum ChromeColor : byte
 {
     Selection, Scrollbar, ScrollbarActive, SpellError, Match,
     /// <summary>The theme's text: a frame of the window's own mixes its outline from it and the background.</summary>
@@ -224,7 +234,7 @@ public enum ChromeColor : byte
     ScrollbarHover,
 }
 
-public enum ScrollToMode : byte
+internal enum ScrollToMode : byte
 {
     /// <summary>Jump there (direct manipulation: scrollbar dragging).</summary>
     Snap,
@@ -237,7 +247,7 @@ public enum ScrollToMode : byte
 }
 
 /// <summary>Animatable property groups of a visual. Each maps to 1–4 scalar spring channels.</summary>
-public enum VisualProperty : byte
+internal enum VisualProperty : byte
 {
     /// <summary>x, y, width, height (logical px).</summary>
     Bounds,
@@ -337,7 +347,7 @@ public enum VisualProperty : byte
 /// retarget begins at the instant the app asked for it, not whenever the next frame runs.
 /// </summary>
 [StructLayout(LayoutKind.Sequential)]
-public struct CompositorCommand
+internal struct CompositorCommand
 {
     public Vector4 Value;
     public double Time;

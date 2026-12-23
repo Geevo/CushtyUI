@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 namespace GpuCs.Platform.Cocoa;
 
 // Dragging in from Finder and other apps (files and text), and out to them, through AppKit's dragging session.
-public sealed unsafe partial class CocoaWindow
+internal sealed unsafe partial class CocoaWindow
 {
     private const nint DragCopy = 1, DragMove = 16; // NSDragOperationCopy, NSDragOperationMove
     private const string FileUrlType = "public.file-url", PlainTextType = "public.utf8-plain-text";

@@ -7,7 +7,7 @@ namespace GpuCs.Graphics.SdlGpu;
 // (_sceneTexture in windowed mode, _targetTexture in offscreen mode), then halves and blurs the region under
 // the glass directly from that target (no separate capture copy!) into a layer of _backdropTexture (RGBA16F),
 // then resumes drawing with the glass quad sampling that layer.
-public sealed unsafe partial class SdlGpuRenderer
+internal sealed unsafe partial class SdlGpuRenderer
 {
     private nint _blurPipeline;
     private nint _glassBuffer;

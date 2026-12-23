@@ -1,5 +1,6 @@
 namespace GpuCs.Platform;
 
+/// <summary>What a file dialog is for: opening, saving or picking a folder.</summary>
 public enum FileDialogKind : byte
 {
     /// <summary>Pick one or more existing files.</summary>
@@ -18,6 +19,7 @@ public readonly record struct FileFilter(string Name, string Pattern);
 /// <summary>What a native file dialog asks for.</summary>
 public sealed record FileDialog
 {
+    /// <summary>Whether it opens files, saves one or picks a folder.</summary>
     public FileDialogKind Kind { get; init; }
     /// <summary>The dialog's title; null leaves the platform's.</summary>
     public string? Title { get; init; }
@@ -38,6 +40,10 @@ public sealed record FileDialog
 /// <param name="Error">Why the dialog could not be shown, or null.</param>
 public sealed record FileDialogResult(int Id, string[] Paths, int Filter, string? Error)
 {
+    /// <summary>
+    /// The user closed the dialog without choosing. One that couldn't be shown isn't cancelled: it has an <see
+    /// cref="Error"/>.
+    /// </summary>
     public bool Cancelled => Paths.Length == 0 && Error == null;
     /// <summary>The first chosen path, or null.</summary>
     public string? Path => Paths.Length > 0 ? Paths[0] : null;
@@ -47,7 +53,7 @@ public sealed record FileDialogResult(int Id, string[] Paths, int Filter, string
 /// Native file dialogs. <see cref="Show"/> is called on the app thread and returns at once; the result comes
 /// back later through the host (on the app thread, as a call to the app that asked).
 /// </summary>
-public interface IFileDialogHost
+internal interface IFileDialogHost
 {
     /// <summary>Shows the dialog over the window; <paramref name="done"/> may be called on any thread.</summary>
     void Show(FileDialog dialog, int id, Action<FileDialogResult> done);

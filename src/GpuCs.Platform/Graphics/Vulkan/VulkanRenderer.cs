@@ -14,7 +14,7 @@ namespace GpuCs.Graphics.Vulkan;
 /// between them and the driver. Thread-affine: create, render, and dispose on the same (render) thread.
 /// Steady-state frames perform zero managed allocations.
 /// </summary>
-public sealed unsafe partial class VulkanRenderer : IRenderer
+internal sealed unsafe partial class VulkanRenderer : IRenderer
 {
     [StructLayout(LayoutKind.Sequential)]
     private struct Globals

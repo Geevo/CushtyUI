@@ -12,7 +12,7 @@ namespace GpuCs.Platform.Wayland;
 /// in the commit that carries the frame, the window's geometry and the viewport with it, so the compositor never
 /// shows a frame at a size it wasn't drawn for, and moves the window by the edge being dragged.</para>
 /// </summary>
-public sealed unsafe class WaylandWindow : IPlatformWindow
+internal sealed unsafe class WaylandWindow : IPlatformWindow
 {
     private LinuxWebViews? _webViews;
 

@@ -19,9 +19,13 @@ public enum RichBlockKind : byte
     Code,
     /// <summary>The largest heading (Markdown's <c>#</c>).</summary>
     Heading1,
+    /// <summary>A heading under <see cref="Heading1"/> (Markdown's <c>##</c>).</summary>
     Heading2,
+    /// <summary>A heading under <see cref="Heading2"/> (<c>###</c>).</summary>
     Heading3,
+    /// <summary>A heading under <see cref="Heading3"/> (<c>####</c>).</summary>
     Heading4,
+    /// <summary>A heading under <see cref="Heading4"/> (<c>#####</c>).</summary>
     Heading5,
     /// <summary>The smallest heading (Markdown's <c>######</c>).</summary>
     Heading6,
@@ -38,9 +42,11 @@ public enum RichBlockKind : byte
 /// <summary>A block's kind and, for list items, its level (0 is the outermost).</summary>
 public readonly record struct RichBlock(RichBlockKind Kind, int Level = 0)
 {
+    /// <summary>An item of a list: bulleted, numbered or a task.</summary>
     public bool IsList => IsListKind(Kind);
     /// <summary>A task item, its box checked or not.</summary>
     public bool IsTask => Kind is RichBlockKind.Task or RichBlockKind.TaskDone;
+    /// <summary>A heading of any level.</summary>
     public bool IsHeading => Kind is >= RichBlockKind.Heading1 and <= RichBlockKind.Heading6;
     /// <summary>1 to 6 for a heading, 0 for any other block.</summary>
     public int HeadingLevel => IsHeading ? Kind - RichBlockKind.Heading1 + 1 : 0;
@@ -55,7 +61,9 @@ public readonly record struct RichBlock(RichBlockKind Kind, int Level = 0)
 /// <summary>Whether a mark is on across the selection (or for what is typed next), off, or on for part of it.</summary>
 public enum RichMarkState : byte
 {
+    /// <summary>On for none of the selection.</summary>
     Off,
+    /// <summary>On for all of the selection.</summary>
     On,
     /// <summary>On for part of the selection.</summary>
     Mixed,
@@ -114,6 +122,9 @@ public sealed partial class RichTextState : DocumentState, IClickTarget
     private uint _pending; // marks (and link) for what is typed next, set by a toggle with no selection
     private bool _hasPending;
 
+    /// <summary>
+    /// An empty document of one paragraph, with room for <paramref name="capacity"/> characters before it grows.
+    /// </summary>
     public RichTextState(int capacity = 256)
     {
         _text = new char[Math.Max(16, capacity)];
@@ -124,6 +135,7 @@ public sealed partial class RichTextState : DocumentState, IClickTarget
         RebuildBlocks();
     }
 
+    /// <summary>A document of plain text, each line a paragraph.</summary>
     public RichTextState(string text) : this(text.Length * 2 + 16) => SetText(text);
 
     // Attributes ---------------------------------------------------------------------------------
@@ -159,6 +171,7 @@ public sealed partial class RichTextState : DocumentState, IClickTarget
     public override int BlockStart(int block) => block == 0 ? 0 : _blockEnd[block - 1] + 1;
     /// <inheritdoc/>
     public override int BlockEnd(int block) => _blockEnd[block];
+    /// <summary>What this block is, a paragraph or a heading say, and a list item's level.</summary>
     public RichBlock Block(int block) => new(KindOf(_attr[_blockEnd[block]]), LevelOf(_attr[_blockEnd[block]]));
     /// <summary>A number that stays with a block while it is edited (for keys).</summary>
     public int BlockId(int block) => IdOf(_attr[_blockEnd[block]]);
@@ -292,15 +305,15 @@ public sealed partial class RichTextState : DocumentState, IClickTarget
     }
 
     // For the editor's rendering: a character's attributes, read as marks and a link id.
-    public uint AttrAt(int index) => _attr[index];
-    public static RichMark Marks(uint attr) => MarksOf(attr);
-    public static int LinkId(uint attr) => LinkOf(attr);
+    internal uint AttrAt(int index) => _attr[index];
+    internal static RichMark Marks(uint attr) => MarksOf(attr);
+    internal static int LinkId(uint attr) => LinkOf(attr);
     internal static uint StyleBits(uint attr) => attr; // runs split where these differ
-    public string? LinkAddress(int id) => id == 0 ? null : _links[id - 1];
-    public ReadOnlySpan<char> RawText => _text.AsSpan(0, _length);
+    internal string? LinkAddress(int id) => id == 0 ? null : _links[id - 1];
+    internal ReadOnlySpan<char> RawText => _text.AsSpan(0, _length);
 
     // The marks typing at the caret takes (a composition is drawn with them).
-    public RichMark TypingMarks => MarksOf(TypingAttr());
+    internal RichMark TypingMarks => MarksOf(TypingAttr());
 
     // Links and images -----------------------------------------------------------------------------
 
@@ -310,7 +323,7 @@ public sealed partial class RichTextState : DocumentState, IClickTarget
     public string? LinkClicked { get; internal set; }
 
     // The Markdown document this state is a part of, which hears of its links' clicks too.
-    public MarkdownDocument? Document { get; internal set; }
+    internal MarkdownDocument? Document { get; set; }
 
     // A character of an image's text (Markdown's ![text](address)): its link is the image's address, and the link
     // the image is in, if any, is kept apart.
@@ -323,21 +336,21 @@ public sealed partial class RichTextState : DocumentState, IClickTarget
     internal void SetBlockAlign(int id, TextAlign align) => (_blockAligns ??= [])[id] = align;
 
     // How a read-only block's lines go: as HTML's align in Markdown said, or from the start.
-    public TextAlign BlockAlign(int block) =>
+    internal TextAlign BlockAlign(int block) =>
         _blockAligns != null && _blockAligns.TryGetValue(BlockId(block), out TextAlign align) ? align : TextAlign.Start;
 
     internal void SetImageSize(int image, float width, float height) => (_imageSizes ??= [])[image] = (width, height);
 
     // The width and height an image's HTML gave, 0 for its own.
-    public (float Width, float Height) ImageSize(int image) =>
+    internal (float Width, float Height) ImageSize(int image) =>
         _imageSizes != null && _imageSizes.TryGetValue(image, out (float, float) size) ? size : default;
 
-    public static bool IsImage(uint attr) => (attr & ImageBit) != 0;
+    internal static bool IsImage(uint attr) => (attr & ImageBit) != 0;
 
     internal void SetImageTarget(int image, int target) => (_imageTargets ??= [])[image] = target;
 
     // The address of the link an image is in, or null.
-    public string? ImageTarget(int image) =>
+    internal string? ImageTarget(int image) =>
         _imageTargets != null && _imageTargets.TryGetValue(image, out int target) ? LinkAddress(target) : null;
 
     // A link drawn read-only, starting at index, was clicked or pressed: an image's is the link it is in, or with

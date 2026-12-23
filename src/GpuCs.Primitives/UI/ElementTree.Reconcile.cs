@@ -6,7 +6,7 @@ namespace GpuCs.UI;
 
 // Matching what a render described to the tree it had: each element's node takes its description, a step for each kind
 // of thing one says, and its children are matched to the ones it had by their keys.
-public sealed partial class ElementTree<TMsg>
+internal sealed partial class ElementTree<TMsg>
 {
     // What an element takes from what it's in, and, with its own word on each, hands to what's in it.
     private struct Inherited

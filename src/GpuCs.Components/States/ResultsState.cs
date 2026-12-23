@@ -44,6 +44,7 @@ public sealed class ResultsState : ControlState
     // chosen stays lit if it can be taken, and if not (gone past the end, or disabled) the next that can, else the one
     // before. Whenever this changes which is lit, it's brought into view and drawn lit next frame: what Enter takes
     // is always the one shown lit.
+    /// <inheritdoc/>
     protected override void OnRendered()
     {
         Count = _made;
@@ -73,6 +74,7 @@ public sealed class ResultsState : ControlState
     }
 
     // Typing lights the first result, whatever the list will be for the new text, and brings it into view.
+    /// <inheritdoc/>
     protected override void OnEdited()
     {
         Active = 0;
@@ -82,6 +84,7 @@ public sealed class ResultsState : ControlState
     }
 
     // A click lights what it took, then its own message runs.
+    /// <inheritdoc/>
     protected override void OnClick(int part)
     {
         Active = part;
@@ -89,6 +92,7 @@ public sealed class ResultsState : ControlState
         Redraw();
     }
 
+    /// <inheritdoc/>
     protected override bool OnKey(int key, KeyModifiers modifiers)
     {
         if ((modifiers & (KeyModifiers.Ctrl | KeyModifiers.Alt | KeyModifiers.Meta | KeyModifiers.Shift)) != 0

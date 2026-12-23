@@ -10,7 +10,7 @@ namespace GpuCs.Graphics.Vulkan;
 // clips, corners, fades and glass over it are the scene's own. A dma-buf frame is imported once and read in place;
 // pixels in memory are uploaded as they change. Made only once a web view asks (DrawHolePictures), so an app that
 // shows none carries none of it, and the window's device is made again, the first time, with what the import needs.
-public sealed unsafe partial class VulkanRenderer
+internal sealed unsafe partial class VulkanRenderer
 {
     private const int MostHoles = 8; // pictures drawn in one frame; more are left out
 

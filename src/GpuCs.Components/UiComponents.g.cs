@@ -11,7 +11,10 @@ namespace GpuCs.UI;
 
 public static partial class UiComponents
 {
-    /// <inheritdoc cref="CardCore{TMsg}(Ui{TMsg}, Axis, string, int, string)"/>
+    /// <summary>
+    /// A card: a surface with the theme's border, corners (<see cref="Theme.CardRadius"/>) and shadow, clipping what's
+    /// in it. Its children go in a column, or a row with <c>Card(Axis.Row)</c>.
+    /// </summary>
     /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -42,7 +45,14 @@ public static partial class UiComponents
         return ui.Open(element);
     }
 
-    /// <inheritdoc cref="TabsCore{TMsg}(Ui{TMsg}, TabLook, string, int, string)"/>
+    /// <summary>
+    /// A row of <see cref="TabCore{TMsg}(Ui{TMsg}, bool, TMsg, ReadOnlySpan{char}, VectorPath, int, string, int,
+    /// string)">Tab</see>s with an underline that slides to the selected one. It is one Tab stop: Tab lands on the
+    /// selected tab; Left and Right move and select, Home and End jump to the ends, and Ctrl+Tab and Ctrl+Shift+Tab
+    /// cycle from anywhere in the window. When the tabs don't fit, the row scrolls sideways (wheel or drag of the
+    /// trackpad) and keeps the selected tab in view. Put the selected tab's content in a <see cref="TabPanel{TMsg}"/>
+    /// below it. Use <c>using (Tabs(label: "Sections")) { Tab(...); ... }</c>.
+    /// </summary>
     /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -73,7 +83,9 @@ public static partial class UiComponents
         return ui.Open(element);
     }
 
-    /// <inheritdoc cref="TabPanelCore{TMsg}(Ui{TMsg}, string, int, string)"/>
+    /// <summary>
+    /// What the chosen tab shows, a column under the <c>Tabs</c>: a screen reader finds it from its tab.
+    /// </summary>
     /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -103,7 +115,10 @@ public static partial class UiComponents
         return ui.Open(element);
     }
 
-    /// <inheritdoc cref="ActionBarCore{TMsg}(Ui{TMsg}, TransitionEdge, string, int, string)"/>
+    /// <summary>
+    /// A bar of actions along an edge of what it's in, sliding in from that edge when it appears and out when it
+    /// goes: a row, its items centred, on the raised surface with a border on its inner side.
+    /// </summary>
     /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -134,7 +149,13 @@ public static partial class UiComponents
         return ui.Open(element);
     }
 
-    /// <inheritdoc cref="SegmentedCore{TMsg}(Ui{TMsg}, string, int, string)"/>
+    /// <summary>
+    /// A segmented control: a row of <see cref="SegmentCore{TMsg}">Segment</see>s on a track, with a raised pill behind
+    /// the selected one that slides and stretches to it. For picking one of a few views or modes. It is one Tab stop:
+    /// Left and Right move and select, Home and End jump to the ends. Read as a radio group; name it with <c>Label</c>.
+    /// Give the segments <c>Grow(1)</c> and the control a width for equal segments.
+    /// Use <c>using (ui.Segmented().Label("View")) { ui.Segment(...); ... }</c>.
+    /// </summary>
     /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -164,7 +185,12 @@ public static partial class UiComponents
         return ui.Open(element);
     }
 
-    /// <inheritdoc cref="ButtonCore{TMsg}(Ui{TMsg}, TMsg, ReadOnlySpan{char}, ButtonKind, string, int, string)"/>
+    /// <summary>
+    /// A button saying <paramref name="text"/> that runs <paramref name="click"/> on a click, Enter or Space.
+    /// <paramref name="kind"/> is how much it stands out: <c>Primary</c> for the one main action, <c>Destructive</c>
+    /// for one that can't be undone, <c>Ghost</c> or <c>Link</c> for a quiet one. It keeps its content's width in a
+    /// column: <c>FillWidth()</c> widens it. <c>Disabled()</c> after it turns it off.
+    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Button<TMsg>(
         this Ui<TMsg> ui,
@@ -195,7 +221,12 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="ButtonCore{TMsg}(Ui{TMsg}, TMsg, ReadOnlySpan{char}, ButtonKind, string, int, string)"/>
+    /// <summary>
+    /// A button saying <paramref name="text"/> that runs <paramref name="click"/> on a click, Enter or Space.
+    /// <paramref name="kind"/> is how much it stands out: <c>Primary</c> for the one main action, <c>Destructive</c>
+    /// for one that can't be undone, <c>Ghost</c> or <c>Link</c> for a quiet one. It keeps its content's width in a
+    /// column: <c>FillWidth()</c> widens it. <c>Disabled()</c> after it turns it off.
+    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Button<TMsg>(
         this Ui<TMsg> ui,
@@ -226,7 +257,12 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="ButtonCore{TMsg}(Ui{TMsg}, TMsg, ReadOnlySpan{char}, ButtonKind, string, int, string)"/>
+    /// <summary>
+    /// A button saying <paramref name="text"/> that runs <paramref name="click"/> on a click, Enter or Space.
+    /// <paramref name="kind"/> is how much it stands out: <c>Primary</c> for the one main action, <c>Destructive</c>
+    /// for one that can't be undone, <c>Ghost</c> or <c>Link</c> for a quiet one. It keeps its content's width in a
+    /// column: <c>FillWidth()</c> widens it. <c>Disabled()</c> after it turns it off.
+    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Button<TMsg>(
         this Ui<TMsg> ui,
@@ -257,15 +293,11 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="ButtonCore{TMsg}(
-    ///     Ui{TMsg},
-    ///     TMsg,
-    ///     VectorPath,
-    ///     ReadOnlySpan{char},
-    ///     ButtonKind,
-    ///     string,
-    ///     int,
-    ///     string)"/>
+    /// <summary>
+    /// A button with an icon, and a text after it or none. An icon alone needs a name for screen readers,
+    /// <c>label:</c>, and a <c>Tooltip</c> helps everyone else. It runs <paramref name="click"/> on a click, Enter or
+    /// Space.
+    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Button<TMsg>(
         this Ui<TMsg> ui,
@@ -297,15 +329,11 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="ButtonCore{TMsg}(
-    ///     Ui{TMsg},
-    ///     TMsg,
-    ///     VectorPath,
-    ///     ReadOnlySpan{char},
-    ///     ButtonKind,
-    ///     string,
-    ///     int,
-    ///     string)"/>
+    /// <summary>
+    /// A button with an icon, and a text after it or none. An icon alone needs a name for screen readers,
+    /// <c>label:</c>, and a <c>Tooltip</c> helps everyone else. It runs <paramref name="click"/> on a click, Enter or
+    /// Space.
+    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Button<TMsg>(
         this Ui<TMsg> ui,
@@ -338,15 +366,11 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="ButtonCore{TMsg}(
-    ///     Ui{TMsg},
-    ///     TMsg,
-    ///     VectorPath,
-    ///     ReadOnlySpan{char},
-    ///     ButtonKind,
-    ///     string,
-    ///     int,
-    ///     string)"/>
+    /// <summary>
+    /// A button with an icon, and a text after it or none. An icon alone needs a name for screen readers,
+    /// <c>label:</c>, and a <c>Tooltip</c> helps everyone else. It runs <paramref name="click"/> on a click, Enter or
+    /// Space.
+    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Button<TMsg>(
         this Ui<TMsg> ui,
@@ -379,15 +403,11 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="ButtonCore{TMsg}(
-    ///     Ui{TMsg},
-    ///     TMsg,
-    ///     VectorPath,
-    ///     ReadOnlySpan{char},
-    ///     ButtonKind,
-    ///     string,
-    ///     int,
-    ///     string)"/>
+    /// <summary>
+    /// A button with an icon, and a text after it or none. An icon alone needs a name for screen readers,
+    /// <c>label:</c>, and a <c>Tooltip</c> helps everyone else. It runs <paramref name="click"/> on a click, Enter or
+    /// Space.
+    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Button<TMsg>(
         this Ui<TMsg> ui,
@@ -418,16 +438,11 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="TabCore{TMsg}(
-    ///     Ui{TMsg},
-    ///     bool,
-    ///     TMsg,
-    ///     ReadOnlySpan{char},
-    ///     VectorPath?,
-    ///     int,
-    ///     string,
-    ///     int,
-    ///     string)"/>
+    /// <summary>
+    /// One tab of <see cref="Tabs{TMsg}"/> with an optional icon beside its label, and <paramref name="count"/> after
+    /// it when there is one (unread mail, open tasks). Clicking it, or moving to it with the arrow keys, delivers
+    /// <paramref name="select"/>.
+    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Tab<TMsg>(
         this Ui<TMsg> ui,
@@ -457,16 +472,11 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="TabCore{TMsg}(
-    ///     Ui{TMsg},
-    ///     bool,
-    ///     TMsg,
-    ///     ReadOnlySpan{char},
-    ///     VectorPath?,
-    ///     int,
-    ///     string,
-    ///     int,
-    ///     string)"/>
+    /// <summary>
+    /// One tab of <see cref="Tabs{TMsg}"/> with an optional icon beside its label, and <paramref name="count"/> after
+    /// it when there is one (unread mail, open tasks). Clicking it, or moving to it with the arrow keys, delivers
+    /// <paramref name="select"/>.
+    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Tab<TMsg>(
         this Ui<TMsg> ui,
@@ -497,16 +507,11 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="TabCore{TMsg}(
-    ///     Ui{TMsg},
-    ///     bool,
-    ///     TMsg,
-    ///     ReadOnlySpan{char},
-    ///     VectorPath?,
-    ///     int,
-    ///     string,
-    ///     int,
-    ///     string)"/>
+    /// <summary>
+    /// One tab of <see cref="Tabs{TMsg}"/> with an optional icon beside its label, and <paramref name="count"/> after
+    /// it when there is one (unread mail, open tasks). Clicking it, or moving to it with the arrow keys, delivers
+    /// <paramref name="select"/>.
+    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Tab<TMsg>(
         this Ui<TMsg> ui,
@@ -537,17 +542,15 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="TabCore{TMsg}(
-    ///     Ui{TMsg},
-    ///     bool,
-    ///     TMsg,
-    ///     TMsg,
-    ///     ReadOnlySpan{char},
-    ///     bool,
-    ///     VectorPath?,
-    ///     string,
-    ///     int,
-    ///     string)"/>
+    /// <summary>
+    /// A document's tab in <see cref="Tabs{TMsg}"/>, as an editor's: its label, and after it a button that sends
+    /// <paramref name="close"/>, shown on the selected tab and on any the pointer is over (and to a screen reader or
+    /// the keyboard always, named "Close" and the label). A middle click on the tab closes it too. While
+    /// <paramref name="unsaved"/> a dot stands where the button is, turning into it under the pointer. Clicking the tab
+    /// sends <paramref name="select"/>. To let the tabs be dragged into another order, make each
+    /// <c>.Draggable(id, DragAxis.Horizontal)</c> and the strip <c>.OnDrop(MoveCommand)</c>, which reads
+    /// <see cref="DragState.Slot"/>.
+    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Tab<TMsg>(
         this Ui<TMsg> ui,
@@ -579,17 +582,15 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="TabCore{TMsg}(
-    ///     Ui{TMsg},
-    ///     bool,
-    ///     TMsg,
-    ///     TMsg,
-    ///     ReadOnlySpan{char},
-    ///     bool,
-    ///     VectorPath?,
-    ///     string,
-    ///     int,
-    ///     string)"/>
+    /// <summary>
+    /// A document's tab in <see cref="Tabs{TMsg}"/>, as an editor's: its label, and after it a button that sends
+    /// <paramref name="close"/>, shown on the selected tab and on any the pointer is over (and to a screen reader or
+    /// the keyboard always, named "Close" and the label). A middle click on the tab closes it too. While
+    /// <paramref name="unsaved"/> a dot stands where the button is, turning into it under the pointer. Clicking the tab
+    /// sends <paramref name="select"/>. To let the tabs be dragged into another order, make each
+    /// <c>.Draggable(id, DragAxis.Horizontal)</c> and the strip <c>.OnDrop(MoveCommand)</c>, which reads
+    /// <see cref="DragState.Slot"/>.
+    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Tab<TMsg>(
         this Ui<TMsg> ui,
@@ -621,17 +622,15 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="TabCore{TMsg}(
-    ///     Ui{TMsg},
-    ///     bool,
-    ///     TMsg,
-    ///     TMsg,
-    ///     ReadOnlySpan{char},
-    ///     bool,
-    ///     VectorPath?,
-    ///     string,
-    ///     int,
-    ///     string)"/>
+    /// <summary>
+    /// A document's tab in <see cref="Tabs{TMsg}"/>, as an editor's: its label, and after it a button that sends
+    /// <paramref name="close"/>, shown on the selected tab and on any the pointer is over (and to a screen reader or
+    /// the keyboard always, named "Close" and the label). A middle click on the tab closes it too. While
+    /// <paramref name="unsaved"/> a dot stands where the button is, turning into it under the pointer. Clicking the tab
+    /// sends <paramref name="select"/>. To let the tabs be dragged into another order, make each
+    /// <c>.Draggable(id, DragAxis.Horizontal)</c> and the strip <c>.OnDrop(MoveCommand)</c>, which reads
+    /// <see cref="DragState.Slot"/>.
+    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Tab<TMsg>(
         this Ui<TMsg> ui,
@@ -663,7 +662,10 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="SegmentCore{TMsg}(Ui{TMsg}, bool, TMsg, ReadOnlySpan{char}, string, int, string)"/>
+    /// <summary>
+    /// One segment of <see cref="Segmented{TMsg}"/>: its label, in the text colour when <paramref name="selected"/>
+    /// and muted otherwise. Clicking it, or moving to it with the arrow keys, delivers <paramref name="select"/>.
+    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Segment<TMsg>(
         this Ui<TMsg> ui,
@@ -691,7 +693,10 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="SegmentCore{TMsg}(Ui{TMsg}, bool, TMsg, ReadOnlySpan{char}, string, int, string)"/>
+    /// <summary>
+    /// One segment of <see cref="Segmented{TMsg}"/>: its label, in the text colour when <paramref name="selected"/>
+    /// and muted otherwise. Clicking it, or moving to it with the arrow keys, delivers <paramref name="select"/>.
+    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Segment<TMsg>(
         this Ui<TMsg> ui,
@@ -720,7 +725,10 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="SegmentCore{TMsg}(Ui{TMsg}, bool, TMsg, ReadOnlySpan{char}, string, int, string)"/>
+    /// <summary>
+    /// One segment of <see cref="Segmented{TMsg}"/>: its label, in the text colour when <paramref name="selected"/>
+    /// and muted otherwise. Clicking it, or moving to it with the arrow keys, delivers <paramref name="select"/>.
+    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Segment<TMsg>(
         this Ui<TMsg> ui,
@@ -749,15 +757,11 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="SwitchCore{TMsg}(
-    ///     Ui{TMsg},
-    ///     bool,
-    ///     TMsg,
-    ///     ReadOnlySpan{char},
-    ///     SwitchStyle?,
-    ///     string,
-    ///     int,
-    ///     string)"/>
+    /// <summary>
+    /// A switch and its label, for a setting that takes effect at once. It shows <paramref name="on"/> and changes
+    /// nothing itself: <paramref name="toggle"/> runs on a click or Space, and the app flips the value.
+    /// <paramref name="style"/> changes its size and colours.
+    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Switch<TMsg>(
         this Ui<TMsg> ui,
@@ -789,15 +793,11 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="SwitchCore{TMsg}(
-    ///     Ui{TMsg},
-    ///     bool,
-    ///     TMsg,
-    ///     ReadOnlySpan{char},
-    ///     SwitchStyle?,
-    ///     string,
-    ///     int,
-    ///     string)"/>
+    /// <summary>
+    /// A switch and its label, for a setting that takes effect at once. It shows <paramref name="on"/> and changes
+    /// nothing itself: <paramref name="toggle"/> runs on a click or Space, and the app flips the value.
+    /// <paramref name="style"/> changes its size and colours.
+    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Switch<TMsg>(
         this Ui<TMsg> ui,
@@ -830,15 +830,11 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="SwitchCore{TMsg}(
-    ///     Ui{TMsg},
-    ///     bool,
-    ///     TMsg,
-    ///     ReadOnlySpan{char},
-    ///     SwitchStyle?,
-    ///     string,
-    ///     int,
-    ///     string)"/>
+    /// <summary>
+    /// A switch and its label, for a setting that takes effect at once. It shows <paramref name="on"/> and changes
+    /// nothing itself: <paramref name="toggle"/> runs on a click or Space, and the app flips the value.
+    /// <paramref name="style"/> changes its size and colours.
+    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Switch<TMsg>(
         this Ui<TMsg> ui,
@@ -871,15 +867,11 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="SwitchCore{TMsg}(
-    ///     Ui{TMsg},
-    ///     bool,
-    ///     TMsg,
-    ///     ReadOnlySpan{char},
-    ///     SwitchStyle?,
-    ///     string,
-    ///     int,
-    ///     string)"/>
+    /// <summary>
+    /// A switch and its label, for a setting that takes effect at once. It shows <paramref name="on"/> and changes
+    /// nothing itself: <paramref name="toggle"/> runs on a click or Space, and the app flips the value.
+    /// <paramref name="style"/> changes its size and colours.
+    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Switch<TMsg>(
         this Ui<TMsg> ui,
@@ -910,7 +902,7 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="PasswordFieldCore{TMsg}(Ui{TMsg}, TextEditor, string?, string, int, string)"/>
+    /// <summary>A password field whose characters show as dots.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> PasswordField<TMsg>(
         this Ui<TMsg> ui,
@@ -940,7 +932,7 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="PasswordFieldCore{TMsg}(Ui{TMsg}, TextEditor, string?, bool, TMsg, string, int, string)"/>
+    /// <summary>A password field with a reveal/hide button.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> PasswordField<TMsg>(
         this Ui<TMsg> ui,
@@ -973,7 +965,11 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="SearchFieldCore{TMsg}(Ui{TMsg}, TextEditor, string?, string, int, string)"/>
+    /// <summary>
+    /// A search field: a search icon before its text. Escape clears what it holds, an edit its OnChange hears, and
+    /// with nothing to clear leaves it, unless the page binds Escape. Its box takes the layout, the name, OnChange and
+    /// OnKey, as a password field's does.
+    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> SearchField<TMsg>(
         this Ui<TMsg> ui,
@@ -1003,7 +999,7 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="NumberFieldCore{TMsg}(Ui{TMsg}, NumberState, TMsg, string, int, string)"/>
+    /// <summary>A number field with steppers at its end.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> NumberField<TMsg>(
         this Ui<TMsg> ui,
@@ -1033,7 +1029,14 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="CodeEditorCore{TMsg}(Ui{TMsg}, CodeEditorState, TMsg, string?, string, int, string)"/>
+    /// <summary>
+    /// A code editor: a multiline text field in the theme's monospace face, its code coloured as it's written, its
+    /// lines numbered and long ones scrolling across, with the indents, brackets and line commands of
+    /// <see cref="CodeEditorState"/>. It sends <paramref name="changed"/> after an edit, and shows
+    /// <paramref name="placeholder"/>, dimmed, while it's empty. It takes a text field's settings: <c>ReadOnly()</c>,
+    /// <c>TextMarks(problems)</c>, <c>Wrap()</c>, <c>LineNumbers(false)</c>, and <c>TextMatches(found, at)</c>, which
+    /// takes the place of its matching brackets.
+    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> CodeEditor<TMsg>(
         this Ui<TMsg> ui,
@@ -1064,7 +1067,10 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="DateFieldCore{TMsg}(Ui{TMsg}, DateState, TMsg, string, int, string)"/>
+    /// <summary>
+    /// A date field showing the date and opening a calendar popup. An optional one (<c>new DateState(null)</c>) shows
+    /// its placeholder while empty and a button that clears it while set.
+    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> DateField<TMsg>(
         this Ui<TMsg> ui,
@@ -1094,7 +1100,10 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="TimeFieldCore{TMsg}(Ui{TMsg}, TimeState, TMsg, string, int, string)"/>
+    /// <summary>
+    /// A time of day, typed or stepped, shown as the language writes it. An optional one (<c>new TimeState(null)</c>)
+    /// shows its placeholder while empty.
+    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> TimeField<TMsg>(
         this Ui<TMsg> ui,
@@ -1124,7 +1133,7 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="ColorFieldCore{TMsg}(Ui{TMsg}, ColorState, TMsg, string, int, string)"/>
+    /// <summary>A colour field showing a swatch and hex value and opening a colour picker popup.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> ColorField<TMsg>(
         this Ui<TMsg> ui,
@@ -1154,7 +1163,10 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="ProgressCore{TMsg}(Ui{TMsg}, float, string, int, string)"/>
+    /// <summary>
+    /// A progress bar, filled to <paramref name="fraction"/> (0 to 1) in the accent colour. Each new value springs
+    /// in. It fills the width it is given; set one with <c>Width</c> in a row.
+    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Progress<TMsg>(
         this Ui<TMsg> ui,
@@ -1183,7 +1195,9 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="ProgressCore{TMsg}(Ui{TMsg}, string, int, string)"/>
+    /// <summary>
+    /// A progress bar for work of unknown length: a segment sliding across the track, run by the compositor.
+    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Progress<TMsg>(
         this Ui<TMsg> ui,
@@ -1211,7 +1225,10 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="ProgressRingCore{TMsg}(Ui{TMsg}, float, float, ColorF?, ColorF?, string, int, string)"/>
+    /// <summary>
+    /// A ring filled clockwise from 12 o'clock to <paramref name="fraction"/> (0 to 1), <paramref name="thickness"/>
+    /// px wide, over a track in the theme's track colour.
+    /// </summary>
     /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -1246,7 +1263,9 @@ public static partial class UiComponents
         return ui.Open(element);
     }
 
-    /// <inheritdoc cref="SpinnerCore{TMsg}(Ui{TMsg}, string, int, string)"/>
+    /// <summary>
+    /// A turning arc in the accent colour (20 x 20; <c>Size</c> changes it), for waits of unknown length.
+    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Spinner<TMsg>(
         this Ui<TMsg> ui,
@@ -1274,7 +1293,10 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="SkeletonCore{TMsg}(Ui{TMsg}, string, int, string)"/>
+    /// <summary>
+    /// A block standing in for content still loading: a line of text 14 px tall by default, with a compositor-driven
+    /// sweep light. A screen reader passes it by unless it has a label: give one of a group a <c>label: "Loading"</c>.
+    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Skeleton<TMsg>(
         this Ui<TMsg> ui,
@@ -1302,7 +1324,10 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="BadgeCore{TMsg}(Ui{TMsg}, ReadOnlySpan{char}, NoticeKind, string, int, string)"/>
+    /// <summary>
+    /// A small pill of <paramref name="text"/> tinted with <paramref name="kind"/>'s colour, its text readable on the
+    /// page or a card.
+    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Badge<TMsg>(
         this Ui<TMsg> ui,
@@ -1332,7 +1357,10 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="BadgeCore{TMsg}(Ui{TMsg}, ReadOnlySpan{char}, NoticeKind, string, int, string)"/>
+    /// <summary>
+    /// A small pill of <paramref name="text"/> tinted with <paramref name="kind"/>'s colour, its text readable on the
+    /// page or a card.
+    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Badge<TMsg>(
         this Ui<TMsg> ui,
@@ -1362,7 +1390,10 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="BadgeCore{TMsg}(Ui{TMsg}, ReadOnlySpan{char}, NoticeKind, string, int, string)"/>
+    /// <summary>
+    /// A small pill of <paramref name="text"/> tinted with <paramref name="kind"/>'s colour, its text readable on the
+    /// page or a card.
+    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Badge<TMsg>(
         this Ui<TMsg> ui,
@@ -1392,15 +1423,13 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="AvatarCore{TMsg}(
-    ///     Ui{TMsg},
-    ///     ReadOnlySpan{char},
-    ///     ColorF,
-    ///     float,
-    ///     AvatarLook,
-    ///     string,
-    ///     int,
-    ///     string)"/>
+    /// <summary>
+    /// A person's initials in a circle of <paramref name="color"/>, <paramref name="size"/> across: the first letters
+    /// of the first and last words of <paramref name="name"/>, or a one-word name's first two. The circle is an
+    /// image named <paramref name="name"/>; beside the name written out, make it <c>.Decorative()</c>. The initials
+    /// read at 4.5:1 whatever the colour, the solid fill darkened under white and the soft tint opaque, so they read
+    /// on a selected row too.
+    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Avatar<TMsg>(
         this Ui<TMsg> ui,
@@ -1432,15 +1461,13 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="AvatarCore{TMsg}(
-    ///     Ui{TMsg},
-    ///     ReadOnlySpan{char},
-    ///     ColorF,
-    ///     float,
-    ///     AvatarLook,
-    ///     string,
-    ///     int,
-    ///     string)"/>
+    /// <summary>
+    /// A person's initials in a circle of <paramref name="color"/>, <paramref name="size"/> across: the first letters
+    /// of the first and last words of <paramref name="name"/>, or a one-word name's first two. The circle is an
+    /// image named <paramref name="name"/>; beside the name written out, make it <c>.Decorative()</c>. The initials
+    /// read at 4.5:1 whatever the colour, the solid fill darkened under white and the soft tint opaque, so they read
+    /// on a selected row too.
+    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Avatar<TMsg>(
         this Ui<TMsg> ui,
@@ -1473,15 +1500,13 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="AvatarCore{TMsg}(
-    ///     Ui{TMsg},
-    ///     ReadOnlySpan{char},
-    ///     ColorF,
-    ///     float,
-    ///     AvatarLook,
-    ///     string,
-    ///     int,
-    ///     string)"/>
+    /// <summary>
+    /// A person's initials in a circle of <paramref name="color"/>, <paramref name="size"/> across: the first letters
+    /// of the first and last words of <paramref name="name"/>, or a one-word name's first two. The circle is an
+    /// image named <paramref name="name"/>; beside the name written out, make it <c>.Decorative()</c>. The initials
+    /// read at 4.5:1 whatever the colour, the solid fill darkened under white and the soft tint opaque, so they read
+    /// on a selected row too.
+    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Avatar<TMsg>(
         this Ui<TMsg> ui,
@@ -1514,7 +1539,10 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="BannerCore{TMsg}(Ui{TMsg}, NoticeKind, ReadOnlySpan{char}, string, int, string)"/>
+    /// <summary>
+    /// A message in the page that stays until the app drops it: <paramref name="kind"/> gives its icon and colour
+    /// (info, success, warning, error) and <paramref name="text"/> is what it says.
+    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Banner<TMsg>(
         this Ui<TMsg> ui,
@@ -1544,7 +1572,10 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="BannerCore{TMsg}(Ui{TMsg}, NoticeKind, ReadOnlySpan{char}, string, int, string)"/>
+    /// <summary>
+    /// A message in the page that stays until the app drops it: <paramref name="kind"/> gives its icon and colour
+    /// (info, success, warning, error) and <paramref name="text"/> is what it says.
+    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Banner<TMsg>(
         this Ui<TMsg> ui,
@@ -1574,7 +1605,10 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="BannerCore{TMsg}(Ui{TMsg}, NoticeKind, ReadOnlySpan{char}, string, int, string)"/>
+    /// <summary>
+    /// A message in the page that stays until the app drops it: <paramref name="kind"/> gives its icon and colour
+    /// (info, success, warning, error) and <paramref name="text"/> is what it says.
+    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Banner<TMsg>(
         this Ui<TMsg> ui,
@@ -1604,7 +1638,11 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="BannerCore{TMsg}(Ui{TMsg}, NoticeKind, ReadOnlySpan{char}, TMsg, string, int, string)"/>
+    /// <summary>
+    /// A message in the page that stays until the app drops it: <paramref name="kind"/> gives its icon and colour
+    /// (info, success, warning, error), <paramref name="text"/> is what it says, and its Dismiss button runs
+    /// <paramref name="close"/>.
+    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Banner<TMsg>(
         this Ui<TMsg> ui,
@@ -1635,7 +1673,11 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="BannerCore{TMsg}(Ui{TMsg}, NoticeKind, ReadOnlySpan{char}, TMsg, string, int, string)"/>
+    /// <summary>
+    /// A message in the page that stays until the app drops it: <paramref name="kind"/> gives its icon and colour
+    /// (info, success, warning, error), <paramref name="text"/> is what it says, and its Dismiss button runs
+    /// <paramref name="close"/>.
+    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Banner<TMsg>(
         this Ui<TMsg> ui,
@@ -1666,7 +1708,11 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="BannerCore{TMsg}(Ui{TMsg}, NoticeKind, ReadOnlySpan{char}, TMsg, string, int, string)"/>
+    /// <summary>
+    /// A message in the page that stays until the app drops it: <paramref name="kind"/> gives its icon and colour
+    /// (info, success, warning, error), <paramref name="text"/> is what it says, and its Dismiss button runs
+    /// <paramref name="close"/>.
+    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Banner<TMsg>(
         this Ui<TMsg> ui,
@@ -1697,7 +1743,10 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="BannerCore{TMsg}(Ui{TMsg}, NoticeKind, string, int, string)"/>
+    /// <summary>
+    /// A message in the page that stays until the app drops it: <paramref name="kind"/> gives its icon and colour
+    /// (info, success, warning, error). Its words, and any buttons, go in its <c>using</c>.
+    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Banner<TMsg>(
         this Ui<TMsg> ui,
@@ -1726,7 +1775,11 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="BannerCore{TMsg}(Ui{TMsg}, NoticeKind, TMsg, string, int, string)"/>
+    /// <summary>
+    /// A message in the page that stays until the app drops it: <paramref name="kind"/> gives its icon and colour
+    /// (info, success, warning, error). Its words, and any buttons, go in its <c>using</c>, and its Dismiss button runs
+    /// <paramref name="close"/>.
+    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Banner<TMsg>(
         this Ui<TMsg> ui,
@@ -1756,7 +1809,11 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="BannerWithContentCore{TMsg}"/>
+    /// <summary>
+    /// Opens a banner for the children in its <c>using</c> block. Supply <paramref name="text"/> to show it
+    /// before the actions, or leave it empty and describe the banner's words as the first child. An optional
+    /// <paramref name="close"/> message adds a Dismiss button after the actions.
+    /// </summary>
     /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -1789,7 +1846,11 @@ public static partial class UiComponents
         return ui.Open(element);
     }
 
-    /// <inheritdoc cref="CheckboxCore{TMsg}(Ui{TMsg}, bool, TMsg, ReadOnlySpan{char}, string, int, string)"/>
+    /// <summary>
+    /// A checkbox and its label, for a choice that takes effect when a form is saved, or one of several. It shows
+    /// <paramref name="isChecked"/> and changes nothing itself: <paramref name="toggle"/> runs on a click or Space, and
+    /// the app flips the value.
+    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Checkbox<TMsg>(
         this Ui<TMsg> ui,
@@ -1817,7 +1878,11 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="CheckboxCore{TMsg}(Ui{TMsg}, bool, TMsg, ReadOnlySpan{char}, string, int, string)"/>
+    /// <summary>
+    /// A checkbox and its label, for a choice that takes effect when a form is saved, or one of several. It shows
+    /// <paramref name="isChecked"/> and changes nothing itself: <paramref name="toggle"/> runs on a click or Space, and
+    /// the app flips the value.
+    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Checkbox<TMsg>(
         this Ui<TMsg> ui,
@@ -1846,7 +1911,11 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="CheckboxCore{TMsg}(Ui{TMsg}, bool, TMsg, ReadOnlySpan{char}, string, int, string)"/>
+    /// <summary>
+    /// A checkbox and its label, for a choice that takes effect when a form is saved, or one of several. It shows
+    /// <paramref name="isChecked"/> and changes nothing itself: <paramref name="toggle"/> runs on a click or Space, and
+    /// the app flips the value.
+    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Checkbox<TMsg>(
         this Ui<TMsg> ui,
@@ -1875,7 +1944,11 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="CheckboxCore{TMsg}(Ui{TMsg}, bool, TMsg, ReadOnlySpan{char}, string, int, string)"/>
+    /// <summary>
+    /// A checkbox and its label, for a choice that takes effect when a form is saved, or one of several. It shows
+    /// <paramref name="isChecked"/> and changes nothing itself: <paramref name="toggle"/> runs on a click or Space, and
+    /// the app flips the value.
+    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Checkbox<TMsg>(
         this Ui<TMsg> ui,
@@ -1905,7 +1978,10 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="RadioGroupCore{TMsg}(Ui{TMsg}, string, int, string)"/>
+    /// <summary>
+    /// Holds the <c>Radio</c>s that answer one question, in its <c>using</c>: Tab reaches the group once and the arrow
+    /// keys choose within it. Name it with <c>label:</c> or <c>LabelledBy</c>.
+    /// </summary>
     /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -1935,7 +2011,10 @@ public static partial class UiComponents
         return ui.Open(element);
     }
 
-    /// <inheritdoc cref="RadioCore{TMsg}(Ui{TMsg}, bool, TMsg, ReadOnlySpan{char}, string, int, string)"/>
+    /// <summary>
+    /// One choice of several, in a <c>RadioGroup</c>. It shows <paramref name="selected"/> and runs
+    /// <paramref name="select"/> when it's chosen, by a click or the arrow keys.
+    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Radio<TMsg>(
         this Ui<TMsg> ui,
@@ -1963,7 +2042,10 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="RadioCore{TMsg}(Ui{TMsg}, bool, TMsg, ReadOnlySpan{char}, string, int, string)"/>
+    /// <summary>
+    /// One choice of several, in a <c>RadioGroup</c>. It shows <paramref name="selected"/> and runs
+    /// <paramref name="select"/> when it's chosen, by a click or the arrow keys.
+    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Radio<TMsg>(
         this Ui<TMsg> ui,
@@ -1992,7 +2074,10 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="RadioCore{TMsg}(Ui{TMsg}, bool, TMsg, ReadOnlySpan{char}, string, int, string)"/>
+    /// <summary>
+    /// One choice of several, in a <c>RadioGroup</c>. It shows <paramref name="selected"/> and runs
+    /// <paramref name="select"/> when it's chosen, by a click or the arrow keys.
+    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Radio<TMsg>(
         this Ui<TMsg> ui,
@@ -2020,7 +2105,10 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="RadioCore{TMsg}(Ui{TMsg}, bool, TMsg, ReadOnlySpan{char}, string, int, string)"/>
+    /// <summary>
+    /// One choice of several, in a <c>RadioGroup</c>. It shows <paramref name="selected"/> and runs
+    /// <paramref name="select"/> when it's chosen, by a click or the arrow keys.
+    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Radio<TMsg>(
         this Ui<TMsg> ui,
@@ -2050,7 +2138,12 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="SliderCore{TMsg}(Ui{TMsg}, SliderState, TMsg, string, int, string)"/>
+    /// <summary>
+    /// A horizontal slider over <paramref name="state"/> (app state: the same instance every render).
+    /// Dragging, clicking the track, or the arrow, Page and Home/End keys while focused set
+    /// <see cref="SliderState.Value"/> and deliver <paramref name="changed"/>, at most once per presented frame.
+    /// Give it a width (or <c>Grow</c>).
+    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Slider<TMsg>(
         this Ui<TMsg> ui,
@@ -2080,7 +2173,7 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="SelectCore{TMsg}(Ui{TMsg}, SelectState, SelectOption[], TMsg, string, int, string)"/>
+    /// <summary>A dropdown button showing the selected option and a chevron, opening a list of options.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Select<TMsg>(
         this Ui<TMsg> ui,
@@ -2111,7 +2204,7 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="ComboBoxCore{TMsg}"/>
+    /// <summary>An editable combo box: a text field with suggestions below it.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> ComboBox<TMsg>(
         this Ui<TMsg> ui,
@@ -2145,7 +2238,7 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="CommandPaletteCore{TMsg}"/>
+    /// <summary>A command palette dialog with fuzzy search and keyboard navigation.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> CommandPalette<TMsg>(
         this Ui<TMsg> ui,
@@ -2180,7 +2273,10 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="ResultsCore{TMsg}(Ui{TMsg}, ResultsState, string, int, string)"/>
+    /// <summary>
+    /// A search field and what it found, its keys staying in the field: put the field and a <c>ResultList</c> in it.
+    /// Down and Up light a <c>Result</c>, Enter takes it as a click would; see <see cref="ResultsState"/>.
+    /// </summary>
     /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -2211,7 +2307,7 @@ public static partial class UiComponents
         return ui.Open(element);
     }
 
-    /// <inheritdoc cref="ResultListCore{TMsg}(Ui{TMsg}, string, int, string)"/>
+    /// <summary>The list in <c>Results</c> that its <c>Result</c>s go in: a screen reader's list of options.</summary>
     /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -2241,15 +2337,10 @@ public static partial class UiComponents
         return ui.Open(element);
     }
 
-    /// <inheritdoc cref="ResultCore{TMsg}(
-    ///     Ui{TMsg},
-    ///     ResultsState,
-    ///     ReadOnlySpan{char},
-    ///     TMsg,
-    ///     VectorPath?,
-    ///     string,
-    ///     int,
-    ///     string)"/>
+    /// <summary>
+    /// One thing found, in a <c>ResultList</c>: lit while the keys are on it, <paramref name="open"/> sent when it's
+    /// clicked or Enter is pressed in the field. It takes no focus; the field keeps it.
+    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Result<TMsg>(
         this Ui<TMsg> ui,
@@ -2281,15 +2372,10 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="ResultCore{TMsg}(
-    ///     Ui{TMsg},
-    ///     ResultsState,
-    ///     ReadOnlySpan{char},
-    ///     TMsg,
-    ///     VectorPath?,
-    ///     string,
-    ///     int,
-    ///     string)"/>
+    /// <summary>
+    /// One thing found, in a <c>ResultList</c>: lit while the keys are on it, <paramref name="open"/> sent when it's
+    /// clicked or Enter is pressed in the field. It takes no focus; the field keeps it.
+    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Result<TMsg>(
         this Ui<TMsg> ui,
@@ -2322,15 +2408,10 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="ResultCore{TMsg}(
-    ///     Ui{TMsg},
-    ///     ResultsState,
-    ///     ReadOnlySpan{char},
-    ///     TMsg,
-    ///     VectorPath?,
-    ///     string,
-    ///     int,
-    ///     string)"/>
+    /// <summary>
+    /// One thing found, in a <c>ResultList</c>: lit while the keys are on it, <paramref name="open"/> sent when it's
+    /// clicked or Enter is pressed in the field. It takes no focus; the field keeps it.
+    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Result<TMsg>(
         this Ui<TMsg> ui,
@@ -2363,7 +2444,7 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="ChipCore{TMsg}(Ui{TMsg}, string, string, int, string)"/>
+    /// <summary>A chip: a label in a rounded pill without a remove button.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Chip<TMsg>(
         this Ui<TMsg> ui,
@@ -2389,7 +2470,7 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="ChipCore{TMsg}(Ui{TMsg}, string, TMsg, string, int, string)"/>
+    /// <summary>A chip: a label in a rounded pill with a remove button.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Chip<TMsg>(
         this Ui<TMsg> ui,
@@ -2416,7 +2497,7 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="ChipFieldCore{TMsg}"/>
+    /// <summary>A chip field: chips followed by a text input and suggestions list.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> ChipField<TMsg>(
         this Ui<TMsg> ui,
@@ -2449,15 +2530,7 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="RichTextEditorCore{TMsg}(
-    ///     Ui{TMsg},
-    ///     RichTextState,
-    ///     TMsg,
-    ///     RichTextStyle,
-    ///     string?,
-    ///     string,
-    ///     int,
-    ///     string)"/>
+    /// <summary>A rich-text editor.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> RichTextEditor<TMsg>(
         this Ui<TMsg> ui,
@@ -2490,16 +2563,7 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="RichTextEditorCore{TMsg}(
-    ///     Ui{TMsg},
-    ///     RichTextState,
-    ///     TMsg,
-    ///     TMsg,
-    ///     RichTextStyle,
-    ///     string?,
-    ///     string,
-    ///     int,
-    ///     string)"/>
+    /// <summary>A rich-text editor with link support.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> RichTextEditor<TMsg>(
         this Ui<TMsg> ui,
@@ -2533,7 +2597,7 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="RichTextCore{TMsg}(Ui{TMsg}, RichTextState, RichTextStyle, string, int, string)"/>
+    /// <summary>Read-only rich text blocks: paragraphs, headings, lists, quotes, and code.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> RichText<TMsg>(
         this Ui<TMsg> ui,
@@ -2563,7 +2627,7 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="RichTextCore{TMsg}(Ui{TMsg}, RichTextState, TMsg, RichTextStyle, string, int, string)"/>
+    /// <summary>Read-only rich text blocks whose links are interactive Tab stops.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> RichText<TMsg>(
         this Ui<TMsg> ui,
@@ -2594,15 +2658,12 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="MarkdownCore{TMsg}(
-    ///     Ui{TMsg},
-    ///     MarkdownDocument,
-    ///     RichTextStyle,
-    ///     Func{MarkdownPart,
-    ///     bool}?,
-    ///     string,
-    ///     int,
-    ///     string)"/>
+    /// <summary>
+    /// A Markdown document rendered whole: rich blocks, code blocks, and tables. Given <paramref name="codeBlocks"/>,
+    /// each fenced code block goes to it first (its <see cref="MarkdownPart.Language"/> and
+    /// <see cref="MarkdownPart.Code"/>), to draw in its place with the usual calls, a diagram for a <c>mermaid</c>
+    /// block, say: it returns true if it drew the block, or false, having drawn nothing, to show it as code.
+    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Markdown<TMsg>(
         this Ui<TMsg> ui,
@@ -2633,16 +2694,10 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="MarkdownCore{TMsg}(
-    ///     Ui{TMsg},
-    ///     MarkdownDocument,
-    ///     TMsg,
-    ///     RichTextStyle,
-    ///     Func{MarkdownPart,
-    ///     bool}?,
-    ///     string,
-    ///     int,
-    ///     string)"/>
+    /// <summary>
+    /// A Markdown document rendered whole whose links are interactive, its fenced code blocks given to
+    /// <paramref name="codeBlocks"/> first as the other overload does.
+    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Markdown<TMsg>(
         this Ui<TMsg> ui,
@@ -2675,7 +2730,7 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="CodeBlockCore{TMsg}(Ui{TMsg}, string, string, RichTextStyle, string, int, string)"/>
+    /// <summary>Syntax-highlighted code block that scrolls sideways when lines overflow.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> CodeBlock<TMsg>(
         this Ui<TMsg> ui,
@@ -2706,7 +2761,7 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="MarkdownTableCore{TMsg}(Ui{TMsg}, MarkdownTable, RichTextStyle, string, int, string)"/>
+    /// <summary>A table read from Markdown with header row and proportional column widths.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> MarkdownTable<TMsg>(
         this Ui<TMsg> ui,
@@ -2736,7 +2791,7 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="MarkdownTableCore{TMsg}(Ui{TMsg}, MarkdownTable, TMsg, RichTextStyle, string, int, string)"/>
+    /// <summary>A table read from Markdown whose links are interactive.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> MarkdownTable<TMsg>(
         this Ui<TMsg> ui,
@@ -2767,7 +2822,10 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="TerminalCore{TMsg}"/>
+    /// <summary>
+    /// <paramref name="buffer"/>'s scrollback and screen in a monospace <paramref name="font"/> (bold cells in
+    /// <paramref name="bold"/>), scrolling, its end in view as output comes, only the rows on screen described.
+    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Terminal<TMsg>(
         this Ui<TMsg> ui,
@@ -2802,7 +2860,15 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="WebViewCore{TMsg}(Ui{TMsg}, WebViewState, TMsg, string, int, string)"/>
+    /// <summary>
+    /// The web page <paramref name="state"/> holds, drawn in the element's place by the system's browser engine
+    /// (WebView2 on Windows, WebKitGTK on Linux): a Tab stop whose keys go to the page while it has the focus, Tab at
+    /// the page's end moving on past it. Size it as any box, <c>WebView(_web).Grow()</c>. What changes in the page
+    /// (its address, title, loading, history, a message from it) renders again and delivers
+    /// <paramref name="changed"/>. Headless, and where the system has no engine, it shows its address and why.
+    /// <para>A popup or a pinned element over it is cut out of the page so it shows; a dialog's scrim leaves the page
+    /// as it is.</para>
+    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> WebView<TMsg>(
         this Ui<TMsg> ui,
@@ -2832,7 +2898,10 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="TreeViewCore{TMsg}(Ui{TMsg}, TreeState, TreeRow[], int, TMsg, string, int, string)"/>
+    /// <summary>
+    /// A virtualised tree over the app's visible rows, each its icon, label and detail. For rows of the app's own
+    /// content (a coloured name, a field to rename one), open a <c>TreeItems</c> instead.
+    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> TreeView<TMsg>(
         this Ui<TMsg> ui,
@@ -2864,7 +2933,11 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="TreeItemsCore{TMsg}(Ui{TMsg}, TreeState, TreeRow[], int, TMsg, string, int, string)"/>
+    /// <summary>
+    /// A <c>TreeView</c> whose rows the app describes:
+    /// <c>using (Container tree = TreeItems(state, rows, count, changed)) { ... }</c>, and inside it, for each
+    /// <c>int row in tree.RowsOnScreen</c>, a <c>TreeItem(state, row)</c> with the row's content in its <c>using</c>.
+    /// </summary>
     /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -2898,7 +2971,11 @@ public static partial class UiComponents
         return ui.Open(element);
     }
 
-    /// <inheritdoc cref="TreeItemCore{TMsg}(Ui{TMsg}, TreeState, int, string, int, string)"/>
+    /// <summary>
+    /// One row of a <see cref="TreeItems{TMsg}"/>: its indent and its chevron, and in its <c>using</c> what the app
+    /// puts after them. Its <see cref="TreeRow"/> still says how deep it is, whether it opens and what typing finds
+    /// it by.
+    /// </summary>
     /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [SetsId]
     [Opens]
@@ -2931,7 +3008,11 @@ public static partial class UiComponents
         return ui.Open(element);
     }
 
-    /// <inheritdoc cref="TableCore{TMsg}(Ui{TMsg}, TableState, int, TMsg, string, int, string)"/>
+    /// <summary>
+    /// Opens a virtualised table (<c>using (Container table = Table(state, count, changed)) { ... }</c>) with sortable,
+    /// resizable, and movable columns. Read <c>VirtualWindow rows = table.RowsOnScreen;</c> first inside the
+    /// <c>using</c> block, then describe each visible row with <see cref="TableRow{TMsg}"/>.
+    /// </summary>
     /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -2964,7 +3045,10 @@ public static partial class UiComponents
         return ui.Open(element);
     }
 
-    /// <inheritdoc cref="TableRowCore{TMsg}(Ui{TMsg}, TableState, int, string, int, string)"/>
+    /// <summary>
+    /// Opens one row inside a <see cref="Table{TMsg}"/>'s <c>using</c> block. Describe one child element per column
+    /// inside its <c>using</c> block; each receives its column's width, padding, and alignment when the row closes.
+    /// </summary>
     /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [SetsId]
     [Opens]
@@ -2997,7 +3081,10 @@ public static partial class UiComponents
         return ui.Open(element);
     }
 
-    /// <inheritdoc cref="SplitCore{TMsg}(Ui{TMsg}, SplitState, TMsg, string, int, string)"/>
+    /// <summary>
+    /// Opens a split container (<c>using (Split(state, changed)) { ... }</c>) with a draggable divider inserted between
+    /// its two child panes. Describe exactly two pane containers inside its <c>using</c> block.
+    /// </summary>
     /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -3029,7 +3116,14 @@ public static partial class UiComponents
         return ui.Open(element);
     }
 
-    /// <inheritdoc cref="DrawerCore{TMsg}(Ui{TMsg}, DrawerState, TMsg, string, int, string)"/>
+    /// <summary>
+    /// Opens a drawer (<c>using (Drawer(state, ToggleCommand)) { ... }</c>): a panel of the app's at the start, beside
+    /// what follows it, that closes and opens again on a spring, the rest widening as it goes. Describe two children
+    /// inside its <c>using</c>: the panel, then the page. In a window narrower than the state's
+    /// <see cref="DrawerState.OverlayBelow"/> the panel opens over the page, with a shade that closes it, as Escape
+    /// does, and the page out of reach meanwhile. <paramref name="toggle"/> is sent to close it; open and close it with
+    /// <see cref="DrawerState.Toggle"/>, from a <c>DrawerButton</c>.
+    /// </summary>
     /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -3061,7 +3155,10 @@ public static partial class UiComponents
         return ui.Open(element);
     }
 
-    /// <inheritdoc cref="DrawerButtonCore{TMsg}(Ui{TMsg}, DrawerState, TMsg, string, int, string)"/>
+    /// <summary>
+    /// The button that opens and closes a <c>Drawer</c>: the drawer's icon, read as expanded while the drawer shows,
+    /// and Ctrl+B (⌘B on a Mac) from anywhere in the window. Named "Sidebar" unless given a <c>label:</c>.
+    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> DrawerButton<TMsg>(
         this Ui<TMsg> ui,
@@ -3091,7 +3188,11 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="ExpanderCore{TMsg}(Ui{TMsg}, bool, TMsg, ReadOnlySpan{char}, string, int, string)"/>
+    /// <summary>
+    /// Opens an expander (<c>using (Expander(open, toggle, "Title")) { ... }</c>): a header button with a rotating
+    /// chevron and a collapsible body. Describe the body's content inside the <c>using</c> block every pass (open or
+    /// closed); disposing closes both the body and the expander.
+    /// </summary>
     /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -3124,7 +3225,11 @@ public static partial class UiComponents
         return ui.Open(element);
     }
 
-    /// <inheritdoc cref="ExpanderCore{TMsg}(Ui{TMsg}, bool, TMsg, ReadOnlySpan{char}, string, int, string)"/>
+    /// <summary>
+    /// Opens an expander (<c>using (Expander(open, toggle, "Title")) { ... }</c>): a header button with a rotating
+    /// chevron and a collapsible body. Describe the body's content inside the <c>using</c> block every pass (open or
+    /// closed); disposing closes both the body and the expander.
+    /// </summary>
     /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -3158,7 +3263,11 @@ public static partial class UiComponents
         return ui.Open(element);
     }
 
-    /// <inheritdoc cref="ExpanderCore{TMsg}(Ui{TMsg}, bool, TMsg, ReadOnlySpan{char}, string, int, string)"/>
+    /// <summary>
+    /// Opens an expander (<c>using (Expander(open, toggle, "Title")) { ... }</c>): a header button with a rotating
+    /// chevron and a collapsible body. Describe the body's content inside the <c>using</c> block every pass (open or
+    /// closed); disposing closes both the body and the expander.
+    /// </summary>
     /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -3191,7 +3300,10 @@ public static partial class UiComponents
         return ui.Open(element);
     }
 
-    /// <inheritdoc cref="AccordionCore{TMsg}(Ui{TMsg}, string, int, string)"/>
+    /// <summary>
+    /// Opens a bordered accordion (<c>using (Accordion()) { ... }</c>) holding
+    /// <see cref="ExpanderCore{TMsg}">Expander</see> sections separated by rules.
+    /// </summary>
     /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -3221,7 +3333,10 @@ public static partial class UiComponents
         return ui.Open(element);
     }
 
-    /// <inheritdoc cref="ToastsCore{TMsg}(Ui{TMsg}, ToastState, TMsg, string, int, string)"/>
+    /// <summary>
+    /// The toasts in <paramref name="state"/>, stacked in the window's bottom right corner, or the one a chained
+    /// <c>Pin</c> names: <c>.Pin(Align.End, Align.Start, 0, 96)</c> is the top right, 96 px down.
+    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Toasts<TMsg>(
         this Ui<TMsg> ui,
@@ -3251,7 +3366,12 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="ContextMenuCore{TMsg}(Ui{TMsg}, string, int, string)"/>
+    /// <summary>
+    /// Opens a context menu popup at <see cref="Ui{TMsg}.ContextPoint"/> (<c>using (ContextMenu().OnDismiss(...))</c>).
+    /// Put <see cref="MenuItemCore{TMsg}">MenuItem</see>, <see cref="MenuCheckCore{TMsg}">MenuCheck</see>,
+    /// <see cref="MenuHeadingCore{TMsg}">MenuHeading</see>, <see cref="MenuSeparator{TMsg}"/>, and
+    /// <see cref="SubMenuCore{TMsg}">SubMenu</see> calls inside its <c>using</c> block.
+    /// </summary>
     /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -3281,7 +3401,9 @@ public static partial class UiComponents
         return ui.Open(element);
     }
 
-    /// <inheritdoc cref="DialogTitleCore{TMsg}(Ui{TMsg}, ReadOnlySpan{char}, string, int, string)"/>
+    /// <summary>
+    /// A dialog's heading, first in its <c>using</c>. It also names the dialog for a screen reader.
+    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> DialogTitle<TMsg>(
         this Ui<TMsg> ui,
@@ -3310,7 +3432,9 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="DialogTitleCore{TMsg}(Ui{TMsg}, ReadOnlySpan{char}, string, int, string)"/>
+    /// <summary>
+    /// A dialog's heading, first in its <c>using</c>. It also names the dialog for a screen reader.
+    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> DialogTitle<TMsg>(
         this Ui<TMsg> ui,
@@ -3339,7 +3463,9 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="DialogTitleCore{TMsg}(Ui{TMsg}, ReadOnlySpan{char}, string, int, string)"/>
+    /// <summary>
+    /// A dialog's heading, first in its <c>using</c>. It also names the dialog for a screen reader.
+    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> DialogTitle<TMsg>(
         this Ui<TMsg> ui,
@@ -3368,7 +3494,10 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="MenuBarCore{TMsg}(Ui{TMsg}, string, int, string)"/>
+    /// <summary>
+    /// Opens a menu bar (<c>using (MenuBar()) { ... }</c>) holding <see cref="MenuTitleCore{TMsg}">MenuTitle</see>s
+    /// across the top of a window.
+    /// </summary>
     /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -3398,7 +3527,10 @@ public static partial class UiComponents
         return ui.Open(element);
     }
 
-    /// <inheritdoc cref="MenuTitleCore{TMsg}(Ui{TMsg}, bool, TMsg, ReadOnlySpan{char}, string, int, string)"/>
+    /// <summary>
+    /// Opens a title in a <see cref="MenuBar{TMsg}"/>: shaded while <paramref name="open"/>. Describe its
+    /// <see cref="Menu{TMsg}"/> inside its <c>using</c> block while <paramref name="open"/> is true.
+    /// </summary>
     /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -3428,7 +3560,10 @@ public static partial class UiComponents
         return ui.Open(element);
     }
 
-    /// <inheritdoc cref="MenuTitleCore{TMsg}(Ui{TMsg}, bool, TMsg, ReadOnlySpan{char}, string, int, string)"/>
+    /// <summary>
+    /// Opens a title in a <see cref="MenuBar{TMsg}"/>: shaded while <paramref name="open"/>. Describe its
+    /// <see cref="Menu{TMsg}"/> inside its <c>using</c> block while <paramref name="open"/> is true.
+    /// </summary>
     /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -3459,7 +3594,10 @@ public static partial class UiComponents
         return ui.Open(element);
     }
 
-    /// <inheritdoc cref="MenuTitleCore{TMsg}(Ui{TMsg}, bool, TMsg, ReadOnlySpan{char}, string, int, string)"/>
+    /// <summary>
+    /// Opens a title in a <see cref="MenuBar{TMsg}"/>: shaded while <paramref name="open"/>. Describe its
+    /// <see cref="Menu{TMsg}"/> inside its <c>using</c> block while <paramref name="open"/> is true.
+    /// </summary>
     /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -3489,16 +3627,14 @@ public static partial class UiComponents
         return ui.Open(element);
     }
 
-    /// <inheritdoc cref="MenuButtonCore{TMsg}(
-    ///     Ui{TMsg},
-    ///     bool,
-    ///     TMsg,
-    ///     ReadOnlySpan{char},
-    ///     ColorF?,
-    ///     float,
-    ///     string,
-    ///     int,
-    ///     string)"/>
+    /// <summary>
+    /// A button that opens a menu, its label and a small chevron, pressed while <paramref name="open"/>: an agent or
+    /// model picker. Put the <see cref="Menu{TMsg}"/> inside it while open,
+    /// <c>using (MenuButton("Build", _open, ToggleCommand)) { if (_open) { using (Menu(PopupPlacement.Above)
+    /// .OnDismiss(CloseCommand)) { ... } } }</c>, as a <see cref="MenuTitleCore{TMsg}">MenuTitle</see> takes its menu.
+    /// <paramref name="color"/> draws the label and chevron (muted, say; the theme's text if null) and
+    /// <paramref name="chevron"/> sizes the chevron; padding and the rest chain on the button it returns.
+    /// </summary>
     /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -3531,16 +3667,14 @@ public static partial class UiComponents
         return ui.Open(element);
     }
 
-    /// <inheritdoc cref="MenuButtonCore{TMsg}(
-    ///     Ui{TMsg},
-    ///     bool,
-    ///     TMsg,
-    ///     ReadOnlySpan{char},
-    ///     ColorF?,
-    ///     float,
-    ///     string,
-    ///     int,
-    ///     string)"/>
+    /// <summary>
+    /// A button that opens a menu, its label and a small chevron, pressed while <paramref name="open"/>: an agent or
+    /// model picker. Put the <see cref="Menu{TMsg}"/> inside it while open,
+    /// <c>using (MenuButton("Build", _open, ToggleCommand)) { if (_open) { using (Menu(PopupPlacement.Above)
+    /// .OnDismiss(CloseCommand)) { ... } } }</c>, as a <see cref="MenuTitleCore{TMsg}">MenuTitle</see> takes its menu.
+    /// <paramref name="color"/> draws the label and chevron (muted, say; the theme's text if null) and
+    /// <paramref name="chevron"/> sizes the chevron; padding and the rest chain on the button it returns.
+    /// </summary>
     /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -3573,16 +3707,14 @@ public static partial class UiComponents
         return ui.Open(element);
     }
 
-    /// <inheritdoc cref="MenuButtonCore{TMsg}(
-    ///     Ui{TMsg},
-    ///     bool,
-    ///     TMsg,
-    ///     ReadOnlySpan{char},
-    ///     ColorF?,
-    ///     float,
-    ///     string,
-    ///     int,
-    ///     string)"/>
+    /// <summary>
+    /// A button that opens a menu, its label and a small chevron, pressed while <paramref name="open"/>: an agent or
+    /// model picker. Put the <see cref="Menu{TMsg}"/> inside it while open,
+    /// <c>using (MenuButton("Build", _open, ToggleCommand)) { if (_open) { using (Menu(PopupPlacement.Above)
+    /// .OnDismiss(CloseCommand)) { ... } } }</c>, as a <see cref="MenuTitleCore{TMsg}">MenuTitle</see> takes its menu.
+    /// <paramref name="color"/> draws the label and chevron (muted, say; the theme's text if null) and
+    /// <paramref name="chevron"/> sizes the chevron; padding and the rest chain on the button it returns.
+    /// </summary>
     /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -3615,7 +3747,13 @@ public static partial class UiComponents
         return ui.Open(element);
     }
 
-    /// <inheritdoc cref="MenuCore{TMsg}(Ui{TMsg}, PopupPlacement, string, int, string)"/>
+    /// <summary>
+    /// Opens a menu popup (<c>using (Menu().OnDismiss(...)) { ... }</c>) inside an open
+    /// <see cref="MenuTitleCore{TMsg}">MenuTitle</see> or <see cref="SubMenuCore{TMsg}">SubMenu</see>. Put
+    /// <see cref="MenuItemCore{TMsg}">MenuItem</see>, <see cref="MenuCheckCore{TMsg}">MenuCheck</see>,
+    /// <see cref="MenuHeadingCore{TMsg}">MenuHeading</see>, <see cref="MenuSeparator{TMsg}"/>, and
+    /// <see cref="SubMenuCore{TMsg}">SubMenu</see> calls inside its <c>using</c> block.
+    /// </summary>
     /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -3646,15 +3784,9 @@ public static partial class UiComponents
         return ui.Open(element);
     }
 
-    /// <inheritdoc cref="MenuItemCore{TMsg}(
-    ///     Ui{TMsg},
-    ///     TMsg,
-    ///     ReadOnlySpan{char},
-    ///     KeyChord,
-    ///     VectorPath?,
-    ///     string,
-    ///     int,
-    ///     string)"/>
+    /// <summary>
+    /// A menu item: <paramref name="icon"/> if given, its label, and <paramref name="shortcut"/>'s name at the right.
+    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> MenuItem<TMsg>(
         this Ui<TMsg> ui,
@@ -3683,15 +3815,9 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="MenuItemCore{TMsg}(
-    ///     Ui{TMsg},
-    ///     TMsg,
-    ///     ReadOnlySpan{char},
-    ///     KeyChord,
-    ///     VectorPath?,
-    ///     string,
-    ///     int,
-    ///     string)"/>
+    /// <summary>
+    /// A menu item: <paramref name="icon"/> if given, its label, and <paramref name="shortcut"/>'s name at the right.
+    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> MenuItem<TMsg>(
         this Ui<TMsg> ui,
@@ -3721,15 +3847,9 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="MenuItemCore{TMsg}(
-    ///     Ui{TMsg},
-    ///     TMsg,
-    ///     ReadOnlySpan{char},
-    ///     KeyChord,
-    ///     VectorPath?,
-    ///     string,
-    ///     int,
-    ///     string)"/>
+    /// <summary>
+    /// A menu item: <paramref name="icon"/> if given, its label, and <paramref name="shortcut"/>'s name at the right.
+    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> MenuItem<TMsg>(
         this Ui<TMsg> ui,
@@ -3759,16 +3879,9 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="MenuCheckCore{TMsg}(
-    ///     Ui{TMsg},
-    ///     bool,
-    ///     TMsg,
-    ///     ReadOnlySpan{char},
-    ///     KeyChord,
-    ///     VectorPath?,
-    ///     string,
-    ///     int,
-    ///     string)"/>
+    /// <summary>
+    /// A menu item that is checked or not, with a check mark at the right while <paramref name="isChecked"/>.
+    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> MenuCheck<TMsg>(
         this Ui<TMsg> ui,
@@ -3799,16 +3912,9 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="MenuCheckCore{TMsg}(
-    ///     Ui{TMsg},
-    ///     bool,
-    ///     TMsg,
-    ///     ReadOnlySpan{char},
-    ///     KeyChord,
-    ///     VectorPath?,
-    ///     string,
-    ///     int,
-    ///     string)"/>
+    /// <summary>
+    /// A menu item that is checked or not, with a check mark at the right while <paramref name="isChecked"/>.
+    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> MenuCheck<TMsg>(
         this Ui<TMsg> ui,
@@ -3839,16 +3945,9 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="MenuCheckCore{TMsg}(
-    ///     Ui{TMsg},
-    ///     bool,
-    ///     TMsg,
-    ///     ReadOnlySpan{char},
-    ///     KeyChord,
-    ///     VectorPath?,
-    ///     string,
-    ///     int,
-    ///     string)"/>
+    /// <summary>
+    /// A menu item that is checked or not, with a check mark at the right while <paramref name="isChecked"/>.
+    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> MenuCheck<TMsg>(
         this Ui<TMsg> ui,
@@ -3879,7 +3978,7 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="MenuHeadingCore{TMsg}(Ui{TMsg}, ReadOnlySpan{char}, string, int, string)"/>
+    /// <summary>A heading over a group of menu items, muted and small.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> MenuHeading<TMsg>(
         this Ui<TMsg> ui,
@@ -3908,7 +4007,7 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="MenuHeadingCore{TMsg}(Ui{TMsg}, ReadOnlySpan{char}, string, int, string)"/>
+    /// <summary>A heading over a group of menu items, muted and small.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> MenuHeading<TMsg>(
         this Ui<TMsg> ui,
@@ -3937,7 +4036,7 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="MenuHeadingCore{TMsg}(Ui{TMsg}, ReadOnlySpan{char}, string, int, string)"/>
+    /// <summary>A heading over a group of menu items, muted and small.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> MenuHeading<TMsg>(
         this Ui<TMsg> ui,
@@ -3966,7 +4065,7 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="MenuSeparatorCore{TMsg}(Ui{TMsg}, string, int, string)"/>
+    /// <summary>A line between groups of menu items.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> MenuSeparator<TMsg>(
         this Ui<TMsg> ui,
@@ -3994,15 +4093,7 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="SubMenuCore{TMsg}(
-    ///     Ui{TMsg},
-    ///     bool,
-    ///     TMsg,
-    ///     ReadOnlySpan{char},
-    ///     VectorPath?,
-    ///     string,
-    ///     int,
-    ///     string)"/>
+    /// <summary>A menu item that opens a submenu, with a chevron at the right; shaded while open.</summary>
     /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -4033,15 +4124,7 @@ public static partial class UiComponents
         return ui.Open(element);
     }
 
-    /// <inheritdoc cref="SubMenuCore{TMsg}(
-    ///     Ui{TMsg},
-    ///     bool,
-    ///     TMsg,
-    ///     ReadOnlySpan{char},
-    ///     VectorPath?,
-    ///     string,
-    ///     int,
-    ///     string)"/>
+    /// <summary>A menu item that opens a submenu, with a chevron at the right; shaded while open.</summary>
     /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -4073,15 +4156,7 @@ public static partial class UiComponents
         return ui.Open(element);
     }
 
-    /// <inheritdoc cref="SubMenuCore{TMsg}(
-    ///     Ui{TMsg},
-    ///     bool,
-    ///     TMsg,
-    ///     ReadOnlySpan{char},
-    ///     VectorPath?,
-    ///     string,
-    ///     int,
-    ///     string)"/>
+    /// <summary>A menu item that opens a submenu, with a chevron at the right; shaded while open.</summary>
     /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -4113,7 +4188,11 @@ public static partial class UiComponents
         return ui.Open(element);
     }
 
-    /// <inheritdoc cref="TitleBarCore{TMsg}(Ui{TMsg}, string, int, string)"/>
+    /// <summary>
+    /// A title bar for a window with a custom frame: a row across the top, as high as the desktop's own
+    /// (<see cref="Ui{TMsg}.TitleBarHeight"/>), that moves the window when dragged, maximizes or restores it on a
+    /// double click and opens the system's window menu on a right click.
+    /// </summary>
     /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -4143,7 +4222,10 @@ public static partial class UiComponents
         return ui.Open(element);
     }
 
-    /// <inheritdoc cref="ListBoxCore{TMsg}(Ui{TMsg}, string, int, string)"/>
+    /// <summary>
+    /// A list the user picks one row of, its rows <see cref="ListItemCore{TMsg}"/>: one Tab stop, Up and Down moving
+    /// the selection. Given no height it fits its rows; given one they don't fit, it scrolls.
+    /// </summary>
     /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -4173,7 +4255,10 @@ public static partial class UiComponents
         return ui.Open(element);
     }
 
-    /// <inheritdoc cref="ListItemCore{TMsg}(Ui{TMsg}, bool, TMsg, string, int, string)"/>
+    /// <summary>
+    /// A row of a <c>ListBox</c>, holding what goes in its <c>using</c>. It shows <paramref name="selected"/> and runs
+    /// <paramref name="select"/> when it's chosen. Rows that come, go or move need an <c>id:</c>.
+    /// </summary>
     /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -4205,7 +4290,13 @@ public static partial class UiComponents
         return ui.Open(element);
     }
 
-    /// <inheritdoc cref="FieldCore{TMsg}(Ui{TMsg}, string, string?, string?, string, int, string)"/>
+    /// <summary>
+    /// Opens a labelled form field (<c>using (Field("Email", error, hint)) { ... }</c>). Describe the input control
+    /// (such as <c>TextField</c>, <c>Select</c>, or <c>NumberField</c>) inside its <c>using</c> block; the label,
+    /// error styling, and hint are wired automatically when it closes. An empty label keeps the label's line and names
+    /// nothing: in a row of fields aligned to their tops, <c>using (Field("")) { Button(...); }</c> lines a button up
+    /// with the controls, and an error under one field moves none of them.
+    /// </summary>
     /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -4235,7 +4326,10 @@ public static partial class UiComponents
         return ui.Open(element);
     }
 
-    /// <inheritdoc cref="MessageBoxCore{TMsg}"/>
+    /// <summary>
+    /// A dialog that tells the person something, with an OK button. Describe it while it should show: it has no
+    /// <c>using</c>, and <paramref name="ok"/> runs on OK, Enter or Escape, for the app to stop describing it.
+    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> MessageBox<TMsg>(
         this Ui<TMsg> ui,
@@ -4266,7 +4360,12 @@ public static partial class UiComponents
         return element;
     }
 
-    /// <inheritdoc cref="ConfirmCore{TMsg}"/>
+    /// <summary>
+    /// A dialog that asks before doing something, with a button to do it, saying <paramref name="confirmLabel"/>, and
+    /// a Cancel button. Describe it while it should show: it has no <c>using</c>. <paramref name="cancel"/> runs on
+    /// Cancel or Escape. <see cref="ButtonKind.Destructive"/> as <paramref name="kind"/> is for what can't be undone:
+    /// Enter then cancels.
+    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Element<TMsg> Confirm<TMsg>(
         this Ui<TMsg> ui,

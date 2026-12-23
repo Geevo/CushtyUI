@@ -22,6 +22,7 @@ public sealed class TimeState : StepperState, IValueSource
     private int _minutes; // since midnight
     private bool _empty;
 
+    /// <summary>A time field with a starting time, or empty, and the earliest and latest it takes.</summary>
     /// <param name="value">The starting time, or null for none: a field that may be left empty.</param>
     /// <param name="min">The earliest time it takes (default: midnight).</param>
     /// <param name="max">The latest (default: 23:59).</param>
@@ -156,6 +157,7 @@ public sealed class TimeState : StepperState, IValueSource
         return Set(to < _min || to > _max ? from : to);
     }
 
+    /// <inheritdoc/>
     protected override bool OnSetValue(double value)
     {
         if (double.IsNaN(value))

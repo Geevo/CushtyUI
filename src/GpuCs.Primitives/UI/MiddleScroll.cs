@@ -8,7 +8,7 @@ namespace GpuCs.UI;
 /// key or the wheel. Held while moved, it ends when let go. It knows the press and the pointer, and the tree what
 /// scrolls.
 /// </summary>
-public sealed class MiddleScroll
+internal sealed class MiddleScroll
 {
     /// <summary>How far the pointer goes from where it was pressed before anything scrolls (logical px).</summary>
     public const float DeadZone = 12;

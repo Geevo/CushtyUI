@@ -13,6 +13,9 @@ using GpuCs.UI;
 
 namespace GpuCs.Hosting;
 
+/// <summary>
+/// What a <see cref="HeadlessHost"/> starts with: its window, fonts, theme settings and whether it draws.
+/// </summary>
 public sealed record HeadlessOptions
 {
     /// <summary>The main window's title (what <c>windows</c> lists).</summary>
@@ -20,7 +23,9 @@ public sealed record HeadlessOptions
 
     /// <summary>Viewport size in logical pixels.</summary>
     public int Width { get; init; } = 960;
+    /// <inheritdoc cref="Width"/>
     public int Height { get; init; } = 640;
+    /// <summary>Physical px per logical px: 2 is a high-density screen.</summary>
     public float Scale { get; init; } = 1;
 
     /// <summary>Fonts for text (the caller keeps ownership). Null: no text is shaped or drawn.</summary>
@@ -69,6 +74,7 @@ public sealed record HeadlessOptions
     /// The smallest the app lets its window be (its <see cref="WindowOptions.MinWidth"/>): <c>sweep</c> checks there.
     /// </summary>
     public int MinWidth { get; init; }
+    /// <inheritdoc cref="MinWidth"/>
     public int MinHeight { get; init; }
 
     /// <summary>
@@ -91,6 +97,7 @@ public sealed record HeadlessOptions
 
     /// <summary>Where the main window's top-left is, as <c>WindowOptions.X</c>; null for unknown.</summary>
     public int? X { get; init; }
+    /// <inheritdoc cref="X"/>
     public int? Y { get; init; }
 
     /// <summary>
@@ -104,6 +111,7 @@ public sealed record HeadlessOptions
     /// <see cref="IconSize"/> px square.
     /// </summary>
     public byte[]? Icon { get; init; }
+    /// <summary>The px an SVG <see cref="Icon"/> is drawn at, square.</summary>
     public int IconSize { get; init; } = 128;
 
     /// <summary>As <see cref="DesktopOptions.QuitWhenLastWindowCloses"/>.</summary>
@@ -138,6 +146,7 @@ public sealed class HeadlessWindowControls : IWindowControls
         }
     }
 
+    /// <summary>Whether the window is maximized.</summary>
     public bool IsMaximized => State == WindowState.Maximized;
 
     /// <summary>Times the app minimised the window.</summary>
@@ -177,10 +186,13 @@ public sealed class HeadlessWindowControls : IWindowControls
     /// </summary>
     public bool IsResizing { get; internal set; }
 
+    /// <summary>Counts a call for the user's attention, in <see cref="AttentionRequests"/>.</summary>
     public void RequestAttention() => AttentionRequests++;
 
+    /// <summary>Adds the app's answer to a close request to <see cref="CloseAnswers"/>.</summary>
     public void AnswerClose(bool closing) => CloseAnswers.Add(closing);
 
+    /// <summary>Sets <see cref="Buttons"/>.</summary>
     public void SetButtons(bool minimize, bool maximize) => Buttons = (minimize, maximize);
 
     /// <summary>Times the app handed the pointer to the system to move the window.</summary>
@@ -210,14 +222,17 @@ public sealed class HeadlessWindowControls : IWindowControls
     /// </summary>
     internal int ScreenAsked { get; private set; }
 
+    /// <summary>Minimizes the window, and counts it in <see cref="Minimized"/>.</summary>
     public void Minimize()
     {
         Minimized++;
         State = WindowState.Minimized;
     }
 
+    /// <summary>Maximizes the window, or restores it when it is maximized.</summary>
     public void ToggleMaximize() => State = IsMaximized ? WindowState.Normal : WindowState.Maximized;
 
+    /// <summary>Puts the window in another state.</summary>
     public void SetState(WindowState state)
     {
         if (state == WindowState.Minimized)
@@ -229,6 +244,7 @@ public sealed class HeadlessWindowControls : IWindowControls
         State = state;
     }
 
+    /// <summary>Moves or resizes the window; a null X or Y keeps the position.</summary>
     public void SetBounds(WindowBounds bounds)
     {
         WindowBounds restored = RestoredBounds;
@@ -239,18 +255,23 @@ public sealed class HeadlessWindowControls : IWindowControls
     // A size the app set, which the viewport takes while the window is normal.
     internal Action<WindowBounds>? BoundsSet;
 
+    /// <summary>Sets <see cref="TopMost"/>.</summary>
     public void SetTopMost(bool topMost)
     {
         TopMost = topMost;
         StateChanged?.Invoke();
     }
 
+    /// <summary>Counts a drag of the title bar, in <see cref="Moves"/>.</summary>
     public bool BeginMove()
     {
         Moves++;
         return true;
     }
 
+    /// <summary>
+    /// Records the edge the window is resized from. False where <see cref="Capabilities"/> has no resize.
+    /// </summary>
     public bool BeginResize(FrameEdge edge)
     {
         if ((Capabilities & WindowCapabilities.Resize) == 0)
@@ -262,6 +283,7 @@ public sealed class HeadlessWindowControls : IWindowControls
         return true;
     }
 
+    /// <summary>Records where the window menu was asked for.</summary>
     public bool ShowWindowMenu(float x, float y)
     {
         if ((Capabilities & WindowCapabilities.WindowMenu) == 0)
@@ -276,6 +298,7 @@ public sealed class HeadlessWindowControls : IWindowControls
     /// <summary>Each title the app gave the window after it opened, in order.</summary>
     public List<string> Titles { get; } = [];
 
+    /// <summary>Records the window's new title.</summary>
     public void SetTitle(string title) => Titles.Add(title);
 
     /// <summary>Each drag out of the window the app began, in order, with how to end it.</summary>
@@ -298,6 +321,7 @@ public sealed class HeadlessWindowControls : IWindowControls
     /// <summary>Whether drags out can begin, true unless a test says otherwise to try a system with none.</summary>
     public bool CanDragOut { get; set; } = true;
 
+    /// <summary>Records what the app dragged out to another app, in <see cref="DragsOut"/>.</summary>
     public bool BeginDragOut(DragOutData data, Action<DragOutResult> ended)
     {
         if (!CanDragOut)
@@ -316,6 +340,7 @@ public sealed class HeadlessWindowControls : IWindowControls
 /// </summary>
 public sealed class HeadlessDragOut(DragOutData data, Action<DragOutResult> ended)
 {
+    /// <summary>What the drag carries: its text and files.</summary>
     public DragOutData Data { get; } = data;
 
     /// <summary>How it ended, once it has.</summary>
@@ -342,14 +367,19 @@ public sealed class HeadlessTextInput : ITextInputHost
 {
     private readonly HeldText _held;
 
+    /// <summary>Text input with an empty clipboard of its own.</summary>
     public HeadlessTextInput() => _held = new HeldText();
 
     /// <summary>A further window's, with the clipboard and the primary selection of <paramref name="first"/>.</summary>
     internal HeadlessTextInput(HeadlessTextInput first) => _held = first._held;
 
+    /// <summary>The app takes typed text now: a field has the focus.</summary>
     public bool Active { get; private set; }
+    /// <summary>The field being typed in, logical px in the window: where an input method puts its list.</summary>
     public RectF Area { get; private set; }
+    /// <summary>Where the caret is, from <see cref="Area"/>'s left, logical px.</summary>
     public float CaretX { get; private set; }
+    /// <summary>The clipboard's plain text: what the app copied, or what a test puts there to paste.</summary>
     public string Clipboard
     {
         get => _held.Text;
@@ -359,11 +389,15 @@ public sealed class HeadlessTextInput : ITextInputHost
     /// <summary>The pointer shape the app last asked for.</summary>
     public PointerCursor Cursor { get; private set; }
 
+    /// <inheritdoc/>
     public void SetCursor(PointerCursor cursor) => Cursor = cursor;
 
+    /// <inheritdoc/>
     public void StartTextInput() => Active = true;
+    /// <inheritdoc/>
     public void StopTextInput() => Active = false;
 
+    /// <inheritdoc/>
     public void SetTextInputArea(RectF area, float caretX)
     {
         Area = area;
@@ -391,8 +425,10 @@ public sealed class HeadlessTextInput : ITextInputHost
         set => _held.Image = value;
     }
 
+    /// <inheritdoc/>
     public void SetClipboardText(ReadOnlySpan<char> text) => SetClipboard(text, []);
 
+    /// <inheritdoc/>
     public void SetClipboard(ReadOnlySpan<char> text, ReadOnlySpan<char> html)
     {
         Clipboard = text.ToString();
@@ -401,10 +437,13 @@ public sealed class HeadlessTextInput : ITextInputHost
         ClipboardImage = null;
     }
 
+    /// <inheritdoc/>
     public IReadOnlyList<string> GetClipboardFiles() => ClipboardFiles;
 
+    /// <inheritdoc/>
     public byte[]? GetClipboardImage() => ClipboardImage;
 
+    /// <inheritdoc/>
     public int GetClipboardText(ref char[] buffer) => Read(Clipboard, ref buffer);
 
     /// <summary>
@@ -417,6 +456,7 @@ public sealed class HeadlessTextInput : ITextInputHost
         set => SetPrimarySelection(value);
     }
 
+    /// <inheritdoc/>
     public void SetPrimarySelection(ReadOnlySpan<char> text)
     {
         if (_held.Primary.Length < text.Length)
@@ -428,6 +468,7 @@ public sealed class HeadlessTextInput : ITextInputHost
         _held.PrimaryLength = text.Length;
     }
 
+    /// <inheritdoc/>
     public int GetPrimarySelection(ref char[] buffer)
     {
         if (buffer.Length < _held.PrimaryLength)
@@ -439,6 +480,7 @@ public sealed class HeadlessTextInput : ITextInputHost
         return _held.PrimaryLength;
     }
 
+    /// <inheritdoc/>
     public int GetClipboardHtml(ref char[] buffer) => Read(ClipboardHtml, ref buffer);
 
     private static int Read(string text, ref char[] buffer)
@@ -475,6 +517,7 @@ public sealed class HeadlessFileDialogs : IFileDialogHost
     /// <summary>Dialogs shown and not answered yet, oldest first.</summary>
     public IReadOnlyList<FileDialog> Pending => _pending.ConvertAll(pending => pending.Dialog);
 
+    /// <summary>How many dialogs wait for an answer.</summary>
     public int Count => _pending.Count;
 
     void IFileDialogHost.Show(FileDialog dialog, int id, Action<FileDialogResult> done) =>
@@ -582,6 +625,7 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
         return GpuCs.Imaging.ImageSource.FromPixels(icon.Width, icon.Height, icon.Rgba);
     }
 
+    /// <summary>Opens the app with no window on screen. Dispose of it to close the app.</summary>
     public HeadlessHost(AppBase app, HeadlessOptions? options = null)
         : this(app, options ?? new HeadlessOptions(), null, null)
     {
@@ -754,12 +798,14 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
     /// The AT-SPI bridge when <see cref="HeadlessOptions.Accessibility"/> asked for one (it connects in the
     /// background).
     /// </summary>
-    public AtSpiBridge? AccessibilityBridge { get; }
+    internal AtSpiBridge? AccessibilityBridge { get; }
 
+    /// <summary>What the app's hooks are given: its clock, size, theme and clipboard.</summary>
     public UiContext Ui { get; }
 
     /// <summary>This host's window (the main one, or one the app opened).</summary>
     public AppWindow Window => Ui.Window!;
+    /// <summary>The window's title now.</summary>
     public string Title => Window.Title;
 
     /// <summary>Every open window's host, the main one first.</summary>
@@ -807,17 +853,21 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
 
     /// <summary>File dialogs the app showed, waiting for an answer (shared by all windows).</summary>
     public HeadlessFileDialogs FileDialogs { get; }
+    /// <summary>The time the app lives by. It stands still until a call here or the test moves it on.</summary>
     public ManualAnimationClock Clock { get; }
+    /// <summary>The time on <see cref="Clock"/>, in seconds.</summary>
     public double Now => Clock.Now;
-    public Compositor Compositor { get; }
-    public PresentationSnapshot Snapshot { get; }
+    internal Compositor Compositor { get; }
+    internal PresentationSnapshot Snapshot { get; }
+    /// <summary>The clipboard, the pointer's shape and what a field asked of the keyboard.</summary>
     public HeadlessTextInput TextInput { get; }
-    public GlyphCache? GlyphCache => _glyphs;
+    internal GlyphCache? GlyphCache => _glyphs;
 
     /// <summary>
     /// Glass backdrops the last rendered frame drew over, and how many of them it captured and blurred (not reused).
     /// </summary>
     public int LastBackdropSegments => _renderer?.LastBackdropSegments ?? 0;
+    /// <summary>Of <see cref="LastBackdropSegments"/>, those captured and blurred anew rather than reused.</summary>
     public int LastBackdropBlurs => _renderer?.LastBackdropBlurs ?? 0;
     /// <summary>
     /// Layers the last frame drew: groups faded as one (see <see cref="GpuCs.Scene.Scene.EndLayer"/>).
@@ -1029,6 +1079,7 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
     /// </summary>
     public long AppRenderAllocatedBytes => _root._windows.Sum(
         window => window._app is IInspected inspected ? inspected.AppRenderAllocatedBytes : 0);
+    /// <summary>How many times events were handled and a frame made.</summary>
     public int Pumps => _root._pumps;
 
     /// <summary>The hot reload patches every window's app has had (see <see cref="HotReload"/>).</summary>
@@ -1048,6 +1099,7 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
             return patches;
         }
     }
+    /// <summary>Of <see cref="Pumps"/>, those in which the app's thread allocated.</summary>
     public int AllocatingPumps => _root._allocatingPumps;
     private long _allocated;
     private int _pumps, _allocatingPumps;
@@ -1537,7 +1589,7 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
     /// Where the renderer records each frame's GPU time in µs (render passes and blurs), when the device has
     /// timestamp queries; null to stop. Times arrive a frame or two late.
     /// </summary>
-    public SampleWindow? GpuTimes
+    internal SampleWindow? GpuTimes
     {
         get => _renderer?.GpuTimes;
         set
@@ -1649,6 +1701,7 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
 
     // Input --------------------------------------------------------------------------------------
 
+    /// <summary>Moves the mouse to a point in the window, logical px, and handles it.</summary>
     public void PointerMove(float x, float y, KeyModifiers modifiers = KeyModifiers.None)
     {
         Post(new PlatformEvent { Kind = PlatformEventKind.PointerMove, X = x, Y = y, Modifiers = modifiers });
@@ -1982,6 +2035,7 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
         Pump();
     }
 
+    /// <summary>Presses and lets go of a key (<see cref="Keys"/>) with these modifiers held, and handles it.</summary>
     public void Key(int key, KeyModifiers modifiers = KeyModifiers.None)
     {
         Post(new PlatformEvent { Kind = PlatformEventKind.KeyDown, Key = key, Modifiers = modifiers });
@@ -2057,7 +2111,7 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
         _app is IInspected inspected ? inspected.ContainerAnswers : (0, 0);
 
     /// <summary>The window's elements as the inspector reads them, with the app's file and line for each.</summary>
-    public IElementInspector Elements => _app is IInspected inspected
+    internal IElementInspector Elements => _app is IInspected inspected
         ? inspected.Elements
         : throw new InvalidOperationException("The app has no element tree (not a UiApp).");
 
@@ -2212,6 +2266,7 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
         return Role.TextField;
     }
 
+    /// <inheritdoc/>
     public void Dispose()
     {
         if (_root == this)

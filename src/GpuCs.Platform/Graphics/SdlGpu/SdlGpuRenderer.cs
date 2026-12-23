@@ -14,7 +14,7 @@ namespace GpuCs.Graphics.SdlGpu;
 /// Thread-affine: create, render, and dispose on the same (render) thread.
 /// Steady-state frames perform zero managed allocations.
 /// </summary>
-public sealed unsafe partial class SdlGpuRenderer : IRenderer
+internal sealed unsafe partial class SdlGpuRenderer : IRenderer
 {
     [StructLayout(LayoutKind.Sequential)]
     private struct Globals

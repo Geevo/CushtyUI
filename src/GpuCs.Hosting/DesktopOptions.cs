@@ -25,6 +25,9 @@ public sealed record DesktopOptions
     public byte[]? Icon { get; init; }
     /// <summary>The px an SVG <see cref="Icon"/> is drawn at, square.</summary>
     public int IconSize { get; init; } = 128;
+    /// <summary>
+    /// How frames are timed to the display: locked to its refresh unless set here or by <c>GPUCS_PACING</c>.
+    /// </summary>
     public PresentPacing Pacing { get; init; } = PacingFromEnvironment();
     /// <summary>Which GPU rendering backend to use (<c>GPUCS_RENDERER=sdl</c>, say, when Auto).</summary>
     public RendererBackend Renderer { get; init; } = RendererBackend.Auto;

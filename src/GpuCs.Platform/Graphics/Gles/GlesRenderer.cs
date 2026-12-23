@@ -13,7 +13,7 @@ namespace GpuCs.Graphics.Gles;
 /// read from storage buffers elsewhere is in float textures here. Thread-affine: create, render, and dispose on the
 /// same (render) thread. Steady-state frames perform zero managed allocations.
 /// </summary>
-public sealed unsafe partial class GlesRenderer : IRenderer
+internal sealed unsafe partial class GlesRenderer : IRenderer
 {
     /// <summary>Texels a row of a buffer's texture: the shaders' data_texel divides by it.</summary>
     internal const int DataWidth = 1024;

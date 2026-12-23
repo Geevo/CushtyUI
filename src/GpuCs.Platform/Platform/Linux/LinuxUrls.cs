@@ -4,7 +4,7 @@ namespace GpuCs.Platform.Linux;
 /// Opens web and mail links with the desktop's browser or mail app, through xdg-open as SDL_OpenURL does. Anything
 /// else is refused (<see cref="Links.CanOpen"/>): the desktop would run the program a file or share names.
 /// </summary>
-public static class LinuxUrls
+internal static class LinuxUrls
 {
     public static bool Open(string url)
     {

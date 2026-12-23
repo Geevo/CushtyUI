@@ -118,16 +118,22 @@ public abstract partial class UiView<TMsg> : IUiHost<TMsg> where TMsg : struct
     protected AppWindow Window =>
         Running.Window ?? throw new InvalidOperationException("This host has no window.");
 
-    /// <inheritdoc cref="UiContext.BeginWindowMove"/>
+    /// <summary>
+    /// Hands the pointer, held down on the app's title bar, to the system to move the window. The system keeps it
+    /// until the button is released, and the release doesn't reach the app. False where the platform can't.
+    /// </summary>
     protected bool BeginWindowMove() => Running.BeginWindowMove();
 
-    /// <inheritdoc cref="UiContext.BeginWindowResize"/>
+    /// <summary>
+    /// Hands the pointer, held down on an edge the app draws, to the system to resize the window from
+    /// <paramref name="edge"/>. False where the platform can't (<see cref="WindowCapabilities.Resize"/>).
+    /// </summary>
     protected bool BeginWindowResize(FrameEdge edge) => Running.BeginWindowResize(edge);
 
     /// <summary>Opens the system's window menu at the pointer. False where the platform has none.</summary>
     protected bool ShowWindowMenu() => RunningApp.ShowWindowMenuAtPointer();
 
-    /// <inheritdoc cref="UiContext.ShowWindowMenu"/>
+    /// <summary>Opens the system's window menu (move, size, minimize, close) at (x, y) in logical px.</summary>
     protected bool ShowWindowMenu(float x, float y) => Running.ShowWindowMenu(x, y);
 
     /// <summary>Whether this runs under <c>--headless</c> or in a test, with no desktop to open a file manager on.
@@ -174,6 +180,9 @@ public abstract partial class UiView<TMsg> : IUiHost<TMsg> where TMsg : struct
 
     /// <inheritdoc cref="UiApp{TMsg}.ScrollIntoView(ElementLocator)"/>
     protected void ScrollIntoView(ElementLocator element) => RunningApp.ScrollIntoView(element);
+
+    /// <inheritdoc cref="UiApp{TMsg}.ScrollToBlock"/>
+    protected bool ScrollToBlock(ElementId document, int block) => RunningApp.ScrollToBlock(document, block);
 
     /// <inheritdoc cref="UiApp{TMsg}.Highlight(ElementLocator, BoxShadow, double)"/>
     protected void Highlight(ElementLocator element, BoxShadow glow, double seconds) =>

@@ -57,6 +57,9 @@ public sealed class UiContext : ICompositorSink
         app.OnRest(this);
     }
 
+    /// <summary>
+    /// The clock the window's animations and timers run by; <see cref="Now"/> is its time. A test's can be set by hand.
+    /// </summary>
     public AnimationClock Clock { get; }
 
     /// <summary>Platform text input (IME, clipboard) for text fields; null when the host has none.</summary>
@@ -437,7 +440,7 @@ public sealed class UiContext : ICompositorSink
     internal void BeginInput(long stopwatchTimestamp) => _inputTimestamp = stopwatchTimestamp;
     internal void EndInput() => _inputTimestamp = 0;
 
-    public void Send(CompositorCommand command)
+    internal void Send(CompositorCommand command)
     {
         if (ReducedMotion)
         {
@@ -498,24 +501,24 @@ public sealed class UiContext : ICompositorSink
         return true;
     }
 
-    public void CreateVisual(int id) => Send(CompositorCommand.Create(id, Now));
-    public void RemoveVisual(int id) => Send(CompositorCommand.Remove(id, Now));
+    internal void CreateVisual(int id) => Send(CompositorCommand.Create(id, Now));
+    internal void RemoveVisual(int id) => Send(CompositorCommand.Remove(id, Now));
 
-    public void Set(int id, VisualProperty property, Vector4 value) =>
+    internal void Set(int id, VisualProperty property, Vector4 value) =>
         Send(CompositorCommand.Set(id, property, value, Now));
 
-    public void Animate(int id, VisualProperty property, Vector4 value, in SpringSpec spring) =>
+    internal void Animate(int id, VisualProperty property, Vector4 value, in SpringSpec spring) =>
         Send(CompositorCommand.Animate(id, property, value, spring, Now));
 
-    public void SetBounds(int id, RectF bounds)
+    internal void SetBounds(int id, RectF bounds)
         => Set(id, VisualProperty.Bounds, new Vector4(bounds.X, bounds.Y, bounds.Width, bounds.Height));
-    public void AnimateBounds(int id, RectF bounds, in SpringSpec spring)
+    internal void AnimateBounds(int id, RectF bounds, in SpringSpec spring)
         => Animate(id, VisualProperty.Bounds, new Vector4(bounds.X, bounds.Y, bounds.Width, bounds.Height), spring);
-    public void SetFill(int id, ColorF colour) => Set(id, VisualProperty.Fill, colour.ToVector4());
-    public void AnimateFill(int id, ColorF colour, in SpringSpec spring)
+    internal void SetFill(int id, ColorF colour) => Set(id, VisualProperty.Fill, colour.ToVector4());
+    internal void AnimateFill(int id, ColorF colour, in SpringSpec spring)
         => Animate(id, VisualProperty.Fill, colour.ToVector4(), spring);
 
-    public void SetBackground(ColorF color) => Send(CompositorCommand.Background(color, Now));
+    internal void SetBackground(ColorF color) => Send(CompositorCommand.Background(color, Now));
 
     /// <summary>Publishes all commands sent since the last commit and wakes the render thread.</summary>
     public void Commit() => _queue.Commit();

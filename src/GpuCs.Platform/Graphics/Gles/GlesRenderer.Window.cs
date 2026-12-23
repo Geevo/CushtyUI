@@ -4,7 +4,7 @@ using GpuCs.Rendering;
 namespace GpuCs.Graphics.Gles;
 
 // The EGL context and the window's surface, starting and presenting a frame, and reading one back.
-public sealed unsafe partial class GlesRenderer
+internal sealed unsafe partial class GlesRenderer
 {
     private const int MostConfigs = 64;
     private const ulong FenceWaitNanoseconds = 1_000_000_000;

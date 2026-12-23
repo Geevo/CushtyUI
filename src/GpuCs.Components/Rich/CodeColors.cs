@@ -32,6 +32,7 @@ public record struct CodeColors(
     /// </summary>
     public ColorF Constant { get; init; }
 
+    /// <summary>The colour for this kind of token.</summary>
     public readonly ColorF Of(CodeToken token) => token switch
     {
         CodeToken.Operator => Operator.A > 0 ? Operator : Punctuation,

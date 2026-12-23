@@ -5,7 +5,7 @@ namespace GpuCs.UI;
 // What a text field marks on its text: the app's marks (TextMarks), a wavy line under each in its kind's colour, as an
 // editor marks what a compiler found; its find matches (TextMatches); and its selection while another element has the
 // focus (a find box beside it), paler, as an editor keeps showing it. Marks draws them.
-public sealed partial class ElementTree<TMsg>
+internal sealed partial class ElementTree<TMsg>
 {
     private readonly Marks _marks;
 

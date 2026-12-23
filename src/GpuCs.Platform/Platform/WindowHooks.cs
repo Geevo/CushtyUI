@@ -4,7 +4,7 @@ namespace GpuCs.Platform;
 /// What the host hangs on the desktop's windows, whichever window system made them: set once by the host, called on
 /// the main thread from inside a window procedure.
 /// </summary>
-public static class WindowHooks
+internal static class WindowHooks
 {
     /// <summary>
     /// Windows: answers a <c>WM_GETOBJECT</c> (a UI Automation client asking for the window's provider): true with the

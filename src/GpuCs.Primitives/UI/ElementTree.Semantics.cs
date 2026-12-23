@@ -8,7 +8,7 @@ namespace GpuCs.UI;
 
 // The semantic tree: roles, names and states read from the element tree on demand. Nothing here runs
 // per frame; it allocates the list it returns.
-public sealed partial class ElementTree<TMsg>
+internal sealed partial class ElementTree<TMsg>
 {
     /// <inheritdoc/>
     public IReadOnlyList<SemanticNode> GetSemantics()

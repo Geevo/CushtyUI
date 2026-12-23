@@ -2,7 +2,6 @@
   <PropertyGroup>
     <RootNamespace>GpuCs</RootNamespace>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
-    <NoWarn>$(NoWarn);CS1591</NoWarn>
   </PropertyGroup>
   <!-- gpu-cs's own words (Words/en.txt), made into GpuCsWords by the generator; an app ships them in its languages.
        The page analyzers' checks are for apps, not for the controls they are built from. -->

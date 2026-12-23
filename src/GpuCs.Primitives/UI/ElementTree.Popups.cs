@@ -6,7 +6,7 @@ namespace GpuCs.UI;
 
 // Popups: the tree's half of which are open (Popups), where each goes (PopupBounds) and what has the focus back when
 // one closes (OpenMenus). Here is what a press, Escape and Enter do to them, the focus's moves in one, and tooltips.
-public sealed partial class ElementTree<TMsg>
+internal sealed partial class ElementTree<TMsg>
 {
     private readonly Popups _popups;
     private readonly PopupBounds _popupBounds;

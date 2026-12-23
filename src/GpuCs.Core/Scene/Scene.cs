@@ -5,7 +5,7 @@ namespace GpuCs.Scene;
 /// The flat, ordered list of primitives produced for one frame. Storage is reused across frames,
 /// so after warm-up building a scene does not allocate.
 /// </summary>
-public sealed class Scene
+internal sealed class Scene
 {
     private QuadPrimitive[] _quads = new QuadPrimitive[256];
     private TransformPrimitive[] _transforms = new TransformPrimitive[16];
@@ -348,4 +348,4 @@ public sealed class Scene
 
 /// <summary>A group drawn into a texture of its own: quads [<see cref="Start"/>, <see cref="End"/>) draw into it, and
 /// quad <see cref="End"/> (<see cref="QuadPrimitive.KindLayer"/>) draws it.</summary>
-public readonly record struct LayerSpan(int Start, int End);
+internal readonly record struct LayerSpan(int Start, int End);

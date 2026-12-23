@@ -83,6 +83,7 @@ public sealed record Theme
     public ColorF Track { get; init; }
     /// <summary>Slider and switch knobs, and the shadow under them (transparent: none).</summary>
     public ColorF Knob { get; init; }
+    /// <summary>The shadow under a slider's or switch's knob; transparent for none.</summary>
     public ColorF KnobShadow { get; init; }
 
     /// <summary>Tints laid over a control's row while the pointer is on it, and while it is pressed.</summary>

@@ -5,7 +5,7 @@ namespace GpuCs.Graphics.Metal;
 // Layers. A group the scene fades as one (Scene.Layers) is drawn into a texture of the window's size,
 // the texture of its depth, and the quad after it (QuadPrimitive.KindLayer) draws that texture at the
 // group's opacity into what is drawn around it. Only the group's own area is cleared and drawn (scissor).
-public sealed partial class MetalRenderer
+internal sealed partial class MetalRenderer
 {
     private const int LayerDepths = FramePlan.MaxLayerDepths;
 

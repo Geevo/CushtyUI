@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Runtime.CompilerServices;
 
 
@@ -295,17 +296,22 @@ public readonly struct Command : IEquatable<Command>
         }
     }
 
+    /// <summary>Whether both call the same method of the same page with the same value.</summary>
     public bool Equals(Command other) =>
         ReferenceEquals(_target, other._target) && ReferenceEquals(_handler, other._handler)
         && _value == other._value && ReferenceEquals(_reference, other._reference);
 
+    /// <inheritdoc/>
     public override bool Equals(object? obj) => obj is Command other && Equals(other);
 
+    /// <inheritdoc/>
     public override int GetHashCode() =>
         HashCode.Combine(RuntimeHelpers.GetHashCode(_target), RuntimeHelpers.GetHashCode(_handler), _value);
 
+    /// <inheritdoc cref="Equals(Command)"/>
     public static bool operator ==(Command left, Command right) => left.Equals(right);
 
+    /// <summary>Whether they call different methods, or with different values.</summary>
     public static bool operator !=(Command left, Command right) => !left.Equals(right);
 }
 
@@ -322,5 +328,7 @@ public sealed class CommandAttribute : Attribute;
 /// </summary>
 public abstract partial class UiApp : UiApp<Command>
 {
+    /// <inheritdoc/>
+    [EditorBrowsable(EditorBrowsableState.Never)]
     protected sealed override void Update(UiContext ui, Command command) => command.Invoke(ui, this);
 }

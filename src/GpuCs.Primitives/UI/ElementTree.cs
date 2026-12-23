@@ -12,7 +12,7 @@ namespace GpuCs.UI;
 /// <summary>
 /// What a text-field input did: nothing (not for the field), handled, or changed the text (re-render).
 /// </summary>
-public enum EditResult : byte { None, Handled, TextChanged }
+internal enum EditResult : byte { None, Handled, TextChanged }
 
 /// <summary>
 /// The persistent element tree. Each <see cref="Update"/> reconciles a fresh <see cref="Ui{TMsg}"/>
@@ -20,7 +20,7 @@ public enum EditResult : byte { None, Handled, TextChanged }
 /// the compositor commands for what actually changed. Steady-state passes allocate nothing.
 /// </summary>
 /// <remarks>Application-thread only. One compositor visual per node; visual id = node index + 1.</remarks>
-public sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, ILayoutHost where TMsg : struct
+internal sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree, ILayoutHost where TMsg : struct
 {
     /// <summary>Spring used for hover/press fill changes on elements without their own <c>Animate</c>.</summary>
     public static readonly SpringSpec InteractionSpring = new(0.15, 0);

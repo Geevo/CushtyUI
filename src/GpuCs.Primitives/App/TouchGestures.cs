@@ -9,7 +9,7 @@ namespace GpuCs.UI;
 /// A touch while a fling runs stops it and clicks nothing. Nothing is pressed until a tap ends, so a pan never presses
 /// the button it starts on, and the pointer leaves after a tap, as a finger has no hover.
 /// </summary>
-public sealed class TouchGestures
+internal sealed class TouchGestures
 {
     /// <summary>How far a finger moves, in logical px, before a touch is a pan and not a tap.</summary>
     public const float Slop = 10;

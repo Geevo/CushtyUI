@@ -6,7 +6,7 @@ namespace GpuCs.Platform.AtSpi;
 /// The desktop's settings as the XDG settings portal gives them (<c>org.freedesktop.portal.Settings.ReadOne</c>),
 /// where GTK reads them in a sandbox and GNOME keeps them in GSettings rather than a file.
 /// </summary>
-public static class PortalSettings
+internal static class PortalSettings
 {
     private const string SettingsInterface = "org.freedesktop.portal.Settings";
 

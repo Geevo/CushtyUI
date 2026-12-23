@@ -4,7 +4,7 @@ using GpuCs.Scene;
 namespace GpuCs.Graphics.D3D11;
 
 // What the renderer makes on its device (shaders, states, buffers, textures), and letting go of it.
-public sealed unsafe partial class D3D11Renderer
+internal sealed unsafe partial class D3D11Renderer
 {
     private const uint ConstantBytes = 32;
 

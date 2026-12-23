@@ -8,7 +8,7 @@ namespace GpuCs.UI;
 /// What an element is, for an inspector: set from what it was described with and how it was laid out.
 /// </summary>
 [Flags]
-public enum ElementFlags
+internal enum ElementFlags
 {
     None = 0,
     Text = 1 << 0,
@@ -49,7 +49,7 @@ public enum ElementFlags
 /// text takes laid out (its widest line and all its lines), 0 without text, and <see cref="TextAlign"/> where its lines
 /// sit across its box. <see cref="Extras"/> holds the paint few elements have.
 /// </summary>
-public readonly record struct ElementInfo(
+internal readonly record struct ElementInfo(
     int Id,
     int Parent,
     int Depth,
@@ -94,7 +94,7 @@ public readonly record struct ElementInfo(
 public readonly record struct ElementAction(string Input, string Runs, int From);
 
 /// <summary>A window's element tree as an inspector reads it, whatever the app's message type.</summary>
-public interface IElementInspector
+internal interface IElementInspector
 {
     /// <summary>
     /// What <paramref name="id"/> does when used, added to <paramref name="into"/>: what it and its parts (the elements
@@ -136,7 +136,7 @@ public interface IElementInspector
 }
 
 /// <summary>Helpers shared by inspectors.</summary>
-public static class ElementInspection
+internal static class ElementInspection
 {
     /// <summary>The visual id of the inspector's outline: at the top of the range no element uses, never hit.</summary>
     public const int HighlightVisualId = Compositor.InertVisualIds + 1;
@@ -531,7 +531,7 @@ public static class ElementInspection
     private struct NoMessage;
 }
 
-public sealed partial class ElementTree<TMsg> : IElementInspector
+internal sealed partial class ElementTree<TMsg> : IElementInspector
 {
     private readonly record struct SourceRef(string? File, int Line, string? Member);
 

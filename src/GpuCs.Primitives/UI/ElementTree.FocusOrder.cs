@@ -4,7 +4,7 @@ namespace GpuCs.UI;
 
 // Moving the focus by the keyboard: Tab and the arrows in a group. TabOrder and RovingGroups say where a key goes, and
 // here the focus goes there and what it chose is clicked.
-public sealed partial class ElementTree<TMsg> : IFocusable
+internal sealed partial class ElementTree<TMsg> : IFocusable
 {
     private readonly RovingGroups _groups;
     private readonly TabOrder _tabOrder;

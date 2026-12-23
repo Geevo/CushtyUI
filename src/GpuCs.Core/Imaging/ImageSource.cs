@@ -34,7 +34,7 @@ public interface IImageDecoder
 }
 
 /// <summary>One level of an image's mip chain: premultiplied RGBA, rows top to bottom.</summary>
-public sealed class ImageLevel(int width, int height, byte[] pixels)
+internal sealed class ImageLevel(int width, int height, byte[] pixels)
 {
     public int Width { get; } = width;
     public int Height { get; } = height;
@@ -174,7 +174,9 @@ public sealed class ImageSource : IDisposable
     /// </summary>
     public float Density { get; }
 
+    /// <summary>The picture's width in its own pixels; 0 until <see cref="ImageState.Ready"/>.</summary>
     public int PixelWidth { get; private set; }
+    /// <summary>The picture's height in its own pixels; 0 until <see cref="ImageState.Ready"/>.</summary>
     public int PixelHeight { get; private set; }
 
     /// <summary>
@@ -182,10 +184,11 @@ public sealed class ImageSource : IDisposable
     /// </summary>
     public Vector2 Size => new(PixelWidth / Density, PixelHeight / Density);
 
+    /// <summary><see cref="Dispose"/> was called: it isn't drawn any more.</summary>
     public bool IsDisposed { get; private set; }
 
     /// <summary>The mip chain, largest first; empty until <see cref="ImageState.Ready"/>.</summary>
-    public ReadOnlySpan<ImageLevel> Levels => State == ImageState.Ready ? _levels : [];
+    internal ReadOnlySpan<ImageLevel> Levels => State == ImageState.Ready ? _levels : [];
 
     /// <summary>Starts loading <paramref name="path"/> in the background.</summary>
     public static ImageSource Load(string path, float density = 1)
@@ -284,6 +287,7 @@ public sealed class ImageSource : IDisposable
         }
     }
 
+    /// <summary>Lets the picture go: elements showing it draw nothing from then on.</summary>
     public void Dispose()
     {
         if (IsDisposed)
@@ -298,6 +302,7 @@ public sealed class ImageSource : IDisposable
         }
     }
 
+    /// <summary>Its number and its size, or how far its loading got.</summary>
     public override string ToString() => _state switch
     {
         ImageState.Ready => $"image #{Id} {PixelWidth}x{PixelHeight}",

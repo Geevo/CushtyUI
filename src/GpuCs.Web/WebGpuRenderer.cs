@@ -12,7 +12,7 @@ namespace GpuCs.Web;
 /// Packs <see cref="QuadPrimitive"/> and <see cref="TransformPrimitive"/> spans directly with zero per-frame
 /// allocations and uploads only dirty glyph atlas tiles.
 /// </summary>
-public sealed class WebGpuRenderer : IRenderer
+internal sealed class WebGpuRenderer : IRenderer
 {
     private readonly IWebBridge _bridge;
     private byte[] _tileScratch = new byte[64 * 64 * 4];

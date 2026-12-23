@@ -6,7 +6,7 @@ namespace GpuCs.Scene;
 /// Where the system draws in the scene's place (a web page): what the scene drew before quad <see cref="Quad"/> is
 /// under it, what it draws from there on is over it. In the same terms as a quad's box.
 /// </summary>
-public struct HolePrimitive
+internal struct HolePrimitive
 {
     /// <summary>The first quad drawn over it.</summary>
     public int Quad;
@@ -30,7 +30,7 @@ public struct HolePrimitive
 /// The places the system draws in a scene (<see cref="Scene.Holes"/>), made by the first: an app that never shows a
 /// web page keeps none of it.
 /// </summary>
-public sealed class SceneHoles
+internal sealed class SceneHoles
 {
     private HolePrimitive[] _holes = new HolePrimitive[2];
 

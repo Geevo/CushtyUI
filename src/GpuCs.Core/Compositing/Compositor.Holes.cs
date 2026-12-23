@@ -5,7 +5,7 @@ namespace GpuCs.Compositing;
 
 // Visuals the system draws in (a web page): where each is, for the renderer to put the system's drawing between what
 // the scene draws under and over it. Made by the first such view, so an app that never shows one keeps none of it.
-public sealed partial class Compositor
+internal sealed partial class Compositor
 {
     private static HoleDrawing? s_holes;
     private HashSet<int>? _holeIds; // the visuals the system draws in, made by the first

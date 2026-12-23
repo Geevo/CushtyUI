@@ -13,7 +13,7 @@ namespace GpuCs.Platform.Portal;
 /// thread as each dialog is shown.
 /// </param>
 /// <param name="busAddress">The session bus's by default; a test gives a bus of its own.</param>
-public sealed class PortalFileDialogs(Func<string> parentWindow, string? busAddress = null) : IFileDialogHost
+internal sealed class PortalFileDialogs(Func<string> parentWindow, string? busAddress = null) : IFileDialogHost
 {
     private const string PortalName = "org.freedesktop.portal.Desktop";
     private const string PortalPath = "/org/freedesktop/portal/desktop";

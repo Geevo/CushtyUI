@@ -2,7 +2,7 @@ namespace GpuCs.UI;
 
 // The pointer (Pointer): which element takes its hover or its press, and what is repainted, focused and clicked as it
 // moves, presses and releases. The wheel, a thumb or an element held by the pointer, and drag and drop are elsewhere.
-public sealed partial class ElementTree<TMsg>
+internal sealed partial class ElementTree<TMsg>
 {
     private readonly Pointer _pointer;
 

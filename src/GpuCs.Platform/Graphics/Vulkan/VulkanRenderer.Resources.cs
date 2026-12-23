@@ -3,7 +3,7 @@ using GpuCs.Rendering;
 namespace GpuCs.Graphics.Vulkan;
 
 // What the renderer makes on its device (frame slots, textures), and letting go of it.
-public sealed unsafe partial class VulkanRenderer
+internal sealed unsafe partial class VulkanRenderer
 {
     private void CreateDeviceResources(AdapterUse use)
     {

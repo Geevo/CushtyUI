@@ -17,6 +17,8 @@ public readonly ref struct UiLabel<TMsg> where TMsg : struct
     private readonly object? _source;
     private readonly int _start;
 
+    /// <summary>Called by the compiler for a <c>$"..."</c> given as a label.</summary>
+    [EditorBrowsable(EditorBrowsableState.Never)]
     public UiLabel(int literalLength, int formattedCount, Ui<TMsg> ui)
     {
         _source = ui;
@@ -26,6 +28,8 @@ public readonly ref struct UiLabel<TMsg> where TMsg : struct
         ui.LabelEnd = _start;
     }
 
+    /// <summary>Called by the compiler for a <c>$"..."</c> given as a label.</summary>
+    [EditorBrowsable(EditorBrowsableState.Never)]
     public UiLabel(int literalLength, int formattedCount, IUiHost<TMsg> host)
         : this(literalLength, formattedCount, host.CurrentUi)
     {
@@ -41,6 +45,8 @@ public readonly ref struct UiLabel<TMsg> where TMsg : struct
 
     private Ui<TMsg> Target => Unsafe.As<Ui<TMsg>>(_source!);
 
+    /// <summary>Called by the compiler for the words between holes.</summary>
+    [EditorBrowsable(EditorBrowsableState.Never)]
     public void AppendLiteral(string value)
     {
         Continue();
@@ -48,6 +54,8 @@ public readonly ref struct UiLabel<TMsg> where TMsg : struct
         Reached();
     }
 
+    /// <summary>Called by the compiler for a hole.</summary>
+    [EditorBrowsable(EditorBrowsableState.Never)]
     public void AppendFormatted(string? value)
     {
         Continue();
@@ -55,6 +63,8 @@ public readonly ref struct UiLabel<TMsg> where TMsg : struct
         Reached();
     }
 
+    /// <summary>Called by the compiler for a hole.</summary>
+    [EditorBrowsable(EditorBrowsableState.Never)]
     public void AppendFormatted(ReadOnlySpan<char> value)
     {
         Continue();
@@ -62,6 +72,8 @@ public readonly ref struct UiLabel<TMsg> where TMsg : struct
         Reached();
     }
 
+    /// <summary>Called by the compiler for a hole.</summary>
+    [EditorBrowsable(EditorBrowsableState.Never)]
     public void AppendFormatted(Phrase value)
     {
         Continue();
@@ -69,6 +81,8 @@ public readonly ref struct UiLabel<TMsg> where TMsg : struct
         Reached();
     }
 
+    /// <summary>Called by the compiler for a hole.</summary>
+    [EditorBrowsable(EditorBrowsableState.Never)]
     public void AppendFormatted<T>(T value)
     {
         Continue();
@@ -76,6 +90,8 @@ public readonly ref struct UiLabel<TMsg> where TMsg : struct
         Reached();
     }
 
+    /// <summary>Called by the compiler for a hole.</summary>
+    [EditorBrowsable(EditorBrowsableState.Never)]
     public void AppendFormatted<T>(T value, string? format)
     {
         Continue();

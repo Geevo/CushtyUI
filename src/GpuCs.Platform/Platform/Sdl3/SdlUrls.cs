@@ -6,7 +6,7 @@ namespace GpuCs.Platform.Sdl3;
 /// Opens web and mail links in the desktop's browser or mail app, through SDL_OpenURL. Anything else is refused
 /// (<see cref="Links.CanOpen"/>): the desktop would run the program a file or share names.
 /// </summary>
-public static unsafe class SdlUrls
+internal static unsafe class SdlUrls
 {
     public static bool Open(string url)
     {

@@ -8,7 +8,7 @@ namespace GpuCs.UI;
 // Custom controls: the handlers any element can have (OnKey, OnDrag, OnStep, OnPointerMove, OnWheel, OnDoubleClick),
 // its cursor and what a screen reader reads of it. The tree fills in the app's state object, runs its hook and hands
 // the host the message to deliver.
-public sealed partial class ElementTree<TMsg>
+internal sealed partial class ElementTree<TMsg>
 {
     private readonly HeldDrag _heldDrag;
     private int _moveOwner = -1; // the element with OnPointerMove the pointer was last over

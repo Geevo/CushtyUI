@@ -7,7 +7,7 @@ namespace GpuCs.Compositing;
 
 // Scrolling: a step passed along a chain of scrollers, overscroll and its bounce back, a scroll to a place or to
 // show an area.
-public sealed partial class Compositor
+internal sealed partial class Compositor
 {
     private double MaxScroll(ref Visual visual, int axis)
     {

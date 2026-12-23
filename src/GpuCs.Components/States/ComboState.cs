@@ -6,6 +6,7 @@ namespace GpuCs.UI;
 /// <summary>What last happened to a combo box or chip field (see <see cref="ComboState.Event"/>).</summary>
 public enum ComboEvent : byte
 {
+    /// <summary>Nothing since it was made.</summary>
     None,
     /// <summary>The text was edited, to look up the suggestions for it if they aren't all to hand.</summary>
     Edited,
@@ -230,6 +231,7 @@ public class ComboState(bool mustMatch = false) : ControlState, IValueSource
     internal bool ListShows => IsOpen && Count > 0;
 
     // The text was edited: the list opens, on what holds the new text.
+    /// <inheritdoc/>
     protected override void OnEdited()
     {
         OpenList();
@@ -240,6 +242,7 @@ public class ComboState(bool mustMatch = false) : ControlState, IValueSource
     }
 
     // Focus leaving accepts the text.
+    /// <inheritdoc/>
     protected override void OnFocus()
     {
         if (Focused)
@@ -255,6 +258,7 @@ public class ComboState(bool mustMatch = false) : ControlState, IValueSource
         Redraw();
     }
 
+    /// <inheritdoc/>
     protected override void OnPressOutside()
     {
         if (IsOpen)
@@ -265,6 +269,7 @@ public class ComboState(bool mustMatch = false) : ControlState, IValueSource
     }
 
     // A screen reader opens and closes the list, as Alt+Down and Alt+Up do.
+    /// <inheritdoc/>
     protected override bool OnExpand(int? part, bool expand)
     {
         if (IsOpen == expand)
@@ -286,12 +291,14 @@ public class ComboState(bool mustMatch = false) : ControlState, IValueSource
     }
 
     // A press on a suggestion takes it, and the text keeps the focus; so does a screen reader's click.
+    /// <inheritdoc/>
     protected override bool OnPress(int part)
     {
         TakePart(part);
         return true;
     }
 
+    /// <inheritdoc/>
     protected override void OnClick(int part) => TakePart(part);
 
     private protected virtual void TakePart(int part)
@@ -346,6 +353,7 @@ public class ComboState(bool mustMatch = false) : ControlState, IValueSource
     private protected static bool IsPlain(KeyModifiers modifiers) =>
         (modifiers & (KeyModifiers.Ctrl | KeyModifiers.Alt | KeyModifiers.Meta | KeyModifiers.Shift)) == 0;
 
+    /// <inheritdoc/>
     protected override bool OnKey(int key, KeyModifiers modifiers)
     {
         bool plain = IsPlain(modifiers);
@@ -569,6 +577,7 @@ public sealed class ChipState : ComboState
         }
     }
 
+    /// <inheritdoc/>
     protected override void OnEdited()
     {
         SelectedChip = -1;
@@ -576,6 +585,7 @@ public sealed class ChipState : ComboState
     }
 
     // Each comma makes a chip of the text before it.
+    /// <inheritdoc/>
     protected override bool OnTyping(ReadOnlySpan<char> text)
     {
         if (text.IndexOf(',') < 0)
@@ -622,6 +632,7 @@ public sealed class ChipState : ComboState
         return true;
     }
 
+    /// <inheritdoc/>
     protected override bool OnKey(int key, KeyModifiers modifiers)
     {
         bool plain = IsPlain(modifiers);

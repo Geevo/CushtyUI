@@ -5,7 +5,7 @@ namespace GpuCs.Platform.Win32;
 
 /// <summary>The window procedure: each message the app hears of, as the event it means.</summary>
 [System.Runtime.Versioning.SupportedOSPlatform("windows")]
-public sealed unsafe partial class Win32Window
+internal sealed unsafe partial class Win32Window
 {
     // Messages (winuser.h), named in words.
     private const uint MessageNonClientCreate = 0x0081;

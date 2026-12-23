@@ -122,6 +122,7 @@ public interface INativeViewSite
 [Flags]
 public enum NativeViewNews : byte
 {
+    /// <summary>Nothing new.</summary>
     None = 0,
     /// <summary>What it shows changed (address, title, loading, history), or a message came: render again.</summary>
     Changed = 1,
@@ -300,12 +301,16 @@ public interface IWebView : INativeView, IDisposable
     /// <summary>Shows <paramref name="html"/>, a whole page, as if loaded from about:blank.</summary>
     void ShowHtml(string html);
 
+    /// <summary>Goes to the page before in the history; nothing where there is none.</summary>
     void GoBack();
 
+    /// <summary>Goes to the page after in the history; nothing where there is none.</summary>
     void GoForward();
 
+    /// <summary>Loads the page again.</summary>
     void Reload();
 
+    /// <summary>Stops loading the page.</summary>
     void Stop();
 
     /// <summary>Sends <paramref name="text"/> to the page's <c>gpucs</c> object, heard as a message event.</summary>

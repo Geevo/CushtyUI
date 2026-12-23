@@ -1,7 +1,7 @@
 namespace GpuCs.Diagnostics;
 
 /// <summary>Percentile summary of a window of samples (milliseconds unless noted).</summary>
-public readonly record struct Percentiles(int Count, double P50, double P95, double P99, double Max)
+internal readonly record struct Percentiles(int Count, double P50, double P95, double P99, double Max)
 {
     public override string ToString() => Count == 0
         ? "n/a"
@@ -22,7 +22,7 @@ public readonly record struct Percentiles(int Count, double P50, double P95, dou
 }
 
 /// <summary>A fixed-capacity sample window with allocation-free percentile queries.</summary>
-public sealed class SampleWindow(int capacity = 4096)
+internal sealed class SampleWindow(int capacity = 4096)
 {
     private readonly double[] _samples = new double[capacity];
     private readonly double[] _scratch = new double[capacity];
@@ -100,7 +100,7 @@ public sealed class SampleWindow(int capacity = 4096)
 }
 
 /// <summary>Per-frame measurements gathered on the render thread.</summary>
-public sealed class FrameStats
+internal sealed class FrameStats
 {
     /// <summary>CPU time from frame start (after vsync acquire) to submit+present returning.</summary>
     public SampleWindow CpuMs { get; } = new();
@@ -168,7 +168,7 @@ public sealed class FrameStats
 /// (<c>sb.Append($"{x:F2}")</c>) allocated 24 B per numeric hole in measurements here; TryFormat into a
 /// stack buffer allocates nothing.
 /// </summary>
-public static class StringBuilderNumbers
+internal static class StringBuilderNumbers
 {
     public static System.Text.StringBuilder AppendNumber<T>(
         this System.Text.StringBuilder builder, T value, string? format = null, int width = 0)

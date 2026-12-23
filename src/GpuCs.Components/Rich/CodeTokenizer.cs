@@ -3,10 +3,15 @@ namespace GpuCs.Text;
 /// <summary>What a run of source code is, for colouring it.</summary>
 public enum CodeToken : byte
 {
+    /// <summary>Anything not told apart: a variable's name.</summary>
     Plain,
+    /// <summary>A word of the language: <c>if</c>, <c>return</c>.</summary>
     Keyword,
+    /// <summary>Text in quotes, the quotes included.</summary>
     String,
+    /// <summary>A number.</summary>
     Number,
+    /// <summary>A comment.</summary>
     Comment,
 
     /// <summary>A name followed by an opening parenthesis: a call or a declaration.</summary>
@@ -14,6 +19,7 @@ public enum CodeToken : byte
 
     /// <summary>A name starting with a capital letter: a type, as most languages name them.</summary>
     Type,
+    /// <summary>Brackets, commas, semicolons and the like.</summary>
     Punctuation,
 
     /// <summary>A run of operator characters: <c>=&gt;</c>, <c>*</c>, <c>===</c>, <c>&amp;&amp;</c>.</summary>

@@ -4,7 +4,7 @@ using GpuCs.Rendering;
 namespace GpuCs.Graphics.D3D11;
 
 // The immediate context's calls, the swapchain, and reading a frame back.
-public sealed unsafe partial class D3D11Renderer
+internal sealed unsafe partial class D3D11Renderer
 {
     private const uint SwapChainBuffers = 2;
     private const uint WaitableSwapChain = 0x40;

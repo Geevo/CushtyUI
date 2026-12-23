@@ -164,7 +164,9 @@ public sealed class AppWindow
         app.HostWindow ??= this;
     }
 
+    /// <summary>The app this window shows.</summary>
     public AppBase App { get; }
+    /// <summary>What the window was opened with. Changing it now changes nothing.</summary>
     public WindowOptions Options { get; }
 
     /// <summary>
@@ -175,6 +177,7 @@ public sealed class AppWindow
 
     /// <summary>The window that opened this one; null for the main window.</summary>
     public AppWindow? Parent { get; }
+    /// <summary>This is the app's first window: closing it quits the app.</summary>
     public bool IsMain => Parent == null;
 
     /// <summary>

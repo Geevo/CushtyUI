@@ -5,7 +5,7 @@ namespace GpuCs.UI;
 
 // The app's own controls (ControlState). Controls tells them what happens and ControlParts finds their parts; here are
 // what a control does to the window (IControlHost), its keys and its popup.
-public sealed partial class ElementTree<TMsg> : IControlHost<TMsg>, IControlElements
+internal sealed partial class ElementTree<TMsg> : IControlHost<TMsg>, IControlElements
 {
     private readonly ControlParts _parts;
     private readonly Controls _controls;

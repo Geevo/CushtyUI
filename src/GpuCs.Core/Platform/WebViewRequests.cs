@@ -36,11 +36,15 @@ public enum WebAsks : byte
 [Flags]
 public enum WebPermission : byte
 {
+    /// <summary>Nothing.</summary>
     None = 0,
+    /// <summary>Seeing through the camera.</summary>
     Camera = 1,
+    /// <summary>Hearing through the microphone.</summary>
     Microphone = 2,
     /// <summary>Where the device is (geolocation).</summary>
     Location = 4,
+    /// <summary>Showing the system's notifications.</summary>
     Notifications = 8,
     /// <summary>Reading the clipboard from script.</summary>
     ClipboardRead = 16,
@@ -53,9 +57,13 @@ public enum WebDownloadStatus : byte
 {
     /// <summary>Waiting for the app to say where it goes (<see cref="WebAsks.Downloads"/>).</summary>
     Asking,
+    /// <summary>The bytes are coming.</summary>
     Running,
+    /// <summary>The whole file is saved.</summary>
     Done,
+    /// <summary>It stopped before its end: the connection, the site or the disk.</summary>
     Failed,
+    /// <summary>The app or the person stopped it.</summary>
     Cancelled,
 }
 
@@ -92,6 +100,7 @@ public sealed class WebDownload
     /// <summary>Where it's saved: the engine's choice until the app gives another.</summary>
     public string Path { get; internal set; }
 
+    /// <summary>Whether it's waiting, running or how it ended.</summary>
     public WebDownloadStatus Status { get; internal set; }
 
     /// <summary>Why it failed, in words for the person, or null.</summary>
@@ -155,6 +164,7 @@ public sealed class WebPermissionRequest
     /// <summary>The address of the page asking.</summary>
     public string Origin { get; }
 
+    /// <summary>What the page asks for.</summary>
     public WebPermission Kind { get; }
 
     /// <summary>The person did something that asked for it (a click), rather than the page by itself.</summary>
@@ -163,8 +173,10 @@ public sealed class WebPermissionRequest
     /// <summary>It was answered, or dropped with its page.</summary>
     public bool IsAnswered => _answer == null;
 
+    /// <summary>Gives the page what it asked for.</summary>
     public void Allow() => Answer(true);
 
+    /// <summary>Tells the page no.</summary>
     public void Refuse() => Answer(false);
 
     internal void Answer(bool allow)
@@ -189,6 +201,7 @@ public sealed class WebCertificateError
         _answer = answer;
     }
 
+    /// <summary>The address that was to be opened.</summary>
     public string Address { get; }
 
     /// <summary>What's wrong with it, in words for the person.</summary>
@@ -200,6 +213,7 @@ public sealed class WebCertificateError
     /// <summary>Who issued it, where the engine says.</summary>
     public string? Issuer { get; }
 
+    /// <inheritdoc cref="WebPermissionRequest.IsAnswered"/>
     public bool IsAnswered => _answer == null;
 
     /// <summary>Opens the site anyway, for this view while it lasts.</summary>
@@ -228,6 +242,7 @@ public sealed class WebSignInRequest
         _answer = answer;
     }
 
+    /// <summary>The address that asks for a name and password.</summary>
     public string Address { get; }
 
     /// <summary>What the site calls what's signed in to (its realm), as it says it.</summary>
@@ -248,6 +263,7 @@ public sealed class WebSignInRequest
         return end < 0 ? challenge[start..] : challenge[start..end];
     }
 
+    /// <inheritdoc cref="WebPermissionRequest.IsAnswered"/>
     public bool IsAnswered => _answer == null;
 
     /// <summary>
@@ -277,7 +293,9 @@ public enum WebMenuTarget : byte
 {
     /// <summary>The page itself, nothing in particular.</summary>
     Page = 0,
+    /// <summary>A link.</summary>
     Link = 1,
+    /// <summary>A picture.</summary>
     Image = 2,
     /// <summary>A video or audio element.</summary>
     Media = 4,
@@ -311,8 +329,10 @@ public sealed class WebMenuCommand
     /// <summary>What the engine shows for it, in the person's language.</summary>
     public string Label { get; }
 
+    /// <summary>It can be run now; one that can't is shown greyed.</summary>
     public bool IsEnabled { get; }
 
+    /// <summary>It's an option that's on, shown with a tick.</summary>
     public bool IsChecked { get; }
 
     /// <summary>A line between groups, not a command.</summary>
@@ -347,8 +367,10 @@ public sealed class WebContextMenu
     /// </summary>
     public float X { get; }
 
+    /// <summary>As <see cref="X"/>, down from the window's top.</summary>
     public float Y { get; }
 
+    /// <summary>What was right-clicked: a link, a picture, selected text, or several at once.</summary>
     public WebMenuTarget Target { get; }
 
     /// <summary>The link's address, for a link.</summary>
@@ -363,6 +385,7 @@ public sealed class WebContextMenu
     /// <summary>The engine's commands for what was clicked, in its order, separators between groups.</summary>
     public IReadOnlyList<WebMenuCommand> Commands { get; }
 
+    /// <inheritdoc cref="WebPermissionRequest.IsAnswered"/>
     public bool IsAnswered => _answer == null;
 
     /// <summary>Runs one of the engine's <see cref="Commands"/>, and the menu is done.</summary>
@@ -397,6 +420,7 @@ public sealed class WebResource
         Status = status;
     }
 
+    /// <summary>The whole content, or null where it comes from <see cref="Stream"/>.</summary>
     public byte[]? Bytes { get; }
 
     /// <summary>Read to its end and disposed by the engine, on the app thread.</summary>
@@ -408,12 +432,14 @@ public sealed class WebResource
     /// <summary>The HTTP status: 200, or 404 and the like.</summary>
     public int Status { get; }
 
+    /// <summary>Content already in memory, such as a picture, with its type (<c>image/png</c>).</summary>
     public static WebResource FromBytes(byte[] bytes, string contentType, int status = 200)
     {
         ArgumentNullException.ThrowIfNull(bytes);
         return new WebResource(bytes, null, contentType, status);
     }
 
+    /// <summary>Text, sent as UTF-8: a page unless <paramref name="contentType"/> says otherwise.</summary>
     public static WebResource FromText(string text, string contentType = "text/html; charset=utf-8", int status = 200)
     {
         ArgumentNullException.ThrowIfNull(text);
@@ -462,6 +488,7 @@ public sealed record WebCookie(string Name, string Value, string Domain, string 
 [Flags]
 public enum WebData : byte
 {
+    /// <summary>What sites keep to know the person again: clearing it signs them out.</summary>
     Cookies = 1,
     /// <summary>The disk and memory caches.</summary>
     Cache = 2,
@@ -471,6 +498,7 @@ public enum WebData : byte
     History = 8,
     /// <summary>Passwords and form entries the engine filled in.</summary>
     Autofill = 16,
+    /// <summary>Everything the engine keeps.</summary>
     All = Cookies | Cache | Storage | History | Autofill,
 }
 
@@ -481,6 +509,7 @@ public enum WebNavigationKind : byte
     New,
     /// <summary>Back or forward through the history.</summary>
     BackOrForward,
+    /// <summary>The same page loaded again.</summary>
     Reload,
 }
 
@@ -491,15 +520,26 @@ public readonly record struct WebHistoryEntry(string Address, string Title);
 [Flags]
 public enum WebViewFeatures : ushort
 {
+    /// <summary>Nothing beyond showing pages.</summary>
     None = 0,
+    /// <summary>Finding text in the page.</summary>
     Find = 1,
+    /// <summary>Making the page larger or smaller.</summary>
     Zoom = 2,
+    /// <summary>Printing the page.</summary>
     Print = 4,
+    /// <summary>Saving the page as a PDF.</summary>
     SaveAsPdf = 8,
+    /// <summary>Silencing the page.</summary>
     Mute = 16,
+    /// <summary>Reading and setting cookies.</summary>
     Cookies = 32,
+    /// <summary>Clearing what the engine keeps (<see cref="WebData"/>).</summary>
     ClearData = 64,
+    /// <summary>Giving the site's icon.</summary>
     Favicon = 128,
+    /// <summary>Leaving a right click to the app's own menu (<see cref="WebAsks.ContextMenu"/>).</summary>
     ContextMenu = 256,
+    /// <summary>Showing pages the app serves itself (<see cref="WebResource"/>).</summary>
     AppPages = 512,
 }

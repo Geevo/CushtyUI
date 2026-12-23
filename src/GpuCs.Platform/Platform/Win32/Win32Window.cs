@@ -12,7 +12,7 @@ namespace GpuCs.Platform.Win32;
 /// and the app's logical pixels are pixels over it. A window opened at 900 by 640 is 900 by 640 logical px.</para>
 /// </summary>
 [System.Runtime.Versioning.SupportedOSPlatform("windows")]
-public sealed unsafe partial class Win32Window : IPlatformWindow, IWindowsFrameOwner
+internal sealed unsafe partial class Win32Window : IPlatformWindow, IWindowsFrameOwner
 {
     /// <inheritdoc/>
     IWebViewHost? IWindowControls.WebViews => Win32WebViews.Of(this);

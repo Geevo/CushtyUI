@@ -5,7 +5,7 @@ namespace GpuCs.Platform;
 /// disposed on the process main thread; <see cref="Wake"/>, <see cref="WakePlain"/>, <see cref="BeforePresent"/> and
 /// <see cref="AfterPresent"/> are the render thread's too. It exposes only platform-neutral types.
 /// </summary>
-public interface IPlatformWindow : IDisposable, ITextInputHost, IWindowControls
+internal interface IPlatformWindow : IDisposable, ITextInputHost, IWindowControls
 {
     /// <summary>The window's id: <see cref="PlatformEvent.WindowId"/> of its events.</summary>
     uint Id { get; }

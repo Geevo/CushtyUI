@@ -90,6 +90,7 @@ public sealed class PaletteState
 
     internal readonly PaletteCombo Combo;
 
+    /// <summary>A palette, closed, with no commands taken yet.</summary>
     public PaletteState()
     {
         Combo = new PaletteCombo(this);

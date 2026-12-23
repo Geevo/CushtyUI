@@ -70,10 +70,13 @@ public abstract class LayoutState
 /// </summary>
 public interface IValueSource
 {
+    /// <summary>The value now.</summary>
     double Value { get; }
 
+    /// <summary>The least it can be.</summary>
     double Minimum { get; }
 
+    /// <summary>The most it can be.</summary>
     double Maximum { get; }
 
     /// <summary>How far one step moves it.</summary>

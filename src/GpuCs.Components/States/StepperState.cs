@@ -35,6 +35,7 @@ public abstract class StepperState : ControlState
     private protected abstract bool StepPage(int direction);
 
     // Enter reads the text, then goes on, to a dialog's default button.
+    /// <inheritdoc/>
     protected override bool OnKey(int key, KeyModifiers modifiers)
     {
         if ((modifiers & (KeyModifiers.Ctrl | KeyModifiers.Alt | KeyModifiers.Meta)) != 0)
@@ -58,6 +59,7 @@ public abstract class StepperState : ControlState
         }
     }
 
+    /// <inheritdoc/>
     protected override void OnFocus()
     {
         if (!Focused)
@@ -67,6 +69,7 @@ public abstract class StepperState : ControlState
     }
 
     // A stepper steps as it is pressed, with the focus in the text, and repeats while it is held.
+    /// <inheritdoc/>
     protected override bool OnPress(int part)
     {
         FocusMainPart();
@@ -74,6 +77,7 @@ public abstract class StepperState : ControlState
         return true;
     }
 
+    /// <inheritdoc/>
     protected override void OnTimer()
     {
         if (Held is { } part)
@@ -82,6 +86,7 @@ public abstract class StepperState : ControlState
         }
     }
 
+    /// <inheritdoc/>
     protected override void OnRelease() => Due = double.PositiveInfinity;
 
     private void StepHeld(int direction, double repeatDelay)

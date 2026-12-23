@@ -14,7 +14,7 @@ namespace GpuCs.Graphics.D3D11;
 /// device costs about 40 MiB more. Thread-affine: create, render, and dispose on the same (render) thread.
 /// Steady-state frames perform zero managed allocations.
 /// </summary>
-public sealed unsafe partial class D3D11Renderer : IRenderer
+internal sealed unsafe partial class D3D11Renderer : IRenderer
 {
     [StructLayout(LayoutKind.Sequential)]
     private struct Globals

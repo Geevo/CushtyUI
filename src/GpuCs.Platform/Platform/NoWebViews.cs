@@ -5,7 +5,7 @@ namespace GpuCs.Platform;
 /// be WKWebView, an NSView added over the window's content view and placed, clipped and given the keyboard as the
 /// Windows child window is, once gpu-cs has a window of its own there.
 /// </summary>
-public sealed class NoWebViews(string reason) : IWebViewHost
+internal sealed class NoWebViews(string reason) : IWebViewHost
 {
     public IWebView? CreateWebView(IWebViewEvents events, WebViewSettings settings, out string? unavailable)
     {

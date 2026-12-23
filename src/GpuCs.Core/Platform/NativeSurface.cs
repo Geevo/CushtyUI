@@ -1,6 +1,21 @@
 namespace GpuCs.Platform;
 
-public enum NativeSurfaceKind : byte { Unknown, Win32, Wayland, Xlib, Xcb, MetalLayer }
+/// <summary>Which system's handles a <see cref="NativeSurface"/> holds.</summary>
+public enum NativeSurfaceKind : byte
+{
+    /// <summary>None: the window isn't open, or has no handles to give.</summary>
+    Unknown,
+    /// <summary>A Windows window.</summary>
+    Win32,
+    /// <summary>A Wayland surface.</summary>
+    Wayland,
+    /// <summary>An X11 window, through Xlib.</summary>
+    Xlib,
+    /// <summary>An X11 window, through XCB.</summary>
+    Xcb,
+    /// <summary>A Mac window's Metal layer.</summary>
+    MetalLayer,
+}
 
 /// <summary>
 /// Raw OS handles a graphics backend needs to create a presentation surface.

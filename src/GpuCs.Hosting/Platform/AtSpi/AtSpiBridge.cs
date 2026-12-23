@@ -16,7 +16,7 @@ namespace GpuCs.Platform.AtSpi;
 /// client has registered for events, and the watcher stays asleep.
 /// </para>
 /// </summary>
-public sealed unsafe partial class AtSpiBridge : IDisposable
+internal sealed unsafe partial class AtSpiBridge : IDisposable
 {
     internal const string RootPath = "/org/a11y/atspi/accessible/root";
     internal const string NodePrefix = "/org/a11y/atspi/accessible/";

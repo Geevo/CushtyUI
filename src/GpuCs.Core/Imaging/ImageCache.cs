@@ -3,7 +3,7 @@ using GpuCs.Text;
 namespace GpuCs.Imaging;
 
 /// <summary>Where one mip level of an image lives in the image atlas (texels).</summary>
-public readonly record struct ImageEntry(int X, int Y, int Width, int Height);
+internal readonly record struct ImageEntry(int X, int Y, int Width, int Height);
 
 /// <summary>
 /// Render-thread image cache: for each image drawn, the mip level that matches its presented size is copied into
@@ -11,7 +11,7 @@ public readonly record struct ImageEntry(int X, int Y, int Width, int Height);
 /// one at least as large as the image is drawn, so sampling it bilinearly minifies by less than 2×. Memory is
 /// bounded: the page grows by doubling to its maximum, then is cleared and refilled from what is on screen.
 /// </summary>
-public sealed class ImageCache(int initialSize = 256, int maxSize = 4096)
+internal sealed class ImageCache(int initialSize = 256, int maxSize = 4096)
 {
     private readonly Dictionary<long, ImageEntry> _entries = new(64);
     private readonly Dictionary<int, ImageSource> _sources = new(64);

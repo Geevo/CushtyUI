@@ -3,23 +3,39 @@ using System.Runtime.CompilerServices;
 
 namespace GpuCs.Platform;
 
+/// <summary>What a <see cref="PlatformEvent"/> says happened, and so which of its fields are set.</summary>
 public enum PlatformEventKind : byte
 {
+    /// <summary>Nothing.</summary>
     None,
+    /// <summary>The system asks the whole app to end.</summary>
     Quit,
+    /// <summary>
+    /// The user or the system asks the window to close: <see cref="PlatformEvent.CloseReason"/> says which.
+    /// </summary>
     CloseRequested,
     /// <summary>
     /// Pixel size and/or DPI scale changed. <see cref="PlatformEvent.Width"/>/<see cref="PlatformEvent.Height"/> are
     /// physical pixels.
     /// </summary>
     Resized,
+    /// <summary>The pointer moved to (X, Y).</summary>
     PointerMove,
+    /// <summary>
+    /// A mouse button went down at (X, Y): <see cref="PlatformEvent.Button"/> and <see cref="PlatformEvent.Clicks"/>.
+    /// </summary>
     PointerDown,
+    /// <summary>A mouse button came up at (X, Y).</summary>
     PointerUp,
+    /// <summary>The pointer left the window.</summary>
     PointerLeave,
+    /// <summary>A key went down, or repeats while held (<see cref="PlatformEvent.Repeat"/>).</summary>
     KeyDown,
+    /// <summary>A key came up.</summary>
     KeyUp,
+    /// <summary>The window can't be seen any more: minimised, or hidden by the system.</summary>
     Hidden,
+    /// <summary>The window can be seen again.</summary>
     Shown,
     /// <summary>
     /// Wheel or trackpad scroll at (X, Y); <see cref="PlatformEvent.DeltaX"/>/<see cref="PlatformEvent.DeltaY"/> are
@@ -107,12 +123,17 @@ public enum PlatformEventKind : byte
     TouchCancel,
 }
 
+/// <summary>The keys held with another: <c>KeyModifiers.Ctrl | KeyModifiers.Shift</c> for both.</summary>
 [Flags]
 public enum KeyModifiers : byte
 {
+    /// <summary>None held.</summary>
     None = 0,
+    /// <summary>Either Shift key.</summary>
     Shift = 1,
+    /// <summary>Either Ctrl key.</summary>
     Ctrl = 2,
+    /// <summary>Either Alt key, or Option on a Mac.</summary>
     Alt = 4,
     /// <summary>The Windows key, or Command on a Mac.</summary>
     Meta = 8,
@@ -123,22 +144,46 @@ public enum KeyModifiers : byte
 /// to the page as the key <see cref="Keys.BrowserBack"/> or <see cref="Keys.BrowserForward"/>, so one shortcut takes
 /// both, as a browser goes back on either.
 /// </summary>
-public enum PointerButton : byte { None = 0, Left = 1, Middle = 2, Right = 3, Back = 4, Forward = 5 }
+public enum PointerButton : byte
+{
+    /// <summary>No button.</summary>
+    None = 0,
+    /// <summary>The main button, whichever side the user has it on.</summary>
+    Left = 1,
+    /// <summary>The middle button, or the wheel pressed.</summary>
+    Middle = 2,
+    /// <summary>The button that opens a context menu.</summary>
+    Right = 3,
+    /// <summary>The side button that goes back.</summary>
+    Back = 4,
+    /// <summary>The side button that goes forward.</summary>
+    Forward = 5,
+}
 
 /// <summary>Platform-neutral input/window event. Pointer coordinates are logical pixels.</summary>
 public struct PlatformEvent
 {
+    /// <summary>What happened.</summary>
     public PlatformEventKind Kind;
     /// <summary>
     /// The window the event belongs to (0: none, or the only one). Hosts with several windows route by it.
     /// </summary>
     public uint WindowId;
+    /// <summary>
+    /// The button of a <see cref="PlatformEventKind.PointerDown"/> or <see cref="PlatformEventKind.PointerUp"/>.
+    /// </summary>
     public PointerButton Button;
+    /// <summary>A <see cref="PlatformEventKind.KeyDown"/> sent again because the key is held.</summary>
     public bool Repeat;
+    /// <summary>The pointer's or finger's distance from the window's left edge, logical px.</summary>
     public float X;
+    /// <summary>The pointer's or finger's distance from the window's top edge, logical px.</summary>
     public float Y;
+    /// <summary>The window's width, for <see cref="PlatformEventKind.Resized"/>, in physical px.</summary>
     public int Width;
+    /// <summary>The window's height, for <see cref="PlatformEventKind.Resized"/>, in physical px.</summary>
     public int Height;
+    /// <summary>Physical px per logical px, for <see cref="PlatformEventKind.Resized"/>.</summary>
     public float Scale;
     /// <summary>
     /// Resized and Exposed: physical px of transparent margin round the window on each side, part of its surface,
@@ -148,13 +193,16 @@ public struct PlatformEvent
     public int Inset;
     /// <summary>Platform key code (SDL keycode for the SDL backend; letters are lower-case ASCII).</summary>
     public int Key;
+    /// <summary>The modifier keys held at the time.</summary>
     public KeyModifiers Modifiers;
     /// <summary>
     /// KeyDown and KeyUp: where the key is on the keyboard, as the system numbers it (an evdev code on Linux), whatever
     /// the layout makes of it; 0 where not known.
     /// </summary>
     public uint ScanCode;
+    /// <summary>How far a <see cref="PlatformEventKind.Wheel"/> scrolls sideways, logical px.</summary>
     public float DeltaX;
+    /// <summary>How far a <see cref="PlatformEventKind.Wheel"/> scrolls down, logical px.</summary>
     public float DeltaY;
     /// <summary>When the OS produced the event, as a <see cref="System.Diagnostics.Stopwatch"/> timestamp.</summary>
     public long Timestamp;
@@ -178,9 +226,14 @@ public struct PlatformEvent
     /// Characters carried inline, so text events allocate nothing. Longer commits arrive as several events.
     /// </summary>
     public const int MaxText = 64;
+    /// <summary>
+    /// The characters of a text event, <see cref="TextLength"/> of them: read them with <see cref="GetText"/>.
+    /// </summary>
     public EventText Text;
+    /// <summary>How many characters <see cref="Text"/> holds.</summary>
     public int TextLength;
 
+    /// <summary>Room for <see cref="MaxText"/> characters inside the event.</summary>
     [InlineArray(MaxText)]
     public struct EventText { private char _c; }
 
@@ -218,11 +271,13 @@ public interface ITextInputHost
     /// shows an on-screen keyboard where there is one).
     /// </summary>
     void StartTextInput();
+    /// <summary>Stops delivering text (and puts an on-screen keyboard away): no field has the focus.</summary>
     void StopTextInput();
     /// <summary>
     /// The focused field's area and the caret's x offset in it, in logical px: the IME puts its candidate window there.
     /// </summary>
     void SetTextInputArea(RectF area, float caretX);
+    /// <summary>Puts plain text on the clipboard.</summary>
     void SetClipboardText(ReadOnlySpan<char> text);
     /// <summary>
     /// Reads the clipboard into <paramref name="buffer"/> (grown if needed); returns the length, 0 if empty.
@@ -259,6 +314,7 @@ public interface ITextInputHost
 /// <summary>Shapes of the mouse pointer.</summary>
 public enum PointerCursor : byte
 {
+    /// <summary>The system's arrow.</summary>
     Default,
     /// <summary>An I-beam, over text that can be edited.</summary>
     Text,
@@ -297,26 +353,44 @@ public enum PointerCursor : byte
 /// </summary>
 public static class Keys
 {
+    /// <summary>The Tab key.</summary>
     public const int Tab = 0x09;
+    /// <summary>The main Enter key. The keypad's is <see cref="KeypadEnter"/>.</summary>
     public const int Enter = 0x0D;
+    /// <summary>The Escape key.</summary>
     public const int Escape = 0x1B;
+    /// <summary>The space bar.</summary>
     public const int Space = 0x20;
+    /// <summary>Deletes what's before the caret.</summary>
     public const int Backspace = 0x08;
+    /// <summary>Deletes what's after the caret.</summary>
     public const int Delete = 0x7F;
+    /// <summary>The Enter key on the number keypad.</summary>
     public const int KeypadEnter = (1 << 30) | 88;
 
     // Non-printable keys: SDL scancode | 1 << 30.
     private const int Mask = 1 << 30;
+    /// <summary>The right arrow.</summary>
     public const int Right = Mask | 79;
+    /// <summary>The left arrow.</summary>
     public const int Left = Mask | 80;
+    /// <summary>The down arrow.</summary>
     public const int Down = Mask | 81;
+    /// <summary>The up arrow.</summary>
     public const int Up = Mask | 82;
+    /// <summary>The Home key.</summary>
     public const int Home = Mask | 74;
+    /// <summary>The Page Up key.</summary>
     public const int PageUp = Mask | 75;
+    /// <summary>The End key.</summary>
     public const int End = Mask | 77;
+    /// <summary>The Page Down key.</summary>
     public const int PageDown = Mask | 78;
+    /// <summary>The Insert key.</summary>
     public const int Insert = Mask | 73;
+    /// <summary>A function key.</summary>
     public const int F1 = Mask | 58, F2 = Mask | 59, F3 = Mask | 60, F4 = Mask | 61, F5 = Mask | 62, F6 = Mask | 63;
+    /// <summary>A function key.</summary>
     public const int F7 = Mask | 64, F8 = Mask | 65, F9 = Mask | 66, F10 = Mask | 67, F11 = Mask | 68, F12 = Mask | 69;
     /// <summary>The context-menu key on PC keyboards (SDL "Application").</summary>
     public const int Application = Mask | 101;
@@ -332,13 +406,18 @@ public static class Keys
     public static bool IsBrowserKey(int key) => key is BrowserBack or BrowserForward;
 
     // Letters and digits are their lower-case ASCII codes, whatever Shift or the keyboard layout.
+    /// <summary>A letter key, the same with Shift held or not.</summary>
     public const int A = 'a', B = 'b', C = 'c', D = 'd', E = 'e', F = 'f', G = 'g', H = 'h', I = 'i';
+    /// <summary>A letter key, the same with Shift held or not.</summary>
     public const int J = 'j', K = 'k', L = 'l', M = 'm', N = 'n', O = 'o', P = 'p', Q = 'q', R = 'r';
+    /// <summary>A letter key, the same with Shift held or not.</summary>
     public const int S = 's', T = 't', U = 'u', V = 'v', W = 'w', X = 'x', Y = 'y', Z = 'z';
 
     // The punctuation keys, as the character each types unshifted on the layout in use (a char works as well):
     // Ctrl+[ and Ctrl+], Ctrl+/ for a comment, Ctrl+, for settings.
+    /// <summary>A punctuation key, by what it types without Shift on the keyboard layout in use.</summary>
     public const int Comma = ',', Period = '.', Slash = '/', Backslash = '\\', Semicolon = ';', Quote = '\'';
+    /// <summary>A punctuation key, by what it types without Shift on the keyboard layout in use.</summary>
     public const int LeftBracket = '[', RightBracket = ']', Minus = '-', EqualsSign = '=', Backquote = '`';
 
     /// <summary>
@@ -348,6 +427,7 @@ public static class Keys
     [EditorBrowsable(EditorBrowsableState.Never)]
     public new const int Equals = EqualsSign;
 
+    /// <summary>A digit key in the row above the letters.</summary>
     public const int D0 = '0', D1 = '1', D2 = '2', D3 = '3', D4 = '4', D5 = '5', D6 = '6', D7 = '7', D8 = '8', D9 = '9';
 
     /// <summary>True for F1–F12.</summary>
@@ -401,8 +481,12 @@ public static class Keys
 /// </summary>
 public readonly record struct KeyChord(int Key, KeyModifiers Modifiers = KeyModifiers.None)
 {
+    /// <summary>No key: a shortcut that isn't set.</summary>
     public bool IsNone => Key == 0;
 
+    /// <summary>
+    /// Whether a press of <paramref name="key"/> with exactly these <paramref name="modifiers"/> is this chord.
+    /// </summary>
     public bool Matches(int key, KeyModifiers modifiers) => Key != 0 && key == Key && modifiers == Modifiers;
 
     /// <summary>

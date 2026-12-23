@@ -7,7 +7,7 @@ namespace GpuCs.Platform.Sdl3;
 /// Native file dialogs through SDL3 (the XDG desktop portal on Linux, falling back to zenity; the system
 /// dialogs on Windows and macOS). Shown from the main thread; SDL answers on whatever thread it likes.
 /// </summary>
-public sealed unsafe class SdlFileDialogs(Sdl3Window window) : IFileDialogHost
+internal sealed unsafe class SdlFileDialogs(Sdl3Window window) : IFileDialogHost
 {
     private readonly Sdl3Window _window = window;
 

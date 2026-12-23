@@ -7,7 +7,7 @@ using Channels = GpuCs.Compositing.VisualChannels.Channels;
 namespace GpuCs.Compositing;
 
 // What each command the UI thread sends does to the visuals it names.
-public sealed partial class Compositor
+internal sealed partial class Compositor
 {
     public void Apply(in CompositorCommand command)
     {

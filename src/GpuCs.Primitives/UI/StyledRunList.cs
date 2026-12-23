@@ -16,11 +16,13 @@ public sealed class StyledRunList : IReadOnlyList<StyledRun>
     private int _roomStart, _roomEnd;
     private int _moved;
 
+    /// <summary>How many runs there are.</summary>
     public int Count => _runs.Length - (_roomEnd - _roomStart);
 
     /// <summary>A number that changes when the runs do.</summary>
     internal int Version { get; private set; }
 
+    /// <summary>The run at this place, from the start of the text.</summary>
     public StyledRun this[int index]
     {
         get
@@ -90,6 +92,7 @@ public sealed class StyledRunList : IReadOnlyList<StyledRun>
         }
     }
 
+    /// <summary>Takes every run out.</summary>
     public void Clear()
     {
         _roomStart = 0;
@@ -98,6 +101,7 @@ public sealed class StyledRunList : IReadOnlyList<StyledRun>
         Version++;
     }
 
+    /// <inheritdoc/>
     public IEnumerator<StyledRun> GetEnumerator()
     {
         for (int run = 0; run < Count; run++)

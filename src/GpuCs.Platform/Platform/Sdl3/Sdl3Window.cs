@@ -12,7 +12,7 @@ namespace GpuCs.Platform.Sdl3;
 /// of any window, translated by the window it belongs to (its scale, its text state) and stamped with its
 /// <see cref="PlatformEvent.WindowId"/>. Events of no window (quit) carry 0.</para>
 /// </summary>
-public sealed unsafe class Sdl3Window : IPlatformWindow, IWindowsFrameOwner
+internal sealed unsafe class Sdl3Window : IPlatformWindow, IWindowsFrameOwner
 {
     private IWebViewHost? _webViews;
 

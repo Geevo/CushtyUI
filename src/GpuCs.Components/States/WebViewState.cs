@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using GpuCs.Platform;
 
@@ -20,9 +21,13 @@ public enum WebViewStatus : byte
 /// <summary>Where a PDF asked for with <see cref="WebViewState.SaveAsPdf"/> is.</summary>
 public enum WebPdfStatus : byte
 {
+    /// <summary>None was asked for.</summary>
     None,
+    /// <summary>It's being written.</summary>
     Saving,
+    /// <summary>The file is written.</summary>
     Saved,
+    /// <summary>It couldn't be written.</summary>
     Failed,
 }
 
@@ -745,6 +750,8 @@ public ref struct WebMessageText
     private readonly WebViewState _state;
     private int _length;
 
+    /// <summary>Called by the compiler for a <c>$"..."</c> given as a message.</summary>
+    [EditorBrowsable(EditorBrowsableState.Never)]
     public WebMessageText(int literalLength, int formattedCount, WebViewState state)
     {
         _state = state;
@@ -753,10 +760,16 @@ public ref struct WebMessageText
 
     internal readonly ReadOnlySpan<char> Written => _state.Outgoing.AsSpan(0, _length);
 
+    /// <summary>Called by the compiler for the words between holes.</summary>
+    [EditorBrowsable(EditorBrowsableState.Never)]
     public void AppendLiteral(string value) => AppendFormatted(value.AsSpan());
 
+    /// <summary>Called by the compiler for a hole.</summary>
+    [EditorBrowsable(EditorBrowsableState.Never)]
     public void AppendFormatted(string? value) => AppendFormatted(value.AsSpan());
 
+    /// <summary>Called by the compiler for a hole.</summary>
+    [EditorBrowsable(EditorBrowsableState.Never)]
     public void AppendFormatted(ReadOnlySpan<char> value)
     {
         Room(value.Length);
@@ -764,10 +777,14 @@ public ref struct WebMessageText
         _length += value.Length;
     }
 
+    /// <summary>Called by the compiler for a hole.</summary>
+    [EditorBrowsable(EditorBrowsableState.Never)]
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public void AppendFormatted<T>(T value) => AppendFormatted(value, null);
 
     // AggressiveOptimization: the `is ISpanFormattable` test boxes a number in unoptimised JIT code.
+    /// <summary>Called by the compiler for a hole.</summary>
+    [EditorBrowsable(EditorBrowsableState.Never)]
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public void AppendFormatted<T>(T value, string? format)
     {

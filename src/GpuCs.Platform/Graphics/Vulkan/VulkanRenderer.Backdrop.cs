@@ -5,7 +5,7 @@ namespace GpuCs.Graphics.Vulkan;
 // Glass backdrops. A frame with glass draws everything before a glass segment into a target a shader can read
 // (_sceneTexture in a window, _targetTexture offscreen), halves and blurs the region under the glass from it into
 // a layer of _backdropTexture (RGBA16F), then goes on drawing with the glass quad reading that layer.
-public sealed unsafe partial class VulkanRenderer
+internal sealed unsafe partial class VulkanRenderer
 {
     private uint _backdropWidth, _backdropHeight;
     private Texture? _halfTexture, _blurredXTexture, _backdropTexture;

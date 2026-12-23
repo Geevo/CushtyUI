@@ -9,7 +9,7 @@ namespace GpuCs.Compositing;
 
 // The scene drawn from the placed visuals: boxes, their shadows and rings, groups and glass, images, paths, plots,
 // marks, the caret and the window's own frame.
-public sealed partial class Compositor
+internal sealed partial class Compositor
 {
     /// <summary>Samples every visual at <paramref name="time"/> into <paramref name="scene"/>.</summary>
     public void BuildScene(Scene.Scene scene, double time)

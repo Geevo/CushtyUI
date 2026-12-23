@@ -6,7 +6,7 @@ namespace GpuCs.Interop;
 /// gpu-cs's own native build as one shared library next to the app (the JIT dev loop and tests):
 /// SDL3. NativeAOT links the same code in instead.
 /// </summary>
-public static class GpuCsNative
+internal static class GpuCsNative
 {
     /// <summary>
     /// Whether the native build is linked into the executable (NativeAOT with <c>GpuCsStaticNative</c>, which

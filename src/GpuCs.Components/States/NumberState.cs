@@ -16,6 +16,7 @@ public sealed class NumberState : StepperState, IValueSource
     private readonly string _format;
     private CultureInfo? _shownIn;
 
+    /// <summary>A number field with a starting value and the least and most it takes.</summary>
     /// <param name="value">The starting value (clamped and rounded).</param>
     /// <param name="min">The least value.</param>
     /// <param name="max">The greatest value.</param>
@@ -98,6 +99,7 @@ public sealed class NumberState : StepperState, IValueSource
 
     private protected override bool StepPage(int direction) => StepBy(direction * 10);
 
+    /// <inheritdoc/>
     protected override bool OnSetValue(double value)
     {
         Tell(Set(value));

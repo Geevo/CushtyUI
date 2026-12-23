@@ -5,7 +5,7 @@ namespace GpuCs.Graphics.Metal;
 
 // What the renderer makes on its device (buffers, textures, a queue), the command buffer a frame is encoded in, and
 // letting go of it all.
-public sealed unsafe partial class MetalRenderer
+internal sealed unsafe partial class MetalRenderer
 {
     // Each frame in flight has its own buffers of the scene's data, written while the other is drawn.
     private readonly nint[] _quadBuffers = new nint[FramesInFlight];

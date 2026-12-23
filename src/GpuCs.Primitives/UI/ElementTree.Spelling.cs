@@ -5,7 +5,7 @@ namespace GpuCs.UI;
 
 // Spellchecking as the window drives it: the checker, the timer and the press that asks for a word's suggestions.
 // Misspellings has the words.
-public sealed partial class ElementTree<TMsg>
+internal sealed partial class ElementTree<TMsg>
 {
     private readonly Misspellings _misspellings;
 

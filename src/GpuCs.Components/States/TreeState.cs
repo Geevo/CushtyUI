@@ -33,6 +33,7 @@ public readonly record struct TreeRow(
 /// <summary>What the user asked a <c>TreeView</c> for: read it in the tree's message.</summary>
 public enum TreeAction : byte
 {
+    /// <summary>Nothing.</summary>
     None,
     /// <summary>A row was selected (<see cref="TreeState.Selected"/> is already set).</summary>
     Select,
@@ -97,6 +98,7 @@ public sealed class TreeState(int selected = -1) : RowsState
         return count;
     }
 
+    /// <inheritdoc/>
     protected override int CurrentRow => Selected;
 
     /// <summary>
@@ -105,10 +107,12 @@ public sealed class TreeState(int selected = -1) : RowsState
     /// </summary>
     public override void Choose(int row) => Selected = (uint)row < (uint)_count ? row : Selected;
 
+    /// <inheritdoc/>
     protected override string? TextOfRow(int row) => _rows[row].Label;
 
     // The chevron, the first thing in a row, opens and closes it; a press elsewhere selects it, and with OpenOnClick
     // opens and closes it too, every click, however quick.
+    /// <inheritdoc/>
     protected override bool OnRowPress(int row, int cell, int clicks, KeyModifiers modifiers)
     {
         TreeRow pressed = RowAt(row);
@@ -131,6 +135,7 @@ public sealed class TreeState(int selected = -1) : RowsState
         return true;
     }
 
+    /// <inheritdoc/>
     protected override bool OnUnusedKey(int key, KeyModifiers modifiers)
     {
         bool ctrl = (modifiers & KeyModifiers.Ctrl) != 0;
@@ -221,6 +226,7 @@ public sealed class TreeState(int selected = -1) : RowsState
     }
 
     // A screen reader opens and closes a row, as Right and Left do on it.
+    /// <inheritdoc/>
     protected override bool OnExpand(int? part, bool expand)
     {
         if (part is not { } row || !RowAt(row).HasChildren)

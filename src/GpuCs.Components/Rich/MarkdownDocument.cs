@@ -53,6 +53,7 @@ public sealed class MarkdownPart
     // ui.Markdown keys its row by, and the height laid out for it by.
     internal int Key { get; set; } = Interlocked.Increment(ref s_nextKey);
 
+    /// <summary>What this part is, and so which of its members is set.</summary>
     public MarkdownPartKind Kind { get; }
 
     /// <summary>The blocks of a <see cref="MarkdownPartKind.Rich"/> part.</summary>
@@ -116,6 +117,7 @@ public sealed class MarkdownDocument
     /// <summary>The Markdown the document was read from.</summary>
     public string Source { get; }
 
+    /// <summary>The document's parts, top to bottom.</summary>
     public IReadOnlyList<MarkdownPart> Parts => _parts;
 
     // Each part's key, in order: made once, as the parts don't change.
@@ -156,7 +158,7 @@ public sealed class MarkdownDocument
     private Dictionary<string, ImageSource?>? _images;
 
     // The image at an address, loaded once; null with no loader or none there.
-    public ImageSource? ImageAt(string address)
+    internal ImageSource? ImageAt(string address)
     {
         if (LoadImage == null)
         {

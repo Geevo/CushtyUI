@@ -32,6 +32,7 @@ public sealed partial class CodeEditorState : ControlState
     private string _indent = "    ";
     private (int Caret, int Anchor) _described; // where they were when the window was last described
 
+    /// <summary>An editor with this code in it and the caret at its start.</summary>
     /// <param name="text">The code to start with; its line breaks become <c>\n</c>.</param>
     /// <param name="language">
     /// What it's written in, as a Markdown fence names it (<c>cs</c>, <c>ts</c>, <c>python</c>, <c>json</c>); empty
@@ -121,6 +122,7 @@ public sealed partial class CodeEditorState : ControlState
         FindBrackets();
     }
 
+    /// <inheritdoc/>
     protected override void OnEdited()
     {
         Redraw();
@@ -129,6 +131,7 @@ public sealed partial class CodeEditorState : ControlState
 
     // The brackets follow the caret, and so does a page showing its line and column. A key that types comes here too,
     // before its letter, having moved nothing.
+    /// <inheritdoc/>
     protected override void OnCaretMoved()
     {
         if ((Editor.Caret, Editor.Anchor) != _described)
@@ -137,8 +140,10 @@ public sealed partial class CodeEditorState : ControlState
         }
     }
 
+    /// <inheritdoc/>
     protected override void OnFocus() => Redraw();
 
+    /// <inheritdoc/>
     protected override bool OnKey(int key, KeyModifiers modifiers)
     {
         // What an input method composes, and an open list of suggestions, have their keys first.
@@ -168,6 +173,7 @@ public sealed partial class CodeEditorState : ControlState
         return used && Tell(version);
     }
 
+    /// <inheritdoc/>
     protected override bool OnTyping(ReadOnlySpan<char> text)
     {
         int version = Editor.TextVersion;

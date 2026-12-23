@@ -11,7 +11,7 @@ namespace GpuCs.Platform.Cocoa;
 /// <see cref="WindowFrame.None"/> is a borderless window.
 /// </summary>
 [System.Runtime.Versioning.SupportedOSPlatform("macos")]
-public sealed unsafe partial class CocoaWindow : IPlatformWindow
+internal sealed unsafe partial class CocoaWindow : IPlatformWindow
 {
     /// <inheritdoc/>
     IWebViewHost? IWindowControls.WebViews => CocoaWebViews.Of(this);

@@ -1671,7 +1671,7 @@ public sealed partial class EditorPage : GalleryView
             if (state.BlockId(block) == blockId)
             {
                 state.MoveTo(state.BlockStart(block));
-                _app.Tree.ScrollRichToBlock(doc.Key, block, Now);
+                ScrollToBlock(doc.Key, block);
                 Focus(doc.Key);
                 return;
             }

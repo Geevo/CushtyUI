@@ -4,7 +4,7 @@ using GpuCs.Scene;
 namespace GpuCs.Graphics.Vulkan;
 
 // Recording a frame's commands, what they read, and waiting for the GPU to finish with them.
-public sealed unsafe partial class VulkanRenderer
+internal sealed unsafe partial class VulkanRenderer
 {
     // Vulkan lets no driver ask for offsets on a wider step than this.
     private const uint OffsetStep = 256;

@@ -2,7 +2,7 @@ using GpuCs.Collections;
 
 namespace GpuCs.UI;
 
-public sealed partial class ElementTree<TMsg>
+internal sealed partial class ElementTree<TMsg>
 {
     // Spare text layouts kept through a trim, and how many of a size; a page that needs more makes them again.
     private const int SpareTextsKept = 64;

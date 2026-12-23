@@ -104,6 +104,7 @@ public sealed class DragState
         }
     }
 
+    /// <summary>What is dragged and where it is, for a message or a debugger.</summary>
     public override string ToString()
     {
         if (!Active)

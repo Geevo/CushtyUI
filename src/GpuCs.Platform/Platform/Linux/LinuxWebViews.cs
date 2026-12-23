@@ -17,7 +17,7 @@ namespace GpuCs.Platform.Linux;
 /// cursor it sets drawn by the window. Popups the engine opens (a select's list, its menu) are its compositor's
 /// popups, drawn over the page.</para>
 /// </summary>
-public sealed class LinuxWebViews(IPlatformWindow? window) : IWebViewHost
+internal sealed class LinuxWebViews(IPlatformWindow? window) : IWebViewHost
 {
     // How each call of the engine contract maps to WebKitGTK (webkit_ calls; a WebKitNetworkSession in 6.0 where 4.1
     // and 4.0 have the WebKitWebContext). A signal that waits for the app holds its request (g_object_ref) till the

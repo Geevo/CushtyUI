@@ -7,9 +7,13 @@ namespace GpuCs.Text;
 [StructLayout(LayoutKind.Sequential)]
 public struct LayoutGlyph
 {
+    /// <inheritdoc cref="ShapedGlyph.Glyph"/>
     public uint Glyph;
+    /// <summary>From the text box's left edge, logical px.</summary>
     public float X;
+    /// <summary>The baseline, down from the text box's top, logical px.</summary>
     public float Y;
+    /// <summary>How far the pen moves for it, logical px.</summary>
     public float Advance;
     /// <summary>UTF-16 index of the first character this glyph came from.</summary>
     public int Cluster;
@@ -17,11 +21,14 @@ public struct LayoutGlyph
     public byte Level;
 }
 
+/// <summary>One line of a <see cref="TextLayout"/>: its glyphs, its characters and its place.</summary>
 public struct TextLine
 {
     /// <summary>Glyph range.</summary>
     public int Start;
+    /// <summary>How many glyphs, from <see cref="Start"/>.</summary>
     public int Count;
+    /// <summary>How wide the line is, logical px.</summary>
     public float Width;
     /// <summary>
     /// Character index where the line starts, and where a caret at its end goes (before a wrapping space or the line
@@ -144,14 +151,19 @@ public sealed partial class TextLayout
 
     /// <summary>The laid-out characters (a reused buffer: copy if you keep them).</summary>
     public ReadOnlySpan<char> Text => _text.AsSpan(0, _textLength);
+    /// <summary>The font, size and wrapping it was laid out with.</summary>
     public TextStyle Style { get; private set; }
+    /// <summary>The width its lines were wrapped to, logical px.</summary>
     public float WrapWidth { get; private set; }
+    /// <summary>How many glyphs it has, in all its lines.</summary>
     public int GlyphCount { get; private set; }
+    /// <summary>How many lines it has.</summary>
     public int LineCount { get; private set; }
     /// <summary>Widest line at the current wrap width.</summary>
     public float Width { get; private set; }
     /// <summary>Widest paragraph without wrapping (the intrinsic, max-content width).</summary>
     public float MaxContentWidth { get; private set; }
+    /// <summary>All its lines together, logical px.</summary>
     public float Height { get; private set; }
     /// <summary>
     /// Height of a line drawn only in the requested font (or the explicit line height). Lines that use a
@@ -184,6 +196,7 @@ public sealed partial class TextLayout
         return _window.AsSpan(start - _windowBase, end - start);
     }
 
+    /// <summary>The lines, top to bottom. The span lasts until the text is laid out again.</summary>
     public ReadOnlySpan<TextLine> Lines => _lines.AsSpan(0, LineCount);
 
     private static int s_fontsGeneration;

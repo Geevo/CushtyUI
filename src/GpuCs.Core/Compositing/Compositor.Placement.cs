@@ -8,7 +8,7 @@ namespace GpuCs.Compositing;
 
 // Where each visual is in a frame: its springs sampled, what clips and moves it, the transform it is drawn in,
 // and what it passes on to its children.
-public sealed partial class Compositor
+internal sealed partial class Compositor
 {
     private void ResolveClips()
     {

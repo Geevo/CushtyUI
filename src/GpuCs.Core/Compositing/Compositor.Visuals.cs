@@ -7,7 +7,7 @@ namespace GpuCs.Compositing;
 
 // The visuals' lifetimes and storage: made, removed, retired to fade out, kept in paint order, their glyphs and
 // rectangles packed in shared arrays.
-public sealed partial class Compositor
+internal sealed partial class Compositor
 {
     private void CreateVisual(int id)
     {

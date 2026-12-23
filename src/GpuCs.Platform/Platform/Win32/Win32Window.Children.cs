@@ -4,7 +4,7 @@ namespace GpuCs.Platform.Win32;
 
 /// <summary>The system's views in the window (a web page): made by the first, with all it does for them.</summary>
 [System.Runtime.Versioning.SupportedOSPlatform("windows")]
-public sealed unsafe partial class Win32Window
+internal sealed unsafe partial class Win32Window
 {
     /// <summary>
     /// A key pressed in a view of the system's in this window (a web page) that the app binds: it goes to the app as if

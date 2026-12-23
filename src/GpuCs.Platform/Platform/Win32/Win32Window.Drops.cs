@@ -9,7 +9,7 @@ namespace GpuCs.Platform.Win32;
 /// DropFile or DropText for what's dropped and DropComplete, or DropComplete alone when it leaves.
 /// </summary>
 [System.Runtime.Versioning.SupportedOSPlatform("windows")]
-public sealed unsafe partial class Win32Window
+internal sealed unsafe partial class Win32Window
 {
     internal const ushort HDrop = 15; // CF_HDROP
     private const ushort UnicodeTextFormat = 13; // CF_UNICODETEXT

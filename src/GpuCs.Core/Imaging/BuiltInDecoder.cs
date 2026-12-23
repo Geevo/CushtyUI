@@ -19,6 +19,7 @@ public sealed class BuiltInDecoder : IImageDecoder
     /// <summary>The one decoder; it holds no state.</summary>
     public static BuiltInDecoder Instance { get; } = new();
 
+    /// <inheritdoc/>
     public string Name => Describe();
 
     // The formats as the app was built with them: "gpu-cs (PNG, JPEG, SVG)".
@@ -42,6 +43,7 @@ public sealed class BuiltInDecoder : IImageDecoder
         return $"gpu-cs ({string.Join(", ", names)})";
     }
 
+    /// <inheritdoc/>
     public bool TryDecode(ReadOnlySpan<byte> data, out int width, out int height, out byte[] rgba, out string? error)
     {
         return TryDecode(data, drawnWidth: 0, drawnHeight: 0, out width, out height, out rgba, out error);

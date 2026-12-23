@@ -6,7 +6,7 @@ namespace GpuCs.Platform;
 /// Windows' own reduced motion and text size: Settings, Accessibility, Visual effects, "Animation effects" and
 /// "Text size". Read in microseconds, so read again as a window is activated rather than followed by a message hook.
 /// </summary>
-public static unsafe partial class WindowsSettings
+internal static unsafe partial class WindowsSettings
 {
     private const uint GetClientAreaAnimation = 0x1042; // SPI_GETCLIENTAREAANIMATION
     private const uint GetWheelScrollLines = 0x0068; // SPI_GETWHEELSCROLLLINES

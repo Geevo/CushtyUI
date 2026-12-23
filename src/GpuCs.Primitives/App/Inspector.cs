@@ -4,7 +4,7 @@ using GpuCs.Text;
 
 namespace GpuCs.UI;
 
-public enum InspectorAct : byte
+internal enum InspectorAct : byte
 {
     Tree, Pick, Split, CopySource, Go, Filter, FirstMatch, ClearFilter, Parts, Hover, OpenSource, CopyDetail
 }
@@ -12,7 +12,7 @@ public enum InspectorAct : byte
 /// <summary>
 /// An inspector's message: what was asked, and for <see cref="InspectorAct.Go"/> the element to go to.
 /// </summary>
-public readonly record struct InspectorMsg(InspectorAct Act, int Id = -1);
+internal readonly record struct InspectorMsg(InspectorAct Act, int Id = -1);
 
 /// <summary>The window an <see cref="Inspector"/> looks at.</summary>
 internal interface IInspected
@@ -51,7 +51,7 @@ internal readonly record struct WorkTimes(
 /// <see cref="UiApp{TMsg}"/> (and closes it). Pick, then point at the app: what's under the pointer is outlined and
 /// shown here, and a click keeps it. Picking a row here outlines its element there.
 /// </summary>
-public sealed class Inspector : UiApp
+internal sealed class Inspector : UiApp
 {
     /// <summary>Rows deeper than this start closed.</summary>
     public const int OpenDepth = 4;

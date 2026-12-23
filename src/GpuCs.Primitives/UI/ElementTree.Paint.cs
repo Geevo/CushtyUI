@@ -6,7 +6,7 @@ namespace GpuCs.UI;
 
 // How an element looks now, by its style and what the pointer and the focus are doing to it, and what of that the
 // compositor hasn't been told yet.
-public sealed partial class ElementTree<TMsg>
+internal sealed partial class ElementTree<TMsg>
 {
     // What an element's fill, border and opacity come to, hover, press, a drag over it and its ring taken in.
     private readonly record struct Look(

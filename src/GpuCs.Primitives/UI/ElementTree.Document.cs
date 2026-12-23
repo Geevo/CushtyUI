@@ -7,7 +7,7 @@ namespace GpuCs.UI;
 
 // What the tree does for a text of several paragraphs edited as one, which Documents keeps: gives it the focus, tells
 // the app what came of a press or a key, and reads it out. Messages go out through the field queue.
-public sealed partial class ElementTree<TMsg>
+internal sealed partial class ElementTree<TMsg>
 {
     private readonly NodeStore<TMsg> _linkMessages = new();    // a document's link message
     private readonly Documents _documents;

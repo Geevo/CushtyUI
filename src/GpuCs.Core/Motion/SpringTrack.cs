@@ -5,7 +5,7 @@ namespace GpuCs.Motion;
 /// starts a new segment from the exact position and velocity of the old one at the retarget time,
 /// so motion is C¹-continuous no matter when or how often the target changes.
 /// </summary>
-public struct SpringTrack(double value)
+internal struct SpringTrack(double value)
 {
     /// <summary>Position threshold (in the channel's units) below which the spring is considered settled.</summary>
     public const double DefaultRestDelta = 0.001;

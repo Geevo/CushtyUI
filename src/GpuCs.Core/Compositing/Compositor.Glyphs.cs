@@ -9,7 +9,7 @@ namespace GpuCs.Compositing;
 
 // A text's glyphs into the scene: clipped to what shows, snapped to pixels at rest, moved or scaled with a
 // transform, drawn from size buckets while the font size moves.
-public sealed partial class Compositor
+internal sealed partial class Compositor
 {
     // A field's line numbers, the end of its run: down with its scroll, held still across it, in the clip its text has
     // before it is kept out of their gutter.

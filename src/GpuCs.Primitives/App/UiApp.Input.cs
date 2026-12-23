@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using GpuCs.Platform;
 
 namespace GpuCs.UI;
@@ -11,6 +12,8 @@ public abstract partial class UiApp<TMsg>
     private uint _touchedIdentity; //   and which element that was, its id being used again once it's gone
     private readonly PlatformEvent[] _touchMade = new PlatformEvent[4];
 
+    /// <inheritdoc/>
+    [EditorBrowsable(EditorBrowsableState.Never)]
     public sealed override void OnEvent(UiContext ui, in PlatformEvent platformEvent)
     {
         ElementTree<TMsg> tree = Tree;

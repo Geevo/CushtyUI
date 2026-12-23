@@ -18,7 +18,7 @@ namespace GpuCs.Platform.Uia;
 /// <c>WM_GETOBJECT</c>, and <see cref="AfterCommit"/> returns at once while no client is listening.
 /// </para>
 /// </summary>
-public sealed partial class UiaBridge : IDisposable
+internal sealed partial class UiaBridge : IDisposable
 {
     private readonly ISemanticTree _tree;
     private readonly Func<nint, int> _frameOf;

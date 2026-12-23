@@ -22,7 +22,7 @@ internal interface ICocoaAccessibility
 }
 
 // The view is the window's content for VoiceOver: a group named as the window, whose children are the app's elements.
-public sealed unsafe partial class CocoaWindow
+internal sealed unsafe partial class CocoaWindow
 {
     /// <summary>What answers VoiceOver for every window; null where nothing does (the view is then empty).</summary>
     internal static ICocoaAccessibility? Accessibility { get; set; }

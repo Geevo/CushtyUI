@@ -5,7 +5,7 @@ namespace GpuCs.Platform.Win32;
 /// (<see cref="Links.CanOpen"/>): the shell would run the program a file or share names.
 /// </summary>
 [System.Runtime.Versioning.SupportedOSPlatform("windows")]
-public static unsafe class Win32Urls
+internal static unsafe class Win32Urls
 {
     public static bool Open(string url)
     {

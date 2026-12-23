@@ -4,7 +4,7 @@ using GpuCs.Rendering;
 namespace GpuCs.Graphics.Vulkan;
 
 // The window's surface and swapchain, and starting and presenting a frame.
-public sealed unsafe partial class VulkanRenderer
+internal sealed unsafe partial class VulkanRenderer
 {
     private const uint LeastImages = 3;
     private const int MostImages = 8;

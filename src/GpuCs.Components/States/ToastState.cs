@@ -3,6 +3,7 @@ namespace GpuCs.UI;
 /// <summary>What last happened to a toast (see <see cref="ToastState.Event"/>).</summary>
 public enum ToastEvent : byte
 {
+    /// <summary>Nothing: it's open, or was never shown.</summary>
     None,
     /// <summary>Its action button was pressed (it closes too).</summary>
     Action,
@@ -124,10 +125,13 @@ public sealed class ToastState(int maxVisible = 3) : ControlState
 
     internal static int ClosePart(int id) => (id * 2) + 1;
 
+    /// <inheritdoc/>
     protected override void OnRendered() => SyncTimers();
 
+    /// <inheritdoc/>
     protected override void OnInside() => SyncTimers();
 
+    /// <inheritdoc/>
     protected override void OnTimer()
     {
         if (Expire(Now, out bool changed))
@@ -143,6 +147,7 @@ public sealed class ToastState(int maxVisible = 3) : ControlState
         Due = NextDue();
     }
 
+    /// <inheritdoc/>
     protected override void OnClick(int part)
     {
         Pressed(part / 2, part == ActionPart(part / 2), Now);

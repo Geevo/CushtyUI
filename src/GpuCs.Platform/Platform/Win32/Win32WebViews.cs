@@ -7,7 +7,7 @@ namespace GpuCs.Platform.Win32;
 /// so an app that never shows one keeps none of this. Each view closes with the window it's in.
 /// </summary>
 [System.Runtime.Versioning.SupportedOSPlatform("windows")]
-public sealed class Win32WebViews(Win32Window window) : IWebViewHost
+internal sealed class Win32WebViews(Win32Window window) : IWebViewHost
 {
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Win32Window, Win32WebViews> Made = [];
 

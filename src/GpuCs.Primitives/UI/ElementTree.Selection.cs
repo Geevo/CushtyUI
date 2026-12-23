@@ -6,7 +6,7 @@ namespace GpuCs.UI;
 
 // The selection of a page's own text (PageSelection) as presses, keys and the elements round it have it: what a press
 // focuses, what OnCopy and OnSelectAll take in its place, and the boxes a drag past their edge scrolls.
-public sealed partial class ElementTree<TMsg>
+internal sealed partial class ElementTree<TMsg>
 {
     private readonly PageSelection _pageSelection;
     private char[] _copyChars = new char[256];

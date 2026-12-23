@@ -18,6 +18,7 @@ public sealed class StringBook
     private int _shipped;
     private StringPack _pack;
 
+    /// <summary>The words of an app in each of its languages, as the generator writes them.</summary>
     /// <param name="languages">The languages the folder has, the source first (the pseudo languages last).</param>
     /// <param name="pluralHoles">
     /// For each key with holes, in order, the hole whose number picks its plural form, or -1 for a key with one form.
@@ -304,10 +305,18 @@ public readonly struct LanguageInfo(string tag, string name)
 /// <summary>CLDR's plural categories: which form of a word a number takes.</summary>
 public enum PluralForm
 {
+    /// <summary>
+    /// For 0, in languages with a form of its own for it, as Arabic. English uses <see cref="Other"/>.
+    /// </summary>
     Zero,
+    /// <summary>For 1: "1 file". In some languages for other numbers too, as French's 0.</summary>
     One,
+    /// <summary>For 2, in languages with a form of its own for it, as Arabic.</summary>
     Two,
+    /// <summary>For small numbers, in languages that tell them apart: Polish's 2 to 4.</summary>
     Few,
+    /// <summary>For larger numbers, in languages that tell them apart: Polish's 5 to 21.</summary>
     Many,
+    /// <summary>For every other number: "3 files". Each language has it.</summary>
     Other,
 }

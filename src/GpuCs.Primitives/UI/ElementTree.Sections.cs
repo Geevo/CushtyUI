@@ -1,7 +1,7 @@
 namespace GpuCs.UI;
 
 // A render asks the tree for the rows near the view, and Sections knows them.
-public sealed partial class ElementTree<TMsg>
+internal sealed partial class ElementTree<TMsg>
 {
     private readonly Sections _sections;
 

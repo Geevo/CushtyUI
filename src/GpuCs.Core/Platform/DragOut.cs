@@ -4,6 +4,7 @@ namespace GpuCs.Platform;
 [Flags]
 public enum DragOutActions : byte
 {
+    /// <summary>Nothing: the drag can't be dropped anywhere.</summary>
     None = 0,
     /// <summary>The target copies the files (or the text).</summary>
     Copy = 1,

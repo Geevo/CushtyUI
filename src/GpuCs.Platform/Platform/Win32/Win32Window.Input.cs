@@ -4,7 +4,7 @@ namespace GpuCs.Platform.Win32;
 
 /// <summary>The pointer, the wheel, touch, keys, typed text and the IME's composition.</summary>
 [System.Runtime.Versioning.SupportedOSPlatform("windows")]
-public sealed unsafe partial class Win32Window
+internal sealed unsafe partial class Win32Window
 {
     private const uint TouchSignatureMask = 0xFFFFFF00;
     private const uint TouchSignature = 0xFF515700; // MI_WP_SIGNATURE: a mouse message Windows made from a pen or touch

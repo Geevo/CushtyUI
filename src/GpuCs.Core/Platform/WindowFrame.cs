@@ -24,8 +24,11 @@ public enum WindowFrame : byte
 /// </summary>
 public enum WindowState : byte
 {
+    /// <summary>At its own size and place, neither minimised nor filling the screen.</summary>
     Normal,
+    /// <summary>Put away to the task bar or dock.</summary>
     Minimized,
+    /// <summary>Filling the screen but for the task bar, with its frame.</summary>
     Maximized,
     /// <summary>
     /// Over the whole of its screen, with no frame: a borderless window, not the display's exclusive mode.
@@ -64,7 +67,7 @@ public readonly record struct WindowBounds(int? X, int? Y, int Width, int Height
 /// <summary>
 /// What a window can be asked to do by the controls an app draws in place of the system's frame (main thread).
 /// </summary>
-public interface IWindowControls
+internal interface IWindowControls
 {
     bool IsMaximized { get; }
 
@@ -197,11 +200,15 @@ public interface IWindowControls
 [Flags]
 public enum WindowCapabilities : byte
 {
+    /// <summary>Nothing.</summary>
     None = 0,
     /// <summary>The system's window menu on a right click of the title bar.</summary>
     WindowMenu = 1,
+    /// <summary>The window can be maximised.</summary>
     Maximize = 2,
+    /// <summary>The window can fill the whole screen, with no frame.</summary>
     FullScreen = 4,
+    /// <summary>The window can be minimised.</summary>
     Minimize = 8,
     /// <summary>The window can be placed, and says where it is (not on Wayland).</summary>
     Position = 16,
@@ -211,6 +218,7 @@ public enum WindowCapabilities : byte
     Resize = 64,
     /// <summary>The window can ask for the user's attention (<c>RequestAttention</c>).</summary>
     Attention = 128,
+    /// <summary>Everything.</summary>
     All = WindowMenu | Maximize | FullScreen | Minimize | Position | TopMost | Resize | Attention,
 }
 
@@ -218,6 +226,7 @@ public enum WindowCapabilities : byte
 [Flags]
 public enum WindowChanges : ushort
 {
+    /// <summary>Nothing.</summary>
     None = 0,
     /// <summary>Normal, minimised, maximised or full screen.</summary>
     State = 1,

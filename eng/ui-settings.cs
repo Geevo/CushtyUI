@@ -1,3 +1,5 @@
+#:package Microsoft.CodeAnalysis.CSharp@4.12.0
+#:property ManagePackageVersionsCentrally=false
 // Writes the generated element calls (Ui.Settings.g.cs, UiComponents.g.cs and the rest below): each element call with
 // what the element is as named arguments.
 //
@@ -8,6 +10,9 @@
 // Run from the repository root after changing a list below:
 //   dotnet run eng/ui-settings.cs
 using System.Text.RegularExpressions;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 const int Columns = 120;
 const string Handler = "[InterpolatedStringHandlerArgument(\"\")] ref UiTextHandler<TMsg> ";
@@ -283,6 +288,7 @@ QuietCall[] quietCalls =
     new("WebView", "WebViewState state", "state"),
 ];
 
+ILookup<string, MethodDeclarationSyntax> coreMethods = ReadCoreMethods();
 Call[] calls = [.. elementCalls.SelectMany(WithFormatted)];
 Call[] primitiveCalls = [.. calls.Where(call => !componentNames.Contains(call.Name))];
 Call[] componentCalls = [.. calls.Where(call => componentNames.Contains(call.Name))];
@@ -311,19 +317,7 @@ void WriteUi()
     lines.AddRange(["public sealed partial class Ui<TMsg>", "{"]);
     foreach (Call call in primitiveCalls)
     {
-        // Kept to 120 columns: the file's own usings name VectorPath, and a call made once needs no parameter types.
-        string cref = CoreCref(call, "", []);
-        if (!FitsInheritdoc(cref))
-        {
-            cref = cref.Replace("GpuCs.Imaging.", "");
-        }
-
-        if (!FitsInheritdoc(cref) && IsOnlyOne(call, primitiveCalls))
-        {
-            cref = $"{call.Name}Core";
-        }
-
-        lines.Add($"    /// <inheritdoc cref=\"{cref}\"/>");
+        lines.AddRange(HelpOf(call, []));
         AddMarkers(lines, call, inlined: false);
         Setting[] own = SettingsOf(call.Parameters);
         lines.Add($"    public {Kind(call.Opens)}<TMsg> {call.Name}(");
@@ -345,13 +339,7 @@ void WriteComponents()
     lines.AddRange(["public static partial class UiComponents", "{"]);
     foreach (Call call in componentCalls)
     {
-        string cref = CoreCref(call, "{TMsg}", ["Ui{TMsg}"]).Replace("GpuCs.Imaging.", "");
-        if (!FitsInheritdoc(cref) && IsOnlyOne(call, componentCalls))
-        {
-            cref = $"{call.Name}Core{{TMsg}}";
-        }
-
-        AddInheritdoc(lines, cref);
+        lines.AddRange(HelpOf(call, ["Ui{TMsg}"]));
         AddMarkers(lines, call, inlined: true);
         Setting[] own = SettingsOf(call.Parameters);
         IEnumerable<string> parameters =
@@ -682,16 +670,49 @@ static IEnumerable<Call> WithFormatted(Call call)
     };
 }
 
-// The cref of a call's Core method, whose docs the generated call shows: the types of what it is passed.
-static string CoreCref(Call call, string typeParameters, string[] firstTypes)
+// A call's help: its Core method's, written out. An inheritdoc of it would show nothing in an app's editor, which
+// can't see the method, as it isn't public.
+string[] HelpOf(Call call, string[] firstTypes)
+{
+    MethodDeclarationSyntax[] named = [.. coreMethods[$"{call.Name}Core"]];
+    string types = CoreTypes(call, firstTypes);
+    MethodDeclarationSyntax method = named.FirstOrDefault(core => named.Length == 1 || TypesOf(core) == types)
+        ?? throw new InvalidOperationException(
+            $"No {call.Name}Core({types}); there is {string.Join("; ", named.Select(TypesOf))}.");
+    string[] help =
+    [
+        .. method.GetLeadingTrivia().ToFullString().Split('\n').Select(line => line.Trim())
+            .Where(line => line.StartsWith("///", StringComparison.Ordinal)).Select(line => $"    {line}"),
+    ];
+    return help.Any(line => line.Contains("<summary>"))
+        ? help
+        : throw new InvalidOperationException($"{call.Name}Core({types}) has no summary for {call.Name} to show.");
+}
+
+static string TypesOf(MethodDeclarationSyntax method) =>
+    string.Join(", ", method.ParameterList.Parameters.Select(parameter => Plain(parameter.Type!.ToString())));
+
+static string Plain(string type) => Declared.InCref(type).Replace("GpuCs.Imaging.", "").Replace("ref ", "");
+
+// Every method that makes a generated call's element, by its name.
+static ILookup<string, MethodDeclarationSyntax> ReadCoreMethods() =>
+    new[] { "src/GpuCs.Primitives/UI", "src/GpuCs.Components" }
+        .SelectMany(folder => Directory.EnumerateFiles(folder, "*.cs", SearchOption.AllDirectories))
+        .Where(file => !file.EndsWith(".g.cs", StringComparison.Ordinal) && !Regex.IsMatch(file, @"[\\/](bin|obj)[\\/]"))
+        .SelectMany(file => CSharpSyntaxTree.ParseText(File.ReadAllText(file)).GetRoot().DescendantNodes())
+        .OfType<MethodDeclarationSyntax>()
+        .Where(method => method.Identifier.Text.EndsWith("Core", StringComparison.Ordinal))
+        .ToLookup(method => method.Identifier.Text);
+
+// The types of a call's Core method: of what it is passed.
+static string CoreTypes(Call call, string[] firstTypes)
 {
     Call documented = call.DocumentedBy ?? call;
     var types = Split(documented.Parameters).Select(Declared.Parse)
         .ToDictionary(parameter => parameter.Name, parameter => parameter.CrefType);
     IEnumerable<string> passed = Split(documented.Forward).Select(argument => argument.Replace("ref ", ""))
         .Select(argument => argument == "default" ? "ReadOnlySpan{char}" : types[argument]);
-    string[] all = [.. firstTypes, .. passed, "string", "int", "string"];
-    return $"{call.Name}Core{typeParameters}({string.Join(", ", all)})";
+    return string.Join(", ", [.. firstTypes, .. passed.Select(Plain), "string", "int", "string"]);
 }
 
 // The cref of the Ui<TMsg> or UiComponents method a page's or an app's call forwards to.

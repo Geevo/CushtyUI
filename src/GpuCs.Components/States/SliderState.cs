@@ -8,6 +8,11 @@ public sealed class SliderState
 {
     private float _value;
 
+    /// <summary>
+    /// A slider from <paramref name="min"/> to <paramref name="max"/>, which must be greater, at <paramref
+    /// name="value"/>. With a <paramref name="step"/> it stops only at multiples of it from the minimum; 0 is
+    /// continuous.
+    /// </summary>
     public SliderState(float min = 0, float max = 1, float value = 0, float step = 0)
     {
         if (!(max > min))
@@ -69,7 +74,9 @@ public sealed class SliderState
             slider.Set((float)Apply(slider.Value, slider.Min, slider.Max, slider.KeyStep));
     }
 
+    /// <summary>The value at the slider's start.</summary>
     public float Min { get; }
+    /// <summary>The value at the slider's end.</summary>
     public float Max { get; }
 
     /// <summary>Values snap to multiples of this from <see cref="Min"/> (0 = continuous).</summary>

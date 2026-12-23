@@ -11,7 +11,7 @@ namespace GpuCs.Compositing;
 /// <see cref="InsideBatch"/> then tells the consumer not to present until the batch is committed.
 /// </para>
 /// </summary>
-public sealed class CommandQueue : IDisposable
+internal sealed class CommandQueue : IDisposable
 {
     private CompositorCommand[] _ring;
     private int _mask;
@@ -25,6 +25,7 @@ public sealed class CommandQueue : IDisposable
     private volatile bool _overflowing;
     private readonly AutoResetEvent _signal = new(false);
 
+    /// <summary>A ring with room for this many commands.</summary>
     /// <param name="growable">
     /// For a host where one thread both produces and consumes (headless): a full ring doubles instead of
     /// waiting for a consumer that can never run. Never set this with two threads.

@@ -17,7 +17,7 @@ namespace GpuCs.Compositing;
 /// advance without re-running components, event handlers or layout.
 /// </summary>
 /// <param name="glyphCache">Rasterizes text runs; without one, text visuals draw only their background.</param>
-public sealed partial class Compositor(GlyphCache? glyphCache = null, ImageCache? imageCache = null)
+internal sealed partial class Compositor(GlyphCache? glyphCache = null, ImageCache? imageCache = null)
 {
     /// <summary>Settle threshold for geometry channels, in logical px (≤ 0.1 physical px at 2× scale).</summary>
     public const double GeometryRestDelta = 0.05;

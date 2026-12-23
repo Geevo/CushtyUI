@@ -11,7 +11,7 @@ namespace GpuCs.Diagnostics;
 /// </summary>
 /// <param name="output">Where the lines go.</param>
 /// <param name="capacity">The ring's size in bytes.</param>
-public sealed class TraceWriter(Stream output, int capacity)
+internal sealed class TraceWriter(Stream output, int capacity)
 {
     /// <summary>The ring's size for <see cref="Standard"/>: about 2,000 lines of 128 bytes.</summary>
     public const int StandardCapacity = 256 * 1024;

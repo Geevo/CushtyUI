@@ -153,6 +153,9 @@ say in the commit what was measured.
   It runs under JIT and, for anything claimed allocation-free, under NativeAOT
   (`dotnet publish tests/GpuCs.Tests -c Release -p:GpuCsStaticNative=true`), where the 0 B checks count.
 - Analyzer tests: `dotnet run --project tests/GpuCs.Analyzers.Tests -c Release`.
+- What an app sees has help that says something its name doesn't; the rest is `internal`. The build fails on a public
+  member with none (CS1591), and `HelpTests` on an `inheritdoc` that leads nowhere or to a member an app can't see,
+  whose help its editor can't show either. A generated call's help is written on its `...Core` method.
 - Breaking API changes are fine; there are no outside users yet.
 - Which library builds on which, and which sees another's internals, is in `ArchitectureTests`: a new reference or
   friend assembly goes there with its reason, or it doesn't go in. New behaviour that needs only part of

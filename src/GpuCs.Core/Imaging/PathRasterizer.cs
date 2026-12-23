@@ -8,7 +8,7 @@ namespace GpuCs.Imaging;
 /// running sum gives the winding per pixel. Strokes become the union of a quad per segment plus joins and caps,
 /// all wound the same way, filled non-zero. Not thread-safe: one per render thread; its buffers are reused.
 /// </summary>
-public sealed class PathRasterizer
+internal sealed class PathRasterizer
 {
     private float[] _acc = new float[1024];
     private Vector2[] _poly = new Vector2[256]; // flattened subpath

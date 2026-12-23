@@ -9,7 +9,7 @@ namespace GpuCs.Graphics.D3D11;
 // A window with the system's own visuals between its layers (a web page): its frames drawn into two swapchains the
 // system composes, the one under the views and the one over them. All of it made by the first such view, so an app
 // that never shows one keeps none of it.
-public sealed unsafe partial class D3D11Renderer
+internal sealed unsafe partial class D3D11Renderer
 {
     // Its own class, with no static constructor to run first, so the frame asks for it at the cost of a load.
     private static class LayerHook

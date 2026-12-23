@@ -8,14 +8,14 @@ namespace GpuCs.Text;
 /// <see cref="Scale"/> is the pixels asked for per texel: 1, or more for a glyph too big for its page, drawn from
 /// a smaller raster scaled up.
 /// </summary>
-public readonly record struct GlyphEntry(ushort X, ushort Y, ushort Width, ushort Height, short Left, short Top,
+internal readonly record struct GlyphEntry(ushort X, ushort Y, ushort Width, ushort Height, short Left, short Top,
     bool Color = false, float Scale = 1);
 
 /// <summary>
 /// One shelf-packed CPU-side atlas texture with a dirty region for upload. Grows by doubling up to
 /// <see cref="MaxSize"/>.
 /// </summary>
-public sealed class AtlasPage
+internal sealed class AtlasPage
 {
     private int _shelfX, _shelfY, _shelfHeight;
     private int _dirtyX0, _dirtyY0, _dirtyX1, _dirtyY1;
@@ -199,7 +199,7 @@ public sealed class AtlasPage
 /// that is created on the first colour glyph. Memory is bounded: pages grow by doubling up to their
 /// maximum, then both are cleared and refilled from what is on screen.
 /// </summary>
-public sealed class GlyphCache(IGlyphRasterizer rasterizer, int initialSize = 512, int maxSize = 4096,
+internal sealed class GlyphCache(IGlyphRasterizer rasterizer, int initialSize = 512, int maxSize = 4096,
     int colorInitialSize = 256, int colorMaxSize = 2048)
 {
     /// <summary>Horizontal subpixel positions per physical pixel.</summary>

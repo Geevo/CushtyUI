@@ -5,7 +5,7 @@ namespace GpuCs.UI;
 
 // Moving the focus (KeyboardFocus): what is repainted, shown, scrolled to and told as it leaves one element for
 // another. The order Tab goes in, the arrows' moves in a group and what a menu gives back are with the keys.
-public sealed partial class ElementTree<TMsg>
+internal sealed partial class ElementTree<TMsg>
 {
     private readonly KeyboardFocus _focus;
 

@@ -5,7 +5,7 @@ namespace GpuCs.UI;
 // dot, a dialog's OK button) from 1 inside the element the page described. Those parts have no line of the app's
 // (Ui.Source leaves them none), so a page's id never means one of them: Focus(1) is the page's element 1, not the
 // first control's part 1.
-public sealed partial class ElementTree<TMsg>
+internal sealed partial class ElementTree<TMsg>
 {
     // Whether the element is a control's own part: described by the framework (no line of the app's) inside an element
     // the app described. A framework page with no app line anywhere above it (the inspector) has no parts by this, so

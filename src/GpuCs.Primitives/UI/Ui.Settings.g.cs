@@ -11,7 +11,10 @@ namespace GpuCs.UI;
 
 public sealed partial class Ui<TMsg>
 {
-    /// <inheritdoc cref="BoxCore(string, int, string)"/>
+    /// <summary>
+    /// Adds a child to the currently open element. Defaults: column, auto size, stretch, transparent.
+    /// </summary>
+    /// <remarks>Use a <c>Row()</c> or <c>Column()</c> in a <c>using</c> block for a box that holds children.</remarks>
     public Element<TMsg> Box(
         ElementId? id = null,
         Role? role = null,
@@ -37,7 +40,7 @@ public sealed partial class Ui<TMsg>
         return element;
     }
 
-    /// <inheritdoc cref="DividerCore(string, int, string)"/>
+    /// <summary>A 1 px horizontal decorative divider filled with <see cref="Theme.Border"/>.</summary>
     public Element<TMsg> Divider(
         ElementId? id = null,
         Role? role = null,
@@ -63,7 +66,10 @@ public sealed partial class Ui<TMsg>
         return element;
     }
 
-    /// <inheritdoc cref="ShortcutKeysCore(KeyChord, string, int, string)"/>
+    /// <summary>
+    /// A shortcut's keys as the theme draws them: "Ctrl+Shift+P" in muted text, or with <see cref="Theme.KeyCaps"/> a
+    /// cap each. For a list of an app's shortcuts; menus, the command palette and tooltips draw theirs with it.
+    /// </summary>
     public Element<TMsg> ShortcutKeys(
         KeyChord chord,
         ElementId? id = null,
@@ -90,7 +96,7 @@ public sealed partial class Ui<TMsg>
         return element;
     }
 
-    /// <inheritdoc cref="VDividerCore(string, int, string)"/>
+    /// <summary>A 1 px vertical decorative divider filled with <see cref="Theme.Border"/>.</summary>
     public Element<TMsg> VDivider(
         ElementId? id = null,
         Role? role = null,
@@ -116,7 +122,12 @@ public sealed partial class Ui<TMsg>
         return element;
     }
 
-    /// <inheritdoc cref="LineCore(float, float, float, float, ColorF?, float, string, int, string)"/>
+    /// <summary>
+    /// A straight line with round ends from (<paramref name="x0"/>, <paramref name="y0"/>) to
+    /// (<paramref name="x1"/>, <paramref name="y1"/>), counted as <c>Absolute(x, y)</c> counts, in the element it is
+    /// in. It is <paramref name="width"/> px wide in <paramref name="color"/>, the theme's muted text colour with
+    /// none. It moves with its points at once, a click goes through it, and a screen reader passes it by.
+    /// </summary>
     public Element<TMsg> Line(
         float x0,
         float y0,
@@ -148,7 +159,10 @@ public sealed partial class Ui<TMsg>
         return element;
     }
 
-    /// <inheritdoc cref="ArrowCore(float, float, float, float, ColorF?, float, string, int, string)"/>
+    /// <summary>
+    /// A line as <c>Line</c> draws, with an arrow's head at its end: its tip is at (<paramref name="x1"/>,
+    /// <paramref name="y1"/>). The head is 8 px long, or 4 times <paramref name="width"/> when that is more.
+    /// </summary>
     public Element<TMsg> Arrow(
         float x0,
         float y0,
@@ -180,7 +194,7 @@ public sealed partial class Ui<TMsg>
         return element;
     }
 
-    /// <inheritdoc cref="RowCore(string, int, string)"/>
+    /// <summary>A horizontal container.</summary>
     /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
     public Container<TMsg> Row(
@@ -208,7 +222,7 @@ public sealed partial class Ui<TMsg>
         return Open(element);
     }
 
-    /// <inheritdoc cref="ColumnCore(string, int, string)"/>
+    /// <summary>A vertical container.</summary>
     /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
     public Container<TMsg> Column(
@@ -236,7 +250,11 @@ public sealed partial class Ui<TMsg>
         return Open(element);
     }
 
-    /// <inheritdoc cref="ContentCore(string, string, int, string)"/>
+    /// <summary>
+    /// What the window is showing: a column that fills the room it is given and is the window's main landmark,
+    /// named <paramref name="title"/> for a screen reader, and the window's title (its title bar, the task switcher)
+    /// while it is rendered. One a window: a view that navigates gives each of its pages its own title in it.
+    /// </summary>
     /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
     public Container<TMsg> Content(
@@ -265,7 +283,7 @@ public sealed partial class Ui<TMsg>
         return Open(element);
     }
 
-    /// <inheritdoc cref="TextCore(string, string, int, string)"/>
+    /// <summary>A text element. Its characters are copied into the pass's arena (no allocation once warm).</summary>
     public Element<TMsg> Text(
         string text,
         ElementId? id = null,
@@ -292,7 +310,7 @@ public sealed partial class Ui<TMsg>
         return element;
     }
 
-    /// <inheritdoc cref="TextCore(ReadOnlySpan{char}, string, int, string)"/>
+    /// <summary>A text element. Its characters are copied into the pass's arena (no allocation once warm).</summary>
     public Element<TMsg> Text(
         ReadOnlySpan<char> text,
         ElementId? id = null,
@@ -319,7 +337,9 @@ public sealed partial class Ui<TMsg>
         return element;
     }
 
-    /// <inheritdoc cref="TextCore(ref UiTextHandler{TMsg}, string, int, string)"/>
+    /// <summary>
+    /// Formats an interpolated string straight into the arena: <c>ui.Text($"{count} items")</c> allocates nothing.
+    /// </summary>
     public Element<TMsg> Text(
         [InterpolatedStringHandlerArgument("")] ref UiTextHandler<TMsg> text,
         ElementId? id = null,
@@ -346,7 +366,11 @@ public sealed partial class Ui<TMsg>
         return element;
     }
 
-    /// <inheritdoc cref="TextCore(IFormatProvider?, ref UiTextHandler{TMsg}, string, int, string)"/>
+    /// <summary>
+    /// <c>Text</c> with numbers and dates formatted for a culture
+    /// of the app's own: <c>ui.Text(culture, $"{date:dddd d MMMM}")</c>, where <c>{date.ToString(format, culture)}</c>
+    /// in a hole makes a string every render.
+    /// </summary>
     public Element<TMsg> Text(
         IFormatProvider? provider,
         [InterpolatedStringHandlerArgument("", "provider")] ref UiTextHandler<TMsg> text,
@@ -374,7 +398,7 @@ public sealed partial class Ui<TMsg>
         return element;
     }
 
-    /// <inheritdoc cref="TextCore(Phrase, string, int, string)"/>
+    /// <summary>A phrase of the app's in the language shown, <c>Text(Strings.NewMessages(count))</c>: 0 B.</summary>
     public Element<TMsg> Text(
         Phrase text,
         ElementId? id = null,
@@ -401,7 +425,13 @@ public sealed partial class Ui<TMsg>
         return element;
     }
 
-    /// <inheritdoc cref="IconCore(GpuCs.Imaging.VectorPath, string, int, string)"/>
+    /// <summary>
+    /// A vector icon drawn in the text colour (<c>TextColor</c>, the theme's Text unless set, animated like text), its
+    /// view box fitted into the element's box (aspect kept, centred). Its natural size is the view box size in logical
+    /// px; with only a width or a height set, the other follows the aspect ratio. Rasterized once per size on the
+    /// render thread, so it is sharp at any scale. Give it a <c>Label</c>, or <c>Role(Role.Decoration)</c> if it says
+    /// nothing.
+    /// </summary>
     public Element<TMsg> Icon(
         GpuCs.Imaging.VectorPath path,
         ElementId? id = null,
@@ -428,7 +458,15 @@ public sealed partial class Ui<TMsg>
         return element;
     }
 
-    /// <inheritdoc cref="TextFieldCore(TextEditor, string?, string, int, string)"/>
+    /// <summary>
+    /// An editable text field showing <paramref name="editor"/> (app state: the same instance every
+    /// render). Clicking focuses it; while focused it takes typing, IME composition, caret and
+    /// selection keys, clipboard and undo. Caret moves and selection need no re-render; text changes
+    /// re-render, re-shaping only this field. Single-line unless <see cref="TextEditor.Multiline"/>,
+    /// which also wraps. Give it a width (or <c>Grow</c>): an auto-width field sizes to its text. A single-line
+    /// field clips its text and may shrink below it in a row short of room (its least width is 0, as an
+    /// <c>&lt;input&gt;</c>'s is), so a long text scrolls in the field rather than widening it.
+    /// </summary>
     public Element<TMsg> TextField(
         TextEditor editor,
         string? placeholder = null,
@@ -456,7 +494,19 @@ public sealed partial class Ui<TMsg>
         return element;
     }
 
-    /// <inheritdoc cref="GridCore(string, int, string)"/>
+    /// <summary>
+    /// A grid: give it <c>Columns(...)</c> and <c>Rows(...)</c> tracks; children go in the next free cell row by
+    /// row, or where <c>Cell(column, row)</c> puts them. Rows past the last one given are added as needed,
+    /// sized <see cref="Track.Auto"/>. Children stretch to their cell unless they set a size and the grid an
+    /// <c>AlignItems</c>. <c>Gap(g)</c> spaces rows and columns, <c>Gap(column, row)</c> each.
+    /// </summary>
+    /// <example><code>
+    /// using (ui.Grid().Columns(Track.Px(120), Track.Fr(1)).Gap(8))
+    /// {
+    ///     ui.Text("Name"); ui.TextField(name, Msg.Name);
+    ///     ui.Text("Notes"); ui.TextField(notes, Msg.Notes);
+    /// }
+    /// </code></example>
     /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
     public Container<TMsg> Grid(
@@ -484,7 +534,24 @@ public sealed partial class Ui<TMsg>
         return Open(element);
     }
 
-    /// <inheritdoc cref="ParagraphCore(string, int, string)"/>
+    /// <summary>
+    /// A paragraph of styled runs, open as it's made: describe its text in its <c>using</c> as
+    /// <c>Span</c>s.
+    /// The spans are shaped, ordered and broken into lines as one text, with their baselines lined up; each is its own
+    /// element, so its colour animates and, with <c>OnClick</c>, it is an inline link. Spans start with the paragraph's
+    /// font, size and colour.
+    /// </summary>
+    /// <example>
+    /// <code>
+    /// using (ui.Paragraph().Wrap())
+    /// {
+    ///     ui.Span("Read the ");
+    ///     ui.Span("release notes").Underline().TextColor(link).OnClick(Msg.OpenNotes);
+    ///     ui.Span(" before you ");
+    ///     ui.Span("upgrade").Bold();
+    /// }
+    /// </code>
+    /// </example>
     /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
     public Container<TMsg> Paragraph(
@@ -512,7 +579,14 @@ public sealed partial class Ui<TMsg>
         return Open(element);
     }
 
-    /// <inheritdoc cref="ParagraphCore(StyledText, ReadOnlySpan{SpanLook}, string, int, string)"/>
+    /// <summary>
+    /// A paragraph of a <see cref="StyledText"/>, its runs drawn with <paramref name="looks"/>: highlighted code, a
+    /// log. It isn't opened; its spans are the text's. Given the same text and looks as the last render, it keeps the
+    /// spans it has, so a render costs nothing for them however many there are; a new text, a look changed or the
+    /// theme changing takes them again.
+    /// </summary>
+    /// <param name="text">The text and its runs, made when the text or its highlighting changes.</param>
+    /// <param name="looks">How each run looks, by its <see cref="StyledRun.Look"/>, read from the theme.</param>
     public Element<TMsg> Paragraph(
         StyledText text,
         ReadOnlySpan<SpanLook> looks,
@@ -540,7 +614,7 @@ public sealed partial class Ui<TMsg>
         return StyledSpans(element, text, looks);
     }
 
-    /// <inheritdoc cref="SpanCore(string, string, int, string)"/>
+    /// <summary>A styled run of the enclosing <see cref="Paragraph"/>.</summary>
     public Element<TMsg> Span(
         string text,
         ElementId? id = null,
@@ -567,7 +641,7 @@ public sealed partial class Ui<TMsg>
         return element;
     }
 
-    /// <inheritdoc cref="SpanCore(ReadOnlySpan{char}, string, int, string)"/>
+    /// <summary>A styled run of the enclosing <see cref="Paragraph"/>.</summary>
     public Element<TMsg> Span(
         ReadOnlySpan<char> text,
         ElementId? id = null,
@@ -594,7 +668,7 @@ public sealed partial class Ui<TMsg>
         return element;
     }
 
-    /// <inheritdoc cref="SpanCore(ref UiTextHandler{TMsg}, string, int, string)"/>
+    /// <summary>Formats an interpolated string straight into the paragraph's text.</summary>
     public Element<TMsg> Span(
         [InterpolatedStringHandlerArgument("")] ref UiTextHandler<TMsg> text,
         ElementId? id = null,
@@ -621,7 +695,7 @@ public sealed partial class Ui<TMsg>
         return element;
     }
 
-    /// <inheritdoc cref="SpanCore(Phrase, string, int, string)"/>
+    /// <summary>A phrase of the app's in the language shown, straight into the paragraph's text.</summary>
     public Element<TMsg> Span(
         Phrase text,
         ElementId? id = null,
@@ -648,7 +722,7 @@ public sealed partial class Ui<TMsg>
         return element;
     }
 
-    /// <inheritdoc cref="SpacerCore(float, string, int, string)"/>
+    /// <summary>A flexible, invisible gap that takes remaining space along the parent's main axis.</summary>
     public Element<TMsg> Spacer(
         float weight = 1,
         ElementId? id = null,
@@ -675,7 +749,14 @@ public sealed partial class Ui<TMsg>
         return element;
     }
 
-    /// <inheritdoc cref="ImageCore(ImageSource, string, int, string)"/>
+    /// <summary>
+    /// An image (<paramref name="source"/> is app state: create it once, not in Render). Its natural size is the
+    /// image's size in logical px; with only a width or a height set, the other follows the aspect ratio.
+    /// Drawn in the element's whole box (padding doesn't inset it) by <c>Fit</c> (default
+    /// <see cref="ImageFit.Contain"/>), clipped to <c>Radius</c>. Nothing is drawn while it loads or if it
+    /// failed; it lays out again when it finishes. Give it a <c>Label</c>, or <c>Role(Role.Decoration)</c> if it
+    /// says nothing.
+    /// </summary>
     public Element<TMsg> Image(
         ImageSource source,
         ElementId? id = null,
@@ -702,7 +783,13 @@ public sealed partial class Ui<TMsg>
         return element;
     }
 
-    /// <inheritdoc cref="PlotCore(PlotSeries, float, float, string, int, string)"/>
+    /// <summary>
+    /// A line chart of <paramref name="series"/> (app state: changed in place, the same instance every render), drawn
+    /// on the GPU across the element's box: <paramref name="lineWidth"/> logical px wide in the text colour
+    /// (<c>TextColor</c>, animated like text), and under it the same colour at <paramref name="area"/> opacity fading
+    /// to nothing at the bottom edge. The points are sent again only when the series changes. Give it a size, and a
+    /// <c>Label</c> that says what it shows.
+    /// </summary>
     public Element<TMsg> Plot(
         PlotSeries series,
         float lineWidth = 2,
@@ -731,7 +818,24 @@ public sealed partial class Ui<TMsg>
         return element;
     }
 
-    /// <inheritdoc cref="PopupCore(PopupPlacement, string, int, string)"/>
+    /// <summary>
+    /// A popup anchored to the element it is described in (its parent): painted above everything,
+    /// not clipped by scroll containers, opened beside the anchor on <paramref name="placement"/>'s
+    /// side and flipped or shifted to stay in the window. Above/below popups are at least as wide as
+    /// the anchor. Describe it only while it is open; add <c>OnDismiss</c> to have a press outside it,
+    /// or Escape, close it.
+    /// </summary>
+    /// <example>
+    /// <code>
+    /// using (ui.Row().Pad(8).OnClick(Msg.Open))
+    /// {
+    ///     ui.Text(choices[selected]);
+    ///     if (open)
+    ///         using (ui.Popup().OnDismiss(Msg.Close))
+    ///             for (int i = 0; i &lt; choices.Length; i++) ui.Text(choices[i]).Id(i).OnClick(new Msg(i));
+    /// }
+    /// </code>
+    /// </example>
     /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
     public Container<TMsg> Popup(
@@ -760,7 +864,15 @@ public sealed partial class Ui<TMsg>
         return Open(element);
     }
 
-    /// <inheritdoc cref="DialogCore(string, int, string)"/>
+    /// <summary>
+    /// A dialog: a card centred in the window over a scrim that covers the rest. It is modal: presses on the scrim
+    /// go nowhere, and the keyboard stays inside it. Escape sends its <c>OnDismiss</c>. Opening it focuses its first
+    /// single-line text field, or else its <c>Default()</c> button, or else its first focusable element; Enter presses
+    /// the default button; closing it gives the focus back. A <c>DialogTitle</c> inside it names it, or else a
+    /// <c>Label</c> or <c>LabelledBy</c>.
+    /// Describe it while it is open, anywhere:
+    /// <c>using (ui.Dialog().OnDismiss(Msg.Cancel).Label("Rename")) { ... }</c>.
+    /// </summary>
     /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
     public Container<TMsg> Dialog(
@@ -788,7 +900,11 @@ public sealed partial class Ui<TMsg>
         return Open(element);
     }
 
-    /// <inheritdoc cref="DragPreviewCore(string, int, string)"/>
+    /// <summary>
+    /// An overlay that follows the pointer during a drag, at <c>Drag.Point - Drag.Grab</c>, kept inside the window.
+    /// Describe it (with whatever the preview should look like) while <c>Drag.Active</c>. It is never hit by the
+    /// pointer, so targets under it still see the drag, and it is left out of the semantic tree.
+    /// </summary>
     /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
     [Opens]
     public Container<TMsg> DragPreview(
@@ -816,7 +932,11 @@ public sealed partial class Ui<TMsg>
         return Open(element);
     }
 
-    /// <inheritdoc cref="DropGapCore(string, int, string)"/>
+    /// <summary>
+    /// The gap in a list where a dragged item would land: the dragged item's size, tinted in the accent with a
+    /// soft accent edge. Put it among the target's children at <see cref="DropSlot"/>, with the dragged item left
+    /// out, and give the target <c>Animate</c> so the others slide aside. Restyle it as any element.
+    /// </summary>
     public Element<TMsg> DropGap(
         ElementId? id = null,
         Role? role = null,

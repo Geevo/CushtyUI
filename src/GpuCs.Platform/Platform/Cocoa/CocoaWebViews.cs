@@ -17,7 +17,7 @@ namespace GpuCs.Platform.Cocoa;
 /// script). The page's rounded corners, fade and move on a spring follow its rectangle only.</para>
 /// </summary>
 [System.Runtime.Versioning.SupportedOSPlatform("macos")]
-public sealed class CocoaWebViews(CocoaWindow window) : IWebViewHost
+internal sealed class CocoaWebViews(CocoaWindow window) : IWebViewHost
 {
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<CocoaWindow, CocoaWebViews> Made = [];
     private static nint s_webKit;

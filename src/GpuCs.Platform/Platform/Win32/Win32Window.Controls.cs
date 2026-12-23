@@ -2,7 +2,7 @@ namespace GpuCs.Platform.Win32;
 
 // What the app asks of its window: its state (full screen too), its bounds, kept on top, a resize from an edge it
 // draws, and the screen it is on.
-public sealed unsafe partial class Win32Window
+internal sealed unsafe partial class Win32Window
 {
     private const int ExtendedStyleIndex = -20; // GWL_EXSTYLE
     private const uint ExtendedTopMost = 0x00000008; // WS_EX_TOPMOST

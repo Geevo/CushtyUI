@@ -4,13 +4,21 @@ namespace GpuCs.Text;
 [Flags]
 public enum TerminalAttributes : byte
 {
+    /// <summary>Ordinary text.</summary>
     None = 0,
+    /// <summary>Heavier.</summary>
     Bold = 1,
+    /// <summary>Paler.</summary>
     Faint = 2,
+    /// <summary>Leaning.</summary>
     Italic = 4,
+    /// <summary>With a line under it.</summary>
     Underline = 8,
+    /// <summary>Its text and background colours swapped.</summary>
     Inverse = 16,
+    /// <summary>With a line through it.</summary>
     Strikethrough = 32,
+    /// <summary>Not shown, but still there to copy.</summary>
     Hidden = 64,
 }
 
@@ -23,17 +31,23 @@ public readonly record struct TerminalColor(uint Value)
     private const uint PaletteKind = 0x1000000;
     private const uint RgbKind = 0x2000000;
 
+    /// <summary>The terminal's own colour, for text or for its background.</summary>
     public static TerminalColor Default => default;
 
+    /// <summary>One of the palette's 256 colours, from 0: the first 16 are the named ones.</summary>
     public static TerminalColor Palette(int index) => new(PaletteKind | (uint)(index & 0xff));
 
+    /// <summary>A colour by its red, green and blue, 0 to 255 each.</summary>
     public static TerminalColor Rgb(int red, int green, int blue) =>
         new(RgbKind | (uint)((red & 0xff) << 16 | (green & 0xff) << 8 | (blue & 0xff)));
 
+    /// <summary>It's the terminal's own colour.</summary>
     public bool IsDefault => Value == 0;
 
+    /// <summary>It's one of the palette's: <see cref="Index"/> says which.</summary>
     public bool IsPalette => (Value & PaletteKind) != 0;
 
+    /// <summary>It's red, green and blue: <see cref="Index"/> is 0xRRGGBB.</summary>
     public bool IsRgb => (Value & RgbKind) != 0;
 
     /// <summary>The palette index, or the 0xRRGGBB value.</summary>
@@ -123,6 +137,9 @@ public sealed class TerminalBuffer
     private int _bottom;
     private TerminalStyle _style;
 
+    /// <summary>
+    /// An empty screen of this size, which keeps up to <paramref name="scrollback"/> lines that scroll off its top.
+    /// </summary>
     public TerminalBuffer(int columns = 80, int rows = 24, int scrollback = 5000)
     {
         Columns = Math.Max(1, columns);
@@ -138,8 +155,10 @@ public sealed class TerminalBuffer
         _bottom = Rows - 1;
     }
 
+    /// <summary>How many cells across the screen is.</summary>
     public int Columns { get; private set; }
 
+    /// <summary>How many lines high the screen is, without the scrollback.</summary>
     public int Rows { get; private set; }
 
     /// <summary>The cursor's column, from 0.</summary>
@@ -148,6 +167,7 @@ public sealed class TerminalBuffer
     /// <summary>The cursor's row on the screen, from 0.</summary>
     public int CursorRow { get; private set; }
 
+    /// <summary>Whether the program shows the cursor.</summary>
     public bool CursorVisible { get; private set; } = true;
 
     /// <summary>A full-screen program has the alternate screen: there's no scrollback while it does.</summary>

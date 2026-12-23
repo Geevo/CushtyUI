@@ -8,7 +8,7 @@ namespace GpuCs.Scene;
 /// Lengths are logical px.
 /// </summary>
 [StructLayout(LayoutKind.Sequential, Pack = 16)]
-public struct LiquidShape
+internal struct LiquidShape
 {
     /// <summary>x, y, width, height.</summary>
     public Vector4 Rect;

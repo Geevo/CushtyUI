@@ -4,7 +4,7 @@ namespace GpuCs.Platform.Cocoa;
 
 // The window's content view, gpu-cs's own NSView: backed by the CAMetalLayer the renderer draws into, flipped so its y
 // goes down as gpu-cs's does, and the first responder for the mouse, the trackpad and the keyboard.
-public sealed unsafe partial class CocoaWindow
+internal sealed unsafe partial class CocoaWindow
 {
     private static nint s_viewClass;
     private static readonly Dictionary<nint, CocoaWindow> ByView = [];

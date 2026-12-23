@@ -12,6 +12,10 @@ public enum AvatarLook
     Soft,
 }
 
+/// <summary>
+/// The ready-made controls: buttons, fields, lists, menus and the rest. A page calls them bare, <c>Button("Save",
+/// SaveCommand)</c>.
+/// </summary>
 public static partial class UiComponents
 {
     /// <summary>

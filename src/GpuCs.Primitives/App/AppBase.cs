@@ -60,6 +60,10 @@ public abstract class AppBase
     {
     }
 
+    /// <summary>
+    /// An event came to the window: input, a drop, the window hidden or shown. An app with views reads input on its
+    /// elements instead (<c>.OnClick</c>, <c>.OnKey</c>).
+    /// </summary>
     public virtual void OnEvent(UiContext ui, in PlatformEvent platformEvent)
     {
     }
@@ -89,6 +93,7 @@ public abstract class AppBase
     /// </summary>
     internal virtual bool AutoScrolling => false;
 
+    /// <summary>The time <see cref="NextTimer"/> gave has come.</summary>
     public virtual void OnTimer(UiContext ui)
     {
     }

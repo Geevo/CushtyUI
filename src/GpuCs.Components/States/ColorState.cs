@@ -14,6 +14,7 @@ public sealed class ColorState : ControlState, IValueSource
     internal const int SquarePart = 2;
     internal const int HexPart = 3;
 
+    /// <summary>A colour picker, closed, on a starting colour.</summary>
     /// <param name="color">The starting colour (sRGB, 0 to 1).</param>
     /// <param name="alpha">The picker has an alpha slider, and the hex text has two more digits.</param>
     public ColorState(ColorF color, bool alpha = false)
@@ -148,6 +149,7 @@ public sealed class ColorState : ControlState, IValueSource
 
     // The closed field: Space, Enter, Alt+Down and Alt+Up open it. The picker: the arrows move in the square, and Enter
     // reads the hex.
+    /// <inheritdoc/>
     protected override bool OnKey(int key, KeyModifiers modifiers)
     {
         bool plain = (modifiers & (KeyModifiers.Ctrl | KeyModifiers.Alt | KeyModifiers.Meta)) == 0;
@@ -235,6 +237,7 @@ public sealed class ColorState : ControlState, IValueSource
     }
 
     // The hex is read as the focus leaves it.
+    /// <inheritdoc/>
     protected override void OnFocus()
     {
         bool left = _hexFocused && FocusedPart != HexPart;
@@ -245,6 +248,7 @@ public sealed class ColorState : ControlState, IValueSource
         }
     }
 
+    /// <inheritdoc/>
     protected override void OnClick(int part)
     {
         if (part != FieldPart)
@@ -262,6 +266,7 @@ public sealed class ColorState : ControlState, IValueSource
         }
     }
 
+    /// <inheritdoc/>
     protected override void OnOpened()
     {
         if (_openedByKey)
@@ -270,6 +275,7 @@ public sealed class ColorState : ControlState, IValueSource
         }
     }
 
+    /// <inheritdoc/>
     protected override void OnDismiss()
     {
         IsOpen = false;
@@ -277,6 +283,7 @@ public sealed class ColorState : ControlState, IValueSource
     }
 
     // The square's value is its saturation.
+    /// <inheritdoc/>
     protected override bool OnSetValue(double value)
     {
         if (SetSv((float)value, Brightness))

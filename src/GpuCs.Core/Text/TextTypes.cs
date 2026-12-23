@@ -6,10 +6,13 @@ namespace GpuCs.Text;
 /// <summary>Index of a font registered with the host's font library. 0 = regular, 1 = bold by convention.</summary>
 public readonly record struct FontId(int Value)
 {
+    /// <summary>The app's text font.</summary>
     public static FontId Regular => new(0);
+    /// <summary>The text font in bold.</summary>
     public static FontId Bold => new(1);
     /// <summary>Registered by <c>FontLibrary.CreateDefault</c> (the regular font if no italic is found).</summary>
     public static FontId Italic => new(2);
+    /// <summary>The text font, bold and italic.</summary>
     public static FontId BoldItalic => new(3);
 
     /// <summary>
@@ -27,6 +30,7 @@ public readonly record struct FontId(int Value)
     /// <summary>The monospace family's italic (its regular leaned where it has none, as Noto Sans Mono).</summary>
     public static FontId MonospaceItalic => new(6);
 
+    /// <summary>The monospace family, bold and italic.</summary>
     public static FontId MonospaceBoldItalic => new(7);
 
     /// <summary>
@@ -86,13 +90,22 @@ public readonly record struct DecorationMetrics(float UnderlineOffset, float Und
 
 /// <summary>Lines drawn with text, in the text colour.</summary>
 [Flags]
-public enum TextDecoration : byte { None = 0, Underline = 1, Strikethrough = 2 }
+public enum TextDecoration : byte
+{
+    /// <summary>No line.</summary>
+    None = 0,
+    /// <summary>A line under the text.</summary>
+    Underline = 1,
+    /// <summary>A line through the middle of the text.</summary>
+    Strikethrough = 2,
+}
 
 /// <summary>
 /// Vertical metrics in logical pixels at a given size. <see cref="Descent"/> is positive (below the baseline).
 /// </summary>
 public readonly record struct FontMetrics(float Ascent, float Descent, float LineGap)
 {
+    /// <summary>From one baseline to the next: the ascent, the descent and the gap together.</summary>
     public float LineHeight => Ascent + Descent + LineGap;
 }
 
@@ -108,8 +121,11 @@ public struct ShapedGlyph
     /// <see cref="FontId"/> + 1 of a fallback font (see <see cref="GlyphIds"/>).
     /// </summary>
     public uint Glyph;
+    /// <summary>From the start of the text, along the line, logical px.</summary>
     public float X;
+    /// <summary>Up or down from the baseline (marks), logical px.</summary>
     public float Y;
+    /// <summary>How far the pen moves for it, logical px.</summary>
     public float Advance;
     /// <summary>UTF-16 index of the first character this glyph came from.</summary>
     public int Cluster;
@@ -120,7 +136,7 @@ public struct ShapedGlyph
 }
 
 /// <summary>Packing of a fallback font into a glyph id (OpenType glyph ids are 16-bit).</summary>
-public static class GlyphIds
+internal static class GlyphIds
 {
     public static uint Pack(uint glyph, FontId font, FontId runFont) =>
         font == runFont ? glyph & 0xFFFF : (glyph & 0xFFFF) | (uint)(font.Value + 1) << 16;
@@ -136,6 +152,7 @@ public static class GlyphIds
 /// <summary>Line-break opportunity after a UTF-16 code unit (UAX #14, as the line breaker reports it).</summary>
 public static class LineBreak
 {
+    /// <summary>The line ends here, may end here, may not, or this is inside a character.</summary>
     public const byte Must = 0, Allow = 1, No = 2, InsideChar = 3;
 }
 
@@ -152,6 +169,7 @@ internal static class DefaultRunScratch
 /// </summary>
 public interface ITextShaper
 {
+    /// <summary>How high a line of this font is at this size.</summary>
     FontMetrics GetMetrics(FontId font, float size);
 
     /// <summary>
@@ -247,17 +265,22 @@ public interface ITextShaper
 /// </summary>
 public readonly ref struct GlyphImage
 {
+    /// <summary>The picture's bytes, <see cref="Pitch"/> for each row, the top one first.</summary>
     public readonly ReadOnlySpan<byte> Pixels;
     /// <summary>Premultiplied BGRA (emoji) rather than coverage.</summary>
     public readonly bool Color;
+    /// <summary>How wide it is, physical px.</summary>
     public readonly int Width;
+    /// <summary>How high it is, physical px.</summary>
     public readonly int Height;
+    /// <summary>Bytes from one row to the next.</summary>
     public readonly int Pitch;
     /// <summary>Offset from the pen position to the bitmap's left edge (physical px).</summary>
     public readonly int Left;
     /// <summary>Offset from the baseline up to the bitmap's top edge (physical px).</summary>
     public readonly int Top;
 
+    /// <summary>A picture of a glyph over <paramref name="pixels"/>, which it reads and doesn't copy.</summary>
     public GlyphImage(ReadOnlySpan<byte> pixels, int width, int height, int pitch, int left, int top,
         bool color = false)
     {
@@ -274,6 +297,7 @@ public readonly ref struct GlyphImage
 /// <summary>Rasterizes glyphs at physical pixel sizes (render thread).</summary>
 public interface IGlyphRasterizer
 {
+    /// <summary>Draws a glyph at a size in physical px. False where the font has none, or it draws nothing.</summary>
     /// <param name="subpixelX">Horizontal pen offset in [0, 1) physical px.</param>
     bool TryRasterize(FontId font, uint glyph, float pixelSize, float subpixelX, out GlyphImage image);
 
@@ -284,7 +308,7 @@ public interface IGlyphRasterizer
 }
 
 /// <summary>Rasterizes no glyphs: a <see cref="GlyphCache"/> for vector paths alone when there are no fonts.</summary>
-public sealed class NoGlyphs : IGlyphRasterizer
+internal sealed class NoGlyphs : IGlyphRasterizer
 {
     public static readonly NoGlyphs Instance = new();
 
@@ -299,28 +323,56 @@ public sealed class NoGlyphs : IGlyphRasterizer
     }
 }
 
-public enum TextAlign : byte { Start, Center, End }
+/// <summary>Where a line of text sits in the width it has.</summary>
+public enum TextAlign : byte
+{
+    /// <summary>Where reading starts: the left, or the right in a right-to-left text.</summary>
+    Start,
+    /// <summary>In the middle.</summary>
+    Center,
+    /// <summary>Where reading ends: the right, or the left in a right-to-left text.</summary>
+    End,
+}
 
 /// <summary>
 /// Where an ellipsised line gives way when it's too long: its end, its start (keeping the end, as CSS's
 /// <c>direction: rtl</c> with <c>text-overflow: ellipsis</c> does for a path) or its middle (keeping both ends).
 /// </summary>
-public enum EllipsisAt : byte { End, Start, Middle }
+public enum EllipsisAt : byte
+{
+    /// <summary>The end is cut: "A long na…".</summary>
+    End,
+    /// <summary>The start is cut: "…folder/file.txt".</summary>
+    Start,
+    /// <summary>The middle is cut: "holiday…042.jpg".</summary>
+    Middle,
+}
 
 /// <summary>
 /// Which way a paragraph runs, as CSS's <c>direction</c>: set, or from its first strong character
 /// (<see cref="Auto"/>, as HTML's <c>dir="auto"</c>, so a line of Arabic runs and aligns right to left). A page's text
 /// takes the theme's, left to right unless set; a <see cref="TextStyle"/> made by hand is Auto.
 /// </summary>
-public enum TextDirection : byte { Auto, LeftToRight, RightToLeft }
+public enum TextDirection : byte
+{
+    /// <summary>From the first letter that has a direction.</summary>
+    Auto,
+    /// <summary>Left to right, as English.</summary>
+    LeftToRight,
+    /// <summary>Right to left, as Arabic and Hebrew.</summary>
+    RightToLeft,
+}
 
 /// <summary>Layout-affecting text properties (colour lives in <c>PaintStyle</c>).</summary>
 public record struct TextStyle
 {
+    /// <summary>Which of the registered fonts.</summary>
     public FontId Font;
+    /// <summary>The font's size, logical px.</summary>
     public float Size;
     /// <summary>Line height as a multiple of the font size; 0 = the font's natural line height.</summary>
     public float LineHeight;
+    /// <summary>Where its lines sit in the width they have.</summary>
     public TextAlign Align;
     /// <summary>Wrap at spaces to the element's fixed width or max width.</summary>
     public bool Wrap;

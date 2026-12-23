@@ -8,7 +8,7 @@ namespace GpuCs.Scene;
 /// coordinates to the window's: screen = (x·M11 + y·M21 + M31, x·M12 + y·M22 + M32), as <see cref="Matrix3x2"/> does.
 /// </summary>
 [StructLayout(LayoutKind.Sequential, Pack = 16)]
-public struct TransformPrimitive
+internal struct TransformPrimitive
 {
     /// <summary>M11, M12, M21, M22.</summary>
     public Vector4 Linear;

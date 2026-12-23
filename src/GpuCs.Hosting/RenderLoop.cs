@@ -181,6 +181,7 @@ internal sealed class RenderLoop
 
     public void AcknowledgePresentationChanged() => Volatile.Write(ref _presentationChangedPending, 0);
 
+    /// <summary>The loop for one window, which draws what the queue sends it.</summary>
     /// <param name="rasterizer">Used only on the render thread (its faces are not shared with the shaper).</param>
     public RenderLoop(
         CommandQueue queue,

@@ -39,6 +39,7 @@ public enum LineJoin : byte
 public readonly record struct PathStroke(float Width, LineCap Cap = LineCap.Butt, LineJoin Join = LineJoin.Miter,
     float MiterLimit = 4)
 {
+    /// <summary>The path is filled rather than drawn as a line: <see cref="Width"/> is 0.</summary>
     public bool IsFill => !(Width > 0);
 }
 
@@ -166,11 +167,15 @@ public sealed class VectorPath
     /// </summary>
     public RectF ViewBox { get; }
 
+    /// <summary>Which parts are inside, where the path crosses or surrounds itself.</summary>
     public FillRule Fill { get; }
 
     /// <summary>A stroke width of 0: filled.</summary>
     public PathStroke Stroke { get; }
 
+    /// <summary>
+    /// The path's steps in order: move, line, curve or close. Their points are in <see cref="Points"/>.
+    /// </summary>
     public ReadOnlySpan<PathVerb> Verbs => _verbs;
 
     /// <summary>One per Move and Line, three per Cubic, none per Close.</summary>
@@ -609,6 +614,7 @@ public sealed class PathBuilder
     private Vector2 _current, _start;
     private bool _open; // a Move began the current subpath
 
+    /// <summary>Where the path has got to: the next line or curve starts here.</summary>
     public Vector2 Current => _current;
 
     /// <summary>The bounds of the points so far (control points included).</summary>
@@ -632,6 +638,7 @@ public sealed class PathBuilder
         }
     }
 
+    /// <summary>Lifts the pen and starts a new shape at a point.</summary>
     public PathBuilder MoveTo(float x, float y)
     {
         // A move right after a move replaces it.
@@ -658,6 +665,7 @@ public sealed class PathBuilder
         }
     }
 
+    /// <summary>A straight line from <see cref="Current"/> to a point.</summary>
     public PathBuilder LineTo(float x, float y)
     {
         EnsureOpen();
@@ -666,6 +674,10 @@ public sealed class PathBuilder
         return this;
     }
 
+    /// <summary>
+    /// A curve from <see cref="Current"/> to (<paramref name="x"/>, <paramref name="y"/>), pulled towards the two
+    /// control points: SVG's <c>C</c>.
+    /// </summary>
     public PathBuilder CubicTo(float x1, float y1, float x2, float y2, float x, float y)
     {
         EnsureOpen();
@@ -761,6 +773,7 @@ public sealed class PathBuilder
         }
     }
 
+    /// <summary>A straight line back to where this shape started, joined there.</summary>
     public PathBuilder Close()
     {
         if (_open && _verbs.Count > 0 && _verbs[^1] != PathVerb.Move)
@@ -827,6 +840,9 @@ public sealed class PathBuilder
         return new VectorPath([.. _verbs], [.. _points], viewBox, fill, stroke);
     }
 
+    /// <summary>
+    /// A registered path in a square view box from 0 to <paramref name="viewBoxSize"/>, as icons are drawn in.
+    /// </summary>
     public VectorPath Build(float viewBoxSize = 24, FillRule fill = FillRule.NonZero, PathStroke stroke = default) =>
         Build(new RectF(0, 0, viewBoxSize, viewBoxSize), fill, stroke);
 

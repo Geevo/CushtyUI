@@ -12,7 +12,7 @@ namespace GpuCs.Platform.Win32;
 /// <para>GPUCS_BENCH_KEY="keycode,hz,seconds,delay": presses and releases a key (0x40000051 is Down).</para>
 /// </summary>
 [System.Runtime.Versioning.SupportedOSPlatform("windows")]
-public sealed unsafe partial class Win32Window
+internal sealed unsafe partial class Win32Window
 {
     private void StartBenchFromEnvironment()
     {

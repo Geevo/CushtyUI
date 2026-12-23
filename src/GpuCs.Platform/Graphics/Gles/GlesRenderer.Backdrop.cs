@@ -6,7 +6,7 @@ namespace GpuCs.Graphics.Gles;
 // of the window's size, one a depth, which the quad after it draws at the group's opacity. A frame with glass draws
 // what is under it into a texture that can be read, halves and blurs the region under the glass into a layer of
 // the backdrop array (RGBA16F where the driver draws into half floats, else RGBA8), and goes on drawing.
-public sealed unsafe partial class GlesRenderer
+internal sealed unsafe partial class GlesRenderer
 {
     private const int LayerDepths = FramePlan.MaxLayerDepths;
 

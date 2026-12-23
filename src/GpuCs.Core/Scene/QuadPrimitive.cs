@@ -9,7 +9,7 @@ namespace GpuCs.Scene;
 /// Coordinates are logical pixels; the renderer applies the DPI scale.
 /// </summary>
 [StructLayout(LayoutKind.Sequential, Pack = 16)]
-public struct QuadPrimitive
+internal struct QuadPrimitive
 {
     public Vector4 Bounds;       // x, y, width, height
     public Vector4 CornerRadii;  // top-left, top-right, bottom-right, bottom-left; glyphs: atlas x, y, w, h (texels)

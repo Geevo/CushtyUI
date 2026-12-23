@@ -5,7 +5,7 @@ namespace GpuCs.Rendering;
 /// place, or pixels in memory it uploads. One for each buffer the drawer draws into, so what a renderer made of it
 /// (<see cref="Imported"/>) is made once and kept while the buffer is.
 /// </summary>
-public sealed class HoleFrame
+internal sealed class HoleFrame
 {
     /// <summary>Its size, in pixels.</summary>
     public int Width, Height;
@@ -61,7 +61,7 @@ public sealed class HoleFrame
 }
 
 /// <summary>What is shown in a hole: the frame drawn last, given to the renderer each time it draws.</summary>
-public interface IHolePicture
+internal interface IHolePicture
 {
     /// <summary>The frame to draw now, or null before the first. On the render thread.</summary>
     HoleFrame? Current { get; }
@@ -87,7 +87,7 @@ public interface IHolePicture
 /// The pictures shown in holes, by window and hole: a web view puts its own where its element is, and the window's
 /// renderer draws it there. Made by the first, so an app that never shows one keeps none of it.
 /// </summary>
-public static class HolePictures
+internal static class HolePictures
 {
     private static readonly Lock Lock = new();
     private static readonly Dictionary<(nint Window, int Hole), IHolePicture> Shown = [];

@@ -28,6 +28,7 @@ public enum RendererBackend : byte
     Metal,
 }
 
+/// <summary>How frames are timed to the display.</summary>
 public enum PresentPacing
 {
     /// <summary>
@@ -42,7 +43,7 @@ public enum PresentPacing
     Immediate,
 }
 
-public enum FrameStatus
+internal enum FrameStatus
 {
     Presented,
     Skipped,
@@ -76,7 +77,7 @@ public enum AdapterUse : byte
 /// Thread-affine 2D GPU renderer contract shared by windowed (<c>RenderLoop</c>) and offscreen
 /// (<c>HeadlessHost</c>) hosts.
 /// </summary>
-public interface IRenderer : IDisposable
+internal interface IRenderer : IDisposable
 {
     string AdapterName { get; }
     string BackendName { get; }

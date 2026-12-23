@@ -6,7 +6,7 @@ namespace GpuCs.Graphics.Metal;
 // A window with the system's own views between its layers (a web page): what the frame draws after the first view
 // goes into a second CAMetalLayer over the views, so a dialog's scrim, a popup's shadow or glass show over the page as
 // over anything else. Set up by the first such view, so an app that never shows one keeps one layer and none of this.
-public sealed unsafe partial class MetalRenderer
+internal sealed unsafe partial class MetalRenderer
 {
     // Its own class, with no static constructor to run first, so the frame asks for it at the cost of a load.
     private static class LayerHook

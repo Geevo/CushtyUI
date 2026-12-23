@@ -5,7 +5,21 @@ namespace GpuCs.Text;
 /// <summary>
 /// Caret movements that need no layout (the element tree handles visual lines: Up/Down, Home/End in multi-line fields).
 /// </summary>
-public enum CaretMove : byte { Left, Right, WordLeft, WordRight, Start, End }
+public enum CaretMove : byte
+{
+    /// <summary>One character back.</summary>
+    Left,
+    /// <summary>One character on.</summary>
+    Right,
+    /// <summary>To the start of the word, or of the one before.</summary>
+    WordLeft,
+    /// <summary>To the start of the next word, or on a Mac the end of this one.</summary>
+    WordRight,
+    /// <summary>To the start of the text.</summary>
+    Start,
+    /// <summary>To the end of the text.</summary>
+    End,
+}
 
 /// <summary>
 /// Which characters a <see cref="TextEditor"/> takes (typed, pasted or dropped); others are left out.

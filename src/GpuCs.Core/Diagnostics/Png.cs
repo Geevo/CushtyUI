@@ -6,6 +6,7 @@ namespace GpuCs.Diagnostics;
 /// <summary>An 8-bit RGBA image: rows top to bottom, 4 bytes per pixel.</summary>
 public sealed class RgbaImage
 {
+    /// <summary>A transparent image of this size, in pixels.</summary>
     public RgbaImage(int width, int height)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(width);
@@ -15,10 +16,14 @@ public sealed class RgbaImage
         Pixels = new byte[width * height * 4];
     }
 
+    /// <summary>How wide it is, in pixels.</summary>
     public int Width { get; }
+    /// <summary>How high it is, in pixels.</summary>
     public int Height { get; }
+    /// <summary>Red, green, blue and alpha, a byte each, for every pixel of the top row and then those below.</summary>
     public byte[] Pixels { get; }
 
+    /// <summary>The four bytes of one pixel, to read or write.</summary>
     public Span<byte> Pixel(int x, int y) => Pixels.AsSpan(((y * Width) + x) * 4, 4);
 }
 
@@ -34,12 +39,14 @@ public static class Png
     /// <summary>Whether these are a PNG file's bytes, by how they start.</summary>
     internal static bool IsPng(ReadOnlySpan<byte> data) => data.StartsWith(Signature);
 
+    /// <summary>Writes the image to a PNG file, over any there.</summary>
     public static void Save(RgbaImage image, string path)
     {
         using FileStream file = File.Create(path);
         Write(image, file);
     }
 
+    /// <summary>Writes the image as a PNG to a stream.</summary>
     public static void Write(RgbaImage image, Stream output) =>
         Write(image, output, rows => Deflate.Compress(rows));
 
@@ -93,6 +100,7 @@ public static class Png
         return true;
     }
 
+    /// <summary>Reads a PNG file. Throws where it isn't one that can be read.</summary>
     public static RgbaImage Load(string path)
     {
         using FileStream file = File.OpenRead(path);
@@ -165,8 +173,10 @@ public static class Png
 /// <summary>Result of comparing two images with a per-channel tolerance.</summary>
 public readonly record struct ImageDiff(bool SameSize, int MaxDelta, int PixelsOverTolerance, int FirstX, int FirstY)
 {
+    /// <summary>The images are the same size and no pixel differs by more than the tolerance.</summary>
     public bool Within => SameSize && PixelsOverTolerance == 0;
 
+    /// <summary>What differs, in words: for a test's message.</summary>
     public override string ToString()
     {
         if (!SameSize)

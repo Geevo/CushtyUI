@@ -8,7 +8,27 @@ namespace GpuCs.Platform;
 public readonly record struct FrameShadow(float X, float Y, float Sigma, float Spread, float Alpha);
 
 /// <summary>Which edge of a window a press resizes it from.</summary>
-public enum FrameEdge : byte { None, TopLeft, Top, TopRight, Right, BottomRight, Bottom, BottomLeft, Left }
+public enum FrameEdge : byte
+{
+    /// <summary>No edge.</summary>
+    None,
+    /// <summary>The top-left corner.</summary>
+    TopLeft,
+    /// <summary>The top edge.</summary>
+    Top,
+    /// <summary>The top-right corner.</summary>
+    TopRight,
+    /// <summary>The right edge.</summary>
+    Right,
+    /// <summary>The bottom-right corner.</summary>
+    BottomRight,
+    /// <summary>The bottom edge.</summary>
+    Bottom,
+    /// <summary>The bottom-left corner.</summary>
+    BottomLeft,
+    /// <summary>The left edge.</summary>
+    Left,
+}
 
 /// <summary>
 /// How a window that draws its own frame (<see cref="WindowFrame.Custom"/>) looks and is taken round its edge, copied
@@ -24,6 +44,7 @@ public sealed class FrameStyle
     /// Radius of the window's top and bottom corners, logical px, while it floats (square when maximised or tiled).
     /// </summary>
     public float TopCorner { get; init; }
+    /// <summary>As <see cref="TopCorner"/>, for the bottom corners.</summary>
     public float BottomCorner { get; init; }
 
     /// <summary>Breeze rounds its radius to whole device pixels (KDecoration3::snapToPixelGrid).</summary>
@@ -35,10 +56,12 @@ public sealed class FrameStyle
     /// <summary>CSS's box-shadow: a shadow's radius grows with its spread. Breeze's doesn't.</summary>
     public bool ShadowCornerGrows { get; init; }
 
+    /// <summary>The shadow's colour; each of its layers has its own strength.</summary>
     public ColorF ShadowColor { get; init; } = ColorF.Black;
 
     /// <summary>The shadow's layers while the window is active and while it isn't, as many of each.</summary>
     public required FrameShadow[] Active { get; init; }
+    /// <summary>The shadow's layers while the window isn't active, as many as <see cref="Active"/>.</summary>
     public required FrameShadow[] Inactive { get; init; }
 
     /// <summary>Seconds the shadow takes to change when the window gains or loses focus.</summary>
@@ -69,6 +92,7 @@ public sealed class FrameStyle
     /// padding).
     /// </summary>
     public float CornerAlong { get; init; }
+    /// <summary>As <see cref="CornerAlong"/>, down the window's sides from its top.</summary>
     public float CornerFromTop { get; init; }
 
     /// <summary>
@@ -97,6 +121,7 @@ public sealed class FrameStyle
     /// The caption buttons at the start of the title bar and at its end, in order, as the desktop lays them out.
     /// </summary>
     public WindowPart[] ButtonsStart { get; init; } = [];
+    /// <summary>The caption buttons at the end of the title bar, in order.</summary>
     public WindowPart[] ButtonsEnd { get; init; } = [WindowPart.Minimize, WindowPart.Maximize, WindowPart.Close];
 
     /// <summary>
@@ -121,6 +146,7 @@ public sealed class FrameStyle
     /// From the window's side to the outermost caption button, and from the bar's top to the buttons, logical px.
     /// </summary>
     public float ButtonSidePad { get; init; }
+    /// <summary>From the title bar's top to the caption buttons, logical px.</summary>
     public float ButtonTopPad { get; init; }
 
     /// <summary>

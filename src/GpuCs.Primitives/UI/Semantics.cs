@@ -19,18 +19,31 @@ public enum Role : byte
     Group,
     /// <summary>Drawn but not meaningful (a check mark, an icon next to a label): left out with its subtree.</summary>
     Decoration,
+    /// <summary>The window itself.</summary>
     Window,
+    /// <summary>Text to read: a <c>Text</c>.</summary>
     Text,
+    /// <summary>A <c>Button</c>, or anything else a click acts on.</summary>
     Button,
+    /// <summary>A <c>Checkbox</c>: checked, not, or partly.</summary>
     Checkbox,
+    /// <summary>A <c>Switch</c>: on or off.</summary>
     Switch,
+    /// <summary>A <c>Slider</c>: a value between two others, which the arrows move.</summary>
     Slider,
+    /// <summary>A <c>TextField</c>: text that can be edited.</summary>
     TextField,
+    /// <summary>A list of rows.</summary>
     List,
+    /// <summary>Content that scrolls.</summary>
     ScrollView,
+    /// <summary>A panel over the page, such as a popup's.</summary>
     Popup,
+    /// <summary>An open menu.</summary>
     Menu,
+    /// <summary>One line of a menu.</summary>
     MenuItem,
+    /// <summary>The words shown as the pointer rests on something.</summary>
     Tooltip,
     /// <summary>
     /// An <c>Image</c>. Named by its <c>Label</c>; one that says nothing should be a <see cref="Decoration"/>.
@@ -155,9 +168,11 @@ internal enum DocumentPart : byte
     Block,
 }
 
+/// <summary>What a screen reader or a test can say of an element beside its name and value.</summary>
 [Flags]
 public enum SemanticState : uint
 {
+    /// <summary>Nothing to say.</summary>
     None = 0,
     /// <summary>Keyboard focus is on it.</summary>
     Focused = 1,
@@ -165,7 +180,9 @@ public enum SemanticState : uint
     Focusable = 2,
     /// <summary>A checkbox that is checked or a switch that is on.</summary>
     Checked = 4,
+    /// <summary>The pointer is on it.</summary>
     Hovered = 8,
+    /// <summary>The mouse button or a key is down on it.</summary>
     Pressed = 16,
     /// <summary>Some of it is on screen: presented, inside its clips, and not under opacity 0.</summary>
     Visible = 32,
@@ -240,6 +257,7 @@ public sealed record SemanticNode(
     int Caret = -1,
     int Anchor = -1)
 {
+    /// <summary>Whether all of <paramref name="state"/> is so of it: <c>node.Is(SemanticState.Checked)</c>.</summary>
     public bool Is(SemanticState state) => (State & state) == state;
 
     /// <summary>
@@ -978,6 +996,10 @@ public static class Semantics
         return ReferenceEquals(nodes[ancestor], node);
     }
 
+    /// <summary>
+    /// The one node with this name, and this role if one is given. Throws where none or several match, saying what is
+    /// there.
+    /// </summary>
     public static SemanticNode Find(IReadOnlyList<SemanticNode> nodes, string name, Role role = Role.None) =>
         Find(nodes, name, role, match: 0);
 

@@ -248,10 +248,15 @@ public sealed class SpellChecker : ISpellChecker
         Changed?.Invoke();
     }
 
+    /// <summary>
+    /// A number that changes when a word may be judged otherwise: a dictionary loaded, a word learned or forgotten.
+    /// </summary>
     public int Version => Volatile.Read(ref _version);
 
+    /// <summary>Characters that aren't letters but count as part of a word, such as the apostrophe.</summary>
     public ReadOnlySpan<char> WordChars => _wordChars;
 
+    /// <summary>Whether a word is spelled right. True until a dictionary is loaded.</summary>
     public bool Check(ReadOnlySpan<char> input)
     {
         scoped ReadOnlySpan<char> word = input;
@@ -341,6 +346,7 @@ public sealed class SpellChecker : ISpellChecker
         return _learnedLookup.Contains(lower);
     }
 
+    /// <summary>Words like a misspelled one, the likeliest first, <paramref name="max"/> at most.</summary>
     public string[] Suggest(ReadOnlySpan<char> word, int max = 5)
     {
         HunspellDictionary[] dicts = _dictionaries;

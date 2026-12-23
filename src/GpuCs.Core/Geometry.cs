@@ -8,19 +8,27 @@ namespace GpuCs;
 [StructLayout(LayoutKind.Sequential)]
 public readonly record struct RectF(float X, float Y, float Width, float Height)
 {
+    /// <summary>The right edge: <c>X + Width</c>.</summary>
     public float Right => X + Width;
+    /// <summary>The bottom edge: <c>Y + Height</c>.</summary>
     public float Bottom => Y + Height;
+    /// <summary>The point in the middle.</summary>
     public Vector2 Center => new(X + (Width * 0.5f), Y + (Height * 0.5f));
 
+    /// <summary>Whether a point is inside: the left and top edges count, the right and bottom don't.</summary>
     public bool Contains(float px, float py) => px >= X && py >= Y && px < Right && py < Bottom;
 
+    /// <summary>A rectangle of this size round a middle point.</summary>
     public static RectF FromCenter(float cx, float cy, float width, float height) =>
         new(cx - (width * 0.5f), cy - (height * 0.5f), width, height);
 
+    /// <summary>Larger than any window: a clip that cuts nothing.</summary>
     public static RectF Infinite => new(-1e7f, -1e7f, 2e7f, 2e7f);
 
+    /// <summary>It has no width or no height.</summary>
     public bool IsEmpty => Width <= 0 || Height <= 0;
 
+    /// <summary>The part both cover; empty where they don't meet.</summary>
     public RectF Intersect(RectF other)
     {
         float x0 = MathF.Max(X, other.X), y0 = MathF.Max(Y, other.Y);
@@ -35,9 +43,11 @@ public readonly record struct RectF(float X, float Y, float Width, float Height)
         return new RectF(x0, y0, MathF.Max(Right, other.Right) - x0, MathF.Max(Bottom, other.Bottom) - y0);
     }
 
+    /// <summary>Whether the two overlap. Ones that only touch along an edge don't.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public bool Intersects(RectF other) => X < other.Right && other.X < Right && Y < other.Bottom && other.Y < Bottom;
 
+    /// <summary>This rectangle moved by <paramref name="dx"/> and <paramref name="dy"/>, the same size.</summary>
     public RectF Offset(float dx, float dy) => new(X + dx, Y + dy, Width, Height);
 }
 
@@ -58,6 +68,7 @@ public readonly record struct ColorF(float R, float G, float B, float A = 1f)
     /// <summary>Solid black.</summary>
     public static ColorF Black => new(0, 0, 0);
 
+    /// <summary>Red, green, blue and alpha as a vector's X, Y, Z and W.</summary>
     public Vector4 ToVector4() => new(R, G, B, A);
 
     /// <summary>"#RRGGBB", or "#RRGGBBAA" when not opaque, as an inspector shows it.</summary>
@@ -341,7 +352,7 @@ public readonly record struct ColorF(float R, float G, float B, float A = 1f)
 }
 
 /// <summary>Pixel snapping.</summary>
-public static class PixelSnap
+internal static class PixelSnap
 {
     /// <summary>
     /// Rounds to the nearest whole number with halves going up. Unlike <see cref="MathF.Round(float)"/>

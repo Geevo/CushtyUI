@@ -111,6 +111,7 @@ public class KeyState
     /// <summary>The key (<see cref="Keys"/>).</summary>
     public int Key { get; internal set; }
 
+    /// <summary>The modifier keys held with it.</summary>
     public KeyModifiers Modifiers { get; internal set; }
 
     /// <summary>Held down: the system is repeating it.</summary>
@@ -253,6 +254,7 @@ public class WheelState(Func<WheelState, bool>? accept = null)
     /// <summary>The pointer in the element's own space.</summary>
     public Vector2 Point { get; internal set; }
 
+    /// <summary>The modifier keys held: a page zooms on Ctrl and the wheel.</summary>
     public KeyModifiers Modifiers { get; internal set; }
 
     /// <summary>

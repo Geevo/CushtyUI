@@ -92,7 +92,7 @@ public sealed class WebHost<TMsg> : IWebHost where TMsg : struct
     public int FramesRendered { get; private set; }
     public bool IsAnimating => _animating;
     public bool IsFrameScheduled => _rafScheduled;
-    public WebGpuRenderer Renderer => _renderer;
+    internal WebGpuRenderer Renderer => _renderer;
 
     /// <summary>Runs one <c>requestAnimationFrame</c> tick. Schedules another only if springs remain active.</summary>
     public void OnFrame(double nowSeconds)

@@ -2,7 +2,7 @@ namespace GpuCs.UI;
 
 // An element a search found, once its view is placed: found again by its ElementLocator, scrolled into view and marked
 // with a glow until the mark is taken off.
-public sealed partial class ElementTree<TMsg>
+internal sealed partial class ElementTree<TMsg>
 {
     private int _marked = -1;
     private uint _markedMade;

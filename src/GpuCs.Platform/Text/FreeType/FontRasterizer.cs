@@ -7,7 +7,7 @@ namespace GpuCs.Text.FreeType;
 /// with subpixel pen offsets, COLR glyphs painted and colour bitmap strikes scaled, to premultiplied BGRA. One
 /// instance per thread.
 /// </summary>
-public sealed class FontRasterizer : IGlyphRasterizer, IDisposable
+internal sealed class FontRasterizer : IGlyphRasterizer, IDisposable
 {
     private readonly FontLibrary _library;
     private readonly OutlineRasterizer _outlines = new();

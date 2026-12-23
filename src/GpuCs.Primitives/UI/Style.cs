@@ -19,7 +19,21 @@ public enum Axis : byte
 /// column's is its first child's; anything else is its whole height, standing on the baseline. In a column, or a row
 /// that wraps its items, both place children as <see cref="Start"/>.
 /// </summary>
-public enum Align : byte { Stretch, Start, Center, End, FirstLine, Baseline }
+public enum Align : byte
+{
+    /// <summary>As wide as the column, or as high as the row, unless given a size of its own.</summary>
+    Stretch,
+    /// <summary>At the start: the top of a row, the side reading starts at in a column.</summary>
+    Start,
+    /// <summary>In the middle.</summary>
+    Center,
+    /// <summary>At the end: the bottom of a row, the side reading ends at in a column.</summary>
+    End,
+    /// <summary>In a row: each child's first line of text centred on one line.</summary>
+    FirstLine,
+    /// <summary>In a row: each child's first line of text standing on one baseline.</summary>
+    Baseline,
+}
 
 /// <summary>
 /// A step of the theme's type scale, smallest first, for <c>.TextSize(size)</c>: the theme's <c>CaptionSize</c> to
@@ -100,12 +114,33 @@ public enum Justify : byte
 /// left to right whatever the language (<c>Mirror(false)</c>: a media player's controls, a map), right to left, or the
 /// window's language's way whatever it's in (<c>Mirror(true)</c>).
 /// </summary>
-public enum Flow : byte { Inherit, LeftToRight, RightToLeft, Language }
+public enum Flow : byte
+{
+    /// <summary>As what it's in.</summary>
+    Inherit,
+    /// <summary>Left to right, whatever the language.</summary>
+    LeftToRight,
+    /// <summary>Right to left, whatever the language.</summary>
+    RightToLeft,
+    /// <summary>The way the window's language is written, whatever it's in.</summary>
+    Language,
+}
 
 /// <summary>Scroll axes of a scroll container (see <c>Element.Scroll</c>).</summary>
 [Flags]
-public enum ScrollMode : byte { None = 0, Vertical = 1, Horizontal = 2, Both = 3 }
+public enum ScrollMode : byte
+{
+    /// <summary>It doesn't scroll.</summary>
+    None = 0,
+    /// <summary>Up and down.</summary>
+    Vertical = 1,
+    /// <summary>Sideways.</summary>
+    Horizontal = 2,
+    /// <summary>Up and down, and sideways.</summary>
+    Both = 3,
+}
 
+/// <summary>How a <see cref="Length"/> says its size.</summary>
 public enum SizeKind : byte
 {
     /// <summary>Size to content (children plus padding).</summary>
@@ -127,10 +162,15 @@ public enum SizeKind : byte
 /// <summary>A width or height. Implicitly converts from a float (logical pixels).</summary>
 public readonly record struct Length(SizeKind Kind, float Value)
 {
+    /// <summary>As big as its content.</summary>
     public static Length Auto => default;
+    /// <summary>This many logical px, whatever is in it.</summary>
     public static Length Px(float value) => new(SizeKind.Fixed, value);
+    /// <summary>A share of the room its siblings leave: two with weights 1 and 2 take a third and two thirds.</summary>
     public static Length Fill(float weight = 1) => new(SizeKind.Fill, weight);
+    /// <summary>A part of its parent's size, 0.5 for half.</summary>
     public static Length OfParent(float share) => new(SizeKind.OfParent, share);
+    /// <summary>A plain number is logical px: <c>width: 120</c>.</summary>
     public static implicit operator Length(float px) => Px(px);
 
     /// <summary>"Auto", "120" (logical px), "Fill" or "Fill 2" (its weight), "50%", as an inspector shows it.</summary>
@@ -150,6 +190,7 @@ public readonly record struct Length(SizeKind Kind, float Value)
 /// </summary>
 public readonly record struct Edges(float Start = 0, float Top = 0, float End = 0, float Bottom = 0)
 {
+    /// <summary>The same on every side.</summary>
     public static Edges All(float size) => new(size, size, size, size);
 
     /// <summary>
@@ -165,8 +206,11 @@ public readonly record struct Edges(float Start = 0, float Top = 0, float End = 
     /// <summary>Start and end, then top and bottom: <c>padding: (32, 28)</c>.</summary>
     public static implicit operator Edges((float Horizontal, float Vertical) sides) =>
         Symmetric(sides.Horizontal, sides.Vertical);
+    /// <summary>One size for start and end, another for top and bottom.</summary>
     public static Edges Symmetric(float horizontal, float vertical) => new(horizontal, vertical, horizontal, vertical);
+    /// <summary>Start and end together.</summary>
     public float Horizontal => Start + End;
+    /// <summary>Top and bottom together.</summary>
     public float Vertical => Top + Bottom;
 
     /// <summary>The sides as on screen: start and end swapped where the element is laid out right to left.</summary>
@@ -190,7 +234,7 @@ public readonly record struct Edges(float Start = 0, float Top = 0, float End = 
 }
 
 /// <summary>Layout-affecting properties. A change here marks the node (and its ancestors) for re-layout.</summary>
-public record struct LayoutStyle
+internal record struct LayoutStyle
 {
     public Length Width;
     public Length Height;
@@ -320,6 +364,7 @@ public record struct LayoutStyle
     public short ColumnSpan, RowSpan;
 }
 
+/// <summary>How a <see cref="Track"/> says its size.</summary>
 public enum TrackKind : byte
 {
     /// <summary>A fixed number of pixels.</summary>
@@ -336,8 +381,11 @@ public enum TrackKind : byte
 /// </summary>
 public readonly record struct Track(TrackKind Kind, float Value)
 {
+    /// <summary>A column or row of this many logical px.</summary>
     public static Track Px(float px) => new(TrackKind.Px, MathF.Max(0, px));
+    /// <summary>As big as the largest thing in it.</summary>
     public static Track Auto => new(TrackKind.Auto, 0);
+    /// <summary>A share of the room the others leave: 2 takes twice what 1 does.</summary>
     public static Track Fr(float fraction = 1) => new(TrackKind.Fr, MathF.Max(0, fraction));
 }
 
@@ -348,6 +396,7 @@ public readonly record struct Track(TrackKind Kind, float Value)
 /// </summary>
 public readonly record struct BoxShadow(float OffsetX, float OffsetY, float Blur, ColorF Color, float Spread = 0)
 {
+    /// <summary>Its colour is transparent: nothing is drawn.</summary>
     public bool IsNone => Color.A <= 0;
 }
 
@@ -472,8 +521,10 @@ public readonly record struct Transform2D(
     float OriginX = 0.5f,
     float OriginY = 0.5f)
 {
+    /// <summary>As laid out: not moved, scaled or turned.</summary>
     public static Transform2D Identity => new(0, 0, 1, 1, 0);
 
+    /// <summary>It changes nothing.</summary>
     public bool IsIdentity => TranslateX == 0 && TranslateY == 0 && ScaleX == 1 && ScaleY == 1 && Rotate == 0;
 
     /// <summary>
@@ -514,6 +565,7 @@ public readonly record struct Transform2D(
 /// <summary>How a border's line is drawn, as CSS's border-style.</summary>
 public enum BorderLine : byte
 {
+    /// <summary>One unbroken line. The default.</summary>
     Solid,
     /// <summary>
     /// Dashes three times as long as the border is wide, with gaps as long, fitted to end at each corner.
@@ -538,7 +590,7 @@ public enum FeedbackMotion : byte
 }
 
 /// <summary>Paint-only properties. A change here never causes layout.</summary>
-public record struct PaintStyle
+internal record struct PaintStyle
 {
     public ColorF Fill;
     public ColorF BorderColor;
@@ -613,7 +665,7 @@ public record struct PaintStyle
 /// element's own, and glass. <see cref="PaintStyle"/> says which are set; these are over half its size, and it's
 /// compared and copied for every element whose paint changes.
 /// </summary>
-public record struct PaintExtras
+internal record struct PaintExtras
 {
     /// <summary>
     /// The text's colour while hovered, or while the owner is with <see cref="PaintStyle.SharesHover"/>.
@@ -669,9 +721,11 @@ public record struct PaintExtras
 /// </summary>
 public readonly record struct Outline(Edges Widths, ColorF Color)
 {
+    /// <summary>The same width on every side: <c>border: (1, theme.Border)</c>.</summary>
     public static implicit operator Outline((float Width, ColorF Color) border) =>
         new(Edges.All(border.Width), border.Color);
 
+    /// <summary>A width for each side: <c>border: (new Edges(Bottom: 1), theme.Border)</c>.</summary>
     public static implicit operator Outline((Edges Widths, ColorF Color) border) => new(border.Widths, border.Color);
 }
 
@@ -684,8 +738,10 @@ public readonly record struct Outline(Edges Widths, ColorF Color)
 /// </summary>
 public readonly record struct PinPosition(Align X, Align Y, float Dx = 0, float Dy = 0)
 {
+    /// <summary>A corner, a side or the middle: <c>pin: (Align.End, Align.Start)</c>.</summary>
     public static implicit operator PinPosition((Align X, Align Y) pin) => new(pin.X, pin.Y);
 
+    /// <summary>The same, then moved by so many logical px.</summary>
     public static implicit operator PinPosition((Align X, Align Y, float Dx, float Dy) pin) =>
         new(pin.X, pin.Y, pin.Dx, pin.Dy);
 }
@@ -694,7 +750,13 @@ public readonly record struct PinPosition(Align X, Align Y, float Dx = 0, float 
 /// Where a radial gradient reaches its outer colour: the element's corners, or its edges, so a glow on a round element
 /// fades out with no rim.
 /// </summary>
-public enum RadialExtent : byte { Corners, Edges }
+public enum RadialExtent : byte
+{
+    /// <summary>It reaches its outer colour at the corners.</summary>
+    Corners,
+    /// <summary>It reaches its outer colour at the edges.</summary>
+    Edges,
+}
 
 /// <summary>
 /// A fill that changes across the element, <c>gradient: GradientFill.Linear(from, to, 90)</c>: what
@@ -752,12 +814,16 @@ public readonly struct ElementId
     // A string id as it was given, kept for what's said when nothing has it; the rest are read back from Value.
     internal string? Text { get; }
 
+    /// <summary>A plain value is an id: <c>id: order.Id</c>, <c>id: "email"</c>.</summary>
     public static implicit operator ElementId(int id) => new(ElementIds.Of(id));
 
+    /// <summary>A plain value is an id: <c>id: order.Id</c>, <c>id: "email"</c>.</summary>
     public static implicit operator ElementId(long id) => new(ElementIds.Of(id));
 
+    /// <summary>A plain value is an id: <c>id: order.Id</c>, <c>id: "email"</c>.</summary>
     public static implicit operator ElementId(string id) => new(ElementIds.Of(id), id);
 
+    /// <summary>A plain value is an id: <c>id: order.Id</c>, <c>id: "email"</c>.</summary>
     public static implicit operator ElementId(Guid id) => new(ElementIds.Of(id));
 
     /// <summary>The id as it's written in code: <c>"email"</c>, <c>12</c>, or <c>a Guid</c>, for a message.</summary>

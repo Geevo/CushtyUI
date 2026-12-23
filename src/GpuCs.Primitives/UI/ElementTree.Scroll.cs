@@ -6,7 +6,7 @@ using GpuCs.Platform;
 namespace GpuCs.UI;
 
 // Scrolling by hand: the wheel, the scrollbars and the keys, each handed to the class that does it.
-public sealed partial class ElementTree<TMsg>
+internal sealed partial class ElementTree<TMsg>
 {
     private readonly Scrollers _scrollers;
     private readonly WheelScroll _wheel;

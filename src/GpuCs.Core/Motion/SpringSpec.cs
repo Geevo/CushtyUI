@@ -9,7 +9,11 @@ namespace GpuCs.Motion;
 /// </summary>
 public readonly record struct SpringSpec
 {
+    /// <summary>About how long it takes to arrive, in seconds.</summary>
     public double Duration { get; }
+    /// <summary>
+    /// How far it overshoots: 0 arrives without overshooting, towards 1 swings more, below 0 arrives more slowly.
+    /// </summary>
     public double Bounce { get; }
 
     /// <summary>Undamped angular frequency ω₀ = √stiffness.</summary>
@@ -18,6 +22,10 @@ public readonly record struct SpringSpec
     /// <summary>Damping ratio ζ.</summary>
     public double Zeta { get; }
 
+    /// <summary>
+    /// A spring that takes about <paramref name="duration"/> seconds, more than 0, with a <paramref name="bounce"/>
+    /// between -1 and 1, neither included.
+    /// </summary>
     public SpringSpec(double duration, double bounce = 0)
     {
         if (!(duration > 0))
@@ -36,7 +44,9 @@ public readonly record struct SpringSpec
         Zeta = bounce >= 0 ? 1 - bounce : 1 / (1 + bounce);
     }
 
+    /// <summary>The spring's stiffness, for a mass of 1.</summary>
     public double Stiffness => Omega * Omega;
+    /// <summary>The spring's damping, for a mass of 1.</summary>
     public double Damping => 2 * Zeta * Omega;
 
     /// <summary>

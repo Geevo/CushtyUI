@@ -13,7 +13,7 @@ namespace GpuCs.Compositing;
 /// app-thread hit test, which happened in about one scroll bench in four.)
 /// </para>
 /// </summary>
-public sealed class PresentationSnapshot
+internal sealed class PresentationSnapshot
 {
     /// <summary>
     /// A presented visual. <see cref="Bounds"/> is where layout and scrolling put it; with a <see cref="Transform"/>

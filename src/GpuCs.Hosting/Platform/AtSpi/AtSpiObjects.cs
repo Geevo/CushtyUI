@@ -8,7 +8,7 @@ using GpuCs.UI;
 namespace GpuCs.Platform.AtSpi;
 
 // The objects: requests from clients, answered from the semantic tree, and change events.
-public sealed partial class AtSpiBridge
+internal sealed partial class AtSpiBridge
 {
     private const string Accessible = "org.a11y.atspi.Accessible";
     private const string Application = "org.a11y.atspi.Application";

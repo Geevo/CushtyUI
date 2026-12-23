@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Globalization;
 using System.Runtime.InteropServices;
 
@@ -183,44 +184,72 @@ public readonly unsafe ref struct PhraseArg
     // The number a plural form is chosen by: its whole part and the fraction digits it has (CLDR's i, v and f).
     internal PluralNumber Count { get; }
 
+    /// <summary>A value for a phrase's hole, written as the app's language writes it.</summary>
+    [EditorBrowsable(EditorBrowsableState.Never)]
     public static implicit operator PhraseArg(string? text) => new(text.AsSpan());
 
+    /// <summary>A value for a phrase's hole, written as the app's language writes it.</summary>
+    [EditorBrowsable(EditorBrowsableState.Never)]
     public static implicit operator PhraseArg(ReadOnlySpan<char> text) => new(text);
 
+    /// <summary>A value for a phrase's hole, written as the app's language writes it.</summary>
+    [EditorBrowsable(EditorBrowsableState.Never)]
     public static implicit operator PhraseArg(int value) =>
         new(new PhraseValue { Integer = value }, &FormatInt32, new PluralNumber(value));
 
+    /// <summary>A value for a phrase's hole, written as the app's language writes it.</summary>
+    [EditorBrowsable(EditorBrowsableState.Never)]
     public static implicit operator PhraseArg(long value) =>
         new(new PhraseValue { Integer = value }, &FormatInt64, new PluralNumber(value));
 
+    /// <summary>A value for a phrase's hole, written as the app's language writes it.</summary>
+    [EditorBrowsable(EditorBrowsableState.Never)]
     public static implicit operator PhraseArg(uint value) =>
         new(new PhraseValue { Integer = value }, &FormatInt64, new PluralNumber(value));
 
+    /// <summary>A value for a phrase's hole, written as the app's language writes it.</summary>
+    [EditorBrowsable(EditorBrowsableState.Never)]
     public static implicit operator PhraseArg(ulong value) =>
         new(new PhraseValue { Unsigned = value }, &FormatUInt64,
             new PluralNumber(value > long.MaxValue ? long.MaxValue : (long)value));
 
+    /// <summary>A value for a phrase's hole, written as the app's language writes it.</summary>
+    [EditorBrowsable(EditorBrowsableState.Never)]
     public static implicit operator PhraseArg(float value) =>
         new(new PhraseValue { Single = value }, &FormatSingle, PluralNumber.Of(value));
 
+    /// <summary>A value for a phrase's hole, written as the app's language writes it.</summary>
+    [EditorBrowsable(EditorBrowsableState.Never)]
     public static implicit operator PhraseArg(double value) =>
         new(new PhraseValue { Real = value }, &FormatDouble, PluralNumber.Of(value));
 
+    /// <summary>A value for a phrase's hole, written as the app's language writes it.</summary>
+    [EditorBrowsable(EditorBrowsableState.Never)]
     public static implicit operator PhraseArg(decimal value) =>
         new(new PhraseValue { Decimal = value }, &FormatDecimal, new PluralNumber(value));
 
+    /// <summary>A value for a phrase's hole, written as the app's language writes it.</summary>
+    [EditorBrowsable(EditorBrowsableState.Never)]
     public static implicit operator PhraseArg(DateTime value) =>
         new(new PhraseValue { DateTime = value }, &FormatDateTime, default);
 
+    /// <summary>A value for a phrase's hole, written as the app's language writes it.</summary>
+    [EditorBrowsable(EditorBrowsableState.Never)]
     public static implicit operator PhraseArg(DateTimeOffset value) =>
         new(new PhraseValue { DateTime = value.DateTime, Offset = value.Offset }, &FormatDateTimeOffset, default);
 
+    /// <summary>A value for a phrase's hole, written as the app's language writes it.</summary>
+    [EditorBrowsable(EditorBrowsableState.Never)]
     public static implicit operator PhraseArg(DateOnly value) =>
         new(new PhraseValue { DateTime = value.ToDateTime(TimeOnly.MinValue) }, &FormatDateOnly, default);
 
+    /// <summary>A value for a phrase's hole, written as the app's language writes it.</summary>
+    [EditorBrowsable(EditorBrowsableState.Never)]
     public static implicit operator PhraseArg(TimeOnly value) =>
         new(new PhraseValue { Span = value.ToTimeSpan() }, &FormatTimeOnly, default);
 
+    /// <summary>A value for a phrase's hole, written as the app's language writes it.</summary>
+    [EditorBrowsable(EditorBrowsableState.Never)]
     public static implicit operator PhraseArg(TimeSpan value) =>
         new(new PhraseValue { Span = value }, &FormatTimeSpan, default);
 

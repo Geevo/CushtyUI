@@ -4,7 +4,7 @@ namespace GpuCs.Platform.Cocoa;
 /// A Mac's keys as gpu-cs's <see cref="Keys"/>: the keys that type nothing by their virtual key code (kVK_...), the
 /// rest as the character they type on the layout in use with no modifier held, a letter in lower case.
 /// </summary>
-public static class CocoaKeys
+internal static class CocoaKeys
 {
     private const int Mask = 1 << 30;
 

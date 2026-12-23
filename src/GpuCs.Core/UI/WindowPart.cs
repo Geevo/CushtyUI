@@ -6,6 +6,7 @@ namespace GpuCs.UI;
 /// </summary>
 public enum WindowPart : byte
 {
+    /// <summary>Nothing of the window's frame.</summary>
     None,
     /// <summary>
     /// Dragging it moves the window, a double click maximizes or restores it, a right click opens the window menu.
@@ -26,11 +27,18 @@ public enum WindowPart : byte
     Menu,
     /// <summary>A press resizes the window from its top-left corner (<c>.WindowResize(edge)</c>), and so on.</summary>
     ResizeTopLeft,
+    /// <summary>From its top edge.</summary>
     ResizeTop,
+    /// <summary>From its top-right corner.</summary>
     ResizeTopRight,
+    /// <summary>From its right edge.</summary>
     ResizeRight,
+    /// <summary>From its bottom-right corner.</summary>
     ResizeBottomRight,
+    /// <summary>From its bottom edge.</summary>
     ResizeBottom,
+    /// <summary>From its bottom-left corner.</summary>
     ResizeBottomLeft,
+    /// <summary>From its left edge.</summary>
     ResizeLeft,
 }

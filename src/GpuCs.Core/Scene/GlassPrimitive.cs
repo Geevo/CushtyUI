@@ -8,7 +8,7 @@ namespace GpuCs.Scene;
 /// the quad's <see cref="QuadPrimitive.Background"/>; lengths are logical px.
 /// </summary>
 [StructLayout(LayoutKind.Sequential, Pack = 16)]
-public struct GlassPrimitive
+internal struct GlassPrimitive
 {
     /// <summary>Blur (Gaussian sigma of the backdrop), lens depth (how far in the edge reads), lens width (the band
     /// along the edge that bends), chroma (0..1, how far the colour channels split in the lens).</summary>

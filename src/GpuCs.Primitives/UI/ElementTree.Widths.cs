@@ -2,7 +2,7 @@ namespace GpuCs.UI;
 
 // Container queries (Element.Below): the elements asked about their width, by path, so the next render's answers come
 // from the width each was laid out at, and a layout that crosses a width asked about describes the window again.
-public sealed partial class ElementTree<TMsg>
+internal sealed partial class ElementTree<TMsg>
 {
     private readonly Dictionary<long, int> _askedByPath = new(4);
 

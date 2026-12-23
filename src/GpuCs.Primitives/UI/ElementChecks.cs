@@ -36,7 +36,7 @@ public sealed record ElementProblem(
 /// box or running off the window, targets too small to hit and text too faint to read. For tools and agents that
 /// build pages without looking at them; run it once the page has settled.
 /// </summary>
-public static class ElementChecks
+internal static class ElementChecks
 {
     /// <summary>Every problem code with what it means, for help texts.</summary>
     public const string Codes = """

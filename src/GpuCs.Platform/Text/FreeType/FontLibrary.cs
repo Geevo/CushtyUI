@@ -747,10 +747,10 @@ public sealed class FontLibrary : IDisposable
     ];
 
     /// <summary>Creates a shaper for one thread (the application thread).</summary>
-    public FontShaper CreateShaper() => new(this);
+    internal FontShaper CreateShaper() => new(this);
 
     /// <summary>Creates a rasterizer for one thread (the render thread).</summary>
-    public FontRasterizer CreateRasterizer() => new(this);
+    internal FontRasterizer CreateRasterizer() => new(this);
 
     public void Dispose()
     {

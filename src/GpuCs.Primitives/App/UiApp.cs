@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Numerics;
 using GpuCs.Imaging;
@@ -61,13 +62,17 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
     public DragState Drag => _ui.Drag;
 
     /// <summary>The retained tree (available from <see cref="Started"/> on).</summary>
-    public ElementTree<TMsg> Tree => _tree ?? throw new InvalidOperationException("The app has not started.");
+    internal ElementTree<TMsg> Tree => _tree ?? throw new InvalidOperationException("The app has not started.");
 
     /// <summary>The builder each render describes the page into (tests).</summary>
     internal Ui<TMsg> Builder => _ui;
 
+    /// <inheritdoc/>
+    [EditorBrowsable(EditorBrowsableState.Never)]
     public override ISemanticTree? SemanticTree => _tree;
 
+    /// <inheritdoc/>
+    [EditorBrowsable(EditorBrowsableState.Never)]
     public override ISemanticActions? SemanticActions => this;
 
     /// <summary>Counters for benches and tests: render passes, their time and allocations, hover refreshes.</summary>
@@ -196,6 +201,10 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
     {
     }
 
+    /// <summary>
+    /// A key no element, control or shortcut took. For keys that belong to the page, <c>Shortcut</c> and <c>.OnKey</c>
+    /// are simpler, and <c>check</c> and <c>actions</c> know of them.
+    /// </summary>
     protected virtual void OnKeyDown(UiContext ui, in PlatformEvent platformEvent)
     {
     }
@@ -547,6 +556,8 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
         }
     }
 
+    /// <inheritdoc/>
+    [EditorBrowsable(EditorBrowsableState.Never)]
     public sealed override void OnFileDialog(UiContext ui, FileDialogResult result)
     {
         for (int i = 0; i < _awaitedDialogs.Count; i++)
@@ -980,6 +991,8 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
         return true;
     }
 
+    /// <inheritdoc/>
+    [EditorBrowsable(EditorBrowsableState.Never)]
     public sealed override void OnStart(UiContext ui)
     {
         _context = ui;
@@ -1040,6 +1053,8 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
 
     internal sealed override System.Numerics.Vector2? ContentSize(UiContext ui) => _tree?.ContentSize;
 
+    /// <inheritdoc/>
+    [EditorBrowsable(EditorBrowsableState.Never)]
     public sealed override void OnResize(UiContext ui)
     {
         bool sameScale = Tree.PixelScale == ui.Scale;
@@ -1109,6 +1124,8 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
     private bool _readSizes = true; // the last render read the window's size or an element's
     private bool _readLayout; // the last render read where an element was laid out
 
+    /// <inheritdoc/>
+    [EditorBrowsable(EditorBrowsableState.Never)]
     public sealed override void OnEventsHandled(UiContext ui)
     {
         ElementTree<TMsg> tree = Tree;
@@ -1245,6 +1262,8 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
 
     internal sealed override bool AwaitsNextFrame => _nextFrameTick >= 0;
 
+    /// <inheritdoc/>
+    [EditorBrowsable(EditorBrowsableState.Never)]
     public sealed override double NextTimer(UiContext ui)
     {
         double due = Math.Min(Math.Min(_timerDue, _renderDue), Math.Min(InnerTimerDue, _tooltipDue));
@@ -1269,6 +1288,8 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
         ui.Send(GpuCs.Compositing.CompositorCommand.Trim());
     }
 
+    /// <inheritdoc/>
+    [EditorBrowsable(EditorBrowsableState.Never)]
     public sealed override void OnTimer(UiContext ui)
     {
         if (ui.Now >= _touch.NextStep)
@@ -1549,6 +1570,12 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
         (_found ??= new()).Reveal(element);
         Invalidate();
     }
+
+    /// <summary>
+    /// Scrolls the document <paramref name="document"/> names so its block <paramref name="block"/> is at the top, as
+    /// far as the scroll goes: for an outline that jumps to a heading. False if the window shows no such block.
+    /// </summary>
+    public bool ScrollToBlock(ElementId document, int block) => Tree.ScrollToBlock(document, block, Now);
 
     /// <summary>
     /// Draws <paramref name="glow"/> round the element <paramref name="element"/> names in place of its own shadow,
@@ -1936,10 +1963,16 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
     /// <inheritdoc cref="UiContext.CloseWindow"/>
     protected void CloseWindow() => Context.CloseWindow();
 
-    /// <inheritdoc cref="UiContext.BeginWindowMove"/>
+    /// <summary>
+    /// Hands the pointer, held down on the app's title bar, to the system to move the window. The system keeps it
+    /// until the button is released, and the release doesn't reach the app. False where the platform can't.
+    /// </summary>
     protected bool BeginWindowMove() => Context.BeginWindowMove();
 
-    /// <inheritdoc cref="UiContext.BeginWindowResize"/>
+    /// <summary>
+    /// Hands the pointer, held down on an edge the app draws, to the system to resize the window from
+    /// <paramref name="edge"/>. False where the platform can't (<see cref="WindowCapabilities.Resize"/>).
+    /// </summary>
     protected bool BeginWindowResize(FrameEdge edge) => Context.BeginWindowResize(edge);
 
     /// <summary>Opens the system's window menu at the pointer. False where the platform has none.</summary>
@@ -1947,7 +1980,7 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
 
     internal bool ShowWindowMenuAtPointer() => Context.ShowWindowMenu(_pointerX, _pointerY);
 
-    /// <inheritdoc cref="UiContext.ShowWindowMenu"/>
+    /// <summary>Opens the system's window menu (move, size, minimize, close) at (x, y) in logical px.</summary>
     protected bool ShowWindowMenu(float x, float y) => Context.ShowWindowMenu(x, y);
 
     /// <inheritdoc cref="UiContext.OpenUrl"/>
@@ -1990,7 +2023,7 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
     public bool MiddleClickScrolls { get; set; } = OperatingSystem.IsWindows();
 
     /// <summary>The inspector open on this window, or null.</summary>
-    public Inspector? Inspector => _inspector;
+    internal Inspector? Inspector => _inspector;
 
     IElementInspector IInspected.Elements => Tree;
 
@@ -2011,7 +2044,7 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
     long IInspected.AppRenderAllocatedBytes => RenderStats.AppRenderAllocatedBytes;
 
     /// <summary>Opens the inspector on this window in a window of its own (or raises the one open).</summary>
-    public Inspector OpenInspector()
+    internal Inspector OpenInspector()
     {
         if (!DevTools.IsEnabled)
         {

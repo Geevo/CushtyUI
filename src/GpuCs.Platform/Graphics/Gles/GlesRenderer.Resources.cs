@@ -6,7 +6,7 @@ using GpuCs.Scene;
 namespace GpuCs.Graphics.Gles;
 
 // What the renderer makes in its context (programs, samplers, textures), and letting go of it.
-public sealed unsafe partial class GlesRenderer
+internal sealed unsafe partial class GlesRenderer
 {
     private struct QuadUniforms
     {

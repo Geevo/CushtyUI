@@ -714,10 +714,10 @@ public class RichEditorTests
                     Rich.Find("zebra");
                     break;
                 case 2:
-                    Tree.ScrollRichToBlock("doc", 0, ui.Now);
+                    ScrollToBlock("doc", 0);
                     break;
                 case 3:
-                    Tree.ScrollRichToBlock("doc", Rich.BlockCount - 1, ui.Now);
+                    ScrollToBlock("doc", Rich.BlockCount - 1);
                     break;
             }
         }

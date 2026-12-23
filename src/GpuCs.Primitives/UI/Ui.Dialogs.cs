@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using GpuCs.Imaging;
@@ -44,7 +45,11 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         return card;
     }
 
+    /// <summary>The id a dialog's title has, so the dialog is named by it.</summary>
+    [EditorBrowsable(EditorBrowsableState.Never)]
     public const string DialogTitleKey = "gpu-cs.dialog.title";
+    /// <summary>The id a dialog's text has, so the dialog is described by it.</summary>
+    [EditorBrowsable(EditorBrowsableState.Never)]
     public const string DialogTextKey = "gpu-cs.dialog.text";
 
     /// <summary>Alpha multiplier used for placeholder text inside fields and rich editors.</summary>

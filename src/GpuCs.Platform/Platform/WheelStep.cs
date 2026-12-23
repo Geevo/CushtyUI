@@ -1,7 +1,7 @@
 namespace GpuCs.Platform;
 
 /// <summary>How far a wheel notch scrolls, in logical pixels, from the lines the OS says a notch is.</summary>
-public static class WheelStep
+internal static class WheelStep
 {
     /// <summary>The lines a notch scrolls where the OS doesn't say: Windows' default, and 48 px on every OS.</summary>
     public const uint DefaultLines = 3;

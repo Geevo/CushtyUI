@@ -3,7 +3,7 @@ using GpuCs.Platform;
 namespace GpuCs.UI;
 
 // Fields: messages owed as the focus moves, a box round its text, and the presses and keys controls have first.
-public sealed partial class ElementTree<TMsg>
+internal sealed partial class ElementTree<TMsg>
 {
     // Messages the tree owes the app from places that return none (focus leaving a field commits it).
     private TMsg[] _fieldMessages = new TMsg[4];

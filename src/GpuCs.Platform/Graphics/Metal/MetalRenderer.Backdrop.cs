@@ -7,7 +7,7 @@ namespace GpuCs.Graphics.Metal;
 // (_sceneTexture in windowed mode, _targetTexture in offscreen mode), then halves and blurs the region under
 // the glass directly from that target into a layer of _backdropTexture (RGBA16F), then resumes drawing with the
 // glass quad sampling that layer.
-public sealed unsafe partial class MetalRenderer
+internal sealed unsafe partial class MetalRenderer
 {
     private readonly nint[] _glassBuffers = new nint[FramesInFlight];
     private uint _glassCapacity;

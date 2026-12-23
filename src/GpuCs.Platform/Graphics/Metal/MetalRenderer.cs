@@ -13,7 +13,7 @@ namespace GpuCs.Graphics.Metal;
 /// system. Draws off screen, or into the CAMetalLayer of SDL's window. Thread-affine: create, render, and dispose on
 /// the same (render) thread. Steady-state frames perform zero managed allocations.
 /// </summary>
-public sealed unsafe partial class MetalRenderer : IRenderer
+internal sealed unsafe partial class MetalRenderer : IRenderer
 {
     [StructLayout(LayoutKind.Sequential)]
     private struct Globals

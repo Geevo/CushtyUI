@@ -5,7 +5,7 @@ namespace GpuCs.UI;
 
 // What the middle button scrolls: the tree finds the scroller under the press and sends it on, a frame at a time, and
 // MiddleScroll says how fast.
-public sealed partial class ElementTree<TMsg>
+internal sealed partial class ElementTree<TMsg>
 {
     /// <summary>The middle press that scrolls, if one does.</summary>
     public MiddleScroll MiddleScroll { get; } = new();

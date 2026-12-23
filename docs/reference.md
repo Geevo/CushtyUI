@@ -138,7 +138,7 @@ the state changes, so none re-runs `Render`.
   `Run(async () => await Fetch(), result => LoadedCommand, e => FailedCommand)` runs the work on the thread pool
   and runs the command on the app thread. A page has these as the app does (`Post`, `Run`, `TrackWork` for work
   begun and not awaited, `WaitingOnUser`), as it has every call a command makes that finds an element by id
-  (`Focus`, `ScrollIntoView`, `ScrollTo`, `BoundsOf`), each taking a number, a string or a `Guid`. `Invalidate()`
+  (`Focus`, `ScrollIntoView`, `ScrollToBlock`, `ScrollTo`, `BoundsOf`), each taking a number, a string or a `Guid`. `Invalidate()`
   is safe from any thread too: a parse ending on the thread pool asks for the render that shows it. An `OnResize`
   command reads its new size with `LaidOutBoundsOf(id)` (`BoundsOf` is still the frame on screen), and Copy reads
   `HasTextSelection` and `SelectedText(ref buffer)`; the page renders again when text comes to be selected or isn't.

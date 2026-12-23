@@ -8,7 +8,7 @@ namespace GpuCs.UI;
 // has news, as for any control. Each layout and scroll after places the views, cut where the clips above leave them
 // and where popups are drawn over them. All of it is made by the first element to show one: an app that never does
 // keeps none of it.
-public sealed partial class ElementTree<TMsg>
+internal sealed partial class ElementTree<TMsg>
 {
     private bool _focusBackward; // the last Tab went backward: a view the focus comes to starts at its end
 

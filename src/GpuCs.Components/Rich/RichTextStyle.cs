@@ -8,11 +8,16 @@ namespace GpuCs.UI;
 /// </summary>
 public record struct RichTextStyle
 {
+    /// <summary>The app's text font, in the theme's size and colours.</summary>
     public RichTextStyle() { }
 
+    /// <summary>The font for ordinary text.</summary>
     public FontId Regular = FontId.Regular;
+    /// <summary>The font for bold text and headings.</summary>
     public FontId Bold = FontId.Bold;
+    /// <summary>The font for italic text.</summary>
     public FontId Italic = FontId.Italic;
+    /// <summary>The font for text both bold and italic.</summary>
     public FontId BoldItalic = FontId.BoldItalic;
     /// <summary>A monospace font for code marks and code blocks; null sets code in <see cref="Regular"/>.</summary>
     public FontId? Code = null;
@@ -109,11 +114,5 @@ public static partial class UiComponents
             6 => 0.85f,
             _ => 1,
         };
-    }
-
-    extension<TMsg>(ElementTree<TMsg> tree) where TMsg : struct
-    {
-        /// <inheritdoc cref="ElementTree{TMsg}.ScrollToBlock"/>
-        public bool ScrollRichToBlock(string key, int block, double now) => tree.ScrollToBlock(key, block, now);
     }
 }

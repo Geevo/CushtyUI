@@ -48,6 +48,7 @@ public sealed class SelectState(int selected = 0) : ControlState, IValueSource
 
     string IValueSource.ValueText => (uint)Selected < (uint)Options.Length ? Options[Selected].Label : "";
 
+    /// <inheritdoc/>
     protected override void OnClick(int part)
     {
         if (part != ButtonPart)
@@ -61,6 +62,7 @@ public sealed class SelectState(int selected = 0) : ControlState, IValueSource
         Redraw();
     }
 
+    /// <inheritdoc/>
     protected override void OnDismiss()
     {
         IsOpen = false;
@@ -68,6 +70,7 @@ public sealed class SelectState(int selected = 0) : ControlState, IValueSource
     }
 
     // The selected option is brought into view, and focused when the keyboard opened the list.
+    /// <inheritdoc/>
     protected override void OnOpened()
     {
         bool usable = (uint)Selected < (uint)Options.Length && !Options[Selected].Disabled;
@@ -88,6 +91,7 @@ public sealed class SelectState(int selected = 0) : ControlState, IValueSource
     }
 
     // A page may bind the keys of a closed select for itself, so it has them first.
+    /// <inheritdoc/>
     protected override bool OnUnusedKey(int key, KeyModifiers modifiers)
     {
         bool alt = (modifiers & KeyModifiers.Alt) != 0;
@@ -282,5 +286,6 @@ public readonly record struct SelectOption(
     VectorPath? Icon = null,
     bool Disabled = false)
 {
+    /// <summary>A plain string is an option with that label.</summary>
     public static implicit operator SelectOption(string label) => new(label);
 }

@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using GpuCs.Imaging;
@@ -1131,6 +1132,8 @@ public ref struct UiTextHandler<TMsg> where TMsg : struct
     // the arena after this: each piece is written from here, over it.
     private int _end;
 
+    /// <summary>Called by the compiler for a <c>$"..."</c> given as text.</summary>
+    [EditorBrowsable(EditorBrowsableState.Never)]
     public UiTextHandler(int literalLength, int formattedCount, Ui<TMsg> ui)
     {
         _ui = ui;
@@ -1139,36 +1142,52 @@ public ref struct UiTextHandler<TMsg> where TMsg : struct
         ui.EnsureChars(literalLength + (formattedCount * 8));
     }
 
+    /// <summary>Called by the compiler for a <c>$"..."</c> given as text.</summary>
+    [EditorBrowsable(EditorBrowsableState.Never)]
     public UiTextHandler(int literalLength, int formattedCount, Ui<TMsg> ui, IFormatProvider? provider)
         : this(literalLength, formattedCount, ui)
     {
         _provider = provider ?? AppLanguage.Culture;
     }
 
+    /// <summary>Called by the compiler for a <c>$"..."</c> given as text.</summary>
+    [EditorBrowsable(EditorBrowsableState.Never)]
     public UiTextHandler(int literalLength, int formattedCount, Element<TMsg> element)
         : this(literalLength, formattedCount, element.Owner)
     {
     }
 
+    /// <summary>Called by the compiler for a <c>$"..."</c> given as text.</summary>
+    [EditorBrowsable(EditorBrowsableState.Never)]
     public UiTextHandler(int literalLength, int formattedCount, Container<TMsg> container)
         : this(literalLength, formattedCount, ((Element<TMsg>)container).Owner)
     {
     }
 
+    /// <summary>Called by the compiler for a <c>$"..."</c> given as text.</summary>
+    [EditorBrowsable(EditorBrowsableState.Never)]
     public UiTextHandler(int literalLength, int formattedCount, IUiHost<TMsg> host)
         : this(literalLength, formattedCount, host.CurrentUi)
     {
     }
 
+    /// <summary>Called by the compiler for a <c>$"..."</c> given as text.</summary>
+    [EditorBrowsable(EditorBrowsableState.Never)]
     public UiTextHandler(int literalLength, int formattedCount, IUiHost<TMsg> host, IFormatProvider? provider)
         : this(literalLength, formattedCount, host.CurrentUi, provider)
     {
     }
 
+    /// <summary>Called by the compiler for the words between holes.</summary>
+    [EditorBrowsable(EditorBrowsableState.Never)]
     public void AppendLiteral(string value) => AppendFormatted(value.AsSpan());
 
+    /// <summary>Called by the compiler for a hole.</summary>
+    [EditorBrowsable(EditorBrowsableState.Never)]
     public void AppendFormatted(string? value) => AppendFormatted(value.AsSpan());
 
+    /// <summary>Called by the compiler for a hole.</summary>
+    [EditorBrowsable(EditorBrowsableState.Never)]
     public void AppendFormatted(ReadOnlySpan<char> value)
     {
         _ui.CharCount = _end;
@@ -1184,9 +1203,13 @@ public ref struct UiTextHandler<TMsg> where TMsg : struct
         _end = _ui.CharCount;
     }
 
+    /// <summary>Called by the compiler for a hole.</summary>
+    [EditorBrowsable(EditorBrowsableState.Never)]
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public void AppendFormatted<T>(T value) => AppendFormatted(value, null);
 
+    /// <summary>Called by the compiler for a hole.</summary>
+    [EditorBrowsable(EditorBrowsableState.Never)]
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public void AppendFormatted<T>(T value, string? format)
     {

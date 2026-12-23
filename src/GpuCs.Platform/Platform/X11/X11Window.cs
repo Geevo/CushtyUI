@@ -11,7 +11,7 @@ namespace GpuCs.Platform.X11;
 /// its shadow, told to the window manager as _GTK_FRAME_EXTENTS so it places and snaps the window inside it.
 /// Without a compositor it has neither margin nor rounded corners. The system's frame is the window manager's.
 /// </summary>
-public sealed unsafe class X11Window : IPlatformWindow
+internal sealed unsafe class X11Window : IPlatformWindow
 {
     private LinuxWebViews? _webViews;
 

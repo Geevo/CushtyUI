@@ -25,6 +25,7 @@ public readonly record struct TableColumn(
 /// <summary>What the user asked a <c>Table</c> for: read it in the table's message.</summary>
 public enum TableAction : byte
 {
+    /// <summary>Nothing.</summary>
     None,
     /// <summary>
     /// The selection changed (or the focus moved across rows, or across cells with
@@ -224,10 +225,12 @@ public sealed class TableState : RowsState
     public RectF SelectionBoxBounds => Box;
 
     // A table that chooses cells chooses one: no box.
+    /// <inheritdoc/>
     protected override bool DrawsBox => Selectable && SelectionBox && !CellSelection;
 
     private bool _boxAdds; // Ctrl was held: the box adds to the selection before it
 
+    /// <inheritdoc/>
     protected override void OnBoxPress(bool onRow, KeyModifiers modifiers)
     {
         _boxAdds = (modifiers & (KeyModifiers.Ctrl | KeyModifiers.Meta)) != 0;
@@ -240,6 +243,7 @@ public sealed class TableState : RowsState
         }
     }
 
+    /// <inheritdoc/>
     protected override void OnBox(int first, int last, bool up)
     {
         if (!SelectBox(first, last, _boxAdds))
@@ -259,6 +263,7 @@ public sealed class TableState : RowsState
     }
 
     // Its last change goes with it.
+    /// <inheritdoc/>
     protected override void OnBoxEnd(bool cancelled)
     {
         if (!cancelled)
@@ -286,10 +291,13 @@ public sealed class TableState : RowsState
     /// <summary>Whether the type-ahead overlay bubble is currently visible.</summary>
     public bool IsTypeAheadShown { get; private set; }
 
+    /// <inheritdoc/>
     protected override bool TakesTyping => TypeAhead != null && Selectable;
 
+    /// <inheritdoc/>
     protected override string? TextOfRow(int row) => TypeAhead?.Invoke(row);
 
+    /// <inheritdoc/>
     protected override bool OnTyping(ReadOnlySpan<char> text)
     {
         // A space starts no name: it's the key that selects the focused row.
@@ -314,6 +322,7 @@ public sealed class TableState : RowsState
     }
 
     // The bubble goes a second after the last letter.
+    /// <inheritdoc/>
     protected override void OnTimer()
     {
         Due = double.PositiveInfinity;
@@ -324,8 +333,10 @@ public sealed class TableState : RowsState
         }
     }
 
+    /// <inheritdoc/>
     protected override int CurrentRow => FocusRow;
 
+    /// <inheritdoc/>
     protected override bool SelectsMany => Selectable && !CellSelection;
 
     // A press on one of several rows selected that may be dragged keeps them all, for the drag to carry; let go with
@@ -333,6 +344,7 @@ public sealed class TableState : RowsState
     private bool _selectsOnRelease;
 
     // A press selects its row, Ctrl adds or takes it, Shift selects from the anchor to it, and a double click opens it.
+    /// <inheritdoc/>
     protected override bool OnRowPress(int row, int cell, int clicks, KeyModifiers modifiers)
     {
         if (!Selectable)
@@ -382,6 +394,7 @@ public sealed class TableState : RowsState
         return true;
     }
 
+    /// <inheritdoc/>
     protected override bool OnRowRelease(int row)
     {
         if (!_selectsOnRelease)
@@ -396,6 +409,7 @@ public sealed class TableState : RowsState
         return true;
     }
 
+    /// <inheritdoc/>
     protected override bool OnUnusedKey(int key, KeyModifiers modifiers)
     {
         if (!Selectable || (modifiers & KeyModifiers.Alt) != 0)
@@ -581,6 +595,7 @@ public sealed class TableState : RowsState
     internal int TitlesPart => ~(2 * Columns.Length);
 
     // A sortable column's title sorts by it, or the other way if it is the sorted one.
+    /// <inheritdoc/>
     protected override void OnClick(int part)
     {
         int column = ColumnOfTitle(part);
@@ -594,6 +609,7 @@ public sealed class TableState : RowsState
         Ask(TableAction.Sort, column);
     }
 
+    /// <inheritdoc/>
     protected override void OnDrop(int? part, int slot)
     {
         int column = MovingColumnIndex;
@@ -610,6 +626,7 @@ public sealed class TableState : RowsState
     // What drags a column's edge, made once for each.
     internal PointerDrag DragOfEdge(int column) => _edges[column] ??= new EdgeDrag(this, column);
 
+    /// <inheritdoc/>
     protected override bool OnPress(int part)
     {
         int column = ~part - Columns.Length;
@@ -950,6 +967,7 @@ public sealed class TableState : RowsState
     private int _askedAt = -1;
 
     // Rows on screen near enough the last ask for more.
+    /// <inheritdoc/>
     protected override void OnRowsShown(int end)
     {
         // Fewer rows than when last asked: emptied for other rows (a new search, another folder), asked afresh.

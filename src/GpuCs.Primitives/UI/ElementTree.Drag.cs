@@ -6,7 +6,7 @@ namespace GpuCs.UI;
 // another app onto an OnFileDrop target. DragDrop follows the drag and DragScroll scrolls what it's held at the edge
 // of; here the target shows, a control hears of its part and the app's messages are found. The host routes pointer and
 // drop events here and re-renders when told to.
-public sealed partial class ElementTree<TMsg>
+internal sealed partial class ElementTree<TMsg>
 {
     private readonly DragDrop _drag;
     private readonly DragScroll _dragScroll;

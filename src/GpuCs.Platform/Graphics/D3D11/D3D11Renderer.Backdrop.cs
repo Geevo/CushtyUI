@@ -7,7 +7,7 @@ namespace GpuCs.Graphics.D3D11;
 // (_sceneTexture in windowed mode, _targetTexture in offscreen mode), then halves and blurs the region under
 // the glass directly from that target (no separate capture copy!) into a layer of _backdropTexture (RGBA16F),
 // then resumes drawing with the glass quad sampling that layer.
-public sealed unsafe partial class D3D11Renderer
+internal sealed unsafe partial class D3D11Renderer
 {
     private nint _blurVertex, _blurPixel;
     private StructuredBuffer _glassBuffer;

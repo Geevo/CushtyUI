@@ -10,7 +10,7 @@ namespace GpuCs.Text.FreeType;
 /// direction, script and font (falling back to other fonts for characters the requested one lacks), and line-break
 /// opportunities (<see cref="LineBreaker"/>). One instance per thread; allocates nothing once its buffers have grown.
 /// </summary>
-public sealed unsafe class FontShaper : ITextShaper, IDisposable
+internal sealed unsafe class FontShaper : ITextShaper, IDisposable
 {
     private readonly FontLibrary _library;
     private MappedFontFile?[] _files = [];

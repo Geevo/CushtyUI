@@ -4,7 +4,13 @@ using GpuCs.Platform;
 namespace GpuCs.UI;
 
 /// <summary>Which end of a title bar a set of caption buttons is for.</summary>
-public enum TitleBarSide : byte { End, Start }
+public enum TitleBarSide : byte
+{
+    /// <summary>Where reading ends: the right in English.</summary>
+    End,
+    /// <summary>Where reading starts: the left in English.</summary>
+    Start,
+}
 
 // Host-provided window state for apps that draw a custom title bar (WindowFrame.Custom).
 public sealed partial class Ui<TMsg>

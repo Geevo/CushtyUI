@@ -8,7 +8,7 @@ namespace GpuCs.UI;
 // moves on past a few px draws a box from the press to the pointer, and the list hears the rows it spans, as a file
 // manager's details view does. Shift is a Shift+click and starts no box. Held at the rows' top or bottom edge, or past
 // it, the rows scroll, faster the further in, and the box keeps its corner on the row it started on.
-public sealed partial class ElementTree<TMsg>
+internal sealed partial class ElementTree<TMsg>
 {
     // How far the pointer moves from the press before the box starts, so a click that wobbles stays a click.
     private const float BoxStartDistance = 5;

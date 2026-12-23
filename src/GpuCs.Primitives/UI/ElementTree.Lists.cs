@@ -7,7 +7,7 @@ namespace GpuCs.UI;
 // Trees and tables: rows are one Tab stop over the app's data. Moving past the realised rows reveals the target row
 // and focuses it once the next description realises it; while the focused row is scrolled out of the window, the
 // list itself holds the focus (drawing no ring) and gives it back when the row returns.
-public sealed partial class ElementTree<TMsg>
+internal sealed partial class ElementTree<TMsg>
 {
     // Focus moved to a row by a press on it, not by a key.
     private bool _pressingRow;

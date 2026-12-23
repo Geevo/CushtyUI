@@ -4,7 +4,7 @@ namespace GpuCs.Graphics.Metal;
 
 // What a frame is drawn into: a texture off screen, or a drawable of the window's CAMetalLayer; starting and ending a
 // frame; and reading one back.
-public sealed unsafe partial class MetalRenderer
+internal sealed unsafe partial class MetalRenderer
 {
     private nint _drawable;        // the layer's, retained from the frame's start to its present
     private nint _drawableTexture; // the drawable's own
