@@ -1087,6 +1087,21 @@ public class HeadlessScriptTests
         return (code, output.ToString());
     }
 
+    // A right click written as click "Add" button right clicked with the left and said ok.
+    [Test]
+    [Arguments("click \"Add\" button right", "right")]
+    [Arguments("click \"Add\" button banana double", "banana")]
+    [Arguments("click 20 20 right", "right")]
+    [Arguments("find \"Add\" button now", "now")]
+    public async Task AWordACommandDoesNotKnowIsAnError(string line, string word)
+    {
+        int clicks = 0;
+        var app = new SceneApp(ui => ui.Button("Add", Msg.Toggle), _ => clicks++);
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 300, Height = 200, Render = false });
+        await Assert.That(Run(host, line)).Contains($"doesn't know \"{word}\"");
+        await Assert.That(clicks).IsEqualTo(0);
+    }
+
     internal static string Run(HeadlessHost host, string script)
     {
         var output = new StringWriter();

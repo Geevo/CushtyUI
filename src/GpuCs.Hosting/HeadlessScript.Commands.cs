@@ -139,7 +139,7 @@ public static partial class HeadlessScript
                 host.Settle();
                 break;
             case "focus":
-                host.Focus(words[Arg(words, 1)], OnlyRoleAt(words, 2));
+                host.Focus(words[Arg(words, 1)], LastRoleAt(words, 2));
                 host.Settle();
                 break;
             case "key":
@@ -335,7 +335,7 @@ public static partial class HeadlessScript
     private static void Find(HeadlessHost host, List<string> words, TextWriter output)
     {
         int longest = Full(words) ? int.MaxValue : Semantics.LineLength;
-        SemanticNode node = host.Find(words[Arg(words, 1)], OnlyRoleAt(words, 2));
+        SemanticNode node = host.Find(words[Arg(words, 1)], LastRoleAt(words, 2));
         output.Write(node.ToString(longest));
         if (ElementInspection.SourceOf(host.Elements, node.VisualId - 1, out ElementInfo at) is { } where)
         {
@@ -349,7 +349,7 @@ public static partial class HeadlessScript
     private static void Actions(HeadlessHost host, List<string> words, TextWriter output)
     {
         int longest = Full(words) ? int.MaxValue : Semantics.LineLength;
-        SemanticNode node = host.Find(words[Arg(words, 1)], OnlyRoleAt(words, 2));
+        SemanticNode node = host.Find(words[Arg(words, 1)], LastRoleAt(words, 2));
         output.Write(node.ToString(longest));
         WriteActions(host.Elements, node.VisualId - 1, output);
     }
@@ -753,8 +753,9 @@ public static partial class HeadlessScript
         }
 
         held |= TakeModifiers(words);
-        if (words.Count >= 3 && IsNumber(words[1]) && IsNumber(words[2]))
+        if (StartsAtPoint(words))
         {
+            NothingFrom(words, 3);
             host.Click(Num(words[1]), Num(words[2]), held, clicks);
             if (twice)
             {
@@ -763,11 +764,11 @@ public static partial class HeadlessScript
         }
         else if (twice)
         {
-            host.DoubleClick(words[Arg(words, 1)], OnlyRoleAt(words, 2), held);
+            host.DoubleClick(words[Arg(words, 1)], LastRoleAt(words, 2), held);
         }
         else
         {
-            host.Click(words[Arg(words, 1)], OnlyRoleAt(words, 2), held);
+            host.Click(words[Arg(words, 1)], LastRoleAt(words, 2), held);
         }
 
         if (settle)
@@ -781,12 +782,13 @@ public static partial class HeadlessScript
     {
         if (StartsAtPoint(words))
         {
+            NothingFrom(words, 3);
             host.ContextClick(Num(words[1]), Num(words[2]));
             host.Settle();
         }
         else
         {
-            host.ContextClick(words[Arg(words, 1)], OnlyRoleAt(words, 2));
+            host.ContextClick(words[Arg(words, 1)], LastRoleAt(words, 2));
         }
     }
 
@@ -880,7 +882,7 @@ public static partial class HeadlessScript
         }
         else
         {
-            DragExternalOnto(host, words[Arg(words, 1)], OnlyRoleAt(words, 2));
+            DragExternalOnto(host, words[Arg(words, 1)], LastRoleAt(words, 2));
         }
 
         host.Settle();
@@ -921,7 +923,7 @@ public static partial class HeadlessScript
         }
         else
         {
-            SemanticNode node = host.Find(words[Arg(words, 1)], OnlyRoleAt(words, 2));
+            SemanticNode node = host.Find(words[Arg(words, 1)], LastRoleAt(words, 2));
             host.PointerMove(
                 node.Bounds.X + (node.Bounds.Width / 2), node.Bounds.Y + (node.Bounds.Height / 2));
         }

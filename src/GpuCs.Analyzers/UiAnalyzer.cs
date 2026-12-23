@@ -203,7 +203,9 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
             start.RegisterSyntaxNodeAction(context => Using(context, types), SyntaxKind.UsingStatement);
             start.RegisterOperationAction(context => Lambda(context, types), OperationKind.AnonymousFunction);
             start.RegisterSyntaxNodeAction(
-                context => OpenedAndDropped(context, types), SyntaxKind.ExpressionStatement);
+                context => OpenedAndDropped(context, types),
+                SyntaxKind.ExpressionStatement,
+                SyntaxKind.ArrowExpressionClause);
             start.RegisterSymbolAction(context => HidesCall(context, types), SymbolKind.NamedType);
             start.RegisterOperationAction(context => KeptAsElement(context, types), OperationKind.Conversion);
             start.RegisterOperationAction(context => StartedInConstructor(context, types), OperationKind.Invocation);
@@ -879,10 +881,16 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
 
     // GPUCS009: ui.Row(gap: 8); as a statement of its own. The row opens as it's made and its element, which closes
     // it, is thrown away: what follows goes in the row until the frame ends with the run-time error naming it.
+    // The body of void Bar() => Row(8); is such a statement too.
     private static void OpenedAndDropped(SyntaxNodeAnalysisContext context, Types types)
     {
-        var statement = (ExpressionStatementSyntax)context.Node;
-        if (statement.Expression is not InvocationExpressionSyntax element)
+        ExpressionSyntax? dropped = context.Node switch
+        {
+            ExpressionStatementSyntax statement => statement.Expression,
+            ArrowExpressionClauseSyntax body when ReturnsNothing(body) => body.Expression,
+            _ => null,
+        };
+        if (dropped is not InvocationExpressionSyntax element)
         {
             return;
         }
@@ -931,6 +939,17 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
 
             expression = member.Expression;
         }
+    }
+
+    private static bool ReturnsNothing(ArrowExpressionClauseSyntax body)
+    {
+        TypeSyntax? returns = body.Parent switch
+        {
+            MethodDeclarationSyntax method => method.ReturnType,
+            LocalFunctionStatementSyntax function => function.ReturnType,
+            _ => null,
+        };
+        return returns is PredefinedTypeSyntax { Keyword.RawKind: (int)SyntaxKind.VoidKeyword };
     }
 
     // The call a chain starts from: Button for Button("Sort", m).Id(3).

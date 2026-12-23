@@ -61,6 +61,27 @@ public class ResizeTests
         await Assert.That(RendersAt(499, Page)).IsEqualTo(1);
     }
 
+    // Rendered before it was laid out at the new size, a page fitting its content to an element had the size before,
+    // and nothing rendered it again; the window's bounds were one behind too, in a headless window.
+    [Test]
+    public async Task APageFittedToAnElementReadsItsNewSizeAsTheWindowIsResized()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        SizedApp app = null!;
+        (float Box, float Window) read = default;
+        app = new SizedApp((context, ui) =>
+        {
+            read = (app.LaidOutBoundsOf("bar").Width, context.Window!.Bounds.Width);
+            ui.Box().Id("bar").FillWidth().Height(20);
+        });
+        using HeadlessHost host = Open(app, fonts);
+        host.Settle();
+        host.Resize(500, 400);
+        await Assert.That(read).IsEqualTo((500f, 500f));
+        host.Resize(300, 400);
+        await Assert.That(read).IsEqualTo((300f, 300f));
+    }
+
     [Test]
     public async Task APageThatReadASizeRendersAtEach()
     {

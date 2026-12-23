@@ -109,6 +109,47 @@ public class ReorderTests
         await Assert.That(string.Join(",", app.Order)).IsEqualTo("1,2,0");
     }
 
+    // The slot was counted from the target's edge as if it weren't scrolled, and in a mirrored row from the wrong end.
+    [Test]
+    public async Task TheSlotCountsWhatIsScrolledPastAndAMirroredRowFromItsRight()
+    {
+        const int Count = 10, Side = 40;
+        bool down = false, mirrored = false;
+        var app = new SceneApp(
+            ui =>
+            {
+                Container<Msg> list = down ? ui.Column() : ui.Row();
+                using (list.Id("list").Size(5 * Side, 5 * Side).ItemsStart().Mirror(mirrored).OnDrop(Msg.Toggle)
+                    .Scroll(down ? ScrollMode.Vertical : ScrollMode.Horizontal))
+                {
+                    for (int item = 0; item < Count; item++)
+                    {
+                        ui.Box().Id(item).Size(Side, Side).KeepSize().Draggable(item).Label($"Item {item}");
+                    }
+                }
+            },
+            _ => { });
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 300, Render = false });
+        foreach ((bool Down, bool Mirrored) way in new[] { (true, false), (false, false), (false, true) })
+        {
+            (down, mirrored) = way;
+            app.Rerender();
+            host.Settle();
+            foreach ((int from, int onto) in new[] { (1, 3), (9, 7) })
+            {
+                host.ScrollIntoView(host.Find($"Item {from}"));
+                RectF item = host.Find($"Item {from}").Bounds;
+                RectF place = host.Find($"Item {onto}").Bounds;
+                host.PointerDown(item.X + 20, item.Y + 20);
+                host.PointerMove(place.X + 20, place.Y + 20);
+                host.Settle();
+                await Assert.That(app.Drag.Slot).IsEqualTo(onto).Because($"{way}: {from} onto {onto}");
+                host.PointerUp(place.X + 20, place.Y + 20);
+                host.Settle();
+            }
+        }
+    }
+
     [Test]
     public async Task MoveKeepsTheOthersInOrder()
     {

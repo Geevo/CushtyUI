@@ -99,7 +99,7 @@ public static partial class UiComponents
                 ui.Icon(icon, id: 1, role: Role.Decoration).Size(16, 16).TextColor(foreground).Animate(theme.Spring);
             }
 
-            ui.Text(label, id: 2).TextColor(foreground).Animate(theme.Spring);
+            ui.Text(label, id: 2).TextColor(foreground).Ellipsis().Animate(theme.Spring);
             if (count > 0)
             {
                 ui.Text($"{count:N0}", id: 3, role: Role.Decoration)
@@ -157,7 +157,7 @@ public static partial class UiComponents
                 ui.Icon(icon, id: 1, role: Role.Decoration).Size(16, 16).TextColor(foreground).Animate(theme.Spring);
             }
 
-            ui.Text(label, id: 2).TextColor(foreground).Animate(theme.Spring);
+            ui.Text(label, id: 2).TextColor(foreground).Ellipsis().Animate(theme.Spring);
             using (ui.Open(ui.Box(id: 3).Size(CloseSize, CloseSize)))
             {
                 if (unsaved)

@@ -246,9 +246,17 @@ internal sealed class DragDrop(Nodes nodes, OnScreen onScreen, Popups popups)
     // leading edge. That puts the gap where the item's edge is nearest, and the gap moving doesn't move it.
     private int SlotIn(int target)
     {
+        RectF bounds = nodes[target].Rect;
         bool row = nodes[target].Layout.Direction == Axis.Row;
-        float lead = row ? State.TargetPoint.X - State.Grab.X : State.TargetPoint.Y - State.Grab.Y;
-        float origin = row ? nodes[target].Rect.X : nodes[target].Rect.Y;
+        bool fromRight = row && nodes[target].Mirrors;
+        // Where the item is among the children, which are scrolled under the target's edges.
+        Vector2 at = State.TargetPoint - State.Grab + onScreen.ScrollOf(target);
+        float lead = at.Y;
+        if (row)
+        {
+            lead = fromRight ? bounds.Width - at.X - State.SourceSize.X : at.X;
+        }
+
         float spacing = nodes[target].Layout.Gap;
         float shift = 0;
         int slot = 0;
@@ -272,7 +280,14 @@ internal sealed class DragDrop(Nodes nodes, OnScreen onScreen, Popups popups)
                 continue;
             }
 
-            float start = (row ? childNode.Rect.X : childNode.Rect.Y) - origin - shift;
+            RectF kid = childNode.Rect;
+            float start = kid.Y - bounds.Y;
+            if (row)
+            {
+                start = fromRight ? bounds.Right - kid.Right : kid.X - bounds.X;
+            }
+
+            start -= shift;
             if (lead < start + ((size + spacing) / 2))
             {
                 break;

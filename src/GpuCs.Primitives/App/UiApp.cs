@@ -1046,6 +1046,12 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
         Tree.PixelScale = ui.Scale;
         if (!sameScale || !DescribedAlike(ui) || !LayOutAgain(ui))
         {
+            if (_readLayout)
+            {
+                // The render fits its content to what LaidOutBoundsOf says, so that is the new size's first.
+                Tree.Resize(ui.Size.Width, ui.Size.Height, ui.Now);
+            }
+
             Rebuild(ui, animate: false); // live resize snaps; springs would lag the window edge
         }
     }
@@ -1101,6 +1107,7 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
     }
 
     private bool _readSizes = true; // the last render read the window's size or an element's
+    private bool _readLayout; // the last render read where an element was laid out
 
     public sealed override void OnEventsHandled(UiContext ui)
     {
@@ -2137,9 +2144,10 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
         _invalid = false;
         TakeWindowState(ui);
         long elementsBefore = Tree.ElementsMadeOrRemoved;
-        (int windowReads, int elementReads) = (ui.SizeReads, Tree.SizeReads);
+        (int windowReads, int elementReads, int layoutReads) = (ui.SizeReads, Tree.SizeReads, Tree.LayoutReads);
         DescribeAndUpdate(ui, animate);
         _readSizes = ui.SizeReads != windowReads || Tree.SizeReads != elementReads;
+        _readLayout = Tree.LayoutReads != layoutReads;
         if (_ui.CustomFrame && OperatingSystem.IsWindows())
         {
             ShowMaximizeButton(ui);

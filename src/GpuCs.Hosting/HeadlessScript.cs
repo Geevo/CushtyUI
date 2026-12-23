@@ -230,6 +230,7 @@ public static partial class HeadlessScript
             Render = gpu,
             Icon = options.Icon,
             IconSize = options.IconSize,
+            QuitWhenLastWindowCloses = options.QuitWhenLastWindowCloses,
         });
         string prompt = interactive ? " | type help" : "";
         Console.WriteLine(
@@ -1297,6 +1298,22 @@ public static partial class HeadlessScript
         }
 
         return role;
+    }
+
+    // A role with nothing after it: a word there was meant to do something ("right", a misspelt "double").
+    private static Role LastRoleAt(List<string> words, int index)
+    {
+        Role role = OnlyRoleAt(words, index);
+        NothingFrom(words, index + 1);
+        return role;
+    }
+
+    private static void NothingFrom(List<string> words, int index)
+    {
+        if (index < words.Count)
+        {
+            throw new ArgumentException($"{words[0]} doesn't know \"{words[index]}\": help lists what it takes");
+        }
     }
 
     // A drag from another app moved over the element: one not held yet comes in at the window's middle first and is

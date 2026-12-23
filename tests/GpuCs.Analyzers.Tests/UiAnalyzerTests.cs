@@ -392,6 +392,24 @@ public class UiAnalyzerTests
         private static Container<M> Panel(Ui<M> ui) => ui.Column(id: 8);
         """);
 
+    // The body of a void method written with => is a statement too: it built clean and the page's first render threw.
+    [Test]
+    public async Task AContainerLeftOpenAsAVoidMethodsBodyIsFound()
+    {
+        ImmutableArray<Diagnostic> found = await Diagnostics("""
+            Bar(ui);
+            Panel(ui).Dispose();
+            Local();
+            void Local() => ui.Card(id: 3).Pad(8);
+            """, helpers: """
+            private static void Bar(Ui<M> ui) => ui.Row(id: 1).Gap(8);
+            private static void Leaf(Ui<M> ui) => ui.Text("a leaf opens nothing").Id(4);
+            private static Container<M> Panel(Ui<M> ui) => ui.Column(id: 2);
+            """);
+        await Assert.That(string.Join(", ", found.Select(diagnostic => diagnostic.Id)))
+            .IsEqualTo("GPUCS009, GPUCS009");
+    }
+
     // GPUCS011: state on a page named as one of its calls. In the page the name finds the member, so Table(...) was an
     // error at each call (a non-invocable member, a missing overload) instead of at the name; 28 test apps had one.
     [Test]

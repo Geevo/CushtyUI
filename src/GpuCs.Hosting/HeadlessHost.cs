@@ -106,6 +106,9 @@ public sealed record HeadlessOptions
     public byte[]? Icon { get; init; }
     public int IconSize { get; init; } = 128;
 
+    /// <summary>As <see cref="DesktopOptions.QuitWhenLastWindowCloses"/>.</summary>
+    public bool QuitWhenLastWindowCloses { get; init; }
+
     /// <summary>
     /// Runs the rest of awaiting commands in an order this seed picks rather than the order their tasks finished:
     /// those queued together are run shuffled, once each piece of the app's work has its own waiting, so a stale load
@@ -996,13 +999,19 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
         }
 
         _closed = true;
-        for (int i = _windows.Count - 1; i > 0; i = Math.Min(i, _windows.Count) - 1)
+        for (int i = _windows.Count - 1; i >= 0; i = Math.Min(i, _windows.Count) - 1)
         {
-            CloseTree(_windows[i].Window);
+            if (_windows[i] != this)
+            {
+                CloseTree(_windows[i].Window);
+            }
         }
 
-        Window.IsOpen = false;
-        _app.OnClosed(Ui);
+        if (Window.IsOpen) // else it closed before the last window did
+        {
+            Window.IsOpen = false;
+            _app.OnClosed(Ui);
+        }
     }
 
     /// <summary>The window's size as the app started it, and the smallest it allows (0 where it sets none).</summary>
@@ -1095,7 +1104,7 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
     /// </summary>
     public void Resize(float width, float height)
     {
-        ResizeViewport(width, height);
+        // Before the app hears of it: a page that shows Window.Bounds renders in the resize.
         if (WindowControls.State == WindowState.Normal)
         {
             WindowControls.RestoredBounds = WindowControls.RestoredBounds with
@@ -1105,6 +1114,7 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
             };
         }
 
+        ResizeViewport(width, height);
         Pump();
     }
 
@@ -1398,9 +1408,29 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
         return changed;
     }
 
+    // Whether a window not owned by the main one is open, which QuitWhenLastWindowCloses leaves open.
+    private bool OthersStayOpen()
+    {
+        foreach (HeadlessHost host in _windows)
+        {
+            AppWindow? top = host.Window;
+            while (top is { IsOwned: true })
+            {
+                top = top.Parent;
+            }
+
+            if (top != null && !top.IsMain)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private void CloseTree(AppWindow handle)
     {
-        if (handle.IsMain)
+        if (handle.IsMain && !(_options.QuitWhenLastWindowCloses && OthersStayOpen()))
         {
             Ui.Quit();
             return;
@@ -1432,7 +1462,11 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
         handle.IsOpen = false;
         handle.IsActive = false;
         host._app.OnClosed(host.Ui);
-        host.Dispose();
+        if (host != this)
+        {
+            host.Dispose(); // the main one's keeps the rest going to the end
+        }
+
         HeadlessHost? owner = handle.Parent == null ? null : HostOf(handle.Parent);
         if (handle.Options.Modal && handle.Parent is { } parent)
         {
@@ -1445,7 +1479,12 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
 
         if (_active == host)
         {
-            Active = owner ?? this;
+            Active = owner ?? (_windows.Count > 0 ? _windows[0] : this);
+        }
+
+        if (_windows.Count == 0)
+        {
+            Ui.Quit(); // the main window closed before: this was the last
         }
     }
 
@@ -2151,9 +2190,12 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
     {
         if (_root == this)
         {
-            for (int i = _windows.Count - 1; i > 0; i--)
+            for (int i = _windows.Count - 1; i >= 0; i--)
             {
-                _windows[i].Dispose();
+                if (_windows[i] != this)
+                {
+                    _windows[i].Dispose();
+                }
             }
         }
 

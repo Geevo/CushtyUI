@@ -403,6 +403,29 @@ public class StringsGeneratorTests
         return System.Reflection.Assembly.Load(image.ToArray());
     }
 
+    // Equals is a natural key for a button that says =. The property hid object's Equals: a warning in made code.
+    [Test]
+    public async Task AKeyNamedAsAMemberOfObjectBuildsClean()
+    {
+        const string Words = """
+            Equals = Equals
+            ToString = To text
+            GetType(int count) = {count} types
+            """;
+        const string Page = """
+            namespace App;
+            public static class Page
+            {
+                public static string All => Strings.Equals + Strings.ToString + Strings.GetType(2).ToString();
+            }
+            """;
+        (Compilation compiled, ImmutableArray<Diagnostic> found) = Run(Page, ("Strings/en.txt", Words));
+        ImmutableArray<Diagnostic> wrong =
+            [.. compiled.GetDiagnostics().Where(diagnostic => diagnostic.Severity >= DiagnosticSeverity.Warning)];
+        await Assert.That(found.Length + wrong.Length).IsEqualTo(0)
+            .Because(string.Join("\n", found.Concat(wrong)));
+    }
+
     private static (Compilation Compiled, ImmutableArray<Diagnostic> Found) Run(
         string source, params (string Path, string Content)[] files) =>
         Run(source, pseudo: false, components: false, files);

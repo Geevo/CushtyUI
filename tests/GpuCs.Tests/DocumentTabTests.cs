@@ -41,6 +41,29 @@ public class DocumentTabTests
         }
     }
 
+    // The name ran out over the next tab and took the close button with it.
+    [Test]
+    public async Task ATabNarrowerThanItsNameKeepsItsCloseButtonInside()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        const string Long = "a file with a name longer than any tab has room for.txt";
+        var app = new SceneApp(ui =>
+        {
+            using (ui.Tabs().Label("Documents"))
+            {
+                ui.Tab(Long, true, Msg.Toggle, Msg.Remove, false).Id(1).MaxWidth(200);
+                ui.Tab("two.txt", false, Msg.Toggle, Msg.Remove, false).Id(2);
+            }
+        });
+        using var host = new HeadlessHost(app, new HeadlessOptions { Fonts = fonts, Render = false });
+        host.Settle();
+        RectF tab = host.Find(Long, Role.Tab).Bounds;
+        RectF close = host.Find($"Close {Long}", Role.Button).Bounds;
+        await Assert.That(tab.Width).IsEqualTo(200);
+        await Assert.That(close.Right).IsLessThanOrEqualTo(tab.Right);
+        await Assert.That(host.Check()).IsEmpty();
+    }
+
     // How far a part of the window is from being all one colour: a cross or a dot drawn there, or nothing.
     private static int Ink(HeadlessHost host, RectF bounds)
     {

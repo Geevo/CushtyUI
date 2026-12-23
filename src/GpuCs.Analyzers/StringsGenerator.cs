@@ -95,6 +95,13 @@ public sealed class StringsGenerator : IIncrementalGenerator
         ["TimeSpan"] = "global::System.TimeSpan",
     };
 
+    // Names every class has from object, which a key for a button's = or a kind of clone may take.
+    private static readonly HashSet<string> ObjectsOwn =
+        new(StringComparer.Ordinal)
+        {
+            "Equals", "GetHashCode", "GetType", "MemberwiseClone", "ReferenceEquals", "ToString",
+        };
+
     private static readonly HashSet<string> Counts =
         new(StringComparer.Ordinal)
         {
@@ -696,7 +703,8 @@ public sealed class StringsGenerator : IIncrementalGenerator
             Entry key = plain[i];
             body.AppendLine();
             body.AppendLine($"    /// <summary>{Xml(key.Words!)}</summary>");
-            body.AppendLine($"    public static string {key.Key} => _book.Words is {{ }} words ? words[{i}] : "
+            string hides = ObjectsOwn.Contains(key.Key) ? "new " : "";
+            body.AppendLine($"    public static {hides}string {key.Key} => _book.Words is {{ }} words ? words[{i}] : "
                 + $"{Literal(key.Words!)};");
         }
 

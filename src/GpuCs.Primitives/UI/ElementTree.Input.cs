@@ -422,9 +422,13 @@ public sealed partial class ElementTree<TMsg>
     /// </summary>
     internal int SizeReads { get; private set; }
 
+    /// <summary>How many of those asked where the last layout put it, not where it's on screen.</summary>
+    internal int LayoutReads { get; private set; }
+
     private bool TryGetLaidOutBoundsOfKey(long key, out RectF bounds)
     {
         SizeReads++;
+        LayoutReads++;
         int node = WithKey(key);
         bounds = node >= 0 ? _nodes[node].Rect : default;
         return node >= 0;

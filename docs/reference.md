@@ -1309,7 +1309,8 @@ What changed is told once after each batch, to `OnWindowChanged(ui, changes)`, w
 `Position`, `Active`, `Screen`, `Scale`, `TopMost`, `Capabilities` and `Resizing` (a resize by the frame began or
 ended: `Window.IsResizing`). The page renders again after any change but a move or a resize. A
 resize lays it out again, and renders it only if it read a size as it rendered (the window's, an element's bounds or
-scroll position) or crossed a width it asked `Below`: page state changed outside a command shows after `Invalidate()`,
+scroll position) or crossed a width it asked `Below`; to fit content to an element read `LaidOutBoundsOf(id)`, its size
+in the new layout, where `BoundsOf(id)` is the frame still on screen: page state changed outside a command shows after `Invalidate()`,
 not at the next resize. A window moved to a screen of another scale renders at the new scale at the same logical size, its text and
 images sharp there; headless, `scale 2` plays it (`host.SetScale(2)`).
 
@@ -1789,7 +1790,7 @@ compiler and the editor report these at the line:
 | GPUCS005 | warning | a clickable element holding only icons, or `Button("", SaveCommand)` / `Button(icon, SaveCommand)`, with no `.Label()` or `.Tooltip()`, so a screen reader has nothing to say. A tooltip names an element with no label of its own, so `.Tooltip("Larger text")` alone does both; a `label:` beside it is only for a name that differs |
 | GPUCS006 | error | a `[Command]` method that can't be made a command: static, returning a value (an `async Task` one is made `async void`), generic, taking more than two values, two references or two values over 8 bytes together, or a `ref`, or in a class that isn't `partial` |
 | GPUCS007 | warning | a lambda in a method taking a `Ui` that captures something: capturing a local, its closure is made where the local's scope starts, every render, whether or not the lambda's line runs; capturing the page, a new delegate each time it runs. Use a loop for `Find` or `Any`, a `[Command]` for a click, or move the code into a method of its own |
-| GPUCS009 | warning | a container that opens made as a statement of its own, `Row().Gap(8);`, with nothing to close it: what follows goes in it to the end of the render and the frame ends with "Unbalanced Open/Dispose". Put a `using` round it; its block is what goes in it |
+| GPUCS009 | warning | a container that opens made as a statement of its own, `Row().Gap(8);`, or as the body of a `void Bar() => Row();`, with nothing to close it: what follows goes in it to the end of the render and the frame ends with "Unbalanced Open/Dispose". Put a `using` round it; its block is what goes in it |
 | GPUCS011 | warning | a page's field, property, event or nested type named as one of its calls (a `TableState` called `Table`, a `bool Menu`): in the page the name finds the member, so `Table(...)` fails at every call. Name it for what it holds (`TableState`, `OpenMenu`) |
 | GPUCS012 | warning | a container kept in an `Element` local, `Element list = ListBox();` or `row = Row();`: it can't go in the `using` that closes it and has no `RowsOnScreen` or `Below`. Declare it `Container`. Passing a container where an element is asked for, or returning one after its `using`, is fine |
 | GPUCS013 | warning | a page's `[Command]` method taking a `UiContext`, `void Copy(UiContext ui)`: the page's bare calls reach the window the command runs for (`Now`, `Focus("id")`, `SetClipboard(text)`, `OpenWindow(...)`, `Context` for the rest), so drop the parameter |
@@ -1823,6 +1824,8 @@ leave its selection as Ctrl+click does, and anything the tree says expands answe
 raised as events. Nothing is built until a client asks. Not yet there: text patterns (caret and selection), grid and table
 patterns, and live-region announcements.
 
+On macOS VoiceOver reads the same tree as NSAccessibility elements, described only once it asks.
+
 A control is named by its own text, or by `.Label("...")`, or by a label elsewhere with
 `.LabelledBy(id)`. The lookup finds the nearest element with that id, so a repeated row can use the
 same id in each copy. `.DescribedBy(id)`, `.Description("...")` and tooltips give the description a
@@ -1846,8 +1849,7 @@ on a background thread and costs nothing per frame unless a screen reader is lis
 | `GPUCS_ACCESSIBILITY_TRACE=1` | logs every request and event |
 
 The test `AScreenReaderCanReadAndDriveTheAppOverAtSpi` drives an app over the real bus from Python
-(PyGObject `Atspi`, as Orca does). It is skipped where there is no bus or no Python. Windows (UI
-Automation) and macOS are not done yet.
+(PyGObject `Atspi`, as Orca does). It is skipped where there is no bus or no Python.
 
 ## The package
 

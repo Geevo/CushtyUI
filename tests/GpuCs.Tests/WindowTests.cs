@@ -229,6 +229,50 @@ internal sealed class SwapButtonApp : App<SetMsg>
 public class WindowTests
 {
     // Each window had a clipboard of its own, so nothing copied in one could be pasted in another by a test.
+    private sealed class PeerApp : App<SetMsg>
+    {
+        public PeerApp? Opened;
+        public int Closes;
+
+        protected override void Render() => Button("Open", new SetMsg(SetAct.About));
+
+        protected override void Update(UiContext ui, SetMsg message) =>
+            ui.OpenWindow(Opened = new PeerApp(), new WindowOptions { Title = "Second", Owned = false });
+
+        public override void OnClosed(UiContext ui) => Closes++;
+    }
+
+    // Headless the app ended with its first window whatever the option said, taking the second with it.
+    [Test]
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task TheAppOutlivesItsFirstWindowWhenItQuitsWithItsLast(bool withLast)
+    {
+        var app = new PeerApp();
+        using var host = new HeadlessHost(app, new HeadlessOptions
+        {
+            Title = "First",
+            Render = false,
+            QuitWhenLastWindowCloses = withLast,
+        });
+        host.Click("Open");
+        PeerApp second = app.Opened!;
+        host.RequestClose();
+        await Assert.That((app.Closes, second.Closes)).IsEqualTo((1, withLast ? 0 : 1));
+        await Assert.That(host.QuitRequested).IsEqualTo(!withLast);
+        if (withLast)
+        {
+            await Assert.That(Titles(host)).IsEqualTo("Second");
+            host.Active.Click("Open"); // still answers, and opens one of its own
+            await Assert.That(Titles(host)).IsEqualTo("Second,Second");
+            host.Activate("Second").RequestClose();
+            host.Active.RequestClose();
+            await Assert.That(host.QuitRequested).IsTrue();
+        }
+
+        await Assert.That((app.Closes, second.Closes)).IsEqualTo((1, 1));
+    }
+
     [Test]
     public async Task EveryWindowHasTheOneClipboard()
     {
