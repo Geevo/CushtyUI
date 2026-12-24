@@ -34,6 +34,9 @@ The nicest to read, but each one that uses your page's state is a new object: 48
 that uses its loop's item, on every render. An `Action` kept in a field is free, but moves the row's content away
 from the row and can't see the loop's item.
 
+A build step can take the lambdas out of the compiled code, and our prototype of one did get to 0 bytes. But then what
+runs isn't quite what you wrote, and we'd rather not edit your code behind your back.
+
 ## Children as arguments
 
 ```csharp
