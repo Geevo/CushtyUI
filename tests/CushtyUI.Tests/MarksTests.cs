@@ -21,9 +21,10 @@ public class MarksTests
                 .Select(command => new RectF(command.Value.X, command.Value.Y, command.Value.Z, command.Value.W))];
     }
 
-    private static (Marks Marks, Nodes Nodes, int Text, Sent Sent) AText(string text, float width = 1000)
+    private static (Marks Marks, Nodes Nodes, int Text, Sent Sent) AText(
+        string text, float width = 1000, ITextShaper? shaper = null)
     {
-        var shaper = new FakeShaper();
+        shaper ??= new FakeShaper();
         var sent = new Sent();
         var nodes = new Nodes();
         int index = nodes.Add(-1, 0);
@@ -55,6 +56,58 @@ public class MarksTests
         await Assert.That(rects.Any(rect => rect.X == 0 && rect.Y == 20 && rect.Width == 20)).IsTrue();
         await Assert.That(marks.SelectionOf(text)).IsEqualTo((1, 6));
         await Assert.That(marks.SelectionChanges).IsEqualTo(1);
+    }
+
+    // Right-to-left text as a shaper hands it on: its letters and spaces one way, the numbers in it the other.
+    private sealed class RightToLeftShaper : ITextShaper
+    {
+        private readonly FakeShaper _shaper = new();
+
+        public bool LastParagraphRtl => true;
+
+        public FontMetrics GetMetrics(FontId font, float size) => _shaper.GetMetrics(font, size);
+
+        public int Shape(ReadOnlySpan<char> text, FontId font, float size, ref ShapedGlyph[] glyphs)
+        {
+            int count = _shaper.Shape(text, font, size, ref glyphs);
+            for (int i = 0; i < count; i++)
+            {
+                glyphs[i].Level = char.IsAsciiDigit(text[i]) ? (byte)2 : (byte)1;
+            }
+
+            return count;
+        }
+    }
+
+    // What a field shows of a selection, or of what an input method is composing, from left to right.
+    private static (float From, float To)[] InAField(string text, int start, int end, CommandKind kind)
+    {
+        (Marks marks, Nodes nodes, int index, Sent sent) = AText(text, width: 90, new RightToLeftShaper());
+        marks.Decorate(index, nodes[index].TextLayout!, start, end, 0, 0, 90, kind);
+        return [.. sent.Rects(kind).OrderBy(rect => rect.Y).ThenBy(rect => rect.X)
+            .Select(rect => (rect.X, rect.X + rect.Width))];
+    }
+
+    // A date in Hebrew, the day at the right and the year at the left. The selection's two ends are both inside it.
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task AFieldMarksAllOfADateWrittenRightToLeft(bool composing)
+    {
+        CommandKind kind = composing ? CommandKind.Underline : CommandKind.Highlight;
+        await Assert.That(InAField("15 אבג 26", 0, 9, kind).SequenceEqual([(0, 90)])).IsTrue();
+
+        // The 5, the space after it and the first letter: two stretches, with the 1 left out between them.
+        await Assert.That(InAField("15 אבג 26", 1, 4, kind).SequenceEqual([(50, 70), (80, 90)])).IsTrue();
+    }
+
+    // The sliver for a line break selected is where the line ends: at the left.
+    [Test]
+    public async Task ALineBreakSelectedInAFieldShowsAtTheLeftOfRightToLeftText()
+    {
+        (float From, float To)[] marked = InAField("אב\nג", 0, 4, CommandKind.Highlight);
+
+        await Assert.That(marked.SequenceEqual([(65, 70), (70, 90), (80, 90)])).IsTrue();
     }
 
     [Test]

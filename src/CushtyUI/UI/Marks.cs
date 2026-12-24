@@ -300,27 +300,9 @@ internal sealed class Marks(Nodes nodes, Sender sender)
                 firstGlyph += FirstFrom(glyphs[firstGlyph..lineEnd], start);
             }
 
-            for (int glyph = firstGlyph; glyph < lineEnd;)
+            ReadOnlySpan<LayoutGlyph> rest = glyphs[firstGlyph..lineEnd];
+            while (NextStretch(ref rest, inOrder, start, end, in line, out float x0, out float x1))
             {
-                if (inOrder && glyphs[glyph].Cluster >= end)
-                {
-                    break;
-                }
-
-                if (!IsIn(glyphs[glyph].Cluster, start, end, in line))
-                {
-                    glyph++;
-                    continue;
-                }
-
-                float x0 = glyphs[glyph].X;
-                float x1 = x0 + glyphs[glyph].Advance;
-                for (glyph++; glyph < lineEnd && IsIn(glyphs[glyph].Cluster, start, end, in line); glyph++)
-                {
-                    x0 = MathF.Min(x0, glyphs[glyph].X);
-                    x1 = MathF.Max(x1, glyphs[glyph].X + glyphs[glyph].Advance);
-                }
-
                 float y = range.Look == MarkLook.Squiggle ? squiggleY : top;
                 rects += DrawStretch(index, in range, new RectF(left + x0, y, x1 - x0, line.Height), send);
             }
@@ -374,6 +356,45 @@ internal sealed class Marks(Nodes nodes, Sender sender)
         }
 
         return low;
+    }
+
+    // The next stretch of a line's glyphs in a range, from left to right, and those after it. False if there is none.
+    private static bool NextStretch(
+        ref ReadOnlySpan<LayoutGlyph> glyphs,
+        bool inOrder,
+        int start,
+        int end,
+        in TextLine line,
+        out float x0,
+        out float x1)
+    {
+        (x0, x1) = (0, 0);
+        int glyph = 0;
+        while (glyph < glyphs.Length && !IsIn(glyphs[glyph].Cluster, start, end, in line))
+        {
+            if (inOrder && glyphs[glyph].Cluster >= end)
+            {
+                return false;
+            }
+
+            glyph++;
+        }
+
+        if (glyph == glyphs.Length)
+        {
+            return false;
+        }
+
+        x0 = glyphs[glyph].X;
+        x1 = x0 + glyphs[glyph].Advance;
+        for (glyph++; glyph < glyphs.Length && IsIn(glyphs[glyph].Cluster, start, end, in line); glyph++)
+        {
+            x0 = MathF.Min(x0, glyphs[glyph].X);
+            x1 = MathF.Max(x1, glyphs[glyph].X + glyphs[glyph].Advance);
+        }
+
+        glyphs = glyphs[glyph..];
+        return true;
     }
 
     private static bool IsIn(int cluster, int start, int end, in TextLine line) =>
@@ -434,8 +455,8 @@ internal sealed class Marks(Nodes nodes, Sender sender)
 
     /// <summary>
     /// The decorations that come and go with the caret, a highlight or a composition's underline: one for each line
-    /// that <paramref name="start"/> to <paramref name="end"/> of text <paramref name="index"/> covers. A long field
-    /// draws only those on the lines it sent.
+    /// that <paramref name="start"/> to <paramref name="end"/> of text <paramref name="index"/> covers, or for each
+    /// stretch of it where right-to-left text splits them. A long field draws only those on the lines it sent.
     /// </summary>
     public void Decorate(
         int index,
@@ -452,12 +473,11 @@ internal sealed class Marks(Nodes nodes, Sender sender)
         int firstLine = Math.Max(node.FirstSentLine, layout.LineOf(start) - 1);
         int endLine = Math.Min(Math.Min(lines.Length, node.EndSentLine), layout.LineOf(end) + 1);
         // All of them at once: read a line at a time, a long document would lay out those before each again.
-        layout.LineGlyphs(firstLine, endLine);
-        float pixel = 1 / sender.PixelScale;
+        ReadOnlySpan<LayoutGlyph> glyphs = layout.LineGlyphs(firstLine, endLine);
+        _checkedLine = -1;
         for (int i = firstLine; i < endLine; i++)
         {
             ref readonly TextLine line = ref lines[i];
-            float lineHeight = line.Height, top = line.Top;
             if (end < line.CharStart || start > line.CharEnd || (start == end))
             {
                 continue;
@@ -468,39 +488,56 @@ internal sealed class Marks(Nodes nodes, Sender sender)
                 continue; // ends at the start of this line: nothing on it
             }
 
-            int pieceStart = Math.Max(start, line.CharStart), pieceEnd = Math.Min(end, line.CharEnd);
-            float align = layout.AlignOffset(i, contentW);
-            float x0 = layout.CaretX(pieceStart, i) + align, x1 = layout.CaretX(pieceEnd, i) + align;
-            if (x1 < x0)
-            {
-                (x0, x1) = (x1, x0); // right-to-left text runs the other way
-            }
+            float left = originX + layout.AlignOffset(i, contentW);
+            float top = originY + line.Top;
             // A selection running past the line's end (its newline or wrap) shows a sliver there.
-            if (kind == CommandKind.Highlight && end > line.CharEnd)
+            bool pastEnd = kind == CommandKind.Highlight && end > line.CharEnd;
+            float sliver = pastEnd ? MathF.Max(4, line.Height * 0.25f) : 0;
+            ReadOnlySpan<LayoutGlyph> rest = glyphs.Slice(line.Start - lines[firstLine].Start, line.Count);
+            if (!line.Rtl && IsInOrder(i, rest))
             {
-                x1 += MathF.Max(4, lineHeight * 0.25f);
-            }
-
-            if (x1 <= x0)
-            {
+                float x0 = layout.CaretX(Math.Max(start, line.CharStart), i);
+                float x1 = layout.CaretX(Math.Min(end, line.CharEnd), i) + sliver;
+                SendDecoration(index, kind, left + x0, left + x1, top, line.Height);
                 continue;
             }
 
-            RectF rect;
-            if (kind == CommandKind.Underline)
+            // The line ends at its left in a right-to-left paragraph, past any spaces that hang there.
+            float lineEnd = 0;
+            if (!rest.IsEmpty)
             {
-                // Two pixels and 8% of the line's height (on whole pixels) above the line's foot.
-                float lift = PixelSnap.Round(lineHeight * 0.08f * sender.PixelScale) / sender.PixelScale;
-                float underlineTop = originY + top + lineHeight - (2 * pixel) - lift;
-                float thickness = MathF.Max(1, MathF.Round(sender.PixelScale)) / sender.PixelScale;
-                rect = new RectF(originX + x0, underlineTop, x1 - x0, thickness);
-            }
-            else
-            {
-                rect = new RectF(originX + x0, originY + top, x1 - x0, lineHeight);
+                lineEnd = line.Rtl ? MathF.Min(0, rest[0].X) : rest[^1].X + rest[^1].Advance;
             }
 
-            sender.Send(CompositorCommand.Decoration(index + 1, kind, rect, sender.Now));
+            while (NextStretch(ref rest, inOrder: false, start, end, in line, out float x0, out float x1))
+            {
+                SendDecoration(index, kind, left + x0, left + x1, top, line.Height);
+            }
+
+            float sliverX = left + (line.Rtl ? lineEnd - sliver : lineEnd);
+            SendDecoration(index, kind, sliverX, sliverX + sliver, top, line.Height);
         }
+    }
+
+    // One decoration from one x to another on a line, if it has a width.
+    private void SendDecoration(int index, CommandKind kind, float x0, float x1, float top, float lineHeight)
+    {
+        if (x1 <= x0)
+        {
+            return;
+        }
+
+        var rect = new RectF(x0, top, x1 - x0, lineHeight);
+        if (kind == CommandKind.Underline)
+        {
+            // Two pixels and 8% of the line's height (on whole pixels) above the line's foot.
+            float pixel = 1 / sender.PixelScale;
+            float lift = PixelSnap.Round(lineHeight * 0.08f * sender.PixelScale) / sender.PixelScale;
+            float underlineTop = top + lineHeight - (2 * pixel) - lift;
+            float thickness = MathF.Max(1, MathF.Round(sender.PixelScale)) / sender.PixelScale;
+            rect = new RectF(x0, underlineTop, x1 - x0, thickness);
+        }
+
+        sender.Send(CompositorCommand.Decoration(index + 1, kind, rect, sender.Now));
     }
 }
