@@ -100,6 +100,66 @@ public class MorphTests
         await Assert.That(BoundsOf(host, app, 1)).IsEqualTo(MorphScene.Button);
     }
 
+    // A tile on a page moved up by a transform, which opens over the whole window: the page isn't a scroller, and
+    // moves its tiles on the screen all the same.
+    [Test]
+    [Arguments(1f)]
+    [Arguments(1.5f)]
+    public async Task ItStartsWhereATranslatedOrScaledPageShowsTheOldOne(float pageScale)
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        bool open = false;
+        var app = new SceneApp(ui =>
+        {
+            using (ui.Column().Id(1).Absolute(0, 0).Size(480, 320).Translate(10, -60).Scale(pageScale))
+            {
+                if (!open)
+                {
+                    ui.Box().Id(2).Absolute(100, 200).Size(80, 40).Fill(ui.Theme.Accent).Morph("tile");
+                }
+            }
+
+            if (open)
+            {
+                ui.Box().Id(3).Absolute(0, 0).Size(480, 320).Fill(ui.Theme.Accent).Morph("tile");
+            }
+        });
+        using var host = new HeadlessHost(app, new HeadlessOptions
+        {
+            Width = 480,
+            Height = 320,
+            Fonts = fonts,
+            Render = false,
+        });
+        host.Settle();
+
+        // The page is scaled about its middle, at 240 by 160, and then moved.
+        var shown = new RectF(
+            240 + ((100 - 240) * pageScale) + 10, 160 + ((200 - 160) * pageScale) - 60, 80 * pageScale, 40 * pageScale);
+        open = true;
+        app.Rerender();
+        host.Pump();
+        RectF starts = BoundsOf(host, app, 3);
+        await Assert.That(starts.X).IsEqualTo(shown.X).Within(0.01f);
+        await Assert.That(starts.Y).IsEqualTo(shown.Y).Within(0.01f);
+        await Assert.That(starts.Width).IsEqualTo(shown.Width).Within(0.01f);
+
+        // And back into the tile's place on its page, from the whole window: in the page's own space.
+        host.Settle();
+        open = false;
+        app.Rerender();
+        host.Pump();
+        int page = app.Tree.FindChild(ElementTree<Msg>.RootVisualId, 1);
+        int tile = app.Tree.FindChild(page, 2);
+        host.Compositor.TryGetBounds(tile, host.Now, out RectF from);
+        await Assert.That(from.X).IsEqualTo(240 + ((0 - 10 - 240) / pageScale)).Within(0.01f);
+        await Assert.That(from.Y).IsEqualTo(160 + ((0 + 60 - 160) / pageScale)).Within(0.01f);
+        await Assert.That(from.Width).IsEqualTo(480 / pageScale).Within(0.01f);
+        host.Settle();
+        host.Compositor.TryGetBounds(tile, host.Now, out RectF rest);
+        await Assert.That(rest).IsEqualTo(new RectF(100, 200, 80, 40));
+    }
+
     [Test]
     public async Task WrappedTextInsideKeepsItsSizeAndTravelsWithTheRest()
     {

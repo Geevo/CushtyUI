@@ -330,8 +330,50 @@ internal sealed class OnScreen(Nodes nodes, NodeStore<SentEffects> effects)
     }
 
     /// <summary>
+    /// Where <paramref name="rect"/>, in the space element <paramref name="index"/> is laid out in, is in the window:
+    /// scrolled, and moved, scaled or turned as what the element is in was last drawn.
+    /// </summary>
+    public RectF ToWindow(int index, RectF rect)
+    {
+        Vector2 scrolled = ScrolledAbove(index);
+        var shown = new RectF(rect.X - scrolled.X, rect.Y - scrolled.Y, rect.Width, rect.Height);
+        return TryGetToLocalAbove(index, out Matrix3x2 toLocal) && Matrix3x2.Invert(toLocal, out Matrix3x2 toWindow)
+            ? PresentationSnapshot.TransformBounds(toWindow, shown)
+            : shown;
+    }
+
+    /// <summary>
+    /// Where <paramref name="rect"/> in the window is in the space element <paramref name="index"/> is laid out in:
+    /// <see cref="ToWindow"/> the other way.
+    /// </summary>
+    public RectF FromWindow(int index, RectF rect)
+    {
+        Vector2 scrolled = ScrolledAbove(index);
+        RectF local = TryGetToLocalAbove(index, out Matrix3x2 toLocal)
+            ? PresentationSnapshot.TransformBounds(toLocal, rect)
+            : rect;
+        return new RectF(local.X + scrolled.X, local.Y + scrolled.Y, local.Width, local.Height);
+    }
+
+    // The mapping of the nearest thing above that was drawn; false where nothing above is moved, scaled or turned.
+    private bool TryGetToLocalAbove(int index, out Matrix3x2 toLocal)
+    {
+        toLocal = Matrix3x2.Identity;
+        for (int above = nodes[index].Parent; above >= 0 && Snapshot != null; above = nodes[above].Parent)
+        {
+            // One made in this update was never drawn, whatever had its place last.
+            if (nodes[above].HasSentRect && Snapshot.TryGetToLocal(above + 1, out toLocal))
+            {
+                return !toLocal.IsIdentity;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
     /// How far the scrollers element <paramref name="index"/> is in have moved it, together: where it was sent, less
-    /// this, is where it is in the window.
+    /// this, is where it is in the window, if nothing it is in is moved, scaled or turned (<see cref="ToWindow"/>).
     /// </summary>
     public Vector2 ScrolledAbove(int index)
     {

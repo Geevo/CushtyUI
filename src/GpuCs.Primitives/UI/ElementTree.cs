@@ -1024,7 +1024,7 @@ internal sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree
             Key = replacer != 0 ? 0 : node.Paint.Morph,
             Node = index,
             Rect = node.SentRect,
-            Scrolled = _onScreen.ScrolledAbove(index),
+            InWindow = _onScreen.ToWindow(index, node.SentRect),
             Fill = node.SentFill,
             Radius = node.SentRadius,
             Matched = replacer != 0,
@@ -1182,7 +1182,7 @@ internal sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree
         public long Key;
         public int Node;
         public RectF Rect;
-        public Vector2 Scrolled;        // how far the scrollers it was in had moved it
+        public RectF InWindow;          // the same where it was seen: scrolled, moved and scaled by what it was in
         public ColorF Fill;
         public float Radius;
         public bool Matched;
@@ -2240,10 +2240,9 @@ internal sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree
         ref Arrival arrival = ref _arrivals.Of(index);
         if (arrival.MorphFrom != 0)
         {
-            // Where it was on the screen, as what this is in lays it out: the two may be in different scrollers.
-            Vector2 moved = _onScreen.ScrolledAbove(index) - _morphFrom[arrival.MorphFrom - 1].Scrolled;
-            RectF src = _morphFrom[arrival.MorphFrom - 1].Rect;
-            src = new RectF(src.X + moved.X, src.Y + moved.Y, src.Width, src.Height);
+            // Where it was in the window, as what this is in lays it out: the two may be in different scrollers, or on
+            // pages moved or scaled apart.
+            RectF src = _onScreen.FromWindow(index, _morphFrom[arrival.MorphFrom - 1].InWindow);
             arrival.MorphFrom = 0;
             arrival.MorphShift = new Vector2(src.X - rect.X, src.Y - rect.Y);
             arrival.MorphSpec = node.OwnSpring ? node.Spring : MorphSpring;
