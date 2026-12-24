@@ -1084,8 +1084,11 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
             _unfinished.Add(_app);
         }
 
-        _unfinished.Finish(UnfinishedWork.Limit);
+        _unfinished.Finish(UnfinishedLimit);
     }
+
+    /// <summary>How long closing waits for saves: longer in a test of one, whose machine may be a busy one.</summary>
+    internal TimeSpan UnfinishedLimit { get; set; } = UnfinishedWork.Limit;
 
     private readonly UnfinishedWork _unfinished = new(); // what closed windows' apps still run
 

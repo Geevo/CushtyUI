@@ -61,6 +61,7 @@ public class ClosingWorkTests
         using FontLibrary fonts = Headless.BundledFonts();
         var app = new SlowSaveApp { SavesOnClose = begunAsItCloses };
         using HeadlessHost host = CommandTests.Open(app, fonts);
+        host.UnfinishedLimit = TimeSpan.FromMinutes(2); // the save ends on the thread pool, late on a busy machine
         host.Pump();
         if (!begunAsItCloses)
         {

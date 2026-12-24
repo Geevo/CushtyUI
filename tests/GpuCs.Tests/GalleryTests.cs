@@ -161,6 +161,38 @@ public class GalleryTests
         await Assert.That(app.Tree.DuplicateIds).IsEqualTo(0);
     }
 
+    // A machine short of memory took 12.9 s over one render, and Home's "12918.34 ms" ran out of its tile.
+    [Test]
+    public async Task HomesNumbersFitAfterASlowRender()
+    {
+        using FontLibrary fonts = GalleryOwnFonts();
+        GalleryApp app = App(Screen.Home);
+        using var host = new HeadlessHost(app, new HeadlessOptions
+        {
+            Width = GalleryApp.Width,
+            Height = GalleryApp.Height,
+            TextScale = 1.5f,
+            Fonts = fonts,
+        });
+        host.Settle();
+        var problems = new List<string>();
+        foreach ((float width, float height) in HeadlessScript.SweepSizes(host))
+        {
+            host.Resize(width, height);
+            host.Settle();
+            foreach (double milliseconds in (double[])[99.99, 218.34, 12_918.34, 754_321])
+            {
+                app.RenderStats.LastUpdateMs = milliseconds;
+                app.RenderStats.LastUpdateAllocatedBytes = 12_345_678;
+                host.RenderAgain();
+                host.Pump();
+                problems.AddRange(host.Check().Select(problem => $"{width}x{height}: {problem}"));
+            }
+        }
+
+        await Assert.That(string.Join("\n", problems)).IsEqualTo("");
+    }
+
     [Test]
     [MethodDataSource(nameof(AllPages))]
     public async Task EveryPageMatchesItsGolden(Screen page)

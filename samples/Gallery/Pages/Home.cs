@@ -181,11 +181,13 @@ public sealed partial class HomePage(GalleryApp app) : GalleryView
         return tile;
     }
 
+    private static void Figure(Element text) => text.PadTop(8).FontSize(28).Bold();
+
     private void Number(int key, int value, string caption, VectorPath icon)
     {
         using (Tile(key, icon))
         {
-            Text($"{value}").PadTop(8).FontSize(28).Bold();
+            Figure(Text($"{value}"));
             Text(caption).Small().Muted().Wrap();
         }
     }
@@ -194,7 +196,7 @@ public sealed partial class HomePage(GalleryApp app) : GalleryView
     {
         using (Tile(2, Look.Wave))
         {
-            Text($"{_app.RenderStats.RenderCount + 1}").PadTop(8).FontSize(28).Bold();
+            Figure(Text($"{_app.RenderStats.RenderCount + 1}"));
             Text("renders so far, this one too").Small().Muted().Wrap();
         }
     }
@@ -203,9 +205,17 @@ public sealed partial class HomePage(GalleryApp app) : GalleryView
     {
         using (Tile(3, Look.Bolt))
         {
-            Text($"{_app.RenderStats.LastUpdateMs:0.00} ms")
-                .PadTop(8)
-                .FontSize(28).Bold();
+            // In seconds from a tenth of one: a slow render's milliseconds are wider than the tile.
+            double milliseconds = _app.RenderStats.LastUpdateMs;
+            if (milliseconds < 100)
+            {
+                Figure(Text($"{milliseconds:0.00} ms", id: "figure"));
+            }
+            else
+            {
+                Figure(Text($"{milliseconds / 1000:0.00} s", id: "figure"));
+            }
+
             Text("to build and lay out the last one")
                 .Small().Muted().Wrap();
         }
@@ -215,9 +225,16 @@ public sealed partial class HomePage(GalleryApp app) : GalleryView
     {
         using (Tile(4, Look.Chip))
         {
-            Text($"{_app.RenderStats.LastUpdateAllocatedBytes:N0} B")
-                .PadTop(8)
-                .FontSize(28).Bold();
+            long bytes = _app.RenderStats.LastUpdateAllocatedBytes;
+            if (bytes < 1_000_000)
+            {
+                Figure(Text($"{bytes:N0} B", id: "figure"));
+            }
+            else
+            {
+                Figure(Text($"{bytes / 1e6:0.0} MB", id: "figure"));
+            }
+
             Text("allocated by the last one").Small().Muted().Wrap();
         }
     }

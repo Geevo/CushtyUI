@@ -42,7 +42,8 @@ public partial class AllocationTestsRunAloneTests
         RegexOptions.Multiline | RegexOptions.Singleline)]
     private static partial Regex TestMethod();
 
-    [GeneratedRegex(@"AllocatedBytes|Allocations\.AssertNone")]
+    // Setting a count, for a page to show, counts nothing.
+    [GeneratedRegex(@"AllocatedBytes\b(?!\s*=[^=])|AllocatedBytes\w|Allocations\.AssertNone")]
     private static partial Regex Counter();
 
     // NotInParallel with a key, as ("windows"), keeps a test only from those with the same key.
