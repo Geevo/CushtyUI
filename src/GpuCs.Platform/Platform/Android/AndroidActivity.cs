@@ -111,7 +111,24 @@ public static unsafe class AndroidActivity
             Console.Error.WriteLine("[gpu-cs] the app failed: " + error);
         }
 
+        LeaveLooper();
         ANativeActivity_finish(s_activity);
+    }
+
+    // The looper goes with this thread, before the framework says the input queue goes: detached here, as detaching it
+    // from a looper already freed aborts the process.
+    private static void LeaveLooper()
+    {
+        lock (Gate)
+        {
+            if (s_queue != 0)
+            {
+                AInputQueue_detachLooper(s_queue);
+                s_queue = 0;
+            }
+
+            s_looper = 0;
+        }
     }
 
     /// <summary>Waits until the activity has its window, for at most <paramref name="timeout"/>.</summary>
@@ -283,8 +300,11 @@ public static unsafe class AndroidActivity
     {
         lock (Gate)
         {
-            AInputQueue_detachLooper(queue);
-            s_queue = 0;
+            if (s_queue != 0)
+            {
+                AInputQueue_detachLooper(queue);
+                s_queue = 0;
+            }
         }
     }
 
