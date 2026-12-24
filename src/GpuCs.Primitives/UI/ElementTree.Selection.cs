@@ -137,7 +137,7 @@ internal sealed partial class ElementTree<TMsg>
 
         if (holder >= 0)
         {
-            QuietFocus(holder);
+            QuietFocus(holder, reveal: false);
         }
         else if (_focus.Node >= 0)
         {

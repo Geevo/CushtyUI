@@ -124,7 +124,7 @@ internal sealed partial class ElementTree<TMsg>
         }
 
         _pageSelection.Clear();
-        SetFocus(root);
+        SetFocus(root, reveal: false);
         Tell(root, _documents.Press(root, x, y, clicks, modifiers, snapshot));
         return true;
     }

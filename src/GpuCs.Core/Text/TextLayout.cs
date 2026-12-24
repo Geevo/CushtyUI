@@ -1819,9 +1819,9 @@ public sealed partial class TextLayout
                     continue;
                 }
 
-                // The end of a left-to-right line is on the right, so cutting it keeps the left; cutting the start,
-                // or the end of a right-to-left line, keeps the right.
-                bool keepsLeft = line.Rtl == (Style.EllipsisAt == EllipsisAt.Start);
+                // The end of words read left to right is on the right, so cutting it keeps the left; cutting the
+                // start, or the end of words read right to left, keeps the right.
+                bool keepsLeft = ReadsRightToLeft(line) == (Style.EllipsisAt == EllipsisAt.Start);
                 if (keepsLeft)
                 {
                     count = KeptFromLeft(line, limit, out float keptWidth);
@@ -1861,6 +1861,27 @@ public sealed partial class TextLayout
         }
 
         return written;
+    }
+
+    // Which way a line's words are read: the paragraph's, but for a line wholly in letters of the other, a Hebrew name
+    // on an English page, whose end is then where the paragraph's start is.
+    private bool ReadsRightToLeft(TextLine line)
+    {
+        bool runsAgainst = false;
+        for (int i = line.Start; i < line.Start + line.Count; i++)
+        {
+            LayoutGlyph glyph = Laid(i);
+            if (((glyph.Level & 1) != 0) != line.Rtl)
+            {
+                runsAgainst = true;
+            }
+            else if ((uint)glyph.Cluster < (uint)_textLength && char.IsLetterOrDigit(_text[glyph.Cluster]))
+            {
+                return line.Rtl;
+            }
+        }
+
+        return line.Rtl != runsAgainst;
     }
 
     // How many glyphs from the line's left end fit in limit, and how wide they are.

@@ -1037,6 +1037,8 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
                 root._windows[i].PumpOne();
             }
 
+            root._unfinished.Run();
+
             // A language changed by a later window's command: the earlier ones render in it too.
             if (!root.ApplyPending() && !root._wake && language == AppLanguage.Version)
             {
@@ -1052,8 +1054,9 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
 
     /// <summary>
     /// Ends the app without asking it, as the system does one it can't wait for: the other windows close, then the main
-    /// one, each told by its <c>OnClosed</c>, once, where an app saves. <see cref="RequestClose"/> asks first, as the
-    /// close button does. Disposing a host calls neither.
+    /// one, each told by its <c>OnClosed</c>, once, where an app saves. Then it waits for the app's <c>async void</c>
+    /// commands still running, for 5 seconds at most. <see cref="RequestClose"/> asks first, as the close button does.
+    /// Disposing a host calls neither.
     /// </summary>
     public void Close()
     {
@@ -1074,9 +1077,14 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
         if (Window.IsOpen) // else it closed before the last window did
         {
             Window.IsOpen = false;
-            _app.OnClosed(Ui);
+            _app.HearClosed(Ui);
+            _unfinished.Add(_app);
         }
+
+        _unfinished.Finish(UnfinishedWork.Limit);
     }
+
+    private readonly UnfinishedWork _unfinished = new(); // what closed windows' apps still run
 
     /// <summary>The app describes the window again at the next <see cref="Pump"/>, whatever changed.</summary>
     internal void RenderAgain() => _app.RenderAgain();
@@ -1336,7 +1344,7 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
 
     private int AppWork()
     {
-        int running = 0;
+        int running = _root._unfinished.Count;
         foreach (HeadlessHost window in _root._windows)
         {
             running += window._app.RunningWork;
@@ -1546,7 +1554,8 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
         _semantics.Remove(handle);
         handle.IsOpen = false;
         handle.IsActive = false;
-        host._app.OnClosed(host.Ui);
+        host._app.HearClosed(host.Ui);
+        _unfinished.Add(host._app);
         if (host != this)
         {
             host.Dispose(); // the main one's keeps the rest going to the end

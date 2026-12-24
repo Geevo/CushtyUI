@@ -527,7 +527,7 @@ internal sealed partial class ElementTree<TMsg>
             {
                 control.HasKeyboard = true; // it has the keyboard already
                 tree.Now = now;
-                tree.QuietFocus(node);
+                tree.QuietFocus(node, reveal: false);
             }
 
             bool left = (news & (NativeViewNews.LeftForward | NativeViewNews.LeftBackward)) != 0;

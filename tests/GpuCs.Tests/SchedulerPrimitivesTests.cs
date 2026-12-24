@@ -76,8 +76,76 @@ internal sealed partial class AccentSegmentedApp : App
     }
 }
 
+// Six choices in too narrow a room for one line, the third chosen.
+internal sealed partial class WrappedChoicesApp : App
+{
+    public bool HasTabs { get; init; }
+    private int _chosen = 2;
+
+    protected override void Render()
+    {
+        using (Column().Width(200).Pad(16))
+        using ((HasTabs ? Tabs(label: "Scale") : Segmented(label: "Scale")).Wrap())
+        {
+            for (int choice = 0; choice < 6; choice++)
+            {
+                if (HasTabs)
+                {
+                    Tab($"Choice {choice}", _chosen == choice, PickCommand(choice), id: choice);
+                }
+                else
+                {
+                    Segment($"Choice {choice}", _chosen == choice, PickCommand(choice), id: choice);
+                }
+            }
+        }
+    }
+
+    [Command]
+    private void Pick(int choice) => _chosen = choice;
+}
+
 public class SchedulerPrimitivesTests
 {
+    // Wrap() on a segmented control lost the pill behind the chosen segment, and on tabs the line under theirs.
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task ChoicesThatWrapKeepTheMarkOfTheChosenOne(bool tabs)
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        using HeadlessHost host = CommandTests.Open(new WrappedChoicesApp { HasTabs = tabs }, fonts);
+        host.Settle();
+        await MarkIsOn("Choice 2");
+        host.Click("Choice 5");
+        host.Settle();
+        await MarkIsOn("Choice 5");
+
+        async Task MarkIsOn(string name)
+        {
+            RectF chosen = host.Find(name).Bounds;
+            RectF mark = Marks(host.Elements, host.Elements.InspectRoot).Single();
+            await Assert.That((mark.X, mark.Width, mark.Bottom)).IsEqualTo((chosen.X, chosen.Width, chosen.Bottom));
+            await Assert.That(chosen.Y > host.Find("Choice 0").Bounds.Y).IsTrue(); // on a line below the first
+        }
+    }
+
+    private static List<RectF> Marks(IElementInspector tree, int id)
+    {
+        var marks = new List<RectF>();
+        if (tree.TryInspect(id, out ElementInfo info) && (info.Flags & ElementFlags.SelectionIndicator) != 0)
+        {
+            marks.Add(info.Bounds);
+        }
+
+        for (int child = tree.InspectFirstChild(id); child >= 0; child = tree.InspectNextSibling(child))
+        {
+            marks.AddRange(Marks(tree, child));
+        }
+
+        return marks;
+    }
+
     [Test]
     public async Task WheelFilterBubblesUnhandledVerticalScrollToParentList()
     {

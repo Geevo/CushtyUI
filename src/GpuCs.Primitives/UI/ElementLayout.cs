@@ -430,7 +430,12 @@ internal sealed class ElementLayout
         else if (layout.Wrap)
         {
             ArrangeWrapped(index, rect, inner, layout.Direction == Axis.Row);
+            int tab = node.Roving is Roving.Tabs or Roving.Segments ? PlaceTabIndicator(index, inner) : -1;
             _extents.Sync(index);
+            if (tab >= 0)
+            {
+                _host.TabChosen(tab);
+            }
         }
         else
         {
@@ -715,8 +720,8 @@ internal sealed class ElementLayout
         return top + FirstLine(child, _nodes[child].Measured.Y, align);
     }
 
-    // A tab list's underline goes under its selected tab (zero width with none), a segmented control's pill behind its
-    // selected segment; Animate() slides it there.
+    // A tab list's underline goes under its selected tab (zero width with none), along the list's bottom or, where the
+    // tabs wrap, its line's; a segmented control's pill goes behind its selected segment. Animate() slides it there.
     // Returns the selected tab when it changed, to bring it into view.
     private int PlaceTabIndicator(int node, RectF inner)
     {
@@ -749,11 +754,15 @@ internal sealed class ElementLayout
                 ? _nodes[selected].Rect
                 : new RectF(lineX, inner.Y, 0, inner.Height);
         }
+        else if (selected >= 0)
+        {
+            RectF chosen = _nodes[selected].Rect;
+            float bottom = _nodes[node].Layout.Wrap ? chosen.Bottom : inner.Bottom;
+            rect = new RectF(chosen.X, bottom - height, chosen.Width, height);
+        }
         else
         {
-            rect = selected >= 0
-                ? new RectF(_nodes[selected].Rect.X, inner.Bottom - height, _nodes[selected].Rect.Width, height)
-                : new RectF(lineX, inner.Bottom - height, 0, height);
+            rect = new RectF(lineX, inner.Bottom - height, 0, height);
         }
 
         int changed = selected >= 0 && line.OptionIndex != selected + 1 ? selected : -1;

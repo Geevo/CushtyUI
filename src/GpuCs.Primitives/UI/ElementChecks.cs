@@ -129,7 +129,8 @@ internal static class ElementChecks
     /// <summary>
     /// In a pseudo language, the words on screen and the names a screen reader says that came from no key of the
     /// app's (a key's are bracketed, <c>⟦Sàvé··⟧</c>): what is shown in English whatever the language. Words marked
-    /// <c>Untranslated()</c> (the person's own, a brand's) and what is in them pass.
+    /// <c>Untranslated()</c> (the person's own, a brand's) and what is in them pass, as do those of a date or a time a
+    /// hole writes (<c>Text($"{day:dddd d MMMM}")</c>), which the region gives.
     /// </summary>
     public static List<ElementProblem> Untranslated(IElementInspector tree)
     {
@@ -169,7 +170,9 @@ internal static class ElementChecks
 
     // Words with a letter in them and no pseudo language's brackets: shown as written.
     private static bool Unbracketed(string? words) =>
-        words != null && !words.Contains('⟦') && words.AsSpan().IndexOfAnyInRange('A', 'z') >= 0;
+        HasLetters(words) && !words!.Contains('⟦') && HasLetters(AppLanguage.WithoutDates(words));
+
+    private static bool HasLetters(string? words) => words.AsSpan().ContainsAnyInRange('A', 'z');
 
     private static string Short(string words) => words.Length > 40 ? words[..40] + "…" : words;
 
@@ -201,9 +204,6 @@ internal static class ElementChecks
         }
     }
 
-    // A shortcut is looked for from the focused element (or the last one pressed) out, an ancestor at a time. Of two
-    // enabled controls with one chord, the later in tree order is reached only from inside its own branch below
-    // the two's nearest common ancestor; when that branch is the control itself, only from the control.
     private static void SharedIds(IElementInspector tree, List<ElementProblem> problems)
     {
         foreach ((int element, long key) in tree.InspectSharedIds)
@@ -221,6 +221,9 @@ internal static class ElementChecks
         }
     }
 
+    // A shortcut is looked for from the focused element (or the last one pressed) out, an ancestor at a time. Of two
+    // enabled controls with one chord, the later in tree order is reached only from inside its own branch below
+    // the two's nearest common ancestor; when that branch is the control itself, only from the control.
     private static void ShortcutClashes(IElementInspector tree, int root, List<ElementProblem> problems)
     {
         var bound = new List<ElementInfo>();

@@ -122,11 +122,15 @@ public abstract class AppBase
 
     /// <summary>
     /// The window closed (by the app, the user, its parent closing or quitting). Its context still works, but nothing
-    /// it sends is shown.
+    /// it sends is shown. An <c>async void</c> command still running (a save) goes on to its end, and one begun here
+    /// too; as the app quits it has 5 seconds, so end a loop that has no end here.
     /// </summary>
     public virtual void OnClosed(UiContext ui)
     {
     }
+
+    // The host's word of it: an app with commands counts the work it begins there.
+    internal virtual void HearClosed(UiContext ui) => OnClosed(ui);
 
     /// <summary>A file dialog this window showed (<see cref="UiContext.ShowFileDialog"/>) was answered.</summary>
     public virtual void OnFileDialog(UiContext ui, GpuCs.Platform.FileDialogResult result)
@@ -149,6 +153,11 @@ public abstract class AppBase
 
     /// <summary>The app's own work still running (async commands and tracked tasks), which settle waits for.</summary>
     internal virtual int RunningWork => 0;
+
+    /// <summary>Carries on with the work that is ready to, its window closed: nothing renders for it.</summary>
+    internal virtual void ContinueWork()
+    {
+    }
 
     /// <summary>Runs the app's queued continuations in an order <paramref name="seed"/> picks (headless).</summary>
     internal virtual void ShuffleContinuations(int seed)

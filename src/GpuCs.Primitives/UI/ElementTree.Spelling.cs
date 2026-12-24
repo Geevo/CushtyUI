@@ -60,7 +60,7 @@ internal sealed partial class ElementTree<TMsg>
             }
 
             _pageSelection.Clear();
-            SetFocus(node);
+            SetFocus(node, reveal: false);
             _fields.MoveCaret(node, index);
             SyncEditor(node);
             _misspellings.Sync(_focus.Node, typed: false, force: false);
@@ -84,7 +84,7 @@ internal sealed partial class ElementTree<TMsg>
         }
 
         _pageSelection.Clear();
-        SetFocus(root);
+        SetFocus(root, reveal: false);
         DocumentNews news = _documents.MoveCaret(root, at);
         _misspellings.Sync(_focus.Node, typed: false, force: false);
         Tell(root, news);

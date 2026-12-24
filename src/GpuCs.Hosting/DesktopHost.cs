@@ -82,6 +82,9 @@ public static class DesktopHost
             AppLanguage.Set(options.Language);
         }
 
+        // As the app starts: its Main may have set a culture since its words were first met.
+        CultureInfo person = CultureInfo.CurrentCulture;
+        AppLanguage.UsePerson(person, person.TwoLetterISOLanguageName);
         if (RunHeadless(app, mainOptions, options) is { } headlessExit)
         {
             return headlessExit;
@@ -90,7 +93,6 @@ public static class DesktopHost
         long launchStart = Stopwatch.GetTimestamp();
         if (OperatingSystem.IsLinux())
         {
-            CultureInfo person = CultureInfo.CurrentCulture;
             if (SystemRegion.Read(person, Environment.GetEnvironmentVariable, SystemRegion.Find) is { } region)
             {
                 AppLanguage.UsePerson(region, person.TwoLetterISOLanguageName);
@@ -173,11 +175,9 @@ public static class DesktopHost
         LastSessionStats = render.Stats;
         PrintSummary(render, processAge, joined, launchStart, workingSet);
         PrintSessionEnd(loop, fonts, windows.RenderError == render.Error ? null : windows.RenderError);
-        if (mainOpen)
-        {
-            app.OnClosed(main.Ui);
-        }
-
+        loop.DisposeBridges();
+        windows.CloseAll();
+        windows.Unfinished.Finish(UnfinishedWork.Limit); // a save begun just before isn't cut off half written
         return windows.RenderError == null && !loop.ScriptFailed ? 0 : 1;
     }
 

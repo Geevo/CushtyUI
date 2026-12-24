@@ -116,7 +116,9 @@ public abstract partial class UiApp<TMsg>
     // what it's in, then the shortcuts.
     private bool FocusTakesKey(UiContext ui, ElementTree<TMsg> tree, in PlatformEvent platformEvent)
     {
-        if (tree.FieldKey(platformEvent.Key, platformEvent.Modifiers, ui.Now) || Edit(tree, ui, in platformEvent))
+        if (tree.FieldKey(platformEvent.Key, platformEvent.Modifiers, ui.Now)
+            || HeardFirst(ui, tree)
+            || Edit(tree, ui, in platformEvent))
         {
             return true;
         }
@@ -138,6 +140,23 @@ public abstract partial class UiApp<TMsg>
 
         return ElementKey(tree, ui, in platformEvent)
             || (!platformEvent.Repeat && Shortcut(tree, ui, in platformEvent));
+    }
+
+    // A field read what was typed in it and let the key go on, Enter in a date field: its command runs and the page is
+    // described again before what the key does next, the default button's Save. True where that opened or closed a
+    // dialog or popup, which the key wasn't pressed in.
+    private bool HeardFirst(UiContext ui, ElementTree<TMsg> tree)
+    {
+        if (!tree.TryTakeMessage(out TMsg owed))
+        {
+            return false;
+        }
+
+        int over = tree.TopPopupVisualId;
+        Dispatch(ui, owed);
+        TakeTreeMessages(ui);
+        Rebuild(ui, animate: true);
+        return tree.TopPopupVisualId != over;
     }
 
     // What the tree's own controls do with a key: the focus moved by one, a slider's step, an open menu's, and the

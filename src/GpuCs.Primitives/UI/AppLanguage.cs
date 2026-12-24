@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Globalization;
 
 namespace GpuCs.UI;
@@ -54,11 +55,11 @@ public static class AppLanguage
 
     /// <summary>
     /// How numbers, money and dates are written: a hole in a render's text with no culture of its own takes it. It is
-    /// the person's own, <see cref="CultureInfo.CurrentCulture"/> as the app started (on Linux with the formats its
-    /// region settings name, <c>LC_TIME</c> and the like), in an app with no Strings or one
-    /// shown in their language (English in Britain writes £ and the day first); shown in another, it is that
-    /// language's, with the person's currency. The process's own culture stays as it was, so logs and files the app
-    /// writes don't change with the language.
+    /// the person's own, <see cref="CultureInfo.CurrentCulture"/> as the app starts (on Linux with the formats its
+    /// region settings name, <c>LC_TIME</c> and the like), unless the app is shown in another language because that
+    /// one was asked for: then it is that language's, with the person's currency. English in Britain writes £ and the
+    /// day first, and an app with no German writes a German's dates as Germany does. The process's own culture stays
+    /// as it was, so logs and files the app writes don't change with the language.
     /// </summary>
     public static CultureInfo Culture { get; private set; } = s_person;
 
@@ -161,7 +162,7 @@ public static class AppLanguage
         // renders again for them.
         if (book.IsFramework)
         {
-            book.Use(Shown);
+            book.Use(Shown, s_current);
             return;
         }
 
@@ -203,7 +204,7 @@ public static class AppLanguage
                 continue;
             }
 
-            book.Use(current);
+            book.Use(current, current);
             bool hasIt = string.Equals(book.Language.Tag, current, StringComparison.OrdinalIgnoreCase);
             if (primary == null || (hasIt && !primaryHasIt))
             {
@@ -217,7 +218,7 @@ public static class AppLanguage
         {
             if (book.IsFramework)
             {
-                book.Use(shown);
+                book.Use(shown, current);
             }
         }
 
@@ -228,12 +229,49 @@ public static class AppLanguage
         IsRightToLeft = WritesRightToLeft(Shown);
         GpuCs.Text.TextLanguage.App = GpuCs.Text.TextLanguage.TagOf(Shown);
         Culture = primary?.Culture ?? s_person;
+        s_datesWritten = IsPseudo(Shown) ? new() : null;
         Version++;
     }
 
+    // In a pseudo language, what holes wrote of dates and times: words of the region's, "Monday 9 March", which come
+    // from no key and need none. Null in any other language, and a new one at each change.
+    private static ConcurrentDictionary<string, bool>? s_datesWritten;
+
     /// <summary>
-    /// The person's own way of writing numbers and dates, in place of the one .NET read: Linux's region settings, or
-    /// a test's.
+    /// Whether <see cref="DateWritten"/> wants the dates a render writes: a pseudo language is shown.
+    /// </summary>
+    internal static bool KeepsDates => s_datesWritten != null;
+
+    /// <summary>A hole wrote a date or a time as <paramref name="words"/>.</summary>
+    internal static void DateWritten(ReadOnlySpan<char> words)
+    {
+        const int Most = 4096; // a clock with its seconds on a page left open writes a new one each second
+        if (s_datesWritten is { } dates && words.ContainsAnyInRange('A', 'z'))
+        {
+            if (dates.Count >= Most)
+            {
+                dates.Clear();
+            }
+
+            dates.TryAdd(words.ToString(), true);
+        }
+    }
+
+    /// <summary><paramref name="words"/> without the dates and times holes wrote in them.</summary>
+    internal static string WithoutDates(string words)
+    {
+        // The longest first: "March" out of "Monday 9 March" would leave a Monday nothing wrote.
+        foreach (string date in (s_datesWritten?.Keys ?? []).OrderByDescending(date => date.Length))
+        {
+            words = words.Replace(date, "", StringComparison.Ordinal);
+        }
+
+        return words;
+    }
+
+    /// <summary>
+    /// The person's own way of writing numbers and dates as the app starts, in place of the one read as its words were
+    /// first met: a culture its <c>Main</c> set, Linux's region settings, or a test's.
     /// </summary>
     internal static void UsePerson(CultureInfo culture, string language)
     {
@@ -244,10 +282,11 @@ public static class AppLanguage
 
     /// <summary>
     /// How numbers and dates are written among words in language <paramref name="tag"/>: the person's own way where
-    /// it's their language, else the language's (<paramref name="own"/>, null for English's) with their currency, as
-    /// a price is in the money of where they are whatever language it's read in.
+    /// it's their language, or only stands in for the one asked for (<paramref name="asked"/>), which the app doesn't
+    /// have. Else the language's (<paramref name="own"/>) with their currency, as a price is in the money of where
+    /// they are whatever language it's read in.
     /// </summary>
-    internal static CultureInfo CultureFor(string tag, CultureInfo? own)
+    internal static CultureInfo CultureFor(string? asked, string tag, CultureInfo? own)
     {
         CultureInfo language = own ?? CultureInfo.InvariantCulture;
         if (s_personLanguage == CultureInfo.InvariantCulture.TwoLetterISOLanguageName)
@@ -255,15 +294,38 @@ public static class AppLanguage
             return language; // the system says nothing of the person: a build with invariant globalisation
         }
 
-        if (Base(tag).Equals(s_personLanguage, StringComparison.OrdinalIgnoreCase))
+        bool standsIn = asked == null
+            || (!IsPseudo(asked) && !Base(tag).Equals(Base(asked), StringComparison.OrdinalIgnoreCase));
+        if (standsIn || Base(tag).Equals(s_personLanguage, StringComparison.OrdinalIgnoreCase))
         {
             return s_person;
         }
 
         var written = (CultureInfo)language.Clone();
+        if (own == null)
+        {
+            WriteAsPerson(written);
+        }
+
         written.NumberFormat.CurrencySymbol = s_person.NumberFormat.CurrencySymbol;
         written.NumberFormat.CurrencyDecimalDigits = s_person.NumberFormat.CurrencyDecimalDigits;
         return written;
+    }
+
+    // English, which every country reads and none owns: its names of months and days, and the numbers, the short dates,
+    // the clock and the week's first day of where the person is.
+    private static void WriteAsPerson(CultureInfo english)
+    {
+        english.NumberFormat = (NumberFormatInfo)s_person.NumberFormat.Clone();
+        DateTimeFormatInfo person = s_person.DateTimeFormat;
+        DateTimeFormatInfo dates = english.DateTimeFormat;
+        dates.ShortDatePattern = person.ShortDatePattern;
+        dates.DateSeparator = person.DateSeparator;
+        dates.ShortTimePattern = person.ShortTimePattern;
+        dates.LongTimePattern = person.LongTimePattern;
+        dates.TimeSeparator = person.TimeSeparator;
+        dates.FirstDayOfWeek = person.FirstDayOfWeek;
+        dates.FullDateTimePattern = dates.LongDatePattern + " " + dates.LongTimePattern;
     }
 
     /// <summary>

@@ -386,6 +386,9 @@ internal sealed partial class ElementTree<TMsg> : IFocusedCaret
                 return MenuEdge(menu, last: false);
             case Keys.End:
                 return MenuEdge(menu, last: true);
+            case Keys.Tab when _nodes[menu].Role != Role.Menu:
+                // A dialog's stops are a page's, in their order: a tab list is one, a TabIndex(-1) none.
+                return FocusNextWithin(menu, _nodes.NextOutside(menu), shift) || _focus.IsIn(menu);
             case Keys.Up or Keys.Down or Keys.Tab:
                 bool backward = key == Keys.Up || (key == Keys.Tab && shift);
                 if (!_focus.IsIn(menu))

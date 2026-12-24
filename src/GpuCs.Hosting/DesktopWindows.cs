@@ -53,6 +53,9 @@ internal sealed class DesktopWindows(
     /// <summary>Every window's semantic tree as one, for the accessibility bridge.</summary>
     public WindowSemantics Semantics { get; } = new();
 
+    /// <summary>What closed windows' apps still run.</summary>
+    public UnfinishedWork Unfinished { get; } = new();
+
     /// <summary>Open windows, the main one first.</summary>
     public List<DesktopWindow> Open { get; } = [];
 
@@ -544,9 +547,12 @@ internal sealed class DesktopWindows(
         Semantics.Remove(handle);
         handle.IsOpen = false;
         handle.IsActive = false;
-        window.App.OnClosed(window.Ui);
+        window.App.HearClosed(window.Ui);
         window.Render.Stop(TimeSpan.FromSeconds(2));
+        window.Ui.ThreadWake = WakeAny; // what its app still runs wakes a window that's there
+        window.Ui.TextInput = null;
         window.Window.Dispose();
+        Unfinished.Add(window.App);
         window.Queue.Dispose();
         window.Rasterizer?.Dispose();
         if (handle.Options.Modal && handle.Parent is { } owner)
@@ -578,8 +584,10 @@ internal sealed class DesktopWindows(
         }
     }
 
-    /// <summary>Closes every window but <paramref name="except"/> (children before parents).</summary>
-    public void CloseAll(DesktopWindow except)
+    /// <summary>
+    /// Closes every window but <paramref name="except"/>, or every one (children before parents).
+    /// </summary>
+    public void CloseAll(DesktopWindow? except = null)
     {
         for (int i = Open.Count - 1; i >= 0; i--)
         {

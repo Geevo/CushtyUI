@@ -109,11 +109,14 @@ internal sealed class RovingGroups(Nodes nodes, IFocusable focusable)
         int end = nodes.NextOutside(group);
         int previous = -1, next = -1, first = -1, last = -1;
         bool passed = false;
-        bool isGroup = nodes[group].Roving != Roving.None; // else a menu, whose fields the arrows do go to
+        bool isGroup = nodes[group].Roving != Roving.None; // else a menu or dialog, whose fields the arrows do go to
+        bool skipsNoStops = !isGroup && nodes[group].Role != Role.Menu; // a dialog: TabIndex(-1) is no stop
         for (int node = nodes[group].FirstChild; node >= 0 && node != end; node = nodes.Next(node))
         {
             passed |= node == from;
-            if (!focusable.TakesFocus(node) || (isGroup && focusable.IsEntry(node)))
+            if (!focusable.TakesFocus(node)
+                || (isGroup && focusable.IsEntry(node))
+                || (skipsNoStops && focusable.TabIndexOf(node) < 0))
             {
                 continue;
             }

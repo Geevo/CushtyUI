@@ -1052,6 +1052,21 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
         }
     }
 
+    internal sealed override void HearClosed(UiContext ui)
+    {
+        CommandScope.Saved scope = CommandScope.Enter(ui, this, _sync, inCommand: true);
+        try
+        {
+            OnClosed(ui);
+        }
+        finally
+        {
+            CommandScope.Leave(scope);
+        }
+    }
+
+    internal sealed override void ContinueWork() => RunAwaited();
+
     internal sealed override System.Numerics.Vector2? ContentSize(UiContext ui) => _tree?.ContentSize;
 
     /// <inheritdoc/>

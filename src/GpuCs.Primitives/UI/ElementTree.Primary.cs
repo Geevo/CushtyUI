@@ -115,14 +115,14 @@ internal sealed partial class ElementTree<TMsg>
         _pageSelection.Clear();
         if (field >= 0)
         {
-            SetFocus(field);
+            SetFocus(field, reveal: false);
             _fields.MoveCaret(field, _fields.IndexAt(field, x, y, snapshot));
             EditResult pasted = PutIn(field, _primary.AsSpan(0, length));
             _typed |= pasted == EditResult.TextChanged;
             return pasted;
         }
 
-        SetFocus(root);
+        SetFocus(root, reveal: false);
         DocumentAnswer answer = _documents.PasteAt(root, x, y, snapshot, _primary.AsSpan(0, length));
         Tell(root, answer.News);
         _typed |= answer.Result == EditResult.TextChanged;

@@ -697,6 +697,32 @@ public class InternationalTextTests
         await Assert.That(placed[maxX].X + placed[maxX].Advance).IsLessThanOrEqualTo(width + 0.5f);
     }
 
+    // The side cut was the page's: a Hebrew title on an English page lost its first words, and an English one on a
+    // right-to-left page. The end that gives way is the words' own; a line with both ways in it ends as its page does.
+    [Test]
+    [Arguments("שלום עולם ומה שלומך היום", TextDirection.LeftToRight, true)]
+    [Arguments("Meeting notes for the week.", TextDirection.RightToLeft, false)]
+    [Arguments("Meeting notes for the week", TextDirection.LeftToRight, false)]
+    [Arguments("Notes שלום עולם ומה שלומך", TextDirection.LeftToRight, false)]
+    [Arguments("שלום עולם ומה Meeting notes", TextDirection.RightToLeft, true)]
+    public async Task AnEllipsisCutsTheWordsOwnEnd(string text, TextDirection page, bool onLeft)
+    {
+        using FontLibrary fonts = Headless.SystemFonts();
+        Headless.SkipUnlessDrawn(fonts, text, "Hebrew font");
+        using FontShaper shaper = fonts.CreateShaper();
+        await Assert.That(EllipsisIsOnLeft(EllipsisAt.End)).IsEqualTo(onLeft);
+        await Assert.That(EllipsisIsOnLeft(EllipsisAt.Start)).IsNotEqualTo(onLeft);
+
+        bool EllipsisIsOnLeft(EllipsisAt at)
+        {
+            var layout = new TextLayout();
+            layout.Layout(shaper, text, Style(ellipsis: true) with { Direction = page, EllipsisAt = at }, 0);
+            var placed = new LayoutGlyph[64];
+            int count = layout.Place(shaper, layout.Width * 0.5f, 20, ref placed);
+            return placed.Take(count).MinBy(glyph => glyph.X).Cluster == -1;
+        }
+    }
+
     [Test]
     [NotInParallel] // allocation counters
     public async Task MixedScriptLayoutAllocatesNothingOnceWarm()

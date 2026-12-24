@@ -72,6 +72,48 @@ public class LanguageTests
         }
     }
 
+    // An app with no German wrote a German's 9 March as 03/09/2026: English only standing in for their language, dates
+    // and numbers are still theirs. English they picked keeps its names of months, with the numbers of where they are.
+    [Test]
+    public async Task ALanguageTheAppDoesntHaveKeepsThePersonsFormats()
+    {
+        var german = (CultureInfo)CultureInfo.InvariantCulture.Clone();
+        german.NumberFormat.NumberDecimalSeparator = ",";
+        german.NumberFormat.NumberGroupSeparator = ".";
+        german.DateTimeFormat.ShortDatePattern = "dd.MM.yyyy";
+        german.DateTimeFormat.FirstDayOfWeek = DayOfWeek.Monday;
+        german.DateTimeFormat.MonthNames =
+        [
+            "Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November",
+            "Dezember", "",
+        ];
+        german.DateTimeFormat.MonthGenitiveNames = german.DateTimeFormat.MonthNames;
+        var day = new DateOnly(2026, 3, 9);
+        AppLanguage.UsePerson(german, "de");
+        try
+        {
+            AppLanguage.Set("de-DE");
+            await Assert.That(AppLanguage.Shown).IsEqualTo("en");
+            await Assert.That(day.ToString("d", AppLanguage.Culture)).IsEqualTo("09.03.2026");
+            await Assert.That(day.ToString("d MMMM", AppLanguage.Culture)).IsEqualTo("9 März");
+            await Assert.That(1234.5.ToString("N1", AppLanguage.Culture)).IsEqualTo("1.234,5");
+            await Assert.That(AppLanguage.Culture.DateTimeFormat.FirstDayOfWeek).IsEqualTo(DayOfWeek.Monday);
+
+            AppLanguage.Set("en");
+            await Assert.That(day.ToString("d", AppLanguage.Culture)).IsEqualTo("09.03.2026");
+            await Assert.That(day.ToString("d MMMM", AppLanguage.Culture)).IsEqualTo("9 March");
+            await Assert.That(1234.5.ToString("N1", AppLanguage.Culture)).IsEqualTo("1.234,5");
+
+            AppLanguage.Set("fr");
+            await Assert.That(day.ToString("d MMMM", AppLanguage.Culture)).IsEqualTo("9 mars");
+        }
+        finally
+        {
+            AppLanguage.UsePerson(CultureInfo.InvariantCulture, "iv");
+            AppLanguage.Set("en");
+        }
+    }
+
     // The pseudo language: every key's words longer and bracketed, so check untranslated finds the words that came
     // from no key, and passes those marked as the person's own.
     [Test]
@@ -94,6 +136,21 @@ public class LanguageTests
         await Assert.That(said).DoesNotContain("A note of the person's own");
         await Assert.That(said).DoesNotContain("Réglages");
         await Assert.That(host.Find("Settings", Role.Text)).IsNotNull();
+    }
+
+    // A date in the region's words was reported as words from no key, with two fixes that are both wrong for one, and
+    // so was a colour field's value. Words round the date still are, and a day's name written by hand.
+    [Test]
+    public async Task ADatesWordsNeedNoKey()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        AppLanguage.Set("en");
+        using HeadlessHost host = CommandTests.Open(new DatedApp(), fonts);
+        host.Settle();
+        string said = HeadlessScriptTests.Run(host, "lang pseudo\ncheck untranslated\nlang en");
+        await Assert.That(said).Contains("shows \"Due Monday, 9 March\"");
+        await Assert.That(said).Contains("shows \"Tuesday\"");
+        await Assert.That(said.Split("came from no key").Length - 1).IsEqualTo(2).Because(said);
     }
 
     // Sweep's pseudo pass finds the words from no key as check untranslated does, each once with the size it was in,
@@ -247,6 +304,30 @@ public class LanguageTests
 
         AppLanguage.Set("en");
         await Allocations.AssertNone(bytes);
+    }
+}
+
+// Dates in the region's words: alone, as a control's name, and among words with no key.
+internal sealed partial class DatedApp : App
+{
+    private readonly DateOnly _day = new(2026, 3, 9);
+    private readonly ColorState _colour = new(new ColorF(0.1f, 0.4f, 0.9f));
+
+    protected override void Render()
+    {
+        Root.Pad(16).Gap(8);
+        Text(Strings.SettingsTitle);
+        Text($"{_day:dddd d MMMM}");
+        Text($"{_day:MMMM} · {_day.AddDays(1):ddd}");
+        Button("×", NothingCommand, label: $"{_day:D}");
+        Text($"Due {_day:dddd, d MMMM}");
+        Text("Tuesday");
+        ColorField(_colour, NothingCommand, label: Strings.Discard);
+    }
+
+    [Command]
+    private void Nothing()
+    {
     }
 }
 
