@@ -84,6 +84,29 @@ public static class AppLanguage
         Reapply();
     }
 
+    /// <summary>The language asked for, or null where none has been.</summary>
+    internal static string? Asked => s_current;
+
+    /// <summary>
+    /// Puts back what <see cref="Asked"/> was before a language was tried. Setting <see cref="Current"/> back would ask
+    /// for a language where none was: another change, which every window renders for, and another
+    /// <see cref="Culture"/>.
+    /// </summary>
+    internal static void Restore(string? asked)
+    {
+        if (string.Equals(asked, s_current, StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        lock (Books)
+        {
+            s_current = asked;
+        }
+
+        Reapply();
+    }
+
     /// <summary>Every language some <c>Strings</c> class the app has used ships, each once, sources first.</summary>
     public static IReadOnlyList<LanguageInfo> Shipped
     {

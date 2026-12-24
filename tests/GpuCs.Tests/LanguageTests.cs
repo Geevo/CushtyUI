@@ -170,6 +170,32 @@ public class LanguageTests
         await Assert.That(AppLanguage.Current).IsEqualTo("en");
     }
 
+    // Another window rendered once more after the first sweep in a process where nothing had asked for a language.
+    [Test]
+    public async Task ASweepThatTriesNoLanguageChangesNone()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        AppLanguage.Restore(null);
+        try
+        {
+            var other = new TranslatedApp();
+            using HeadlessHost otherHost = CommandTests.Open(other, fonts);
+            otherHost.Settle();
+            int renders = other.RenderStats.RenderCount;
+            var swept = new SceneApp(ui => ui.Text("Words from no key"));
+            var size = new HeadlessOptions { Width = 500, Height = 400, Fonts = fonts };
+            using var host = new HeadlessHost(swept, size);
+            HeadlessScriptTests.Run(host, "sweep 500x400 light");
+            otherHost.Settle();
+            await Assert.That(other.RenderStats.RenderCount).IsEqualTo(renders);
+            await Assert.That(AppLanguage.Asked).IsNull();
+        }
+        finally
+        {
+            AppLanguage.Set("en");
+        }
+    }
+
     // What two languages break names both, not the first alone.
     [Test]
     public async Task SweepNamesEachLanguageAProblemIsIn()

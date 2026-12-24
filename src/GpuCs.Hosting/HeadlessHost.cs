@@ -669,7 +669,7 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
         StartLanguage = root?.StartLanguage ?? options.Language ?? AppLanguage.Current;
         if (root is null && options.Language is { } language)
         {
-            _languageBefore = AppLanguage.Current;
+            _languageBefore = AppLanguage.Asked;
             AppLanguage.Set(language);
         }
 
@@ -2370,9 +2370,9 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
         _rasterizer?.Dispose();
         _shaper?.Dispose();
         _queue.Dispose();
-        if (_languageBefore != null)
+        if (_options.Language != null && _root == this)
         {
-            AppLanguage.Set(_languageBefore);
+            AppLanguage.Restore(_languageBefore);
         }
     }
 }

@@ -859,7 +859,7 @@ public static partial class HeadlessScript
         float nowScale = host.Ui.Scale;
         float nowTextScale = host.Ui.TextScale;
         SystemTheme nowTheme = host.Ui.SystemTheme;
-        string nowLanguage = AppLanguage.Current;
+        string? nowLanguage = AppLanguage.Asked;
         List<(float W, float H)> sizes = request.Sizes;
         if (sizes.Count == 0)
         {
@@ -983,7 +983,7 @@ public static partial class HeadlessScript
         }
         finally
         {
-            AppLanguage.Set(nowLanguage);
+            AppLanguage.Restore(nowLanguage);
             if (host.Ui.TextScale != nowTextScale)
             {
                 root.SetSystemPreferences(host.Ui.SystemReducedMotion, nowTextScale);
