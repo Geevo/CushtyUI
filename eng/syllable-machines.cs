@@ -1,4 +1,4 @@
-// Writes src/GpuCs.Text.Fonts/Shaping/SyllableMachines.g.cs from HarfBuzz's syllable machines.
+// Writes src/CushtyUI.Text.Fonts/Shaping/SyllableMachines.g.cs from HarfBuzz's syllable machines.
 //
 // HarfBuzz 14.1.0 finds the syllables of Indic, Khmer, Myanmar and USE text with state machines Ragel writes as tables
 // (src/hb-ot-shaper-*-machine.hh, Old MIT License). This reads those tables and the actions of their transitions and
@@ -9,7 +9,7 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 
-const string Output = "src/GpuCs.Text.Fonts/Shaping/SyllableMachines.g.cs";
+const string Output = "src/CushtyUI.Text.Fonts/Shaping/SyllableMachines.g.cs";
 const int Columns = 120;
 // An act FoundByAct does nothing for.
 const int NoAct = 255;
@@ -22,7 +22,7 @@ string text = $$"""
     // Don't edit: change the script and run it again.
     // </auto-generated>
 
-    namespace GpuCs.Text.Fonts;
+    namespace CushtyUI.Text.Fonts;
 
     internal static class SyllableMachines
     {

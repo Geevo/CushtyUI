@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+  <PropertyGroup>
+    <RootNamespace>CushtyUI.Web</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\CushtyUI\CushtyUI.csproj" />
+    <InternalsVisibleTo Include="CushtyUI.Tests" />
+  </ItemGroup>
+</Project>

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- A gpu-cs app as Android's NativeActivity: no Java or Kotlin of its own (hasCode false), its library named by
+<!-- A CushtyUI app as Android's NativeActivity: no Java or Kotlin of its own (hasCode false), its library named by
      android.app.lib_name. apk.cs fills in @PACKAGE@, @LABEL@ and @LIB@. A TV's launcher lists it (LEANBACK_LAUNCHER),
      which needs no touch screen. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"

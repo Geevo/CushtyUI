@@ -7,7 +7,7 @@ const canvas = document.getElementById("app");
 try {
     const bridge = createNetWasmBridge(canvas);
     const mod = await open({
-        modules: { gpucs: bridge.module },
+        modules: { cushtyui: bridge.module },
         stdout: (line) => console.log("[NetWasm]", line),
         stderr: (line) => console.error("[NetWasm]", line),
     });

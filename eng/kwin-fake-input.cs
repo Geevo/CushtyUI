@@ -27,7 +27,7 @@ string runtime = Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR") ?? "";
 string display = Environment.GetEnvironmentVariable("WAYLAND_DISPLAY") ?? "wayland-0";
 using var wayland = new WaylandConnection(Path.Combine(runtime, display));
 uint input = wayland.Bind(FakeInput, version: 4);
-wayland.Send(input, Authenticate, "gpu-cs", "test input");
+wayland.Send(input, Authenticate, "CushtyUI", "test input");
 foreach (string command in args)
 {
     string[] words = command.Split(' ', StringSplitOptions.RemoveEmptyEntries);

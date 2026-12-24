@@ -1,5 +1,5 @@
 using System.Runtime.InteropServices;
-using GpuCs.Platform.Android;
+using CushtyUI.Platform.Android;
 
 /// <summary>
 /// The apps on this TV, asked of Android's PackageManager through JNI: those its own home screen lists
@@ -22,7 +22,7 @@ internal sealed partial class TvApps(string filesFolder, nint nativeActivity) : 
         ("YouTube", "com.google.android.youtube.tv", "https://www.youtube.com/results?search_query="),
     ];
 
-    private const string HomeButton = "dev.gpucs.launcher.HomeButton"; // the service, in Android/java
+    private const string HomeButton = "dev.cushtyui.launcher.HomeButton"; // the service, in Android/java
 
     private int _sequence = -1; // Android's count of package changes, as last read
 
@@ -70,13 +70,13 @@ internal sealed partial class TvApps(string filesFolder, nint nativeActivity) : 
             isStatic: true);
         string? services = Java.Text(Jni.CallStatic(
             settings, read, resolver, Jni.JavaString(setting)));
-        return services != null && services.Contains("dev.gpucs.launcher/", StringComparison.Ordinal);
+        return services != null && services.Contains("dev.cushtyui.launcher/", StringComparison.Ordinal);
     }
 
     // The service turns itself off: an app can't change what's turned on in the TV's settings.
     private static bool StopHomeButton()
     {
-        nint intent = IntentFor("dev.gpucs.launcher.TURN_OFF");
+        nint intent = IntentFor("dev.cushtyui.launcher.TURN_OFF");
         Java.Call(
             intent, "setClassName", "(Landroid/content/Context;Ljava/lang/String;)Landroid/content/Intent;",
             Jni.Activity, Jni.JavaString(HomeButton));
@@ -350,7 +350,7 @@ internal sealed partial class TvApps(string filesFolder, nint nativeActivity) : 
         return new Artwork(ImageSource.FromPixels(width, height, pixels), isBanner, color, second);
     }
 
-    // Android's pixels are multiplied by their alpha; gpu-cs takes them as they are.
+    // Android's pixels are multiplied by their alpha; CushtyUI takes them as they are.
     private static void Straighten(Span<byte> pixels)
     {
         for (int at = 0; at < pixels.Length; at += 4)

@@ -1,12 +1,11 @@
 // Springs: a spring lab. Pick a spring or make one, see the path it takes, then click on the stage to send the puck
 // there, or hold and drag and it chases the pointer. Click again before it lands and it turns without a jolt, as
-// every spring in gpu-cs does. A trail of dots follows on slower springs; the tiles under the stage take their hover
+// every spring in CushtyUI does. A trail of dots follows on slower springs; the tiles under the stage take their hover
 // colour on the same spring.
 
-using GpuCs;
-using GpuCs.Motion;
-using GpuCs.Text;
-using GpuCs.UI;
+using CushtyUI;
+using CushtyUI.Motion;
+using CushtyUI.Text;
 
 public sealed partial class SpringsPage(GalleryApp app) : GalleryView
 {

@@ -3,9 +3,8 @@
 // the Gallery renders twice for each one and sleeps in between.
 
 using System.Numerics;
-using GpuCs;
-using GpuCs.Motion;
-using GpuCs.UI;
+using CushtyUI;
+using CushtyUI.Motion;
 
 public sealed partial class Circuit : View
 {

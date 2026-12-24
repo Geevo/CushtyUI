@@ -1,4 +1,4 @@
-# Working on gpu-cs, and building apps with it
+# Working on CushtyUI, and building apps with it
 
 Notes for a coding agent (and anyone new). docs/reference.md is the reference; this is what to do and in what order.
 Each command here exists in the tree; if one doesn't work, that's a bug to report or fix.
@@ -63,13 +63,13 @@ The loop for a page you wrote:
 
 ## The compiler finds the rest
 
-The analyzers (GPUCS001 to 015, in docs/reference.md) run in every app's build. Fix what they report rather than
+The analyzers (CUSHTY001 to 023, in docs/reference.md) run in every app's build. Fix what they report rather than
 silencing them: a `$""` string each render, a literal colour, `Width(1).Grow()`, an element in a
 loop with no id, an icon button with no name, a lambda capturing a local in a render, a container with no `using`,
 page state named as a call (`Table`), a container kept as an `Element`, a command taking a `UiContext`, async work
 begun in a constructor, a wait on a task (`.Result`, `.Wait()`). A `using` round a leaf (a `Box`, a `Text`) doesn't compile: only a
 `Container` (`Row()`, `Column()`, `Card()`, `Within(...)`) goes in one. An app needs no native library, so
-leave `GpuCsPlatform=sdl` and `any` (GPUCS100) to gpu-cs's own tests.
+leave `CushtyPlatform=sdl` and `any` (CUSHTY100) to CushtyUI's own tests.
 
 ## Writing pages
 
@@ -101,7 +101,7 @@ leave `GpuCsPlatform=sdl` and `any` (GPUCS100) to gpu-cs's own tests.
   text; `Format($"...")` for the rest (a `? :`, a local, `Confirm`'s several). A format
   goes after a colon in the hole and a culture first, `Text(culture, $"{date:dddd d MMMM}")` (another call takes
   `Format(culture, $"...")`), never
-  `{x.ToString(...)}`, which makes a string each render (GPUCS001 says so).
+  `{x.ToString(...)}`, which makes a string each render (CUSHTY001 says so).
 - Keys one at a time, each with its command: `.OnKey(Keys.Enter, OpenCommand).OnKey(Keys.Escape, CloseCommand)`.
   A key not bound goes on by itself; `.OnKey(KeyState, ...)` is for a control that reads every key.
 - Text sizes from the theme's scale, `.Small()`, `.Heading()`, `.Title()` and the rest, not `.FontSize(24)`: an
@@ -144,16 +144,16 @@ warnings (the Gallery, src and tests), and `CodeStyleTests` keeps lines to 120 c
 
 ## Changing the framework
 
-When a page is hard to write, the fix usually belongs in gpu-cs, not in the page: a missing call, a check
+When a page is hard to write, the fix usually belongs in CushtyUI, not in the page: a missing call, a check
 that should have caught it, a default that's wrong. Add it with a test that fails without the change, and
 say in the commit what was measured.
 
-- Build: `dotnet build GpuCs.slnx -c Release -v:q -nologo` (warnings are errors).
-- One test class: `dotnet run --project tests/GpuCs.Tests -c Release -- --treenode-filter "/*/*/LayoutChecksTests/*"`.
+- Build: `dotnet build CushtyUI.slnx -c Release -v:q -nologo` (warnings are errors).
+- One test class: `dotnet run --project tests/CushtyUI.Tests -c Release -- --treenode-filter "/*/*/LayoutChecksTests/*"`.
 - The full suite renders on the GPU and runs many windows at once: give it a memory cap and a timeout.
   It runs under JIT and, for anything claimed allocation-free, under NativeAOT
-  (`dotnet publish tests/GpuCs.Tests -c Release -p:GpuCsStaticNative=true`), where the 0 B checks count.
-- Analyzer tests: `dotnet run --project tests/GpuCs.Analyzers.Tests -c Release`.
+  (`dotnet publish tests/CushtyUI.Tests -c Release -p:CushtyStaticNative=true`), where the 0 B checks count.
+- Analyzer tests: `dotnet run --project tests/CushtyUI.Analyzers.Tests -c Release`.
 - What an app sees has help that says something its name doesn't; the rest is `internal`. The build fails on a public
   member with none (CS1591), and `HelpTests` on an `inheritdoc` that leads nowhere or to a member an app can't see,
   whose help its editor can't show either. A generated call's help is written on its `...Core` method.

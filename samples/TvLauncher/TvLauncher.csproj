@@ -6,11 +6,11 @@
     <PublishAot>true</PublishAot>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="..\..\src\GpuCs.Components\GpuCs.Components.csproj" />
-    <ProjectReference Include="..\..\src\GpuCs.Hosting\GpuCs.Hosting.csproj" />
-    <!-- Its own calls into Java, on the TV only: gpu-cs keeps them to itself. -->
-    <Compile Include="..\..\src\GpuCs.Platform\Platform\Android\Jni.cs" Link="Android\Jni.cs"
+    <ProjectReference Include="..\..\src\CushtyUI.Components\CushtyUI.Components.csproj" />
+    <ProjectReference Include="..\..\src\CushtyUI.Hosting\CushtyUI.Hosting.csproj" />
+    <!-- Its own calls into Java, on the TV only: CushtyUI keeps them to itself. -->
+    <Compile Include="..\..\src\CushtyUI.Platform\Platform\Android\Jni.cs" Link="Android\Jni.cs"
              Condition="$(RuntimeIdentifier.StartsWith('linux-bionic'))" />
-    <Using Include="GpuCs.Motion" />
+    <Using Include="CushtyUI.Motion" />
   </ItemGroup>
 </Project>

@@ -2,10 +2,9 @@
 // the one picked on the right. Search runs over every sender and subject as you type. Stars, unread and archive
 // work from the list, the reader and the keyboard. Each message is made from its number when it scrolls into view.
 
-using GpuCs;
-using GpuCs.Platform;
-using GpuCs.Text;
-using GpuCs.UI;
+using CushtyUI;
+using CushtyUI.Platform;
+using CushtyUI.Text;
 
 public sealed partial class InboxPage : GalleryView
 {

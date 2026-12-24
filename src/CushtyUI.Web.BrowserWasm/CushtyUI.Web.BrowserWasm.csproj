@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+  <PropertyGroup>
+    <RootNamespace>CushtyUI.Web.BrowserWasm</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <SupportedOSPlatform>browser</SupportedOSPlatform>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\CushtyUI.Web\CushtyUI.Web.csproj" />
+  </ItemGroup>
+</Project>

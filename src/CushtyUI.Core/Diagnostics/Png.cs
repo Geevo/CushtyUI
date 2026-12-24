@@ -1,0 +1,252 @@
+using System.Buffers.Binary;
+using CushtyUI.Imaging.Codecs;
+
+namespace CushtyUI.Diagnostics;
+
+/// <summary>An 8-bit RGBA image: rows top to bottom, 4 bytes per pixel.</summary>
+public sealed class RgbaImage
+{
+    /// <summary>A transparent image of this size, in pixels.</summary>
+    public RgbaImage(int width, int height)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(width);
+        ArgumentOutOfRangeException.ThrowIfNegative(height);
+        Width = width;
+        Height = height;
+        Pixels = new byte[width * height * 4];
+    }
+
+    /// <summary>How wide it is, in pixels.</summary>
+    public int Width { get; }
+    /// <summary>How high it is, in pixels.</summary>
+    public int Height { get; }
+    /// <summary>Red, green, blue and alpha, a byte each, for every pixel of the top row and then those below.</summary>
+    public byte[] Pixels { get; }
+
+    /// <summary>The four bytes of one pixel, to read or write.</summary>
+    public Span<byte> Pixel(int x, int y) => Pixels.AsSpan(((y * Width) + x) * 4, 4);
+}
+
+/// <summary>
+/// PNG for the headless tools and the tests: written as 8-bit RGB, or RGBA where it isn't opaque, with
+/// CushtyUI's own compressor (<see cref="Deflate"/>), read with its PNG decoder, so neither brings the runtime's zlib
+/// into an executable.
+/// </summary>
+public static class Png
+{
+    private static ReadOnlySpan<byte> Signature => [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
+
+    /// <summary>Whether these are a PNG file's bytes, by how they start.</summary>
+    internal static bool IsPng(ReadOnlySpan<byte> data) => data.StartsWith(Signature);
+
+    /// <summary>Writes the image to a PNG file, over any there.</summary>
+    public static void Save(RgbaImage image, string path)
+    {
+        using FileStream file = File.Create(path);
+        Write(image, file);
+    }
+
+    /// <summary>Writes the image as a PNG to a stream.</summary>
+    public static void Write(RgbaImage image, Stream output) =>
+        Write(image, output, Deflate.Compress);
+
+    /// <summary>The image as a PNG file's bytes.</summary>
+    internal static byte[] Encode(RgbaImage image)
+    {
+        var file = new MemoryStream();
+        Write(image, file);
+        return file.ToArray();
+    }
+
+    /// <summary>Written with a compressor of the caller's, giving a zlib stream: the tests' goldens take a stronger
+    /// one.</summary>
+    internal static void Write(RgbaImage image, Stream output, Func<byte[], byte[]> compress)
+    {
+        output.Write(Signature);
+        int channels = IsOpaque(image) ? 3 : 4;
+        Span<byte> ihdr = stackalloc byte[13];
+        BinaryPrimitives.WriteInt32BigEndian(ihdr, image.Width);
+        BinaryPrimitives.WriteInt32BigEndian(ihdr[4..], image.Height);
+        ihdr[8] = 8;  // bit depth
+        ihdr[9] = channels == 3 ? (byte)2 : (byte)6;  // RGB or RGBA
+        ihdr[10] = ihdr[11] = ihdr[12] = 0;
+        WriteChunk(output, "IHDR"u8, ihdr);
+
+        // Filter 0 (none) on each row: a window is flat colour and repeated glyphs, which compress best as they are.
+        int stride = (image.Width * channels) + 1;
+        byte[] rows = new byte[stride * image.Height];
+        for (int y = 0; y < image.Height; y++)
+        {
+            Span<byte> row = rows.AsSpan((y * stride) + 1, stride - 1);
+            ReadOnlySpan<byte> source = image.Pixels.AsSpan(y * image.Width * 4, image.Width * 4);
+            if (channels == 4)
+            {
+                source.CopyTo(row);
+                continue;
+            }
+
+            for (int x = 0; x < image.Width; x++)
+            {
+                source.Slice(x * 4, 3).CopyTo(row[(x * 3)..]);
+            }
+        }
+
+        WriteChunk(output, "IDAT"u8, compress(rows));
+        WriteChunk(output, "IEND"u8, default);
+    }
+
+    private static bool IsOpaque(RgbaImage image)
+    {
+        for (int alpha = 3; alpha < image.Pixels.Length; alpha += 4)
+        {
+            if (image.Pixels[alpha] != 255)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>Reads a PNG file. Throws where it isn't one that can be read.</summary>
+    public static RgbaImage Load(string path)
+    {
+        using FileStream file = File.OpenRead(path);
+        return Read(file);
+    }
+
+    /// <summary>Reads any PNG the decoder reads (<see cref="ImageCodec.TryDecodePng"/>), as 8-bit RGBA.</summary>
+    /// <exception cref="InvalidDataException">It isn't a PNG, or is damaged.</exception>
+    public static RgbaImage Read(Stream input)
+    {
+        // RgbaImage keeps its pixels in one array, four bytes each.
+        const long MostPixels = int.MaxValue / 4;
+        var file = new MemoryStream();
+        input.CopyTo(file);
+        byte[] rgba = [];
+        ReadOnlySpan<byte> data = file.GetBuffer().AsSpan(0, (int)file.Length);
+        if (!ImageCodec.TryDecodePng(data, MostPixels, ref rgba, out int width, out int height, out string? error))
+        {
+            throw new InvalidDataException(error);
+        }
+
+        var image = new RgbaImage(width, height);
+        rgba.AsSpan(0, image.Pixels.Length).CopyTo(image.Pixels);
+        return image;
+    }
+
+    private static void WriteChunk(Stream output, ReadOnlySpan<byte> type, ReadOnlySpan<byte> data)
+    {
+        Span<byte> buffer = stackalloc byte[4];
+        BinaryPrimitives.WriteInt32BigEndian(buffer, data.Length);
+        output.Write(buffer);
+        output.Write(type);
+        output.Write(data);
+        uint crc = Crc(Crc(0xFFFFFFFF, type), data) ^ 0xFFFFFFFF;
+        BinaryPrimitives.WriteUInt32BigEndian(buffer, crc);
+        output.Write(buffer);
+    }
+
+    private static uint[]? s_crcTable;
+
+    private static uint Crc(uint crc, ReadOnlySpan<byte> data)
+    {
+        uint[] table = s_crcTable ??= MakeTable();
+        foreach (byte value in data)
+        {
+            crc = table[(crc ^ value) & 0xFF] ^ (crc >> 8);
+        }
+
+        return crc;
+    }
+
+    private static uint[] MakeTable()
+    {
+        var table = new uint[256];
+        for (uint index = 0; index < 256; index++)
+        {
+            uint crc = index;
+            for (int bit = 0; bit < 8; bit++)
+            {
+                crc = (crc & 1) != 0 ? 0xEDB88320 ^ (crc >> 1) : crc >> 1;
+            }
+
+            table[index] = crc;
+        }
+
+        return table;
+    }
+}
+
+/// <summary>Result of comparing two images with a per-channel tolerance.</summary>
+public readonly record struct ImageDiff(bool SameSize, int MaxDelta, int PixelsOverTolerance, int FirstX, int FirstY)
+{
+    /// <summary>The images are the same size and no pixel differs by more than the tolerance.</summary>
+    public bool Within => SameSize && PixelsOverTolerance == 0;
+
+    /// <summary>What differs, in words: for a test's message.</summary>
+    public override string ToString()
+    {
+        if (!SameSize)
+        {
+            return "sizes differ";
+        }
+
+        if (PixelsOverTolerance == 0)
+        {
+            return $"match (max channel delta {MaxDelta})";
+        }
+
+        return $"{PixelsOverTolerance} pixels over tolerance, max channel delta {MaxDelta}, "
+            + $"first at ({FirstX}, {FirstY})";
+    }
+
+    /// <summary>
+    /// Compares per channel; a pixel is over tolerance if any channel differs by more than
+    /// <paramref name="tolerance"/>.
+    /// </summary>
+    public static ImageDiff Compare(RgbaImage expected, RgbaImage actual, int tolerance, RgbaImage? diffOut = null)
+    {
+        if (expected.Width != actual.Width || expected.Height != actual.Height)
+        {
+            return new ImageDiff(false, 255, -1, 0, 0);
+        }
+
+        int max = 0, over = 0, fx = -1, fy = -1;
+        byte[] want = expected.Pixels, got = actual.Pixels;
+        for (int i = 0; i < want.Length; i += 4)
+        {
+            int delta = 0;
+            for (int channel = 0; channel < 4; channel++)
+            {
+                delta = Math.Max(delta, Math.Abs(want[i + channel] - got[i + channel]));
+            }
+
+            max = Math.Max(max, delta);
+            bool bad = delta > tolerance;
+            if (bad && over++ == 0)
+            {
+                fx = i / 4 % expected.Width;
+                fy = i / 4 / expected.Width;
+            }
+
+            if (diffOut != null)
+            {
+                // Grey copy of the expected image, with differences in red (over tolerance) or yellow (within).
+                byte grey = (byte)(((want[i] + want[i + 1] + want[i + 2]) / 6) + 20);
+                (byte red, byte green, byte blue) = (bad, delta > 0) switch
+                {
+                    (true, _) => ((byte)255, (byte)0, (byte)0),
+                    (false, true) => ((byte)255, (byte)220, (byte)0),
+                    (false, false) => (grey, grey, grey),
+                };
+                diffOut.Pixels[i] = red;
+                diffOut.Pixels[i + 1] = green;
+                diffOut.Pixels[i + 2] = blue;
+                diffOut.Pixels[i + 3] = 255;
+            }
+        }
+
+        return new ImageDiff(true, max, over, fx, fy);
+    }
+}

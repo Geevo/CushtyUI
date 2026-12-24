@@ -1,9 +1,9 @@
-# gpu-cs
+# CushtyUI
 
 A GPU-drawn UI framework for C# and .NET, built for NativeAOT: one small executable, little memory, and frames
 that allocate nothing.
 
-![The Gallery's home page](tests/GpuCs.Tests/Goldens/page-home-dark@1x.png)
+![The Gallery's home page](tests/CushtyUI.Tests/Goldens/page-home-dark@1x.png)
 
 ## The numbers
 
@@ -80,7 +80,7 @@ screen readers and hot reload come with it.
 
 - **It reads top to bottom.** What an element is goes in the call, how it looks chains after it, and nesting
   follows the window.
-- **Mistakes show as you type.** Fifteen analyzers catch a string built every frame, a hard-coded colour, a row
+- **Mistakes show as you type.** Analyzers catch a string built every frame, a hard-coded colour, a row
   in a loop with no id or a button with no name, and say how to fix each one.
 - **Every app runs without a window.** `--headless -c "check; sweep; shot page.png"` finds problems with their
   file and line (text cut off, poor contrast, unnamed controls), checks each size and theme, and takes
@@ -93,8 +93,8 @@ screen readers and hot reload come with it.
 
 | | |
 |---|---|
-| ![Inbox](tests/GpuCs.Tests/Goldens/page-inbox-dark@1x.png) | ![Rich editor](tests/GpuCs.Tests/Goldens/page-rich-light@1x.png) |
-| ![Stocks](tests/GpuCs.Tests/Goldens/page-stocks-dark@1x.png) | ![Board](tests/GpuCs.Tests/Goldens/page-board-light@1x.png) |
+| ![Inbox](tests/CushtyUI.Tests/Goldens/page-inbox-dark@1x.png) | ![Rich editor](tests/CushtyUI.Tests/Goldens/page-rich-light@1x.png) |
+| ![Stocks](tests/CushtyUI.Tests/Goldens/page-stocks-dark@1x.png) | ![Board](tests/CushtyUI.Tests/Goldens/page-board-light@1x.png) |
 
 ## C# all the way down
 
@@ -125,7 +125,7 @@ window on a PC too.
 One file, everything linked in:
 
 ```bash
-dotnet publish samples/Gallery -c Release -p:GpuCsStaticNative=true -o artifacts/gallery
+dotnet publish samples/Gallery -c Release -p:CushtyStaticNative=true -o artifacts/gallery
 ```
 
 It isn't on NuGet yet. Until it is, an app references the projects beside it, or the package
@@ -135,11 +135,11 @@ It isn't on NuGet yet. Until it is, an app references the projects beside it, or
 
 - [docs/reference.md](docs/reference.md): the whole API, controls, text, layout, the scripts and analyzers
 - [the quick start](docs/quick-start.md): one page for an AI agent writing an app
-- [AGENTS.md](AGENTS.md): working on gpu-cs, and the check loop for a page
+- [AGENTS.md](AGENTS.md): working on CushtyUI, and the check loop for a page
 - [docs/why-using.md](docs/why-using.md): `using` as a container's body, and what else we tried
 - [docs/architecture.md](docs/architecture.md): how it's built
 - [CONTRIBUTING.md](CONTRIBUTING.md): reporting bugs and changing the code
 
-gpu-cs is young: the API still changes, and there are no outside users yet.
+CushtyUI is young: the API still changes, and there are no outside users yet.
 
 MIT licensed. The libraries it builds on are listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

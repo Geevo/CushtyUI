@@ -1,0 +1,26 @@
+<Solution>
+  <Folder Name="/packaging/">
+    <Project Path="packaging/CushtyUI.Package.csproj" />
+  </Folder>
+  <Folder Name="/samples/">
+    <Project Path="samples/Gallery/Gallery.csproj" />
+    <Project Path="samples/Stress/Stress.csproj" />
+    <Project Path="samples/TvLauncher/TvLauncher.csproj" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/CushtyUI.Analyzers/CushtyUI.Analyzers.csproj" />
+    <Project Path="src/CushtyUI.Core/CushtyUI.Core.csproj" />
+    <Project Path="src/CushtyUI/CushtyUI.csproj" />
+    <Project Path="src/CushtyUI.Components/CushtyUI.Components.csproj" />
+    <Project Path="src/CushtyUI.Hosting/CushtyUI.Hosting.csproj" />
+    <Project Path="src/CushtyUI.Platform/CushtyUI.Platform.csproj" />
+    <Project Path="src/CushtyUI.Imaging.Codecs/CushtyUI.Imaging.Codecs.csproj" />
+    <Project Path="src/CushtyUI.Text.Unicode/CushtyUI.Text.Unicode.csproj" />
+    <Project Path="src/CushtyUI.DesktopBus/CushtyUI.DesktopBus.csproj" />
+    <Project Path="src/CushtyUI.Text.Fonts/CushtyUI.Text.Fonts.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/CushtyUI.Analyzers.Tests/CushtyUI.Analyzers.Tests.csproj" />
+    <Project Path="tests/CushtyUI.Tests/CushtyUI.Tests.csproj" />
+  </Folder>
+</Solution>

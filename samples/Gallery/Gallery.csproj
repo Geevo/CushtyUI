@@ -5,8 +5,8 @@
     <StackTraceSupport>true</StackTraceSupport>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="..\..\src\GpuCs.Components\GpuCs.Components.csproj" />
-    <ProjectReference Include="..\..\src\GpuCs.Hosting\GpuCs.Hosting.csproj" />
+    <ProjectReference Include="..\..\src\CushtyUI.Components\CushtyUI.Components.csproj" />
+    <ProjectReference Include="..\..\src\CushtyUI.Hosting\CushtyUI.Hosting.csproj" />
   </ItemGroup>
   <ItemGroup>
     <!-- Inter (OFL; see Fonts/Inter-LICENSE.txt). -->

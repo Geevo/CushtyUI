@@ -1,4 +1,4 @@
-// The size of each part of a NativeAOT executable, from the linker map -p:GpuCsLinkMap=true writes to
+// The size of each part of a NativeAOT executable, from the linker map -p:CushtyLinkMap=true writes to
 // obj/.../native.map on Linux (a GNU ld map; the one Windows writes is of another form). Largest first:
 //   dotnet run eng/link-map-sizes.cs <native.map>
 using System.Globalization;

@@ -2,11 +2,10 @@
 // back, forward, up and a path you can click above them. The Logs folder holds 100,000 files. Each file is made from
 // its number when its row scrolls into view, so opening, sorting and filtering the big folder makes no strings.
 
-using GpuCs;
-using GpuCs.Imaging;
-using GpuCs.Platform;
-using GpuCs.Text;
-using GpuCs.UI;
+using CushtyUI;
+using CushtyUI.Imaging;
+using CushtyUI.Platform;
+using CushtyUI.Text;
 
 public sealed partial class FilesPage : GalleryView
 {
@@ -119,7 +118,7 @@ public sealed partial class FilesPage : GalleryView
     {
         var root = new DiskFolder("Disk", null, 3, 1);
         DiskFolder projects = root.Add("Projects", 4);
-        DiskFolder gpu = projects.Add("gpu-cs", 12);
+        DiskFolder gpu = projects.Add("cushtyui", 12);
         gpu.Add("src", 40).Add("UI", 60);
         gpu.Add("samples", 6);
         gpu.Add("docs", 18);

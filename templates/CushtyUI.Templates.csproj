@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The `dotnet new cushtyui` template: templates/app, with the quick start beside it as cushtyui.md. -->
+  <PropertyGroup>
+    <IsPackable>true</IsPackable>
+    <PackageType>Template</PackageType>
+    <PackageId>CushtyUI.Templates</PackageId>
+    <Version>0.1.0-dev</Version>
+    <Description>The dotnet new template for a CushtyUI desktop app.</Description>
+    <TargetFramework>net10.0</TargetFramework>
+    <IncludeContentInPack>true</IncludeContentInPack>
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <ContentTargetFolders>content</ContentTargetFolders>
+    <NoDefaultExcludes>true</NoDefaultExcludes>
+    <NoWarn>$(NoWarn);NU5128</NoWarn>
+    <EnableDefaultItems>false</EnableDefaultItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Content Include="app/**/*" Exclude="app/**/bin/**;app/**/obj/**" PackagePath="content/app/" />
+    <Content Include="../docs/quick-start.md" PackagePath="content/app/cushtyui.md" />
+  </ItemGroup>
+</Project>

@@ -6,9 +6,9 @@ public sealed partial class MainApp : App
 
     protected override void Render()
     {
-        using (Content("GpuCsApp").Pad(24).Gap(12))
+        using (Content("CushtyApp").Pad(24).Gap(12))
         {
-            Text("GpuCsApp").Title().Bold();
+            Text("CushtyApp").Title().Bold();
             Text($"{_items.Count} items").Muted();
             using (Row().Gap(8).ItemsStart())
             {

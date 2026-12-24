@@ -2,9 +2,8 @@
 // StageFill) and reusable Element style extensions.
 
 using System.Runtime.CompilerServices;
-using GpuCs;
-using GpuCs.Imaging;
-using GpuCs.UI;
+using CushtyUI;
+using CushtyUI.Imaging;
 
 /// <summary>
 /// Base view for Gallery pages: brings shared chrome (<see cref="Header"/>, <see cref="Card"/>,

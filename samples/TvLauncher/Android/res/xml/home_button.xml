@@ -4,7 +4,7 @@
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/home_button_does"
     android:accessibilityEventTypes="typeWindowStateChanged"
-    android:packageNames="dev.gpucs.launcher"
+    android:packageNames="dev.cushtyui.launcher"
     android:accessibilityFeedbackType="feedbackGeneric"
     android:accessibilityFlags="flagRequestFilterKeyEvents"
     android:canRequestFilterKeyEvents="true"

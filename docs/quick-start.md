@@ -1,4 +1,4 @@
-# gpu-cs
+# CushtyUI
 
 > A minimal, NativeAOT-first, GPU-accelerated UI framework for C#/.NET 10. Its own windows on Windows, Linux
 > (Wayland, X11) and macOS, D3D11 to draw on Windows, Vulkan or OpenGL ES on Linux and Metal on macOS, springs on a
@@ -11,9 +11,9 @@ drive them, check a page for problems with file and line, and look at screenshot
 
 ## A new app
 
-A folder with three files, below. (`dotnet new install GpuCs.Templates` adds a template, `dotnet new gpucs -n
+A folder with three files, below. (`dotnet new install CushtyUI.Templates` adds a template, `dotnet new cushtyui -n
 Notes`, that writes them with an `AGENTS.md`; it isn't needed.) The package brings the analyzers,
-NativeAOT and the usings (`GpuCs.UI`, `GpuCs.Text`, `GpuCs.Text.FreeType`, `GpuCs.Hosting`) by itself, so no file
+NativeAOT and the usings (`CushtyUI`, `CushtyUI.Text`, `CushtyUI.Text.FreeType`, `CushtyUI.Hosting`) by itself, so no file
 needs a `using` line and the project no `<Import>`.
 
 ```xml
@@ -28,7 +28,7 @@ needs a `using` line and the project no `<Import>`.
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="GpuCs" Version="0.1.0-dev" />
+    <PackageReference Include="CushtyUI" Version="0.1.0-dev" />
   </ItemGroup>
 </Project>
 ```
@@ -36,12 +36,12 @@ needs a `using` line and the project no `<Import>`.
 `WinExe` opens the window with no console: on Windows an `Exe` waits about half a second for one. It is the same as
 `Exe` elsewhere.
 
-The package isn't on NuGet yet: `dotnet pack packaging -c Release` in a checkout of gpu-cs puts it in
+The package isn't on NuGet yet: `dotnet pack packaging -c Release` in a checkout of CushtyUI puts it in
 `artifacts/packages`, which `dotnet nuget add source <that folder>` makes known.
 
-Beside a checkout of gpu-cs instead, the two projects and the build file: `<ProjectReference
-Include="../gpu-cs/src/GpuCs.Hosting/GpuCs.Hosting.csproj" />`, the same for `GpuCs.Components`, and `<Import
-Project="../gpu-cs/build/GpuCs.App.targets" />`.
+Beside a checkout of CushtyUI instead, the two projects and the build file: `<ProjectReference
+Include="../cushtyui/src/CushtyUI.Hosting/CushtyUI.Hosting.csproj" />`, the same for `CushtyUI.Components`, and `<Import
+Project="../cushtyui/build/CushtyUI.App.targets" />`.
 
 ```csharp
 // Program.cs. Fonts: the system's (Noto, DejaVu) unless given, as the Gallery gives Inter:
@@ -177,7 +177,7 @@ means the dialog's element (`click "Refund" button`).
   `_sales.SetRange(0, 100)` fixes them. Axis labels and a crosshair are elements of yours, placed with `XOf(i)`,
   `YOf(value)` and `IndexAt(x)`, each 0 to 1.
 - A web page: `readonly WebViewState _web = new(address);` then `WebView(_web, ChangedCommand).Grow()`; the page's
-  `gpucs.postMessage(text)` arrives as `_web.TryTakeMessage(out text)`, `_web.PostMessage(text)` answers.
+  `cushtyui.postMessage(text)` arrives as `_web.TryTakeMessage(out text)`, `_web.PostMessage(text)` answers.
 - A sidebar: `using (Tabs(TabLook.Sidebar, label: "Folders")) { Tab("Inbox", on, PickCommand(0), icon, count: n); }`;
   `TabLook.Rail` shows the icons alone (add `.Tooltip(name)` to each tab).
 - Open documents: `Tab(name, on, SelectCommand(i), CloseCommand(i), unsaved: dirty)` adds a close button, a dot
@@ -288,9 +288,9 @@ means the dialog's element (`click "Refund" button`).
   CodeFill = ..., CodeBorder = ..., WrapCode = true, InlineCodeFill = ..., LinkColor = ..., Syntax = ... }`.
 - Work that waits: a `[Command] async void Refresh()` carries on on the app thread after each `await` and the
   window renders after it. The first load goes in `protected override async void Started(UiContext ui)`, which runs
-  once before the first render as a command does, never in the constructor (GPUCS014), where an await carries on on
+  once before the first render as a command does, never in the constructor (CUSHTY014), where an await carries on on
   the thread pool. Never wait on a task on the app thread (`.Result`, `.Wait()`, `.GetAwaiter().GetResult()`), in a
-  page or a class it calls: its await waits for the thread the wait holds and the window hangs (GPUCS015); await it. A stream that never ends (a server's events) runs on a task of its own,
+  page or a class it calls: its await waits for the thread the wait holds and the window hangs (CUSHTY015); await it. A stream that never ends (a server's events) runs on a task of its own,
   `_ = Task.Run(() => ReadEvents())`, that hands what comes to the app with `Post(EventCommand(item))`, safe from
   any thread; a headless `wait "Reply" 5` lets real time pass for it.
 - Files and popups: `FileDialogResult answer = await ShowFileDialog(new FileDialog { Kind = FileDialogKind.Open,
@@ -486,7 +486,7 @@ public sealed class NotesTests
 `host.Type("milk")` types into what has the focus and `host.Key(Keys.S, KeyModifiers.Ctrl)` presses keys;
 `host.Advance(5)` moves the clock, for a timer or a toast; `host.Find("Save", Role.Button).Bounds` is where an element
 is; `host.Capture()` is a picture of the window,
-`Png.Save(picture, "page.png")` (`GpuCs.Diagnostics`) a file of it or of any `RgbaImage`. `host.WaitFor(() => app.Loaded)` lets real time pass for another
+`Png.Save(picture, "page.png")` (`CushtyUI.Diagnostics`) a file of it or of any `RgbaImage`. `host.WaitFor(() => app.Loaded)` lets real time pass for another
 thread's work, and `Language = "ar"` in the options shows the app in Arabic while the host is open.
 `Render = false` needs no GPU, and has no `Capture`.
 
@@ -494,7 +494,7 @@ thread's work, and `Language = "ar"` in the options shows the app in Arabic whil
 (`host.QuitRequested` is whether it let go), and `host.Close()` ends the app without asking. Either runs its `OnClosed`,
 once, where it saves; the `using` that disposes the host doesn't.
 
-## More, in the gpu-cs repository (not in the package)
+## More, in the CushtyUI repository (not in the package)
 
 - `docs/reference.md`: the element API, controls, text, layout, the headless script, analyzers, accessibility, building
 - `AGENTS.md`: how to build and check a page without seeing it, and how to change the framework

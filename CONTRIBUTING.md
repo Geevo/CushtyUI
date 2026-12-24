@@ -20,4 +20,4 @@ Commit messages are a short subject line, then at most a few lines on what chang
 
 ## Licence
 
-gpu-cs is under the [MIT licence](LICENSE). By contributing, you agree that your contribution is under it too.
+CushtyUI is under the [MIT licence](LICENSE). By contributing, you agree that your contribution is under it too.

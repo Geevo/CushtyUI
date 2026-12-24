@@ -1,9 +1,8 @@
 // The gallery's look: its own light and dark themes, the accents a user can pick, the type scale and the icons.
 // Every page draws from these, so the whole app changes together.
 
-using GpuCs;
-using GpuCs.Imaging;
-using GpuCs.UI;
+using CushtyUI;
+using CushtyUI.Imaging;
 
 public static class Look
 {
@@ -81,7 +80,7 @@ public static class Look
         TooltipText = ColorF.FromRgb(0xECEDF1),
         Scrim = new ColorF(0, 0, 0, 0.6f),
         Radius = ControlRadius,
-        Spring = new GpuCs.Motion.SpringSpec(0.26, 0.12),
+        Spring = new CushtyUI.Motion.SpringSpec(0.26, 0.12),
         Glass = Theme.Dark.Glass with
         {
             Tint = new ColorF(0.09f, 0.10f, 0.13f, 0.55f),
@@ -127,7 +126,7 @@ public static class Look
         TooltipText = ColorF.FromRgb(0xFFFFFF),
         Scrim = new ColorF(0.05f, 0.06f, 0.10f, 0.35f),
         Radius = ControlRadius,
-        Spring = new GpuCs.Motion.SpringSpec(0.26, 0.12),
+        Spring = new CushtyUI.Motion.SpringSpec(0.26, 0.12),
         Glass = Theme.Light.Glass with
         {
             Tint = new ColorF(1, 1, 1, 0.55f),

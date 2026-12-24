@@ -1,0 +1,48 @@
+# CushtyUI's own words in French. Not yet checked by a French speaker: written to ship with the Gallery's French, to be
+# read over by one before a release says CushtyUI speaks French.
+
+Ok = OK
+Cancel = Annuler
+
+Dismiss = Fermer
+Notifications = Notifications
+
+ShowPassword = Afficher le mot de passe
+HidePassword = Masquer le mot de passe
+Calendar = Calendrier
+ClearDate = Effacer la date
+NoDate = Aucune date
+NoTime = Aucune heure
+PreviousMonth = Mois précédent
+NextMonth = Mois suivant
+Days = Jours
+Colour = Couleur
+SaturationAndBrightness = Saturation et luminosité
+Hue = Teinte
+Opacity = Opacité
+Hex = Hex
+
+LoadingMoreRows = Chargement d'autres lignes
+RemoveItem = Retirer {name}
+CloseTab = Fermer {name}
+
+Commands = Commandes
+SearchCommands = Rechercher une commande
+TypeACommand = Tapez une commande
+NoCommandsMatch = Aucune commande ne correspond
+
+Sidebar = Barre latérale
+HideSidebar = Masquer la barre latérale
+ShowSidebar = Afficher la barre latérale
+
+Minimize = Réduire
+Maximize = Agrandir
+Restore = Restaurer
+WindowMenu = Menu de la fenêtre
+Close = Fermer
+
+# Web views
+WebPage = Page web
+NoWebEngine = Les pages web ne peuvent pas être affichées ici
+NoWebViewInBrowser = Les vues web ne sont pas disponibles dans une app de navigateur
+PageCrashed = La page a cessé de fonctionner. Rechargez-la pour réessayer.

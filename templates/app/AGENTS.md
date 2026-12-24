@@ -1,12 +1,12 @@
-# GpuCsApp
+# CushtyApp
 
-A desktop app on gpu-cs: drawn on the GPU, published with NativeAOT as one executable. `MainApp.cs` is the window.
-`gpucs.md` lists every layout call, control, colour and headless command: search it (`grep -n "Table" gpucs.md`)
+A desktop app on CushtyUI: drawn on the GPU, published with NativeAOT as one executable. `MainApp.cs` is the window.
+`cushtyui.md` lists every layout call, control, colour and headless command: search it (`grep -n "Table" cushtyui.md`)
 rather than reading it whole.
 
 ## The loop
 
-1. `dotnet build -v:q -nologo`. Warnings are errors. A `GPUCSnnn` error says what to write instead: do that.
+1. `dotnet build -v:q -nologo`. Warnings are errors. A `CUSHTYnnn` error says what to write instead: do that.
 2. `dotnet run -- --headless -c "size 900 600; check; sweep; shot shot.png"`, then look at `shot.png`. `check`
    prints one line a problem with `file:line` and the fix; `sweep` checks every size and light and dark. Drive it
    first to check a state: `-c "typeinto \"Name\" \"Milk\"; key Enter; check; shot added.png"`.
@@ -59,5 +59,5 @@ public sealed partial class MainApp : App          // partial: [Command] methods
 - Saving data: System.Text.Json with a source-generated context, as NativeAOT needs
   (`[JsonSerializable(typeof(MyData))] partial class MyJson : JsonSerializerContext;`, then
   `JsonSerializer.Serialize(data, MyJson.Default.MyData)`), in
-  `Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "GpuCsApp")`. Let an
+  `Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CushtyApp")`. Let an
   environment variable move that folder, so headless test runs keep their data out of the real one.

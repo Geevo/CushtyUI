@@ -1,5 +1,5 @@
 using System.Runtime.Versioning;
-using GpuCs.Web.BrowserWasm;
+using CushtyUI.Web.BrowserWasm;
 
 [assembly: SupportedOSPlatform("browser")]
 

@@ -38,7 +38,7 @@ jobs:
       HOMEBREW_NO_AUTO_UPDATE: "1"
       HOMEBREW_NO_INSTALL_CLEANUP: "1"
       DYLD_FALLBACK_LIBRARY_PATH: /opt/homebrew/lib:/usr/local/lib:/usr/lib
-      GPUCS_GPU_DEBUG: "1"
+      CUSHTY_GPU_DEBUG: "1"
       OUT: ${{ github.workspace }}/mac-out
     steps:
       - uses: actions/checkout@v4
@@ -56,7 +56,7 @@ jobs:
             > "$OUT/machine.txt" 2>&1
           cat "$OUT/machine.txt"
 
-      # Only the SDL fallback and its tests need them: gpu-cs's own window, Metal and the Mac's fonts are the system's.
+      # Only the SDL fallback and its tests need them: CushtyUI's own window, Metal and the Mac's fonts are the system's.
       - name: Libraries
         if: inputs.runner != 'macos-15-intel'
         run: brew install sdl3 sdl3_image freetype harfbuzz 2>&1 | tail -5
@@ -65,8 +65,8 @@ jobs:
         run: |
           # Once more if it fails: two projects building the analyzers at once can race for its deps.json.
           status=0
-          if ! dotnet build GpuCs.slnx -c Release -v:q -nologo > "$OUT/build.txt" 2>&1; then
-            dotnet build GpuCs.slnx -c Release -v:q -nologo >> "$OUT/build.txt" 2>&1 || status=$?
+          if ! dotnet build CushtyUI.slnx -c Release -v:q -nologo > "$OUT/build.txt" 2>&1; then
+            dotnet build CushtyUI.slnx -c Release -v:q -nologo >> "$OUT/build.txt" 2>&1 || status=$?
           fi
           grep -E "error|warning" "$OUT/build.txt" | sort -u | head -40 || true
           exit $status
@@ -85,7 +85,7 @@ jobs:
           MTL_DEBUG_LAYER=1 dotnet run --project samples/Gallery -c Release --no-build -- --headless \
             -c "size 1000 640; shot $OUT/gallery.png; check; dump" > "$OUT/gallery.txt" 2>&1
           status=$?
-          grep -h "\[gpu-cs\]" "$OUT/gallery.txt" || true
+          grep -h "\[cushtyui\]" "$OUT/gallery.txt" || true
           tail -40 "$OUT/gallery.txt"
           exit $status
 
@@ -96,7 +96,7 @@ jobs:
         run: |
           dotnet run --project samples/Gallery -c Release --no-build -- --shot "$OUT/pages" > "$OUT/pages.txt" 2>&1
           status=$?
-          grep -h "\[gpu-cs\]" "$OUT/pages.txt" || true
+          grep -h "\[cushtyui\]" "$OUT/pages.txt" || true
           tail -20 "$OUT/pages.txt"
           exit $status
 
@@ -105,7 +105,7 @@ jobs:
         continue-on-error: true
         timeout-minutes: 7
         run: |
-          # gpu-cs's own AppKit window, drawn by Metal, driven by the system's own mouse, trackpad and keyboard events
+          # CushtyUI's own AppKit window, drawn by Metal, driven by the system's own mouse, trackpad and keyboard events
           # (CGEvent) as a person would, with the screen taken after each step. Points are the window's, at the
           # 1000x640 the script gives it, where the headless shot has them.
           swiftc -O .github/scripts/macinput.swift -o "$RUNNER_TEMP/macinput" 2>&1 | tail -5
@@ -113,7 +113,7 @@ jobs:
           shot() { screencapture -x "$OUT/window-$1.png" || true; }
           ready() {
             for second in $(seq 40); do
-              grep -q "\[gpu-cs\] display" "$1" && return 0
+              grep -q "\[cushtyui\] display" "$1" && return 0
               sleep 1
             done
             return 1
@@ -283,14 +283,14 @@ jobs:
         continue-on-error: true
         timeout-minutes: 12
         run: |
-          # As it was, in SDL's window (GpuCsPlatform=sdl), and as it is, in gpu-cs's own: the size, the libraries
+          # As it was, in SDL's window (CushtyPlatform=sdl), and as it is, in CushtyUI's own: the size, the libraries
           # it links, and SDL's names in it. The own one runs with no Homebrew library to be found.
           # An Intel Mac publishes osx-x64, as its own SDK does by itself, and has no SDL to compare with.
           builds="aot-sdl aot"
           if [ "$(uname -m)" = x86_64 ]; then
             builds="aot"
           else
-            dotnet publish samples/Gallery -c Release -p:GpuCsPlatform=sdl -o "$RUNNER_TEMP/aot-sdl" -v:q -nologo \
+            dotnet publish samples/Gallery -c Release -p:CushtyPlatform=sdl -o "$RUNNER_TEMP/aot-sdl" -v:q -nologo \
               > "$OUT/aot-build.txt" 2>&1
           fi
 
@@ -330,7 +330,7 @@ jobs:
             args+=(--treenode-filter "$filter")
           fi
 
-          dotnet run --project tests/GpuCs.Tests -c Release --no-build -- "${args[@]}" > "$OUT/tests.txt" 2>&1
+          dotnet run --project tests/CushtyUI.Tests -c Release --no-build -- "${args[@]}" > "$OUT/tests.txt" 2>&1
           status=$?
           grep -E "^failed |^\s*(total|failed|succeeded|skipped):" "$OUT/tests.txt" | tail -80
           exit $status
@@ -341,14 +341,14 @@ jobs:
         timeout-minutes: 20
         run: |
           # What claims to allocate nothing is measured where it counts: the published native build.
-          if ! dotnet publish tests/GpuCs.Tests -c Release -o "$RUNNER_TEMP/tests-aot" -v:q -nologo \
+          if ! dotnet publish tests/CushtyUI.Tests -c Release -o "$RUNNER_TEMP/tests-aot" -v:q -nologo \
               > "$OUT/tests-aot-build.txt" 2>&1; then
             tail -40 "$OUT/tests-aot-build.txt"
             exit 1
           fi
 
-          ls -l "$RUNNER_TEMP/tests-aot/GpuCs.Tests"
-          "$RUNNER_TEMP/tests-aot/GpuCs.Tests" --no-progress --treenode-filter "${{ inputs.aot-tests }}" \
+          ls -l "$RUNNER_TEMP/tests-aot/CushtyUI.Tests"
+          "$RUNNER_TEMP/tests-aot/CushtyUI.Tests" --no-progress --treenode-filter "${{ inputs.aot-tests }}" \
             > "$OUT/tests-aot.txt" 2>&1
           status=$?
           grep -E "^failed |^\s*(total|failed|succeeded|skipped):" "$OUT/tests-aot.txt" | tail -40
@@ -357,7 +357,7 @@ jobs:
       - name: Keep what it saw
         if: always()
         run: |
-          find tests/GpuCs.Tests/bin -type d -name golden-failures -exec cp -R {} "$OUT/" \; 2>/dev/null || true
+          find tests/CushtyUI.Tests/bin -type d -name golden-failures -exec cp -R {} "$OUT/" \; 2>/dev/null || true
           find ~/Library/Logs/DiagnosticReports -newer "$OUT/machine.txt" -type f -exec cp {} "$OUT/" \; 2>/dev/null || true
 
       - uses: actions/upload-artifact@v4

@@ -1,22 +1,22 @@
 # Architecture
 
-How gpu-cs is put together. [reference.md](reference.md) is the API; this is what runs underneath it.
+How CushtyUI is put together. [reference.md](reference.md) is the API; this is what runs underneath it.
 
 ## Projects
 
 | Project | What it is |
 |---|---|
-| `GpuCs.Core` | The engine, with no dependencies: geometry, springs, the scene, the compositor and its command queue, the text interfaces and layout |
-| `GpuCs.Primitives` | The element API, the element tree and its reconciliation, flex and grid layout, input, focus, semantics, and the app base classes |
-| `GpuCs.Components` | The themed controls (buttons, fields, tables, trees, menus, rich text, ...), built only on the primitives' public calls |
-| `GpuCs.Platform` | What's asked of the system and the GPU: windows and input (our own on user32, Wayland, X11 and AppKit), the renderers, and the system's fonts |
-| `GpuCs.Text.Fonts` | Fonts read, hinted and rasterized, and text shaped |
-| `GpuCs.Text.Unicode` | Bidi, line and word breaking and the character tables |
-| `GpuCs.Imaging.Codecs` | The image decoders |
-| `GpuCs.DesktopBus` | A D-Bus client, for Linux's screen readers and desktop services |
-| `GpuCs.Web`, `.BrowserWasm`, `.NetWasm` | What runs an app in a browser, and the two ways to compile one for it |
-| `GpuCs.Hosting` | What runs an app: `DesktopHost` in windows, `HeadlessHost` in none, the render thread, and the screen-reader bridges |
-| `GpuCs.Analyzers` | The Roslyn analyzers every app builds with |
+| `CushtyUI.Core` | The engine, with no dependencies: geometry, springs, the scene, the compositor and its command queue, the text interfaces and layout |
+| `CushtyUI` | The primitives: the element API, the element tree and its reconciliation, flex and grid layout, input, focus, semantics, and the app base classes |
+| `CushtyUI.Components` | The themed controls (buttons, fields, tables, trees, menus, rich text, ...), built only on the primitives' public calls |
+| `CushtyUI.Platform` | What's asked of the system and the GPU: windows and input (our own on user32, Wayland, X11 and AppKit), the renderers, and the system's fonts |
+| `CushtyUI.Text.Fonts` | Fonts read, hinted and rasterized, and text shaped |
+| `CushtyUI.Text.Unicode` | Bidi, line and word breaking and the character tables |
+| `CushtyUI.Imaging.Codecs` | The image decoders |
+| `CushtyUI.DesktopBus` | A D-Bus client, for Linux's screen readers and desktop services |
+| `CushtyUI.Web`, `.BrowserWasm`, `.NetWasm` | What runs an app in a browser, and the two ways to compile one for it |
+| `CushtyUI.Hosting` | What runs an app: `DesktopHost` in windows, `HeadlessHost` in none, the render thread, and the screen-reader bridges |
+| `CushtyUI.Analyzers` | The Roslyn analyzers every app builds with |
 
 An app can be written on the primitives alone (`UiApp`) or with the components (`App`); NativeAOT leaves out
 what an app doesn't use. The app API exposes no SDL or OS types.
@@ -63,7 +63,7 @@ hit test <--- snapshot of what is on screen -- publish the snapshot
 
 ## Text
 
-- `GpuCs.Text.Fonts` shapes and rasterizes, and glyphs live in an atlas on the GPU (a second one holds colour emoji).
+- `CushtyUI.Text.Fonts` shapes and rasterizes, and glyphs live in an atlas on the GPU (a second one holds colour emoji).
 - Text runs through bidi, line breaking by the Unicode rules, font fallback and grapheme-aware editing. Thai, Lao,
   Khmer and Myanmar break by words.
 - Shaped text is cached, and a paragraph that hasn't changed isn't shaped again.
@@ -72,7 +72,7 @@ hit test <--- snapshot of what is on screen -- publish the snapshot
 
 Fonts, shaping, bidi and breaking, image decoding and D-Bus are C#, where an app would otherwise load FreeType,
 HarfBuzz, SheenBidi, libunibreak, SDL_image and libdbus. The tests alone still load those libraries, to check the C#
-against them (`tests/GpuCs.Tests/Ports`):
+against them (`tests/CushtyUI.Tests/Ports`):
 
 - **Compared:** each part's output is checked against its library's over the same input, and against the conformance
   data the standard publishes where there is some (`tests/corpus/fetch.sh` gets it).
@@ -90,7 +90,7 @@ against them (`tests/GpuCs.Tests/Ports`):
 | Renderer | Where |
 |---|---|
 | D3D11, our own | The Windows default |
-| Vulkan, our own | The Linux default; on Windows chosen with `GPUCS_RENDERER=vulkan` |
+| Vulkan, our own | The Linux default; on Windows chosen with `CUSHTY_RENDERER=vulkan` |
 | OpenGL ES, our own | Linux, where it reaches a GPU and Vulkan doesn't |
 | Metal, our own | The macOS default |
 | WebGPU, or WebGL 2 without it | Browsers |

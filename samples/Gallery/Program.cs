@@ -1,16 +1,16 @@
-// Gallery: every control gpu-cs has, in every state, and apps built from them.
+// Gallery: every control CushtyUI has, in every state, and apps built from them.
 //
 //   (no args)                      interactive
 //   --shot <dir> [2x]              the finished pages in light and dark, as PNGs in <dir>
 //   --check                        the search keys: Ctrl+K, type, Enter opens the page, Escape clears
 //   GALLERY_PAGE=Text              start on a page
 
-using GpuCs;
-using GpuCs.Diagnostics;
-using GpuCs.Hosting;
-using GpuCs.Imaging;
-using GpuCs.Platform;
-using GpuCs.Text.FreeType;
+using CushtyUI;
+using CushtyUI.Diagnostics;
+using CushtyUI.Hosting;
+using CushtyUI.Imaging;
+using CushtyUI.Platform;
+using CushtyUI.Text.FreeType;
 
 UiFontFiles fonts = new()
 {
@@ -18,7 +18,7 @@ UiFontFiles fonts = new()
     Bold = Path.Combine(AppContext.BaseDirectory, "Fonts", "Inter-SemiBold.ttf"),
 };
 
-// Both run headless, a developer tool, which asking for counts as turning on; -p:GpuCsDevTools=false leaves it out.
+// Both run headless, a developer tool, which asking for counts as turning on; -p:CushtyDevTools=false leaves it out.
 if (args.Length > 0 && args[0] is "--check" or "--shot")
 {
     if (!DevTools.IsEnabled)
@@ -44,7 +44,7 @@ Screen startPage = Environment.GetEnvironmentVariable("GALLERY_PAGE") is { } pag
     : Screen.Home;
 var window = new WindowOptions
 {
-    Title = "gpu-cs · Gallery",
+    Title = "CushtyUI · Gallery",
     Width = GalleryApp.Width,
     Height = GalleryApp.Height,
     MinWidth = 760,
@@ -97,21 +97,21 @@ public static class GalleryShot
         var options = new HeadlessOptions { Width = GalleryApp.Width, Height = GalleryApp.Height, Fonts = fonts };
         using var host = new HeadlessHost(app, options);
         host.Settle();
-        host.Key('k', GpuCs.Platform.KeyModifiers.Ctrl);
+        host.Key('k', CushtyUI.Platform.KeyModifiers.Ctrl);
         host.Settle();
         Console.WriteLine($"focused: {host.Focused?.Name}");
         host.Type("drag");
         host.Settle();
-        host.Key(GpuCs.Platform.Keys.Enter);
+        host.Key(CushtyUI.Platform.Keys.Enter);
         host.Settle();
         Console.WriteLine($"page: {app.CurrentPage}, focused: {host.Focused?.Name} {host.Focused?.Role}");
         host.Type("xyz");
         host.Settle();
         Console.WriteLine($"typed, focused: {host.Focused?.Name} {host.Focused?.Role} value {host.Focused?.Value}");
-        host.Key(GpuCs.Platform.Keys.Escape);
+        host.Key(CushtyUI.Platform.Keys.Escape);
         host.Settle();
         Console.WriteLine($"after escape: focused {host.Focused?.Name}, holds '{host.Focused?.Value}'");
-        host.Key(GpuCs.Platform.Keys.Escape);
+        host.Key(CushtyUI.Platform.Keys.Escape);
         host.Settle();
         Console.WriteLine($"after second escape: focused '{host.Focused?.Name}', page {app.CurrentPage}");
         return app.CurrentPage == Screen.Drag ? 0 : 1;

@@ -2,11 +2,10 @@
 // with a pointer drag, taking files and text from other apps and giving them to other apps. A drag carries a
 // number the app picks; the app decides what a drop means.
 
-using GpuCs;
-using GpuCs.Imaging;
-using GpuCs.Platform;
-using GpuCs.Text;
-using GpuCs.UI;
+using CushtyUI;
+using CushtyUI.Imaging;
+using CushtyUI.Platform;
+using CushtyUI.Text;
 
 // The drag in progress comes from the window: its payload, where it is and what it carries.
 public sealed partial class DragPage(DragState drag) : GalleryView
@@ -99,7 +98,7 @@ public sealed partial class DragPage(DragState drag) : GalleryView
     private readonly List<string> _droppedFiles = new(16);
     private string? _droppedText;
     private static readonly string[] OutNames = ["Shopping list.txt", "A line of text"];
-    private const string OutText = "Dragged out of a gpu-cs window.";
+    private const string OutText = "Dragged out of a CushtyUI window.";
     private const float DragOutDistance = 6; // px the pointer moves before the system takes the drag
     private readonly PointerDrag[] _outDrag = [new(), new()];
     private bool _draggingOut;
@@ -251,7 +250,7 @@ public sealed partial class DragPage(DragState drag) : GalleryView
             "Drop each file in its group. The group under the drag lights up. A disabled source doesn't drag, and " +
             "a disabled target takes nothing: the contract is locked, and the archive is closed."))
         {
-            // Lit by gpu-cs while a file is dragged over it; only a file's drag lights it.
+            // Lit by CushtyUI while a file is dragged over it; only a file's drag lights it.
             ColorF? trayLit = DraggingIn(FilePayload, SortFiles.Length) ? Colors.Accent : null;
             using (Row(role: Role.Group, label: "Unsorted")
                 .MinHeight(64).FillWidth().Pad(12).Gap(8).ItemsCenter().WrapItems()
@@ -302,7 +301,7 @@ public sealed partial class DragPage(DragState drag) : GalleryView
     {
         bool closed = bucket == ArchiveBucket;
         Command drop = DropInBucketCommand(bucket);
-        // Lit by gpu-cs while a file is dragged over it; only a file's drag lights it.
+        // Lit by CushtyUI while a file is dragged over it; only a file's drag lights it.
         bool takesFiles = DraggingIn(FilePayload, SortFiles.Length);
         ColorF? lit = takesFiles ? Colors.Accent.WithAlpha(0.12f) : null;
         Outline? litBorder = takesFiles ? (2, Colors.Accent) : null;
@@ -870,7 +869,7 @@ public sealed partial class DragPage(DragState drag) : GalleryView
         if (chip == 0)
         {
             // A real file for the target to copy: a note written to the temporary folder as the drag starts.
-            string folder = Path.Combine(Path.GetTempPath(), "gpu-cs-gallery");
+            string folder = Path.Combine(Path.GetTempPath(), "cushtyui-gallery");
             string note = Path.Combine(folder, OutNames[0]);
             if (!IsHeadless)
             {

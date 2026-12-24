@@ -1,9 +1,8 @@
 // Dialogs and notices: modal dialogs, banners, toasts, progress, skeletons, native file dialogs and more windows.
 
-using GpuCs;
-using GpuCs.Platform;
-using GpuCs.Text;
-using GpuCs.UI;
+using CushtyUI;
+using CushtyUI.Platform;
+using CushtyUI.Text;
 
 // The page opens windows and file dialogs through the gallery, and shows its toasts in the gallery's stack.
 public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts) : GalleryView
@@ -172,7 +171,7 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts) :
             case AboutDialog:
                 MessageBox(
                     "About the gallery",
-                    "Every control on these pages is gpu-cs, drawn on the GPU. Nothing here is a picture of one.",
+                    "Every control on these pages is CushtyUI, drawn on the GPU. Nothing here is a picture of one.",
                     CancelDialogCommand);
                 break;
         }
@@ -180,7 +179,7 @@ public sealed partial class DialogsPage(GalleryApp gallery, ToastState toasts) :
 
     private void RenameDocumentDialog()
     {
-        using (Dialog().OnDismiss(CancelDialogCommand).LabelledBy("gpu-cs.dialog.title"))
+        using (Dialog().OnDismiss(CancelDialogCommand).LabelledBy("cushtyui.dialog.title"))
         {
             DialogTitle("Rename the document");
             Text("A name shows in the list and on the tab.").Muted().Wrap();

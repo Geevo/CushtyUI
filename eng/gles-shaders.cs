@@ -11,9 +11,9 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 
-const string Sources = "src/GpuCs.Platform/Graphics/SdlGpu/Shaders";
-const string Output = "src/GpuCs.Platform/Graphics/Gles/Shaders";
-const string WebOutput = "src/GpuCs.Web/wwwroot/gpucs-gles-shaders.mjs";
+const string Sources = "src/CushtyUI.Platform/Graphics/SdlGpu/Shaders";
+const string Output = "src/CushtyUI.Platform/Graphics/Gles/Shaders";
+const string WebOutput = "src/CushtyUI.Web/wwwroot/cushtyui-gles-shaders.mjs";
 
 // Texels a row of a buffer's texture: GlesRenderer.DataWidth.
 const int DataWidth = 1024;
@@ -252,7 +252,7 @@ static string WithMain(string text, bool isVertex, Dictionary<string, Field[]> s
     }
 }
 
-// StructuredBuffer<T> name as a shader storage buffer where OpenGL ES 3.1 has them (GPUCS_DATA_BUFFERS, defined by the
+// StructuredBuffer<T> name as a shader storage buffer where OpenGL ES 3.1 has them (CUSHTY_DATA_BUFFERS, defined by the
 // renderer), else as a texture, each with a function that reads element i.
 string WithBuffers(string text, Dictionary<string, Field[]> structs)
 {
@@ -266,7 +266,7 @@ string WithBuffers(string text, Dictionary<string, Field[]> structs)
         IEnumerable<string> reads = fields.Select((field, index) =>
             $"    item.{field.Name} = texelFetch({name}, data_texel(base + {index}u), 0);");
         return $$"""
-            #ifdef GPUCS_DATA_BUFFERS
+            #ifdef CUSHTY_DATA_BUFFERS
             layout(std430, binding = {{bindings[name]}}) readonly buffer {{name}}_buffer {
                 {{type}} {{name}}_items[];
             };

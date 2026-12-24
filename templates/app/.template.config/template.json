@@ -1,12 +1,12 @@
 {
   "$schema": "http://json.schemastore.org/template",
-  "author": "gpu-cs",
+  "author": "CushtyUI",
   "classifications": [ "Desktop", "GPU", "NativeAOT" ],
-  "identity": "GpuCs.App",
-  "name": "gpu-cs desktop app",
-  "shortName": "gpucs",
+  "identity": "CushtyUI.App",
+  "name": "CushtyUI desktop app",
+  "shortName": "cushtyui",
   "description": "A desktop app drawn on the GPU, published with NativeAOT as one executable.",
-  "sourceName": "GpuCsApp",
+  "sourceName": "CushtyApp",
   "preferNameDirectory": true,
   "tags": { "language": "C#", "type": "project" }
 }

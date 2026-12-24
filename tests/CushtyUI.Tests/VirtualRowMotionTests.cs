@@ -1,0 +1,53 @@
+using CushtyUI.Compositing;
+using CushtyUI.Hosting;
+using CushtyUI.Motion;
+using CushtyUI.Platform;
+using CushtyUI.Text;
+using CushtyUI.Text.FreeType;
+using SceneT = CushtyUI.Scene.Scene;
+
+namespace CushtyUI.Tests;
+
+/// <summary>A virtualised list's rows close up on a spring when one goes.</summary>
+public class VirtualRowMotionTests
+{
+    private sealed class MailApp : App<SMsg>
+    {
+        public readonly List<int> Ids = [.. Enumerable.Range(0, 200)];
+        private static readonly string[] Names = [.. Enumerable.Range(0, 200).Select(mail => $"Mail {mail}")];
+        protected override void Render()
+        {
+            using (Column().Id(1).Width(300).Height(260).Pad(8))
+            {
+                Button("Archive", new SMsg(Act.Save)).Id(1);
+                using (var list = Column().Id(2)
+                    .Grow().Virtualize(Ids.Count, 40)
+                    .Role(Role.List).Label("Mail"))
+                {
+                    foreach (int row in list.RowsOnScreen)
+                    {
+                        Text(Names[Ids[row]]).Id(Ids[row]).Height(40).Role(Role.ListItem).Label(Names[Ids[row]]);
+                    }
+                }
+            }
+        }
+        protected override void Update(UiContext ui, SMsg message) => Ids.RemoveAt(1);
+    }
+
+    [Test]
+    public async Task RowsOfAVirtualisedListCloseUpOnASpringWithoutAnimate()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new MailApp();
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 300, Fonts = fonts });
+        host.Settle();
+        float before = host.Find("Mail 3", Role.ListItem).Bounds.Y;
+        host.Click("Archive", Role.Button);
+        host.Advance(1 / 60.0);
+        host.Compositor.TryGetBounds(host.Find("Mail 3", Role.ListItem).VisualId, host.Now, out RectF mid);
+        host.Settle();
+        float after = host.Find("Mail 3", Role.ListItem).Bounds.Y;
+        await Assert.That(after).IsEqualTo(before - 40).Within(0.5f);
+        await Assert.That(mid.Y).IsGreaterThan(after + 2).And.IsLessThan(before);
+    }
+}

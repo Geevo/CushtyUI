@@ -1,6 +1,6 @@
 #:package Microsoft.CodeAnalysis.CSharp@4.12.0
 #:property ManagePackageVersionsCentrally=false
-// Writes src/GpuCs.Primitives/UI/Container.Settings.g.cs: for each setting on Element<TMsg> (a public instance method
+// Writes src/CushtyUI/UI/Container.Settings.g.cs: for each setting on Element<TMsg> (a public instance method
 // returning Element<TMsg>), the same setting on Container<TMsg>, returning the container so a chain that starts at a
 // Row() is still one a using takes. Run from the repository root after changing Element's settings:
 //   dotnet run eng/container-settings.cs
@@ -13,19 +13,19 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 // Element's settings, a file an area, in the order the container's are written.
 string[] sources =
 [
-    "src/GpuCs.Primitives/UI/Element.cs",
-    "src/GpuCs.Primitives/UI/Element.Layout.cs",
-    "src/GpuCs.Primitives/UI/Element.Paint.cs",
-    "src/GpuCs.Primitives/UI/Element.Text.cs",
-    "src/GpuCs.Primitives/UI/Element.Motion.cs",
-    "src/GpuCs.Primitives/UI/Element.Input.cs",
-    "src/GpuCs.Primitives/UI/Element.Scrolling.cs",
-    "src/GpuCs.Primitives/UI/Element.Semantics.cs",
-    "src/GpuCs.Primitives/UI/Element.Controls.cs",
-    "src/GpuCs.Primitives/UI/Element.Shorthands.cs",
-    "src/GpuCs.Primitives/UI/Element.Optional.g.cs",
+    "src/CushtyUI/UI/Element.cs",
+    "src/CushtyUI/UI/Element.Layout.cs",
+    "src/CushtyUI/UI/Element.Paint.cs",
+    "src/CushtyUI/UI/Element.Text.cs",
+    "src/CushtyUI/UI/Element.Motion.cs",
+    "src/CushtyUI/UI/Element.Input.cs",
+    "src/CushtyUI/UI/Element.Scrolling.cs",
+    "src/CushtyUI/UI/Element.Semantics.cs",
+    "src/CushtyUI/UI/Element.Controls.cs",
+    "src/CushtyUI/UI/Element.Shorthands.cs",
+    "src/CushtyUI/UI/Element.Optional.g.cs",
 ];
-const string Output = "src/GpuCs.Primitives/UI/Container.Settings.g.cs";
+const string Output = "src/CushtyUI/UI/Container.Settings.g.cs";
 bool list = args.Contains("--list");
 
 var settings = new List<MethodDeclarationSyntax>();
@@ -80,12 +80,12 @@ output.Append("""
     // Change Element's settings and run it again, not this file.
     #nullable enable
     using System.Runtime.CompilerServices;
-    using GpuCs.Imaging;
-    using GpuCs.Motion;
-    using GpuCs.Platform;
-    using GpuCs.Text;
+    using CushtyUI.Imaging;
+    using CushtyUI.Motion;
+    using CushtyUI.Platform;
+    using CushtyUI.Text;
 
-    namespace GpuCs.UI;
+    namespace CushtyUI;
 
     public readonly partial struct Container<TMsg>
     {

@@ -3,10 +3,9 @@
 // and a year, the line easing from one to the next; hover it for the price at any time. Buy and sell at the market
 // or with a limit that fills when the price gets there. The watchlist reorders by drag, or Alt and the arrows.
 
-using GpuCs;
-using GpuCs.Platform;
-using GpuCs.Text;
-using GpuCs.UI;
+using CushtyUI;
+using CushtyUI.Platform;
+using CushtyUI.Text;
 
 public sealed partial class StocksPage : GalleryView
 {
@@ -1423,7 +1422,7 @@ public sealed partial class StocksPage : GalleryView
         int stock = _stock;
         int qty = (int)_orderShares.Value;
         double at = _limitOrder ? _orderLimit.Value : Price(stock);
-        using (Dialog().Width(420).OnDismiss(CloseReviewCommand).LabelledBy("gpu-cs.dialog.title"))
+        using (Dialog().Width(420).OnDismiss(CloseReviewCommand).LabelledBy("cushtyui.dialog.title"))
         {
             DialogTitle(_sell ? "Review your sale" : "Review your purchase");
             using (Column().FillWidth().Gap(8))

@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <!-- An editor's hover help: the package ships it beside the assembly. -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1573;CS0419</NoWarn>
+    <RootNamespace>CushtyUI</RootNamespace>
+    <!-- The package made in packaging/ is CushtyUI, and a restore takes no two projects of one package name. -->
+    <PackageId>CushtyUI.Framework</PackageId>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\CushtyUI.Core\CushtyUI.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="CushtyUI.Hosting" />
+    <InternalsVisibleTo Include="CushtyUI.Web" />
+    <InternalsVisibleTo Include="CushtyUI.Tests" />
+  </ItemGroup>
+</Project>

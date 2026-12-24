@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Unicode's text algorithms in C#, in place of SheenBidi and libunibreak. It references
+       nothing of CushtyUI, so it can leave for a repository of its own. -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="CushtyUI.Tests" />
+  </ItemGroup>
+</Project>

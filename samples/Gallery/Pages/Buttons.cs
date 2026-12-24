@@ -1,8 +1,7 @@
 // Buttons and choices: buttons of each kind, checkboxes, radios, switches, segmented controls and chips, each
 // in its states, and each doing what it says.
 
-using GpuCs;
-using GpuCs.UI;
+using CushtyUI;
 
 public sealed partial class ButtonsPage(GalleryApp app) : GalleryView
 {

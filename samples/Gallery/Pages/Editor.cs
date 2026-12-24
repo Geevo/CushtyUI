@@ -3,10 +3,9 @@
 // files: Open and Save go through the system's dialogs and read and write Markdown, HTML or plain text, and a file
 // dropped on the page opens in a new tab.
 
-using GpuCs;
-using GpuCs.Platform;
-using GpuCs.Text;
-using GpuCs.UI;
+using CushtyUI;
+using CushtyUI.Platform;
+using CushtyUI.Text;
 
 public sealed partial class EditorPage : GalleryView
 {
@@ -266,7 +265,7 @@ public sealed partial class EditorPage : GalleryView
         {
             MessageBox(
                 "About Editor",
-                "A gpu-cs showcase: the rich editor with tabs, menus, an outline, find, spelling and real files. " +
+                "A CushtyUI showcase: the rich editor with tabs, menus, an outline, find, spelling and real files. " +
                 "Every part of it is drawn on the GPU.",
                 CloseDialogsCommand);
         }
@@ -488,7 +487,7 @@ public sealed partial class EditorPage : GalleryView
     {
         Document? dragged = DraggedTab();
         Command drop = DropTabCommand;
-        // The gap: where the tab would land, read by gpu-cs from the tabs' own widths.
+        // The gap: where the tab would land, read by CushtyUI from the tabs' own widths.
         int gap = dragged == null ? -1 : DropSlot(drop, _documents.IndexOf(dragged));
 
         using (Row(role: Role.TabList, label: "Documents")
@@ -897,7 +896,7 @@ public sealed partial class EditorPage : GalleryView
     private void SaveChangesDialog()
     {
         Document doc = _documents[_closing];
-        using (Dialog().OnDismiss(CancelCloseCommand).LabelledBy("gpu-cs.dialog.title"))
+        using (Dialog().OnDismiss(CancelCloseCommand).LabelledBy("cushtyui.dialog.title"))
         {
             DialogTitle($"Save changes to {doc.Name}?");
             Text("Your changes are lost if you don't save them.").Muted().Wrap();
@@ -913,7 +912,7 @@ public sealed partial class EditorPage : GalleryView
 
     private void KeysDialog()
     {
-        using (Dialog().MinWidth(560).OnDismiss(CloseDialogsCommand).LabelledBy("gpu-cs.dialog.title"))
+        using (Dialog().MinWidth(560).OnDismiss(CloseDialogsCommand).LabelledBy("cushtyui.dialog.title"))
         {
             DialogTitle("Keyboard shortcuts");
             using (Grid().Gap(10).Columns(2))

@@ -3,10 +3,9 @@
 // talks while you watch, typing first; a channel you aren't in counts what you've missed, and one you've scrolled up in
 // offers a way back to the latest. Send with Enter (Shift+Enter for a new line), reply to a message, react to one.
 
-using GpuCs;
-using GpuCs.Platform;
-using GpuCs.Text;
-using GpuCs.UI;
+using CushtyUI;
+using CushtyUI.Platform;
+using CushtyUI.Text;
 
 public sealed partial class ChatPage : GalleryView
 {
@@ -969,7 +968,7 @@ public sealed partial class ChatPage : GalleryView
         }
     }
 
-    private void Reaction(int key, GpuCs.Imaging.VectorPath icon, int count, bool mine, Command click)
+    private void Reaction(int key, CushtyUI.Imaging.VectorPath icon, int count, bool mine, Command click)
     {
         ColorF tint = Colors.Accent.WithAlpha(0.14f);
         ColorF fill = mine ? tint : Colors.Track;
@@ -987,7 +986,7 @@ public sealed partial class ChatPage : GalleryView
         }
     }
 
-    private void Tool(int key, GpuCs.Imaging.VectorPath icon, string tip, Command click)
+    private void Tool(int key, CushtyUI.Imaging.VectorPath icon, string tip, Command click)
     {
         using (Column(id: key, role: Role.Button)
             .Size(28).Center()

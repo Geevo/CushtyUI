@@ -2,9 +2,8 @@
 // calendar and a colour with its picker; and choosing from lists: a dropdown, a combo box and a chip field.
 
 using System.Globalization;
-using GpuCs;
-using GpuCs.Text;
-using GpuCs.UI;
+using CushtyUI;
+using CushtyUI.Text;
 
 public sealed partial class FieldsPage : GalleryView
 {
@@ -103,7 +102,7 @@ public sealed partial class FieldsPage : GalleryView
                 TextField(_name, "Your name", label: "Name").FillWidth();
                 bool bad = !LooksLikeEmail(_email.Text);
                 FieldLabel(3, "Email");
-                TextField(_email, "you@gpucs.test", label: "Email")
+                TextField(_email, "you@cushtyui.test", label: "Email")
                     .FillWidth()
                     .Border(1, bad ? Colors.Error : Colors.FieldBorder).DescribedBy(5);
                 string verdict = bad ? "That doesn't look like an email address yet." : "Looks good.";

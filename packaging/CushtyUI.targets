@@ -1,0 +1,19 @@
+<Project>
+  <!-- NuGet imports the file with the package's name into every project that uses the package. -->
+  <Import Project="$(MSBuildThisFileDirectory)CushtyUI.App.targets"
+          Condition="'$(RuntimeIdentifier)' != 'browser-wasm' and '$(CushtyAppTargetsImported)' != 'true'" />
+
+  <!-- The first build of a project says where the package's own guide is, so an agent given only the package finds
+       it: the README (the loop and how a page is written) and every call in docs/cushtyui.md. Said before the compiler
+       runs, so a build that fails says it too; once a project, and a quiet build (-v:q) prints nothing. -->
+  <Target Name="CushtyShowGuide" BeforeTargets="CoreCompile"
+          Condition="!Exists('$(IntermediateOutputPath)cushtyui-guide.shown')">
+    <PropertyGroup>
+      <CushtyPackageFolder>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..'))</CushtyPackageFolder>
+      <CushtyReadme>$([System.IO.Path]::Combine('$(CushtyPackageFolder)', 'README.md'))</CushtyReadme>
+      <CushtyCalls>$([System.IO.Path]::Combine('$(CushtyPackageFolder)', 'docs', 'cushtyui.md'))</CushtyCalls>
+    </PropertyGroup>
+    <Message Importance="high" Text="CushtyUI: how to write and check a page: $(CushtyReadme); every call: $(CushtyCalls)" />
+    <Touch Files="$(IntermediateOutputPath)cushtyui-guide.shown" AlwaysCreate="true" ContinueOnError="true" />
+  </Target>
+</Project>

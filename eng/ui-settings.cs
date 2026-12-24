@@ -35,7 +35,7 @@ string[] callerParameters =
 ];
 string[] callerArguments = ["callerFile: callerFile", "callerLine: callerLine", "callerMember: callerMember"];
 
-// Calls that give their element an id themselves, so GPUCS004 doesn't ask for one in a loop.
+// Calls that give their element an id themselves, so CUSHTY004 doesn't ask for one in a loop.
 string[] setsId = ["TableRow", "TreeItem"];
 
 // The setters a value that may be absent goes to: the name and the type it takes. Each gets an overload taking the
@@ -68,7 +68,7 @@ string[] switches =
     "WindowDrag", "Italic", "Muted", "Snap", "NaturalWidth",
 ];
 
-// The calls that live in GpuCs.Components: extension methods on Ui<TMsg>, and forwarders on View and App.
+// The calls that live in CushtyUI.Components: extension methods on Ui<TMsg>, and forwarders on View and App.
 HashSet<string> componentNames =
 [
     "Card", "ActionBar", "Avatar", "Progress", "ProgressRing", "Spinner", "Skeleton", "Badge", "Terminal", "WebView",
@@ -112,20 +112,20 @@ Call[] elementCalls =
         + "\"provider\")] ref UiTextHandler<TMsg> text",
         "provider, ref text"),
     new("Text", "Phrase text", "text"),
-    new("Icon", "GpuCs.Imaging.VectorPath path", "path"),
+    new("Icon", "CushtyUI.Imaging.VectorPath path", "path"),
     new("Button", "ReadOnlySpan<char> text, TMsg click, ButtonKind kind = ButtonKind.Standard", "click, text, kind"),
     new("Button",
-        "GpuCs.Imaging.VectorPath icon, ReadOnlySpan<char> text, TMsg click, ButtonKind kind = ButtonKind.Standard",
+        "CushtyUI.Imaging.VectorPath icon, ReadOnlySpan<char> text, TMsg click, ButtonKind kind = ButtonKind.Standard",
         "click, icon, text, kind"),
     new("Button",
-        "GpuCs.Imaging.VectorPath icon, TMsg click, ButtonKind kind = ButtonKind.Standard",
+        "CushtyUI.Imaging.VectorPath icon, TMsg click, ButtonKind kind = ButtonKind.Standard",
         "click, icon, default, kind"),
     new("Tab",
-        "ReadOnlySpan<char> label, bool selected, TMsg select, GpuCs.Imaging.VectorPath? icon = null, int count = 0",
+        "ReadOnlySpan<char> label, bool selected, TMsg select, CushtyUI.Imaging.VectorPath? icon = null, int count = 0",
         "selected, select, label, icon, count"),
     new("Tab",
         "ReadOnlySpan<char> label, bool selected, TMsg select, TMsg close, bool unsaved = false, "
-        + "GpuCs.Imaging.VectorPath? icon = null",
+        + "CushtyUI.Imaging.VectorPath? icon = null",
         "selected, select, close, label, unsaved, icon"),
     new("Segment", "ReadOnlySpan<char> label, bool selected, TMsg select", "selected, select, label"),
     new("Switch",
@@ -194,7 +194,7 @@ Call[] elementCalls =
     new("Results", "ResultsState state", "state", Opens: true),
     new("ResultList", Opens: true),
     new("Result",
-        "ResultsState state, ReadOnlySpan<char> text, TMsg open, GpuCs.Imaging.VectorPath? icon = null",
+        "ResultsState state, ReadOnlySpan<char> text, TMsg open, CushtyUI.Imaging.VectorPath? icon = null",
         "state, text, open, icon"),
     new("Chip", "string label", "label"),
     new("Chip", "string label, TMsg remove", "label, remove"),
@@ -248,16 +248,16 @@ Call[] elementCalls =
         "open, toggle, label, color, chevron", Opens: true),
     new("Menu", "PopupPlacement placement = PopupPlacement.Below", "placement", Opens: true),
     new("MenuItem",
-        "ReadOnlySpan<char> label, TMsg click, KeyChord shortcut = default, GpuCs.Imaging.VectorPath? icon = null",
+        "ReadOnlySpan<char> label, TMsg click, KeyChord shortcut = default, CushtyUI.Imaging.VectorPath? icon = null",
         "click, label, shortcut, icon"),
     new("MenuCheck",
         "ReadOnlySpan<char> label, bool isChecked, TMsg toggle, KeyChord shortcut = default, "
-        + "GpuCs.Imaging.VectorPath? icon = null",
+        + "CushtyUI.Imaging.VectorPath? icon = null",
         "isChecked, toggle, label, shortcut, icon"),
     new("MenuHeading", "ReadOnlySpan<char> heading", "heading"),
     new("MenuSeparator"),
     new("SubMenu",
-        "ReadOnlySpan<char> label, bool open, TMsg toggle, GpuCs.Imaging.VectorPath? icon = null",
+        "ReadOnlySpan<char> label, bool open, TMsg toggle, CushtyUI.Imaging.VectorPath? icon = null",
         "open, toggle, label, icon", Opens: true),
     new("TitleBar", Opens: true),
     new("ListBox", Opens: true),
@@ -302,20 +302,20 @@ if (quietCalls.FirstOrDefault(quiet => !componentNames.Contains(quiet.Name)) is 
 WriteUi();
 WriteComponents();
 WriteOptional();
-WriteHost("src/GpuCs.Primitives/UI/UiView.Elements.g.cs", "UiView<TMsg>", "TMsg", primitiveCalls);
-WriteHost("src/GpuCs.Primitives/App/UiApp.Elements.g.cs", "UiApp<TMsg>", "TMsg", primitiveCalls);
-WriteHost("src/GpuCs.Components/View.Elements.g.cs", "View<TMsg>", "TMsg", componentCalls);
-WriteHost("src/GpuCs.Components/View.Command.Elements.g.cs", "View", "Command", componentCalls);
-WriteHost("src/GpuCs.Components/App.Elements.g.cs", "App<TMsg>", "TMsg", componentCalls);
-WriteHost("src/GpuCs.Components/App.Command.Elements.g.cs", "App", "Command", componentCalls);
+WriteHost("src/CushtyUI/UI/UiView.Elements.g.cs", "UiView<TMsg>", "TMsg", primitiveCalls);
+WriteHost("src/CushtyUI/App/UiApp.Elements.g.cs", "UiApp<TMsg>", "TMsg", primitiveCalls);
+WriteHost("src/CushtyUI.Components/View.Elements.g.cs", "View<TMsg>", "TMsg", componentCalls);
+WriteHost("src/CushtyUI.Components/View.Command.Elements.g.cs", "View", "Command", componentCalls);
+WriteHost("src/CushtyUI.Components/App.Elements.g.cs", "App<TMsg>", "TMsg", componentCalls);
+WriteHost("src/CushtyUI.Components/App.Command.Elements.g.cs", "App", "Command", componentCalls);
 WriteQuietComponents();
-WriteQuietHost("src/GpuCs.Components/View.QuietFields.g.cs", "View");
-WriteQuietHost("src/GpuCs.Components/App.QuietFields.g.cs", "App");
+WriteQuietHost("src/CushtyUI.Components/View.QuietFields.g.cs", "View");
+WriteQuietHost("src/CushtyUI.Components/App.QuietFields.g.cs", "App");
 
 // Ui<TMsg>'s own calls.
 void WriteUi()
 {
-    List<string> lines = Heading("each element call with its settings as named arguments", "GpuCs.Imaging");
+    List<string> lines = Heading("each element call with its settings as named arguments", "CushtyUI.Imaging");
     lines.AddRange(["public sealed partial class Ui<TMsg>", "{"]);
     foreach (Call call in primitiveCalls)
     {
@@ -331,13 +331,13 @@ void WriteUi()
     }
 
     lines.Add("}");
-    Write("src/GpuCs.Primitives/UI/Ui.Settings.g.cs", lines);
+    Write("src/CushtyUI/UI/Ui.Settings.g.cs", lines);
 }
 
 // The components' calls, extension methods on Ui<TMsg>.
 void WriteComponents()
 {
-    List<string> lines = Heading("component extension methods on Ui<TMsg>", "GpuCs.Imaging");
+    List<string> lines = Heading("component extension methods on Ui<TMsg>", "CushtyUI.Imaging");
     lines.AddRange(["public static partial class UiComponents", "{"]);
     foreach (Call call in componentCalls)
     {
@@ -362,13 +362,13 @@ void WriteComponents()
     }
 
     Close(lines);
-    Write("src/GpuCs.Components/UiComponents.g.cs", lines);
+    Write("src/CushtyUI.Components/UiComponents.g.cs", lines);
 }
 
 // A page's or an app's bare calls, forwarded onto the Ui it is rendering into.
 void WriteHost(string path, string type, string message, Call[] hosted)
 {
-    List<string> lines = Heading("element builders forwarded onto the active Ui<TMsg>", "GpuCs.Imaging");
+    List<string> lines = Heading("element builders forwarded onto the active Ui<TMsg>", "CushtyUI.Imaging");
     lines.AddRange([$"public abstract partial class {type}", "{"]);
     foreach (Call call in hosted)
     {
@@ -401,7 +401,7 @@ void WriteHost(string path, string type, string message, Call[] hosted)
 // The quiet calls on Ui<Command>.
 void WriteQuietComponents()
 {
-    List<string> lines = Heading("the controls an app of commands can give no command", "GpuCs.UI");
+    List<string> lines = Heading("the controls an app of commands can give no command");
     lines.Add("""
         /// <summary>
         /// A control that keeps its own value, given no command: the window renders again when it changes, as after any
@@ -417,13 +417,13 @@ void WriteQuietComponents()
     }
 
     Close(lines);
-    Write("src/GpuCs.Components/QuietComponents.g.cs", lines);
+    Write("src/CushtyUI.Components/QuietComponents.g.cs", lines);
 }
 
 // The quiet calls, bare, on a page or an app of commands.
 void WriteQuietHost(string path, string type)
 {
-    List<string> lines = Heading("stateful controls given no command on Command hosts", "GpuCs.UI");
+    List<string> lines = Heading("stateful controls given no command on Command hosts");
     lines.AddRange([$"public abstract partial class {type}", "{"]);
     foreach (QuietCall quiet in quietCalls)
     {
@@ -475,11 +475,11 @@ void WriteOptional()
         "// <auto-generated/> by eng/ui-settings.cs: each setter's overload for a value that may be absent.",
         "// Change the lists there and run it again, not this file.",
         "#nullable enable",
-        "using GpuCs.Motion;",
-        "using GpuCs.Platform;",
-        "using GpuCs.Text;",
+        "using CushtyUI.Motion;",
+        "using CushtyUI.Platform;",
+        "using CushtyUI.Text;",
         "",
-        "namespace GpuCs.UI;",
+        "namespace CushtyUI;",
         "",
         "public readonly partial struct Element<TMsg>",
         "{",
@@ -514,13 +514,13 @@ void WriteOptional()
     }
 
     Close(lines);
-    Write("src/GpuCs.Primitives/UI/Element.Optional.g.cs", lines);
+    Write("src/CushtyUI/UI/Element.Optional.g.cs", lines);
 }
 
-// A file's first lines. Its own using is the one the others don't share, in its place in the alphabet.
-List<string> Heading(string what, string ownUsing)
+// A file's first lines, with any usings of its own in their place in the alphabet.
+List<string> Heading(string what, params string[] ownUsings)
 {
-    string[] usings = ["GpuCs.Motion", "GpuCs.Platform", "GpuCs.Text", ownUsing];
+    string[] usings = ["CushtyUI.Motion", "CushtyUI.Platform", "CushtyUI.Text", .. ownUsings];
     return
     [
         $"// <auto-generated/> by eng/ui-settings.cs: {what}.",
@@ -529,7 +529,7 @@ List<string> Heading(string what, string ownUsing)
         "using System.Runtime.CompilerServices;",
         .. usings.Order(StringComparer.Ordinal).Select(name => $"using {name};"),
         "",
-        "namespace GpuCs.UI;",
+        "namespace CushtyUI;",
         "",
     ];
 }
@@ -694,11 +694,11 @@ string[] HelpOf(Call call, string[] firstTypes)
 static string TypesOf(MethodDeclarationSyntax method) =>
     string.Join(", ", method.ParameterList.Parameters.Select(parameter => Plain(parameter.Type!.ToString())));
 
-static string Plain(string type) => Declared.InCref(type).Replace("GpuCs.Imaging.", "").Replace("ref ", "");
+static string Plain(string type) => Declared.InCref(type).Replace("CushtyUI.Imaging.", "").Replace("ref ", "");
 
 // Every method that makes a generated call's element, by its name.
 static ILookup<string, MethodDeclarationSyntax> ReadCoreMethods() =>
-    new[] { "src/GpuCs.Primitives/UI", "src/GpuCs.Components" }
+    new[] { "src/CushtyUI/UI", "src/CushtyUI.Components" }
         .SelectMany(folder => Directory.EnumerateFiles(folder, "*.cs", SearchOption.AllDirectories))
         .Where(file => !file.EndsWith(".g.cs", StringComparison.Ordinal) && !Regex.IsMatch(file, @"[\\/](bin|obj)[\\/]"))
         .SelectMany(file => CSharpSyntaxTree.ParseText(File.ReadAllText(file)).GetRoot().DescendantNodes())
@@ -725,7 +725,7 @@ static string HostCref(Call call, Setting[] own, bool isComponent, string messag
     [
         .. isComponent ? ["Ui{TMsg}"] : Array.Empty<string>(),
         .. Split((call.DocumentedBy ?? call).Parameters).Select(Declared.Parse)
-            .Select(parameter => parameter.CrefType.Replace("GpuCs.Imaging.", "")),
+            .Select(parameter => parameter.CrefType.Replace("CushtyUI.Imaging.", "")),
         .. own.Select(setting => Declared.InCref(setting.Type)),
         "string",
         "int",

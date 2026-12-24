@@ -10,20 +10,19 @@
     <DefineConstants>$(DefineConstants);BROWSER</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
-    <Using Include="GpuCs" />
-    <Using Include="GpuCs.Imaging" />
-    <Using Include="GpuCs.Motion" />
-    <Using Include="GpuCs.Platform" />
-    <Using Include="GpuCs.Text" />
-    <Using Include="GpuCs.UI" />
-    <Using Include="GpuCs.UI.Element&lt;GpuCs.UI.Command&gt;" Alias="Element" />
-    <Using Include="GpuCs.UI.Container&lt;GpuCs.UI.Command&gt;" Alias="Container" />
+    <Using Include="CushtyUI" />
+    <Using Include="CushtyUI.Imaging" />
+    <Using Include="CushtyUI.Motion" />
+    <Using Include="CushtyUI.Platform" />
+    <Using Include="CushtyUI.Text" />
+    <Using Include="CushtyUI.Element&lt;CushtyUI.Command&gt;" Alias="Element" />
+    <Using Include="CushtyUI.Container&lt;CushtyUI.Command&gt;" Alias="Container" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\..\src\GpuCs.Components\GpuCs.Components.csproj" />
-    <ProjectReference Include="..\..\src\GpuCs.Web\GpuCs.Web.csproj" />
-    <ProjectReference Include="..\..\src\GpuCs.Web.BrowserWasm\GpuCs.Web.BrowserWasm.csproj" />
-    <ProjectReference Include="..\..\src\GpuCs.Analyzers\GpuCs.Analyzers.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\..\src\CushtyUI.Components\CushtyUI.Components.csproj" />
+    <ProjectReference Include="..\..\src\CushtyUI.Web\CushtyUI.Web.csproj" />
+    <ProjectReference Include="..\..\src\CushtyUI.Web.BrowserWasm\CushtyUI.Web.BrowserWasm.csproj" />
+    <ProjectReference Include="..\..\src\CushtyUI.Analyzers\CushtyUI.Analyzers.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>
   <ItemGroup>
     <Compile Include="..\Gallery\GalleryApp.cs" Link="GalleryApp.cs" />
@@ -35,7 +34,7 @@
     <Compile Include="..\Gallery\CodeBehind.cs" Link="CodeBehind.cs" />
     <Compile Include="..\Gallery\Pages\*.cs" Link="Pages\%(Filename)%(Extension)" />
     <EmbeddedResource Include="..\Gallery\Pages\*.cs" LogicalName="Pages/%(Filename)%(Extension)" Link="Pages\%(Filename)%(Extension)" />
-    <AdditionalFiles Include="..\Gallery\Strings\*.txt" GpuCsStrings="Strings" />
-    <CompilerVisibleItemMetadata Include="AdditionalFiles" MetadataName="GpuCsStrings" />
+    <AdditionalFiles Include="..\Gallery\Strings\*.txt" CushtyStrings="Strings" />
+    <CompilerVisibleItemMetadata Include="AdditionalFiles" MetadataName="CushtyStrings" />
   </ItemGroup>
 </Project>

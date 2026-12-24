@@ -1,13 +1,12 @@
-// Make your own: controls gpu-cs doesn't ship, built from boxes and the public input hooks (OnDrag, OnStep,
+// Make your own: controls CushtyUI doesn't ship, built from boxes and the public input hooks (OnDrag, OnStep,
 // OnWheel, OnKey and OnPointerMove), with a role, a name and a value so screen readers read them as they read
 // the built-in ones. The built-in slider and splitter are made the same way. And work done off the UI thread
 // with Run, its answer posted back as a message.
 
-using GpuCs;
-using GpuCs.Imaging;
-using GpuCs.Platform;
-using GpuCs.Text;
-using GpuCs.UI;
+using CushtyUI;
+using CushtyUI.Imaging;
+using CushtyUI.Platform;
+using CushtyUI.Text;
 
 /// <summary>A knob turning from 0 to 100: dragged, wheeled or stepped. Its logic lives with its state.</summary>
 public sealed class KnobState
@@ -123,19 +122,19 @@ public sealed class RatingState
             {
                 value = Key - '0';
             }
-            else if (Key is GpuCs.Platform.Keys.Right or GpuCs.Platform.Keys.Up)
+            else if (Key is CushtyUI.Platform.Keys.Right or CushtyUI.Platform.Keys.Up)
             {
                 value = Math.Min(Stars, value + 1);
             }
-            else if (Key is GpuCs.Platform.Keys.Left or GpuCs.Platform.Keys.Down)
+            else if (Key is CushtyUI.Platform.Keys.Left or CushtyUI.Platform.Keys.Down)
             {
                 value = Math.Max(1, value - 1);
             }
-            else if (Key == GpuCs.Platform.Keys.Home)
+            else if (Key == CushtyUI.Platform.Keys.Home)
             {
                 value = 1;
             }
-            else if (Key == GpuCs.Platform.Keys.End)
+            else if (Key == CushtyUI.Platform.Keys.End)
             {
                 value = Stars;
             }
@@ -433,7 +432,7 @@ public sealed partial class CustomPage(GalleryApp gallery) : GalleryView
     protected override void Render()
     {
         Header("COMPONENTS", "Make your own",
-            "Controls gpu-cs doesn't ship, made from boxes and five input hooks: OnDrag, OnStep, OnWheel, OnKey " +
+            "Controls CushtyUI doesn't ship, made from boxes and five input hooks: OnDrag, OnStep, OnWheel, OnKey " +
             "and OnPointerMove. Give one a role, a name and a value and screen readers read it like a built-in " +
             "control; the slider and the splitter are built the same way.");
         KnobCard(2);

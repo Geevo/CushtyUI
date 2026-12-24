@@ -1,9 +1,8 @@
 // Text: the type scale, styles, rich paragraphs with links, selection, wrapping that follows a width you drag,
 // alignment, truncation, and the world's scripts and emoji from the system's fonts.
 
-using GpuCs;
-using GpuCs.Text;
-using GpuCs.UI;
+using CushtyUI;
+using CushtyUI.Text;
 
 public sealed partial class TextPage : GalleryView
 {

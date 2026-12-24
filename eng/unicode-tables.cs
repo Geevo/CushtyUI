@@ -1,4 +1,4 @@
-// Writes src/GpuCs.Text.Unicode's tables from the Unicode Character Database.
+// Writes src/CushtyUI.Text.Unicode's tables from the Unicode Character Database.
 //
 // The tables are checked in, so a build needs neither the data files nor this script. Run it again when
 // tests/corpus/pins.sh moves to a new Unicode version; BidiTests and BreakTests then hold the tables to Unicode's own
@@ -10,7 +10,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 
-const string Output = "src/GpuCs.Text.Unicode";
+const string Output = "src/CushtyUI.Text.Unicode";
 const int Columns = 120;
 const int CodePoints = 0x110000;
 
@@ -23,7 +23,7 @@ string shapingEngine = args.Length > 1 ? args[1] : "native/src/harfbuzz/src/ms-u
 string version = Regex.Match(File.ReadAllText(Path.Combine(database, "ReadMe.txt")), @"Version (\d+\.\d+\.\d+)")
     .Groups[1].Value;
 
-// The order of GpuCs.Text.Unicode.BidiClass.
+// The order of CushtyUI.Text.Unicode.BidiClass.
 string[] bidiClasses =
 [
     "L", "R", "AL", "EN", "ES", "ET", "AN", "CS", "NSM", "BN", "B", "S", "WS", "ON", "LRE", "LRO", "RLE", "RLO", "PDF",
@@ -879,7 +879,7 @@ void Write(string file, string body)
         // Written by eng/unicode-tables.cs from the Unicode Character Database {version}. Do not edit.
         // </auto-generated>
 
-        namespace GpuCs.Text.Unicode;
+        namespace CushtyUI.Text.Unicode;
 
         {body}
         """.ReplaceLineEndings("\n");

@@ -3,8 +3,7 @@
 // searched too; a match picked opens its page, scrolls to it and lights it.
 
 using System.Diagnostics;
-using GpuCs;
-using GpuCs.UI;
+using CushtyUI;
 
 public sealed partial class GalleryApp
 {
@@ -165,7 +164,7 @@ public sealed partial class GalleryApp
         return before + 1;
     }
 
-    private static GpuCs.Imaging.VectorPath IconOf(SearchHit hit) => hit.Rank switch
+    private static CushtyUI.Imaging.VectorPath IconOf(SearchHit hit) => hit.Rank switch
     {
         SearchRank.Title => Look.Hash,
         SearchRank.Name => Look.Toggle,

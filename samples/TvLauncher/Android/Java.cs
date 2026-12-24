@@ -1,8 +1,8 @@
-using GpuCs.Platform.Android;
+using CushtyUI.Platform.Android;
 
 /// <summary>
-/// What the launcher needs of JNI past gpu-cs's own (<see cref="Jni"/>, compiled in from its source): a thread to call
-/// on, methods called by name, and fields.
+/// What the launcher needs of JNI past CushtyUI's own (<see cref="Jni"/>, compiled in from its source): a thread to
+/// call on, methods called by name, and fields.
 /// </summary>
 internal static unsafe class Java
 {

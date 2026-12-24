@@ -1,0 +1,32 @@
+<!-- Each OS's unused shaders left out of a trimmed executable: build/CushtyUI.App.targets sets the switches by the
+     runtime identifier. The SPIR-V stays everywhere: Vulkan draws on Windows and Linux. -->
+<linker>
+  <assembly fullname="CushtyUI.Platform">
+    <!-- Direct3D 11's, on Windows -->
+    <resource name="Shaders/blur.frag.dxbc" action="remove" feature="CushtyUI.Shaders.Dxbc" featurevalue="false" />
+    <resource name="Shaders/blur.vert.dxbc" action="remove" feature="CushtyUI.Shaders.Dxbc" featurevalue="false" />
+    <resource name="Shaders/clear.frag.dxbc" action="remove" feature="CushtyUI.Shaders.Dxbc" featurevalue="false" />
+    <resource name="Shaders/clear.vert.dxbc" action="remove" feature="CushtyUI.Shaders.Dxbc" featurevalue="false" />
+    <resource name="Shaders/quad.frag.dxbc" action="remove" feature="CushtyUI.Shaders.Dxbc" featurevalue="false" />
+    <resource name="Shaders/quad.vert.dxbc" action="remove" feature="CushtyUI.Shaders.Dxbc" featurevalue="false" />
+    <!-- SDL_GPU's on Direct3D 12, on Windows in SDL's windows -->
+    <resource name="Shaders/blur.frag.dxil" action="remove" feature="CushtyUI.Shaders.Dxil" featurevalue="false" />
+    <resource name="Shaders/blur.vert.dxil" action="remove" feature="CushtyUI.Shaders.Dxil" featurevalue="false" />
+    <resource name="Shaders/clear.frag.dxil" action="remove" feature="CushtyUI.Shaders.Dxil" featurevalue="false" />
+    <resource name="Shaders/clear.vert.dxil" action="remove" feature="CushtyUI.Shaders.Dxil" featurevalue="false" />
+    <resource name="Shaders/quad.frag.dxil" action="remove" feature="CushtyUI.Shaders.Dxil" featurevalue="false" />
+    <resource name="Shaders/quad.vert.dxil" action="remove" feature="CushtyUI.Shaders.Dxil" featurevalue="false" />
+    <!-- SDL_GPU's on Metal, on Apple's systems -->
+    <resource name="Shaders/blur.frag.msl" action="remove" feature="CushtyUI.Shaders.Msl" featurevalue="false" />
+    <resource name="Shaders/blur.vert.msl" action="remove" feature="CushtyUI.Shaders.Msl" featurevalue="false" />
+    <resource name="Shaders/clear.frag.msl" action="remove" feature="CushtyUI.Shaders.Msl" featurevalue="false" />
+    <resource name="Shaders/clear.vert.msl" action="remove" feature="CushtyUI.Shaders.Msl" featurevalue="false" />
+    <resource name="Shaders/quad.frag.msl" action="remove" feature="CushtyUI.Shaders.Msl" featurevalue="false" />
+    <resource name="Shaders/quad.vert.msl" action="remove" feature="CushtyUI.Shaders.Msl" featurevalue="false" />
+    <!-- OpenGL ES's, on Linux -->
+    <resource name="Shaders/blur.frag.glsl" action="remove" feature="CushtyUI.Shaders.Glsl" featurevalue="false" />
+    <resource name="Shaders/blur.vert.glsl" action="remove" feature="CushtyUI.Shaders.Glsl" featurevalue="false" />
+    <resource name="Shaders/quad.frag.glsl" action="remove" feature="CushtyUI.Shaders.Glsl" featurevalue="false" />
+    <resource name="Shaders/quad.vert.glsl" action="remove" feature="CushtyUI.Shaders.Glsl" featurevalue="false" />
+  </assembly>
+</linker>

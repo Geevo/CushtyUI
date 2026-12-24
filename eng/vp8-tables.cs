@@ -1,4 +1,4 @@
-// Writes src/GpuCs.Imaging.Codecs/Vp8Tables.g.cs: VP8's probability and quantizer tables.
+// Writes src/CushtyUI.Imaging.Codecs/Vp8Tables.g.cs: VP8's probability and quantizer tables.
 //
 // The tables are RFC 6386's (sections 13.5, 11.5, 13.4 and 14.1). They are read here from libwebp's source, which
 // native/fetch.sh fetches with SDL_image, so that 2,400 numbers are copied by a program and not by hand. The output is
@@ -9,7 +9,7 @@ using System.Globalization;
 using System.Text.RegularExpressions;
 
 const int Columns = 120;
-const string Output = "src/GpuCs.Imaging.Codecs/Vp8Tables.g.cs";
+const string Output = "src/CushtyUI.Imaging.Codecs/Vp8Tables.g.cs";
 string source = args.Length > 0 ? args[0] : "native/src/sdl_image/external/libwebp/src";
 
 const int Probabilities = 4 * 8 * 3 * 11;
@@ -24,7 +24,7 @@ string text = $$"""
     // Written by eng/vp8-tables.cs from the tables of RFC 6386 as libwebp's source holds them. Do not edit.
     // </auto-generated>
 
-    namespace GpuCs.Imaging.Codecs;
+    namespace CushtyUI.Imaging.Codecs;
 
     internal static class Vp8Tables
     {

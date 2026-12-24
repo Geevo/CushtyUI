@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Writes the JPEG files the image decoder's tests compare on, into tests/GpuCs.Tests/Images/jpeg.
+"""Writes the JPEG files the image decoder's tests compare on, into tests/CushtyUI.Tests/Images/jpeg.
 
     eng/jpeg-test-images.py
 
@@ -13,7 +13,7 @@ import random
 from PIL import Image, ImageDraw
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OUT = os.path.join(REPO, "tests", "GpuCs.Tests", "Images", "jpeg")
+OUT = os.path.join(REPO, "tests", "CushtyUI.Tests", "Images", "jpeg")
 
 
 def picture(width, height, seed):

@@ -2,10 +2,9 @@
 // Markdown, HTML and plain text it holds, pasting from a web page, a word processor, webmail and a README,
 // Markdown formatted as it is typed, and an empty editor's placeholder.
 
-using GpuCs;
-using GpuCs.Imaging;
-using GpuCs.Text;
-using GpuCs.UI;
+using CushtyUI;
+using CushtyUI.Imaging;
+using CushtyUI.Text;
 
 public sealed partial class RichPage : GalleryView
 {
@@ -308,7 +307,7 @@ public static class GalleryFonts
         "/usr/share/fonts/truetype/dejavu/DejaVuSerif-{0}.ttf",
     ];
 
-    public static void Add(GpuCs.Text.FreeType.FontLibrary fonts)
+    public static void Add(CushtyUI.Text.FreeType.FontLibrary fonts)
     {
         foreach (string pattern in SerifFiles)
         {
@@ -325,7 +324,7 @@ public static class GalleryFonts
         }
     }
 
-    private static FontId? Face(GpuCs.Text.FreeType.FontLibrary fonts, string pattern, string face)
+    private static FontId? Face(CushtyUI.Text.FreeType.FontLibrary fonts, string pattern, string face)
     {
         string path = string.Format(pattern, face);
         return File.Exists(path) ? fonts.Add(path) : null;

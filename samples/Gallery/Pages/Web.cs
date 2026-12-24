@@ -5,9 +5,8 @@
 // it finds in the page and zooms it.
 // Headless it shows the address it would open.
 
-using GpuCs;
-using GpuCs.Text;
-using GpuCs.UI;
+using CushtyUI;
+using CushtyUI.Text;
 
 public sealed partial class WebPage : GalleryView
 {
@@ -428,9 +427,9 @@ internal static class OwnPages
         <p id="answer">No answer yet.</p>
         <script>
           let count = 0;
-          document.getElementById('send').onclick = () => gpucs.postMessage('click ' + (++count));
-          gpucs.addEventListener('message', e => document.getElementById('answer').textContent = e.data);
-          gpucs.postMessage('hello');
+          document.getElementById('send').onclick = () => cushtyui.postMessage('click ' + (++count));
+          cushtyui.addEventListener('message', e => document.getElementById('answer').textContent = e.data);
+          cushtyui.postMessage('hello');
         </script>
         </body></html>
         """;

@@ -54,7 +54,7 @@ void ReadResize(string log)
 
     foreach (string line in File.ReadLines(log))
     {
-        // gpu-cs's own Wayland window names no interface for its new ids, so the trace shows them as [unknown]#N.
+        // CushtyUI's own Wayland window names no interface for its new ids, so the trace shows them as [unknown]#N.
         if (Find(line, @"get_xdg_surface\(new id (?:xdg_surface|\[unknown\])#(\d+), wl_surface#(\d+)\)") is { } made)
         {
             windowId ??= made[1].Value;

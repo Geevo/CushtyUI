@@ -2,8 +2,7 @@
 // absolute placement, tabs, expanders and accordions. Every stage is live: change a setting and the boxes spring to
 // their places.
 
-using GpuCs;
-using GpuCs.UI;
+using CushtyUI;
 
 public sealed partial class LayoutPage(GalleryApp app) : GalleryView
 {

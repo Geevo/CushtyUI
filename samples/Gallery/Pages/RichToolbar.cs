@@ -1,10 +1,9 @@
 // The rich editor's formatting toolbar and its link dialog, shared by the Rich editor and Editor pages: marks,
 // blocks, indents, a link, clear formatting, undo and redo, each on the document the page gives it.
 
-using GpuCs;
-using GpuCs.Imaging;
-using GpuCs.Text;
-using GpuCs.UI;
+using CushtyUI;
+using CushtyUI.Imaging;
+using CushtyUI.Text;
 
 /// <summary>A toolbar for the document <paramref name="document"/> gives as each press comes: a page with tabs gives
 /// the open one.</summary>
@@ -139,7 +138,7 @@ public sealed partial class RichToolbar(GalleryApp app, Func<RichTextState> docu
                 explanation = "The address goes in at the caret, as a link.";
             }
 
-            using (Dialog().OnDismiss(toolbar.CancelLinkCommand).LabelledBy("gpu-cs.dialog.title"))
+            using (Dialog().OnDismiss(toolbar.CancelLinkCommand).LabelledBy("cushtyui.dialog.title"))
             {
                 DialogTitle(editing ? "Edit the link" : "Add a link");
                 Text(explanation).Muted().Wrap();

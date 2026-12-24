@@ -1,10 +1,10 @@
-# gpu-cs reference
+# CushtyUI reference
 
 A minimal, NativeAOT-first, GPU-accelerated UI framework for C# and .NET (10 and 11).
-The windows and input are gpu-cs's own: on user32 on Windows, on AppKit on macOS, and on Linux Wayland in a Wayland session, else X11 (`GPUCS_PLATFORM=wayland` or `x11` picks one as the app starts). gpu-cs draws with D3D11 itself on Windows, Vulkan or OpenGL ES 3.0 itself on Linux and Metal itself on macOS, with precompiled offline shaders. An app has no native library in it or beside it, and no bundled graphics runtime.
+The windows and input are CushtyUI's own: on user32 on Windows, on AppKit on macOS, and on Linux Wayland in a Wayland session, else X11 (`CUSHTY_PLATFORM=wayland` or `x11` picks one as the app starts). CushtyUI draws with D3D11 itself on Windows, Vulkan or OpenGL ES 3.0 itself on Linux and Metal itself on macOS, with precompiled offline shaders. An app has no native library in it or beside it, and no bundled graphics runtime.
 Animation runs on a render thread that owns analytic springs, so the app never re-runs to advance motion.
 
-![The Gallery's home page](../tests/GpuCs.Tests/Goldens/page-home-dark@1x.png)
+![The Gallery's home page](../tests/CushtyUI.Tests/Goldens/page-home-dark@1x.png)
 
 ## The element API
 
@@ -51,10 +51,10 @@ the state changes, so none re-runs `Render`.
   panels; `Page` is a `View` that is one of the app's pages) inherit `UiApp` / `UiView` and expose both the core primitives and the built-in widgets (`Row`,
   `Column`, `Text`, `Button`, `Card`, `Table`, `Colors`, `Below`, `Shortcut`, `Divider`, ...) directly as `protected`
   methods with zero runtime overhead (`AggressiveInlining`) — no `ui.` prefix and no `Ui<Command>` parameter
-  threading. Apps building a custom design system on `GpuCs.Primitives` alone can inherit `UiApp` / `UiView` directly.
+  threading. Apps building a custom design system on the primitives alone (the `CushtyUI` project) inherit `UiApp` / `UiView` directly.
   Compose child views with `Place(_sidebar)`, which renders one where the call is (a `using` nests, a `Place`
   puts a view there), share look presets via extension
-  methods on `Element` (aliased to `Element<Command>` by `GpuCs.App.targets`, as `Container` is to
+  methods on `Element` (aliased to `Element<Command>` by `CushtyUI.App.targets`, as `Container` is to
   `Container<Command>`), and wire clicks with `[Command]`
   methods on a `partial` class (`SwitchCommand`, `PickSizeCommand(size)` for one taking a value, `MoveCommand(card, -1)` for
   one taking two: two ints, an int and an enum, or a reference and one such value). A command reaches the window in bare calls, as a render does: `Now`, `Focus("email")`,
@@ -69,7 +69,7 @@ the state changes, so none re-runs `Render`.
   children. Builders such as `Row`, `Column`, and `Card` open as they are made and return a `Container`, which the
   `using` closes; `Box`, `Text` and `Button` add a leaf, an `Element`, which goes in no `using`: one round it
   doesn't compile. A container takes every setting an element does and is one where an element is asked for.
-  GPUCS009 catches a container made with no `using` to close it. The `using` is .NET's scope pattern, as in
+  CUSHTY009 catches a container made with no `using` to close it. The `using` is .NET's scope pattern, as in
   `using (logger.BeginScope(...))`: it closes what was opened, here a container, at its closing brace, and the
   container is a struct, so a page allocates nothing for it.
   What an element is goes in the call: its own content
@@ -143,7 +143,7 @@ the state changes, so none re-runs `Render`.
 - **Work on other threads.** `Post(command)` is safe from any thread and wakes the window without allocating: a
   server's stream read on a task of its own posts each event so, and isn't counted as the app's work, so a headless
   `settle` doesn't wait on it (`wait "Reply" 5` waits for what it brings). `Started(ui)` runs once before the first
-  render as a command does, so the first load awaits there, not in the constructor (GPUCS014).
+  render as a command does, so the first load awaits there, not in the constructor (CUSHTY014).
   `Run(async () => await Fetch(), result => LoadedCommand, e => FailedCommand)` runs the work on the thread pool
   and runs the command on the app thread. A page has these as the app does (`Post`, `Run`, `TrackWork` for work
   begun and not awaited, `WaitingOnUser`), as it has every call a command makes that finds an element by id
@@ -154,8 +154,8 @@ the state changes, so none re-runs `Render`.
 - **An `await` in a command carries on on the app thread**, as an event handler's does, and the window renders again after it:
   `[Command] async void Refresh() { _loading = true; _files = await LoadAsync(); _loading = false; }`. So never
   wait on a task on the app thread (`.Result`, `.Wait()`, `.GetAwaiter().GetResult()`): its await waits for the
-  thread the wait holds and the window hangs (GPUCS015); await it. Only change the page's state there; a field set from another thread is a race nothing reports. Two searches in
-  flight can answer in either order: a headless host given `ShuffleSeed` (or `GPUCS_HEADLESS_SHUFFLE=random`)
+  thread the wait holds and the window hangs (CUSHTY015); await it. Only change the page's state there; a field set from another thread is a race nothing reports. Two searches in
+  flight can answer in either order: a headless host given `ShuffleSeed` (or `CUSHTY_HEADLESS_SHUFFLE=random`)
   runs what's waiting in an order the seed picks and prints the seed, so a page that shows a stale answer is
   caught; keep a count of what was asked and drop an answer that isn't the newest.
 - **Window settings live on the app**: `Theme`, `ReducedMotion` and `ReducedTransparency`. Set them before
@@ -196,7 +196,7 @@ the state changes, so none re-runs `Render`.
 - **Ids.** An element is known by the line that made it, and among elements from one line (a loop) by which
   one it is, so a part shown or hidden above it doesn't move it and most elements need no id. Give one to
   - a loop's rows that can be added, removed or moved, so each keeps its focus, typed text and motion
-    (`id: order.Id`, a number, a string or a `Guid`, taken with nothing made; GPUCS004 and `check` ask for it);
+    (`id: order.Id`, a number, a string or a `Guid`, taken with nothing made; CUSHTY004 and `check` ask for it);
   - anything found by name: `id: "label"` with `LabelledBy("label")`, `Focus("email")`, `ScrollTo("list", y)`;
     `Focus` on what doesn't take the focus (a `Field`, a card) focuses the first thing inside it that does;
   - one element made on two lines (an `if` and its `else`) that should stay one rather than be made again;
@@ -214,7 +214,7 @@ the state changes, so none re-runs `Render`.
 
   using (Field("Email address"))
   {
-      TextField(_email, "name@gpucs.test", id: "email");  // Focus("email") uses this id
+      TextField(_email, "name@cushtyui.test", id: "email");  // Focus("email") uses this id
   }
   ```
 
@@ -272,7 +272,7 @@ the state changes, so none re-runs `Render`.
   (`ReadOnlySpan<char> Activity() => Format($"{shells} shells")`), held until the next render. A `string` built with `$""` and passed
   anywhere else allocates on every render. A hole is formatted into the text itself when its value is a number, a
   date, an enum, a `bool` or text; a tuple, or a record or a struct with no `ToString` of its own, makes a string, and
-  GPUCS001 says so.
+  CUSHTY001 says so.
 - **Opacity fades the whole element.** `.Opacity(0.5f)` (and a disabled control's dimming) fades an element and
   everything in it as one picture, as CSS's `opacity` does: a faded card's fill doesn't show through its text.
   Where the parts don't overlap that is drawn part by part at no cost; where they do, the element is drawn into
@@ -501,13 +501,13 @@ Checkbox("Reviewed", task.Done, ToggleCommand(task.Id)).ReadOnly();             
 An image measures as an empty box until it has decoded, then the window lays out again by itself. A file
 that is missing or isn't an image draws nothing; `_photo.Error` says why and the dump shows `failed`.
 An app decodes every format. One that knows which it shows can list them, and the other decoders stay out of its
-executable (about 140 KB for all six): `<GpuCsImageFormats>png;jpeg</GpuCsImageFormats>` (`webp`, `gif`, `bmp`,
+executable (about 140 KB for all six): `<CushtyImageFormats>png;jpeg</CushtyImageFormats>` (`webp`, `gif`, `bmp`,
 `qoi`, `tga`; PNG and SVG always; an SVG's `<text>` isn't drawn: save it as paths). A GIF in an app that listed only those fails with an `Error` that says so.
 
-Web pages, drawn by the browser engine the system has (WebView2 on Windows, WKWebView on macOS; gpu-cs ships none):
+Web pages, drawn by the browser engine the system has (WebView2 on Windows, WKWebView on macOS; CushtyUI ships none):
 
 ```csharp
-private readonly WebViewState _web = new("https://gpucs.test/");    // or new() and _web.ShowHtml(html)
+private readonly WebViewState _web = new("https://cushtyui.test/");    // or new() and _web.ShowHtml(html)
 
 WebView(_web, ChangedCommand).Grow();       // ChangedCommand runs when its address, title, loading or history change
 
@@ -521,7 +521,7 @@ private void Changed()
 // _web.AllowNavigation = address => ...;   // false cancels; _web.NewWindow = address => ... (true: the app took it)
 ```
 
-In the page, `gpucs.postMessage(text)` sends the app a message and `gpucs.addEventListener('message', e => ...)`
+In the page, `cushtyui.postMessage(text)` sends the app a message and `cushtyui.addEventListener('message', e => ...)`
 hears `PostMessage`'s. The page is untrusted: it shows http, https, about and data addresses, `file:` only with
 `new WebViewSettings { Files = true }`, and an app's own schemes (`Schemes = ["myapp"]`) go to `AllowNavigation`
 and nowhere else; a link the page opens in a new window goes to the system's browser when the person clicked it and
@@ -542,7 +542,7 @@ keeps none of it (2 KB in the Notes app's NativeAOT executable).
 On macOS (12 or later) the page is a `WKWebView` placed on the element in the window's own view, between the
 window's Metal layer and a second one over it where the app draws what comes after the page (popups, a dialog's
 scrim, shadows), so they dim and fade over it as over the rest; with the same Tab order, focus, menus, downloads, sign-in, certificates, find, zoom, print, PDF,
-cookies and the app's own address (`gpucs-app://app/`). WebKit is opened only when a page is first shown. What the
+cookies and the app's own address (`cushtyui-app://app/`). WebKit is opened only when a page is first shown. What the
 Mac can't do: `SetMuted` and the audio state (WebKit has no call for them); location, notification and clipboard
 asks (it answers them itself); `Find` counts its matches by a script in the page, and the active one as the
 person steps; the page's corners and a fade are not followed, only where its rectangle moves.
@@ -1161,7 +1161,7 @@ takes the chain as any (`using (Content(folder.Name).Pad(24).Gap(12))`), the win
 reader, named after it, and the window's title, in its title bar and the task switcher. An app that shows one page at
 a time places the page (`Place(_inbox)`, a `Page`) and each page has its own `Content`, so the title follows the
 page; a render with none gives the window back its `Title`. `WindowTitle(text)` alone renames the window without a
-landmark (a dirty marker on a document's name). A second `Content` in one render is GPUCS016 (one in an if and one in its else, or in two cases, is a page
+landmark (a dirty marker on a document's name). A second `Content` in one render is CUSHTY016 (one in an if and one in its else, or in two cases, is a page
 showing one or the other), and one anywhere in the window `check`'s `two-content`. A mouse's side buttons
 come as the keys `Keys.BrowserBack` and `Keys.BrowserForward`, as a keyboard's Back and Forward keys do, so
 `Shortcut(Keys.BrowserBack, BackCommand)` takes both, a focused text field too.
@@ -1274,7 +1274,7 @@ or a theme switch makes them again.
 Glyphs are fitted to the pixel grid before they're drawn. On Windows a TrueType font's own instructions do it, at
 whole-pixel sizes, run as a grayscale renderer runs them (mostly up and down, so text still sits on subpixel
 positions): Segoe UI, Arial or Calibri at 9 to 12 px come out darker and crisper than by light hinting. Elsewhere,
-and at fractional sizes, the light auto-hinter does it. `GPUCS_HINTING=light` or `instructions`, or a `FontLibrary`'s
+and at fractional sizes, the light auto-hinter does it. `CUSHTY_HINTING=light` or `instructions`, or a `FontLibrary`'s
 `Hinting`, picks one; old CJK fonts built from strokes their instructions place always use them.
 
 Transforms and grid:
@@ -1375,7 +1375,7 @@ coordinates, its size in logical px) and `TopMost` are the same: asked now, done
 the window's own bounds while it is neither maximized, minimized nor full screen, and the last of those it had
 otherwise. `Window.Screen` is the screen it's on (name, scale, refresh rate, its bounds and work area where the
 system says), `Window.Scale` its pixels to a logical px, `Window.IsActive` whether it has the keyboard, and
-`Window.Native` the platform's handle (an HWND, a wl_surface, an X11 window id) for what gpu-cs doesn't do.
+`Window.Native` the platform's handle (an HWND, a wl_surface, an X11 window id) for what CushtyUI doesn't do.
 `Window.RequestAttention()` flashes its task bar button or marks it urgent, when it isn't the active window;
 `Window.RequestClose()` asks the app (`OnCloseRequested(ui, CloseReason.App)`), as the close button would, where
 `CloseWindow()` closes it without asking.
@@ -1452,7 +1452,7 @@ theirs, and it resizes from as far outside the edge as they do and not from insi
 desktop's too, where it puts them: Breeze's circles that light at once, in the order kwinrc's `ButtonsOnLeft`
 and `ButtonsOnRight` give, or libadwaita's round buttons that fade in over GTK's transition, laid out by GNOME's
 `button-layout` (read from the settings portal) or GTK's `gtk-decoration-layout`; close asks `OnCloseRequested`.
-Under libadwaita the bar fades to half while the window is inactive, as a header bar does. `GPUCS_FRAME_STYLE=breeze`,
+Under libadwaita the bar fades to half while the window is inactive, as a header bar does. `CUSHTY_FRAME_STYLE=breeze`,
 `adwaita` or `windows` picks one. A compositor that can't minimise or maximise a window (a tiling one) says so, and
 `WindowButtons` leaves those buttons out (`Window.Capabilities`), as it does those `WindowOptions` leaves out. On X11 it resizes from 6 px inside and has no
 shadow; macOS isn't done.
@@ -1468,9 +1468,9 @@ the border a few pixels outside its left, right and bottom edges and from the to
 ## The app's words in other languages
 
 A folder `Strings` in the app holds a text file a language, named by its tag. The source language's (`en.txt`, or
-`<GpuCsSourceLanguage>de</GpuCsSourceLanguage>`'s) declares each key, the types of its holes and its words; the
-others translate it. At build time gpu-cs's generator makes a class `Strings` of them (the folder's name; another
-with `<GpuCsStrings>Words</GpuCsStrings>`), in the global namespace, so every page sees it. Nothing is read at run
+`<CushtySourceLanguage>de</CushtySourceLanguage>`'s) declares each key, the types of its holes and its words; the
+others translate it. At build time CushtyUI's generator makes a class `Strings` of them (the folder's name; another
+with `<CushtyStrings>Words</CushtyStrings>`), in the global namespace, so every page sees it. Nothing is read at run
 time and nothing is looked up by name.
 
 ```text
@@ -1525,15 +1525,15 @@ same where the app doesn't have their language and shows its own in place of it:
 `09.03.2026` for someone in Germany. In another language that was asked for (`Language = "fr"`) they are written as
 that language does, with the person's currency. For money in a currency of the
 data's own, give the culture: `Text(euros, $"{price:C}")`. The other languages' data is CLDR's, written by the
-generator into the app for each it ships, and for no other. gpu-cs has it for French, German, Spanish, Arabic (Latin digits) and
+generator into the app for each it ships, and for no other. CushtyUI has it for French, German, Spanish, Arabic (Latin digits) and
 Hebrew; English, and a language it has no data for, take English names of months and days and the
 person's own numbers, short dates and clock. A hole with no culture in a render's text
 (`Text($"{total:N2}")`, `Format(...)`, a label) is written this way, read as `AppLanguage.Culture`; the
 process's own culture doesn't change, so what the app writes to a log or a file stays as it was.
 
-gpu-cs's own words, a dialog's OK and Cancel, a date field's month buttons, a chip's remove button, are English, and
-in each language the app ships that gpu-cs has them in (French so far): an app shipping `fr.txt` shows `Annuler`,
-one that doesn't carries none of it. A line `GpuCs.Cancel = Laisser` in the app's file changes one, in any language.
+CushtyUI's own words, a dialog's OK and Cancel, a date field's month buttons, a chip's remove button, are English, and
+in each language the app ships that CushtyUI has them in (French so far): an app shipping `fr.txt` shows `Annuler`,
+one that doesn't carries none of it. A line `CushtyUI.Cancel = Laisser` in the app's file changes one, in any language.
 
 ```csharp
 using (Content(Strings.Notes).Pad(24).Gap(12))
@@ -1559,7 +1559,7 @@ renders again. `Strings.Languages` lists what ships, each named in itself (`Fran
 (`samples/Gallery/Pages/SettingsPage.cs` has one). At start the language is the system's preferred one (Windows'
 first UI language, `LANGUAGE`, `LC_ALL`, `LC_MESSAGES` or `LANG` elsewhere), or `DesktopOptions.Language`; a
 headless script shows the source language until `lang fr`, and `lang` alone says which it is and what ships.
-`GPUCS_LANG=fr` in the environment starts any build in that language. A web app starts in the browser's first
+`CUSHTY_LANG=fr` in the environment starts any build in that language. A web app starts in the browser's first
 language (`navigator.languages`), and the page's `lang` and `dir` follow what it shows.
 
 A debug build has two pseudo languages more, made from the source file: `lang pseudo` shows every key's words a
@@ -1571,7 +1571,7 @@ date or a time (`Text($"{day:dddd d MMMM}")`) pass, as the region gives them. `l
 language the app opened in. On a page showing words from keys, `sweep` checks each size in both after the usual
 passes, and says what they found that the others didn't (`[800x600 light pseudo]`), the first few words from no key
 with it: `sweep untranslated` lists them all, `sweep -untranslated` none. `sweep fr ar` checks in the languages named. A release build has neither
-(`-p:GpuCsPseudoLanguages=true` adds them).
+(`-p:CushtyPseudoLanguages=true` adds them).
 
 In a language written right to left (Arabic, Hebrew, Persian, Urdu, `pseudo-rtl`) the window is laid out turned
 round: a row's first child at its right, text aligned to the right, the sidebar on the right, the scrollbar on the
@@ -1595,15 +1595,15 @@ language), and a screen reader reads it in that language: UI Automation's cultur
 `lang` say it, as they say the window's language for the rest.
 
 `lang report` in a debug build lists, for a translator, each language the app ships, how many of the source's keys
-it has and the ones it lacks; the build's GPUCS019 warnings say the same at each file.
+it has and the ones it lacks; the build's CUSHTY019 warnings say the same at each file.
 
-The build checks the files at their lines: GPUCS017 a translated key the source lacks (with the nearest key),
-GPUCS018 a line it can't use (a hole the key doesn't take, a type it can't hold, a translation redeclaring holes, a
-plural with no `other`), GPUCS019 the keys a translation lacks, shown in the source language until translated, and
-GPUCS020 a plural form the language uses that a key lacks, or a language gpu-cs has no plural rule for yet, and
-GPUCS021 a format that doesn't suit its hole (`{name:N0}` on a string, `{count:dddd}` on a number). In the pages of
-an app with a `Strings` folder, GPUCS022 (info) points at words passed as they are written, `Text("Save")`,
-`label: "Close"`, with the key to add, and GPUCS023 (info) at a sentence made of two keys, `$"{Strings.New}
+The build checks the files at their lines: CUSHTY017 a translated key the source lacks (with the nearest key),
+CUSHTY018 a line it can't use (a hole the key doesn't take, a type it can't hold, a translation redeclaring holes, a
+plural with no `other`), CUSHTY019 the keys a translation lacks, shown in the source language until translated, and
+CUSHTY020 a plural form the language uses that a key lacks, or a language CushtyUI has no plural rule for yet, and
+CUSHTY021 a format that doesn't suit its hole (`{name:N0}` on a string, `{count:dddd}` on a number). In the pages of
+an app with a `Strings` folder, CUSHTY022 (info) points at words passed as they are written, `Text("Save")`,
+`label: "Close"`, with the key to add, and CUSHTY023 (info) at a sentence made of two keys, `$"{Strings.New}
 {Strings.Messages}"`, which another language may need in another order. The
 rules it has: English, German, Dutch, the Nordic languages, Finnish, Estonian, Greek, Hungarian, Turkish,
 Bulgarian, Spanish, Italian, Portuguese, French, Polish, Russian, Ukrainian, Czech, Slovak, Arabic, Hebrew,
@@ -1614,28 +1614,28 @@ Japanese, Chinese, Korean, Vietnamese, Thai, Indonesian and Malay.
 | | Version / note |
 |---|---|
 | .NET SDK | 10 or 11 |
-| Images | None: PNG, JPEG, WebP, GIF, BMP, QOI, TGA and SVG are decoded in C# (`BuiltInDecoder`); all of them unless the project lists fewer in `GpuCsImageFormats` |
-| GPU | D3D11 (Windows; where it can't start, Vulkan), Vulkan or OpenGL ES 3.0 (Linux, gpu-cs's own), Metal (macOS, gpu-cs's own), WebGPU or WebGL 2 (browsers). On Linux a GPU comes before the CPU whichever API reaches it: Vulkan on a GPU, then OpenGL ES on a GPU (a virtual machine, an older GPU or a remote session with no Vulkan driver for it), then Vulkan on the CPU (lavapipe), then OpenGL ES on it (llvmpipe), and the other API where the one picked can't start; on the CPU motion is reduced. `GPUCS_RENDERER=vulkan`, `gles` or `metal` names one. In a browser WebGL 2 draws where WebGPU can't start (`?webgl` in the page's address asks for it). Tried on NVIDIA under Windows and on NVIDIA and Intel under Linux, not yet on AMD. |
-| Fonts and shaping | None: reading, hinting, rasterizing, colour glyphs and shaping are in C# (`GpuCs.Text.Fonts`) |
-| Bidi, line and word breaking | None: UAX #9, #14 and #29 are in C# (`GpuCs.Text.Unicode`, Unicode 17.0.0) |
-| ICU, fontconfig | Optional system libraries for Thai, Lao, Khmer and Myanmar word breaking and for font fallback (`libicuuc.so.NN`, `libfontconfig.so.1`). Without them those scripts break at spaces and fallback fonts come from a fixed list. `GPUCS_FONT_FALLBACK=0` turns fallback discovery off; `GPUCS_ICU=0` turns ICU off; `GPUCS_COLOR_EMOJI=0` turns colour emoji off |
-| A font | Noto Sans or DejaVu Sans in the usual system paths, Segoe UI on Windows, Arial on macOS. Override with `GPUCS_FONT` / `GPUCS_FONT_BOLD` / `GPUCS_FONT_ITALIC` / `GPUCS_FONT_BOLD_ITALIC`; a monospace face (Noto Sans Mono, Liberation Mono, DejaVu Sans Mono, Consolas, Menlo) with `GPUCS_FONT_MONO` |
+| Images | None: PNG, JPEG, WebP, GIF, BMP, QOI, TGA and SVG are decoded in C# (`BuiltInDecoder`); all of them unless the project lists fewer in `CushtyImageFormats` |
+| GPU | D3D11 (Windows; where it can't start, Vulkan), Vulkan or OpenGL ES 3.0 (Linux, CushtyUI's own), Metal (macOS, CushtyUI's own), WebGPU or WebGL 2 (browsers). On Linux a GPU comes before the CPU whichever API reaches it: Vulkan on a GPU, then OpenGL ES on a GPU (a virtual machine, an older GPU or a remote session with no Vulkan driver for it), then Vulkan on the CPU (lavapipe), then OpenGL ES on it (llvmpipe), and the other API where the one picked can't start; on the CPU motion is reduced. `CUSHTY_RENDERER=vulkan`, `gles` or `metal` names one. In a browser WebGL 2 draws where WebGPU can't start (`?webgl` in the page's address asks for it). Tried on NVIDIA under Windows and on NVIDIA and Intel under Linux, not yet on AMD. |
+| Fonts and shaping | None: reading, hinting, rasterizing, colour glyphs and shaping are in C# (`CushtyUI.Text.Fonts`) |
+| Bidi, line and word breaking | None: UAX #9, #14 and #29 are in C# (`CushtyUI.Text.Unicode`, Unicode 17.0.0) |
+| ICU, fontconfig | Optional system libraries for Thai, Lao, Khmer and Myanmar word breaking and for font fallback (`libicuuc.so.NN`, `libfontconfig.so.1`). Without them those scripts break at spaces and fallback fonts come from a fixed list. `CUSHTY_FONT_FALLBACK=0` turns fallback discovery off; `CUSHTY_ICU=0` turns ICU off; `CUSHTY_COLOR_EMOJI=0` turns colour emoji off |
+| A font | Noto Sans or DejaVu Sans in the usual system paths, Segoe UI on Windows, Arial on macOS. Override with `CUSHTY_FONT` / `CUSHTY_FONT_BOLD` / `CUSHTY_FONT_ITALIC` / `CUSHTY_FONT_BOLD_ITALIC`; a monospace face (Noto Sans Mono, Liberation Mono, DejaVu Sans Mono, Consolas, Menlo) with `CUSHTY_FONT_MONO` |
 
 ## Build, test, run
 
 ```bash
 dotnet build
-dotnet run --project tests/GpuCs.Tests -c Release   # about 2,300 tests (springs, compositor, tree, layout, text, scroll, focus, controls, lists, 0-alloc, goldens, semantics, AT-SPI)
-dotnet run --project tests/GpuCs.Analyzers.Tests -c Release   # the analyzers' rules, under JIT
+dotnet run --project tests/CushtyUI.Tests -c Release   # about 2,300 tests (springs, compositor, tree, layout, text, scroll, focus, controls, lists, 0-alloc, goldens, semantics, AT-SPI)
+dotnet run --project tests/CushtyUI.Analyzers.Tests -c Release   # the analyzers' rules, under JIT
 dotnet run --project samples/Gallery
 ```
 
-No native library is needed. The tests that compare gpu-cs's C# with SDL and the libraries it replaced, against drift,
-skip without them; those who work on gpu-cs have them (`eng/native.cs`).
+No native library is needed. The tests that compare CushtyUI's C# with SDL and the libraries it replaced, against drift,
+skip without them; those who work on CushtyUI have them (`eng/native.cs`).
 
 Hot reload: under `dotnet watch`, or an IDE's hot reload, an edit to a page is patched into the running app and
 every open window renders again with it, keeping the page's state. It works in a debug build under JIT, which
-`build/GpuCs.App.targets` keeps it on for (an app with `PublishAot` had it off); a published build is never patched.
+`build/CushtyUI.App.targets` keeps it on for (an app with `PublishAot` had it off); a published build is never patched.
 A method holding a `stackalloc` can't be patched, and `dotnet watch` restarts the app for an edit to one: format
 text with `Text($"...")` or `Format($"...")` rather than into a stack buffer. A headless session takes a
 patch up before its next command and says so.
@@ -1647,19 +1647,19 @@ dotnet watch --project samples/Gallery
 NativeAOT, everything linked into one file (10.2 MB for the Gallery on Windows):
 
 ```bash
-dotnet publish samples/Gallery -c Release -p:GpuCsStaticNative=true -o artifacts/gallery && artifacts/gallery/Gallery
+dotnet publish samples/Gallery -c Release -p:CushtyStaticNative=true -o artifacts/gallery && artifacts/gallery/Gallery
 ```
 
 On Linux the executable runs on glibc 2.34 and later (Ubuntu 22.04, Debian 12, RHEL 9, Fedora 35 and on), whatever
 glibc built it: the maths functions glibc has given new versions since are bound to their first ones
 (`build/glibc-floor.c`), and the build fails, naming them, if the executable asks for anything newer.
-`-p:GpuCsGlibcFloor=none` leaves the build machine's versions in.
+`-p:CushtyGlibcFloor=none` leaves the build machine's versions in.
 
 The 0-byte allocation checks only count under NativeAOT, so run the AOT test build before calling
 anything allocation-free:
 
 ```bash
-dotnet publish tests/GpuCs.Tests -c Release -p:GpuCsStaticNative=true -o artifacts/tests-aot && artifacts/tests-aot/GpuCs.Tests
+dotnet publish tests/CushtyUI.Tests -c Release -p:CushtyStaticNative=true -o artifacts/tests-aot && artifacts/tests-aot/CushtyUI.Tests
 ```
 
 ## The Gallery
@@ -1672,35 +1672,35 @@ Web view), in a window drawing its own frame. Ctrl+K searches the pages. `GALLER
 
 | Page | Light | Dark |
 |---|---|---|
-| Home | [light](../tests/GpuCs.Tests/Goldens/page-home-light@1x.png) | [dark](../tests/GpuCs.Tests/Goldens/page-home-dark@1x.png) |
-| Text | [light](../tests/GpuCs.Tests/Goldens/page-text-light@1x.png) | [dark](../tests/GpuCs.Tests/Goldens/page-text-dark@1x.png) |
-| Buttons and choices | [light](../tests/GpuCs.Tests/Goldens/page-buttons-light@1x.png) | [dark](../tests/GpuCs.Tests/Goldens/page-buttons-dark@1x.png) |
-| Fields | [light](../tests/GpuCs.Tests/Goldens/page-fields-light@1x.png) | [dark](../tests/GpuCs.Tests/Goldens/page-fields-dark@1x.png) |
-| Rich editor | [light](../tests/GpuCs.Tests/Goldens/page-rich-light@1x.png) | [dark](../tests/GpuCs.Tests/Goldens/page-rich-dark@1x.png) |
-| Lists and data | [light](../tests/GpuCs.Tests/Goldens/page-lists-light@1x.png) | [dark](../tests/GpuCs.Tests/Goldens/page-lists-dark@1x.png) |
-| Layout | [light](../tests/GpuCs.Tests/Goldens/page-layout-light@1x.png) | [dark](../tests/GpuCs.Tests/Goldens/page-layout-dark@1x.png) |
-| Menus | [light](../tests/GpuCs.Tests/Goldens/page-menus-light@1x.png) | [dark](../tests/GpuCs.Tests/Goldens/page-menus-dark@1x.png) |
-| Dialogs | [light](../tests/GpuCs.Tests/Goldens/page-dialogs-light@1x.png) | [dark](../tests/GpuCs.Tests/Goldens/page-dialogs-dark@1x.png) |
-| Drawing | [light](../tests/GpuCs.Tests/Goldens/page-drawing-light@1x.png) | [dark](../tests/GpuCs.Tests/Goldens/page-drawing-dark@1x.png) |
-| Motion | [light](../tests/GpuCs.Tests/Goldens/page-motion-light@1x.png) | [dark](../tests/GpuCs.Tests/Goldens/page-motion-dark@1x.png) |
-| Drag and drop | [light](../tests/GpuCs.Tests/Goldens/page-drag-light@1x.png) | [dark](../tests/GpuCs.Tests/Goldens/page-drag-dark@1x.png) |
-| Custom controls | [light](../tests/GpuCs.Tests/Goldens/page-custom-light@1x.png) | [dark](../tests/GpuCs.Tests/Goldens/page-custom-dark@1x.png) |
-| Board | [light](../tests/GpuCs.Tests/Goldens/page-board-light@1x.png) | [dark](../tests/GpuCs.Tests/Goldens/page-board-dark@1x.png) |
-| Inbox | [light](../tests/GpuCs.Tests/Goldens/page-inbox-light@1x.png) | [dark](../tests/GpuCs.Tests/Goldens/page-inbox-dark@1x.png) |
-| Files | [light](../tests/GpuCs.Tests/Goldens/page-files-light@1x.png) | [dark](../tests/GpuCs.Tests/Goldens/page-files-dark@1x.png) |
-| Editor | [light](../tests/GpuCs.Tests/Goldens/page-editor-light@1x.png) | [dark](../tests/GpuCs.Tests/Goldens/page-editor-dark@1x.png) |
-| Stocks | [light](../tests/GpuCs.Tests/Goldens/page-stocks-light@1x.png) | [dark](../tests/GpuCs.Tests/Goldens/page-stocks-dark@1x.png) |
-| RMM | [light](../tests/GpuCs.Tests/Goldens/page-rmm-light@1x.png) | [dark](../tests/GpuCs.Tests/Goldens/page-rmm-dark@1x.png) |
-| Chat | [light](../tests/GpuCs.Tests/Goldens/page-chat-light@1x.png) | [dark](../tests/GpuCs.Tests/Goldens/page-chat-dark@1x.png) |
-| Mail | [light](../tests/GpuCs.Tests/Goldens/page-mail-light@1x.png) | [dark](../tests/GpuCs.Tests/Goldens/page-mail-dark@1x.png) |
-| Settings | [light](../tests/GpuCs.Tests/Goldens/page-settings-light@1x.png) | [dark](../tests/GpuCs.Tests/Goldens/page-settings-dark@1x.png) |
-| Glass | [light](../tests/GpuCs.Tests/Goldens/page-glass-light@1x.png) | [dark](../tests/GpuCs.Tests/Goldens/page-glass-dark@1x.png) |
-| Springs | [light](../tests/GpuCs.Tests/Goldens/page-springs-light@1x.png) | [dark](../tests/GpuCs.Tests/Goldens/page-springs-dark@1x.png) |
-| Web view | [light](../tests/GpuCs.Tests/Goldens/page-web-light@1x.png) | [dark](../tests/GpuCs.Tests/Goldens/page-web-dark@1x.png) |
+| Home | [light](../tests/CushtyUI.Tests/Goldens/page-home-light@1x.png) | [dark](../tests/CushtyUI.Tests/Goldens/page-home-dark@1x.png) |
+| Text | [light](../tests/CushtyUI.Tests/Goldens/page-text-light@1x.png) | [dark](../tests/CushtyUI.Tests/Goldens/page-text-dark@1x.png) |
+| Buttons and choices | [light](../tests/CushtyUI.Tests/Goldens/page-buttons-light@1x.png) | [dark](../tests/CushtyUI.Tests/Goldens/page-buttons-dark@1x.png) |
+| Fields | [light](../tests/CushtyUI.Tests/Goldens/page-fields-light@1x.png) | [dark](../tests/CushtyUI.Tests/Goldens/page-fields-dark@1x.png) |
+| Rich editor | [light](../tests/CushtyUI.Tests/Goldens/page-rich-light@1x.png) | [dark](../tests/CushtyUI.Tests/Goldens/page-rich-dark@1x.png) |
+| Lists and data | [light](../tests/CushtyUI.Tests/Goldens/page-lists-light@1x.png) | [dark](../tests/CushtyUI.Tests/Goldens/page-lists-dark@1x.png) |
+| Layout | [light](../tests/CushtyUI.Tests/Goldens/page-layout-light@1x.png) | [dark](../tests/CushtyUI.Tests/Goldens/page-layout-dark@1x.png) |
+| Menus | [light](../tests/CushtyUI.Tests/Goldens/page-menus-light@1x.png) | [dark](../tests/CushtyUI.Tests/Goldens/page-menus-dark@1x.png) |
+| Dialogs | [light](../tests/CushtyUI.Tests/Goldens/page-dialogs-light@1x.png) | [dark](../tests/CushtyUI.Tests/Goldens/page-dialogs-dark@1x.png) |
+| Drawing | [light](../tests/CushtyUI.Tests/Goldens/page-drawing-light@1x.png) | [dark](../tests/CushtyUI.Tests/Goldens/page-drawing-dark@1x.png) |
+| Motion | [light](../tests/CushtyUI.Tests/Goldens/page-motion-light@1x.png) | [dark](../tests/CushtyUI.Tests/Goldens/page-motion-dark@1x.png) |
+| Drag and drop | [light](../tests/CushtyUI.Tests/Goldens/page-drag-light@1x.png) | [dark](../tests/CushtyUI.Tests/Goldens/page-drag-dark@1x.png) |
+| Custom controls | [light](../tests/CushtyUI.Tests/Goldens/page-custom-light@1x.png) | [dark](../tests/CushtyUI.Tests/Goldens/page-custom-dark@1x.png) |
+| Board | [light](../tests/CushtyUI.Tests/Goldens/page-board-light@1x.png) | [dark](../tests/CushtyUI.Tests/Goldens/page-board-dark@1x.png) |
+| Inbox | [light](../tests/CushtyUI.Tests/Goldens/page-inbox-light@1x.png) | [dark](../tests/CushtyUI.Tests/Goldens/page-inbox-dark@1x.png) |
+| Files | [light](../tests/CushtyUI.Tests/Goldens/page-files-light@1x.png) | [dark](../tests/CushtyUI.Tests/Goldens/page-files-dark@1x.png) |
+| Editor | [light](../tests/CushtyUI.Tests/Goldens/page-editor-light@1x.png) | [dark](../tests/CushtyUI.Tests/Goldens/page-editor-dark@1x.png) |
+| Stocks | [light](../tests/CushtyUI.Tests/Goldens/page-stocks-light@1x.png) | [dark](../tests/CushtyUI.Tests/Goldens/page-stocks-dark@1x.png) |
+| RMM | [light](../tests/CushtyUI.Tests/Goldens/page-rmm-light@1x.png) | [dark](../tests/CushtyUI.Tests/Goldens/page-rmm-dark@1x.png) |
+| Chat | [light](../tests/CushtyUI.Tests/Goldens/page-chat-light@1x.png) | [dark](../tests/CushtyUI.Tests/Goldens/page-chat-dark@1x.png) |
+| Mail | [light](../tests/CushtyUI.Tests/Goldens/page-mail-light@1x.png) | [dark](../tests/CushtyUI.Tests/Goldens/page-mail-dark@1x.png) |
+| Settings | [light](../tests/CushtyUI.Tests/Goldens/page-settings-light@1x.png) | [dark](../tests/CushtyUI.Tests/Goldens/page-settings-dark@1x.png) |
+| Glass | [light](../tests/CushtyUI.Tests/Goldens/page-glass-light@1x.png) | [dark](../tests/CushtyUI.Tests/Goldens/page-glass-dark@1x.png) |
+| Springs | [light](../tests/CushtyUI.Tests/Goldens/page-springs-light@1x.png) | [dark](../tests/CushtyUI.Tests/Goldens/page-springs-dark@1x.png) |
+| Web view | [light](../tests/CushtyUI.Tests/Goldens/page-web-light@1x.png) | [dark](../tests/CushtyUI.Tests/Goldens/page-web-dark@1x.png) |
 
 ## Live: drive the real window
 
-`--live "<script>"` (or `GPUCS_LIVE=<file>`) runs a script against the real window at real speed, through the
+`--live "<script>"` (or `CUSHTY_LIVE=<file>`) runs a script against the real window at real speed, through the
 same input path as a person's mouse and keyboard, for frame times and allocations under real input. It finds
 elements as the headless script does, by name and an optional role, scrolling one into view first. `--live help`
 lists the commands. The benchmarks are scripts against the Gallery's pages:
@@ -1719,16 +1719,16 @@ command and `Render` with their times, a `[Command]` by its page and method (`[l
 InboxPage.Archive, 12.4 ms`) and the render with the command it followed. A script that can't find its element
 exits 1.
 
-Diagnostics (any app): `GPUCS_TEST_DEVICE_LOSS=<s>` forces a GPU device loss every `s` seconds to
-exercise recovery; `GPUCS_TRACE_RESIZE=1` traces live resize;
-`GPUCS_DEBUG_ACTIVE=1` lists the springs still moving each second; `GPUCS_LAT_TRACE=1` prints why an input took
+Diagnostics (any app): `CUSHTY_TEST_DEVICE_LOSS=<s>` forces a GPU device loss every `s` seconds to
+exercise recovery; `CUSHTY_TRACE_RESIZE=1` traces live resize;
+`CUSHTY_DEBUG_ACTIVE=1` lists the springs still moving each second; `CUSHTY_LAT_TRACE=1` prints why an input took
 more than 9 ms to reach the screen. On Wayland, frames are paced to the compositor's presentation times
 (`wp_presentation`), and the summary reports input→screen and submit→screen times from them. On Windows they are
 paced to DWM's refresh and presented without waiting for a vertical blank (Mailbox), one frame a refresh: a frame of an
 animation is sampled about its own work plus 1.5 ms before the refresh that shows it, and DWM takes it at its next
 composition. Under FIFO a present first waited for a blank and DWM composed it at the one after, so a wheel step
 reached the screen in 16.4 ms at 240 Hz (PresentMon); now 8.1 ms, a key 4.7 ms against 7.7. The summary reports
-`sample->refresh`. `GPUCS_PACING=fifo` turns the pacing off on either (plain FIFO, still measured).
+`sample->refresh`. `CUSHTY_PACING=fifo` turns the pacing off on either (plain FIFO, still measured).
 
 ## Headless: drive and look at an app with no window
 
@@ -1801,8 +1801,8 @@ film morph.png 0.3 "Restarting" pad=60  # ...and render each frame of the next 0
 
 Published builds keep the script, `check` and the inspector, so an agent can drive the binary that ships.
 They stay off until asked for: `--headless` asks, and Ctrl+Shift+I opens the inspector only with
-`GPUCS_DEVTOOLS=1` set, so a person using the app doesn't open it by accident. `-p:GpuCsDevTools=false`
-leaves them out of the build (about 450 KB of the Gallery), and `-p:GpuCsDevTools=true` makes a published
+`CUSHTY_DEVTOOLS=1` set, so a person using the app doesn't open it by accident. `-p:CushtyDevTools=false`
+leaves them out of the build (about 450 KB of the Gallery), and `-p:CushtyDevTools=true` makes a published
 build behave as `dotnet run` does.
 
 The inspector (Ctrl+Shift+I) is the same tree for a person.
@@ -1815,7 +1815,7 @@ The inspector (Ctrl+Shift+I) is the same tree for a person.
   the first match and Escape clears it.
 - **The details** give the path to the element, each step a link, then what a screen reader is told and what the
   element does when used, as the script's `actions` says it.
-- **Open in editor** goes to the element's line: in the command `GPUCS_EDITOR` names, with `{file}` and `{line}` in
+- **Open in editor** goes to the element's line: in the command `CUSHTY_EDITOR` names, with `{file}` and `{line}` in
   it (`rider --line {line} {file}`), else VS Code if `code` is on the path, else the file in the system's app for
   it.
 
@@ -1859,44 +1859,44 @@ Every command prints `ok` or `error: ...` (a lookup that finds nothing lists up 
 that finds several lists them, and `tree "name"` prints each; with a dialog open, a name means the dialog's
 element). A request from the app that matched nothing, a `Focus`, `ScrollIntoView` or `ScrollToRow` whose id no
 element has, prints `note: ...` before the `ok` of the command that caused it. `help` lists
-them all. `GPUCS_HEADLESS_GPU=0` runs with no GPU (everything but `capture`), and
-`GPUCS_HEADLESS_SCALE=1.5` sets the pixel density, and `GPUCS_HEADLESS_SHUFFLE=random` (or a seed) runs the rest
+them all. `CUSHTY_HEADLESS_GPU=0` runs with no GPU (everything but `capture`), and
+`CUSHTY_HEADLESS_SCALE=1.5` sets the pixel density, and `CUSHTY_HEADLESS_SHUFFLE=random` (or a seed) runs the rest
 of awaiting commands shuffled, printing the seed. In tests, `HeadlessHost` does the same from C#
 (`host.Click("Save", Role.Button)`, `host.FindAll("Save")`, `host.Dump()`, `host.Capture()`, `host.Close()`); docs/quick-start.md has
 a whole test.
 
 ## Analyzers: mistakes found as you type
 
-An app (an `Exe` or `WinExe`) built in this repository, or outside it importing `build/GpuCs.App.targets`, gets gpu-cs's Roslyn analyzers, so the
+An app (an `Exe` or `WinExe`) built in this repository, or outside it importing `build/CushtyUI.App.targets`, gets CushtyUI's Roslyn analyzers, so the
 compiler and the editor report these at the line:
 
 | Rule | Severity | Finds |
 |---|---|---|
-| GPUCS001 | warning | a `string` built with `$""` each render and passed to a `Ui` or `Element` call, or chosen by `? :` before `Text`, or made by a call passed straight in (`n.ToString()`, `string.Format`, `string.Join`, `FormattableString.Invariant`); a helper of the app's own isn't followed; the message says which fix (`Text` in each branch, `Format`, a field) |
-| GPUCS002 | info | a literal colour (`new ColorF(...)`, `ColorF.FromRgb(0x...)`) passed to a fill, border or text colour, where a theme colour follows light and dark; shadows are left alone |
-| GPUCS003 | warning | `.Width(1).Grow()` and the like along the line's axis, a basis of one pixel to make growing elements equal: use `.Share()` |
-| GPUCS004 | warning | an element made in a loop with no `Id()`, where neither it nor a parent with an id inside the loop says which one it is; calls marked `[SetsId]` give themselves one (`TableRow`) |
-| GPUCS005 | warning | a clickable element holding only icons, or `Button("", SaveCommand)` / `Button(icon, SaveCommand)`, with no `.Label()` or `.Tooltip()`, so a screen reader has nothing to say. A tooltip names an element with no label of its own, so `.Tooltip("Larger text")` alone does both; a `label:` beside it is only for a name that differs |
-| GPUCS006 | error | a `[Command]` method that can't be made a command: static, returning a value (an `async Task` one is made `async void`), generic, taking more than two values, two references, values over 8 bytes together, a struct with references in it (a `Command`) or a `ref`, or in a class that isn't `partial` |
-| GPUCS007 | warning | a lambda in a method taking a `Ui` that captures something: capturing a local, its closure is made where the local's scope starts, every render, whether or not the lambda's line runs; capturing the page, a new delegate each time it runs. Use a loop for `Find` or `Any`, a `[Command]` for a click, or move the code into a method of its own |
-| GPUCS009 | warning | a container that opens made as a statement of its own, `Row().Gap(8);`, or as the body of a `void Bar() => Row();`, with nothing to close it: what follows goes in it to the end of the render and the frame ends with "Unbalanced Open/Dispose". Put a `using` round it; its block is what goes in it |
-| GPUCS011 | warning | a page's field, property, event or nested type named as one of its calls (a `TableState` called `Table`, a `bool Menu`): in the page the name finds the member, so `Table(...)` fails at every call. Name it for what it holds (`TableState`, `OpenMenu`) |
-| GPUCS012 | warning | a container kept in an `Element` local, `Element list = ListBox();` or `row = Row();`: it can't go in the `using` that closes it and has no `RowsOnScreen` or `Below`. Declare it `Container`. Passing a container where an element is asked for, or returning one after its `using`, is fine |
-| GPUCS013 | warning | a page's `[Command]` method taking a `UiContext`, `void Copy(UiContext ui)`: the page's bare calls reach the window the command runs for (`Now`, `Focus("id")`, `SetClipboard(text)`, `OpenWindow(...)`, `Context` for the rest), so drop the parameter |
-| GPUCS014 | warning | a page's constructor starting async work, `LoadSessions()` an `async void` or `_ = LoadAsync()`: nothing awaits it there and its awaits carry on on the thread pool, writing state the render reads; start it in `Started(ui)`, which runs as a command does |
-| GPUCS015 | warning | waiting on a task on the app thread, `task.Result`, `task.Wait()`, `task.GetAwaiter().GetResult()` or `Task.WaitAll`, in a page or a class it calls: an await in the task carries on on the app thread, which the wait holds, so the window hangs; `await` it in an async command or `Run(...)` it. `Main`, a lambda, `Task.Run(...)`'s task and one awaited or checked `IsCompleted` first are left alone |
-| GPUCS016 | warning | a second `Content(...)` in one render: after one that runs on every path to it, before one on every path from it, or in a loop; two in an if and its else, two cases of a switch or the sides of a `?:` are one or the other and left alone |
-| GPUCS017 | error | a key in a translation (`Strings/fr.txt`) that the source language's file doesn't declare: a typo, or a key renamed there; the message names the nearest key |
-| GPUCS018 | error | a line of a `Strings` file it can't use: no `=`, a hole the key doesn't take (`{nmae}`), a hole of a type a phrase can't hold, more than four holes, a translation declaring holes, a plural with no `other` form, a key twice |
-| GPUCS019 | warning | a translation lacking keys the source has, counted and named once a file: they show in the source language until translated |
-| GPUCS020 | warning | a plural key lacking a form its language uses for whole numbers (French `one many other`, Polish `one few many other`), or a language gpu-cs has no plural rule for yet |
-| GPUCS021 | warning | a hole's format that doesn't suit its type: a number's (`{name:N0}`) on a string or an enum, a date's letters (`{count:dddd}`) on a number, a number's (`{day:N0}`) on a date, a format .NET can't read |
-| GPUCS022 | info | in an app with a `Strings` folder, words a person reads passed as written, `Text("Save changes")`, `label: "Close"`: shown in English in every language; the message names the file and the key to add (`Strings.SaveChanges`) |
-| GPUCS023 | info | one sentence made of two keys, `$"{Strings.New} {Strings.Messages}"`: another language may need the words in another order, so make it one key with holes |
-| GPUCS100 | warning (build) | `GpuCsPlatform` is `sdl` or `any`, which bring SDL and are for gpu-cs's own tests: leave it out; `-p:GpuCsSystemLibraries=true` if it's meant |
+| CUSHTY001 | warning | a `string` built with `$""` each render and passed to a `Ui` or `Element` call, or chosen by `? :` before `Text`, or made by a call passed straight in (`n.ToString()`, `string.Format`, `string.Join`, `FormattableString.Invariant`); a helper of the app's own isn't followed; the message says which fix (`Text` in each branch, `Format`, a field) |
+| CUSHTY002 | info | a literal colour (`new ColorF(...)`, `ColorF.FromRgb(0x...)`) passed to a fill, border or text colour, where a theme colour follows light and dark; shadows are left alone |
+| CUSHTY003 | warning | `.Width(1).Grow()` and the like along the line's axis, a basis of one pixel to make growing elements equal: use `.Share()` |
+| CUSHTY004 | warning | an element made in a loop with no `Id()`, where neither it nor a parent with an id inside the loop says which one it is; calls marked `[SetsId]` give themselves one (`TableRow`) |
+| CUSHTY005 | warning | a clickable element holding only icons, or `Button("", SaveCommand)` / `Button(icon, SaveCommand)`, with no `.Label()` or `.Tooltip()`, so a screen reader has nothing to say. A tooltip names an element with no label of its own, so `.Tooltip("Larger text")` alone does both; a `label:` beside it is only for a name that differs |
+| CUSHTY006 | error | a `[Command]` method that can't be made a command: static, returning a value (an `async Task` one is made `async void`), generic, taking more than two values, two references, values over 8 bytes together, a struct with references in it (a `Command`) or a `ref`, or in a class that isn't `partial` |
+| CUSHTY007 | warning | a lambda in a method taking a `Ui` that captures something: capturing a local, its closure is made where the local's scope starts, every render, whether or not the lambda's line runs; capturing the page, a new delegate each time it runs. Use a loop for `Find` or `Any`, a `[Command]` for a click, or move the code into a method of its own |
+| CUSHTY009 | warning | a container that opens made as a statement of its own, `Row().Gap(8);`, or as the body of a `void Bar() => Row();`, with nothing to close it: what follows goes in it to the end of the render and the frame ends with "Unbalanced Open/Dispose". Put a `using` round it; its block is what goes in it |
+| CUSHTY011 | warning | a page's field, property, event or nested type named as one of its calls (a `TableState` called `Table`, a `bool Menu`): in the page the name finds the member, so `Table(...)` fails at every call. Name it for what it holds (`TableState`, `OpenMenu`) |
+| CUSHTY012 | warning | a container kept in an `Element` local, `Element list = ListBox();` or `row = Row();`: it can't go in the `using` that closes it and has no `RowsOnScreen` or `Below`. Declare it `Container`. Passing a container where an element is asked for, or returning one after its `using`, is fine |
+| CUSHTY013 | warning | a page's `[Command]` method taking a `UiContext`, `void Copy(UiContext ui)`: the page's bare calls reach the window the command runs for (`Now`, `Focus("id")`, `SetClipboard(text)`, `OpenWindow(...)`, `Context` for the rest), so drop the parameter |
+| CUSHTY014 | warning | a page's constructor starting async work, `LoadSessions()` an `async void` or `_ = LoadAsync()`: nothing awaits it there and its awaits carry on on the thread pool, writing state the render reads; start it in `Started(ui)`, which runs as a command does |
+| CUSHTY015 | warning | waiting on a task on the app thread, `task.Result`, `task.Wait()`, `task.GetAwaiter().GetResult()` or `Task.WaitAll`, in a page or a class it calls: an await in the task carries on on the app thread, which the wait holds, so the window hangs; `await` it in an async command or `Run(...)` it. `Main`, a lambda, `Task.Run(...)`'s task and one awaited or checked `IsCompleted` first are left alone |
+| CUSHTY016 | warning | a second `Content(...)` in one render: after one that runs on every path to it, before one on every path from it, or in a loop; two in an if and its else, two cases of a switch or the sides of a `?:` are one or the other and left alone |
+| CUSHTY017 | error | a key in a translation (`Strings/fr.txt`) that the source language's file doesn't declare: a typo, or a key renamed there; the message names the nearest key |
+| CUSHTY018 | error | a line of a `Strings` file it can't use: no `=`, a hole the key doesn't take (`{nmae}`), a hole of a type a phrase can't hold, more than four holes, a translation declaring holes, a plural with no `other` form, a key twice |
+| CUSHTY019 | warning | a translation lacking keys the source has, counted and named once a file: they show in the source language until translated |
+| CUSHTY020 | warning | a plural key lacking a form its language uses for whole numbers (French `one many other`, Polish `one few many other`), or a language CushtyUI has no plural rule for yet |
+| CUSHTY021 | warning | a hole's format that doesn't suit its type: a number's (`{name:N0}`) on a string or an enum, a date's letters (`{count:dddd}`) on a number, a number's (`{day:N0}`) on a date, a format .NET can't read |
+| CUSHTY022 | info | in an app with a `Strings` folder, words a person reads passed as written, `Text("Save changes")`, `label: "Close"`: shown in English in every language; the message names the file and the key to add (`Strings.SaveChanges`) |
+| CUSHTY023 | info | one sentence made of two keys, `$"{Strings.New} {Strings.Messages}"`: another language may need the words in another order, so make it one key with holes |
+| CUSHTY100 | warning (build) | `CushtyPlatform` is `sdl` or `any`, which bring SDL and are for CushtyUI's own tests: leave it out; `-p:CushtySystemLibraries=true` if it's meant |
 
-`<GpuCsAnalyzers>false</GpuCsAnalyzers>` in the project turns GPUCS001 to 005, 007 and 009 to 015 off (the commands are still made), and `<NoWarn>GPUCS002</NoWarn>` or a
-line in `.editorconfig` (`dotnet_diagnostic.GPUCS004.severity = none`) turns one off. They run in the
+`<CushtyAnalyzers>false</CushtyAnalyzers>` in the project turns CUSHTY001 to 005, 007 and 009 to 015 off (the commands are still made), and `<NoWarn>CUSHTY002</NoWarn>` or a
+line in `.editorconfig` (`dotnet_diagnostic.CUSHTY004.severity = none`) turns one off. They run in the
 compiler only, nothing ships with the app.
 
 ## Accessibility
@@ -1928,21 +1928,21 @@ Slider(volume).LabelledBy("label");
 The dump marks a control with no name as `unnamed`, and the script command `names` fails if there are
 any.
 
-The bridge speaks D-Bus itself, in C# (`GpuCs.DesktopBus`), so it needs no D-Bus library. It does its slow work
+The bridge speaks D-Bus itself, in C# (`CushtyUI.DesktopBus`), so it needs no D-Bus library. It does its slow work
 on a background thread and costs nothing per frame unless a screen reader is listening.
 
 | Variable | Effect |
 |---|---|
-| `GPUCS_ACCESSIBILITY=0` | turns the bridge off |
-| `GPUCS_ACCESSIBILITY=1` | connects even when accessibility is off, and logs problems |
-| `GPUCS_ACCESSIBILITY_TRACE=1` | logs every request and event |
+| `CUSHTY_ACCESSIBILITY=0` | turns the bridge off |
+| `CUSHTY_ACCESSIBILITY=1` | connects even when accessibility is off, and logs problems |
+| `CUSHTY_ACCESSIBILITY_TRACE=1` | logs every request and event |
 
 The test `AScreenReaderCanReadAndDriveTheAppOverAtSpi` drives an app over the real bus from Python
 (PyGObject `Atspi`, as Orca does). It is skipped where there is no bus or no Python.
 
 ## The package
 
-`GpuCs`, not published yet, is the one package: the components, the primitives, the window host, every renderer and
+`CushtyUI`, not published yet, is the one package: the components, the primitives, the window host, every renderer and
 the analyzers. An app that wants the components inherits `App`; one that makes everything
 itself inherits `UiApp`, and NativeAOT leaves out the components it doesn't use.
 
@@ -1950,62 +1950,62 @@ itself inherits `UiApp`, and NativeAOT leaves out the components it doesn't use.
 dotnet pack packaging -c Release   # in artifacts/packages
 ```
 
-The package has `build/GpuCs.App.targets`, the same file as the repository's, and no native library, so one package does
+The package has `build/CushtyUI.App.targets`, the same file as the repository's, and no native library, so one package does
 every system and processor. `dotnet publish` of a `PublishAot` app on it makes one executable without
-`GpuCsStaticNative` being set. `PackageTests` packs it and runs an app of each kind.
+`CushtyStaticNative` being set. `PackageTests` packs it and runs an app of each kind.
 
 ## Layout
 
 ```
-src/GpuCs.Imaging.Codecs   the image decoders (PNG, JPEG, GIF, BMP, QOI, WebP and the rest), depending on nothing
-src/GpuCs.Text.Unicode     Unicode's bidi, line breaking and character tables, depending on nothing
-src/GpuCs.Text.Fonts       font files read in C#: outlines, CFF, colour glyphs, character maps (on Unicode, Codecs)
-src/GpuCs.DesktopBus       D-Bus for Linux's desktop services, depending on nothing
-src/GpuCs.Core             pure engine (on Imaging.Codecs alone): geometry, Motion (SpringSpec, Spring, SpringTrack,
-                           clocks), Scene, Compositing (commands, SPSC queue, Compositor, PresentationSnapshot),
-                           Text (ITextShaper/IGlyphRasterizer, TextLayout, GlyphCache), Diagnostics
-src/GpuCs.Primitives       UI primitives (Ui/Element fluent builder, ElementTree reconciliation, flex/grid layout,
-                           styles, semantics) and portable app runtime (AppBase, UiApp, UiView, UiContext)
-src/GpuCs.Components       built-in themed widgets (Button, Card, Table, TreeView, Tabs, Menus, Fields, RichText, ...)
-                           and App / View bare-call shorthands, all on the primitives' public calls
-src/GpuCs.Hosting          what runs an app: DesktopHost in its windows, HeadlessHost in none, the loop and the render
-                           thread, and the platform's screen-reader bridges, which read the UI:
-  Platform/Uia             the accessibility tree over UI Automation (Windows)
-  Platform/AtSpi           the accessibility tree over AT-SPI (D-Bus), and the settings portal
-src/GpuCs.Platform         what's asked of the system and the GPU, knowing Core, the text libraries and DesktopBus,
-                           never the UI; no folder names another's:
-  Platform/Win32           gpu-cs's own windows and input on Windows
-  Platform/Wayland, X11    the same on Linux, with what the two share in Platform/Linux
-  Platform/Cocoa           the same on macOS
-  Platform/Sdl3            SDL3's windows and input, in the tests' build alone: LibraryImport bindings, event translation
-  Graphics/D3D11           Direct3D 11 renderer, the default on Windows
-  Graphics/Vulkan          Vulkan renderer, the default on Linux
-  Graphics/Metal           Metal renderer, the default on macOS
-  Graphics/Gles            OpenGL ES 3.0 renderer through EGL, its GLSL ES made from the HLSL (eng/gles-shaders.cs);
-                           the quads' data in storage buffers under 3.1, in textures under 3.0 and WebGL 2
-  Graphics/SdlGpu          SDL_GPU renderer, in the tests' build alone: one instanced SDF quad pipeline (HLSL, compiled ahead of time)
-  Text/FreeType            the app's fonts, mapped from their files; shaper, rasterizer and system font lookup
-src/GpuCs.Web              shared WebGPU (WebGL 2 where there's none) + Canvas2D browser host (WebAppHost,
-                           gpucs-web.mjs, gpucs-webgl.mjs), and the
-                           accessibility tree as hidden DOM elements over the canvas (WebSemantics)
-src/GpuCs.Web.BrowserWasm  .NET browser-wasm provider
-src/GpuCs.Web.NetWasm      NetWasm.Sdk provider
-src/GpuCs.Analyzers        Roslyn analyzers (GPUCS001 to 015) every app builds with, never shipped in one
+src/CushtyUI.Imaging.Codecs   the image decoders (PNG, JPEG, GIF, BMP, QOI, WebP and the rest), depending on nothing
+src/CushtyUI.Text.Unicode     Unicode's bidi, line breaking and character tables, depending on nothing
+src/CushtyUI.Text.Fonts       font files read in C#: outlines, CFF, colour glyphs, character maps (on Unicode, Codecs)
+src/CushtyUI.DesktopBus       D-Bus for Linux's desktop services, depending on nothing
+src/CushtyUI.Core             pure engine (on Imaging.Codecs alone): geometry, Motion (SpringSpec, Spring, SpringTrack,
+                              clocks), Scene, Compositing (commands, SPSC queue, Compositor, PresentationSnapshot),
+                              Text (ITextShaper/IGlyphRasterizer, TextLayout, GlyphCache), Diagnostics
+src/CushtyUI                  UI primitives (Ui/Element fluent builder, ElementTree reconciliation, flex/grid layout,
+                              styles, semantics) and portable app runtime (AppBase, UiApp, UiView, UiContext)
+src/CushtyUI.Components       built-in themed widgets (Button, Card, Table, TreeView, Tabs, Menus, Fields, RichText, ...)
+                              and App / View bare-call shorthands, all on the primitives' public calls
+src/CushtyUI.Hosting          what runs an app: DesktopHost in its windows, HeadlessHost in none, the loop and the render
+                              thread, and the platform's screen-reader bridges, which read the UI:
+  Platform/Uia                the accessibility tree over UI Automation (Windows)
+  Platform/AtSpi              the accessibility tree over AT-SPI (D-Bus), and the settings portal
+src/CushtyUI.Platform         what's asked of the system and the GPU, knowing Core, the text libraries and DesktopBus,
+                              never the UI; no folder names another's:
+  Platform/Win32              CushtyUI's own windows and input on Windows
+  Platform/Wayland, X11       the same on Linux, with what the two share in Platform/Linux
+  Platform/Cocoa              the same on macOS
+  Platform/Sdl3               SDL3's windows and input, in the tests' build alone: LibraryImport bindings, event translation
+  Graphics/D3D11              Direct3D 11 renderer, the default on Windows
+  Graphics/Vulkan             Vulkan renderer, the default on Linux
+  Graphics/Metal              Metal renderer, the default on macOS
+  Graphics/Gles               OpenGL ES 3.0 renderer through EGL, its GLSL ES made from the HLSL (eng/gles-shaders.cs);
+                              the quads' data in storage buffers under 3.1, in textures under 3.0 and WebGL 2
+  Graphics/SdlGpu             SDL_GPU renderer, in the tests' build alone: one instanced SDF quad pipeline (HLSL, compiled ahead of time)
+  Text/FreeType               the app's fonts, mapped from their files; shaper, rasterizer and system font lookup
+src/CushtyUI.Web              shared WebGPU (WebGL 2 where there's none) + Canvas2D browser host (WebAppHost,
+                              cushtyui-web.mjs, cushtyui-webgl.mjs), and the
+                              accessibility tree as hidden DOM elements over the canvas (WebSemantics)
+src/CushtyUI.Web.BrowserWasm  .NET browser-wasm provider
+src/CushtyUI.Web.NetWasm      NetWasm.Sdk provider
+src/CushtyUI.Analyzers        Roslyn analyzers (CUSHTY001 to 023) every app builds with, never shipped in one
 
 Which project may reference which, and which may see another's internals, is held by ArchitectureTests: a new
 reference or friend assembly is added there, on purpose, with the reason.
-packaging                  the NuGet package, GpuCs, made from the libraries above
-samples/Gallery            every control and showcase app, the benchmarks' target (--live)
-samples/TvLauncher         a home screen for an Android TV, in a window with made-up apps on a PC
-tests/GpuCs.Tests          TUnit tests (also run under NativeAOT)
+packaging                     the NuGet package, CushtyUI, made from the libraries above
+samples/Gallery               every control and showcase app, the benchmarks' target (--live)
+samples/TvLauncher            a home screen for an Android TV, in a window with made-up apps on a PC
+tests/CushtyUI.Tests          TUnit tests (also run under NativeAOT)
 ```
 
-An app is built on five: Core, Primitives, Components, Platform and Hosting, with the analyzers.
-`GpuCs.Core` has no dependencies; its text interfaces are implemented by `GpuCs.Text.FreeType` (in GpuCs.Platform) on desktop and Canvas2D in the browser. The portable app API (`AppBase`, `App`, `UiApp`, `UiContext`, `GpuCs.UI.*`) exposes no SDL or OS types.
+An app is built on five: `CushtyUI`, and its Core, Components, Platform and Hosting, with the analyzers.
+`CushtyUI.Core` has no dependencies; its text interfaces are implemented by `CushtyUI.Text.FreeType` (in CushtyUI.Platform) on desktop and Canvas2D in the browser. The portable app API (`AppBase`, `App`, `UiApp`, `UiContext`) exposes no SDL or OS types.
 
 See [docs/architecture.md](architecture.md) for the design.
 
 ## Licences
 
-gpu-cs is under the MIT licence ([LICENSE](../LICENSE)). The libraries it links in, and what an app built on it
+CushtyUI is under the MIT licence ([LICENSE](../LICENSE)). The libraries it links in, and what an app built on it
 should include when it ships, are in [THIRD-PARTY-NOTICES.md](../THIRD-PARTY-NOTICES.md).

@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <!-- An editor's hover help: the package ships it beside the assembly. -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1573;CS0419</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="CushtyUI.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\CushtyUI\CushtyUI.csproj" />
+    <ProjectReference Include="..\CushtyUI.Platform\CushtyUI.Platform.csproj" />
+    <ProjectReference Include="..\CushtyUI.DesktopBus\CushtyUI.DesktopBus.csproj" />
+  </ItemGroup>
+</Project>

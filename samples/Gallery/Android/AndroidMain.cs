@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
-using GpuCs.Hosting;
-using GpuCs.Platform.Android;
+using CushtyUI.Hosting;
+using CushtyUI.Platform.Android;
 
 /// <summary>
 /// The Gallery as an Android app: NativeActivity loads the library and calls this, and the Gallery runs as on a
@@ -10,10 +10,10 @@ internal static class AndroidMain
 {
     [UnmanagedCallersOnly(EntryPoint = "ANativeActivity_onCreate")]
     public static void OnCreate(nint activity, nint savedState, nuint savedStateSize) =>
-        AndroidActivity.Start(activity, Run, "gpu-cs Gallery");
+        AndroidActivity.Start(activity, Run, "CushtyUI Gallery");
 
     private static int Run() => DesktopHost.Run(
         new GalleryApp(Screen.Home),
-        new WindowOptions { Title = "gpu-cs · Gallery" },
+        new WindowOptions { Title = "CushtyUI · Gallery" },
         new DesktopOptions { AddFonts = GalleryFonts.Add });
 }

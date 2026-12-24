@@ -3,11 +3,10 @@
 // bend, or solid), notifications that stack newest first and go when clicked, and a cluster whose buttons run out of
 // the round one as one liquid shape.
 
-using GpuCs;
-using GpuCs.Imaging;
-using GpuCs.Motion;
-using GpuCs.Text;
-using GpuCs.UI;
+using CushtyUI;
+using CushtyUI.Imaging;
+using CushtyUI.Motion;
+using CushtyUI.Text;
 
 public sealed partial class GlassPage(GalleryApp app) : GalleryView
 {

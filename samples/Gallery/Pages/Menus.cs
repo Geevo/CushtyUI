@@ -1,10 +1,9 @@
 // Menus and popups: a menu bar that formats a note, a command palette that runs the same commands, context menus on
 // files, popups on each side of their button, and tooltips. Everything in them does what it says.
 
-using GpuCs;
-using GpuCs.Platform;
-using GpuCs.Text;
-using GpuCs.UI;
+using CushtyUI;
+using CushtyUI.Platform;
+using CushtyUI.Text;
 
 public sealed partial class MenusPage : GalleryView
 {
@@ -278,7 +277,7 @@ public sealed partial class MenusPage : GalleryView
     }
 
     // A submenu's item in the note's menus, opening or closing submenu number `sub`.
-    private Container NoteSubMenu(int sub, string text, GpuCs.Imaging.VectorPath icon)
+    private Container NoteSubMenu(int sub, string text, CushtyUI.Imaging.VectorPath icon)
     {
         bool open = _subOpen == sub;
         Command toggle = open ? CloseSubMenuCommand : OpenSubMenuCommand(sub);

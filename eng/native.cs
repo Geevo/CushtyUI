@@ -1,7 +1,7 @@
-// Downloads the native libraries gpu-cs's tests check its C# against, built, into native/out: SDL3 and the others the
+// Downloads the native libraries CushtyUI's tests check its C# against, built, into native/out: SDL3 and the others the
 // C# replaced. No app has any of them. The scripts that build them, and the built ones, are in
-// a repository of their own, gpu-cs-native: beside this one's origin, or where GPUCS_NATIVE_REPOSITORY says. It's
-// private, a reference to catch drift; building gpu-cs or an app needs none of it.
+// a repository of their own, gpu-cs-native: beside this one's origin, or where CUSHTY_NATIVE_REPOSITORY says. It's
+// private, a reference to catch drift; building CushtyUI or an app needs none of it.
 //   dotnet run eng/native.cs                   this machine's
 //   dotnet run eng/native.cs -- win-x64        another's, or several
 //   dotnet run eng/native.cs -- scripts        the scripts, in native: to change a library, or for the generators in
@@ -21,12 +21,12 @@ var published = new Dictionary<string, string>
 
 const string Out = "native/out";
 
-if (!File.Exists("GpuCs.slnx"))
+if (!File.Exists("CushtyUI.slnx"))
 {
     return Fail("run it from the repository root");
 }
 
-string repository = Environment.GetEnvironmentVariable("GPUCS_NATIVE_REPOSITORY") is { Length: > 0 } named
+string repository = Environment.GetEnvironmentVariable("CUSHTY_NATIVE_REPOSITORY") is { Length: > 0 } named
     ? named
     : Beside(Git("remote", "get-url", "origin"));
 bool replace = args.Contains("--replace");

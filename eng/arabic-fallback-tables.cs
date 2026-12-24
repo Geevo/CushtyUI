@@ -1,4 +1,4 @@
-// Writes src/GpuCs.Text.Fonts/Shaping/ArabicFallbackTables.g.cs from HarfBuzz's Arabic tables.
+// Writes src/CushtyUI.Text.Fonts/Shaping/ArabicFallbackTables.g.cs from HarfBuzz's Arabic tables.
 //
 // HarfBuzz 14.1.0 shapes Arabic on a font with no joining forms in GSUB from the Unicode presentation forms its cmap
 // has, with the tables of src/hb-ot-shaper-arabic-table.hh (Old MIT License): each letter's initial, medial, final and
@@ -13,7 +13,7 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 
-const string Output = "src/GpuCs.Text.Fonts/Shaping/ArabicFallbackTables.g.cs";
+const string Output = "src/CushtyUI.Text.Fonts/Shaping/ArabicFallbackTables.g.cs";
 const string TableFile = "hb-ot-shaper-arabic-table.hh";
 const string Hex = "0x([0-9A-Fa-f]+)u";
 string source = args.Length > 0 ? args[0] : "native/src/harfbuzz/src";
@@ -32,7 +32,7 @@ string text = $$"""
     // Don't edit: change the script and run it again.
     // </auto-generated>
 
-    namespace GpuCs.Text.Fonts;
+    namespace CushtyUI.Text.Fonts;
 
     internal static partial class ArabicFallback
     {

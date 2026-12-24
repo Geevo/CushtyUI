@@ -38,7 +38,7 @@ foreach (string file in new[] { library, manifest })
 string tools = Newest(Path.Combine(sdk, "build-tools"), "*");
 string android = Path.Combine(Newest(Path.Combine(sdk, "platforms"), "android-*"), "android.jar");
 string folder = Path.GetDirectoryName(apk)!;
-string work = Directory.CreateTempSubdirectory("gpucs-apk-").FullName;
+string work = Directory.CreateTempSubdirectory("cushtyui-apk-").FullName;
 string name = Path.GetFileNameWithoutExtension(library).ToLowerInvariant();
 try
 {
@@ -75,7 +75,7 @@ try
         Run(
             Jdk("keytool"), "-genkeypair", "-keystore", key, "-storepass", Password, "-keypass", Password,
             "-alias", "debug", "-keyalg", "RSA", "-keysize", "2048", "-validity", "10000",
-            "-dname", "CN=gpu-cs debug", "-noprompt");
+            "-dname", "CN=CushtyUI debug", "-noprompt");
     }
 
     Run(

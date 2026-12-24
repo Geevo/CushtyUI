@@ -3,25 +3,24 @@
 // size and colour menus, a link dialog, a context menu with the spellchecker's suggestions, and Send, which shows
 // the HTML and plain text that went and offers to undo.
 
-using GpuCs;
-using GpuCs.Imaging;
-using GpuCs.Platform;
-using GpuCs.Text;
-using GpuCs.UI;
+using CushtyUI;
+using CushtyUI.Imaging;
+using CushtyUI.Platform;
+using CushtyUI.Text;
 
 /// <summary>The composer, its spellchecker and toasts the shell's.</summary>
 public sealed partial class MailPage(GalleryApp app) : GalleryView
 {
-    public const string Domain = "gpucs.test";
+    public const string Domain = "cushtyui.test";
 
     private static readonly (string Name, string Address)[] Contacts =
     [
-        ("Ann Archer", "ann@gpucs.test"),
-        ("Bob Baker", "bob@gpucs.test"),
-        ("Bea Brooks", "bea@gpucs.test"),
-        ("Cal Cole", "cal@gpucs.test"),
-        ("Dee Drake", "dee@gpucs.test"),
-        ("Eve Ellis", "eve@gpucs.test"),
+        ("Ann Archer", "ann@cushtyui.test"),
+        ("Bob Baker", "bob@cushtyui.test"),
+        ("Bea Brooks", "bea@cushtyui.test"),
+        ("Cal Cole", "cal@cushtyui.test"),
+        ("Dee Drake", "dee@cushtyui.test"),
+        ("Eve Ellis", "eve@cushtyui.test"),
         ("Pat Partner", "pat@partner.net"),
         ("Sam Supplier", "sam@supplies.com"),
     ];

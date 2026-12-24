@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Image decoders in C#, in place of SDL_image, libpng, zlib and libwebp. It references
+       nothing of CushtyUI, so it can leave for a repository of its own. -->
+  <PropertyGroup>
+    <!-- They read files from anywhere: every access stays bounds checked, so a bad file can only throw. No
+         pointers here, and CheckedReadersTests keeps out the calls that skip the checks without them. -->
+    <AllowUnsafeBlocks>false</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="CushtyUI.Tests" />
+  </ItemGroup>
+</Project>

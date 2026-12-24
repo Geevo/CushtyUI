@@ -1,0 +1,392 @@
+<Project>
+  <!--
+    What an executable built on CushtyUI needs from the build, whichever repository it lives in. CushtyUI's own
+    Directory.Build.targets imports it; an app elsewhere imports it too (MSBuild doesn't carry a referenced
+    project's targets over):
+      <Import Project="path/to/cushtyui/build/CushtyUI.App.targets" />
+    The CushtyUI package has this same file, imported by NuGet, with native/out beside its folder as here.
+    Without it an app still builds and runs, but on the system's SDL,
+    and -p:CushtyStaticNative=true links nothing in.
+  -->
+  <!-- NativeAOT executables on .NET 10: use the patched ILCompiler and NativeAOT runtime pack instead of the
+       SDK-bundled 10.0.13 (CVE-2026-111497, GHSA-p3jp-9v83-76w9). An app on a later .NET keeps its own SDK's,
+       as a 10.0 ILCompiler can't compile against a later CoreLib ("Overriding System.Private.CoreLib.dll with a
+       newer version is not supported"). -->
+  <PropertyGroup>
+    <!-- Imported: CushtyUI's own Directory.Build.targets skips it then, for an app in this repository that imports it
+         itself, as one made from the quick start does, rather than import it twice (MSB4011, an error with warnings as
+         errors). -->
+    <CushtyAppTargetsImported>true</CushtyAppTargetsImported>
+    <!-- From the package, not the repository: NuGet brings the analyzers, and there is nothing here to build. -->
+    <CushtyInPackage Condition="!Exists('$(MSBuildThisFileDirectory)../src/CushtyUI.Analyzers')">true</CushtyInPackage>
+    <!-- A preview SDK's NETSDK1057 line, once per project, is 1 KB of every build that says nothing about the app. -->
+    <SuppressNETCoreSdkPreviewMessage Condition="'$(SuppressNETCoreSdkPreviewMessage)' == ''">true</SuppressNETCoreSdkPreviewMessage>
+  </PropertyGroup>
+  <!-- NativeAOT folds methods whose bodies are the same into one: the Gallery 53 KB smaller, its frames timing the
+       same. Folded methods share an address, so two delegates to different ones can compare equal; CushtyUI compares
+       none, and an app that does sets it false. OptimizationPreference=Size and leaving it unset were 0.44 and 0.32 MB
+       smaller but 10 us a frame slower; StackTraceSupport=false is 0.31 MB at the cost of method names in crash
+       traces, the app's choice. -->
+  <PropertyGroup Condition="'$(IlcFoldIdenticalMethodBodies)' == ''">
+    <IlcFoldIdenticalMethodBodies>true</IlcFoldIdenticalMethodBodies>
+  </PropertyGroup>
+  <!-- Hot reload in a debug build that isn't being published, so dotnet watch, or an IDE's hot reload, patches a page
+       and its windows render again (CushtyUI' HotReload). .NET 10's trimming targets turn off the runtime's
+       update support and the startup hook dotnet watch connects with in any app that sets PublishAot, dotnet run
+       included, so an edit was never applied. A published build stays as the SDK makes it. CushtyHotReload=false
+       leaves them as the SDK sets them. -->
+  <PropertyGroup Condition="'$(CushtyHotReload)' != 'false' and '$(Configuration)' == 'Debug' and '$(_IsPublishing)' != 'true'">
+    <MetadataUpdaterSupport>true</MetadataUpdaterSupport>
+    <StartupHookSupport>true</StartupHookSupport>
+  </PropertyGroup>
+
+  <!-- CushtyUI's analyzers and generator (src/CushtyUI.Analyzers): mistakes in UI code found as it is typed, CUSHTY001 to
+       CUSHTY015, and the commands of [Command] methods (CUSHTY006 when one can't be made). Every executable gets them;
+       CushtyAnalyzers=false turns the checks off and keeps the commands, and <NoWarn>CUSHTY002</NoWarn> or an
+       .editorconfig line (dotnet_diagnostic.CUSHTY002.severity = none) turns one off. They run in the compiler, so they
+       are built for its machine whatever the app's runtime identifier (an arm64 one wouldn't load in an x64 build). -->
+  <ItemGroup Condition="'$(CushtyInPackage)' != 'true' and ('$(OutputType)' == 'Exe' or '$(OutputType)' == 'WinExe' or '$(CushtyAndroidActivity)' == 'true')">
+    <ProjectReference Include="$(MSBuildThisFileDirectory)../src/CushtyUI.Analyzers/CushtyUI.Analyzers.csproj"
+                      ReferenceOutputAssembly="false" OutputItemType="Analyzer" SetTargetFramework="TargetFramework=netstandard2.0"
+                      GlobalPropertiesToRemove="RuntimeIdentifier" />
+  </ItemGroup>
+  <!-- The app's words in each language it ships: Strings/en.txt declares the keys, Strings/fr.txt and the rest
+       translate them, and the generator writes a Strings class of them (CUSHTY017 to CUSHTY020 check them).
+       CushtyStrings names another folder, the class taking its name; CushtySourceLanguage another source than en. -->
+  <!-- CushtyPseudoLanguages adds the pseudo languages (lang pseudo, lang pseudo-rtl, which sweep checks): on in a debug
+       build, off in a release one, which then carries none of them. -->
+  <PropertyGroup>
+    <CushtyStrings Condition="'$(CushtyStrings)' == ''">Strings</CushtyStrings>
+    <CushtySourceLanguage Condition="'$(CushtySourceLanguage)' == ''">en</CushtySourceLanguage>
+    <CushtyPseudoLanguages Condition="'$(CushtyPseudoLanguages)' == '' and '$(Configuration)' == 'Debug'">true</CushtyPseudoLanguages>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(OutputType)' == 'Exe' or '$(OutputType)' == 'WinExe' or '$(CushtyAndroidActivity)' == 'true'">
+    <AdditionalFiles Include="$(CushtyStrings)/*.txt" CushtyStrings="$(CushtyStrings)" />
+    <CompilerVisibleItemMetadata Include="AdditionalFiles" MetadataName="CushtyStrings" />
+    <CompilerVisibleProperty Include="CushtySourceLanguage" />
+    <CompilerVisibleProperty Include="CushtyPseudoLanguages" />
+  </ItemGroup>
+  <PropertyGroup Condition="'$(CushtyAnalyzers)' == 'false'">
+    <NoWarn>$(NoWarn);CUSHTY001;CUSHTY002;CUSHTY003;CUSHTY004;CUSHTY005;CUSHTY007;CUSHTY009;CUSHTY010;CUSHTY011;CUSHTY012;CUSHTY013;CUSHTY014;CUSHTY015</NoWarn>
+  </PropertyGroup>
+
+  <!-- The namespaces a page uses, for every executable, so a new app's Program.cs needs no using lines to find
+       DesktopHost, Ui, TextAlign or UiFontFiles. CushtyUsings=false leaves them out. -->
+  <ItemGroup Condition="'$(CushtyUsings)' != 'false' and ('$(OutputType)' == 'Exe' or '$(OutputType)' == 'WinExe' or '$(CushtyAndroidActivity)' == 'true')">
+    <Using Include="CushtyUI" />
+    <Using Include="CushtyUI.Platform" />
+    <Using Include="CushtyUI.Text" />
+    <Using Include="CushtyUI.Text.FreeType" />
+    <Using Include="CushtyUI.Hosting" />
+    <Using Include="CushtyUI.Imaging" />
+    <Using Include="CushtyUI.Element&lt;CushtyUI.Command&gt;" Alias="Element" />
+    <Using Include="CushtyUI.Container&lt;CushtyUI.Command&gt;" Alias="Container" />
+  </ItemGroup>
+
+  <!-- The tools for building an app (the headless script and its checks, the inspector) are in every build. A
+       published one keeps them off until asked: the headless flag asks, and the inspector's shortcut needs
+       CUSHTY_DEVTOOLS=1. CushtyDevTools=true makes a published build behave as dotnet run does; false leaves them out
+       of any build and the trimmer removes them. -->
+  <ItemGroup Condition="'$(CushtyDevTools)' == 'false'">
+    <RuntimeHostConfigurationOption Include="CushtyUI.DevTools" Value="false" Trim="true" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(CushtyDevTools)' == '' and '$(_IsPublishing)' == 'true'">
+    <RuntimeHostConfigurationOption Include="CushtyUI.DevTools.AskFirst" Value="true" />
+  </ItemGroup>
+
+  <!-- The window system, fixed at build time and CushtyUI's own: win32 on user32, cocoa on AppKit, linux on Wayland in a
+       Wayland session and else X11 (CUSHTY_PLATFORM=wayland or x11 picks one as the app starts), wayland or x11 that one
+       alone. Unset, an app gets its system's. The others are left out of a trimmed executable, and so is SDL, which no
+       app has: sdl (SDL's windows, and SDL_GPU, which draws only into them) and any (all of them, CUSHTY_PLATFORM
+       picking) are for CushtyUI's own tests. -->
+  <PropertyGroup Condition="'$(CushtyPlatform)' == ''">
+    <CushtyPlatform Condition="$(RuntimeIdentifier.StartsWith('win')) or ('$(RuntimeIdentifier)' == '' and $([MSBuild]::IsOSPlatform('Windows')))">win32</CushtyPlatform>
+    <CushtyPlatform Condition="$(RuntimeIdentifier.StartsWith('osx')) or ('$(RuntimeIdentifier)' == '' and $([MSBuild]::IsOSPlatform('OSX')))">cocoa</CushtyPlatform>
+    <CushtyPlatform Condition="$(RuntimeIdentifier.StartsWith('linux')) or ('$(RuntimeIdentifier)' == '' and $([MSBuild]::IsOSPlatform('Linux')))">linux</CushtyPlatform>
+  </PropertyGroup>
+  <PropertyGroup>
+    <_CushtyOwnLinux Condition="'$(CushtyPlatform)' == 'wayland' or '$(CushtyPlatform)' == 'x11' or '$(CushtyPlatform)' == 'linux'">true</_CushtyOwnLinux>
+    <_CushtySdl Condition="'$(CushtyPlatform)' == 'sdl' or '$(CushtyPlatform)' == 'any'">true</_CushtySdl>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(CushtyPlatform)' == 'win32'">
+    <RuntimeHostConfigurationOption Include="CushtyUI.Platform.Win32" Value="true" Trim="true" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(_CushtyOwnLinux)' == 'true'">
+    <RuntimeHostConfigurationOption Include="CushtyUI.Platform.Win32" Value="false" Trim="true" />
+    <RuntimeHostConfigurationOption Include="CushtyUI.Platform.OwnWindowsOnly" Value="true" Trim="true" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(CushtyPlatform)' == 'wayland'">
+    <RuntimeHostConfigurationOption Include="CushtyUI.Platform.Wayland" Value="true" Trim="true" />
+    <RuntimeHostConfigurationOption Include="CushtyUI.Platform.X11" Value="false" Trim="true" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(CushtyPlatform)' == 'x11'">
+    <RuntimeHostConfigurationOption Include="CushtyUI.Platform.Wayland" Value="false" Trim="true" />
+    <RuntimeHostConfigurationOption Include="CushtyUI.Platform.X11" Value="true" Trim="true" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(CushtyPlatform)' == 'cocoa'">
+    <RuntimeHostConfigurationOption Include="CushtyUI.Platform.Win32" Value="false" Trim="true" />
+    <RuntimeHostConfigurationOption Include="CushtyUI.Platform.Wayland" Value="false" Trim="true" />
+    <RuntimeHostConfigurationOption Include="CushtyUI.Platform.X11" Value="false" Trim="true" />
+    <RuntimeHostConfigurationOption Include="CushtyUI.Platform.Cocoa" Value="true" Trim="true" />
+    <RuntimeHostConfigurationOption Include="CushtyUI.Platform.OwnWindowsOnly" Value="true" Trim="true" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(CushtyPlatform)' == 'sdl'">
+    <RuntimeHostConfigurationOption Include="CushtyUI.Platform.Cocoa" Value="false" Trim="true" />
+    <RuntimeHostConfigurationOption Include="CushtyUI.Platform.Win32" Value="false" Trim="true" />
+    <RuntimeHostConfigurationOption Include="CushtyUI.Platform.Wayland" Value="false" Trim="true" />
+    <RuntimeHostConfigurationOption Include="CushtyUI.Platform.X11" Value="false" Trim="true" />
+  </ItemGroup>
+
+  <!-- Android, NativeAOT on bionic (linux-bionic-arm64): the runtime pack's NativeAOT for it, built from any OS and
+       linked by the NDK's clang, whose bin folder goes on PATH. It has no Wayland, X11 or SDL to open windows on. -->
+  <PropertyGroup Condition="$(RuntimeIdentifier.StartsWith('linux-bionic'))">
+    <PublishAotUsingRuntimePack>true</PublishAotUsingRuntimePack>
+    <DisableUnsupportedError>true</DisableUnsupportedError>
+  </PropertyGroup>
+  <!-- An app's Android folder (its ANativeActivity_onCreate, for -p:NativeLib=Shared) is built for Android only. -->
+  <ItemGroup Condition="!$(RuntimeIdentifier.StartsWith('linux-bionic'))">
+    <Compile Remove="Android/**" />
+  </ItemGroup>
+
+  <!-- An app decodes every image format unless its project lists the ones it wants: CushtyImageFormats (png, jpeg,
+       webp, gif, bmp, qoi, tga) keeps those, PNG and SVG always, and leaves the other decoders out of a trimmed
+       executable. Unset, or all, keeps every one. -->
+  <PropertyGroup>
+    <_CushtyImageFormats>;$(CushtyImageFormats.ToLowerInvariant().Replace(',', ';').Replace(' ', ''));</_CushtyImageFormats>
+    <_CushtyAllImageFormats Condition="'$(CushtyImageFormats)' == '' or $(_CushtyImageFormats.Contains(';all;'))">true</_CushtyAllImageFormats>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(_CushtyAllImageFormats)' != 'true'">
+    <RuntimeHostConfigurationOption Include="CushtyUI.Imaging.Codecs.Jpeg" Value="false" Trim="true" Condition="!$(_CushtyImageFormats.Contains(';jpeg;')) and !$(_CushtyImageFormats.Contains(';jpg;'))" />
+    <RuntimeHostConfigurationOption Include="CushtyUI.Imaging.Codecs.WebP" Value="false" Trim="true" Condition="!$(_CushtyImageFormats.Contains(';webp;'))" />
+    <RuntimeHostConfigurationOption Include="CushtyUI.Imaging.Codecs.Gif" Value="false" Trim="true" Condition="!$(_CushtyImageFormats.Contains(';gif;'))" />
+    <RuntimeHostConfigurationOption Include="CushtyUI.Imaging.Codecs.Bmp" Value="false" Trim="true" Condition="!$(_CushtyImageFormats.Contains(';bmp;'))" />
+    <RuntimeHostConfigurationOption Include="CushtyUI.Imaging.Codecs.Qoi" Value="false" Trim="true" Condition="!$(_CushtyImageFormats.Contains(';qoi;'))" />
+    <RuntimeHostConfigurationOption Include="CushtyUI.Imaging.Codecs.Tga" Value="false" Trim="true" Condition="!$(_CushtyImageFormats.Contains(';tga;'))" />
+  </ItemGroup>
+
+  <!-- The shaders an OS never draws with, left out of its trimmed executable (CushtyUI.Platform's
+       ILLink.Substitutions.xml): Direct3D's off Windows, OpenGL ES's off Linux, Metal's off Apple's, and Direct3D
+       12's, which SDL_GPU alone draws with, where SDL is. CushtyAllShaders=true keeps them all (the tests read every set). -->
+  <!-- Items, not properties: an app may import this file before the SDK fills in the runtime identifier (as
+       docs/quick-start.md has it), and items are read after every property, the identifier by then the publish's. -->
+  <ItemGroup Condition="'$(CushtyAllShaders)' != 'true' and '$(RuntimeIdentifier)' != ''">
+    <RuntimeHostConfigurationOption Include="CushtyUI.Shaders.Dxbc" Value="false" Trim="true"
+      Condition="!$(RuntimeIdentifier.StartsWith('win'))" />
+    <RuntimeHostConfigurationOption Include="CushtyUI.Shaders.Dxil" Value="false" Trim="true"
+      Condition="!$(RuntimeIdentifier.StartsWith('win')) or '$(_CushtySdl)' != 'true'" />
+    <RuntimeHostConfigurationOption Include="CushtyUI.Shaders.Msl" Value="false" Trim="true"
+      Condition="!$(RuntimeIdentifier.StartsWith('osx')) and !$(RuntimeIdentifier.StartsWith('ios')) and !$(RuntimeIdentifier.StartsWith('maccatalyst'))" />
+    <RuntimeHostConfigurationOption Include="CushtyUI.Shaders.Glsl" Value="false" Trim="true"
+      Condition="!$(RuntimeIdentifier.StartsWith('linux'))" />
+  </ItemGroup>
+
+  <!-- No app has a native library. CushtyUI's own tests have SDL and the libraries its C# replaced, to check the C#
+       against, from native/out/<rid> (eng/native.cs): next to them, or linked in with -p:CushtyStaticNative=true.
+       For any NativeAOT app that switch puts the C runtime in the executable too. -->
+  <PropertyGroup>
+    <!-- An executable, console or not: a Windows app is a WinExe, and was given the system's libraries unwarned. -->
+    <CushtyIsExecutable Condition="'$(OutputType)' == 'Exe' or '$(OutputType)' == 'WinExe'">true</CushtyIsExecutable>
+    <CushtyNativeRid>$(RuntimeIdentifier)</CushtyNativeRid>
+    <!-- No identifier given: this machine's own, as dotnet run uses. -->
+    <_CushtyArch>$([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString().ToLowerInvariant())</_CushtyArch>
+    <CushtyNativeRid Condition="'$(CushtyNativeRid)' == '' and $([MSBuild]::IsOSPlatform('Linux'))">linux-$(_CushtyArch)</CushtyNativeRid>
+    <CushtyNativeRid Condition="'$(CushtyNativeRid)' == '' and $([MSBuild]::IsOSPlatform('Windows'))">win-$(_CushtyArch)</CushtyNativeRid>
+    <CushtyNativeRid Condition="'$(CushtyNativeRid)' == '' and $([MSBuild]::IsOSPlatform('OSX'))">osx-$(_CushtyArch)</CushtyNativeRid>
+    <CushtyNativeDir>$(MSBuildThisFileDirectory)../native/out/$(CushtyNativeRid)/</CushtyNativeDir>
+    <CushtyNativeStaticDir>$(MSBuildThisFileDirectory)../native/out/$(CushtyNativeRid)-static/</CushtyNativeStaticDir>
+    <!-- The native libraries CushtyUI's C# ports replaced, kept for the tests to compare the ports with (docs/architecture.md):
+         no app loads or links them. A native build from before the ports had them with the others. -->
+    <CushtyNativeOracleDir>$(MSBuildThisFileDirectory)../native/out/$(CushtyNativeRid)-oracle/</CushtyNativeOracleDir>
+    <CushtyNativeOracleDir Condition="!Exists('$(CushtyNativeOracleDir)')">$(CushtyNativeDir)</CushtyNativeOracleDir>
+    <CushtyNativeOracleStaticDir>$(MSBuildThisFileDirectory)../native/out/$(CushtyNativeRid)-oracle/</CushtyNativeOracleStaticDir>
+    <CushtyNativeOracleStaticDir Condition="!Exists('$(CushtyNativeOracleStaticDir)')">$(CushtyNativeStaticDir)</CushtyNativeOracleStaticDir>
+    <!-- FreeType, HarfBuzz, harfbuzz-raster, libpng and zlib joined the oracle with the font and shaping ports; a
+         native build from before them has them with the others, beside an oracle folder of the earlier ports. -->
+    <CushtyFontOracleDir>$(CushtyNativeOracleDir)</CushtyFontOracleDir>
+    <CushtyFontOracleDir Condition="!Exists('$(CushtyFontOracleDir)freetype.dll') and !Exists('$(CushtyFontOracleDir)libfreetype.a')">$(CushtyNativeDir)</CushtyFontOracleDir>
+    <CushtyFontOracleStaticDir>$(CushtyNativeOracleStaticDir)</CushtyFontOracleStaticDir>
+    <CushtyFontOracleStaticDir Condition="!Exists('$(CushtyFontOracleStaticDir)freetype.lib')">$(CushtyNativeStaticDir)</CushtyFontOracleStaticDir>
+    <!-- An app on the package that publishes with NativeAOT is one executable without asking. -->
+    <CushtyStaticNative Condition="'$(CushtyStaticNative)' == '' and '$(CushtyInPackage)' == 'true' and '$(PublishAot)' == 'true' and '$(_IsPublishing)' == 'true'">true</CushtyStaticNative>
+    <CushtyNativeShared Condition="'$(CushtyIsExecutable)' == 'true' and '$(_CushtySdl)' == 'true' and Exists('$(CushtyNativeDir)libgpucs-native.so')">true</CushtyNativeShared>
+    <CushtyNativeShared Condition="'$(PublishAot)' == 'true' and '$(CushtyStaticNative)' == 'true'">false</CushtyNativeShared>
+    <CushtyNativeSharedWin Condition="'$(CushtyIsExecutable)' == 'true' and '$(_CushtySdl)' == 'true' and $(CushtyNativeRid.StartsWith('win-')) and Exists('$(CushtyNativeDir)SDL3.dll')">true</CushtyNativeSharedWin>
+    <CushtyNativeSharedWin Condition="'$(PublishAot)' == 'true' and '$(CushtyStaticNative)' == 'true'">false</CushtyNativeSharedWin>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(CushtyNativeSharedWin)' == 'true'">
+    <_CushtyWinNativeDll Include="$(CushtyNativeDir)SDL3.dll" />
+  </ItemGroup>
+  <!-- CushtyNativeOracle=true, which only the tests set: the replaced libraries too, for the ports' comparisons. -->
+  <ItemGroup Condition="'$(CushtyNativeSharedWin)' == 'true' and '$(CushtyNativeOracle)' == 'true'">
+    <_CushtyWinNativeDll Include="$(CushtyNativeOracleDir)SDL3_image.dll" Condition="Exists('$(CushtyNativeOracleDir)SDL3_image.dll')" />
+    <_CushtyWinNativeDll Include="$(CushtyFontOracleDir)freetype.dll" Condition="Exists('$(CushtyFontOracleDir)freetype.dll')" />
+    <_CushtyWinNativeDll Include="$(CushtyFontOracleDir)harfbuzz.dll" Condition="Exists('$(CushtyFontOracleDir)harfbuzz.dll')" />
+    <_CushtyWinNativeDll Include="$(CushtyNativeOracleDir)SheenBidi.dll" Condition="Exists('$(CushtyNativeOracleDir)SheenBidi.dll')" />
+    <_CushtyWinNativeDll Include="$(CushtyNativeOracleDir)unibreak.dll" Condition="Exists('$(CushtyNativeOracleDir)unibreak.dll')" />
+  </ItemGroup>
+
+  <!-- Said of an app alone: CushtyUI's tests skip what they compare with a library that isn't there. -->
+  <Target Name="CushtySayNoSdl" BeforeTargets="CoreCompile"
+          Condition="'$(_CushtySdl)' == 'true' and '$(CushtyIsExecutable)' == 'true' and '$(CushtyNativeOracle)' != 'true' and '$(CushtySystemLibraries)' != 'true' and '$(CushtyNativeShared)' != 'true' and '$(CushtyNativeSharedWin)' != 'true' and '$(CushtyStaticNative)' != 'true'">
+    <Warning Code="CUSHTY100"
+             Text="CushtyPlatform=$(CushtyPlatform) is for CushtyUI's own tests: it brings SDL, which isn't here, so $(MSBuildProjectName) starts only where the system has SDL3. Leave CushtyPlatform out; -p:CushtySystemLibraries=true if it's meant." />
+  </Target>
+
+  <Target Name="CushtyCopySharedNative" AfterTargets="CopyFilesToOutputDirectory" Condition="'$(CushtyNativeShared)' == 'true'">
+    <Copy SourceFiles="$(CushtyNativeDir)libgpucs-native.so" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+  </Target>
+  <Target Name="CushtyPublishSharedNative" AfterTargets="ComputeResolvedFilesToPublishList" Condition="'$(CushtyNativeShared)' == 'true'">
+    <ItemGroup>
+      <ResolvedFileToPublish Include="$(CushtyNativeDir)libgpucs-native.so" RelativePath="libgpucs-native.so" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
+
+  <!-- The tests' oracle on Linux: libgpucs-oracle.so, which takes SDL from libgpucs-native.so beside it. -->
+  <Target Name="CushtyCopySharedOracle" AfterTargets="CopyFilesToOutputDirectory"
+          Condition="'$(CushtyNativeShared)' == 'true' and '$(CushtyNativeOracle)' == 'true' and Exists('$(CushtyNativeOracleDir)libgpucs-oracle.so')">
+    <Copy SourceFiles="$(CushtyNativeOracleDir)libgpucs-oracle.so" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+  </Target>
+
+  <Target Name="CushtyCopySharedNativeWin" AfterTargets="CopyFilesToOutputDirectory" Condition="'$(CushtyNativeSharedWin)' == 'true'">
+    <Copy SourceFiles="@(_CushtyWinNativeDll)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+  </Target>
+  <Target Name="CushtyPublishSharedNativeWin" AfterTargets="ComputeResolvedFilesToPublishList" Condition="'$(CushtyNativeSharedWin)' == 'true'">
+    <ItemGroup>
+      <ResolvedFileToPublish Include="@(_CushtyWinNativeDll)" RelativePath="%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
+
+  <!-- The tests' oracle, linked in before SDL3, which SDL_image needs. -->
+  <ItemGroup Condition="'$(PublishAot)' == 'true' and '$(CushtyStaticNative)' == 'true' and '$(CushtyNativeOracle)' == 'true' and !$([MSBuild]::IsOSPlatform('Windows'))">
+    <DirectPInvoke Include="SDL3_image" />
+    <DirectPInvoke Include="sheenbidi" />
+    <DirectPInvoke Include="unibreak" />
+    <DirectPInvoke Include="freetype" />
+    <DirectPInvoke Include="harfbuzz" />
+    <NativeLibrary Include="$(CushtyNativeOracleDir)libSDL3_image.a" />
+    <NativeLibrary Include="$(CushtyNativeOracleDir)libSheenBidi.a" />
+    <NativeLibrary Include="$(CushtyNativeOracleDir)libunibreak.a" />
+    <NativeLibrary Include="$(CushtyNativeOracleDir)libwebpdemux.a" />
+    <NativeLibrary Include="$(CushtyNativeOracleDir)libwebp.a" />
+    <NativeLibrary Include="$(CushtyNativeOracleDir)libsharpyuv.a" />
+    <NativeLibrary Include="$(CushtyFontOracleDir)libharfbuzz-raster.a" />
+    <NativeLibrary Include="$(CushtyFontOracleDir)libharfbuzz.a" />
+    <NativeLibrary Include="$(CushtyFontOracleDir)libfreetype.a" />
+    <NativeLibrary Include="$(CushtyFontOracleDir)libpng16.a" />
+    <NativeLibrary Include="$(CushtyFontOracleDir)libz.a" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(PublishAot)' == 'true' and '$(CushtyStaticNative)' == 'true' and !$([MSBuild]::IsOSPlatform('Windows'))">
+    <RuntimeHostConfigurationOption Include="CushtyUI.NativeLinked" Value="true" Trim="true" />
+    <DirectPInvoke Include="SDL3" Condition="'$(_CushtySdl)' == 'true'" />
+    <NativeLibrary Include="$(CushtyNativeDir)libSDL3.a" Condition="'$(_CushtySdl)' == 'true'" />
+  </ItemGroup>
+  <!-- Linux, NativeAOT: the executable runs on glibc 2.34 and later whatever glibc built it (glibc-floor.c says how),
+       and the build fails if it wouldn't. CushtyGlibcFloor=none leaves the build machine's versions in. -->
+  <PropertyGroup>
+    <CushtyGlibcFloor Condition="'$(CushtyGlibcFloor)' == ''">2.34</CushtyGlibcFloor>
+  </PropertyGroup>
+  <ItemGroup>
+    <CushtyGlibcWrapped Include="cosh;sinh;acosf;acoshf;asinf;atan2f;atanhf;coshf;j0f;j1f;jnf;lgammaf;lgammaf_r;log10f" />
+    <CushtyGlibcWrapped Include="remainderf;remainder;sinhf;sqrtf;tgammaf;y0f;y1f;ynf;exp10;fmod;fmodf;hypot;hypotf" />
+  </ItemGroup>
+  <!-- The runtime identifier is the SDK's to fill in after this file is read, so it is looked at as the build runs. -->
+  <Target Name="CushtyGlibcDecide" BeforeTargets="SetupOSSpecificProps">
+    <PropertyGroup>
+      <CushtyGlibc Condition="'$(PublishAot)' == 'true' and '$(CushtyGlibcFloor)' != 'none' and $(RuntimeIdentifier.StartsWith('linux-')) and !$(RuntimeIdentifier.StartsWith('linux-musl')) and !$(RuntimeIdentifier.StartsWith('linux-bionic'))">true</CushtyGlibc>
+      <CushtyGlibcObject>$(IntermediateOutputPath)glibc-floor.o</CushtyGlibcObject>
+    </PropertyGroup>
+  </Target>
+  <Target Name="CushtyGlibcFloorShim" AfterTargets="CushtyGlibcDecide" BeforeTargets="SetupOSSpecificProps"
+          Condition="'$(CushtyGlibc)' == 'true'"
+          Inputs="$(MSBuildThisFileDirectory)glibc-floor.c" Outputs="$(CushtyGlibcObject)">
+    <MakeDir Directories="$(IntermediateOutputPath)" />
+    <Exec Command="&quot;$(CppCompilerAndLinker)&quot; -c -O2 -fPIC -ffunction-sections &quot;$(MSBuildThisFileDirectory)glibc-floor.c&quot; -o &quot;$(CushtyGlibcObject)&quot;" />
+  </Target>
+  <Target Name="CushtyGlibcFloorLink" AfterTargets="CushtyGlibcFloorShim" BeforeTargets="SetupOSSpecificProps"
+          Condition="'$(CushtyGlibc)' == 'true'">
+    <ItemGroup>
+      <NativeLibrary Include="$(CushtyGlibcObject)" />
+      <LinkerArg Include="@(CushtyGlibcWrapped->'-Wl,--wrap=%(Identity)')" />
+    </ItemGroup>
+  </Target>
+  <!-- objdump lists the versions the executable asks for; one past the floor names its function. Without binutils
+       there is nothing to read them with, and the build says so. -->
+  <Target Name="CushtyGlibcCheck" AfterTargets="LinkNative" Condition="'$(CushtyGlibc)' == 'true'">
+    <PropertyGroup>
+      <_CushtyGlibcFloorMinor>$(CushtyGlibcFloor.Substring(2))</_CushtyGlibcFloorMinor>
+    </PropertyGroup>
+    <Exec Command="command -v objdump &gt;/dev/null || { echo no-objdump; exit 0; }; objdump -T &quot;$(NativeBinary)&quot; | awk -v floor=$(_CushtyGlibcFloorMinor) 'match($0, /GLIBC_2\.[0-9]+/) { v = substr($0, RSTART + 8, RLENGTH - 8); if (v + 0 &gt; floor + 0) print $NF &quot; (GLIBC_2.&quot; v &quot;)&quot; }' | sort -u"
+          ConsoleToMSBuild="true" StandardOutputImportance="low">
+      <Output TaskParameter="ConsoleOutput" ItemName="_CushtyGlibcPast" />
+    </Exec>
+    <Warning Code="CUSHTY101" Condition="'@(_CushtyGlibcPast)' == 'no-objdump'"
+             Text="objdump isn't installed, so the glibc versions $(TargetName) asks for weren't checked against $(CushtyGlibcFloor)." />
+    <Error Code="CUSHTY102" Condition="'@(_CushtyGlibcPast)' != '' and '@(_CushtyGlibcPast)' != 'no-objdump'"
+           Text="$(TargetName) asks glibc for versions past $(CushtyGlibcFloor), so it wouldn't start on an older Linux: @(_CushtyGlibcPast, ', '). Add them to CushtyUI's build/glibc-floor.c and CushtyGlibcWrapped in CushtyUI.App.targets, or set CushtyGlibcFloor." />
+  </Target>
+
+  <!-- Windows: the C runtime linked into the executable (StaticallyLinked), so it imports only Windows' own DLLs and needs no
+       redistributable; and the tests' libraries as static .lib files, which need the system import libraries. -->
+  <PropertyGroup Condition="'$(PublishAot)' == 'true' and '$(CushtyStaticNative)' == 'true' and $([MSBuild]::IsOSPlatform('Windows'))">
+    <StaticallyLinked>true</StaticallyLinked>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(PublishAot)' == 'true' and '$(CushtyStaticNative)' == 'true' and $([MSBuild]::IsOSPlatform('Windows'))">
+    <RuntimeHostConfigurationOption Include="CushtyUI.NativeLinked" Value="true" Trim="true" />
+    <NativeLibrary Include="kernel32.lib" />
+    <NativeLibrary Include="dxguid.lib" />
+    <NativeLibrary Include="mincore.lib" />
+    <NativeLibrary Include="user32.lib" />
+    <NativeLibrary Include="gdi32.lib" />
+    <NativeLibrary Include="winmm.lib" />
+    <NativeLibrary Include="imm32.lib" />
+    <NativeLibrary Include="ole32.lib" />
+    <NativeLibrary Include="oleaut32.lib" />
+    <NativeLibrary Include="version.lib" />
+    <NativeLibrary Include="advapi32.lib" />
+    <NativeLibrary Include="setupapi.lib" />
+    <NativeLibrary Include="shell32.lib" />
+    <NativeLibrary Include="cfgmgr32.lib" />
+    <NativeLibrary Include="uuid.lib" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(PublishAot)' == 'true' and '$(CushtyStaticNative)' == 'true' and $([MSBuild]::IsOSPlatform('Windows')) and '$(_CushtySdl)' == 'true'">
+    <DirectPInvoke Include="SDL3" />
+    <NativeLibrary Include="$(CushtyNativeStaticDir)SDL3.lib" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(PublishAot)' == 'true' and '$(CushtyStaticNative)' == 'true' and '$(CushtyNativeOracle)' == 'true' and $([MSBuild]::IsOSPlatform('Windows'))">
+    <DirectPInvoke Include="SDL3_image" />
+    <DirectPInvoke Include="sheenbidi" />
+    <DirectPInvoke Include="unibreak" />
+    <DirectPInvoke Include="freetype" />
+    <DirectPInvoke Include="harfbuzz" />
+    <NativeLibrary Include="$(CushtyNativeOracleStaticDir)SDL3_image.lib" />
+    <NativeLibrary Include="$(CushtyNativeOracleStaticDir)SheenBidi.lib" />
+    <NativeLibrary Include="$(CushtyNativeOracleStaticDir)unibreak.lib" />
+    <NativeLibrary Include="$(CushtyNativeOracleStaticDir)libwebpmux.lib" />
+    <NativeLibrary Include="$(CushtyNativeOracleStaticDir)libwebpdemux.lib" />
+    <NativeLibrary Include="$(CushtyNativeOracleStaticDir)libwebp.lib" />
+    <NativeLibrary Include="$(CushtyNativeOracleStaticDir)libsharpyuv.lib" />
+    <NativeLibrary Include="$(CushtyFontOracleStaticDir)harfbuzz-raster.lib" />
+    <NativeLibrary Include="$(CushtyFontOracleStaticDir)harfbuzz.lib" />
+    <NativeLibrary Include="$(CushtyFontOracleStaticDir)freetype.lib" />
+    <NativeLibrary Include="$(CushtyFontOracleStaticDir)libpng16.lib" />
+    <NativeLibrary Include="$(CushtyFontOracleStaticDir)zlib.lib" />
+  </ItemGroup>
+  <!-- -p:CushtyLinkMap=true: a linker map in obj/, which eng/link-map-sizes.cs sums by part. -->
+  <ItemGroup Condition="'$(PublishAot)' == 'true' and '$(CushtyLinkMap)' == 'true' and !$([MSBuild]::IsOSPlatform('Windows'))">
+    <LinkerArg Include="-Wl,-Map=$(MSBuildProjectDirectory)/$(IntermediateOutputPath)native.map" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(PublishAot)' == 'true' and '$(CushtyLinkMap)' == 'true' and $([MSBuild]::IsOSPlatform('Windows'))">
+    <LinkerArg Include="/MAP:$(MSBuildProjectDirectory)/$(IntermediateOutputPath)native.map" />
+  </ItemGroup>
+  <!-- Android: an app built as the library its NativeActivity loads (-p:NativeLib=Shared), the
+       ANativeActivity_onCreate in its Android folder in place of Program.cs's Main. Last in the file, so the properties
+       above take it as the executable it's written as; the items, read after every property, ask for it by name. -->
+  <PropertyGroup Condition="$(RuntimeIdentifier.StartsWith('linux-bionic')) and '$(NativeLib)' == 'Shared' and ('$(OutputType)' == 'Exe' or '$(OutputType)' == 'WinExe')">
+    <CushtyAndroidActivity>true</CushtyAndroidActivity>
+    <OutputType>Library</OutputType>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(CushtyAndroidActivity)' == 'true'">
+    <Compile Remove="Program.cs" />
+  </ItemGroup>
+</Project>

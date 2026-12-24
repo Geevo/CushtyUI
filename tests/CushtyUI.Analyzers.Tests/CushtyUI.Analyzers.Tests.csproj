@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The analyzers run in the compiler, so their tests run on the JIT only (Roslyn doesn't run under NativeAOT). -->
+  <PropertyGroup>
+    <!-- Not a CushtyUI app: it references the analyzers, not CushtyUI.Hosting. -->
+    <CushtyUsings>false</CushtyUsings>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <IsAotCompatible>false</IsAotCompatible>
+    <CushtyAnalyzers>false</CushtyAnalyzers>
+    <TestingPlatformDotnetTestSupport>true</TestingPlatformDotnetTestSupport>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\CushtyUI.Analyzers\CushtyUI.Analyzers.csproj" />
+    <ProjectReference Include="..\..\src\CushtyUI.Components\CushtyUI.Components.csproj" />
+    <ProjectReference Include="..\..\src\CushtyUI.Hosting\CushtyUI.Hosting.csproj" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
+    <PackageReference Include="TUnit" />
+  </ItemGroup>
+</Project>

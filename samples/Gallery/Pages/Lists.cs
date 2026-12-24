@@ -2,10 +2,9 @@
 // hundred thousand orders in a table that sorts, selects and resizes its columns; a project's folders in a tree;
 // and tiles in a grid. Only the rows on screen are described, so a list of any length scrolls as a short one does.
 
-using GpuCs;
-using GpuCs.Imaging;
-using GpuCs.Text;
-using GpuCs.UI;
+using CushtyUI;
+using CushtyUI.Imaging;
+using CushtyUI.Text;
 
 public sealed partial class ListsPage : GalleryView
 {
@@ -213,7 +212,7 @@ public sealed partial class ListsPage : GalleryView
     {
         static Node Folder(string name, params Node[] children) => new(name, Look.Folder, children);
         static Node Doc(string name) => new(name, Look.Doc);
-        Node root = Folder("gpu-cs",
+        Node root = Folder("cushtyui",
             Folder("docs", Doc("architecture.md"), Doc("reference.md")),
             Folder("samples",
                 Folder("Gallery",
@@ -228,7 +227,7 @@ public sealed partial class ListsPage : GalleryView
                     Doc("Look.cs"),
                     Doc("Program.cs"))),
             Folder("src",
-                Folder("GpuCs",
+                Folder("CushtyUI",
                     Folder("Compositing", Doc("Compositor.cs"), Doc("CompositorCommand.cs"), Doc("Springs.cs")),
                     Folder("Desktop", Doc("DesktopHost.cs"), Doc("Window.cs")),
                     Folder("Gpu", Doc("Device.cs"), Doc("Pipelines.cs"), Doc("Shaders.wgsl")),
@@ -243,9 +242,9 @@ public sealed partial class ListsPage : GalleryView
                         Doc("Ui.Lists.cs"),
                         Doc("TableState.cs"),
                         Doc("TreeState.cs"))),
-                Folder("GpuCs.Native", Doc("native.c"), Doc("CMakeLists.txt"))),
+                Folder("CushtyUI.Native", Doc("native.c"), Doc("CMakeLists.txt"))),
             Folder("tests",
-                Folder("GpuCs.Tests",
+                Folder("CushtyUI.Tests",
                     Doc("TransitionTests.cs"),
                     Doc("TableTests.cs"),
                     Doc("TreeTests.cs"),
@@ -254,7 +253,7 @@ public sealed partial class ListsPage : GalleryView
             Doc("LICENSE"));
         root.Open = true;
         root.Children[2].Open = true; // src
-        root.Children[2].Children[0].Open = true; // src/GpuCs
+        root.Children[2].Children[0].Open = true; // src/CushtyUI
         return root;
     }
 

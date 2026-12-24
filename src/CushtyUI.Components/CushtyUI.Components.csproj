@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>CushtyUI</RootNamespace>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+  <!-- CushtyUI's own words (Words/en.txt), made into CushtyWords by the generator; an app ships them in its languages.
+       The page analyzers' checks are for apps, not for the controls they are built from. -->
+  <PropertyGroup>
+    <CushtyStringsFramework>true</CushtyStringsFramework>
+    <NoWarn>$(NoWarn);CUSHTY001;CUSHTY002;CUSHTY003;CUSHTY004;CUSHTY005;CUSHTY007;CUSHTY009;CUSHTY010;CUSHTY011;CUSHTY012;CUSHTY013;CUSHTY014;CUSHTY015;CUSHTY016;CUSHTY022;CUSHTY023</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\CushtyUI.Analyzers\CushtyUI.Analyzers.csproj"
+                      ReferenceOutputAssembly="false" OutputItemType="Analyzer" SetTargetFramework="TargetFramework=netstandard2.0" />
+    <AdditionalFiles Include="Words/*.txt" CushtyStrings="Words" />
+    <CompilerVisibleItemMetadata Include="AdditionalFiles" MetadataName="CushtyStrings" />
+    <CompilerVisibleProperty Include="CushtyStringsFramework" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="CushtyUI.Tests" />
+    <ProjectReference Include="..\CushtyUI\CushtyUI.csproj" />
+  </ItemGroup>
+</Project>

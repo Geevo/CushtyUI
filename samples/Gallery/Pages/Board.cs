@@ -2,11 +2,10 @@
 // to open a gap where the card will land. Doing takes three at most and refuses a fourth. A search and the tags
 // filter the cards; a card opens into a dialog with its checklist; the keyboard moves the focused card.
 
-using GpuCs;
-using GpuCs.Imaging;
-using GpuCs.Platform;
-using GpuCs.Text;
-using GpuCs.UI;
+using CushtyUI;
+using CushtyUI.Imaging;
+using CushtyUI.Platform;
+using CushtyUI.Text;
 
 public sealed partial class BoardPage(GalleryApp app) : GalleryView
 {
@@ -144,7 +143,7 @@ public sealed partial class BoardPage(GalleryApp app) : GalleryView
         Header(
             "SHOWCASE",
             "Board",
-            "A project board on gpu-cs. Drag a card to another column or another place in its own, and the cards "
+            "A project board on CushtyUI. Drag a card to another column or another place in its own, and the cards "
             + "part to make room. Doing takes three at a time. Search, filter by tag, open a card for its "
             + "checklist, or move the focused card with Alt and the arrows.");
         Toolbar(2);
@@ -497,7 +496,7 @@ public sealed partial class BoardPage(GalleryApp app) : GalleryView
     {
         int card = _openCard;
         int column = ColumnOf(card);
-        using (Dialog().Width(460).OnDismiss(CloseCardCommand).LabelledBy("gpu-cs.dialog.title"))
+        using (Dialog().Width(460).OnDismiss(CloseCardCommand).LabelledBy("cushtyui.dialog.title"))
         {
             ColorF tag = TagColors[_cardTag[card]];
             ColorF tagFill = Colors.Tint(tag, 0.12f);

@@ -4,10 +4,9 @@
 // Alerts come from what the devices do (a server's processor pinned, a disk nearly full, a backup that failed) and
 // clear when the cause goes away; acknowledge them to take them off the feed.
 
-using GpuCs;
-using GpuCs.Platform;
-using GpuCs.Text;
-using GpuCs.UI;
+using CushtyUI;
+using CushtyUI.Platform;
+using CushtyUI.Text;
 
 public sealed partial class RmmPage : GalleryView
 {
@@ -1065,7 +1064,7 @@ public sealed partial class RmmPage : GalleryView
     {
         using (Row(id: key).FillWidth().Gap(Below(GalleryApp.Wide) ? 10 : 14).ItemsCenter())
         {
-            GpuCs.Imaging.VectorPath icon = device.Kind switch
+            CushtyUI.Imaging.VectorPath icon = device.Kind switch
             {
                 Server => Look.Server,
                 Laptop => Look.Laptop,

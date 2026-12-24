@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Fetches the pinned test data into tests/corpus/data (ignored by git). Safe to run again.
-# Another place: fetch.sh <dir>, and GPUCS_CORPUS=<dir> for the tests.
+# Another place: fetch.sh <dir>, and CUSHTY_CORPUS=<dir> for the tests.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 source "$here/pins.sh"

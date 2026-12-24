@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Font files read and glyph outlines rasterised in C#, in place of FreeType.
+       It references nothing of CushtyUI, so it can leave for a repository of its own. -->
+  <PropertyGroup>
+    <!-- It reads fonts from anywhere: every access stays bounds checked, so a bad font can only throw. No pointers
+         here, and CheckedReadersTests keeps out the calls that skip the checks without them. -->
+    <AllowUnsafeBlocks>false</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\CushtyUI.Imaging.Codecs\CushtyUI.Imaging.Codecs.csproj" />
+    <ProjectReference Include="..\CushtyUI.Text.Unicode\CushtyUI.Text.Unicode.csproj" />
+    <InternalsVisibleTo Include="CushtyUI.Tests" />
+  </ItemGroup>
+</Project>

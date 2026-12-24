@@ -1,11 +1,11 @@
-using GpuCs.Platform.Android;
+using CushtyUI.Platform.Android;
 
 /// <summary>
 /// The TV's notifications, from the launcher's own service (Android/java), the only one Android lets read them.
 /// </summary>
 internal sealed partial class TvApps
 {
-    private const string NoticesService = "dev.gpucs.launcher.Notifications";
+    private const string NoticesService = "dev.cushtyui.launcher.Notifications";
     private const int NoticeTexts = 7; // what the service says of each
     private const int NoticeIconSize = 96;
 
@@ -36,7 +36,7 @@ internal sealed partial class TvApps
         nint type = Java.Call(
             loader, "loadClass", "(Ljava/lang/String;)Ljava/lang/Class;", Jni.JavaString(NoticesService));
         nint running = type == 0 ? 0 : Jni.Method(
-            type, "running", "()Ldev/gpucs/launcher/Notifications;", isStatic: true);
+            type, "running", "()Ldev/cushtyui/launcher/Notifications;", isStatic: true);
         return running == 0 ? 0 : Jni.CallStatic(type, running);
     }
 

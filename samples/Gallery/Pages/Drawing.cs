@@ -2,11 +2,10 @@
 // changes on the page, and each change moves on the element's spring rather than jumping.
 
 using System.Buffers.Binary;
-using GpuCs;
-using GpuCs.Imaging;
-using GpuCs.Platform;
-using GpuCs.Text;
-using GpuCs.UI;
+using CushtyUI;
+using CushtyUI.Imaging;
+using CushtyUI.Platform;
+using CushtyUI.Text;
 
 public sealed partial class DrawingPage(GalleryApp app) : GalleryView
 {

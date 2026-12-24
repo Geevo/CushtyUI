@@ -2,11 +2,10 @@
 // button, the page beside it, and the look (light, dark or system, the page transition and the accent) in a popover
 // at the sidebar's foot. The pages are in Pages/.
 
-using GpuCs;
-using GpuCs.Imaging;
-using GpuCs.Platform;
-using GpuCs.Text;
-using GpuCs.UI;
+using CushtyUI;
+using CushtyUI.Imaging;
+using CushtyUI.Platform;
+using CushtyUI.Text;
 using static Parts;
 
 public enum Screen : byte

@@ -1,4 +1,4 @@
-# gpu-cs
+# CushtyUI
 
 Desktop apps in C#, drawn on the GPU and published with NativeAOT as one executable.
 
@@ -20,7 +20,7 @@ inherits one of:
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="GpuCs" Version="0.1.0-dev" />
+    <PackageReference Include="CushtyUI" Version="0.1.0-dev" />
   </ItemGroup>
 </Project>
 ```
@@ -51,11 +51,11 @@ public sealed partial class HelloApp : App
 
 `dotnet run` starts it. `dotnet publish -r win-x64` makes one executable, which
 needs the C++ build tools NativeAOT asks for. Every layout call, control, colour and script command is in
-`docs/gpucs.md` in this package (the first build prints its path): search it rather than reading it whole.
+`docs/cushtyui.md` in this package (the first build prints its path): search it rather than reading it whole.
 
 ## The loop
 
-1. `dotnet build -v:q -nologo`. Warnings are errors. A `GPUCSnnn` error says what to write instead: do that.
+1. `dotnet build -v:q -nologo`. Warnings are errors. A `CUSHTYnnn` error says what to write instead: do that.
 2. `dotnet run -- --headless -c "size 900 600; check; sweep; shot shot.png"`, then look at `shot.png`. `check`
    prints one line a problem with `file:line` and the fix; `sweep` checks every size and light and dark. Drive it
    first to check a state: `-c "typeinto \"Name\" \"Milk\"; key Enter; check; shot added.png"`.

@@ -1,5 +1,5 @@
-// A page that renders every frame and prints how many renders each second had: about the screen's rate while it's shown,
-// one or two while it's minimised (eng/wayland-resize.sh, ACTION=minimise).
+// A page that renders every frame and prints how many renders each second had: about the screen's rate while it's
+// shown, one or two while it's minimised (eng/wayland-resize.sh, ACTION=minimise).
 public sealed partial class RendersApp(int seconds) : App
 {
     private int _renders;

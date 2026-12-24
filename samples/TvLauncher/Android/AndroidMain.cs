@@ -1,5 +1,5 @@
 using System.Runtime.InteropServices;
-using GpuCs.Platform.Android;
+using CushtyUI.Platform.Android;
 
 /// <summary>The launcher on the TV: NativeActivity loads the library and calls this.</summary>
 internal static unsafe class AndroidMain

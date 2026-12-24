@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Writes the WebP files the image decoder's tests compare on, into tests/GpuCs.Tests/Images/webp.
+"""Writes the WebP files the image decoder's tests compare on, into tests/CushtyUI.Tests/Images/webp.
 
     eng/webp-test-images.py
 
@@ -16,7 +16,7 @@ import subprocess
 from PIL import Image, ImageDraw
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OUT = os.path.join(REPO, "tests", "GpuCs.Tests", "Images", "webp")
+OUT = os.path.join(REPO, "tests", "CushtyUI.Tests", "Images", "webp")
 
 
 def drawn(width, height, seed, alpha):

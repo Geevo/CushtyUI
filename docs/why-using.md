@@ -79,4 +79,4 @@ class landed inside the row, with no warning.
 | A plain block | Yes | Yes | No |
 
 A container needs all three, and `using` has them. Leave the `using` out and the build tells you
-([GPUCS009](reference.md#analyzers-mistakes-found-as-you-type)).
+([CUSHTY009](reference.md#analyzers-mistakes-found-as-you-type)).

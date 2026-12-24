@@ -3,7 +3,7 @@
     <OutputType>WinExe</OutputType>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="..\..\src\GpuCs.Hosting\GpuCs.Hosting.csproj" />
-    <ProjectReference Include="..\..\src\GpuCs.Components\GpuCs.Components.csproj" />
+    <ProjectReference Include="..\..\src\CushtyUI.Hosting\CushtyUI.Hosting.csproj" />
+    <ProjectReference Include="..\..\src\CushtyUI.Components\CushtyUI.Components.csproj" />
   </ItemGroup>
 </Project>

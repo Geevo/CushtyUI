@@ -23,7 +23,7 @@ the NDK's `toolchains/llvm/prebuilt/<system>/bin` on `PATH`. From the repository
 ```bash
 dotnet publish samples/TvLauncher -c Release -r linux-bionic-arm64 -p:NativeLib=Shared
 dotnet run eng/android/apk.cs -- samples/TvLauncher/bin/Release/net10.0/linux-bionic-arm64/publish/TvLauncher.so \
-  dev.gpucs.launcher Launcher artifacts/tv/launcher.apk \
+  dev.cushtyui.launcher Launcher artifacts/tv/launcher.apk \
   samples/TvLauncher/Android/AndroidManifest.xml samples/TvLauncher/Android/res samples/TvLauncher/Android/java
 adb install -r artifacts/tv/launcher.apk
 ```

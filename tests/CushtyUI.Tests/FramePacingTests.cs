@@ -1,0 +1,41 @@
+using CushtyUI.Hosting;
+using CushtyUI.Platform.Sdl3;
+
+namespace CushtyUI.Tests;
+
+// On Windows frames are presented without waiting for a vertical blank, and DWM's timing is what keeps them to one a
+// refresh: a second frame for a refresh already taken would replace the first unseen. The refresh a frame was booked
+// for and the one the next would make are each worked out from the vertical blank DWM gave at the time, so the same
+// refresh comes out a few ticks apart; compared exactly, the next frame aimed at the refresh just taken, and scrolling
+// a list at 240 Hz lost one frame in eleven.
+public class FramePacingTests
+{
+    private const long Period = 41_667; // 240 Hz on a 10 MHz clock
+    private const long VBlank = 1_000_000;
+
+    [Test]
+    public async Task AFrameIsMadeForTheFirstRefreshItCanReach()
+    {
+        await Assert.That(DwmFramePacing.Target(VBlank + 10, 0, VBlank, Period)).IsEqualTo(VBlank + Period);
+        await Assert.That(DwmFramePacing.Target(VBlank - 10, 0, VBlank, Period)).IsEqualTo(VBlank);
+    }
+
+    [Test]
+    public async Task ARefreshAFrameWasAlreadyPresentedForIsNotMadeForAgain()
+    {
+        long taken = VBlank + Period;
+        await Assert.That(DwmFramePacing.Target(VBlank + 10, taken, VBlank, Period)).IsEqualTo(taken + Period);
+    }
+
+    [Test]
+    public async Task TheSameRefreshWorkedOutFromAnotherVBlankIsStillTaken()
+    {
+        // Booked from an earlier reading, three ticks short of the refresh this reading puts it at.
+        long taken = VBlank + Period - 3;
+        await Assert.That(DwmFramePacing.Target(VBlank + 10, taken, VBlank, Period)).IsEqualTo(taken + Period);
+
+        // A refresh after the one taken is the frame's own.
+        await Assert.That(DwmFramePacing.Target(VBlank + Period + 10, VBlank + Period, VBlank, Period))
+            .IsEqualTo(VBlank + (2 * Period));
+    }
+}

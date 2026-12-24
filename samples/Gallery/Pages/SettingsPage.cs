@@ -3,10 +3,9 @@
 // passwords must match to save, and the profile colour recolours the avatar as you drag. Its words are keys of
 // Strings/en.txt, in French too (fr.txt): Preferences picks the language.
 
-using GpuCs;
-using GpuCs.Imaging;
-using GpuCs.Text;
-using GpuCs.UI;
+using CushtyUI;
+using CushtyUI.Imaging;
+using CushtyUI.Text;
 
 public sealed partial class SettingsPage : GalleryView
 {

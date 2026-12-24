@@ -1,4 +1,4 @@
-using GpuCs.Imaging;
+using CushtyUI.Imaging;
 
 /// <summary>The launcher's icons: lines on a 24 px grid.</summary>
 internal static class Glyphs

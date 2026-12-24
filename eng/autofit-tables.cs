@@ -1,5 +1,5 @@
-// Writes src/GpuCs.Text.Fonts/Hinting/AutoHinterTables.g.cs from FreeType's auto-hinter sources: the blue strings and
-// stringsets (afblue.c, afblue.h), the scripts (afscript.h) with their character ranges (afranges.c), the styles
+// Writes src/CushtyUI.Text.Fonts/Hinting/AutoHinterTables.g.cs from FreeType's auto-hinter sources: the blue strings
+// and stringsets (afblue.c, afblue.h), the scripts (afscript.h) with their character ranges (afranges.c), the styles
 // (afstyles.h) and the adjustment database (afadjust.c). The build's options are applied: AF_CONFIG_OPTION_CJK and
 // AF_CONFIG_OPTION_INDIC on, AF_CONFIG_OPTION_CJK_BLUE_HANI_VERT and FT_CONFIG_OPTION_USE_HARFBUZZ off. The output is
 // checked in, so a build needs neither FreeType's source nor this script. Run from the repository root:
@@ -9,7 +9,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 
-const string Output = "src/GpuCs.Text.Fonts/Hinting/AutoHinterTables.g.cs";
+const string Output = "src/CushtyUI.Text.Fonts/Hinting/AutoHinterTables.g.cs";
 string source = args.Length > 0 ? args[0] : "native/src/freetype/src/autofit";
 string[] defined = ["AF_CONFIG_OPTION_CJK", "AF_CONFIG_OPTION_INDIC"];
 
@@ -54,7 +54,7 @@ string text = $$"""
     // Lemberg). Do not edit.
     // </auto-generated>
 
-    namespace GpuCs.Text.Fonts;
+    namespace CushtyUI.Text.Fonts;
 
     internal static partial class AutoHinterTables
     {

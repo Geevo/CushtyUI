@@ -33,12 +33,12 @@
       </intent-filter>
     </activity>
     <!-- A task of its own, forgotten as it closes. -->
-    <activity android:name="dev.gpucs.launcher.OpenApps" android:exported="false"
-              android:taskAffinity="dev.gpucs.launcher.openapps" android:launchMode="singleInstance"
+    <activity android:name="dev.cushtyui.launcher.OpenApps" android:exported="false"
+              android:taskAffinity="dev.cushtyui.launcher.openapps" android:launchMode="singleInstance"
               android:excludeFromRecents="true" android:autoRemoveFromRecents="true"
               android:theme="@android:style/Theme.Translucent.NoTitleBar.Fullscreen" />
     <!-- Off until it's turned on in the TV's settings, under Accessibility. -->
-    <service android:name="dev.gpucs.launcher.HomeButton" android:label="@string/home_button" android:exported="true"
+    <service android:name="dev.cushtyui.launcher.HomeButton" android:label="@string/home_button" android:exported="true"
              android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
       <intent-filter>
         <action android:name="android.accessibilityservice.AccessibilityService" />
@@ -46,7 +46,7 @@
       <meta-data android:name="android.accessibilityservice" android:resource="@xml/home_button" />
     </service>
     <!-- Off until it's turned on in the TV's settings, under Notification access. -->
-    <service android:name="dev.gpucs.launcher.Notifications" android:label="@string/notifications"
+    <service android:name="dev.cushtyui.launcher.Notifications" android:label="@string/notifications"
              android:exported="true" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
       <intent-filter>
         <action android:name="android.service.notification.NotificationListenerService" />

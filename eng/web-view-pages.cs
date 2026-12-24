@@ -69,7 +69,7 @@ int Answer(HttpListenerRequest request, HttpListenerResponse response)
             response.AddHeader("Content-Disposition", "attachment; filename=\"file.csv\"");
             return Send(response, 200, "text/csv", Encoding.UTF8.GetBytes(file));
         case "/auth" when request.Headers["Authorization"] == null:
-            response.AddHeader("WWW-Authenticate", "Basic realm=\"gpu-cs test\"");
+            response.AddHeader("WWW-Authenticate", "Basic realm=\"CushtyUI test\"");
             return Send(response, 401, "text/html", "<title>Sign in needed</title><h2>401: sign in needed</h2>"u8);
         case "/auth":
             return Send(response, 200, "text/html", "<title>Signed in</title><h2>Signed in</h2>"u8);

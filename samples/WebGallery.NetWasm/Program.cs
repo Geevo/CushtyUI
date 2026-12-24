@@ -1,5 +1,5 @@
 using System.Runtime.InteropServices.JavaScript;
-using GpuCs.Web.NetWasm;
+using CushtyUI.Web.NetWasm;
 
 public static class GalleryNetWasmEntry
 {

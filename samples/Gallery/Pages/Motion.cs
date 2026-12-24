@@ -1,10 +1,9 @@
 // Motion: springs, morphs, transitions, liquid, glass, and reduced motion. Everything here moves on the render
 // thread; the app only says where things go.
 
-using GpuCs;
-using GpuCs.Imaging;
-using GpuCs.Motion;
-using GpuCs.UI;
+using CushtyUI;
+using CushtyUI.Imaging;
+using CushtyUI.Motion;
 
 public sealed partial class MotionPage(GalleryApp app) : GalleryView
 {

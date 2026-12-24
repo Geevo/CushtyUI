@@ -1,8 +1,8 @@
 <Project>
-  <!-- NativeAOT settings, gpu-cs's own native libraries and their linking: shared with desktop apps outside this
+  <!-- NativeAOT settings, CushtyUI's own native libraries and their linking: shared with desktop apps outside this
        repository, and not imported again for an app here that imports it itself. -->
-  <Import Project="build/GpuCs.App.targets" Condition="'$(RuntimeIdentifier)' != 'browser-wasm' and '$(GpuCsAppTargetsImported)' != 'true'" />
-  <!-- A web library (GpuCs.Web, GpuCs.Web.BrowserWasm) ships its scripts as static web assets, served from
+  <Import Project="build/CushtyUI.App.targets" Condition="'$(RuntimeIdentifier)' != 'browser-wasm' and '$(CushtyAppTargetsImported)' != 'true'" />
+  <!-- A web library (CushtyUI.Web, CushtyUI.Web.BrowserWasm) ships its scripts as static web assets, served from
        _content/<library>/. The SDK copies the library's own map of them into every app that uses it, beside the
        app's map, and the WebAssembly dev server of `dotnet run` read the library's: the app's own files were 404.
        The app's map lists the library's files already. -->

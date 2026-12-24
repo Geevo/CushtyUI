@@ -1,9 +1,8 @@
 // Home: the first thing seen. A hero in the accent with live controls on glass, the app's own numbers as it runs,
-// and what gpu-cs is good at, each a way into its page.
+// and what CushtyUI is good at, each a way into its page.
 
-using GpuCs;
-using GpuCs.Imaging;
-using GpuCs.UI;
+using CushtyUI;
+using CushtyUI.Imaging;
 
 public sealed partial class HomePage(GalleryApp app) : GalleryView
 {
@@ -104,7 +103,7 @@ public sealed partial class HomePage(GalleryApp app) : GalleryView
                     .Fill(white.WithAlpha(0.18f)).Pill().Border(1, white.WithAlpha(0.25f)))
                 {
                     Icon(Look.Sparkle).Decorative().Size(13).TextColor(white);
-                    Text("The gpu-cs gallery").Caption().Bold().TextColor(white);
+                    Text("The CushtyUI gallery").Caption().Bold().TextColor(white);
                 }
 
                 Text("Every pixel,\non the GPU.")

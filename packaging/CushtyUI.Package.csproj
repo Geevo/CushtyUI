@@ -1,0 +1,49 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The CushtyUI package: every library src builds for a desktop app, and the analyzers. It has no
+       code of its own:
+         dotnet pack packaging -c Release
+       puts it in artifacts/packages. The package is laid out so that build/CushtyUI.App.targets is the same file
+       in both. -->
+  <PropertyGroup>
+    <IsPackable>true</IsPackable>
+    <PackageId>CushtyUI</PackageId>
+    <Version>0.1.0-dev</Version>
+    <Authors>CushtyUI</Authors>
+    <Description>The CushtyUI framework: desktop apps in C#, drawn on the GPU, published as one NativeAOT executable. How to write and check a page is in the package's README.md, every call in its docs/cushtyui.md.</Description>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageOutputPath>$(MSBuildThisFileDirectory)../artifacts/packages/</PackageOutputPath>
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);CushtyPackLibraries</TargetsForTfmSpecificContentInPackage>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\src\CushtyUI.Components\CushtyUI.Components.csproj" PrivateAssets="all" />
+    <ProjectReference Include="..\src\CushtyUI.Hosting\CushtyUI.Hosting.csproj" PrivateAssets="all" />
+    <ProjectReference Include="..\src\CushtyUI.Analyzers\CushtyUI.Analyzers.csproj" PrivateAssets="all"
+                      ReferenceOutputAssembly="false" SetTargetFramework="TargetFramework=netstandard2.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="README.md;..\THIRD-PARTY-NOTICES.md" Pack="true" PackagePath="" Visible="false" />
+    <None Include="..\docs\quick-start.md" Pack="true" PackagePath="docs/cushtyui.md" Visible="false" />
+    <None Include="CushtyUI.targets;..\build\CushtyUI.App.targets;..\build\glibc-floor.c"
+          Pack="true" PackagePath="buildTransitive/" Visible="false" />
+    <None Include="..\src\CushtyUI.Analyzers\bin\$(Configuration)\netstandard2.0\CushtyUI.Analyzers.dll"
+          Pack="true" PackagePath="analyzers/dotnet/cs/" Visible="false" />
+  </ItemGroup>
+  <!-- The libraries, and the XML comments an editor shows of those that build them: only an app's members, as
+       eng/public-help.cs leaves out the internal ones the compiler writes too. -->
+  <Target Name="CushtyPackLibraries" DependsOnTargets="ResolveReferences">
+    <PropertyGroup>
+      <CushtyHelpFolder>$(MSBuildProjectDirectory)/$(IntermediateOutputPath)help/</CushtyHelpFolder>
+    </PropertyGroup>
+    <ItemGroup>
+      <CushtyHelp Include="@(ReferenceCopyLocalPaths)" Condition="'%(Extension)' == '.xml'" />
+      <TfmSpecificPackageFile PackagePath="lib/$(TargetFramework)/" Include="@(ReferenceCopyLocalPaths)"
+                              Condition="'%(Extension)' == '.dll'" />
+      <TfmSpecificPackageFile PackagePath="lib/$(TargetFramework)/"
+                              Include="@(CushtyHelp->'$(CushtyHelpFolder)%(Filename)%(Extension)')" />
+    </ItemGroup>
+    <Exec Command="dotnet run eng/public-help.cs -- &quot;$(CushtyHelpFolder.TrimEnd('/'))&quot; @(CushtyHelp->'&quot;%(FullPath)&quot;', ' ')"
+          WorkingDirectory="$(MSBuildProjectDirectory)/.." />
+  </Target>
+</Project>
