@@ -5,7 +5,7 @@ namespace GpuCs.UI;
 
 // Moving the focus by direction, as a TV's remote does: an arrow goes to the nearest control that way on the screen,
 // not the next in Tab's order.
-public sealed partial class ElementTree<TMsg>
+internal sealed partial class ElementTree<TMsg>
 {
     // How much more a step along the arrow's way counts than one across it, in the score of a candidate: a control
     // straight below is nearer than one a little below and far to the side.

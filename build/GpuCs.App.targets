@@ -383,7 +383,7 @@
   <!-- Android: an app built as the library its NativeActivity loads (-p:NativeLib=Shared), the
        ANativeActivity_onCreate in its Android folder in place of Program.cs's Main. Last in the file, so the properties
        above take it as the executable it's written as; the items, read after every property, ask for it by name. -->
-  <PropertyGroup Condition="$(RuntimeIdentifier.StartsWith('linux-bionic')) and '$(NativeLib)' == 'Shared' and '$(OutputType)' == 'Exe'">
+  <PropertyGroup Condition="$(RuntimeIdentifier.StartsWith('linux-bionic')) and '$(NativeLib)' == 'Shared' and ('$(OutputType)' == 'Exe' or '$(OutputType)' == 'WinExe')">
     <GpuCsAndroidActivity>true</GpuCsAndroidActivity>
     <OutputType>Library</OutputType>
   </PropertyGroup>

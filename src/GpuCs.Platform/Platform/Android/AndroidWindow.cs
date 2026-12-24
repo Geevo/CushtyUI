@@ -5,7 +5,7 @@ namespace GpuCs.Platform.Android;
 /// the display's density. There's no frame and nothing to move or resize; the clipboard is the system's, there's no
 /// text input yet, and the keys are the remote's (<see cref="AndroidKeys"/>).
 /// </summary>
-public sealed class AndroidWindow : IPlatformWindow
+internal sealed class AndroidWindow : IPlatformWindow
 {
     /// <summary>The window's id in its events: there's only the one.</summary>
     public const uint WindowId = 1;
