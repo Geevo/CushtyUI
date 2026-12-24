@@ -170,10 +170,12 @@ public partial class FontTableTests
             long allocated;
             using (NoGc.Region())
             {
+                // Starting the region collects, which can empty the array pool a PNG decodes through: warm it again.
+                face!.LoadBitmapGlyph(strike, glyph, bitmap);
                 long before = GC.GetAllocatedBytesForCurrentThread();
                 for (int i = 0; i < 50; i++)
                 {
-                    FontError err = face!.LoadBitmapGlyph(strike, glyph, bitmap);
+                    FontError err = face.LoadBitmapGlyph(strike, glyph, bitmap);
                     if (err != FontError.None)
                     {
                         throw new InvalidOperationException($"{name} failed with {err}");

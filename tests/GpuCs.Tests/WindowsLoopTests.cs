@@ -10,7 +10,8 @@ namespace GpuCs.Tests;
 // is a multi-threaded one unless Main says otherwise (an app of top-level statements can't): SDL then falls back to the
 // old WM_DROPFILES, which says nothing while the pointer is over the window and gives no position at the drop, so every
 // drop landed at (0, 0). DesktopHost.Run runs the loop on an apartment thread of its own.
-[NotInParallel("windows")]
+// DesktopHost.Run asks for the person's language, which the whole process shares: every window open renders again.
+[NotInParallel]
 public class WindowsLoopTests
 {
     private sealed class ApartmentApp : AppBase

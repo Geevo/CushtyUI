@@ -12,7 +12,8 @@ namespace GpuCs.Tests;
 // render thread having nothing to draw, so it rendered again as soon as it had, 46,000 times a second.
 // Its windows are on the desktop's accessibility bus, where AtSpiCheck.py finds an app by its process: run beside
 // one of those tests, the script read this page instead.
-[NotInParallel(["windows", "atspi"])]
+// DesktopHost.Run asks for the person's language, which the whole process shares: every window open renders again.
+[NotInParallel]
 public partial class EveryFrameTests
 {
     private sealed class EveryFrameApp(bool changing) : App
