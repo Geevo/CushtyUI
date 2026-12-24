@@ -96,9 +96,22 @@ internal sealed class DesktopLoop : IDisposable
     /// </summary>
     internal (long Thread, long Process)? Allocated { get; private set; }
 
+    // The shutdown watch goes last: it holds the computer on until what the app is saving is saved.
     public void Dispose()
     {
+        DisposeBridges();
         _shutdown?.Dispose();
+    }
+
+    /// <summary>Lets screen readers go, before the windows they read do.</summary>
+    internal void DisposeBridges()
+    {
+        if (_bridgesDisposed)
+        {
+            return;
+        }
+
+        _bridgesDisposed = true;
         _uia?.Dispose();
         _atSpi?.Dispose();
         if (OperatingSystem.IsMacOS())
@@ -106,6 +119,8 @@ internal sealed class DesktopLoop : IDisposable
             _cocoa?.Dispose();
         }
     }
+
+    private bool _bridgesDisposed;
 
     /// <summary>Runs until the app quits or a window can't draw.</summary>
     internal void Run()
@@ -227,6 +242,7 @@ internal sealed class DesktopLoop : IDisposable
 
         _live?.Step(_main.Ui);
         DeliverPosted();
+        _windows.Unfinished.Run();
         _atSpi?.Pump();
         _uia?.Pump();
         if (OperatingSystem.IsMacOS())

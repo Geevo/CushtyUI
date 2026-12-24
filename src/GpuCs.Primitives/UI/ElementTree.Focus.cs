@@ -23,7 +23,9 @@ internal sealed partial class ElementTree<TMsg>
 
     private bool HearsFocus(int node) => _nodes[node].HasInput && _inputs[node].HasFocusChange;
 
-    private void SetFocus(int node)
+    // It's scrolled into view, but for a press's: what was pressed is under the pointer, and scrolling would move it
+    // from there before the button is let go.
+    private void SetFocus(int node, bool reveal = true)
     {
         int old = _focus.Node;
         if (!_focus.MoveTo(node))
@@ -59,14 +61,17 @@ internal sealed partial class ElementTree<TMsg>
             FieldFocusChanged(node);
             SyncRing(node);
             EnterText(node);
-            RevealInScroller(node);
+            if (reveal)
+            {
+                RevealInScroller(node);
+            }
         }
     }
 
     // Focuses as a press does: no ring, and its row's ShowOnHover elements aren't held open.
-    private void QuietFocus(int node)
+    private void QuietFocus(int node, bool reveal = true)
     {
-        SetFocus(node);
+        SetFocus(node, reveal);
         if (_focus.Node != node)
         {
             return;
@@ -80,7 +85,7 @@ internal sealed partial class ElementTree<TMsg>
     private void FocusForPress(int node)
     {
         int focusable = HandlerAbove(node, InputKind.Focus);
-        SetFocus(focusable);
+        SetFocus(focusable, reveal: false);
         if (focusable >= 0 && _focus.Node == focusable)
         {
             HideRing();
@@ -113,7 +118,7 @@ internal sealed partial class ElementTree<TMsg>
 
             if (FocusesOnPress(round))
             {
-                QuietFocus(round);
+                QuietFocus(round, reveal: false);
                 return;
             }
 

@@ -2532,7 +2532,7 @@ internal sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree
         // A press is where the pointer is, in view: nothing scrolls to the caret, neither where focus finds it (the
         // end of a document just set) nor where the press puts it (after a line's break, on a line out of view).
         _holdReveal = true;
-        SetFocus(node);
+        SetFocus(node, reveal: false);
         _fields.Press(node, x, y, clicks, modifiers, snapshot);
         CaretMoved(node);
         _holdReveal = false;

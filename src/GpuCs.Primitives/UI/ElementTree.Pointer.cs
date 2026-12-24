@@ -93,7 +93,8 @@ internal sealed partial class ElementTree<TMsg>
         }
         else if (target >= 0 && FocusesOnPress(target))
         {
-            QuietFocus(target); // as a browser does: Tab goes on from here, Escape from a dialog it opened comes back
+            // As a browser does: Tab goes on from here, Escape from a dialog it opened comes back.
+            QuietFocus(target, reveal: false);
         }
         else if (_focus.Node >= 0)
         {

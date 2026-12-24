@@ -266,7 +266,7 @@ internal sealed partial class ElementTree<TMsg>
             return;
         }
 
-        SetFocus(node);
+        SetFocus(node, reveal: false);
         HideRing();
     }
 

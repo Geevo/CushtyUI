@@ -96,6 +96,11 @@ public sealed partial class Ui<TMsg> where TMsg : struct
             {
                 if (((ISpanFormattable)value).TryFormat(FreeChars, out int written, format, provider))
                 {
+                    if (value is DateOnly or DateTime or DateTimeOffset or TimeOnly && AppLanguage.KeepsDates)
+                    {
+                        AppLanguage.DateWritten(FreeChars[..written]);
+                    }
+
                     CharCount += written;
                     return;
                 }

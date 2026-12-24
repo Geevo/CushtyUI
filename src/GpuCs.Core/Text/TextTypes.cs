@@ -340,7 +340,7 @@ public enum TextAlign : byte
 /// </summary>
 public enum EllipsisAt : byte
 {
-    /// <summary>The end is cut: "A long na…".</summary>
+    /// <summary>The end is cut: "A long na…". It's the end of the words, whichever way the page runs.</summary>
     End,
     /// <summary>The start is cut: "…folder/file.txt".</summary>
     Start,

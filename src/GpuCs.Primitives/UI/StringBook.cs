@@ -168,11 +168,12 @@ public sealed class StringBook
     }
 
     // Shows the language that best matches the tag asked for: itself, then its language without the region (fr for
-    // fr-CA), then another region of that language, then the source.
-    internal void Use(string? tag)
+    // fr-CA), then another region of that language, then the source. asked is the language the app was asked for, which
+    // gpu-cs's own words don't take: theirs is the app's.
+    internal void Use(string? tag, string? asked)
     {
         _pack = Pack(tag == null ? 0 : AppLanguage.Match(tag, _languages));
-        Culture = AppLanguage.CultureFor(Language.Tag, _pack.Culture);
+        Culture = AppLanguage.CultureFor(asked, Language.Tag, _pack.Culture);
     }
 
     private StringPack Pack(int language)

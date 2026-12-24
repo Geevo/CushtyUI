@@ -1170,6 +1170,11 @@ Closing a window asks its app (`OnCloseRequested(ui, reason)`) and closes the wi
 window quits, or with `DesktopOptions.QuitWhenLastWindowCloses` closing the last one does. `OnClosed(UiContext ui)` is
 called once it has.
 
+An `async void` command still running as its window closes, such as a save, carries on. When the app quits, the windows
+go at once and the process waits up to 5 seconds for such commands, then ends. End a loop of your own (a poll each
+second) from `OnClosed`, or it takes all 5. For work that may take longer, keep the window open until it's done, as
+below. A task nothing awaits isn't waited for: give it to `TrackWork(task)`.
+
 **Asking before a window closes.** Answer false, show a dialog, and close from its button: `CloseWindow()` asks nothing.
 
 ```csharp
@@ -1514,12 +1519,15 @@ a person's: `SettingsSaved(Section section) = select section`, then indented lin
 Numbers and dates are written as the language writes them: `{amount:N2}` is `1 234,50` in French and `1.234,50` in
 German, `{date:dddd d MMMM}` `dimanche 8 mars`, and a date field's calendar names its days and starts its week as
 the language does. In the person's own language they are written the way their system is set to
-(`CultureInfo.CurrentCulture`, and on Linux the formats its region settings name, `LC_TIME`, `LC_MONETARY` and
-`LC_NUMERIC`): `{price:C}` in an English app is `£7.99` in Britain and `$7.99` in the US. In
-another language they are written as that language does, with the person's currency. For money in a currency of the
+(`CultureInfo.CurrentCulture` as the app starts, and on Linux the formats its region settings name, `LC_TIME`,
+`LC_MONETARY` and `LC_NUMERIC`): `{price:C}` in an English app is `£7.99` in Britain and `$7.99` in the US. It's the
+same where the app doesn't have their language and shows its own in place of it: an English app writes 9 March as
+`09.03.2026` for someone in Germany. In another language that was asked for (`Language = "fr"`) they are written as
+that language does, with the person's currency. For money in a currency of the
 data's own, give the culture: `Text(euros, $"{price:C}")`. The other languages' data is CLDR's, written by the
 generator into the app for each it ships, and for no other. gpu-cs has it for French, German, Spanish, Arabic (Latin digits) and
-Hebrew; another language is written as English is. A hole with no culture in a render's text
+Hebrew; English, and a language it has no data for, take English names of months and days and the
+person's own numbers, short dates and clock. A hole with no culture in a render's text
 (`Text($"{total:N2}")`, `Format(...)`, a label) is written this way, read as `AppLanguage.Culture`; the
 process's own culture doesn't change, so what the app writes to a log or a file stays as it was.
 
@@ -1558,7 +1566,8 @@ A debug build has two pseudo languages more, made from the source file: `lang ps
 third longer, accented and bracketed, `⟦Àdd ñöţé···⟧`, so text cut off in a longer language shows at once and text
 with no brackets came from no key; `lang pseudo-rtl` the same, right to left. `check untranslated`, in either, lists
 the words shown and the names a screen reader says that came from no key, each at its line; the person's own words
-(a note's body, a name) are marked `.Untranslated()`, which changes nothing on screen. `lang reset` goes back to the
+(a note's body, a name) are marked `.Untranslated()`, which changes nothing on screen, and those a hole writes of a
+date or a time (`Text($"{day:dddd d MMMM}")`) pass, as the region gives them. `lang reset` goes back to the
 language the app opened in. On a page showing words from keys, `sweep` checks each size in both after the usual
 passes, and says what they found that the others didn't (`[800x600 light pseudo]`), the first few words from no key
 with it: `sweep untranslated` lists them all, `sweep -untranslated` none. `sweep fr ar` checks in the languages named. A release build has neither

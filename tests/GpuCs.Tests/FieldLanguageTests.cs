@@ -94,6 +94,18 @@ public class FieldLanguageTests
         CultureInfo culture = German();
         culture.DateTimeFormat.LongDatePattern = "yyyy. MMMM d., dddd"; // Hungarian
         await Assert.That(DatePatterns.Of(culture).Short).IsEqualTo("yyyy. MMM d.");
+
+        // A month written as a number, and a day's name with a word of its own.
+        culture.DateTimeFormat.LongDatePattern = "yyyy年M月d日dddd";
+        await Assert.That(DatePatterns.Of((CultureInfo)culture.Clone()).Short).IsEqualTo("yyyy年M月d日");
+        await Assert.That(DatePatterns.Of((CultureInfo)culture.Clone()).Named).IsEqualTo("yyyy年M月d日dddd");
+        culture.DateTimeFormat.LongDatePattern = "yyyy년 M월 d일 dddd";
+        await Assert.That(DatePatterns.Of((CultureInfo)culture.Clone()).Short).IsEqualTo("yyyy년 M월 d일");
+        culture.DateTimeFormat.LongDatePattern = "ddddที่ d MMMM g yyyy";
+        await Assert.That(DatePatterns.Of((CultureInfo)culture.Clone()).Short).IsEqualTo("d MMM g yyyy");
+        culture.DateTimeFormat.LongDatePattern = "dddd 'den' d. MMMM yyyy";
+        await Assert.That(DatePatterns.Of((CultureInfo)culture.Clone()).Short).IsEqualTo("d. MMM yyyy");
+
         CultureInfo dayless = German();
         dayless.DateTimeFormat.LongDatePattern = "d MMMM yyyy";
         await Assert.That(DatePatterns.Of(dayless).Named).IsEqualTo("dddd, d MMMM yyyy");
