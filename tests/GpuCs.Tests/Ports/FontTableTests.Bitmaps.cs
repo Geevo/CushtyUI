@@ -167,17 +167,22 @@ public partial class FontTableTests
                 await Assert.That(warmErr).IsEqualTo(FontError.None);
             }
 
-            long before = GC.GetAllocatedBytesForCurrentThread();
-            for (int i = 0; i < 50; i++)
+            long allocated;
+            using (NoGc.Region())
             {
-                FontError err = face!.LoadBitmapGlyph(strike, glyph, bitmap);
-                if (err != FontError.None)
+                long before = GC.GetAllocatedBytesForCurrentThread();
+                for (int i = 0; i < 50; i++)
                 {
-                    throw new InvalidOperationException($"{name} failed with {err}");
+                    FontError err = face!.LoadBitmapGlyph(strike, glyph, bitmap);
+                    if (err != FontError.None)
+                    {
+                        throw new InvalidOperationException($"{name} failed with {err}");
+                    }
                 }
+
+                allocated = GC.GetAllocatedBytesForCurrentThread() - before;
             }
 
-            long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
             await Assert.That(allocated).IsEqualTo(0).Because($"{name} allocated {allocated} bytes over 50 warm loads");
         }
     }
