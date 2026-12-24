@@ -320,17 +320,19 @@ public sealed partial class GlassPage(GalleryApp app) : GalleryView
         const float SunY = 235f;
         const float GlowRadius = 150f;
         var pixels = new byte[Width * Height * 4];
+        (float Far, float Mid, float Near)[] ridges = Ridges(Width, Detail);
         Span<float> ridge = stackalloc float[3];
         for (int row = 0; row < Height; row++)
         {
             float y = row / (float)Detail;
+            float down = y / 400f;
+            (float, float, float) sky = down < 0.55f
+                ? Mix(palette.SkyTop, palette.SkyMiddle, down / 0.55f)
+                : Mix(palette.SkyMiddle, palette.Horizon, (down - 0.55f) / 0.45f);
             for (int column = 0; column < Width; column++)
             {
                 float x = column / (float)Detail;
-                float down = y / 400f;
-                (float red, float green, float blue) = down < 0.55f
-                    ? Mix(palette.SkyTop, palette.SkyMiddle, down / 0.55f)
-                    : Mix(palette.SkyMiddle, palette.Horizon, (down - 0.55f) / 0.45f);
+                (float red, float green, float blue) = sky;
 
                 float sunDistance = MathF.Sqrt(((x - SunX) * (x - SunX)) + ((y - SunY) * (y - SunY)));
                 float glow = Math.Clamp(1 - (sunDistance / GlowRadius), 0, 1);
@@ -340,18 +342,25 @@ public sealed partial class GlassPage(GalleryApp app) : GalleryView
 
                 foreach ((float starX, float starY, float starRadius) in Stars)
                 {
+                    if (MathF.Abs(y - starY) > starRadius + 1)
+                    {
+                        continue;
+                    }
+
                     float starDistance = MathF.Sqrt(((x - starX) * (x - starX)) + ((y - starY) * (y - starY)));
                     float starLight = palette.Stars * Math.Clamp((starRadius + 0.5f - starDistance) * Detail, 0, 1);
                     (red, green, blue) = Over((red, green, blue), (1, 1, 1), starLight);
                 }
 
-                // Each ridge's height at this column: a base line with two sine waves on it, back to front.
-                float across = x / 640f;
-                ridge[0] = 252 - (22 * MathF.Sin((across * 7.1f) + 0.6f)) - (12 * MathF.Sin((across * 15.3f) + 2));
-                ridge[1] = 296 - (16 * MathF.Sin((across * 9.4f) + 2.2f)) - (7 * MathF.Sin(across * 21f));
-                ridge[2] = 340 - (14 * MathF.Sin((across * 5.2f) + 4.1f)) - (5 * MathF.Sin((across * 17.7f) + 1));
+                (ridge[0], ridge[1], ridge[2]) = ridges[column];
                 for (int i = 0; i < 3; i++)
                 {
+                    float cover = Math.Clamp((y + 0.5f - ridge[i]) * Detail, 0, 1);
+                    if (cover == 0)
+                    {
+                        continue;
+                    }
+
                     float depth = (y - ridge[i]) / (400 - ridge[i]);
                     (float, float, float) fill = i switch
                     {
@@ -359,7 +368,6 @@ public sealed partial class GlassPage(GalleryApp app) : GalleryView
                         1 => Mix(palette.MidCrest, palette.MidFoot, depth),
                         _ => Mix(palette.NearCrest, palette.NearFoot, depth),
                     };
-                    float cover = Math.Clamp((y + 0.5f - ridge[i]) * Detail, 0, 1);
                     (red, green, blue) = Over((red, green, blue), fill, cover);
                 }
 
@@ -372,6 +380,23 @@ public sealed partial class GlassPage(GalleryApp app) : GalleryView
         }
 
         return pixels;
+    }
+
+    // Each ridge's height at every column: a base line with two sine waves on it. Worked out once a column, as the
+    // page paints the picture while it opens.
+    private static (float Far, float Mid, float Near)[] Ridges(int width, int detail)
+    {
+        var ridges = new (float Far, float Mid, float Near)[width];
+        for (int column = 0; column < width; column++)
+        {
+            float across = column / (float)detail / 640f;
+            ridges[column] = (
+                252 - (22 * MathF.Sin((across * 7.1f) + 0.6f)) - (12 * MathF.Sin((across * 15.3f) + 2)),
+                296 - (16 * MathF.Sin((across * 9.4f) + 2.2f)) - (7 * MathF.Sin(across * 21f)),
+                340 - (14 * MathF.Sin((across * 5.2f) + 4.1f)) - (5 * MathF.Sin((across * 17.7f) + 1)));
+        }
+
+        return ridges;
     }
 
     private static (float, float, float) Rgb(int rgb) =>
