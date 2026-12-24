@@ -44,32 +44,41 @@ public sealed partial class HomePage(GalleryApp app) : GalleryView
             Screen.Drawing),
     ];
 
-    // The chip in the hero, on a square this big: its body, its pins, its face, and the traces from its pins, some to
-    // a solder pad and some off the card.
+    // The chip in the hero, on a square this big: its body, its face, and side by side its pins and the traces from
+    // them, some to a solder pad and some off the card. Each side is a small picture of its own: one of them all would
+    // be as big as the card.
     private const float BoardSize = 440;
-    private static readonly VectorPath ChipBody = VectorPath.Parse(
-        "M181 125h98a46 46 0 0 1 46 46v98a46 46 0 0 1-46 46h-98a46 46 0 0 1-46-46v-98a46 46 0 0 1 46-46z",
-        BoardSize).Directional();
-    private static readonly VectorPath ChipOutline = Drawn(
-        "M181 125h98a46 46 0 0 1 46 46v98a46 46 0 0 1-46 46h-98a46 46 0 0 1-46-46v-98a46 46 0 0 1 46-46z",
-        1.5f);
-    private static readonly VectorPath ChipPins = Drawn(
-        "M175 118v-6M212 118v-6M248 118v-6M285 118v-6M175 322v6M212 322v6M248 322v6M285 322v6"
-            + "M128 165h-6M128 202h-6M128 238h-6M128 275h-6M332 165h6M332 202h6M332 238h6M332 275h6",
-        14);
+    private const float ChipStart = 135, ChipTop = 125, ChipSize = 190, ChipCorner = 46, ChipLine = 1.5f;
+    private static readonly VectorPath[] ChipPins =
+    [
+        Drawn("M175 118v-6M212 118v-6M248 118v-6M285 118v-6", 14),
+        Drawn("M175 322v6M212 322v6M248 322v6M285 322v6", 14),
+        Drawn("M128 165h-6M128 202h-6M128 238h-6M128 275h-6", 14),
+        Drawn("M332 165h6M332 202h6M332 238h6M332 275h6", 14),
+    ];
+    private static readonly VectorPath[] ChipTraces =
+    [
+        Drawn(
+            "M175 105V82L150 57V44M212 105V0M248 105V74L270 52V0M285 105V92L318 59V44"
+                + "M145 39a5 5 0 1 0 10 0a5 5 0 1 0-10 0M313 39a5 5 0 1 0 10 0a5 5 0 1 0-10 0",
+            ChipLine),
+        Drawn(
+            "M175 335v23L145 388V440M212 335v44M248 335V440M285 335v15L320 385V440"
+                + "M207 384a5 5 0 1 0 10 0a5 5 0 1 0-10 0",
+            ChipLine),
+        Drawn(
+            "M115 165H98L74 141H56M115 202H46M115 238H84M115 275H98L68 305H42"
+                + "M46 141a5 5 0 1 0 10 0a5 5 0 1 0-10 0M36 202a5 5 0 1 0 10 0a5 5 0 1 0-10 0"
+                + "M74 238a5 5 0 1 0 10 0a5 5 0 1 0-10 0M32 305a5 5 0 1 0 10 0a5 5 0 1 0-10 0",
+            ChipLine),
+        Drawn(
+            "M345 165h15L386 139H440M345 202H440M345 238h25M345 275h12L386 304H440"
+                + "M370 238a5 5 0 1 0 10 0a5 5 0 1 0-10 0",
+            ChipLine),
+    ];
     private static readonly VectorPath ChipSmile = Drawn("M188 233v11a42 42 0 0 0 84 0v-11", 22);
     private static readonly VectorPath ChipWink = Drawn("M252 197q12-12 24 0", 12);
     private static readonly VectorPath ChipEye = Drawn("M197 194h0.01", 27);
-    private static readonly VectorPath Traces = Drawn(
-        "M175 105V82L150 57V44M212 105V0M248 105V74L270 52V0M285 105V92L318 59V44"
-            + "M175 335v23L145 388V440M212 335v44M248 335V440M285 335v15L320 385V440"
-            + "M115 165H98L74 141H56M115 202H46M115 238H84M115 275H98L68 305H42"
-            + "M345 165h15L386 139H440M345 202H440M345 238h25M345 275h12L386 304H440"
-            + "M145 39a5 5 0 1 0 10 0a5 5 0 1 0-10 0M313 39a5 5 0 1 0 10 0a5 5 0 1 0-10 0"
-            + "M207 384a5 5 0 1 0 10 0a5 5 0 1 0-10 0M46 141a5 5 0 1 0 10 0a5 5 0 1 0-10 0"
-            + "M36 202a5 5 0 1 0 10 0a5 5 0 1 0-10 0M74 238a5 5 0 1 0 10 0a5 5 0 1 0-10 0"
-            + "M32 305a5 5 0 1 0 10 0a5 5 0 1 0-10 0M370 238a5 5 0 1 0 10 0a5 5 0 1 0-10 0",
-        1.5f);
 
     private static VectorPath Drawn(string path, float width) =>
         VectorPath.Parse(path, BoardSize).WithStroke(width, LineCap.Round, LineJoin.Round).Directional();
@@ -161,20 +170,24 @@ public sealed partial class HomePage(GalleryApp app) : GalleryView
 
     private void Chip(ColorF ink)
     {
-        Layer(1, Traces, 0.34f);
-        Layer(2, ChipBody, 0.14f);
-        Layer(3, ChipOutline, 0.5f);
-        Layer(4, ChipPins, 0.5f);
-        Layer(5, ChipSmile, 0.95f);
-        Layer(6, ChipWink, 0.95f);
-        Layer(7, ChipEye, 0.95f);
-
-        void Layer(int layer, VectorPath path, float strength)
+        using (Column().Decorative().Size(BoardSize).Absolute(528, -60))
         {
-            Icon(path, id: layer).Decorative()
-                .Size(BoardSize).Absolute(528, -60)
-                .TextColor(ink.WithAlpha(strength));
+            Box()
+                .Absolute(ChipStart, ChipTop).Size(ChipSize)
+                .Radius(ChipCorner).Fill(ink.WithAlpha(0.14f)).Border(ChipLine, ink.WithAlpha(0.5f));
+            for (int side = 0; side < ChipPins.Length; side++)
+            {
+                Part(ChipTraces[side], 0.34f, id: side);
+                Part(ChipPins[side], 0.5f, id: ChipPins.Length + side);
+            }
+
+            Part(ChipSmile, 0.95f, id: "smile");
+            Part(ChipWink, 0.95f, id: "wink");
+            Part(ChipEye, 0.95f, id: "eye");
         }
+
+        void Part(VectorPath path, float strength, ElementId id) =>
+            Icon(path, id: id).Size(BoardSize).Absolute(0, 0).TextColor(ink.WithAlpha(strength));
     }
 
     private void PillButton(
