@@ -14,6 +14,7 @@ public sealed unsafe partial class DBusConnection : IDisposable
 {
     private const string BusName = "org.freedesktop.DBus";
     private const string BusPath = "/org/freedesktop/DBus";
+    private const string PeerInterface = "org.freedesktop.DBus.Peer";
 
     // The protocol's limits on a message: its header's fields, and all of it.
     private const int MaxHeaderFields = 1 << 26;
@@ -788,8 +789,60 @@ public sealed unsafe partial class DBusConnection : IDisposable
         DBusMessage message = Parse(_incoming.AsSpan(0, (int)total), (int)headerLength, bigEndian);
         _incoming.AsSpan((int)total, _incomingLength - (int)total).CopyTo(_incoming);
         _incomingLength -= (int)total;
-        _received.Enqueue(message);
+        if (!AnswerPeer(message))
+        {
+            _received.Enqueue(message);
+        }
+
         return true;
+    }
+
+    // The two calls the specification has every connection answer, whatever path they name. The accessibility
+    // registry pings each app this way, and hides from screen readers one that answers with an error.
+    private bool AnswerPeer(DBusMessage message)
+    {
+        bool answered = message.Kind == DBusMessageKind.MethodCall && message.Interface == PeerInterface
+            && message.Member is ("Ping" or "GetMachineId");
+        if (!answered)
+        {
+            return false;
+        }
+
+        if (message.NoReplyExpected)
+        {
+            return true;
+        }
+
+        DBusMessage reply = DBusMessage.MethodReturn(message);
+        if (message.Member == "GetMachineId")
+        {
+            string? machine = MachineId();
+            if (machine == null)
+            {
+                reply = DBusMessage.Error(message, "org.freedesktop.DBus.Error.Failed", "no machine id");
+            }
+            else
+            {
+                var writer = new DBusWriter();
+                writer.Begin(reply);
+                writer.String(machine);
+            }
+        }
+
+        Send(reply);
+        return true;
+    }
+
+    private static string? MachineId()
+    {
+        try
+        {
+            return File.ReadAllText("/etc/machine-id").Trim();
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
     }
 
     private DBusMessage Parse(ReadOnlySpan<byte> bytes, int headerLength, bool bigEndian)

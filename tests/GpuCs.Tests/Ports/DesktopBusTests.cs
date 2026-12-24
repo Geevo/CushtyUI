@@ -697,6 +697,44 @@ public class DesktopBusTests
     }
 
     [Test]
+    [Arguments("Ping")]
+    [Arguments("GetMachineId")]
+    public async Task AConnectionAnswersItsPeersOnAnyPath(string member)
+    {
+        string? address = DBusConnection.SessionAddress;
+        using DBusConnection? app = address == null ? null : DBusConnection.Open(address, out _);
+        using DBusConnection? asker = address == null ? null : DBusConnection.Open(address, out _);
+        if (app == null || asker == null)
+        {
+            Skip.Test("no session bus here");
+            return;
+        }
+
+        DBusMessage call = DBusMessage.MethodCall(app.UniqueName, "/", "org.freedesktop.DBus.Peer", member);
+        uint serial = asker.Send(call);
+        DBusMessage? reply = null;
+        long deadline = Environment.TickCount64 + 5000;
+        while (reply == null && Environment.TickCount64 < deadline)
+        {
+            app.Wait(20);
+            app.ReadAvailable();
+            asker.Wait(20);
+            asker.ReadAvailable();
+            while (asker.TryTake(out DBusMessage message))
+            {
+                reply = message.ReplySerial == serial ? message : reply;
+            }
+        }
+
+        await Assert.That(reply?.Kind).IsEqualTo(DBusMessageKind.MethodReturn);
+        await Assert.That(reply!.Signature).IsEqualTo(member == "Ping" ? "" : "s");
+        while (app.TryTake(out DBusMessage left))
+        {
+            await Assert.That(left.Member).IsNotEqualTo(member);
+        }
+    }
+
+    [Test]
     public async Task AnAddressThatLeadsNowhereGivesAProblemNotAnError()
     {
         if (!OperatingSystem.IsLinux())
