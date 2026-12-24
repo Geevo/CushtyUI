@@ -26,6 +26,7 @@ can measure them yourself.
 
 Plain C#: no markup, no bindings, no reflection. `Render()` describes the window from your state, a container's
 children nest in its `using` block, and a `[Command]` method changes state, after which the window renders again.
+([Why `using`?](docs/why-using.md))
 
 ```csharp
 public sealed partial class NotesApp : App
@@ -131,6 +132,7 @@ It isn't on NuGet yet. Until it is, an app references the projects beside it, or
 - [docs/reference.md](docs/reference.md): the whole API, controls, text, layout, the scripts and analyzers
 - [the quick start](docs/quick-start.md): one page for an AI agent writing an app
 - [AGENTS.md](AGENTS.md): working on gpu-cs, and the check loop for a page
+- [docs/why-using.md](docs/why-using.md): why containers nest in `using`, and what we tried instead
 - [docs/architecture.md](docs/architecture.md): how it's built
 - [CONTRIBUTING.md](CONTRIBUTING.md): reporting bugs and changing the code
 
