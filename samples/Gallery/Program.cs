@@ -55,7 +55,16 @@ return DesktopHost.Run(new GalleryApp(startPage), window, new DesktopOptions
 {
     Fonts = fonts,
     AddFonts = GalleryFonts.Add,
+    Icon = Logo(),
 });
+
+static byte[] Logo()
+{
+    using Stream logo = typeof(GalleryApp).Assembly.GetManifestResourceStream("logo.svg")!;
+    byte[] bytes = new byte[logo.Length];
+    logo.ReadExactly(bytes);
+    return bytes;
+}
 
 public static class GalleryShot
 {

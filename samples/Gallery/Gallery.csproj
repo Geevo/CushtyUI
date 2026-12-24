@@ -3,6 +3,7 @@
     <OutputType>WinExe</OutputType>
     <PublishAot>true</PublishAot>
     <StackTraceSupport>true</StackTraceSupport>
+    <ApplicationIcon>..\..\brand\icon.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\CushtyUI.Components\CushtyUI.Components.csproj" />
@@ -15,5 +16,6 @@
   <ItemGroup>
     <!-- The pages' code, built in as compiled, for each example's code behind (CodeBehind.cs). -->
     <EmbeddedResource Include="Pages/*.cs" LogicalName="Pages/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\..\brand\logo-small.svg" LogicalName="logo.svg" />
   </ItemGroup>
 </Project>

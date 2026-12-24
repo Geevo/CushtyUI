@@ -11,6 +11,7 @@
     <Authors>CushtyUI</Authors>
     <Description>The CushtyUI framework: desktop apps in C#, drawn on the GPU, published as one NativeAOT executable. How to write and check a page is in the package's README.md, every call in its docs/cushtyui.md.</Description>
     <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageIcon>package-icon.png</PackageIcon>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageOutputPath>$(MSBuildThisFileDirectory)../artifacts/packages/</PackageOutputPath>
     <IncludeBuildOutput>false</IncludeBuildOutput>
@@ -23,7 +24,7 @@
                       ReferenceOutputAssembly="false" SetTargetFramework="TargetFramework=netstandard2.0" />
   </ItemGroup>
   <ItemGroup>
-    <None Include="README.md;..\THIRD-PARTY-NOTICES.md" Pack="true" PackagePath="" Visible="false" />
+    <None Include="README.md;..\THIRD-PARTY-NOTICES.md;..\brand\package-icon.png" Pack="true" PackagePath="" Visible="false" />
     <None Include="..\docs\quick-start.md" Pack="true" PackagePath="docs/cushtyui.md" Visible="false" />
     <None Include="CushtyUI.targets;..\build\CushtyUI.App.targets;..\build\glibc-floor.c"
           Pack="true" PackagePath="buildTransitive/" Visible="false" />

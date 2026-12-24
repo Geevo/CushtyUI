@@ -1,5 +1,7 @@
 # CushtyUI
 
+![CushtyUI: C# apps, drawn on the GPU](brand/banner.png)
+
 A GPU-drawn UI framework for C# and .NET, built for NativeAOT: one small executable, little memory, and frames
 that allocate nothing.
 
