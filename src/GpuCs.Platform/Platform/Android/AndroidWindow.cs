@@ -84,7 +84,15 @@ internal sealed class AndroidWindow : IPlatformWindow
 
     public bool SetIcon(int width, int height, ReadOnlySpan<byte> rgba) => false;
 
-    public NativeSurface GetNativeSurface() => new(NativeSurfaceKind.Android, 0, AndroidActivity.Window);
+    public NativeSurface GetNativeSurface() => AndroidActivity.Surface;
+
+    /// <summary>
+    /// Says what draws into <paramref name="surface"/>, which the activity loses while another app is in front:
+    /// <paramref name="stop"/> is called before it goes, returning once nothing draws into it, and
+    /// <paramref name="start"/> with the next one. Both on the activity's thread.
+    /// </summary>
+    public static void DrawnBy(NativeSurface surface, Func<TimeSpan, bool> stop, Action<NativeSurface> start) =>
+        AndroidActivity.DrawnBy(surface, stop, start);
 
     public void Wake() => AndroidActivity.Post(PlatformEventKind.PresentationChanged);
 

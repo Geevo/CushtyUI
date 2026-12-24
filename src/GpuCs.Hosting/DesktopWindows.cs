@@ -3,6 +3,7 @@ using System.Collections.Concurrent;
 using GpuCs.Compositing;
 using GpuCs.Motion;
 using GpuCs.Platform;
+using GpuCs.Platform.Android;
 using GpuCs.Text.FreeType;
 
 namespace GpuCs.Hosting;
@@ -249,6 +250,11 @@ internal sealed class DesktopWindows(
         render.BeforePresent = window.BeforePresent;
         render.AfterPresent = window.AfterPresent;
         (int pixelWidth, int pixelHeight) = window.PixelSize;
+        if (DesktopPlatform.UsesAndroid)
+        {
+            AndroidWindow.DrawnBy(surface, render.TakeSurface, render.GiveSurface);
+        }
+
         LaunchTimeline.Mark("rasterizer");
         // The GPU device is made on the render thread, most of the time to a first frame: the app starts meanwhile.
         render.Begin(pixelWidth + (2 * window.Inset), pixelHeight + (2 * window.Inset));

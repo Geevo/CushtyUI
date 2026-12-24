@@ -176,6 +176,53 @@ internal sealed class RenderLoop
         }
     }
 
+    // The window's surface, taken from the loop and given back by another thread (TakeSurface, GiveSurface).
+    private readonly Lock _surfaceGate = new();
+    private readonly ManualResetEventSlim _surfaceChanged = new(true);
+    private NativeSurface? _nextSurface;
+    private volatile bool _surfaceAsked;
+    private bool _surfaceGone;
+    private volatile bool _ended;
+
+    /// <summary>
+    /// Stops the loop drawing into its window's surface, which is about to go: true once nothing draws into it, false
+    /// if that took longer than <paramref name="timeout"/>. The loop goes on taking what the app commits, and draws
+    /// again on <see cref="GiveSurface"/>. From any thread but the loop's.
+    /// </summary>
+    public bool TakeSurface(TimeSpan timeout)
+    {
+        AskForSurface(null);
+        return _ended || _surfaceChanged.Wait(timeout);
+    }
+
+    /// <summary>Draws into <paramref name="surface"/> from the next frame. From any thread.</summary>
+    public void GiveSurface(NativeSurface surface) => AskForSurface(surface);
+
+    private void AskForSurface(NativeSurface? surface)
+    {
+        lock (_surfaceGate)
+        {
+            _nextSurface = surface;
+            _surfaceAsked = true;
+            _surfaceChanged.Reset();
+        }
+
+        _queue.Wake();
+    }
+
+    private void ChangeSurface(IRenderer renderer)
+    {
+        lock (_surfaceGate)
+        {
+            renderer.ChangeSurface(_nextSurface);
+            _surfaceGone = _nextSurface == null;
+            _surfaceAsked = false;
+            _surfaceChanged.Set();
+        }
+
+        _compositor.Invalidate();
+    }
+
     private int _presentationChangedPending;
     private int _lastScrollVersion;
 
@@ -295,6 +342,8 @@ internal sealed class RenderLoop
         }
         finally
         {
+            _ended = true;
+            _surfaceChanged.Set(); // nobody waits for a loop that's over
             lock (Running)
             {
                 Running.Remove(this);
@@ -489,6 +538,11 @@ internal sealed class RenderLoop
                 _lastPresent = 0;
             }
 
+            if (_surfaceAsked)
+            {
+                ChangeSurface(renderer);
+            }
+
             // 1. Apply pending commands (cheap; no app code runs here).
             _pendingInput = Drain(renderer, _pendingInput);
 
@@ -501,7 +555,7 @@ internal sealed class RenderLoop
                 continue;
             }
 
-            if (WaitsUntilShown)
+            if (WaitsUntilShown || _surfaceGone)
             {
                 _queue.WaitForWork();
                 continue;

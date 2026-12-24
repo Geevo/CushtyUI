@@ -25,6 +25,7 @@
   </queries>
   <application android:label="@LABEL@" android:hasCode="false" android:extractNativeLibs="true">
     <activity android:name="android.app.NativeActivity" android:exported="true"
+              android:launchMode="singleTask"
               android:theme="@android:style/Theme.NoTitleBar.Fullscreen"
               android:configChanges="orientation|screenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density">
       <meta-data android:name="android.app.lib_name" android:value="@LIB@" />

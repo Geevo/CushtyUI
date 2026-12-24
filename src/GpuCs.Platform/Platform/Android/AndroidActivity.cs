@@ -8,8 +8,9 @@ namespace GpuCs.Platform.Android;
 /// An app in Android's NativeActivity: the library's <c>ANativeActivity_onCreate</c> hands the activity here, and the
 /// app runs on a thread of its own, as on a desktop's main thread, with the activity's window and its keys. The
 /// framework calls back on its own thread: what it says is queued for the app's thread, which waits on a looper the
-/// input queue and those calls wake. The app lives as long as its window: when the window goes (Home, Back out of
-/// the app) the app is closed, the activity finished and the process ended.
+/// input queue and those calls wake. The app lives as long as its activity: while another app is in front (Home, or one
+/// it opened) it has no window and draws nothing, and it goes on where it was when the next window comes. When the app
+/// quits (Back out of it) the activity is finished, and with the activity the process ends.
 /// </summary>
 public static unsafe class AndroidActivity
 {
@@ -18,7 +19,7 @@ public static unsafe class AndroidActivity
     private const int MostQueued = 256;
     private const int StackBytes = 16 * 1024 * 1024;
 
-    // A window or input queue going away waits this long for the app to stop drawing into it.
+    // A window going away waits this long for the drawing into it to stop, and the activity for the app to close.
     private static readonly TimeSpan StopWait = TimeSpan.FromSeconds(3);
 
     private static readonly Lock Gate = new();
@@ -28,6 +29,8 @@ public static unsafe class AndroidActivity
     private static Thread? s_app;
     private static nint s_looper, s_queue, s_window;
     private static int s_width, s_height;
+    private static Func<TimeSpan, bool>? s_stopDrawing;
+    private static Action<NativeSurface>? s_startDrawing;
 
     /// <summary>Whether the app runs in an activity, which then has the windows.</summary>
     public static bool Running => s_activity != null;
@@ -38,7 +41,8 @@ public static unsafe class AndroidActivity
     /// <summary>The system's light or dark mode, as the activity started.</summary>
     public static UI.SystemTheme Theme { get; private set; }
 
-    internal static nint Window => s_window;
+    /// <summary>The activity's window as something to draw into; its window is 0 while it has none.</summary>
+    internal static NativeSurface Surface => new(NativeSurfaceKind.Android, 0, s_window);
 
     internal static (int Width, int Height) WindowSize => (s_width, s_height);
 
@@ -133,6 +137,30 @@ public static unsafe class AndroidActivity
 
     /// <summary>Waits until the activity has its window, for at most <paramref name="timeout"/>.</summary>
     internal static bool WaitForWindow(TimeSpan timeout) => WindowReady.Wait(timeout);
+
+    /// <summary>Says what draws into the window: see <see cref="AndroidWindow.DrawnBy"/>.</summary>
+    internal static void DrawnBy(NativeSurface drawn, Func<TimeSpan, bool> stop, Action<NativeSurface> start)
+    {
+        lock (Gate)
+        {
+            s_stopDrawing = stop;
+            s_startDrawing = start;
+            if (Surface == drawn)
+            {
+                return;
+            }
+
+            // It went, or another came, since the app took it.
+            if (s_window != 0)
+            {
+                start(Surface);
+            }
+            else
+            {
+                stop(TimeSpan.Zero);
+            }
+        }
+    }
 
     /// <summary>Queues an event for the app's thread and wakes it: from any thread, and allocation-free.</summary>
     internal static void Post(PlatformEventKind kind)
@@ -246,9 +274,17 @@ public static unsafe class AndroidActivity
         ANativeWindow_acquire(window);
         s_width = ANativeWindow_getWidth(window);
         s_height = ANativeWindow_getHeight(window);
-        s_window = window;
+        Action<NativeSurface>? startDrawing;
+        lock (Gate)
+        {
+            s_window = window;
+            startDrawing = s_startDrawing;
+        }
+
         WindowReady.Set();
+        startDrawing?.Invoke(Surface);
         Post(PlatformEventKind.Resized);
+        Post(PlatformEventKind.Shown);
     }
 
     [UnmanagedCallersOnly]
@@ -262,19 +298,24 @@ public static unsafe class AndroidActivity
     [UnmanagedCallersOnly]
     private static void OnWindowRedrawNeeded(NativeActivity* activity, nint window) => Post(PlatformEventKind.Exposed);
 
-    // The window is the activity's until this returns: the app is asked to close, and given a moment to stop drawing.
+    // The window is the activity's until this returns, so it waits for the drawing to stop.
     [UnmanagedCallersOnly]
     private static void OnWindowDestroyed(NativeActivity* activity, nint window)
     {
-        Post(new PlatformEvent
-        {
-            Kind = PlatformEventKind.CloseRequested,
-            WindowId = AndroidWindow.WindowId,
-            CloseReason = CloseReason.Shutdown,
-        });
-        s_app?.Join(StopWait);
+        Post(PlatformEventKind.Hidden);
         WindowReady.Reset();
-        s_window = 0;
+        Func<TimeSpan, bool>? stopDrawing;
+        lock (Gate)
+        {
+            s_window = 0;
+            stopDrawing = s_stopDrawing;
+        }
+
+        if (stopDrawing?.Invoke(StopWait) == false)
+        {
+            Console.Error.WriteLine("[gpu-cs] the window went while a frame was still being drawn into it");
+        }
+
         ANativeWindow_release(window);
     }
 
@@ -308,7 +349,18 @@ public static unsafe class AndroidActivity
         }
     }
 
-    // Nothing of the app outlives its activity, and a new one starts a new process: the next app starts afresh.
+    // Nothing of the app outlives its activity, and a new one starts a new process: the next app starts afresh. An app
+    // still running (the system ended its activity) is asked to close, and given a moment to save.
     [UnmanagedCallersOnly]
-    private static void OnDestroy(NativeActivity* activity) => Exit(0);
+    private static void OnDestroy(NativeActivity* activity)
+    {
+        Post(new PlatformEvent
+        {
+            Kind = PlatformEventKind.CloseRequested,
+            WindowId = AndroidWindow.WindowId,
+            CloseReason = CloseReason.Shutdown,
+        });
+        s_app?.Join(StopWait);
+        Exit(0);
+    }
 }

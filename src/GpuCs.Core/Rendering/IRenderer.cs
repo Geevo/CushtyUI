@@ -1,5 +1,6 @@
 using GpuCs.Diagnostics;
 using GpuCs.Imaging;
+using GpuCs.Platform;
 using GpuCs.Text;
 
 namespace GpuCs.Rendering;
@@ -123,4 +124,11 @@ internal interface IRenderer : IDisposable
     void ReadPixels(Span<byte> rgba);
     void RecreateDevice(AdapterUse use = AdapterUse.GpuOnly);
     void ForceDeviceLoss();
+
+    /// <summary>
+    /// Lets go of what the window is drawn into (null), so its owner may take it away, or draws into another from the
+    /// next frame. The device and all that's on it stay. Between frames, and for the renderers whose windows can
+    /// lose theirs: Vulkan's, on Android.
+    /// </summary>
+    void ChangeSurface(NativeSurface? surface) => throw new NotSupportedException();
 }

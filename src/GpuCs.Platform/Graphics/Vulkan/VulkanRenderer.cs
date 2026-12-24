@@ -26,7 +26,7 @@ internal sealed unsafe partial class VulkanRenderer : IRenderer
 
     private const int FramesInFlight = 2;
 
-    private readonly NativeSurface _native;
+    private NativeSurface _native;
     private readonly PresentPacing _pacing;
     private readonly FramePlan _plan = new();
     private readonly FrameSlot[] _slots = [new FrameSlot(), new FrameSlot()];
@@ -447,6 +447,56 @@ internal sealed unsafe partial class VulkanRenderer : IRenderer
         _lossReason = null;
         CreateDeviceResources(use);
         _needsReconfigure = true;
+    }
+
+    public void ChangeSurface(NativeSurface? surface)
+    {
+        LetSurfaceGo();
+        if (surface is not { } next)
+        {
+            return;
+        }
+
+        _native = next;
+        _needsReconfigure = true;
+        int format = _format;
+        try
+        {
+            CreateSurface();
+        }
+        catch (InvalidOperationException error)
+        {
+            _lossReason ??= error.Message;
+        }
+
+        if (_format != format)
+        {
+            _lossReason ??= "the new window's surface has another format";
+        }
+    }
+
+    // The swapchain goes before its surface, and so do those of the sizes before it: every frame is waited for.
+    private void LetSurfaceGo()
+    {
+        if (_surface == 0)
+        {
+            return;
+        }
+
+        RetireSwapchain();
+        if (_recording)
+        {
+            Submit(wait: 0, signal: 0); // what a skipped frame had uploaded, kept
+        }
+
+        _gpu!.WaitIdle();
+        foreach (FrameSlot slot in _slots)
+        {
+            _gpu.Destroy(slot.Retired);
+        }
+
+        Vk.DestroySurface(Gpu.Instance, _surface, 0);
+        _surface = 0;
     }
 
     public void Dispose() => ReleaseDeviceResources();
