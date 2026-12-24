@@ -78,6 +78,10 @@ return DesktopHost.Run(new NotesApp(), new WindowOptions { Title = "Notes", Widt
 `Text($"{_notes.Count} to do")` allocates nothing, as no render does. Light and dark themes, keyboard focus,
 screen readers and hot reload come with it.
 
+A web page is an element too. `WebView(_web).Grow()` shows one with the browser engine the system has, so your app
+ships none, and menus, dialogs, shadows and fades draw over it on Windows, macOS and Linux as over anything else
+([how](docs/reference.md#web-pages)).
+
 ## Made for people and for AI agents
 
 - **It reads top to bottom.** What an element is goes in the call, how it looks chains after it, and nesting

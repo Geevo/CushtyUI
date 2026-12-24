@@ -7,12 +7,12 @@ public static partial class UiComponents
 {
     /// <summary>
     /// The web page <paramref name="state"/> holds, drawn in the element's place by the system's browser engine
-    /// (WebView2 on Windows, WebKitGTK on Linux): a Tab stop whose keys go to the page while it has the focus, Tab at
-    /// the page's end moving on past it. Size it as any box, <c>WebView(_web).Grow()</c>. What changes in the page
-    /// (its address, title, loading, history, a message from it) renders again and delivers
+    /// (WebView2 on Windows, WKWebView on macOS, WebKitGTK on Linux): a Tab stop whose keys go to the page while it
+    /// has the focus, Tab at the page's end moving on past it. Size it as any box, <c>WebView(_web).Grow()</c>. What
+    /// changes in the page (its address, title, loading, history, a message from it) renders again and delivers
     /// <paramref name="changed"/>. Headless, and where the system has no engine, it shows its address and why.
-    /// <para>A popup or a pinned element over it is cut out of the page so it shows; a dialog's scrim leaves the page
-    /// as it is.</para>
+    /// <para>Popups, dialogs with their scrim, shadows and pinned elements are drawn over it as over any
+    /// element.</para>
     /// </summary>
     private static Element<TMsg> WebViewCore<TMsg>(
         Ui<TMsg> ui,

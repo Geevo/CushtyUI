@@ -504,7 +504,9 @@ An app decodes every format. One that knows which it shows can list them, and th
 executable (about 140 KB for all six): `<CushtyImageFormats>png;jpeg</CushtyImageFormats>` (`webp`, `gif`, `bmp`,
 `qoi`, `tga`; PNG and SVG always; an SVG's `<text>` isn't drawn: save it as paths). A GIF in an app that listed only those fails with an `Error` that says so.
 
-Web pages, drawn by the browser engine the system has (WebView2 on Windows, WKWebView on macOS; CushtyUI ships none):
+<a id="web-pages"></a>
+Web pages, drawn by the browser engine the system has (WebView2 on Windows, WKWebView on macOS, WebKitGTK
+on Linux; CushtyUI ships none):
 
 ```csharp
 private readonly WebViewState _web = new("https://cushtyui.test/");    // or new() and _web.ShowHtml(html)
@@ -528,16 +530,21 @@ and nowhere else; a link the page opens in a new window goes to the system's bro
 `Links.CanOpen` passes it, and a download is cancelled unless `Downloads`. `Scripts`, `DevTools`, `ContextMenu`,
 `Dark` (the app's light or dark by default) and `DataFolder` (`%LOCALAPPDATA%\<app id>\WebView2`) are the rest.
 
-On Windows the page is a child window placed on the element, moved with its scrollers, cut round the popups and
-pinned elements drawn over it and hidden with the window minimized: input, the input method, drag and drop and the
-page's accessibility tree are the system's own. Tab goes into it and out at its ends, a key the window binds (a
-`Shortcut`) reaches the window from inside it, and a press outside gives the keyboard back. The runtime is found in
-the registry (or `WEBVIEW2_BROWSER_EXECUTABLE_FOLDER`) and called with no loader DLL; with none installed, on Linux
-in a window drawn with OpenGL ES (`LinuxWebViews` has the WebKitGTK design, whose pages Vulkan draws) and on the web,
-the element says why and the app goes on.
-A dialog's scrim leaves the page undimmed, a transform or a spring moving the element moves the page to where it
-lands, and its corners are square. Headless, it shows its address and starts nothing; an app that never shows one
-keeps none of it (2 KB in the Notes app's NativeAOT executable).
+The app draws over a page as over anything else: menus, a dialog and the scrim that dims the page, shadows, pinned
+elements. On Windows and macOS, glass over a page blurs the app under it, not the page. Tab goes into the page and out
+at its ends, a key the window binds (a `Shortcut`) reaches the window from inside it, and a press outside gives the
+keyboard back. Where there's no engine (Android and the web among them) the element says why and the app goes on.
+Headless, it shows its address and starts nothing; an app that never shows one keeps none of it (2 KB in the Notes
+app's NativeAOT executable).
+
+On Windows the page is a layer between two of the window's in the system's compositor, and its corners, opacity,
+clips and transforms are the element's, springs too. The runtime is found in the registry (or
+`WEBVIEW2_BROWSER_EXECUTABLE_FOLDER`) and called with no loader DLL. With a renderer other than D3D11 the page is a
+child window, cut round what covers it: its corners are square, a scrim doesn't dim it and it doesn't fade.
+
+On Linux each frame of WebKitGTK's is drawn by the window's Vulkan renderer as any image, clipped, rounded and faded
+as the element is, on Wayland and X11. It needs WebKitGTK installed (6.0, 4.1 or 4.0) and a window drawn with Vulkan,
+not OpenGL ES.
 
 On macOS (12 or later) the page is a `WKWebView` placed on the element in the window's own view, between the
 window's Metal layer and a second one over it where the app draws what comes after the page (popups, a dialog's
