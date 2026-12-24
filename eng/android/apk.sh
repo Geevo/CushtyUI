@@ -3,15 +3,16 @@
 # the SDK's build-tools alone: aapt2 for the manifest, the JDK's jar for the library, zipalign and apksigner with a
 # debug key made beside the APK on first use. No Gradle.
 #
-#   eng/android/apk.sh <library.so> <package> <label> <out.apk> [manifest]
+#   eng/android/apk.sh <library.so> <package> <label> <out.apk> [manifest] [res]
 #
 # An app that needs more than the AndroidManifest.xml beside this (a permission, other apps to see) passes its own,
-# with the same @PACKAGE@, @LABEL@ and @LIB@ in it.
+# with the same @PACKAGE@, @LABEL@ and @LIB@ in it. One with resources of its own (an icon, an animation) passes
+# their folder.
 # ANDROID_HOME names the SDK (its newest build-tools and platform are used); JAVA_HOME the JDK, else java on PATH.
 set -euo pipefail
 
 library=$1 package=$2 label=$3 apk=$4
-manifest=${5:-$(dirname "$0")/AndroidManifest.xml}
+manifest=${5:-$(dirname "$0")/AndroidManifest.xml} resources=${6:-}
 sdk=${ANDROID_HOME:?ANDROID_HOME names the Android SDK}
 tools=$(ls -d "$sdk"/build-tools/* | sort -V | tail -1)
 platform=$(ls -d "$sdk"/platforms/android-* | sort -V | tail -1)
@@ -23,7 +24,14 @@ mkdir -p "$work/lib/arm64-v8a"
 
 sed -e "s/@PACKAGE@/$package/" -e "s/@LABEL@/$label/" -e "s/@LIB@/${name#lib}/" \
   "$manifest" > "$work/AndroidManifest.xml"
-"$tools/aapt2" link -o "$work/unsigned.apk" -I "$platform/android.jar" --manifest "$work/AndroidManifest.xml"
+compiled=()
+if [ -n "$resources" ]; then
+  "$tools/aapt2" compile --dir "$resources" -o "$work/resources.zip"
+  compiled=("$work/resources.zip")
+fi
+
+"$tools/aapt2" link -o "$work/unsigned.apk" -I "$platform/android.jar" --manifest "$work/AndroidManifest.xml" \
+  ${compiled[@]+"${compiled[@]}"}
 cp "$library" "$work/lib/arm64-v8a/$name.so"
 "${bin}jar" -u -M -f "$work/unsigned.apk" -C "$work" lib
 "$tools/zipalign" -f -P 16 4 "$work/unsigned.apk" "$work/aligned.apk"
