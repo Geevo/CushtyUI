@@ -8,7 +8,7 @@ namespace GpuCs.UI;
 public readonly partial struct Element<TMsg> where TMsg : struct
 {
     /// <summary>
-    /// Changes to this element's paint (fill, colours, opacity), hover and press included, move on
+    /// Changes to this element's paint (fill, colours, opacity) and transform, hover and press included, move on
     /// <paramref name="spring"/> rather than gpu-cs's own curves; its layout doesn't. For a native control's own
     /// transition, as libadwaita's 200 ms on a window control's circle.
     /// </summary>

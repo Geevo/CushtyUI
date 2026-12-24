@@ -1,5 +1,8 @@
+using System.Numerics;
 using GpuCs.Diagnostics;
 using GpuCs.Hosting;
+using GpuCs.Rendering;
+using GpuCs.Scene;
 using GpuCs.Text;
 using GpuCs.Text.FreeType;
 using GpuCs.UI;
@@ -153,6 +156,103 @@ public class GlassTests
         using HeadlessHost fresh = Open(Theme.Dark, 1, fonts, new GlassSceneState { Shift = 12 });
         var diff = ImageDiff.Compare(fresh.Capture(), host.Capture(), tolerance: 0);
         await Assert.That(diff.ToString()).IsEqualTo(diff.Within ? diff.ToString() : "match");
+    }
+
+    [Test]
+    public async Task LargeGlassGrowingOverAStillPageIsBlurredForOnce()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var state = new GrowingGlassState { Inset = 60 };
+        using HeadlessHost host = OpenGrowing(fonts, state, out SceneApp app);
+        host.Capture();
+        var blurs = new List<int>();
+        foreach (float inset in new[] { 50f, 40, 30, 10, 0, -30, -30 })
+        {
+            state.Inset = inset;
+            app.Rerender();
+            host.Settle();
+            blurs.Add(host.LastBackdropBlurs);
+            RgbaImage grown = host.Capture();
+
+            // The same pixels as a window that starts there, so drew all of it.
+            using HeadlessHost fresh = OpenGrowing(fonts, new GrowingGlassState { Inset = inset }, out _);
+            var diff = ImageDiff.Compare(fresh.Capture(), grown, tolerance: 1);
+            await Assert.That($"{inset}: {diff}").IsEqualTo(diff.Within ? $"{inset}: {diff}" : "match");
+        }
+
+        await Assert.That(string.Join(' ', blurs)).IsEqualTo("1 0 0 0 0 0 0");
+
+        state.Shift = 20;
+        app.Rerender();
+        host.Settle();
+        RgbaImage moved = host.Capture();
+        using HeadlessHost there = OpenGrowing(fonts, new GrowingGlassState { Inset = -30, Shift = 20 }, out _);
+        var after = ImageDiff.Compare(there.Capture(), moved, tolerance: 1);
+        await Assert.That(after.ToString()).IsEqualTo(after.Within ? after.ToString() : "match");
+    }
+
+    [Test]
+    [Arguments(0f, 1f, 1)] // covers the window: what's before it isn't drawn again
+    [Arguments(1f, 1f, 0)] // stops short of its edges
+    [Arguments(0f, 0.9f, 0)] // see-through
+    public async Task WhatStillGlassCoversIsNotDrawnAgain(float inset, float opacity, int expected)
+    {
+        const int Side = 100;
+        var scene = new Scene.Scene();
+        scene.AddQuad() = Rect(0, Side, QuadPrimitive.KindRect, 1);
+        int glass = scene.AddGlass(new GlassPrimitive { Lens = new Vector4(8, 0, 0, 0) });
+        QuadPrimitive pane = Rect(inset, Side - inset, QuadPrimitive.KindGlass, opacity);
+        pane.Glass = glass;
+        scene.AddQuad() = pane;
+
+        var plan = new FramePlan();
+        plan.Make(scene, new ColorF(0, 0, 0), 1, 0, Side, Side, 0);
+        await Assert.That(plan.FirstDrawn).IsEqualTo(0); // blurred for the first time, so all of it is needed
+        plan.Make(scene, new ColorF(0, 0, 0), 1, 0, Side, Side, 0);
+        await Assert.That(plan.Blurs).IsEqualTo(0);
+        await Assert.That(plan.FirstDrawn).IsEqualTo(expected);
+        await Assert.That(plan.PassAt(0).Start).IsEqualTo(expected);
+        await Assert.That(plan.PassAt(plan.PassCount - 1).End).IsEqualTo(2);
+    }
+
+    private static QuadPrimitive Rect(float from, float to, float kind, float opacity) => new()
+    {
+        Bounds = new Vector4(from, from, to - from, to - from),
+        Clip = new Vector4(0, 0, 1000, 1000),
+        Background = new Vector4(1, 1, 1, 1),
+        Kind = kind,
+        Opacity = opacity,
+    };
+
+    private static HeadlessHost OpenGrowing(FontLibrary fonts, GrowingGlassState state, out SceneApp app)
+    {
+        app = new SceneApp(ui =>
+        {
+            GlassScene.Render(ui, new GlassSceneState { WithGlass = false, Shift = state.Shift });
+            ui.Box().Id(40)
+                .Absolute(state.Inset, state.Inset)
+                .Size(GlassScene.Width - (2 * state.Inset), GlassScene.Height - (2 * state.Inset)).Radius(20)
+                .Glass(ui.Theme.Glass.Frosted() with { Shadow = default }).Snap();
+        })
+        {
+            Theme = Theme.Dark,
+        };
+        var options = new HeadlessOptions
+        {
+            Width = GlassScene.Width,
+            Height = GlassScene.Height,
+            Scale = 1,
+            Fonts = fonts,
+        };
+        var host = new HeadlessHost(app, options);
+        host.Settle();
+        return host;
+    }
+
+    private sealed class GrowingGlassState
+    {
+        public float Inset { get; set; }
+        public float Shift { get; set; }
     }
 
     [Test]

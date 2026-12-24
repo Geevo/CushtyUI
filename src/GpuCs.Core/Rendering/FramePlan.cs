@@ -59,7 +59,9 @@ internal sealed class FramePlan
     private GlassPrimitive[] _glassUpload = new GlassPrimitive[4];
     private readonly BlurPass[] _blurPasses = new BlurPass[MaxSegments * PassesPerSegment];
     private readonly Segment[] _segments = new Segment[MaxSegments];
-    private readonly ulong[] _layerHash = new ulong[BackdropLayers];
+    private readonly ulong[] _layerHash = new ulong[BackdropLayers];    // of what its segment's blur read
+    private readonly ulong[] _layerContent = new ulong[BackdropLayers]; // of all there was behind, when it was blurred
+    private readonly Regions[] _layerArea = new Regions[BackdropLayers]; // the part of the window it holds blurred
     private readonly bool[] _layerValid = new bool[BackdropLayers];
     private Pass[] _passes = new Pass[8];
     private LayerSpan[] _layerOrder = new LayerSpan[8];
@@ -75,6 +77,12 @@ internal sealed class FramePlan
     /// <summary>The segments whose blur is drawn this frame. With one, the main target is read, so can't be a
     /// swapchain's texture.</summary>
     public int Blurs { get; private set; }
+
+    /// <summary>
+    /// The first quad drawn: 0, or the glass that covers the window when its blur is reused, as nothing before it is
+    /// seen or read then.
+    /// </summary>
+    public int FirstDrawn { get; private set; }
 
     /// <summary>The scene's glass, each told the backdrop layer it shows.</summary>
     public ReadOnlySpan<GlassPrimitive> Glasses => _glassUpload.AsSpan(0, _glassCount);
@@ -113,18 +121,101 @@ internal sealed class FramePlan
         {
             ref Segment segment = ref _segments[index];
             segment.Regions = RegionsOf(segment);
-            ulong hash = BackdropHash(
-                quads, scene.Transforms, scene.LiquidShapes, segment, segment.Regions, clear, atlasVersions);
-            segment.Reused = _layerValid[segment.Layer] && _layerHash[segment.Layer] == hash;
-            _layerHash[segment.Layer] = hash;
-            _layerValid[segment.Layer] = true;
+            PlanBlur(scene, ref segment, clear, atlasVersions);
             if (!segment.Reused)
             {
                 Blurs++;
             }
         }
 
+        FirstDrawn = scene.HoleCount > 0 ? 0 : CoveringGlass(quads, scene.Layers, clear);
         PlanPasses(quads, scene.Layers);
+    }
+
+    // Glass moving or growing over what holds still is blurred for once: the second frame of it blurs the whole
+    // window, and the frames after show that. A small piece keeps to its own part, which costs less than the window.
+    private void PlanBlur(Scene.Scene scene, ref Segment segment, ColorF clear, ulong atlasVersions)
+    {
+        int layer = segment.Layer;
+        ulong hash = BackdropHash(
+            scene.Quads, scene.Transforms, scene.LiquidShapes, segment, segment.Regions, clear, atlasVersions);
+        segment.Reused = _layerValid[layer] && _layerHash[layer] == hash;
+        if (segment.Reused)
+        {
+            return;
+        }
+
+        Regions window = WholeWindow(segment.Regions);
+        ulong content = BackdropHash(
+            scene.Quads, scene.Transforms, scene.LiquidShapes, segment, window, clear, atlasVersions);
+        bool still = _layerValid[layer] && _layerContent[layer] == content;
+        segment.Reused = still && Holds(_layerArea[layer], segment.Regions);
+        if (!segment.Reused)
+        {
+            const int LargeShare = 4; // a quarter of the window
+            if (still && AreaOf(segment.Regions) * LargeShare >= AreaOf(window))
+            {
+                segment.Regions = window;
+            }
+
+            _layerArea[layer] = segment.Regions;
+            _layerContent[layer] = content;
+        }
+
+        _layerHash[layer] = hash;
+        _layerValid[layer] = true;
+    }
+
+    private Regions WholeWindow(Regions regions)
+    {
+        (regions.WrittenX0, regions.WrittenY0, regions.ReadX0, regions.ReadY0) = (0, 0, 0, 0);
+        regions.WrittenX1 = regions.ReadX1 = (int)Half(_pixelWidth);
+        regions.WrittenY1 = regions.ReadY1 = (int)Half(_pixelHeight);
+        return regions;
+    }
+
+    private static bool Holds(in Regions area, in Regions part) =>
+        area.WrittenX0 <= part.WrittenX0 && area.WrittenY0 <= part.WrittenY0
+            && area.WrittenX1 >= part.WrittenX1 && area.WrittenY1 >= part.WrittenY1;
+
+    private static long AreaOf(in Regions regions) =>
+        (long)(regions.WrittenX1 - regions.WrittenX0) * (regions.WrittenY1 - regions.WrittenY0);
+
+    // The first glass, if it hides all that's before it: solid, over the whole window, and showing a blur made earlier.
+    private int CoveringGlass(ReadOnlySpan<QuadPrimitive> quads, ReadOnlySpan<LayerSpan> layers, ColorF clear)
+    {
+        if (SegmentCount == 0 || !_segments[0].Reused || clear.A < 1)
+        {
+            return 0;
+        }
+
+        int index = _segments[0].Start;
+        ref readonly QuadPrimitive glass = ref quads[index];
+        bool solid = glass.Kind == QuadPrimitive.KindGlass && glass.Transform == 0 && glass.Opacity >= 1;
+        if (!solid || !CoversWindow(glass.Bounds, glass.CornerRadii) || !CoversWindow(glass.Clip, glass.ClipRadii))
+        {
+            return 0;
+        }
+
+        foreach (ref readonly LayerSpan layer in layers)
+        {
+            if (layer.Start <= index && layer.End >= index)
+            {
+                return 0;
+            }
+        }
+
+        return index;
+    }
+
+    private bool CoversWindow(Vector4 box, Vector4 radii)
+    {
+        const float CornerCut = 0.2929f; // how far in from its box's corner a round one starts, for each px of radius
+        float cut = CornerCut * MathF.Max(MathF.Max(radii.X, radii.Y), MathF.Max(radii.Z, radii.W));
+        float left = -_origin / _scale, top = -_origin / _scale;
+        float right = (_pixelWidth - _origin) / _scale, bottom = (_pixelHeight - _origin) / _scale;
+        return box.X + cut <= left && box.Y + cut <= top
+            && box.X + box.Z - cut >= right && box.Y + box.W - cut >= bottom;
     }
 
     private void TakeGlasses(ReadOnlySpan<GlassPrimitive> glasses)
@@ -512,8 +603,13 @@ internal sealed class FramePlan
             _layerOrder[previous + 1] = span;
         }
 
-        int count = 0, depth = 0, maxDepth = 0, position = 0, nextLayer = 0, nextSegment = 0;
-        BeginPass(ref count, 0, 0, clear: true, area: -1);
+        int count = 0, depth = 0, maxDepth = 0, position = FirstDrawn, nextLayer = 0, nextSegment = 0;
+        while (nextLayer < layerCount && _layerOrder[nextLayer].Start < FirstDrawn)
+        {
+            nextLayer++;
+        }
+
+        BeginPass(ref count, 0, position, clear: true, area: -1);
         while (true)
         {
             int layerStart = nextLayer < layerCount ? _layerOrder[nextLayer].Start : int.MaxValue;
