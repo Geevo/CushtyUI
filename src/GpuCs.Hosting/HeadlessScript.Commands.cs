@@ -72,7 +72,7 @@ public static partial class HeadlessScript
             case "stats":
                 output.WriteLine(
                     $"frames {host.FramesRendered}, clock {host.Now:0.###} s, renderer {host.RendererDescription}, "
-                        + $"layers {host.LastLayers}, passes {host.LastRenderPasses}");
+                        + Drawn(host));
                 break;
             case "gpu":
                 TimeGpu(host, words, output);
@@ -574,11 +574,14 @@ public static partial class HeadlessScript
             host.GpuTimes = null;
         }
 
-        string drawn = $"layers {host.LastLayers}, passes {host.LastRenderPasses}";
+        string drawn = Drawn(host);
         output.WriteLine(times.Count == 0
             ? $"no GPU times: this renderer doesn't measure them; {drawn}"
             : $"gpu {times.Compute()} us over {frames} redrawn frame(s), {drawn}");
     }
+
+    private static string Drawn(HeadlessHost host) =>
+        $"layers {host.LastLayers}, passes {host.LastRenderPasses}, glass blurs {host.LastBackdropBlurs}";
 
     private static void Settle(HeadlessHost host, List<string> words, TextWriter output)
     {

@@ -1792,6 +1792,7 @@ scale 2                             # the window on a screen of another scale: s
 diff before.png after.png out=d.png # where two pictures differ, as a box in logical px (one picture: against now)
 alloc scroll "Inbox" 600            # what the app's frames allocated while the command ran (run it once before)
 gpu                                 # the layers and passes drawn (no renderer measures the GPU's time yet)
+stats                               # frames so far, the renderer, and the last frame's layers, passes and glass blurs
 capture shot.png                    # or shot shot.png
 shot order.png "Order" group        # scrolled into view and cut to the element and 24 px round it (pad=N for more)
 click "Restart" nosettle            # don't wait for what the click starts (key and type take it too)...

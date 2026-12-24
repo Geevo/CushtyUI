@@ -44,7 +44,7 @@ public class SurfaceLossTests
 
         using Win32Window second = Open(500, 300);
         Win32Window first = Open(400, 240);
-        using var queue = new CommandQueue();
+        var queue = new CommandQueue();
         var snapshot = new PresentationSnapshot();
         var clock = new SystemAnimationClock();
         var ui = new UiContext(queue, snapshot, clock);
@@ -69,6 +69,7 @@ public class SurfaceLossTests
         bool drewSecond = Presents(loop, second.PixelSize);
         int losses = loop.Stats.DeviceLosses;
         bool stopped = loop.Stop(Patience);
+        queue.Dispose(); // as closing the window does, which can be before its surface goes
         bool takenOnceOver = loop.TakeSurface(TimeSpan.Zero);
 
         await Assert.That(loop.Error).IsNull();

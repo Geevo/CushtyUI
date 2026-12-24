@@ -200,14 +200,19 @@ internal sealed class RenderLoop
 
     private void AskForSurface(NativeSurface? surface)
     {
+        // Woken inside the gate: the queue goes with the window, once the loop is over.
         lock (_surfaceGate)
         {
+            if (_ended)
+            {
+                return;
+            }
+
             _nextSurface = surface;
             _surfaceAsked = true;
             _surfaceChanged.Reset();
+            _queue.Wake();
         }
-
-        _queue.Wake();
     }
 
     private void ChangeSurface(IRenderer renderer)
@@ -342,8 +347,12 @@ internal sealed class RenderLoop
         }
         finally
         {
-            _ended = true;
-            _surfaceChanged.Set(); // nobody waits for a loop that's over
+            lock (_surfaceGate)
+            {
+                _ended = true;
+                _surfaceChanged.Set(); // nobody waits for a loop that's over
+            }
+
             lock (Running)
             {
                 Running.Remove(this);
