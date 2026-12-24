@@ -17,6 +17,19 @@ public class HeadlessTests
         new(new SceneApp(render),
             new HeadlessOptions { Width = width, Height = height, Scale = scale, Fonts = fonts, Render = gpu });
 
+    // An Intel GPU's own rounding passes; one pixel or one level past it doesn't, nor any of it on another GPU.
+    [Test]
+    [Arguments("Intel(R) UHD Graphics 620 (KBL GT2) via gpu-cs/vulkan", 21, 4, true)]
+    [Arguments("Intel(R) UHD Graphics 620 (KBL GT2) via gpu-cs/vulkan", 33, 4, false)]
+    [Arguments("Intel(R) UHD Graphics 620 (KBL GT2) via gpu-cs/vulkan", 1, 5, false)]
+    [Arguments("NVIDIA GeForce RTX 5080 via gpu-cs/d3d11", 1, 3, false)]
+    [Arguments("llvmpipe (LLVM 22.1.8, 256 bits) via gpu-cs/vulkan", 1, 3, false)]
+    public async Task OnlyAnIntelGpusRoundingIsLetThroughAGolden(string renderer, int pixels, int levels, bool within)
+    {
+        var diff = new ImageDiff(SameSize: true, levels, pixels, FirstX: 0, FirstY: 0);
+        await Assert.That(Headless.LessRounding(diff, renderer).Within).IsEqualTo(within);
+    }
+
     [Test]
     public async Task ShapesMatchTheirGolden()
     {

@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.Text.Json;
 
 namespace GpuCs.Tests;
@@ -17,8 +18,15 @@ public class AppTargetsTests
     [Arguments("net11.0")]
     public async Task AnAppKeepsItsSdksILCompiler(string framework)
     {
-        (string compiler, string runtime, bool explicitReference) = await Evaluate(framework);
         string major = framework[3..framework.IndexOf('.', StringComparison.Ordinal)];
+        JsonElement sdk = await EvaluateApp(framework, "", ["-getProperty:NETCoreAppMaximumVersion"]);
+        string newest = sdk.GetProperty("Properties").GetProperty("NETCoreAppMaximumVersion").GetString()!;
+        if (Version.Parse(newest).Major < int.Parse(major, CultureInfo.InvariantCulture))
+        {
+            Skip.Test($"needs a .NET {major} SDK; this one builds up to .NET {newest}");
+        }
+
+        (string compiler, string runtime, bool explicitReference) = await Evaluate(framework);
         await Assert.That(compiler).StartsWith($"{major}.");
         await Assert.That(runtime).IsEqualTo("");
         await Assert.That(explicitReference).IsFalse();

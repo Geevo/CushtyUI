@@ -91,18 +91,22 @@ internal static class Headless
     /// <summary>Where a failing comparison writes the actual and diff images.</summary>
     public static string FailureDir => Path.Combine(AppContext.BaseDirectory, "golden-failures");
 
-    /// <summary>
-    /// Compares <paramref name="actual"/> with Goldens/<paramref name="name"/>.png: at most
-    /// <paramref name="tolerance"/> levels per channel, no pixel over it. GPUCS_UPDATE_GOLDENS=1 (re)writes the
-    /// golden. A missing golden is written and reported as a failure, so a new golden is always looked at.
-    /// </summary>
     /// <summary>A golden's name at a scale: <c>grid</c> at 1, <c>grid@2x</c> at 2, <c>text@1.5x</c> at 1.5.</summary>
     public static string GoldenAt(string name, float scale) =>
         scale == 1 ? name : string.Create(CultureInfo.InvariantCulture, $"{name}@{scale:0.#}x");
 
+    // An Intel UHD 620 rounds some blended pixels differently: up to 21 in a glass scene, by 3 or 4 levels of 255. An
+    // NVIDIA GPU and Mesa's lavapipe keep to the tolerance there, so only Intel's are let off, and only by this much.
+    private const int IntelPixels = 32;
+    private const int IntelLevels = 4;
+
+    /// <summary>
+    /// Compares what the host draws with a golden, as the other overload does, letting an Intel GPU's few pixels of
+    /// different rounding through.
+    /// </summary>
     public static ImageDiff CheckGolden(HeadlessHost host, string name, int tolerance = 2)
     {
-        ImageDiff diff = CheckGolden(host.Capture(), name, tolerance);
+        ImageDiff diff = CheckGolden(host.Capture(), name, tolerance, host.RendererDescription);
         lock (ReportGate)
         {
             File.AppendAllText(Path.Combine(AppContext.BaseDirectory, "golden-report.txt"),
@@ -130,7 +134,20 @@ internal static class Headless
         });
     }
 
-    public static ImageDiff CheckGolden(RgbaImage actual, string name, int tolerance = 2)
+    /// <summary>The difference, or a match where it's no more than the renderer's own rounding.</summary>
+    internal static ImageDiff LessRounding(ImageDiff diff, string renderer)
+    {
+        bool rounding = renderer.Contains("Intel", StringComparison.Ordinal)
+            && diff.SameSize && diff.PixelsOverTolerance <= IntelPixels && diff.MaxDelta <= IntelLevels;
+        return rounding ? diff with { PixelsOverTolerance = 0 } : diff;
+    }
+
+    /// <summary>
+    /// Compares <paramref name="actual"/> with Goldens/<paramref name="name"/>.png: at most
+    /// <paramref name="tolerance"/> levels per channel, no pixel over it. GPUCS_UPDATE_GOLDENS=1 (re)writes the
+    /// golden. A missing golden is written and reported as a failure, so a new golden is always looked at.
+    /// </summary>
+    public static ImageDiff CheckGolden(RgbaImage actual, string name, int tolerance = 2, string renderer = "")
     {
         string path = Path.Combine(GoldenDir(), name + ".png");
         bool update = Environment.GetEnvironmentVariable("GPUCS_UPDATE_GOLDENS") == "1";
@@ -148,7 +165,7 @@ internal static class Headless
 
         RgbaImage expected = Png.Load(path);
         var diffImage = new RgbaImage(expected.Width, expected.Height);
-        ImageDiff diff = ImageDiff.Compare(expected, actual, tolerance, diffImage);
+        ImageDiff diff = LessRounding(ImageDiff.Compare(expected, actual, tolerance, diffImage), renderer);
         if (!diff.Within)
         {
             Directory.CreateDirectory(FailureDir);
