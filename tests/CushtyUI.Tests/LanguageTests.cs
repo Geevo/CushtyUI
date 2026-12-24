@@ -38,7 +38,7 @@ public class LanguageTests
         await Assert.That(host.Find("5 nouveaux messages", Role.Switch)).IsNotNull();
 
         // Its dates and numbers as French writes them, in a phrase and in a hole of the page's own.
-        await Assert.That(host.Find("dimanche 8 mars, dans 12 jours.", Role.Text)).IsNotNull();
+        await Assert.That(host.Find("Le dimanche 8 mars, dans 12 jours.", Role.Text)).IsNotNull();
         await Assert.That(host.Find("Total 1\u202F234,50", Role.Text)).IsNotNull();
         AppLanguage.Set("en");
     }

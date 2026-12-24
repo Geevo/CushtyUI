@@ -28,7 +28,7 @@ SettingsSavedAndPassword = حُفظت الإعدادات، وتغيّرت كلم
 ProfileHint = كيف يراك الاستوديو، في الدردشة وعلى اللوحات وفي الملفات.
 Name = الاسم
 Email = البريد الإلكتروني
-EmailHint = يصل إلى هنا تسجيل الدخول والملخص الأسبوعي.
+EmailHint = لتسجيل الدخول ولاستلام الملخص الأسبوعي.
 Role = الدور
 Colour = اللون
 ColourHint = لون صورتك الرمزية، ولون مؤشرك في الملفات المشتركة.
@@ -41,14 +41,14 @@ Confirm = تأكيد
 ConfirmPlaceholder = اكتبها مرة أخرى
 ConfirmPassword = تأكيد كلمة المرور
 PasswordsDontMatch = كلمتا المرور غير متطابقتين.
-NoNewPassword = لا كلمة مرور جديدة.
+NoNewPassword = لا توجد كلمة مرور جديدة.
 PasswordsMatch = كلمتا المرور متطابقتان.
 
-PreferencesHint = اكتب رقمًا، أو استخدم الأعلى والأسفل، أو اضغط مطولًا على زر الخطوة؛ يُقرأ عند Enter أو مغادرة الحقل.
+PreferencesHint = اكتب رقمًا، أو استخدم السهمين الأعلى والأسفل، أو اضغط مطولًا على زر الخطوة؛ يُعتمد الرقم عند الضغط على Enter أو مغادرة الحقل.
 ItemsPerPage = العناصر في الصفحة
 TextSize = حجم النص
 HolidayFrom = إجازة من
-HolidayHint = يرى الآخرون أنك غائب من هذا اليوم. يفتح Enter أو Alt+الأسفل التقويم.
+HolidayHint = يرى الآخرون أنك غائب ابتداءً من هذا اليوم. يفتح Enter أو Alt+السهم الأسفل التقويم.
 Language = اللغة
 LanguageHint = كلمات هذه الصفحة ورسائل الدردشة الجديدة حتى الآن؛ بقية المعرض تبقى بالإنجليزية.
 
@@ -78,12 +78,13 @@ NewMessages =
 
 # The Fields page's date card
 DateTitle = التاريخ
-DateIntro = اكتب تاريخًا أو اختره: يفتح Alt+الأسفل التقويم. ينقل السهمان الأعلى والأسفل يومًا.
+DateIntro = اكتب تاريخًا أو اختره: يفتح Alt+السهم الأسفل التقويم. يغيّر السهمان الأعلى والأسفل التاريخ يومًا واحدًا.
 Arrival = الوصول
 ArrivingIn =
     zero  {date:dddd d MMMM}، اليوم.
     one   {date:dddd d MMMM}، بعد يوم واحد.
     two   {date:dddd d MMMM}، بعد يومين.
-    few   {date:dddd d MMMM}، بعد {nights} أيام.
-    many  {date:dddd d MMMM}، بعد {nights} يومًا.
+    few   {date:dddd d MMMM}، بعد {nights:N0} أيام.
+    many  {date:dddd d MMMM}، بعد {nights:N0} يومًا.
     other {date:dddd d MMMM}، بعد {nights:N0} يوم.
+ArrivingToday = {date:dddd d MMMM}، اليوم.

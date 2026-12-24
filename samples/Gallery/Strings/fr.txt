@@ -1,9 +1,10 @@
-# The Gallery's words in French. The keys and their holes are en.txt's.
+# The Gallery's words in French. The keys and their holes are en.txt's. The space before : ; ! and ? is a no-break
+# space (U+00A0), so a line never starts with one.
 
 # The Settings page
 Showcase = VITRINE
 SettingsTitle = Réglages
-SettingsIntro = Les réglages d'un compte. Changez quoi que ce soit et une barre apparaît pour enregistrer ou annuler ; remettez-le comme avant et elle s'en va. Les mots de passe doivent concorder pour enregistrer, et la couleur teinte l'avatar à mesure que vous la faites glisser.
+SettingsIntro = Les réglages d'un compte. Changez quoi que ce soit et une barre apparaît pour enregistrer ou annuler ; remettez-le comme avant et elle s'en va. Les mots de passe doivent concorder pour enregistrer, et la couleur teinte l'avatar à mesure que vous la faites glisser.
 Sections = Sections
 Profile = Profil
 Security = Sécurité
@@ -18,16 +19,16 @@ Discard = Annuler
 SaveChanges = Enregistrer
 SettingsSaved =
     Profile       Profil enregistré.
-    Security      Sécurité enregistrée.
+    Security      Réglages de sécurité enregistrés.
     Preferences   Préférences enregistrées.
-    Notifications Notifications enregistrées.
+    Notifications Réglages des notifications enregistrés.
     other         Réglages enregistrés.
-SettingsSavedAndPassword = Réglages enregistrés, et votre mot de passe a changé.
+SettingsSavedAndPassword = Réglages enregistrés et mot de passe modifié.
 
 ProfileHint = Comment le studio vous voit, dans le chat, sur les tableaux et dans les fichiers.
 Name = Nom
 Email = E-mail
-EmailHint = La connexion et le résumé de la semaine arrivent ici.
+EmailHint = Pour vous connecter et recevoir le résumé de la semaine.
 Role = Rôle
 Colour = Couleur
 ColourHint = Celle de votre avatar, et de votre curseur dans les fichiers partagés.
@@ -43,19 +44,19 @@ PasswordsDontMatch = Les mots de passe ne concordent pas.
 NoNewPassword = Pas de nouveau mot de passe.
 PasswordsMatch = Les mots de passe concordent.
 
-PreferencesHint = Tapez un nombre, utilisez Haut et Bas, ou maintenez un bouton ; Entrée ou quitter le champ le valide.
+PreferencesHint = Tapez un nombre, utilisez Haut et Bas, ou maintenez un bouton enfoncé ; Entrée ou un clic hors du champ valide le nombre.
 ItemsPerPage = Éléments par page
 TextSize = Taille du texte
 HolidayFrom = En congé à partir du
-HolidayHint = Les autres voient que vous êtes absent dès ce jour. Entrée ou Alt+Bas ouvre le calendrier.
+HolidayHint = Les autres voient votre absence à partir de ce jour. Entrée ou Alt+Bas ouvre le calendrier.
 Language = Langue
-LanguageHint = Les mots de cette page et des nouveaux messages du chat, pour l'instant ; le reste de la Galerie reste en anglais.
+LanguageHint = Les mots de cette page et des nouveaux messages du chat, pour l'instant ; le reste de la Galerie reste en anglais.
 
 NotificationsHint = Ce qui vous parvient pendant que vous travaillez.
 Mentions = Mentions
 MentionsHint = Quand quelqu'un écrit votre nom.
 DirectMessages = Messages directs
-DirectMessagesHint = Chaque message envoyé à vous seul.
+DirectMessagesHint = Chaque message qui n'est envoyé qu'à vous.
 Comments = Commentaires sur votre travail
 CommentsHint = Les réponses sur les tableaux et fichiers que vous avez créés.
 ProductNews = Nouveautés
@@ -74,9 +75,10 @@ NewMessages =
 
 # La carte de date de la page Fields
 DateTitle = Date
-DateIntro = Saisissez une date ou choisissez-la : Alt+Bas ouvre le calendrier. Haut et Bas changent d'un jour.
+DateIntro = Saisissez une date ou choisissez-la : Alt+Bas ouvre le calendrier. Haut et Bas décalent la date d'un jour.
 Arrival = Arrivée
 ArrivingIn =
-    one   {date:dddd d MMMM}, dans {nights} jour.
-    many  {date:dddd d MMMM}, dans {nights:N0} de jours.
-    other {date:dddd d MMMM}, dans {nights:N0} jours.
+    one   Le {date:dddd d MMMM}, dans {nights} jour.
+    many  Le {date:dddd d MMMM}, dans {nights:N0} de jours.
+    other Le {date:dddd d MMMM}, dans {nights:N0} jours.
+ArrivingToday = Le {date:dddd d MMMM}, aujourd'hui.

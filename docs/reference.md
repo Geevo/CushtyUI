@@ -1520,7 +1520,7 @@ its point (1.0 as a `double` is 1; a `decimal` 1.50 is 1.5).
 A select key takes a line for each member of an enum hole, as a language changes its words with a noun's gender or
 a person's: `SettingsSaved(Section section) = select section`, then indented lines `Profile Profile saved.`,
 `Security Security settings saved.` and `other Settings saved.` for a member with no line of its own. French writes
-`Sécurité enregistrée.` and `Préférences enregistrées.` there; a translation takes its lines after
+`Profil enregistré.` and `Préférences enregistrées.` there; a translation takes its lines after
 `SettingsSaved =`, or one line for every member.
 
 Numbers and dates are written as the language writes them: `{amount:N2}` is `1 234,50` in French and `1.234,50` in

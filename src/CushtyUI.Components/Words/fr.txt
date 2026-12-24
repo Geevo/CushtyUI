@@ -29,7 +29,7 @@ CloseTab = Fermer {name}
 Commands = Commandes
 SearchCommands = Rechercher une commande
 TypeACommand = Tapez une commande
-NoCommandsMatch = Aucune commande ne correspond
+NoCommandsMatch = Aucune commande correspondante
 
 Sidebar = Barre latérale
 HideSidebar = Masquer la barre latérale
@@ -44,5 +44,5 @@ Close = Fermer
 # Web views
 WebPage = Page web
 NoWebEngine = Les pages web ne peuvent pas être affichées ici
-NoWebViewInBrowser = Les vues web ne sont pas disponibles dans une app de navigateur
+NoWebViewInBrowser = Les vues web ne sont pas disponibles dans une application ouverte dans un navigateur
 PageCrashed = La page a cessé de fonctionner. Rechargez-la pour réessayer.

@@ -188,7 +188,15 @@ public sealed partial class FieldsPage : GalleryView
             {
                 DateField(_date, label: Strings.Arrival).Width(200);
                 int nights = _date.Value.DayNumber - (_date.Today ?? _date.Value).DayNumber;
-                Text(Strings.ArrivingIn(_date.Value, nights)).Small().Muted().Wrap();
+                if (nights == 0)
+                {
+                    Text(Strings.ArrivingToday(_date.Value)).Small().Muted().Wrap();
+                }
+                else
+                {
+                    Text(Strings.ArrivingIn(_date.Value, nights)).Small().Muted().Wrap();
+                }
+
                 DateField(_leaving, label: "Departure, if known").Width(200);
                 TimeField(_checkIn, label: "Check-in").Width(200);
             }

@@ -564,10 +564,47 @@ public class ElementLanguageTests
         string other = Strings.SettingsSaved((SettingsPage.Section)9).ToString();
         AppLanguage.Set("en");
 
-        await Assert.That(security).IsEqualTo("Sécurité enregistrée.");
+        await Assert.That(security).IsEqualTo("Réglages de sécurité enregistrés.");
         await Assert.That(preferences).IsEqualTo("Préférences enregistrées.");
         await Assert.That(other).IsEqualTo("Réglages enregistrés.");
         await Assert.That(Strings.SettingsSaved(SettingsPage.Section.Profile).ToString()).IsEqualTo("Profile saved.");
+    }
+
+    // French puts a space before a colon or a semicolon, one that doesn't break: the mark never starts a line.
+    [Test]
+    public async Task FrenchKeepsItsMarksWithTheWordBefore()
+    {
+        AppLanguage.Set("fr");
+        string[] texts =
+        [
+            Strings.DateIntro.ToString(),
+            Strings.PreferencesHint.ToString(),
+        ];
+        AppLanguage.Set("en");
+
+        await Assert.That(texts[0]).Contains("\u00A0:");
+        await Assert.That(texts[1]).Contains("\u00A0;");
+        foreach (string text in texts)
+        {
+            await Assert.That(text).DoesNotContain(" :");
+            await Assert.That(text).DoesNotContain(" ;");
+        }
+    }
+
+    // An arrival today is said as today, not as in 0 days.
+    [Test]
+    public async Task AnArrivalTodayIsSaidAsToday()
+    {
+        var day = new DateOnly(2026, 11, 15);
+        AppLanguage.Set("fr");
+        string french = Strings.ArrivingToday(day).ToString();
+        AppLanguage.Set("ar");
+        string arabic = Strings.ArrivingToday(day).ToString();
+        AppLanguage.Set("en");
+
+        await Assert.That(Strings.ArrivingToday(day).ToString()).IsEqualTo("Sunday 15 November, today.");
+        await Assert.That(french).IsEqualTo("Le dimanche 15 novembre, aujourd'hui.");
+        await Assert.That(arabic).Contains("اليوم");
     }
 
     // For a translator: each language shipped, how many keys it has and the ones it lacks.

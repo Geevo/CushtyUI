@@ -80,3 +80,4 @@ Arrival = Arrival
 ArrivingIn(DateOnly date, int nights) =
     one   {date:dddd d MMMM}, in {nights} day.
     other {date:dddd d MMMM}, in {nights:N0} days.
+ArrivingToday(DateOnly date) = {date:dddd d MMMM}, today.
