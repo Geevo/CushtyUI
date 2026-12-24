@@ -65,6 +65,40 @@ public class DialogTests
         await Assert.That(host.Find("Far down", Role.Button).Bounds.Y).IsLessThan(before - 1000);
     }
 
+    // An arrow pressed with nothing that scrolls in front went to the first scroller in the window, seen or not.
+    [Test]
+    [Arguments(false, false)]
+    [Arguments(false, true)]
+    [Arguments(true, false)]
+    public async Task AnArrowKeyDoesntScrollThePageBehindADialogOrAnInertOne(bool dialog, bool inert)
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new SceneApp(ui =>
+        {
+            using (ui.Column().Id(1).FillWidth().FillHeight().Scroll().Inert(inert))
+            {
+                ui.Text("Top");
+                ui.Box().Id(1).Size(100, 1500);
+            }
+
+            if (dialog)
+            {
+                using (ui.Dialog(label: "Photo"))
+                {
+                    ui.Text("Hills");
+                }
+            }
+        });
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 300, Fonts = fonts });
+        host.Settle();
+        int page = Headless.TheLine(host, "Top").Parent + 1; // what is drawn is numbered from 1
+        host.Key(Keys.Down);
+        host.Key(Keys.PageDown);
+        host.Settle();
+        host.Snapshot.TryGetScrollOffset(page, out System.Numerics.Vector2 offset);
+        await Assert.That(offset.Y > 100).IsEqualTo(!dialog && !inert);
+    }
+
     [Test]
     public async Task AScreenReadersScrollDoesntMoveThePageBehindADialog()
     {

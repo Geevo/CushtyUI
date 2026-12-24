@@ -149,8 +149,8 @@ internal sealed partial class ElementTree<TMsg>
 
     /// <summary>
     /// PageUp/PageDown, Home/End and Up/Down arrows scroll the container holding keyboard focus, else the
-    /// one under the pointer (<paramref name="hitVisualId"/>), else the first one in the tree. Returns
-    /// true if the key scrolled something.
+    /// one under the pointer (<paramref name="hitVisualId"/>), else the first one in the tree. What's inert or
+    /// behind a dialog stays where it is. Returns true if the key scrolled something.
     /// </summary>
     public bool ScrollKey(int key, int hitVisualId, double now)
     {
@@ -160,14 +160,18 @@ internal sealed partial class ElementTree<TMsg>
         }
 
         int scroller = _scrollers.DownAbove(_focus.Node);
-        if (scroller < 0)
+        if (!KeysReach(scroller))
         {
             scroller = _scrollers.DownAbove(_nodes.OfVisual(hitVisualId));
         }
 
-        if (scroller < 0)
+        if (!KeysReach(scroller))
         {
-            scroller = _scrollers.FirstDown();
+            scroller = _scrollers.DownFrom(0);
+            while (scroller >= 0 && !KeysReach(scroller))
+            {
+                scroller = _scrollers.DownFrom(_nodes.Next(scroller));
+            }
         }
 
         if (scroller < 0)
@@ -180,6 +184,9 @@ internal sealed partial class ElementTree<TMsg>
         _scrollers.ByKey(scroller, key);
         return true;
     }
+
+    private bool KeysReach(int scroller) =>
+        scroller >= 0 && !_nodes[scroller].Inert && !_popups.IsUnderModal(scroller);
 
     // A scroller with Scrollbars(gutter: true) keeps its content out from under its bars: the widest a bar is drawn,
     // and the gap either side of it, goes on the padding of each scroll axis's bar side.

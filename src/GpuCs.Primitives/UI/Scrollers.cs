@@ -73,10 +73,10 @@ internal sealed class Scrollers(Nodes nodes, Sender sender)
         return node;
     }
 
-    /// <summary>The first element in the page that scrolls down, or -1.</summary>
-    public int FirstDown()
+    /// <summary>The first element that scrolls down from <paramref name="node"/> on, in the page's order, or -1.
+    /// </summary>
+    public int DownFrom(int node)
     {
-        int node = 0;
         while (node >= 0 && (nodes[node].Layout.Scroll & ScrollMode.Vertical) == 0)
         {
             node = nodes.Next(node);

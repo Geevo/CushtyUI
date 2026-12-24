@@ -100,7 +100,7 @@ public class ScrollingTests
         int row = _elements.Add(_list, new RectF(0, 100, 200, 20));
 
         await Assert.That(_scrollers.DownAbove(row)).IsEqualTo(_list);
-        await Assert.That(_scrollers.FirstDown()).IsEqualTo(_page);
+        await Assert.That(_scrollers.DownFrom(0)).IsEqualTo(_page);
 
         _scrollers.ByKey(_list, Keys.PageDown);
         _scrollers.ByKey(_list, Keys.Up);
