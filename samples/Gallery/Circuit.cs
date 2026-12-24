@@ -24,6 +24,9 @@ public sealed partial class Circuit : View
     // The room round a page's cards, where the board shows.
     private const float SidebarWidth = 260, PageWidth = 1060, NarrowestMargin = 48, TopRoom = 66;
 
+    // The least of a trace that must show there for a pulse to run along it.
+    private const float ShortestStretch = 110;
+
     // Seconds of quiet before the first pulse and between pulses.
     private const double FirstRest = 4;
     private const double ShortestRest = 5;
@@ -94,15 +97,15 @@ public sealed partial class Circuit : View
         _next = Now + (first ? 0.1 : ShortestRest + (_random.NextDouble() * (LongestRest - ShortestRest)));
     }
 
-    // Another trace that shows beside or above the page's cards, if a few tries find one.
+    // Another trace with a good stretch in the open, if some tries find one.
     private int NextTrace()
     {
         RectF window = BoundsOf("circuit");
         int next = 0;
-        for (int attempt = 0; attempt < 40; attempt++)
+        for (int attempt = 0; attempt < 200; attempt++)
         {
             next = _random.Next(_traces.Length);
-            if (next != _lit && Shows(_traces[next], window))
+            if (next != _lit && OpenStretch(_traces[next], window) >= ShortestStretch)
             {
                 break;
             }
@@ -111,19 +114,26 @@ public sealed partial class Circuit : View
         return next;
     }
 
-    private static bool Shows(Trace trace, RectF window)
+    // How much of a trace shows between the sidebar, the page's cards and the window's edges.
+    private static float OpenStretch(Trace trace, RectF window)
     {
+        const float STEP = 11;
         float margin = MathF.Max(NarrowestMargin, (window.Width - SidebarWidth - PageWidth) / 2);
-        foreach (Vector2 point in trace.Points)
+        float open = 0;
+        for (int point = 1; point < trace.Points.Length; point++)
         {
-            bool besidePage = point.X < SidebarWidth + margin || point.X > window.Width - margin;
-            if (window.Contains(point.X, point.Y) && (besidePage || point.Y < TopRoom))
+            Vector2 from = trace.Points[point - 1], to = trace.Points[point];
+            float length = Vector2.Distance(from, to);
+            for (float along = 0; along < length; along += STEP)
             {
-                return true;
+                Vector2 at = Vector2.Lerp(from, to, along / length);
+                bool besidePage = at.X < SidebarWidth + margin || at.X > window.Width - margin;
+                bool inTheOpen = at.Y < TopRoom || (at.X > SidebarWidth && besidePage);
+                open += inTheOpen && window.Contains(at.X, at.Y) ? STEP : 0;
             }
         }
 
-        return false;
+        return open;
     }
 
     private static SpringSpec TravelOf(Trace trace) =>
