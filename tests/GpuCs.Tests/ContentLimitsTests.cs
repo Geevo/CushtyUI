@@ -154,17 +154,26 @@ public class ContentLimitsTests
     // proportion to the length takes as long a character at either; one that walks the rest of the line for each
     // part takes four times as long a character at full size. Under 400 ms at full size is fast whatever the shape:
     // the quadratic readers took 1.7 s to 10.9 s, while the full suite's load has had a linear one take 123 ms, its
-    // clock's noise and a collection a large part of that.
+    // clock's noise and a collection a large part of that. Load can slow one size more than the other, so a miss is
+    // measured again: a quadratic reader misses every time.
     private static (bool Linear, string Seen) Linear(Func<int, string> shape, Action<string> read)
     {
         const int Full = 40_000;
+        const int Attempts = 3;
         string small = shape(Full / 4);
         string large = shape(Full);
-        double smallMs = Fastest(small, read);
-        double largeMs = Fastest(large, read);
-        double perCharacterGrowth = largeMs / large.Length / (smallMs / small.Length);
-        string seen = $"{small.Length:N0} characters in {smallMs:0.0} ms, {large.Length:N0} in {largeMs:0.0} ms";
-        return (largeMs < 400 || perCharacterGrowth < 2.5, seen);
+        bool linear = false;
+        string seen = "";
+        for (int attempt = 0; attempt < Attempts && !linear; attempt++)
+        {
+            double smallMs = Fastest(small, read);
+            double largeMs = Fastest(large, read);
+            double perCharacterGrowth = largeMs / large.Length / (smallMs / small.Length);
+            seen = $"{small.Length:N0} characters in {smallMs:0.0} ms, {large.Length:N0} in {largeMs:0.0} ms";
+            linear = largeMs < 400 || perCharacterGrowth < 2.5;
+        }
+
+        return (linear, seen);
     }
 
     private static double Fastest(string text, Action<string> read)
