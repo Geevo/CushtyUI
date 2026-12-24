@@ -5,6 +5,7 @@
   <Folder Name="/samples/">
     <Project Path="samples/Gallery/Gallery.csproj" />
     <Project Path="samples/Stress/Stress.csproj" />
+    <Project Path="samples/TvLauncher/TvLauncher.csproj" />
   </Folder>
   <Folder Name="/src/">
     <Project Path="src/GpuCs.Analyzers/GpuCs.Analyzers.csproj" />

@@ -1664,7 +1664,7 @@ dotnet publish tests/GpuCs.Tests -c Release -p:GpuCsStaticNative=true -o artifac
 
 ## The Gallery
 
-`samples/Gallery` is the one sample: a page for each area of the framework (Text, Buttons and choices, Fields,
+`samples/Gallery` has a page for each area of the framework (Text, Buttons and choices, Fields,
 Rich editor, Lists and data, Layout, Menus, Dialogs, Drawing, Motion, Drag and drop, Custom controls) and
 showcase apps built from them (Board, Inbox, Files, Editor, Stocks, RMM, Chat, Mail, Settings, Glass, Springs,
 Web view), in a window drawing its own frame. Ctrl+K searches the pages. `GALLERY_PAGE=Inbox` opens on a page;
@@ -1996,6 +1996,7 @@ Which project may reference which, and which may see another's internals, is hel
 reference or friend assembly is added there, on purpose, with the reason.
 packaging                  the NuGet package, GpuCs, made from the libraries above
 samples/Gallery            every control and showcase app, the benchmarks' target (--live)
+samples/TvLauncher         a home screen for an Android TV, in a window with made-up apps on a PC
 tests/GpuCs.Tests          TUnit tests (also run under NativeAOT)
 ```
 

@@ -499,5 +499,6 @@ once, where it saves; the `using` that disposes the host doesn't.
 - `docs/reference.md`: the element API, controls, text, layout, the headless script, analyzers, accessibility, building
 - `AGENTS.md`: how to build and check a page without seeing it, and how to change the framework
 - `docs/architecture.md`: how it is built: threads, motion, rendering, layout and text
+- `samples/TvLauncher`: a home screen for an Android TV, worked with a remote
 - `samples/Gallery`: 24 pages, one per area of the framework; `Pages/Inbox.cs` (a virtualised list, text fields),
   `Pages/Buttons.cs` (checkboxes, switches, sliders, popups), `Pages/Mail.cs` (a rich-text editor, spellchecking)

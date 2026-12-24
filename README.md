@@ -107,6 +107,7 @@ it loads is the system's own.
 | Windows | D3D11, in our own windows |
 | Linux | Vulkan, or OpenGL ES where only that has a GPU, in our own Wayland or X11 windows |
 | macOS | Metal, in our own windows; tried on Apple Silicon in CI only |
+| Android TV | Vulkan, full screen, with a remote; early, tried on one 64-bit TV box, no typing in text fields yet |
 
 Tested on NVIDIA and Intel GPUs, not yet AMD.
 
@@ -117,6 +118,9 @@ You need the .NET 10 or 11 SDK. An app can target `net10.0` or `net11.0`.
 ```bash
 dotnet run --project samples/Gallery
 ```
+
+[samples/TvLauncher](samples/TvLauncher/README.md) is a home screen for an Android TV or Google TV, and runs in a
+window on a PC too.
 
 One file, everything linked in:
 

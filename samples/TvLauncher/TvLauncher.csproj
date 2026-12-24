@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- A home screen for an Android TV or Google TV. On a PC it runs in a window with made-up apps; README.md says how
+       to put it on a TV. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <PublishAot>true</PublishAot>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\GpuCs.Components\GpuCs.Components.csproj" />
+    <ProjectReference Include="..\..\src\GpuCs.Hosting\GpuCs.Hosting.csproj" />
+    <!-- Its own calls into Java, on the TV only: gpu-cs keeps them to itself. -->
+    <Compile Include="..\..\src\GpuCs.Platform\Platform\Android\Jni.cs" Link="Android\Jni.cs"
+             Condition="$(RuntimeIdentifier.StartsWith('linux-bionic'))" />
+    <Using Include="GpuCs.Motion" />
+  </ItemGroup>
+</Project>

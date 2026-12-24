@@ -48,8 +48,8 @@ internal sealed unsafe partial class VulkanRenderer
         nint first = _native.Display;
         if (OperatingSystem.IsLinux() && _native.Kind == NativeSurfaceKind.Android)
         {
-            create = VkAndroid.CreateSurface;
-            type = VkAndroid.SurfaceInfoType;
+            create = AndroidVulkan.CreateSurface;
+            type = AndroidVulkan.SurfaceInfoType;
             first = _native.Window;
         }
 

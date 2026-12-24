@@ -10,7 +10,7 @@ namespace GpuCs.Analyzers.Tests;
 // class.
 public class NamingTests
 {
-    private static readonly string[] Rewritten = ["samples/Gallery", "src", "tests"];
+    private static readonly string[] Rewritten = ["samples/Gallery", "samples/TvLauncher", "src", "tests"];
 
     private static readonly HashSet<string> Coordinates = ["x", "y"];
     private static readonly HashSet<string> Counters = ["i", "j"];
@@ -25,7 +25,7 @@ public class NamingTests
     [
         "on", "in", "is", "no", "my", "up", "to", "by", "as", "at", "of", "or", "go", "do", "if", "it", "be", "we",
         "ok", "an",
-        "ui", "id", "qt", "wl", "wm",
+        "ui", "id", "tv", "qt", "wl", "wm",
     ];
 
     [Test]

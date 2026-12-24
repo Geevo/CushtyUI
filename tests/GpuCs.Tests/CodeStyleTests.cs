@@ -7,7 +7,7 @@ public class CodeStyleTests
 {
     private const int MaxColumns = 120;
 
-    private static readonly string[] Rewritten = ["samples/Gallery", "src", "tests"];
+    private static readonly string[] Rewritten = ["samples/Gallery", "samples/TvLauncher", "src", "tests"];
 
     [Test]
     public async Task RewrittenCodeKeepsItsLinesTo120Columns()

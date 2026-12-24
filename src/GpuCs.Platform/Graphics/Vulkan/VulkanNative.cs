@@ -337,7 +337,7 @@ internal static unsafe class Vk
             Find(instance, "vkCreateWin32SurfaceKHR"u8, needed: false);
         if (OperatingSystem.IsLinux())
         {
-            VkAndroid.CreateSurface = (delegate* unmanaged<nint, void*, nint, ulong*, int>)
+            AndroidVulkan.CreateSurface = (delegate* unmanaged<nint, void*, nint, ulong*, int>)
                 Find(instance, "vkCreateAndroidSurfaceKHR"u8, needed: false);
         }
 

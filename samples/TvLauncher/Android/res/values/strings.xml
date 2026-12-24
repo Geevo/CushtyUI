@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="home_button">Launcher Home button</string>
+  <string name="home_button_does">Opens the launcher with the Home button. It uses no other key and can\'t read the screen.</string>
+  <string name="notifications">Shows the TV\'s notifications</string>
+</resources>

@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The launcher stays as it is meanwhile. Android has no animation of its own for that. -->
+<alpha xmlns:android="http://schemas.android.com/apk/res/android"
+    android:fromAlpha="1" android:toAlpha="1" android:duration="550" />

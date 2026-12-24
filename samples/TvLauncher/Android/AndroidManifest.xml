@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The launcher as a NativeActivity, packed by eng/android/apk.cs, which fills in the @names@. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+          package="@PACKAGE@" android:versionCode="1" android:versionName="0.1">
+  <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="30" />
+  <uses-feature android:name="android.hardware.vulkan.version" android:version="0x401000" android:required="true" />
+  <uses-feature android:name="android.software.leanback" android:required="false" />
+  <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+  <!-- To show Wi-Fi or LAN; granted as it's installed. -->
+  <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+  <!-- The apps the launcher may see: those a TV's home screen lists, to open them, and that home screen. -->
+  <queries>
+    <intent>
+      <action android:name="android.intent.action.MAIN" />
+      <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+    </intent>
+    <intent>
+      <action android:name="android.intent.action.MAIN" />
+      <category android:name="android.intent.category.HOME" />
+    </intent>
+  </queries>
+  <application android:label="@LABEL@" android:hasCode="true" android:extractNativeLibs="true">
+    <!-- Not among the open apps, as no home screen is: dismissed there, the TV's own would come up before it. -->
+    <activity android:name="android.app.NativeActivity" android:exported="true"
+              android:launchMode="singleTask" android:excludeFromRecents="true"
+              android:theme="@android:style/Theme.NoTitleBar.Fullscreen"
+              android:configChanges="orientation|screenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density">
+      <meta-data android:name="android.app.lib_name" android:value="@LIB@" />
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+        <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+      </intent-filter>
+    </activity>
+    <!-- A task of its own, forgotten as it closes. -->
+    <activity android:name="dev.gpucs.launcher.OpenApps" android:exported="false"
+              android:taskAffinity="dev.gpucs.launcher.openapps" android:launchMode="singleInstance"
+              android:excludeFromRecents="true" android:autoRemoveFromRecents="true"
+              android:theme="@android:style/Theme.Translucent.NoTitleBar.Fullscreen" />
+    <!-- Off until it's turned on in the TV's settings, under Accessibility. -->
+    <service android:name="dev.gpucs.launcher.HomeButton" android:label="@string/home_button" android:exported="true"
+             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+      <intent-filter>
+        <action android:name="android.accessibilityservice.AccessibilityService" />
+      </intent-filter>
+      <meta-data android:name="android.accessibilityservice" android:resource="@xml/home_button" />
+    </service>
+    <!-- Off until it's turned on in the TV's settings, under Notification access. -->
+    <service android:name="dev.gpucs.launcher.Notifications" android:label="@string/notifications"
+             android:exported="true" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+      <intent-filter>
+        <action android:name="android.service.notification.NotificationListenerService" />
+      </intent-filter>
+    </service>
+  </application>
+</manifest>

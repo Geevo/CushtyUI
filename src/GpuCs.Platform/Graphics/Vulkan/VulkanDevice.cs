@@ -112,9 +112,9 @@ internal sealed unsafe class Gpu
                 }
             }
 
-            if (OperatingSystem.IsLinux() && Has(known, VkAndroid.SurfaceExtension))
+            if (OperatingSystem.IsLinux() && Has(known, AndroidVulkan.SurfaceExtension))
             {
-                extensions[count++] = VkAndroid.SurfaceExtension;
+                extensions[count++] = AndroidVulkan.SurfaceExtension;
             }
 
             bool debug = Environment.GetEnvironmentVariable("GPUCS_GPU_DEBUG") == "1" && HasLayer(validationName);
