@@ -1625,7 +1625,7 @@ Japanese, Chinese, Korean, Vietnamese, Thai, Indonesian and Malay.
 
 ```bash
 dotnet build
-dotnet run --project tests/CushtyUI.Tests -c Release   # about 2,300 tests (springs, compositor, tree, layout, text, scroll, focus, controls, lists, 0-alloc, goldens, semantics, AT-SPI)
+dotnet run --project tests/CushtyUI.Tests -c Release   # about 2,850 tests (springs, compositor, tree, layout, text, scroll, focus, controls, lists, 0-alloc, goldens, semantics, AT-SPI)
 dotnet run --project tests/CushtyUI.Analyzers.Tests -c Release   # the analyzers' rules, under JIT
 dotnet run --project samples/Gallery
 ```
@@ -1644,7 +1644,7 @@ patch up before its next command and says so.
 dotnet watch --project samples/Gallery
 ```
 
-NativeAOT, everything linked into one file (10.2 MB for the Gallery on Windows):
+NativeAOT, everything linked into one file (10.3 MB for the Gallery on Windows):
 
 ```bash
 dotnet publish samples/Gallery -c Release -p:CushtyStaticNative=true -o artifacts/gallery && artifacts/gallery/Gallery

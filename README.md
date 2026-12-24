@@ -10,16 +10,16 @@ that allocate nothing.
 ## The numbers
 
 The Gallery, 24 pages including a 100,000-message inbox, a rich-text editor and live charts, published with
-NativeAOT and measured on Windows 11 with an RTX 5080:
+NativeAOT and measured on Windows 11 with an RTX 5080 and a 240 Hz screen:
 
 | | |
 |---|---|
-| Executable | 10.2 MB, one file, nothing to install |
-| Memory (working set) | 58 MB at start, 70 MB scrolling the inbox |
-| First frame | about 280 ms after launch |
-| Frame CPU time | 0.2 ms typical, 0.4 ms at the 99th percentile |
+| Executable | 10.3 MB, one file, nothing to install |
+| Memory (working set) | 62 MB at start, 70 MB scrolling the inbox |
+| First frame | about 240 ms after launch |
+| Frame CPU time | 0.3 ms typical, 0.5 ms at the 99th percentile |
 | Allocations | 0 bytes in a steady frame |
-| Input to screen | 1 ms typical, 5 ms at the 99th percentile |
+| Input to its frame presented | 1 to 4 ms typical scrolling, 8 ms at the 99th percentile |
 
 That's one machine, and yours will differ. The scripts that measured them ship with every app (`--live`), so you
 can measure them yourself.
