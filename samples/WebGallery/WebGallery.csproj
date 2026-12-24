@@ -30,6 +30,7 @@
     <Compile Include="..\Gallery\Look.cs" Link="Look.cs" />
     <Compile Include="..\Gallery\Parts.cs" Link="Parts.cs" />
     <Compile Include="..\Gallery\Search.cs" Link="Search.cs" />
+    <Compile Include="..\Gallery\Circuit.cs" Link="Circuit.cs" />
     <Compile Include="..\Gallery\SampleData.cs" Link="SampleData.cs" />
     <Compile Include="..\Gallery\CodeBehind.cs" Link="CodeBehind.cs" />
     <Compile Include="..\Gallery\Pages\*.cs" Link="Pages\%(Filename)%(Extension)" />

@@ -26,7 +26,7 @@ public class GalleryTests
         new(app, new HeadlessOptions { Width = width, Height = height, Scale = scale, Fonts = fonts });
 
     private static GalleryApp App(Screen page, bool dark = true) =>
-        new(page, dark ? 1 : 0) { LoadDictionaries = false };
+        new(page, dark ? 1 : 0) { LoadDictionaries = false, Pulses = false };
 
     private static string FocusedName(HeadlessHost host) => host.Focused?.Name ?? "(none)";
 
@@ -78,6 +78,39 @@ public class GalleryTests
             host.Advance(3);
             await Assert.That(host.FramesRendered - frames).IsEqualTo(0).Because($"{page} drew frames at rest");
         }
+    }
+
+    // The circuit behind the page rests, sends one pulse of light along a trace on the render thread, and rests again.
+    [Test]
+    public async Task ThePulseBehindThePageRendersTwiceAndGoesOut()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new GalleryApp(Screen.Text, 1);
+        using HeadlessHost host = Open(app, fonts);
+        host.Settle();
+        RgbaImage before = host.Capture();
+        int renders = app.RenderStats.RenderCount;
+        bool lit = false;
+        for (int step = 0; step < 60; step++)
+        {
+            host.Advance(0.1);
+            lit |= !ImageDiff.Compare(before, host.Capture(), Tolerance).Within;
+        }
+
+        await Assert.That(lit).IsTrue();
+        await Assert.That(app.RenderStats.RenderCount - renders).IsBetween(2, 4);
+    }
+
+    [Test]
+    public async Task NoPulseRunsWithReducedMotion()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new GalleryApp(Screen.Text, 1) { ReducedMotion = true };
+        using HeadlessHost host = Open(app, fonts);
+        host.Settle();
+        int renders = app.RenderStats.RenderCount;
+        host.Advance(20);
+        await Assert.That(app.RenderStats.RenderCount - renders).IsEqualTo(0);
     }
 
     // The fonts the Gallery opens with: the goldens' own is wider, and cuts off what fits in this one.

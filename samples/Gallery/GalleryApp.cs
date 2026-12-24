@@ -77,6 +77,16 @@ public sealed partial class GalleryApp : App
     // keeps; under 1000 px it starts closed and opens over the page.
     private readonly DrawerState _drawer = new(width: 260, overlayBelow: 1000);
 
+    // The circuit behind the page and the pulses along it.
+    private readonly Circuit _circuit = new();
+
+    /// <summary>Whether pulses of light run along the circuit behind the page; tests of a page at rest turn them
+    /// off.</summary>
+    public bool Pulses
+    {
+        init => _circuit.Pulses = value;
+    }
+
     // The stack of toasts in the window's corner, which the shell draws and every page can add to.
     private readonly ToastState _toasts = new(3);
 
@@ -129,6 +139,7 @@ public sealed partial class GalleryApp : App
     {
         Shortcut('k', KeyModifiers.Ctrl, FocusSearchCommand);
         Glow();
+        Place(_circuit);
         TopBar();
         // The sidebar, then the page beside it, which widens as the sidebar closes; in a narrow window the sidebar
         // opens over the page.
