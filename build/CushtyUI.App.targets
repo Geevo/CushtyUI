@@ -47,7 +47,7 @@
        are built for its machine whatever the app's runtime identifier (an arm64 one wouldn't load in an x64 build). -->
   <ItemGroup Condition="'$(CushtyInPackage)' != 'true' and ('$(OutputType)' == 'Exe' or '$(OutputType)' == 'WinExe' or '$(CushtyAndroidActivity)' == 'true')">
     <ProjectReference Include="$(MSBuildThisFileDirectory)../src/CushtyUI.Analyzers/CushtyUI.Analyzers.csproj"
-                      ReferenceOutputAssembly="false" OutputItemType="Analyzer" SetTargetFramework="TargetFramework=netstandard2.0"
+                      ReferenceOutputAssembly="false" OutputItemType="Analyzer"
                       GlobalPropertiesToRemove="RuntimeIdentifier" />
   </ItemGroup>
   <!-- The app's words in each language it ships: Strings/en.txt declares the keys, Strings/fr.txt and the rest

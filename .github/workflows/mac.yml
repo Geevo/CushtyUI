@@ -41,11 +41,11 @@ jobs:
       CUSHTY_GPU_DEBUG: "1"
       OUT: ${{ github.workspace }}/mac-out
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 1
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
 
@@ -63,11 +63,8 @@ jobs:
 
       - name: Build
         run: |
-          # Once more if it fails: two projects building the analyzers at once can race for its deps.json.
           status=0
-          if ! dotnet build CushtyUI.slnx -c Release -v:q -nologo > "$OUT/build.txt" 2>&1; then
-            dotnet build CushtyUI.slnx -c Release -v:q -nologo >> "$OUT/build.txt" 2>&1 || status=$?
-          fi
+          dotnet build CushtyUI.slnx -c Release -v:q -nologo > "$OUT/build.txt" 2>&1 || status=$?
           grep -E "error|warning" "$OUT/build.txt" | sort -u | head -40 || true
           exit $status
 
@@ -341,7 +338,7 @@ jobs:
           find tests/CushtyUI.Tests/bin -type d -name golden-failures -exec cp -R {} "$OUT/" \; 2>/dev/null || true
           find ~/Library/Logs/DiagnosticReports -newer "$OUT/machine.txt" -type f -exec cp {} "$OUT/" \; 2>/dev/null || true
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: mac-out

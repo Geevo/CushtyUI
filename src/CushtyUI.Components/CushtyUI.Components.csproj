@@ -11,7 +11,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\CushtyUI.Analyzers\CushtyUI.Analyzers.csproj"
-                      ReferenceOutputAssembly="false" OutputItemType="Analyzer" SetTargetFramework="TargetFramework=netstandard2.0" />
+                      ReferenceOutputAssembly="false" OutputItemType="Analyzer" />
     <AdditionalFiles Include="Words/*.txt" CushtyStrings="Words" />
     <CompilerVisibleItemMetadata Include="AdditionalFiles" MetadataName="CushtyStrings" />
     <CompilerVisibleProperty Include="CushtyStringsFramework" />

@@ -1,7 +1,8 @@
 # What a pull request has to pass: the build, with warnings as errors, and the tests, on Windows and Linux. Neither
 # runner has a GPU, and the whole suite drawn in software takes far too long, so it runs with nothing drawn (a test
 # that looks at a picture is skipped), then the renderers' own tests run in software (WARP, lavapipe). Run the suite
-# on a PC with a GPU before a merge that changes how something looks. The Mac is mac.yml, run by hand.
+# on a PC with a GPU before a merge that changes how something looks. The packages are made too, and an app on them
+# published and run on both and on a Mac; the Mac's own tests are mac.yml, run by hand.
 name: ci
 
 on:
@@ -33,9 +34,9 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
 
@@ -63,3 +64,92 @@ jobs:
         run: >-
           dotnet run --project tests/CushtyUI.Tests -c Release --no-build -- --treenode-filter
           "/*/*/(HeadlessTests|OwnRendererTests|RingSliceTests|PlainAreaTests|DrawingTests|PictureTests|LayerTests|TextureLimitTests)/*"
+
+  pack:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      DOTNET_NOLOGO: "1"
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Pack
+        run: |
+          dotnet pack packaging -c Release -v:q -nologo -o artifacts/packages
+          dotnet pack templates -c Release -v:q -nologo -o artifacts/packages
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: packages
+          path: artifacts/packages/*.nupkg
+          if-no-files-found: error
+
+  # The packages as someone new meets them: the template's app made, published with NativeAOT and run, on each system.
+  try:
+    needs: pack
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    env:
+      DOTNET_NOLOGO: "1"
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: packages
+          path: packages
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Software drawing and fonts
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq mesa-vulkan-drivers libfontconfig1 fonts-noto-core
+          echo "VK_DRIVER_FILES=$(ls /usr/share/vulkan/icd.d/lvp_icd*.json)" >> "$GITHUB_ENV"
+
+      - name: Make and publish an app
+        run: |
+          dotnet new nugetconfig
+          dotnet nuget add source ./packages --name packages --configfile nuget.config
+          dotnet new install packages/CushtyUI.Templates.*.nupkg
+          dotnet new cushtyui -n Hello -o Hello
+          dotnet publish Hello -c Release -o published -v:q -nologo
+          ls -l published
+
+      - name: Check and draw it
+        run: |
+          published/Hello --headless -c "check; sweep; shot hello.png" | tee headless.txt
+          if grep -E "problem\(s\)|error:" headless.txt || ! grep -q "no problems" headless.txt; then
+            exit 1
+          fi
+
+      # The runners for Windows and macOS have a desktop to open a window on.
+      - name: Open its window
+        if: runner.os != 'Linux'
+        run: published/Hello --live "wait 2; window; wait 1; quit"
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: hello-${{ matrix.os }}
+          path: |
+            hello.png
+            headless.txt
+          if-no-files-found: ignore
