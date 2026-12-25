@@ -25,6 +25,12 @@ Nobody working on CushtyUI has either: macOS has run only in CI, on Apple Silico
 
 Commit messages are a short subject line, then at most a few lines on what changed and what was measured.
 
+## Releasing
+
+Set `Version` in `Directory.Build.props` and in the docs' and the template's package references (a test holds them
+together), merge, then tag it: `git tag v0.1.0 && git push origin v0.1.0`. `release.yml` tests it and publishes both
+packages to nuget.org. Run by hand from the Actions page, it builds the same packages and publishes nothing.
+
 ## Licence
 
 CushtyUI is under the [MIT licence](LICENSE). By contributing, you agree that your contribution is under it too

@@ -1,0 +1,88 @@
+# Publishes the CushtyUI and CushtyUI.Templates packages to nuget.org when a version is tagged:
+#   git tag v0.1.0 && git push origin v0.1.0
+# The tag has to match Directory.Build.props' Version, and ci.yml has to pass first. Run by hand, it does all of that
+# but publish, and keeps the packages to download.
+#
+# There is no API key: nuget.org trusts this file (its Trusted Publishing page names the repository and release.yml) and
+# gives the run a key that lasts an hour. The repository variable NUGET_USER is the nuget.org profile's name.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    uses: ./.github/workflows/ci.yml
+
+  pack:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      DOTNET_NOLOGO: "1"
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: The tag is the version
+        if: github.event_name == 'push'
+        run: |
+          version=$(dotnet msbuild packaging -getProperty:Version)
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::The tag is $GITHUB_REF_NAME and Directory.Build.props says $version."
+            exit 1
+          fi
+
+      - name: Pack
+        run: |
+          dotnet pack packaging -c Release -v:q -nologo -o artifacts/packages
+          dotnet pack templates -c Release -v:q -nologo -o artifacts/packages
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packages
+          path: artifacts/packages/*.nupkg
+          if-no-files-found: error
+
+  publish:
+    if: github.event_name == 'push'
+    needs: [test, pack]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: packages
+          path: packages
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Sign in to nuget.org
+        id: login
+        uses: NuGet/login@v1
+        with:
+          user: ${{ vars.NUGET_USER }}
+
+      - name: Publish
+        env:
+          NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
+        run: |
+          for package in packages/*.nupkg; do
+            dotnet nuget push "$package" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json \
+              --skip-duplicate
+          done
