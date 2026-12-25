@@ -67,6 +67,16 @@ internal static class Headless
         return fonts;
     }
 
+    /// <summary>Noto Sans Regular and nothing else, for a test that adds its own fallback: a system's text font may
+    /// have the emoji itself.</summary>
+    public static FontLibrary TextFontAlone()
+    {
+        var fonts = new FontLibrary();
+        fonts.Add(Path.Combine(FontDir, "NotoSans-Regular.ttf"));
+        fonts.DiscoverFallbacks = false;
+        return fonts;
+    }
+
     // The test project's folder, written in by the build: Release builds map source paths to /_/, so CallerFilePath
     // no longer says where the goldens are.
     public static string GoldenDir() => Path.Combine(ProjectDir, "Goldens");

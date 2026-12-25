@@ -37,8 +37,9 @@ public class DefaultRendererTests
             RedirectStandardOutput = true,
             RedirectStandardError = true,
         };
+        // One frame says which renderer draws: settling the whole page in software takes over a minute on two cores.
         string[] arguments = headless
-            ? ["--headless", "-c", "key Tab"]
+            ? ["--headless", "-c", "key Tab nosettle"]
             : ["--live", "wait 0.3; quit"];
         foreach (string argument in arguments)
         {

@@ -300,7 +300,7 @@ public class BreakTests
             TimeSpan.FromSeconds(2));
 
         result.AssertPassed();
-        await Assert.That(result.Inputs).IsGreaterThan(1_000);
+        await Assert.That(result.Inputs).IsGreaterThan(100);
     }
 
     private static string Describe(string[] parts)

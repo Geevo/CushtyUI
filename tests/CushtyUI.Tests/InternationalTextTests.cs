@@ -346,7 +346,7 @@ public class InternationalTextTests
     [Test]
     public async Task ColourBitmapEmojiComeFromTheNearestStrikeScaledToSize()
     {
-        using FontLibrary fonts = Headless.SystemFonts();
+        using FontLibrary fonts = Headless.TextFontAlone();
         if (!FontLibrary.ColorBitmapsSupported)
         {
             Skip.Test("this build draws no colour bitmap fonts");
@@ -401,7 +401,7 @@ public class InternationalTextTests
     [Test]
     public async Task ColourBitmapGlyphsGoToTheColourAtlasPage()
     {
-        using FontLibrary fonts = Headless.SystemFonts();
+        using FontLibrary fonts = Headless.TextFontAlone();
         if (!FontLibrary.ColorBitmapsSupported)
         {
             Skip.Test("this build draws no colour bitmap fonts");

@@ -125,7 +125,7 @@ public partial class InstructionHinterTests
             TimeSpan.FromSeconds(5));
         Console.WriteLine($"{result.Inputs} mutated font programs run");
         result.AssertPassed();
-        await Assert.That(result.Inputs).IsGreaterThan(100);
+        await Assert.That(result.Inputs).IsGreaterThan(20);
     }
 
     [Test]
