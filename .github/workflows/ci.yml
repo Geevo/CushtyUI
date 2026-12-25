@@ -1,0 +1,56 @@
+# What a pull request has to pass: the build, with warnings as errors, and the tests, on Windows and Linux. Neither
+# runner has a GPU, so the drawing is done in software (WARP, lavapipe). The Mac is mac.yml, run by hand.
+name: ci
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    env:
+      DOTNET_NOLOGO: "1"
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Software drawing and fonts
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq mesa-vulkan-drivers libegl1 libfontconfig1 libwayland-client0 libx11-6 \
+            fonts-noto-mono dbus at-spi2-core
+          echo "LIBGL_ALWAYS_SOFTWARE=1" >> "$GITHUB_ENV"
+          echo "VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.x86_64.json" >> "$GITHUB_ENV"
+
+      - name: Build
+        run: dotnet build CushtyUI.slnx -c Release -v:q -nologo
+
+      - name: Analyzer tests
+        run: dotnet run --project tests/CushtyUI.Analyzers.Tests -c Release --no-build
+
+      - name: Tests
+        if: always()
+        run: dotnet run --project tests/CushtyUI.Tests -c Release --no-build

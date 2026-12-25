@@ -56,7 +56,7 @@ jobs:
             > "$OUT/machine.txt" 2>&1
           cat "$OUT/machine.txt"
 
-      # Only the SDL fallback and its tests need them: CushtyUI's own window, Metal and the Mac's fonts are the system's.
+      # Only tests that compare with them need them: CushtyUI's own window, Metal and the Mac's fonts are the system's.
       - name: Libraries
         if: inputs.runner != 'macos-15-intel'
         run: brew install sdl3 sdl3_image freetype harfbuzz 2>&1 | tail -5
@@ -283,29 +283,10 @@ jobs:
         continue-on-error: true
         timeout-minutes: 12
         run: |
-          # As it was, in SDL's window (CushtyPlatform=sdl), and as it is, in CushtyUI's own: the size, the libraries
-          # it links, and SDL's names in it. The own one runs with no Homebrew library to be found.
-          # An Intel Mac publishes osx-x64, as its own SDK does by itself, and has no SDL to compare with.
-          builds="aot-sdl aot"
-          if [ "$(uname -m)" = x86_64 ]; then
-            builds="aot"
-          else
-            dotnet publish samples/Gallery -c Release -p:CushtyPlatform=sdl -o "$RUNNER_TEMP/aot-sdl" -v:q -nologo \
-              > "$OUT/aot-build.txt" 2>&1
-          fi
-
-          dotnet publish samples/Gallery -c Release -o "$RUNNER_TEMP/aot" -v:q -nologo >> "$OUT/aot-build.txt" 2>&1
-          for build in $builds; do
-            exe="$RUNNER_TEMP/$build/Gallery"
-            {
-              echo "== $build"
-              ls -l "$RUNNER_TEMP/$build"
-              file "$exe"
-              otool -L "$exe"
-              echo "SDL_ names in it: $(strings "$exe" | grep -c 'SDL_')"
-              echo "libSDL3 names in it: $(strings "$exe" | grep -c 'libSDL3')"
-            } >> "$OUT/aot-size.txt" 2>&1
-          done
+          # Its size and the libraries it links; it runs with no Homebrew library to be found.
+          dotnet publish samples/Gallery -c Release -o "$RUNNER_TEMP/aot" -v:q -nologo > "$OUT/aot-build.txt" 2>&1
+          exe="$RUNNER_TEMP/aot/Gallery"
+          { ls -l "$RUNNER_TEMP/aot"; file "$exe"; otool -L "$exe"; } > "$OUT/aot-size.txt" 2>&1
           cat "$OUT/aot-size.txt"
           DYLD_FALLBACK_LIBRARY_PATH=/usr/lib "$RUNNER_TEMP/aot/Gallery" --headless \
             -c "size 1000 640; shot $OUT/aot.png; check" > "$OUT/aot.txt" 2>&1
