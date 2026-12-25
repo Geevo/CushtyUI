@@ -13,8 +13,17 @@
     <!-- Every library must stay trimming/AOT clean; analyzers turn violations into build errors. -->
     <IsAotCompatible>true</IsAotCompatible>
     <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- A security advisory on a package the SDK brings (NativeAOT's compiler) is news of the SDK's age, not a
+         mistake in the code: said in the build, and no reason to stop it. -->
+    <WarningsNotAsErrors>$(WarningsNotAsErrors);NU1901;NU1902;NU1903;NU1904</WarningsNotAsErrors>
     <!-- The package is made in packaging/, from the libraries; no library is one of its own. -->
     <IsPackable>false</IsPackable>
+    <!-- The release: the package's, the template's and every library's. PackageTests holds the docs to it. -->
+    <Version>0.1.0</Version>
+    <Authors>CushtyUI</Authors>
+    <PackageProjectUrl>https://github.com/CushtyUI/CushtyUI</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/CushtyUI/CushtyUI</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
     <!-- A preview SDK's NETSDK1057 line, once per project, is 1 KB of every build that says nothing about the app. -->
     <SuppressNETCoreSdkPreviewMessage Condition="'$(SuppressNETCoreSdkPreviewMessage)' == ''">true</SuppressNETCoreSdkPreviewMessage>
   </PropertyGroup>

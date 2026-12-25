@@ -18,9 +18,10 @@ inherits one of:
     <ImplicitUsings>enable</ImplicitUsings>
     <PublishAot>true</PublishAot>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <WarningsNotAsErrors>NU1901;NU1902;NU1903;NU1904</WarningsNotAsErrors>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="CushtyUI" Version="0.1.0-dev" />
+    <PackageReference Include="CushtyUI" Version="0.1.0" />
   </ItemGroup>
 </Project>
 ```
@@ -76,7 +77,7 @@ public sealed partial class MainApp : App          // partial: [Command] methods
     {
         using (Content("Shopping").Pad(24).Gap(12))  // what the window shows, and its title
         {
-            Text($"{_items.Count} items").Muted();   // values in $"" cost nothing a frame
+            Text($"{_items.Count} in the list").Muted();   // values in $"" cost nothing a frame
             foreach (Item item in _items)
             {
                 using (Row(id: item.Id).Gap(8).ItemsCenter())   // a loop's rows take an id

@@ -11,10 +11,10 @@ drive them, check a page for problems with file and line, and look at screenshot
 
 ## A new app
 
-A folder with three files, below. (`dotnet new install CushtyUI.Templates` adds a template, `dotnet new cushtyui -n
-Notes`, that writes them with an `AGENTS.md`; it isn't needed.) The package brings the analyzers,
-NativeAOT and the usings (`CushtyUI`, `CushtyUI.Text`, `CushtyUI.Text.FreeType`, `CushtyUI.Hosting`) by itself, so no file
-needs a `using` line and the project no `<Import>`.
+A folder with three files, below, and `dotnet run` in it opens the window. (`dotnet new install CushtyUI.Templates`
+adds a template, `dotnet new cushtyui -n Notes`, that writes them with an `AGENTS.md`; it isn't needed.) The package
+brings the analyzers, NativeAOT and the usings (`CushtyUI`, `CushtyUI.Text`, `CushtyUI.Text.FreeType`,
+`CushtyUI.Hosting`) by itself, so no file needs a `using` line and the project no `<Import>`.
 
 ```xml
 <!-- Notes.csproj -->
@@ -26,21 +26,19 @@ needs a `using` line and the project no `<Import>`.
     <ImplicitUsings>enable</ImplicitUsings>
     <PublishAot>true</PublishAot>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <WarningsNotAsErrors>NU1901;NU1902;NU1903;NU1904</WarningsNotAsErrors>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="CushtyUI" Version="0.1.0-dev" />
+    <PackageReference Include="CushtyUI" Version="0.1.0" />
   </ItemGroup>
 </Project>
 ```
 
 `WinExe` opens the window with no console: on Windows an `Exe` waits about half a second for one. It is the same as
-`Exe` elsewhere.
+`Exe` elsewhere. The `NU19` line keeps a security advisory on a package the SDK brings a warning: update the SDK.
 
-The package isn't on NuGet yet: `dotnet pack packaging -c Release` in a checkout of CushtyUI puts it in
-`artifacts/packages`, which `dotnet nuget add source <that folder>` makes known.
-
-Beside a checkout of CushtyUI instead, the two projects and the build file: `<ProjectReference
-Include="../cushtyui/src/CushtyUI.Hosting/CushtyUI.Hosting.csproj" />`, the same for `CushtyUI.Components`, and `<Import
+To build against a checkout of CushtyUI instead of the package, reference two projects and the build file:
+`<ProjectReference Include="../cushtyui/src/CushtyUI.Hosting/CushtyUI.Hosting.csproj" />`, the same for `CushtyUI.Components`, and `<Import
 Project="../cushtyui/build/CushtyUI.App.targets" />`.
 
 ```csharp
@@ -49,7 +47,9 @@ Project="../cushtyui/build/CushtyUI.App.targets" />`.
 // after the window. A variable font at two weights: { Regular = inter, Bold = inter, Weight = 440, BoldWeight = 530 }
 var window = new WindowOptions { Title = "Notes", Width = 900, Height = 600, MinWidth = 360, MinHeight = 400 };
 return DesktopHost.Run(new NotesApp(), window);
+```
 
+```csharp
 // NotesApp.cs
 public sealed partial class NotesApp : App
 {
@@ -500,5 +500,5 @@ once, where it saves; the `using` that disposes the host doesn't.
 - `AGENTS.md`: how to build and check a page without seeing it, and how to change the framework
 - `docs/architecture.md`: how it is built: threads, motion, rendering, layout and text
 - `samples/TvLauncher`: a home screen for an Android TV, worked with a remote
-- `samples/Gallery`: 24 pages, one per area of the framework; `Pages/Inbox.cs` (a virtualised list, text fields),
+- `samples/Gallery`: 25 pages, one per area of the framework; `Pages/Inbox.cs` (a virtualised list, text fields),
   `Pages/Buttons.cs` (checkboxes, switches, sliders, popups), `Pages/Mail.cs` (a rich-text editor, spellchecking)
