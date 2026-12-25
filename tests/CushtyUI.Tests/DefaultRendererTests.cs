@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using CushtyUI.Graphics.Vulkan;
 using CushtyUI.Rendering;
 
 namespace CushtyUI.Tests;
@@ -10,7 +11,8 @@ namespace CushtyUI.Tests;
 // The Gallery runs in a process of its own, as the choice is kept for the life of one. CUSHTY_TEST_D3D11_FAILS has
 // D3D11 fail making its device, or once its swapchain is on the window, which SDL_GPU can't draw to until that is let
 // go of; CUSHTY_TEST_VULKAN_FAILS=device has Vulkan fail making its device, and CUSHTY_TEST_GLES_FAILS=device OpenGL ES
-// its context. On Linux OpenGL ES stands in for Vulkan, in CushtyUI's own windows and headless.
+// its context (=library, finding libGLESv2). On Linux OpenGL ES stands in for Vulkan, in CushtyUI's own windows and
+// headless.
 [NotInParallel("windows")]
 public class DefaultRendererTests
 {
@@ -23,7 +25,7 @@ public class DefaultRendererTests
 
     private static async Task<(int ExitCode, string Printed)> RunGallery(
         string renderer, string fails, bool headless, string failsVariable = "CUSHTY_TEST_D3D11_FAILS",
-        string? platform = null, bool noDisplay = false, bool glesFails = false)
+        string? platform = null, bool noDisplay = false, string glesFails = "")
     {
         if (GalleryExe() is not { } gallery)
         {
@@ -49,9 +51,9 @@ public class DefaultRendererTests
         start.Environment["CUSHTY_RENDERER"] = renderer;
         start.Environment[failsVariable] = fails;
         start.Environment.Remove("CUSHTY_HEADLESS_GPU"); // which renderer draws is what is asked
-        if (glesFails)
+        if (glesFails.Length > 0)
         {
-            start.Environment["CUSHTY_TEST_GLES_FAILS"] = "device";
+            start.Environment["CUSHTY_TEST_GLES_FAILS"] = glesFails;
         }
 
         if (platform != null)
@@ -106,6 +108,18 @@ public class DefaultRendererTests
         }
     }
 
+    /// <summary>
+    /// Skips a test that draws with Vulkan where no driver has it, as on a Windows machine with no GPU: Direct3D has
+    /// WARP there and Vulkan nothing.
+    /// </summary>
+    internal static void NeedsVulkan()
+    {
+        if (VulkanRenderer.Probe() == AdapterKind.None)
+        {
+            Skip.Test("no Vulkan driver on this machine");
+        }
+    }
+
     private static void MacOnly()
     {
         if (!OperatingSystem.IsMacOS())
@@ -124,15 +138,22 @@ public class DefaultRendererTests
 
     [Test]
     [Arguments(false), Arguments(true)]
-    public async Task AnAppDrawsWithD3D11UnlessItNamesAnother(bool headless)
+    public async Task AWindowsAppDrawsWithD3D11(bool headless)
     {
         WindowsOnly();
         (int exitCode, string printed) = await RunGallery(renderer: "", fails: "", headless);
         await Assert.That(exitCode).IsEqualTo(0).Because(printed);
         await Assert.That(printed).Contains("CushtyUI/direct3d11");
         await Assert.That(printed).DoesNotContain(GaveWay);
+    }
 
-        (exitCode, printed) = await RunGallery(renderer: "sdl", fails: "", headless);
+    [Test]
+    [Arguments(false), Arguments(true)]
+    public async Task AWindowsAppAskingForSdlDrawsWithTheFallback(bool headless)
+    {
+        WindowsOnly();
+        NeedsVulkan();
+        (int exitCode, string printed) = await RunGallery(renderer: "sdl", fails: "", headless);
         await Assert.That(exitCode).IsEqualTo(0).Because(printed);
         await Assert.That(printed).Contains(FallbackDrawn);
     }
@@ -142,6 +163,7 @@ public class DefaultRendererTests
     public async Task WhereD3D11CannotStartTheWindowIsDrawnWithTheFallback(string fails, bool headless)
     {
         WindowsOnly();
+        NeedsVulkan();
         (int exitCode, string printed) = await RunGallery(renderer: "", fails, headless);
         await Assert.That(exitCode).IsEqualTo(0).Because(printed);
         await Assert.That(printed).Contains(GaveWay);
@@ -243,12 +265,24 @@ public class DefaultRendererTests
 
         (int exitCode, string printed) = await RunGallery(
             renderer: "", fails: "device", headless: false, failsVariable: "CUSHTY_TEST_VULKAN_FAILS",
-            platform: "wayland", glesFails: true);
+            platform: "wayland", glesFails: "device");
         await Assert.That(exitCode).IsEqualTo(1).Because(printed);
         await Assert.That(printed)
             .Contains("couldn't start Vulkan or OpenGL ES to draw its window (CUSHTY_TEST_GLES_FAILS=device)");
         await Assert.That(printed).Contains("mesa-vulkan-drivers");
         await Assert.That(printed).DoesNotContain("Unhandled exception");
+    }
+
+    // A system can have libEGL and no libGLESv2: the app says so, where it crashed (139) letting go of a context
+    // through calls it had not found.
+    [Test]
+    public async Task WhereLibGlesIsMissingTheAppSaysSoRatherThanCrash()
+    {
+        LinuxOnly();
+        (int exitCode, string printed) = await RunGallery(
+            renderer: "gles", fails: "", headless: true, glesFails: "library");
+        await Assert.That(exitCode).IsNotEqualTo(139).Because(printed);
+        await Assert.That(printed).Contains("No OpenGL ES driver (libGLESv2.so.2) on this system.");
     }
 
     // With no display server to open a window on, the app says how to run it and exits, rather than crash, and

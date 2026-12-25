@@ -41,6 +41,7 @@ public class SurfaceLossTests
             Skip.Test("Vulkan on Windows only");
         }
 
+        DefaultRendererTests.NeedsVulkan();
         using Win32Window second = Open(500, 300);
         Win32Window first = Open(400, 240);
         var queue = new CommandQueue();

@@ -30,8 +30,9 @@ internal sealed unsafe partial class GlesRenderer
 
     private void CreateDeviceResources()
     {
-        CreateContext();
+        // The calls first: letting go of a context needs them, and a system can have libEGL and no libGLESv2.
         Gl.Load();
+        CreateContext();
         string renderer = Gl.Text(Gl.Renderer);
         AdapterName = renderer.Length > 0 ? renderer : "OpenGL ES";
         IsSoftware = DrawsInSoftware(renderer);
@@ -131,6 +132,7 @@ internal sealed unsafe partial class GlesRenderer
 
         try
         {
+            Gl.Load();
             nint display = EglDisplays.For(NativeSurfaceKind.Unknown, 0);
             int* wanted = stackalloc int[] { Egl.RenderableType, Egl.OpenGlEs3Bit, Egl.SurfaceType, 0, Egl.None };
             nint config;
@@ -151,7 +153,6 @@ internal sealed unsafe partial class GlesRenderer
             string renderer = "";
             if (Egl.MakeCurrent(display, 0, 0, context) != 0)
             {
-                Gl.Load();
                 renderer = Gl.Text(Gl.Renderer);
                 _ = Egl.MakeCurrent(display, 0, 0, 0);
             }

@@ -106,6 +106,12 @@ internal static unsafe class Gl
             return;
         }
 
+        Egl.Load();
+        if (Environment.GetEnvironmentVariable("CUSHTY_TEST_GLES_FAILS") == "library")
+        {
+            throw Egl.NoLibrary("libGLESv2.so.2");
+        }
+
         nint library = Egl.OpenLibrary("libGLESv2.so.2", "libGLESv2.so");
         GetString = (delegate* unmanaged<uint, byte*>)Find(library, "glGetString");
         GetIntegerv = (delegate* unmanaged<uint, int*, void>)Find(library, "glGetIntegerv");
@@ -308,8 +314,11 @@ internal static unsafe class Egl
             return library;
         }
 
-        throw new InvalidOperationException($"No OpenGL ES driver ({name}) on this system.");
+        throw NoLibrary(name);
     }
+
+    public static InvalidOperationException NoLibrary(string name) =>
+        new($"No OpenGL ES driver ({name}) on this system.");
 
     private static nint Export(nint library, string name) =>
         NativeLibrary.TryGetExport(library, name, out nint function)
