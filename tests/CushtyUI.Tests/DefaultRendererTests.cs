@@ -109,12 +109,12 @@ public class DefaultRendererTests
     }
 
     /// <summary>
-    /// Skips a test that draws with Vulkan where no driver has it, as on a Windows machine with no GPU: Direct3D has
-    /// WARP there and Vulkan nothing.
+    /// Skips a test that draws with Vulkan on a Windows machine with no driver for it, as one with no GPU: Direct3D has
+    /// WARP there and Vulkan nothing. Linux draws with Vulkan by default, so there the test fails.
     /// </summary>
     internal static void NeedsVulkan()
     {
-        if (VulkanRenderer.Probe() == AdapterKind.None)
+        if (OperatingSystem.IsWindows() && VulkanRenderer.Probe() == AdapterKind.None)
         {
             Skip.Test("no Vulkan driver on this machine");
         }

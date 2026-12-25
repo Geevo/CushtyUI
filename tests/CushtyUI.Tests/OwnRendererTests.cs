@@ -30,6 +30,11 @@ public class OwnRendererTests
             Skip.Test($"{backend} isn't on this system");
         }
 
+        if (backend is RendererBackend.Vulkan or RendererBackend.SdlGpu)
+        {
+            DefaultRendererTests.NeedsVulkan();
+        }
+
         if (backend == RendererBackend.SdlGpu)
         {
             Ports.Oracle.RequireSdl();
