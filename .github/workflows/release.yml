@@ -1,7 +1,7 @@
 # Publishes the CushtyUI and CushtyUI.Templates packages to nuget.org when a version is tagged:
 #   git tag v0.1.0 && git push origin v0.1.0
-# The tag has to match Directory.Build.props' Version, and ci.yml has to pass first. Run by hand, it does all of that
-# but publish, and keeps the packages to download.
+# The tag has to match Directory.Build.props' Version, ci.yml has to pass, and an app made from the packages has to run
+# on Windows, Linux and macOS first. Run by hand, it does all of that but publish, and keeps the packages to download.
 #
 # There is no API key: nuget.org trusts this file (its Trusted Publishing page names the repository and release.yml) and
 # gives the run a key that lasts an hour. The repository variable NUGET_USER is the nuget.org profile's name.
@@ -55,9 +55,71 @@ jobs:
           path: artifacts/packages/*.nupkg
           if-no-files-found: error
 
+  # The packages as someone new meets them: the template's app made, published with NativeAOT and run, on each system.
+  try:
+    needs: pack
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    env:
+      DOTNET_NOLOGO: "1"
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: packages
+          path: packages
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Software drawing and fonts
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq mesa-vulkan-drivers libfontconfig1 fonts-noto-core
+          echo "VK_DRIVER_FILES=$(ls /usr/share/vulkan/icd.d/lvp_icd*.json)" >> "$GITHUB_ENV"
+
+      - name: Make and publish an app
+        run: |
+          dotnet new nugetconfig
+          dotnet nuget add source ./packages --name packages --configfile nuget.config
+          dotnet new install packages/CushtyUI.Templates.*.nupkg
+          dotnet new cushtyui -n Hello -o Hello
+          dotnet publish Hello -c Release -o published -v:q -nologo
+          ls -l published
+
+      - name: Check and draw it
+        run: |
+          published/Hello --headless -c "check; sweep; shot hello.png" | tee headless.txt
+          if grep -E "problem\(s\)|error:" headless.txt || ! grep -q "no problems" headless.txt; then
+            exit 1
+          fi
+
+      # The runners for Windows and macOS have a desktop to open a window on.
+      - name: Open its window
+        if: runner.os != 'Linux'
+        run: published/Hello --live "wait 2; window; wait 1; quit"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hello-${{ matrix.os }}
+          path: |
+            hello.png
+            headless.txt
+          if-no-files-found: ignore
+
   publish:
     if: github.event_name == 'push'
-    needs: [test, pack]
+    needs: [test, try]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
