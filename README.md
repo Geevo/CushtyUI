@@ -160,5 +160,5 @@ dotnet publish samples/Gallery -c Release -p:CushtyStaticNative=true -o artifact
 CushtyUI is young, and the API still changes between releases. macOS needs you most: it has only run in CI, so a Mac
 owner's bug reports and fixes are very welcome ([CONTRIBUTING.md](CONTRIBUTING.md)).
 
-[MIT licensed](LICENSE). [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) lists the libraries it builds on, and goes
-with an app you ship.
+[MIT licensed](LICENSE), but for the spelling dictionary reader's two files, made from Hunspell and under its MPL 1.1.
+[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) lists the libraries it builds on, and goes with an app you ship.

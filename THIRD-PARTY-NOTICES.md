@@ -11,10 +11,19 @@ include this notice. The licences are below.
 | [FreeType](https://gitlab.freedesktop.org/freetype/freetype) | 2.14.3 | Font loading, hinting and rasterizing, ported to C# | FreeType License (FTL) |
 | [HarfBuzz](https://github.com/harfbuzz/harfbuzz) | 14.1.0 | Text shaping, ported to C#; the C# colour glyph painter follows harfbuzz-raster's | MIT ("Old MIT") |
 | [Unicode Character Database](https://www.unicode.org/ucd/) | 17.0.0 | The tables bidi, breaking and shaping read | Unicode License V3 |
+| [Hunspell](https://github.com/hunspell/hunspell) | 1.7 | Reading spelling dictionaries, checking and suggesting, ported to C# (`HunspellDictionary.cs`, `HunspellDictionary.Suggest.cs`) | MPL 1.1 (also offered as GPL 2.0 or LGPL 2.1) |
 
 **FreeType asks for credit** in an app's documentation, in this form, with the year of the FreeType release:
 
 > Portions of this software are copyright © <year> The FreeType Project (www.freetype.org). All rights reserved.
+
+**The two Hunspell files stay under the Mozilla Public License 1.1**, not CushtyUI's MIT licence; the rest of CushtyUI,
+and your app, do not. An app that checks spelling with them tells its users where their source is, which this does:
+
+> Spelling is checked with code made from Hunspell, under the Mozilla Public License 1.1. Its source is in
+> src/CushtyUI.Components/Spelling at https://github.com/CushtyUI/CushtyUI.
+
+NativeAOT leaves them out of an app that uses no `SpellChecker`.
 
 On Linux an app also loads, from the system and only when present: fontconfig (font fallback, MIT-style), ICU (word
 breaking for Thai, Lao, Khmer and Myanmar, Unicode licence), libdecor (title bars on GNOME, MIT) and the system's
@@ -342,3 +351,8 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## Hunspell (Mozilla Public License 1.1)
+
+Copyright (C) 2002-2022 László Németh. Hunspell is based on MySpell, Copyright (C) 2002 Kevin Hendricks. The licence's
+text is in [MPL-1.1.txt](src/CushtyUI.Components/Spelling/MPL-1.1.txt), and in the package's `licences` folder.

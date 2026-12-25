@@ -10,7 +10,8 @@
     <Description>The CushtyUI framework: desktop apps in C#, drawn on the GPU, published as one NativeAOT executable. How to write and check a page is in the package's README.md, every call in its docs/cushtyui.md.</Description>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageIcon>package-icon.png</PackageIcon>
-    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <!-- MPL-1.1 is the dictionary reader's two files, made from Hunspell: THIRD-PARTY-NOTICES.md. -->
+    <PackageLicenseExpression>MIT AND MPL-1.1</PackageLicenseExpression>
     <PackageTags>ui;gui;desktop;gpu;nativeaot;cross-platform;windows;linux;macos</PackageTags>
     <PackageOutputPath>$(MSBuildThisFileDirectory)../artifacts/packages/</PackageOutputPath>
     <IncludeBuildOutput>false</IncludeBuildOutput>
@@ -25,6 +26,7 @@
   <ItemGroup>
     <None Include="README.md;..\THIRD-PARTY-NOTICES.md;..\brand\package-icon.png" Pack="true" PackagePath="" Visible="false" />
     <None Include="..\docs\quick-start.md" Pack="true" PackagePath="docs/cushtyui.md" Visible="false" />
+    <None Include="..\src\CushtyUI.Components\Spelling\MPL-1.1.txt" Pack="true" PackagePath="licences/" Visible="false" />
     <None Include="CushtyUI.targets;..\build\CushtyUI.App.targets;..\build\glibc-floor.c"
           Pack="true" PackagePath="buildTransitive/" Visible="false" />
     <None Include="..\src\CushtyUI.Analyzers\bin\$(Configuration)\netstandard2.0\CushtyUI.Analyzers.dll"

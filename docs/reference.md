@@ -2015,5 +2015,6 @@ See [docs/architecture.md](architecture.md) for the design.
 
 ## Licences
 
-CushtyUI is under the MIT licence ([LICENSE](../LICENSE)). The libraries it links in, and what an app built on it
-should include when it ships, are in [THIRD-PARTY-NOTICES.md](../THIRD-PARTY-NOTICES.md).
+CushtyUI is under the MIT licence ([LICENSE](../LICENSE)), but for `HunspellDictionary.cs` and
+`HunspellDictionary.Suggest.cs`, made from Hunspell and under its MPL 1.1. The libraries it links in, and what an app
+built on it should include when it ships, are in [THIRD-PARTY-NOTICES.md](../THIRD-PARTY-NOTICES.md).
