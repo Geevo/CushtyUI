@@ -110,6 +110,7 @@
   </PropertyGroup>
   <ItemGroup Condition="'$(CushtyPlatform)' == 'win32'">
     <RuntimeHostConfigurationOption Include="CushtyUI.Platform.Win32" Value="true" Trim="true" />
+    <RuntimeHostConfigurationOption Include="CushtyUI.Platform.OwnWindowsOnly" Value="true" Trim="true" />
   </ItemGroup>
   <ItemGroup Condition="'$(_CushtyOwnLinux)' == 'true'">
     <RuntimeHostConfigurationOption Include="CushtyUI.Platform.Win32" Value="false" Trim="true" />

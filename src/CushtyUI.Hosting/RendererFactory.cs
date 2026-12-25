@@ -23,7 +23,7 @@ internal static class RendererFactory
 
     // SDL_GPU draws into SDL's windows only: with CushtyUI's own windows Vulkan stands in for it, and SDL_GPU is left
     // out of an executable published with them.
-    private static RendererBackend SdlStandIn => OwnWindows ? RendererBackend.Vulkan : RendererBackend.SdlGpu;
+    private static RendererBackend SdlStandIn => OwnWindows ? RendererBackend.Vulkan : TestBackend.SdlGpu;
 
     // Set once on Linux, where both APIs draw, from what each has to draw on (LinuxOrder).
     private static Task<RendererBackend>? s_linuxDefault;
@@ -78,7 +78,7 @@ internal static class RendererFactory
                 return StartLinuxDefault().GetAwaiter().GetResult();
             }
 
-            return OperatingSystem.IsLinux() ? RendererBackend.Vulkan : RendererBackend.SdlGpu;
+            return OperatingSystem.IsLinux() ? RendererBackend.Vulkan : TestBackend.SdlGpu;
         }
     }
 
@@ -166,7 +166,7 @@ internal static class RendererFactory
             RendererBackend.Metal => OperatingSystem.IsMacOS(),
             _ => true,
         };
-        if (requested == RendererBackend.SdlGpu)
+        if (requested == TestBackend.SdlGpu)
         {
             return SdlStandIn;
         }
@@ -193,7 +193,7 @@ internal static class RendererFactory
             RendererBackend.D3D11 => D3D11Renderer.StartDevice(),
             RendererBackend.Vulkan => VulkanRenderer.StartDevice(),
             RendererBackend.Metal when OperatingSystem.IsMacOS() => MetalRenderer.StartDevice(),
-            RendererBackend.SdlGpu when DesktopPlatform.SdlLinked && !OwnWindows => SdlGpuRenderer.StartDevice(),
+            TestBackend.SdlGpu when !DesktopPlatform.OwnOnly && !OwnWindows => SdlGpuRenderer.StartDevice(),
             _ => null,
         };
         Volatile.Write(ref s_deviceStarting, starting);
@@ -294,6 +294,11 @@ internal static class RendererFactory
             return new VulkanRenderer(surface, pixelWidth, pixelHeight, pacing);
         }
 
+        if (DesktopPlatform.OwnOnly)
+        {
+            throw DesktopPlatform.NoSdl();
+        }
+
         return new SdlGpuRenderer(surface, pixelWidth, pixelHeight, pacing);
     }
 
@@ -331,6 +336,11 @@ internal static class RendererFactory
         if (backend == RendererBackend.Vulkan || OwnWindows)
         {
             return VulkanRenderer.CreateOffscreen(pixelWidth, pixelHeight);
+        }
+
+        if (DesktopPlatform.OwnOnly)
+        {
+            throw DesktopPlatform.NoSdl();
         }
 
         return SdlGpuRenderer.CreateOffscreen(pixelWidth, pixelHeight);

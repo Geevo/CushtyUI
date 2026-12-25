@@ -38,7 +38,7 @@ public sealed record HeadlessOptions
     /// </summary>
     public bool Render { get; init; } = true;
 
-    /// <summary>Which GPU rendering backend to use (<c>CUSHTY_RENDERER=sdl</c>, say, when Auto).</summary>
+    /// <summary>Which GPU rendering backend to use (<c>CUSHTY_RENDERER=vulkan</c>, say, when Auto).</summary>
     public RendererBackend Renderer { get; init; } = RendererBackend.Auto;
 
     /// <summary>Clock time at start (seconds).</summary>
@@ -2000,7 +2000,7 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
     }
 
     /// <summary>
-    /// Files dragged in from another app and dropped at (x, y): the drop events SDL sends, then pumps.
+    /// Files dragged in from another app and dropped at (x, y), then pumps.
     /// </summary>
     public void DropFiles(float x, float y, params string[] paths)
     {

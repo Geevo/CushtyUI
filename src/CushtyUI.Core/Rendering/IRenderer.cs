@@ -9,23 +9,21 @@ namespace CushtyUI.Rendering;
 public enum RendererBackend : byte
 {
     /// <summary>
-    /// The one <c>CUSHTY_RENDERER</c> names (<c>d3d11</c>, <c>vulkan</c>, <c>gles</c>, <c>metal</c> or <c>sdl</c>), or
-    /// else the default: D3D11 on Windows, Vulkan on Linux, with OpenGL ES where Vulkan can't start, Metal on macOS,
-    /// and SDL_GPU elsewhere.
+    /// The one <c>CUSHTY_RENDERER</c> names (<c>d3d11</c>, <c>vulkan</c>, <c>gles</c> or <c>metal</c>), or else the
+    /// default: D3D11 on Windows, with Vulkan where it can't start; Vulkan on Linux, with OpenGL ES where Vulkan has
+    /// no GPU; Metal on macOS.
     /// </summary>
     Auto,
-    /// <summary>SDL3 GPU (<c>SDL_GPU</c>) backend (D3D12 / Vulkan / Metal).</summary>
-    SdlGpu,
     /// <summary>D3D11 itself, on Windows, where it's the default.</summary>
     D3D11,
-    /// <summary>Vulkan itself, on Linux and Windows (a prototype: <c>CUSHTY_RENDERER=vulkan</c>).</summary>
+    /// <summary>Vulkan itself: the default on Linux, and on Windows where D3D11 can't start.</summary>
     Vulkan,
     /// <summary>
     /// OpenGL ES 3.0 through EGL, on Linux in CushtyUI's own windows: where Vulkan can't start, or
     /// <c>CUSHTY_RENDERER=gles</c>.
     /// </summary>
     Gles,
-    /// <summary>Metal itself, on macOS, off screen and in SDL's windows: SDL_GPU where it can't start.</summary>
+    /// <summary>Metal itself, on macOS, where it's the default.</summary>
     Metal,
 }
 

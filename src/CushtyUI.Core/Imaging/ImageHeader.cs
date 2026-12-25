@@ -54,7 +54,7 @@ public static class ImageHeader
     }
 
     /// <summary>
-    /// Whether <paramref name="data"/> is SVG as SDL3_image tells it: no raster signature, and <c>&lt;svg</c> in
+    /// Whether <paramref name="data"/> is SVG: no raster signature, and <c>&lt;svg</c> in
     /// its first 4,095 bytes before any zero byte.
     /// </summary>
     public static bool IsSvg(ReadOnlySpan<byte> data)

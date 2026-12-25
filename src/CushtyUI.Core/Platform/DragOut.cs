@@ -26,7 +26,7 @@ public enum DragOutResult : byte
 /// <summary>
 /// What a drag out of the window to another app carries: files, as a file manager's drag does, and text. Another app
 /// reads the files as a list of <c>file://</c> addresses, as text too: an app that reads a drop's text before its
-/// files, as SDL's does, still finds files in it. Text alone goes as text.
+/// files still finds files in it. Text alone goes as text.
 /// </summary>
 public sealed record DragOutData(IReadOnlyList<string> Files, string? Text = null)
 {

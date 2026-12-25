@@ -98,7 +98,7 @@ public class PlainAreaTests
     [Arguments(RendererBackend.Vulkan)]
     [Arguments(RendererBackend.Gles)]
     [Arguments(RendererBackend.Metal)]
-    [Arguments(RendererBackend.SdlGpu)]
+    [Arguments(TestBackend.SdlGpu)]
     public async Task ABoxLooksTheSameWithItsPlainAreaDrawnAtOnce(RendererBackend backend)
     {
         OwnRendererTests.SkipWithout(backend);

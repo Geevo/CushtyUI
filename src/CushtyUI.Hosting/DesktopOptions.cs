@@ -13,7 +13,7 @@ public sealed record DesktopOptions
     /// <summary>
     /// The app's identifier for the desktop, reverse-DNS as "org.example.Viewer": on Wayland the windows' app_id and
     /// on X11 their WM_CLASS, which the desktop matches to the app's .desktop file of that name for its name and icon
-    /// in the task bar, and groups its windows by. Null for SDL's default, the executable's name.
+    /// in the task bar, and groups its windows by. Null for the executable's name.
     /// </summary>
     public string? AppId { get; init; }
     /// <summary>
@@ -29,7 +29,7 @@ public sealed record DesktopOptions
     /// How frames are timed to the display: locked to its refresh unless set here or by <c>CUSHTY_PACING</c>.
     /// </summary>
     public PresentPacing Pacing { get; init; } = PacingFromEnvironment();
-    /// <summary>Which GPU rendering backend to use (<c>CUSHTY_RENDERER=sdl</c>, say, when Auto).</summary>
+    /// <summary>Which GPU rendering backend to use (<c>CUSHTY_RENDERER=vulkan</c>, say, when Auto).</summary>
     public RendererBackend Renderer { get; init; } = RendererBackend.Auto;
     /// <summary>Print a one-line frame report every second while frames are being produced.</summary>
     public bool LiveStats { get; init; } = true;

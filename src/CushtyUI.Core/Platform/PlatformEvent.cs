@@ -192,7 +192,7 @@ public struct PlatformEvent
     /// window's.
     /// </summary>
     public int Inset;
-    /// <summary>Platform key code (SDL keycode for the SDL backend; letters are lower-case ASCII).</summary>
+    /// <summary>The key, one of <see cref="Keys"/>; letters are lower-case ASCII.</summary>
     public int Key;
     /// <summary>The modifier keys held at the time.</summary>
     public KeyModifiers Modifiers;
@@ -395,12 +395,12 @@ public static class Keys
     public const int F1 = Mask | 58, F2 = Mask | 59, F3 = Mask | 60, F4 = Mask | 61, F5 = Mask | 62, F6 = Mask | 63;
     /// <summary>A function key.</summary>
     public const int F7 = Mask | 64, F8 = Mask | 65, F9 = Mask | 66, F10 = Mask | 67, F11 = Mask | 68, F12 = Mask | 69;
-    /// <summary>The context-menu key on PC keyboards (SDL "Application").</summary>
+    /// <summary>The context-menu key on PC keyboards.</summary>
     public const int Application = Mask | 101;
-    /// <summary>The Menu key some keyboards have instead (SDL "Menu").</summary>
+    /// <summary>The Menu key some keyboards have instead.</summary>
     public const int Menu = Mask | 118;
     /// <summary>
-    /// The Back and Forward keys of keyboards that have them (SDL "AC Back", "AC Forward"); a mouse's side buttons
+    /// The Back and Forward keys of keyboards that have them; a mouse's side buttons
     /// come as these too.
     /// </summary>
     public const int BrowserBack = Mask | 282, BrowserForward = Mask | 283;

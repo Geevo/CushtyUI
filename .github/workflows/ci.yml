@@ -133,6 +133,17 @@ jobs:
           dotnet publish Hello -c Release -o published -v:q -nologo
           ls -l published
 
+      # SDL is for CushtyUI's own tests: publishing leaves its code out of every app.
+      - name: No SDL in it
+        run: |
+          app=published/Hello
+          if [ "$RUNNER_OS" = Windows ]; then
+            app=$app.exe
+          fi
+          if grep -aoE "SdlGpu[A-Za-z]*|SDL_[A-Za-z]+" "$app" | sort -u | grep .; then
+            exit 1
+          fi
+
       - name: Check and draw it
         run: |
           published/Hello --headless -c "check; sweep; shot hello.png" | tee headless.txt

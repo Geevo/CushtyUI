@@ -540,7 +540,7 @@ public sealed partial class TextEditor(int capacity = 64)
 
     /// <summary>
     /// Turns each CRLF and lone CR in <paramref name="text"/> into LF, in place, and returns the new length:
-    /// Windows' clipboard holds CRLF, which SDL hands on as it is, so a paste would keep a CR on each line.
+    /// Windows' clipboard holds CRLF, so a paste would keep a CR on each line.
     /// </summary>
     public static int NormalizeNewlines(Span<char> text)
     {

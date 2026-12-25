@@ -1419,15 +1419,16 @@ internal sealed unsafe class Sdl3Window : IPlatformWindow, IWindowsFrameOwner
     }
 
     /// <summary>Returns the OS handles needed to create a GPU surface. Call on the main thread.</summary>
-    public NativeSurface GetNativeSurface()
+    public NativeSurface GetNativeSurface() => FindSurface() with { SdlWindow = Handle };
+
+    private NativeSurface FindSurface()
     {
         uint properties = Sdl.SDL_GetWindowProperties(Handle);
         if (OperatingSystem.IsWindows())
         {
             return new NativeSurface(NativeSurfaceKind.Win32,
                 GetPointer(properties, "SDL.window.win32.instance"),
-                GetPointer(properties, "SDL.window.win32.hwnd"),
-                Handle);
+                GetPointer(properties, "SDL.window.win32.hwnd"));
         }
 
         if (OperatingSystem.IsMacOS())
@@ -1437,14 +1438,14 @@ internal sealed unsafe class Sdl3Window : IPlatformWindow, IWindowsFrameOwner
                 _metalView = Sdl.SDL_Metal_CreateView(Handle);
             }
 
-            return new NativeSurface(NativeSurfaceKind.MetalLayer, 0, Sdl.SDL_Metal_GetLayer(_metalView), Handle);
+            return new NativeSurface(NativeSurfaceKind.MetalLayer, 0, Sdl.SDL_Metal_GetLayer(_metalView));
         }
 
         nint waylandDisplay = GetPointer(properties, "SDL.window.wayland.display");
         nint waylandSurface = GetPointer(properties, "SDL.window.wayland.surface");
         if (waylandDisplay != 0 && waylandSurface != 0)
         {
-            return new NativeSurface(NativeSurfaceKind.Wayland, waylandDisplay, waylandSurface, Handle);
+            return new NativeSurface(NativeSurfaceKind.Wayland, waylandDisplay, waylandSurface);
         }
 
         nint xDisplay = GetPointer(properties, "SDL.window.x11.display");
@@ -1456,7 +1457,7 @@ internal sealed unsafe class Sdl3Window : IPlatformWindow, IWindowsFrameOwner
 
         if (xDisplay != 0 && xWindow != 0)
         {
-            return new NativeSurface(NativeSurfaceKind.Xlib, xDisplay, (nint)xWindow, Handle);
+            return new NativeSurface(NativeSurfaceKind.Xlib, xDisplay, (nint)xWindow);
         }
 
         throw new PlatformNotSupportedException($"No supported native surface for SDL video driver '{VideoDriver}'.");

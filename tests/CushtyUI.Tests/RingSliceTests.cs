@@ -25,7 +25,7 @@ public class RingSliceTests
     [Arguments(RendererBackend.Vulkan)]
     [Arguments(RendererBackend.Gles)]
     [Arguments(RendererBackend.Metal)]
-    [Arguments(RendererBackend.SdlGpu)]
+    [Arguments(TestBackend.SdlGpu)]
     public async Task SlicesMeetWithSquareEnds(RendererBackend backend)
     {
         OwnRendererTests.SkipWithout(backend);

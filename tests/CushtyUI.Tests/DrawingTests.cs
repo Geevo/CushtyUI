@@ -29,7 +29,7 @@ public class DrawingTests
     [Arguments(RendererBackend.Vulkan)]
     [Arguments(RendererBackend.Gles)]
     [Arguments(RendererBackend.Metal)]
-    [Arguments(RendererBackend.SdlGpu)]
+    [Arguments(TestBackend.SdlGpu)]
     public async Task DotsSitInTheMiddleOfEachSquare(RendererBackend backend)
     {
         OwnRendererTests.SkipWithout(backend);

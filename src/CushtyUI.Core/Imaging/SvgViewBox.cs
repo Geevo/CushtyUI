@@ -5,8 +5,8 @@ namespace CushtyUI.Imaging;
 
 /// <summary>
 /// SVG that states its size but no viewBox. Browsers take percentages (a background <c>rect width="100%"</c>, as
-/// mail often draws) against the stated size; SDL3_image's nanosvg takes them against the viewBox, finds none and
-/// draws nothing. Giving such an SVG the viewBox its size implies draws it as a browser does.
+/// mail often draws) against the stated size; a decoder that takes them against the viewBox finds none and draws
+/// nothing. Giving such an SVG the viewBox its size implies draws it as a browser does.
 /// </summary>
 public static class SvgViewBox
 {

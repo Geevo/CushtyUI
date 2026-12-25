@@ -35,6 +35,21 @@ public class HelpTests
         await Assert.That(shown.Where(member => !HasSummary(member, members) && IsVisible(member))).IsEmpty();
     }
 
+    // SDL is the tests' alone, to compare drawings with: neither a name nor a line of help offers it to an app.
+    [Test]
+    public async Task AppsSeeNothingOfSdl()
+    {
+        if (Allocations.Measured)
+        {
+            Skip.Test("a published build is trimmed: reflection misses members the code never calls");
+        }
+
+        IEnumerable<string> naming = Documented()
+            .Where(member => member.Value.ToString().Contains("SDL", StringComparison.OrdinalIgnoreCase))
+            .Select(member => member.Key);
+        await Assert.That(naming.Where(IsVisible)).IsEmpty();
+    }
+
     private static readonly string[] AppLibraries =
         ["CushtyUI", "CushtyUI.Core", "CushtyUI.Components", "CushtyUI.Hosting"];
 

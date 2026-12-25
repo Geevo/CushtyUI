@@ -84,11 +84,14 @@ internal static class DesktopPlatform
 
     // Thrown before each call of SDL's where it isn't in the app, so that one published without it keeps none of its
     // code. Never reached: PickLinux gives such an app one of CushtyUI's own.
-    private static InvalidOperationException NoSdl() => new("the app has no window system");
+    internal static InvalidOperationException NoSdl() => new("the app has no window system");
 
-    // Every Linux app, and a Mac's: no SDL to fall back to.
+    /// <summary>
+    /// Every app, which has no SDL. Asked by itself before SDL's code: publishing leaves out what a switch rules out,
+    /// and doesn't see through <see cref="SdlLinked"/> to it.
+    /// </summary>
     [FeatureSwitchDefinition(OwnOnlySwitch)]
-    private static bool OwnOnly => AppContext.TryGetSwitch(OwnOnlySwitch, out bool on) && on;
+    internal static bool OwnOnly => AppContext.TryGetSwitch(OwnOnlySwitch, out bool on) && on;
 
     [FeatureSwitchDefinition(WaylandSwitch)]
     private static bool WaylandChosen =>

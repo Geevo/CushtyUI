@@ -30,12 +30,12 @@ public class OwnRendererTests
             Skip.Test($"{backend} isn't on this system");
         }
 
-        if (backend is RendererBackend.Vulkan or RendererBackend.SdlGpu)
+        if (backend is RendererBackend.Vulkan or TestBackend.SdlGpu)
         {
             DefaultRendererTests.NeedsVulkan();
         }
 
-        if (backend == RendererBackend.SdlGpu)
+        if (backend == TestBackend.SdlGpu)
         {
             Ports.Oracle.RequireSdl();
         }
@@ -103,9 +103,9 @@ public class OwnRendererTests
     public async Task ItDrawsWhatTheSdlRendererDraws(RendererBackend backend)
     {
         SkipWithout(backend);
-        SkipWithout(RendererBackend.SdlGpu);
+        SkipWithout(TestBackend.SdlGpu);
         using FontLibrary fonts = Headless.BundledFonts();
-        using HeadlessHost sdl = Open(Scene(), fonts, RendererBackend.SdlGpu);
+        using HeadlessHost sdl = Open(Scene(), fonts, TestBackend.SdlGpu);
         using HeadlessHost own = Open(Scene(), fonts, backend);
 
         await Assert.That(own.RendererDescription).Contains(Named(backend));

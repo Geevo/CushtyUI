@@ -24,6 +24,9 @@ public enum NativeSurfaceKind : byte
 /// Win32: Display = HINSTANCE, Window = HWND. Wayland: wl_display / wl_surface.
 /// Xlib: Display* / Window id. Xcb: xcb_connection_t* / window id. MetalLayer: Window = CAMetalLayer*.
 /// Android: Window = ANativeWindow*.
-/// SdlWindow: SDL_Window* when created by SDL3 (used by SDL_GPU).
 /// </summary>
-public readonly record struct NativeSurface(NativeSurfaceKind Kind, nint Display, nint Window, nint SdlWindow = 0);
+public readonly record struct NativeSurface(NativeSurfaceKind Kind, nint Display, nint Window)
+{
+    /// <summary>SDL's own SDL_Window*, which SDL_GPU draws into, in the tests' build alone.</summary>
+    internal nint SdlWindow { get; init; }
+}

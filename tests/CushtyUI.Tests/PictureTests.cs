@@ -61,7 +61,7 @@ public class PictureTests
     [Arguments(RendererBackend.Vulkan)]
     [Arguments(RendererBackend.Gles)]
     [Arguments(RendererBackend.Metal)]
-    [Arguments(RendererBackend.SdlGpu)]
+    [Arguments(TestBackend.SdlGpu)]
     public async Task APixelatedPictureKeepsEachPixelOneColour(RendererBackend backend)
     {
         OwnRendererTests.SkipWithout(backend);
