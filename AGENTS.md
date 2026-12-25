@@ -157,7 +157,7 @@ say in the commit what was measured.
 - What an app sees has help that says something its name doesn't; the rest is `internal`. The build fails on a public
   member with none (CS1591), and `HelpTests` on an `inheritdoc` that leads nowhere or to a member an app can't see,
   whose help its editor can't show either. A generated call's help is written on its `...Core` method.
-- Breaking API changes are fine; there are no outside users yet.
+- The API may still change in a breaking way before 1.0: say so in the commit, with what to write instead.
 - Which library builds on which, and which sees another's internals, is in `ArchitectureTests`: a new reference or
   friend assembly goes there with its reason, or it doesn't go in. New behaviour that needs only part of
   `ElementTree`'s state goes in a type of its own (as `ElementLayout`, `KeyboardFocus`), not another partial, and

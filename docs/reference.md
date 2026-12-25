@@ -799,7 +799,7 @@ private void Country()
 private void SendMail() => _undo = _toasts.Show("Message sent.", NoticeKind.Success, "Undo");
 
 [Command]
-private void ToastChanged()
+private void Toast()
 {
     if (_toasts.Event == ToastEvent.Action && _toasts.Target == _undo) { /* put it back */ }
 }
@@ -1512,10 +1512,10 @@ A key with no holes is a `string`, `Strings.AddNote`; one with holes a method re
 It is written into the render's text as `Text($"...")` is: 0 B a frame. A hole is a string, a number, an enum of the
 app's (written as its member's name), or a `DateTime`, `DateTimeOffset`, `DateOnly`, `TimeOnly` or `TimeSpan`, with
 a format after a colon; a key takes up to four. `{{` and `}}` are braces. A key whose forms follow on indented lines
-is a plural, its form picked by its first number hole (or the one named after the `=`, `Pages(int count, int of) =
-plural of`) by CLDR's rules for the language: `zero one two few many other`, `other` always needed. A fraction
-counts too, `Hours(double count)`: 1.5 is `other` in English and `one` in French, by the digits the value has after
-its point (1.0 as a `double` is 1; a `decimal` 1.50 is 1.5).
+is a plural, its form picked by its first number hole, or by the one named after the word `plural`
+(`Pages(int page, int total) = plural total`), by CLDR's rules for the language: `zero one two few many other`,
+`other` always needed. A fraction counts too, `Hours(double count)`: 1.5 is `other` in English and `one` in French,
+by the digits the value has after its point (1.0 as a `double` is 1; a `decimal` 1.50 is 1.5).
 
 A select key takes a line for each member of an enum hole, as a language changes its words with a noun's gender or
 a person's: `SettingsSaved(Section section) = select section`, then indented lines `Profile Profile saved.`,

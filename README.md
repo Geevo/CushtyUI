@@ -9,7 +9,7 @@ that allocate nothing.
 
 ## The numbers
 
-The Gallery, 24 pages including a 100,000-message inbox, a rich-text editor and live charts, published with
+The Gallery, 25 pages including a 100,000-message inbox, a rich-text editor and live charts, published with
 NativeAOT and measured on Windows 11 with an RTX 5080 and a 240 Hz screen:
 
 | | |
@@ -90,10 +90,10 @@ ships none, and menus, dialogs, shadows and fades draw over it on Windows, macOS
   in a loop with no id or a button with no name, and say how to fix each one.
 - **Every app runs without a window.** `--headless -c "check; sweep; shot page.png"` finds problems with their
   file and line (text cut off, poor contrast, unnamed controls), checks each size and theme, and takes
-  screenshots. An agent can see, drive and check its own work. [the quick start](docs/quick-start.md) is a whole app and the API on
-  one page, and [AGENTS.md](AGENTS.md) is the working loop.
-- **Accessible from the start.** Screen readers get the tree through UI Automation on Windows and AT-SPI on
-  Linux.
+  screenshots. An agent can see, drive and check its own work. [The quick start](docs/quick-start.md) is a whole app
+  and the API on one page, and [AGENTS.md](AGENTS.md) is the working loop.
+- **Accessible from the start.** Screen readers get the tree through UI Automation on Windows, AT-SPI on Linux and
+  NSAccessibility on macOS.
 
 ## Screenshots
 
@@ -122,30 +122,43 @@ Tested on NVIDIA and Intel GPUs, not yet AMD.
 You need the .NET 10 or 11 SDK. An app can target `net10.0` or `net11.0`.
 
 ```bash
+dotnet new install CushtyUI.Templates
+dotnet new cushtyui -n Notes
+cd Notes
+dotnet run
+```
+
+In a project you have, `dotnet add package CushtyUI`. [The quick start](docs/quick-start.md) is a whole app on one page.
+
+The Gallery shows every control:
+
+```bash
+git clone https://github.com/CushtyUI/CushtyUI
+cd CushtyUI
 dotnet run --project samples/Gallery
 ```
 
 [samples/TvLauncher](samples/TvLauncher/README.md) is a home screen for an Android TV or Google TV, and runs in a
 window on a PC too.
 
-One file, everything linked in:
+As one executable, which needs the C++ build tools NativeAOT
+[asks for](https://learn.microsoft.com/dotnet/core/deploying/native-aot/#prerequisites):
 
 ```bash
 dotnet publish samples/Gallery -c Release -p:CushtyStaticNative=true -o artifacts/gallery
 ```
 
-It isn't on NuGet yet. Until it is, an app references the projects beside it, or the package
-`dotnet pack packaging -c Release` puts in `artifacts/packages`: [the quick start](docs/quick-start.md) shows both.
-
 ## More
 
 - [docs/reference.md](docs/reference.md): the whole API, controls, text, layout, the scripts and analyzers
-- [the quick start](docs/quick-start.md): one page for an AI agent writing an app
+- [docs/quick-start.md](docs/quick-start.md): one page for an AI agent writing an app
 - [AGENTS.md](AGENTS.md): working on CushtyUI, and the check loop for a page
 - [docs/why-using.md](docs/why-using.md): `using` as a container's body, and what else we tried
 - [docs/architecture.md](docs/architecture.md): how it's built
 - [CONTRIBUTING.md](CONTRIBUTING.md): reporting bugs and changing the code
 
-CushtyUI is young: the API still changes, and there are no outside users yet.
+CushtyUI is young, and the API still changes between releases. macOS needs you most: it has only run in CI, so a Mac
+owner's bug reports and fixes are very welcome ([CONTRIBUTING.md](CONTRIBUTING.md)).
 
-MIT licensed. The libraries it builds on are listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+[MIT licensed](LICENSE). [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) lists the libraries it builds on, and goes
+with an app you ship.
