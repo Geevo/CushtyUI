@@ -1,6 +1,6 @@
 # CushtyUI.Templates
 
-The `dotnet new` template for a [CushtyUI](https://github.com/CushtyUI/CushtyUI) app: C#, drawn on the GPU, published as one executable.
+The `dotnet new` template for a [CushtyUI](https://github.com/Geevo/CushtyUI) app: C#, drawn on the GPU, published as one executable.
 
 ```bash
 dotnet new install CushtyUI.Templates

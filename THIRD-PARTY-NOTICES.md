@@ -21,7 +21,7 @@ include this notice. The licences are below.
 and your app, do not. An app that checks spelling with them tells its users where their source is, which this does:
 
 > Spelling is checked with code made from Hunspell, under the Mozilla Public License 1.1. Its source is in
-> src/CushtyUI.Components/Spelling at https://github.com/CushtyUI/CushtyUI.
+> src/CushtyUI.Components/Spelling at https://github.com/Geevo/CushtyUI.
 
 NativeAOT leaves them out of an app that uses no `SpellChecker`.
 

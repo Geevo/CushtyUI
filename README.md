@@ -133,7 +133,7 @@ In a project you have, `dotnet add package CushtyUI`. [The quick start](docs/qui
 The Gallery shows every control:
 
 ```bash
-git clone https://github.com/CushtyUI/CushtyUI
+git clone https://github.com/Geevo/CushtyUI
 cd CushtyUI
 dotnet run --project samples/Gallery
 ```

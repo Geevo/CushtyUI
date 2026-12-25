@@ -21,8 +21,8 @@
     <!-- The release: the package's, the template's and every library's. PackageTests holds the docs to it. -->
     <Version>0.1.0</Version>
     <Authors>CushtyUI</Authors>
-    <PackageProjectUrl>https://github.com/CushtyUI/CushtyUI</PackageProjectUrl>
-    <RepositoryUrl>https://github.com/CushtyUI/CushtyUI</RepositoryUrl>
+    <PackageProjectUrl>https://github.com/Geevo/CushtyUI</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/Geevo/CushtyUI</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <!-- A preview SDK's NETSDK1057 line, once per project, is 1 KB of every build that says nothing about the app. -->
     <SuppressNETCoreSdkPreviewMessage Condition="'$(SuppressNETCoreSdkPreviewMessage)' == ''">true</SuppressNETCoreSdkPreviewMessage>

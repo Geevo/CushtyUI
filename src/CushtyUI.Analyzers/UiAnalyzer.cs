@@ -21,7 +21,7 @@ public sealed class UiAnalyzer : DiagnosticAnalyzer
 {
     private const string Category = "CushtyUI";
     private const string Help =
-        "https://github.com/CushtyUI/CushtyUI/blob/HEAD/docs/reference.md#analyzers-mistakes-found-as-you-type";
+        "https://github.com/Geevo/CushtyUI/blob/HEAD/docs/reference.md#analyzers-mistakes-found-as-you-type";
 
     public static readonly DiagnosticDescriptor StringEachRender = new(
         "CUSHTY001", "A string built every render",
