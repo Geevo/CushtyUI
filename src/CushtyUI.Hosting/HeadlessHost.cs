@@ -32,7 +32,9 @@ public sealed record HeadlessOptions
 
     /// <summary>
     /// Render frames on the GPU into an offscreen texture (needed for <see cref="HeadlessHost.Capture"/>).
-    /// False runs the compositor only: layout, motion, hit testing and semantics, with no GPU at all.
+    /// False runs the compositor only: layout, motion, hit testing and semantics, with no GPU at all. The environment
+    /// variable <c>CUSHTY_HEADLESS_GPU=0</c> does that to every host, for a build machine with no GPU, where drawing
+    /// in software is most of a test's time.
     /// </summary>
     public bool Render { get; init; } = true;
 
@@ -758,7 +760,7 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
         CushtyUI.Imaging.ImageSource.InstallDefaultDecoder();
         int pixelWidth = (int)MathF.Round(options.Width * options.Scale);
         int pixelHeight = (int)MathF.Round(options.Height * options.Scale);
-        if (options.Render)
+        if (options.Render && Environment.GetEnvironmentVariable("CUSHTY_HEADLESS_GPU") != "0")
         {
             _renderer = RendererFactory.CreateOffscreen(options.Renderer, pixelWidth, pixelHeight);
         }
@@ -1659,12 +1661,13 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
 
     /// <summary>
     /// Renders the current state (at the current clock time) and reads it back. Needs
-    /// <see cref="HeadlessOptions.Render"/>.
+    /// <see cref="HeadlessOptions.Render"/>, and no <c>CUSHTY_HEADLESS_GPU=0</c>.
     /// </summary>
     public RgbaImage Capture()
     {
         IRenderer renderer = _renderer
-            ?? throw new InvalidOperationException("Capture needs HeadlessOptions.Render.");
+            ?? throw new InvalidOperationException(
+                "Nothing is drawn here to capture: HeadlessOptions.Render is false, or CUSHTY_HEADLESS_GPU=0 is set.");
         Compositor.Invalidate();
         Frame();
         var image = new RgbaImage(renderer.PixelWidth, renderer.PixelHeight);

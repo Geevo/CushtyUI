@@ -16,17 +16,36 @@ public class HeadlessTests
         new(new SceneApp(render),
             new HeadlessOptions { Width = width, Height = height, Scale = scale, Fonts = fonts, Render = gpu });
 
-    // An Intel GPU's own rounding passes; one pixel or one level past it doesn't, nor any of it on another GPU.
+    // The rounding known of Intel's GPUs and of Windows' software driver passes; one pixel or one level past it
+    // doesn't, nor any of it on another.
     [Test]
     [Arguments("Intel(R) UHD Graphics 620 (KBL GT2) via CushtyUI/vulkan", 21, 4, true)]
     [Arguments("Intel(R) UHD Graphics 620 (KBL GT2) via CushtyUI/vulkan", 33, 4, false)]
     [Arguments("Intel(R) UHD Graphics 620 (KBL GT2) via CushtyUI/vulkan", 1, 5, false)]
+    [Arguments("Microsoft Basic Render Driver via CushtyUI/direct3d11", 4, 4, true)]
+    [Arguments("Microsoft Basic Render Driver via CushtyUI/direct3d11", 39, 110, false)]
     [Arguments("NVIDIA GeForce RTX 5080 via CushtyUI/d3d11", 1, 3, false)]
     [Arguments("llvmpipe (LLVM 22.1.8, 256 bits) via CushtyUI/vulkan", 1, 3, false)]
-    public async Task OnlyAnIntelGpusRoundingIsLetThroughAGolden(string renderer, int pixels, int levels, bool within)
+    public async Task OnlyKnownRoundingIsLetThroughAGolden(string renderer, int pixels, int levels, bool within)
     {
         var diff = new ImageDiff(SameSize: true, levels, pixels, FirstX: 0, FirstY: 0);
         await Assert.That(Headless.LessRounding(diff, renderer).Within).IsEqualTo(within);
+    }
+
+    // The variable is the whole process's, so this runs where the suite is run with it.
+    [Test]
+    public async Task WithTheGpuTurnedOffAHostLaysOutAndSaysItCannotCapture()
+    {
+        if (!SkipUndrawn.NothingIsDrawn)
+        {
+            Skip.Test("for a run with CUSHTY_HEADLESS_GPU=0");
+        }
+
+        using HeadlessHost host = Host(Scenes.Shapes, null);
+        host.Settle();
+        await Assert.That(host.RendererDescription).IsEqualTo("none");
+        await Assert.That(() => host.Capture()).ThrowsExactly<InvalidOperationException>()
+            .WithMessageContaining("CUSHTY_HEADLESS_GPU=0");
     }
 
     [Test]

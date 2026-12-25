@@ -470,6 +470,7 @@ public class HeadlessScriptTests
     [Test]
     public async Task ShotOfAnElementScrollsToItAndCutsToIt()
     {
+        SkipUndrawn.RequireDrawing();
         using FontLibrary fonts = Headless.BundledFonts();
         var app = new SceneApp(ui =>
         {
@@ -673,6 +674,7 @@ public class HeadlessScriptTests
     [Test]
     public async Task FilmScrollsToAnElementBelowTheWindow()
     {
+        SkipUndrawn.RequireDrawing();
         using FontLibrary fonts = Headless.BundledFonts();
         var options = new HeadlessOptions { Width = 400, Height = 300, Fonts = fonts };
         using var host = new HeadlessHost(new FarDownApp(), options);
@@ -902,6 +904,7 @@ public class HeadlessScriptTests
     [Test]
     public async Task SweepChecksEachSizeAndThemeAndGoesBack()
     {
+        SkipUndrawn.RequireDrawing();
         using FontLibrary fonts = Headless.BundledFonts();
         string dir = Path.Combine(Path.GetTempPath(), $"cushtyui-sweep-{Environment.ProcessId}");
         try

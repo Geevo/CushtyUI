@@ -94,14 +94,16 @@ internal static class Headless
     public static string GoldenAt(string name, float scale) =>
         scale == 1 ? name : string.Create(CultureInfo.InvariantCulture, $"{name}@{scale:0.#}x");
 
-    // An Intel UHD 620 rounds some blended pixels differently: up to 21 in a glass scene, by 3 or 4 levels of 255. An
-    // NVIDIA GPU and Mesa's lavapipe keep to the tolerance there, so only Intel's are let off, and only by this much.
-    private const int IntelPixels = 32;
-    private const int IntelLevels = 4;
+    // An Intel UHD 620 rounds some blended pixels differently: up to 21 in a glass scene, by 3 or 4 levels of 255.
+    // Windows' software driver does in 4 pixels of the icons at 2x, by 4 levels. An NVIDIA GPU and Mesa's lavapipe
+    // keep to the tolerance there, so only those two are let off, and only by this much.
+    private static readonly string[] RoundsDifferently = ["Intel", "Microsoft Basic Render Driver"];
+    private const int RoundedPixels = 32;
+    private const int RoundedLevels = 4;
 
     /// <summary>
-    /// Compares what the host draws with a golden, as the other overload does, letting an Intel GPU's few pixels of
-    /// different rounding through.
+    /// Compares what the host draws with a golden, as the other overload does, letting through the few pixels some
+    /// renderers round differently.
     /// </summary>
     public static ImageDiff CheckGolden(HeadlessHost host, string name, int tolerance = 2)
     {
@@ -136,8 +138,8 @@ internal static class Headless
     /// <summary>The difference, or a match where it's no more than the renderer's own rounding.</summary>
     internal static ImageDiff LessRounding(ImageDiff diff, string renderer)
     {
-        bool rounding = renderer.Contains("Intel", StringComparison.Ordinal)
-            && diff.SameSize && diff.PixelsOverTolerance <= IntelPixels && diff.MaxDelta <= IntelLevels;
+        bool rounding = RoundsDifferently.Any(name => renderer.Contains(name, StringComparison.Ordinal))
+            && diff.SameSize && diff.PixelsOverTolerance <= RoundedPixels && diff.MaxDelta <= RoundedLevels;
         return rounding ? diff with { PixelsOverTolerance = 0 } : diff;
     }
 

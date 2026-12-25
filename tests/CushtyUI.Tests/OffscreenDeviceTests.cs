@@ -16,6 +16,7 @@ public class OffscreenDeviceTests
     [NotInParallel]
     public async Task AClosedRenderersOffscreenDeviceIsReusedByTheNextOne()
     {
+        SkipUndrawn.RequireDrawing();
         int before = SdlGpuRenderer.OffscreenDeviceCount;
         for (int i = 0; i < 30; i++)
         {

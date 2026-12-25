@@ -117,6 +117,7 @@ public class LiquidTests
     [Test]
     public async Task EachGroupIsOneDrawAndTheGlassOneShares()
     {
+        SkipUndrawn.RequireDrawing();
         using FontLibrary fonts = Headless.BundledFonts();
         using HeadlessHost host = Open(Theme.Dark, 1, fonts, new LiquidState { Gap = 10 }, out _);
         host.Capture();

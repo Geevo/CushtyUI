@@ -47,6 +47,7 @@ public class DefaultRendererTests
 
         start.Environment["CUSHTY_RENDERER"] = renderer;
         start.Environment[failsVariable] = fails;
+        start.Environment.Remove("CUSHTY_HEADLESS_GPU"); // which renderer draws is what is asked
         if (glesFails)
         {
             start.Environment["CUSHTY_TEST_GLES_FAILS"] = "device";

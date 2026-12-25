@@ -17,6 +17,7 @@ public class OwnRendererTests
 
     internal static void SkipWithout(RendererBackend backend)
     {
+        SkipUndrawn.RequireDrawing();
         bool isHere = backend switch
         {
             RendererBackend.D3D11 => OperatingSystem.IsWindows(),
@@ -196,6 +197,7 @@ public class OwnRendererTests
     [Arguments(RendererBackend.Metal)]
     public async Task AClosedRenderersOffscreenDeviceIsReusedByTheNextOne(RendererBackend backend)
     {
+        SkipUndrawn.RequireDrawing();
         SkipWithout(backend);
         using FontLibrary fonts = Headless.BundledFonts();
         int before = OffscreenDevices(backend);

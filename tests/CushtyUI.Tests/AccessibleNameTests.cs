@@ -204,6 +204,7 @@ public class AccessibleNameTests
         await Assert.That(untitled)
             .IsEqualTo(0);
 
+        SkipUndrawn.RequireDrawing();
         var output = new StringWriter();
         string png = Path.Combine(Path.GetTempPath(), $"cushtyui-card-{Environment.ProcessId}.png");
         int code = HeadlessScript.Execute(host, new StringReader($"shot {png} \"Ingredients\" group\n"), output,

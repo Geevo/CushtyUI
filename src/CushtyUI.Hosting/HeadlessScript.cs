@@ -235,7 +235,6 @@ public static partial class HeadlessScript
             options.AddFonts?.Invoke(fonts);
         }
 
-        bool gpu = Environment.GetEnvironmentVariable("CUSHTY_HEADLESS_GPU") != "0";
         string? scaleSetting = Environment.GetEnvironmentVariable("CUSHTY_HEADLESS_SCALE");
         float scale = float.TryParse(scaleSetting, NumberStyles.Float, CultureInfo.InvariantCulture, out float parsed)
             ? parsed
@@ -245,7 +244,6 @@ public static partial class HeadlessScript
             Window = window,
             Scale = scale,
             Fonts = fonts,
-            Render = gpu,
             Icon = options.Icon,
             IconSize = options.IconSize,
             QuitWhenLastWindowCloses = options.QuitWhenLastWindowCloses,

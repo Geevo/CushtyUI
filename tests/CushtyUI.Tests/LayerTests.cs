@@ -98,6 +98,7 @@ public class LayerTests
     [Test]
     public async Task AFadedBoxDoesntShowThroughItsChild()
     {
+        SkipUndrawn.RequireDrawing();
         using FontLibrary fonts = Headless.BundledFonts();
         using HeadlessHost host = Open(0, fonts);
         // Blue at half over white. Faded part by part it was blue at half over red at half over white: 64, 64, 191.
@@ -110,6 +111,7 @@ public class LayerTests
     [Test]
     public async Task GroupsInsideGroupsFadeOnceEach()
     {
+        SkipUndrawn.RequireDrawing();
         using FontLibrary fonts = Headless.BundledFonts();
         using HeadlessHost host = Open(1, fonts);
         // Blue at a quarter over white.
@@ -120,6 +122,7 @@ public class LayerTests
     [Test]
     public async Task AGroupWhosePartsDontOverlapTakesNoLayer()
     {
+        SkipUndrawn.RequireDrawing();
         using FontLibrary fonts = Headless.BundledFonts();
         using HeadlessHost host = Open(2, fonts);
         RgbaImage image = host.Capture();
@@ -132,6 +135,7 @@ public class LayerTests
     [Test]
     public async Task AScaledGroupsLayerCoversWhatTheScaleReaches()
     {
+        SkipUndrawn.RequireDrawing();
         using FontLibrary fonts = Headless.BundledFonts();
         using HeadlessHost host = Open(3, fonts);
         RgbaImage image = host.Capture();
@@ -145,6 +149,7 @@ public class LayerTests
     [Test]
     public async Task AShadowPastTheGroupsBoxIsDrawnToo()
     {
+        SkipUndrawn.RequireDrawing();
         using FontLibrary fonts = Headless.BundledFonts();
         using HeadlessHost host = Open(4, fonts);
         RgbaImage image = host.Capture();
@@ -158,6 +163,7 @@ public class LayerTests
     [Test]
     public async Task AGroupHoldingGlassFadesPartByPart()
     {
+        SkipUndrawn.RequireDrawing();
         using FontLibrary fonts = Headless.BundledFonts();
         using HeadlessHost host = Open(5, fonts);
         await Assert.That(host.LastLayers).IsEqualTo(0);
@@ -200,6 +206,7 @@ public class LayerTests
     [NotInParallel] // allocation counters
     public async Task FramesWithLayersAllocateNothing()
     {
+        SkipUndrawn.RequireDrawing();
         using FontLibrary fonts = Headless.BundledFonts();
         using HeadlessHost host = Open(1, fonts);
         long worst = 0;
@@ -220,6 +227,7 @@ public class LayerTests
     [Test]
     public async Task TheScriptSaysWhatTheGpuTookAndTheLayersItDrew()
     {
+        SkipUndrawn.RequireDrawing();
         using FontLibrary fonts = Headless.BundledFonts();
         using HeadlessHost host = Open(0, fonts);
         var output = new StringWriter();

@@ -36,6 +36,7 @@ public class TextureLimitTests
     [Test]
     public async Task AWindowPastTheAdaptersLimitIsDrawnAsFarAsATextureGoes()
     {
+        SkipUndrawn.RequireDrawing();
         using var probe = new HeadlessHost(EdgeApp(), new HeadlessOptions { Width = 64, Height = 40 });
         uint side = probe.Renderer!.MaxTextureSide;
         await Assert.That(side).IsGreaterThanOrEqualTo(8192u);

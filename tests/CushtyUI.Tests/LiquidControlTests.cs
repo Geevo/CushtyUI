@@ -38,6 +38,7 @@ public class LiquidControlTests
     [Test]
     public async Task AHeldKnobSwellsIntoGlassAndSettlesBackSolid()
     {
+        SkipUndrawn.RequireDrawing();
         using FontLibrary fonts = Headless.BundledFonts();
         var volume = new SliderState(0, 100, 50);
         using HeadlessHost host = Open(volume, fonts, out _);
@@ -75,6 +76,7 @@ public class LiquidControlTests
     [Test]
     public async Task AHeldKnobOffGlassStaysSolid()
     {
+        SkipUndrawn.RequireDrawing();
         // A slider on a plain page: a clear droplet there shows only the page behind, a dark hole in a dark theme.
         using FontLibrary fonts = Headless.BundledFonts();
         var volume = new SliderState(0, 100, 50);
@@ -98,6 +100,7 @@ public class LiquidControlTests
     [Test]
     public async Task WithReducedTransparencyAHeldKnobStaysSolid()
     {
+        SkipUndrawn.RequireDrawing();
         using FontLibrary fonts = Headless.BundledFonts();
         var volume = new SliderState(0, 100, 50);
         using HeadlessHost host = Open(volume, fonts, out SceneApp app);

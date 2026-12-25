@@ -1866,7 +1866,8 @@ Every command prints `ok` or `error: ...` (a lookup that finds nothing lists up 
 that finds several lists them, and `tree "name"` prints each; with a dialog open, a name means the dialog's
 element). A request from the app that matched nothing, a `Focus`, `ScrollIntoView` or `ScrollToRow` whose id no
 element has, prints `note: ...` before the `ok` of the command that caused it. `help` lists
-them all. `CUSHTY_HEADLESS_GPU=0` runs with no GPU (everything but `capture`), and
+them all. `CUSHTY_HEADLESS_GPU=0` runs with no GPU (everything but `capture`), in an app's own tests too: a build
+machine with none draws in software, which is most of a test's time.
 `CUSHTY_HEADLESS_SCALE=1.5` sets the pixel density, and `CUSHTY_HEADLESS_SHUFFLE=random` (or a seed) runs the rest
 of awaiting commands shuffled, printing the seed. In tests, `HeadlessHost` does the same from C#
 (`host.Click("Save", Role.Button)`, `host.FindAll("Save")`, `host.Dump()`, `host.Capture()`, `host.Close()`); docs/quick-start.md has

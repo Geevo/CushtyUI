@@ -127,6 +127,7 @@ public class GlassTests
     [Test]
     public async Task AllGlassInTheSceneSharesOneBackdrop()
     {
+        SkipUndrawn.RequireDrawing();
         using FontLibrary fonts = Headless.BundledFonts();
         using HeadlessHost host = Open(Theme.Dark, 1, fonts);
         await Assert.That(host.LastBackdropSegments).IsEqualTo(1);
@@ -136,6 +137,7 @@ public class GlassTests
     [Test]
     public async Task AStillFrameReusesTheBlurAndAMoveBehindRedoesIt()
     {
+        SkipUndrawn.RequireDrawing();
         using FontLibrary fonts = Headless.BundledFonts();
         var state = new GlassSceneState();
         using HeadlessHost host = Open(Theme.Dark, 1, fonts, state, false, out SceneApp app);
@@ -257,6 +259,7 @@ public class GlassTests
     [Test]
     public async Task AWindowWithoutGlassMakesNoBackdrop()
     {
+        SkipUndrawn.RequireDrawing();
         using FontLibrary fonts = Headless.BundledFonts();
         using HeadlessHost host = Open(Theme.Dark, 1, fonts, new GlassSceneState { WithGlass = false });
         host.Capture();
@@ -271,6 +274,7 @@ public class GlassTests
     [Arguments(true, 2f)]
     public async Task ReducedTransparencyDrawsTheSolidSurface(bool dark, float scale)
     {
+        SkipUndrawn.RequireDrawing();
         using FontLibrary fonts = Headless.BundledFonts();
         Theme theme = dark ? Theme.Dark : Theme.Light;
         using HeadlessHost reduced = Open(theme, scale, fonts, reducedTransparency: true);
