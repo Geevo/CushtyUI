@@ -157,8 +157,8 @@ dotnet publish samples/Gallery -c Release -p:CushtyStaticNative=true -o artifact
 - [docs/architecture.md](docs/architecture.md): how it's built
 - [CONTRIBUTING.md](CONTRIBUTING.md): reporting bugs and changing the code
 
-CushtyUI is young, and the API still changes between releases. macOS needs you most: it has only run in CI, so a Mac
-owner's bug reports and fixes are very welcome ([CONTRIBUTING.md](CONTRIBUTING.md)).
+This is version 0.1, and the API may change before 1.0. macOS needs you most: it has only run in CI, so a Mac owner's
+bug reports and fixes are very welcome ([CONTRIBUTING.md](CONTRIBUTING.md)).
 
 [MIT licensed](LICENSE), but for the spelling dictionary reader's two files, made from Hunspell and under its MPL 1.1.
 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) lists the libraries it builds on, and goes with an app you ship.
