@@ -149,11 +149,14 @@ internal static class DesktopPlatform
         + "DISPLAY are unset, or no server answers them. Run the app inside a desktop session, or with --headless "
         + "for a script.";
 
-    // Neither server answers: ours are asked where they're in the app, the variables read where they aren't.
+    // Neither server answers: ours are asked where they're in the app, the variables read where they aren't. Wayland
+    // only where PickLinux tries it: with no WAYLAND_DISPLAY the default socket may still answer (an app started over
+    // ssh, beside a desktop), and the app has turned it down.
     [System.Runtime.Versioning.SupportedOSPlatform("linux")]
     private static bool NoDisplay()
     {
-        bool wayland = WaylandChosen ? WaylandWindow.Available : IsSet("WAYLAND_DISPLAY");
+        bool tried = IsSet("WAYLAND_DISPLAY") || (WaylandChosen && !X11Chosen);
+        bool wayland = tried && (!WaylandChosen || WaylandWindow.Available);
         bool x11 = X11Chosen ? X11Window.Available : IsSet("DISPLAY");
         return !wayland && !x11;
     }
