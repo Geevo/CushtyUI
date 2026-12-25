@@ -27,7 +27,7 @@ public sealed partial class MainApp : App          // partial: [Command] methods
     {
         using (Content("Shopping").Pad(24).Gap(12))  // what the window shows, and its title
         {
-            Text($"{_items.Count} items").Muted();   // values in $"" cost nothing a frame
+            Text($"{_items.Count} in the list").Muted();   // values in $"" cost nothing a frame
             foreach (Item item in _items)
             {
                 using (Row(id: item.Id).Gap(8).ItemsCenter())   // a loop's rows take an id

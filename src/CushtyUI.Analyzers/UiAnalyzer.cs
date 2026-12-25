@@ -20,97 +20,98 @@ namespace CushtyUI.Analyzers;
 public sealed class UiAnalyzer : DiagnosticAnalyzer
 {
     private const string Category = "CushtyUI";
-    private const string Help = "https://cushtyui/docs/analyzers#";
+    private const string Help =
+        "https://github.com/CushtyUI/CushtyUI/blob/HEAD/docs/reference.md#analyzers-mistakes-found-as-you-type";
 
     public static readonly DiagnosticDescriptor StringEachRender = new(
         "CUSHTY001", "A string built every render",
         "{0} builds a new string every time the UI is described, which is every frame something moves; {1}",
-        Category, DiagnosticSeverity.Warning, isEnabledByDefault: true, helpLinkUri: Help + "CUSHTY001");
+        Category, DiagnosticSeverity.Warning, isEnabledByDefault: true, helpLinkUri: Help);
 
     public static readonly DiagnosticDescriptor LiteralColour = new(
         "CUSHTY002", "A colour that isn't the theme's",
         "{0} is the same colour in light and dark and doesn't follow the accent; use the theme's (ui.Theme.Accent, "
             + "Text, MutedText, Surface, Border, Error and the rest), or ColorF.ReadableOn(background) for a colour of "
             + "your own that must read, or keep it in a named field if it is data (a chart series, a label's colour)",
-        Category, DiagnosticSeverity.Info, isEnabledByDefault: true, helpLinkUri: Help + "CUSHTY002");
+        Category, DiagnosticSeverity.Info, isEnabledByDefault: true, helpLinkUri: Help);
 
     public static readonly DiagnosticDescriptor GrowFromOne = new(
         "CUSHTY003", "Use Share() to split a row evenly",
         "{0}: a fixed size that grows is a way to split a line by weight alone, whatever the content; Share() says "
             + "so, and Share(2) takes twice the room",
-        Category, DiagnosticSeverity.Warning, isEnabledByDefault: true, helpLinkUri: Help + "CUSHTY003");
+        Category, DiagnosticSeverity.Warning, isEnabledByDefault: true, helpLinkUri: Help);
 
     public static readonly DiagnosticDescriptor NoIdInLoop = new(
         "CUSHTY004", "An element made in a loop without an id",
         "ui.{0} is made in a loop with no Id(): when an item is added, removed or moved the rest take its state "
             + "(focus, hover, typed text, motion) by place; add .Id(...) with something that names the item, its id "
             + "or index",
-        Category, DiagnosticSeverity.Warning, isEnabledByDefault: true, helpLinkUri: Help + "CUSHTY004");
+        Category, DiagnosticSeverity.Warning, isEnabledByDefault: true, helpLinkUri: Help);
 
     public static readonly DiagnosticDescriptor UnnamedIconButton = new(
         "CUSHTY005", "A button with only an icon and no name",
         "{0} shows only an icon, so a screen reader has nothing to say for it and a person nothing to read on hover; "
             + "add .Tooltip(\"...\") with what it does, which names it too, or label: \"...\" for a name with no hint",
-        Category, DiagnosticSeverity.Warning, isEnabledByDefault: true, helpLinkUri: Help + "CUSHTY005");
+        Category, DiagnosticSeverity.Warning, isEnabledByDefault: true, helpLinkUri: Help);
 
     public static readonly DiagnosticDescriptor LambdaEachRender = new(
         "CUSHTY007", "A lambda that allocates every render",
         "{0}",
-        Category, DiagnosticSeverity.Warning, isEnabledByDefault: true, helpLinkUri: Help + "CUSHTY007");
+        Category, DiagnosticSeverity.Warning, isEnabledByDefault: true, helpLinkUri: Help);
 
     public static readonly DiagnosticDescriptor OpenedWithoutUsing = new(
         "CUSHTY009", "A container opened without a using",
         "{0} opens and nothing closes it, so everything after it goes in it; put a using round it, "
             + "whose block is what goes in it",
-        Category, DiagnosticSeverity.Warning, isEnabledByDefault: true, helpLinkUri: Help + "CUSHTY009");
+        Category, DiagnosticSeverity.Warning, isEnabledByDefault: true, helpLinkUri: Help);
 
     public static readonly DiagnosticDescriptor MemberHidesCall = new(
         "CUSHTY011", "A page member named as one of the page's calls",
         "This {1} hides the page's {0}() call: in the page, {0} finds the {1}, so {0}(...) no longer reaches the "
             + "call; give it another name, such as {0}State",
-        Category, DiagnosticSeverity.Warning, isEnabledByDefault: true, helpLinkUri: Help + "CUSHTY011");
+        Category, DiagnosticSeverity.Warning, isEnabledByDefault: true, helpLinkUri: Help);
 
     public static readonly DiagnosticDescriptor ContainerAsElement = new(
         "CUSHTY012", "A container kept as an Element",
         "{0} keeps a container as an Element, which can't go in a using and has no RowsOnScreen or Below; "
             + "declare it a Container",
-        Category, DiagnosticSeverity.Warning, isEnabledByDefault: true, helpLinkUri: Help + "CUSHTY012");
+        Category, DiagnosticSeverity.Warning, isEnabledByDefault: true, helpLinkUri: Help);
 
     public static readonly DiagnosticDescriptor CommandTakesContext = new(
         "CUSHTY013", "A command given the window's context",
         "{0} takes the window's context, which a page's command reaches in bare calls (Now, Focus(\"id\"), "
             + "SetClipboard(text), OpenWindow(...), Context for the rest); drop the parameter",
-        Category, DiagnosticSeverity.Warning, isEnabledByDefault: true, helpLinkUri: Help + "CUSHTY013");
+        Category, DiagnosticSeverity.Warning, isEnabledByDefault: true, helpLinkUri: Help);
 
     public static readonly DiagnosticDescriptor WorkInConstructor = new(
         "CUSHTY014", "Async work started in a page's constructor",
         "{0} starts async work in the constructor, where an await carries on on the thread pool and writes state the "
             + "render reads; start it in Started(ui), which runs as a command does",
-        Category, DiagnosticSeverity.Warning, isEnabledByDefault: true, helpLinkUri: Help + "CUSHTY014");
+        Category, DiagnosticSeverity.Warning, isEnabledByDefault: true, helpLinkUri: Help);
 
     public static readonly DiagnosticDescriptor WaitsOnTask = new(
         "CUSHTY015", "Waiting on a task on the app thread",
         "{0} waits on a task, holding the app thread until it finishes, and an await in the task carries on on the app "
             + "thread, so neither goes on and the window hangs; await it in an async command, or Run(...) it with a "
             + "command for its result",
-        Category, DiagnosticSeverity.Warning, isEnabledByDefault: true, helpLinkUri: Help + "CUSHTY015");
+        Category, DiagnosticSeverity.Warning, isEnabledByDefault: true, helpLinkUri: Help);
 
     public static readonly DiagnosticDescriptor SecondContent = new(
         "CUSHTY016", "A second Content in one render",
         "A second Content(...) in one render: a window shows one content, which it is named after; make this one a "
             + "Column(), or place the page that has its own Content",
-        Category, DiagnosticSeverity.Warning, isEnabledByDefault: true, helpLinkUri: Help + "CUSHTY016");
+        Category, DiagnosticSeverity.Warning, isEnabledByDefault: true, helpLinkUri: Help);
 
     public static readonly DiagnosticDescriptor NotTranslated = new(
         "CUSHTY022", "Words a person reads that aren't translated",
         "\"{0}\" is shown as written in every language: add it to {1}/{2}.txt as a key and pass {1}.{3}",
-        Category, DiagnosticSeverity.Info, isEnabledByDefault: true, helpLinkUri: Help + "CUSHTY022");
+        Category, DiagnosticSeverity.Info, isEnabledByDefault: true, helpLinkUri: Help);
 
     public static readonly DiagnosticDescriptor SentenceOfKeys = new(
         "CUSHTY023", "A sentence made of two keys",
         "A sentence made of {0} and {1}: another language may need its words in another order; make the sentence " +
             "one key with holes",
-        Category, DiagnosticSeverity.Info, isEnabledByDefault: true, helpLinkUri: Help + "CUSHTY023");
+        Category, DiagnosticSeverity.Info, isEnabledByDefault: true, helpLinkUri: Help);
 
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } =
     [

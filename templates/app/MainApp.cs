@@ -9,7 +9,7 @@ public sealed partial class MainApp : App
         using (Content("CushtyApp").Pad(24).Gap(12))
         {
             Text("CushtyApp").Title().Bold();
-            Text($"{_items.Count} items").Muted();
+            Text($"{_items.Count} in the list").Muted();
             using (Row().Gap(8).ItemsStart())
             {
                 using (Field("Name").Grow())

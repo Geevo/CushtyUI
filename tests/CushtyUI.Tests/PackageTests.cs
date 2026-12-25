@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Xml.Linq;
 
 namespace CushtyUI.Tests;
 
@@ -69,7 +70,7 @@ public class PackageTests
             string[] libraries = ["CushtyUI", "CushtyUI.Core", "CushtyUI.Components", "CushtyUI.Hosting"];
             foreach (string library in libraries)
             {
-                string help = Path.Combine("cache", "cushtyui", "0.1.0-dev", "lib", "net10.0", library + ".xml");
+                string help = Path.Combine("cache", "cushtyui", Version(root), "lib", "net10.0", library + ".xml");
                 await Assert.That(File.Exists(Path.Combine(folder, "Full", help))).IsTrue().Because(help);
             }
 
@@ -108,7 +109,7 @@ public class PackageTests
                   <packageSources><clear /><add key="local" value="{packages}" /></packageSources>
                 </configuration>
                 """);
-            string template = Path.Combine(packages, "CushtyUI.Templates.0.1.0-dev.nupkg");
+            string template = Path.Combine(packages, $"CushtyUI.Templates.{Version(root)}.nupkg");
             await Run("dotnet", folder, "new", "install", template, "--debug:custom-hive", hive);
             await Run("dotnet", folder, "new", "cushtyui", "-n", "Shop", "-o", "Shop", "--debug:custom-hive", hive);
 
@@ -129,6 +130,28 @@ public class PackageTests
         {
             await DeleteWhenLetGo(folder);
         }
+    }
+
+    [Test]
+    [Arguments("docs/quick-start.md")]
+    [Arguments("packaging/README.md")]
+    [Arguments("templates/app/CushtyApp.csproj")]
+    public async Task AnAppToCopyAsksForThisVersion(string file)
+    {
+        string? root = Root();
+        if (root == null)
+        {
+            Skip.Test("not run from the repository");
+        }
+
+        string text = await File.ReadAllTextAsync(Path.Combine(root, file));
+        await Assert.That(text).Contains($"<PackageReference Include=\"CushtyUI\" Version=\"{Version(root)}\" />");
+    }
+
+    private static string Version(string root)
+    {
+        XDocument build = XDocument.Load(Path.Combine(root, "Directory.Build.props"));
+        return build.Descendants("Version").Single().Value;
     }
 
     // Windows holds an executable for a moment after it ends: "Access to the path 'Bare.exe' is denied".

@@ -7,12 +7,11 @@
   <PropertyGroup>
     <IsPackable>true</IsPackable>
     <PackageId>CushtyUI</PackageId>
-    <Version>0.1.0-dev</Version>
-    <Authors>CushtyUI</Authors>
     <Description>The CushtyUI framework: desktop apps in C#, drawn on the GPU, published as one NativeAOT executable. How to write and check a page is in the package's README.md, every call in its docs/cushtyui.md.</Description>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageIcon>package-icon.png</PackageIcon>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageTags>ui;gui;desktop;gpu;nativeaot;cross-platform;windows;linux;macos</PackageTags>
     <PackageOutputPath>$(MSBuildThisFileDirectory)../artifacts/packages/</PackageOutputPath>
     <IncludeBuildOutput>false</IncludeBuildOutput>
     <TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);CushtyPackLibraries</TargetsForTfmSpecificContentInPackage>
