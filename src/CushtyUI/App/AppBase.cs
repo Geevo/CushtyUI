@@ -154,6 +154,9 @@ public abstract class AppBase
     /// <summary>The app's own work still running (async commands and tracked tasks), which settle waits for.</summary>
     internal virtual int RunningWork => 0;
 
+    /// <summary>Whether an image has finished loading since the app last looked for ones it shows.</summary>
+    internal virtual bool HasUnseenImages => false;
+
     /// <summary>Carries on with the work that is ready to, its window closed: nothing renders for it.</summary>
     internal virtual void ContinueWork()
     {

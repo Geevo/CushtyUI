@@ -1302,7 +1302,9 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
         long waited = System.Diagnostics.Stopwatch.GetTimestamp(); // not a Stopwatch: settling allocates nothing
         WaitedForWork = 0;
         Pump();
-        while (AnyMoving() || CushtyUI.Imaging.ImageSource.Pending > 0 || (work && AppWork() > 0))
+        // What other threads do is asked about before what they left to handle: work that ends between the two has its
+        // result queued by then, where the other way round settle returned without it.
+        while ((work && AppWork() > 0) || ImagesToShow() || AnyMoving())
         {
             if (untilAutoScroll && _app.AutoScrolling)
             {
@@ -1346,6 +1348,26 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
 
     /// <summary>The real time the last <see cref="Settle"/> waited for the app's own work, in seconds.</summary>
     public double WaitedForWork { get; private set; }
+
+    // Whether an image is loading, or has loaded since a window was last pumped. The count of loads goes down after the
+    // count of those finished goes up, so it is read first.
+    private bool ImagesToShow()
+    {
+        if (CushtyUI.Imaging.ImageSource.Pending > 0)
+        {
+            return true;
+        }
+
+        foreach (HeadlessHost window in _root._windows)
+        {
+            if (!window.Ui.QuitRequested && window._app.HasUnseenImages)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     private int AppWork()
     {

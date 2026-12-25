@@ -28,7 +28,7 @@ public class AccessibilityTests
     /// Python.
     /// </summary>
     internal static (int Code, string Log) RunAtSpi(HeadlessHost host, string mode,
-        Action<HeadlessHost>? step = null, double seconds = 30)
+        Action<HeadlessHost>? step = null, double seconds = 120)
     {
         var (code, log, _, _) = RunAtSpiCheck(host, mode, step, seconds);
         return (code, log);
@@ -36,7 +36,7 @@ public class AccessibilityTests
 
     // step runs on the app thread between pumps, for what the client can't do itself (a key press).
     private static (int Code, string Log, AtSpiBridge Bridge, bool ListenedBefore) RunAtSpiCheck(HeadlessHost host,
-        string mode, Action<HeadlessHost>? step = null, double seconds = 30)
+        string mode, Action<HeadlessHost>? step = null, double seconds = 120)
     {
         host.Settle();
         AtSpiBridge bridge = host.AccessibilityBridge
@@ -55,7 +55,7 @@ public class AccessibilityTests
 
         bool listenedBefore = bridge.Listening; // a screen reader already running listens too
         string checkScript = Path.Combine(AppContext.BaseDirectory, "AtSpiCheck.py");
-        var psi = new ProcessStartInfo("python3", ["-I", checkScript, bridge.BusName, mode])
+        var psi = new ProcessStartInfo("python3", ["-I", "-u", checkScript, bridge.BusName, mode])
         {
             RedirectStandardOutput = true,
             RedirectStandardError = true,

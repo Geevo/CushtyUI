@@ -596,6 +596,8 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
 
     internal override int RunningWork => _sync == null ? 0 : _sync.Running + _sync.Held;
 
+    internal sealed override bool HasUnseenImages => ImageSource.Completions != _imageCompletions;
+
     internal override void ShuffleContinuations(int seed) => _sync?.Shuffle(seed);
 
     /// <summary>

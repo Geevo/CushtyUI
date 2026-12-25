@@ -10,6 +10,10 @@ except Exception as e:
     print("skip:", e)
     sys.exit(77)
 
+# How long an app may take to answer before a call fails, 0.8 s unless set: with the machine busy, an app that works is
+# quiet for longer now and then (a 3 s pause ended this check).
+Atspi.set_timeout(10000, 15000)
+
 bus = sys.argv[1]
 mode = sys.argv[2] if len(sys.argv) > 2 else "settings"
 events = []
