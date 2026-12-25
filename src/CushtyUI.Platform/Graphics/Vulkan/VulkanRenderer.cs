@@ -33,6 +33,7 @@ internal sealed unsafe partial class VulkanRenderer : IRenderer
     private int _slotCursor;
     private bool _recording; // the cursor's slot has commands begun
     private Gpu? _gpu;
+    private AdapterUse _gpuUse; // what _gpu was asked for as
     private Programs? _programs;
     private ulong _descriptors;
     private int _format;

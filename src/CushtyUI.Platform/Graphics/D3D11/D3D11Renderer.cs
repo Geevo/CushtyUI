@@ -31,6 +31,7 @@ internal sealed unsafe partial class D3D11Renderer : IRenderer
     private readonly PresentPacing _pacing;
     private readonly FramePlan _plan = new();
     private Gpu? _gpu;
+    private AdapterUse _gpuUse; // what _gpu was asked for as
     private nint _swapChain;
     private nint _frameReady; // set when the swapchain can take another frame
     private bool _frameTaken; // waited for, and not presented yet

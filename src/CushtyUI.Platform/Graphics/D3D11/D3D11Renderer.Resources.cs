@@ -11,6 +11,7 @@ internal sealed unsafe partial class D3D11Renderer
     private void CreateDeviceResources(AdapterUse use)
     {
         _gpu = TakeDevice(IsOffscreen, use);
+        _gpuUse = use;
         _format = IsOffscreen ? Native.FormatRgba8 : Native.FormatBgra8;
         _quadVertex = CreateShader("quad.vert", vertex: true);
         _quadPixel = CreateShader("quad.frag", vertex: false);
@@ -311,7 +312,9 @@ internal sealed unsafe partial class D3D11Renderer
         LayerHook.Drawing?.Released(this);
         ReleaseSwapChain();
         Flush(); // a window takes one swapchain: the old one goes now, not when the driver gets to it
-        if (IsOffscreen && _lossReason == null && !_gpu.IsSoftware)
+        // One asked for on the CPU isn't kept, so that the next renderer draws on the GPU. Where the CPU is all there
+        // is (a build machine) it is kept, or each renderer would make a device and compile its shaders again.
+        if (IsOffscreen && _lossReason == null && _gpuUse != AdapterUse.Software)
         {
             lock (DeviceLock)
             {

@@ -8,6 +8,7 @@ internal sealed unsafe partial class VulkanRenderer
     private void CreateDeviceResources(AdapterUse use)
     {
         _gpu = TakeDevice(IsOffscreen, use);
+        _gpuUse = use;
         _format = Vk.FormatRgba8;
         if (!IsOffscreen)
         {
@@ -234,11 +235,13 @@ internal sealed unsafe partial class VulkanRenderer
             _surface = 0;
         }
 
+        // One asked for on the CPU isn't kept, so that the next renderer draws on the GPU. Where the CPU is all there
+        // is (a build machine) it is kept, or each renderer would make a device and compile its shaders again.
         if (!IsOffscreen)
         {
             _gpu.GiveBack(lost: _lossReason != null);
         }
-        else if (_lossReason == null && !_gpu.IsSoftware)
+        else if (_lossReason == null && _gpuUse != AdapterUse.Software)
         {
             lock (DeviceLock)
             {
