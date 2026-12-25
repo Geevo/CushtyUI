@@ -28,6 +28,11 @@ public class OwnRendererTests
         {
             Skip.Test($"{backend} isn't on this system");
         }
+
+        if (backend == RendererBackend.SdlGpu)
+        {
+            Ports.Oracle.RequireSdl();
+        }
     }
 
     private static int OffscreenDevices(RendererBackend backend) => backend switch
@@ -92,6 +97,7 @@ public class OwnRendererTests
     public async Task ItDrawsWhatTheSdlRendererDraws(RendererBackend backend)
     {
         SkipWithout(backend);
+        SkipWithout(RendererBackend.SdlGpu);
         using FontLibrary fonts = Headless.BundledFonts();
         using HeadlessHost sdl = Open(Scene(), fonts, RendererBackend.SdlGpu);
         using HeadlessHost own = Open(Scene(), fonts, backend);
