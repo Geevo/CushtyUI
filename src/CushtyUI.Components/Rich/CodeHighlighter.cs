@@ -14,11 +14,13 @@ internal sealed class CodeHighlighter
     private const int OpenTemplate = OpenComment + 1;
     private const int OpenTripleDouble = OpenComment + 2;
     private const int OpenTripleSingle = OpenComment + 3;
+    private const int OpenBacktickFence = OpenComment + 4;
+    private const int OpenTildeFence = OpenComment + 5;
 
     private const int MostFreshKept = 4096;
 
     /// <summary>How many looks a run may have: the colours to give the field.</summary>
-    public const int LookCount = OpenTripleSingle + 1;
+    public const int LookCount = OpenTildeFence + 1;
 
     private readonly StyledRunList _runs = [];
     private readonly List<StyledRun> _fresh = []; // the runs of the lines being read again
@@ -28,6 +30,7 @@ internal sealed class CodeHighlighter
     private CodeTokenizer.Traits _traits;
     private bool _blockComments;
     private bool _templates;
+    private bool _markdown;
     private bool _rawStrings; // a backslash in a string of several lines escapes nothing
 
     public StyledRunList Runs => _runs;
@@ -66,6 +69,7 @@ internal sealed class CodeHighlighter
             _traits = CodeTokenizer.TraitsOf(language);
             _blockComments = !CodeTokenizer.IsHashCommented(language)
                 && language is not ("json" or "md" or "markdown" or "html" or "xml" or "text" or "txt" or "lua");
+            _markdown = language is "md" or "markdown";
             _rawStrings = language is "cs" or "csharp" or "c#" or "go" or "golang";
             _templates = CodeTokenizer.IsTypeScript(language)
                 || language is "js" or "jsx" or "mjs" or "cjs" or "javascript" or "go" or "golang";
@@ -141,6 +145,12 @@ internal sealed class CodeHighlighter
 
     private void ReadLine(ReadOnlySpan<char> line, int offset, ref int open)
     {
+        if (_markdown)
+        {
+            ReadMarkdownLine(line, offset, ref open);
+            return;
+        }
+
         int at = 0;
         if (open != 0)
         {
@@ -164,6 +174,30 @@ internal sealed class CodeHighlighter
             }
 
             at += length;
+        }
+    }
+
+    // A fenced block's lines are one colour, its fences included: what they hold is another language.
+    private void ReadMarkdownLine(ReadOnlySpan<char> line, int offset, ref int open)
+    {
+        char fence = MarkdownHighlighter.FenceOf(line);
+        if (open == 0 && fence == '\0')
+        {
+            MarkdownHighlighter.ReadLine(line, offset, _fresh);
+            return;
+        }
+
+        bool closes = open != 0 && MarkdownHighlighter.ClosesFence(line, open == OpenTildeFence ? '~' : '`');
+        if (open == 0)
+        {
+            open = fence == '~' ? OpenTildeFence : OpenBacktickFence;
+        }
+
+        int look = closes ? (int)CodeToken.String : open;
+        open = closes ? 0 : open;
+        if (line.Length > 0)
+        {
+            _fresh.Add(new StyledRun(offset, line.Length, look));
         }
     }
 

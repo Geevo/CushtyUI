@@ -322,7 +322,7 @@ public class CodeEditorTests
     [Arguments("ts", "`a\nb` + 1", 3, CodeToken.String)]
     [Arguments("ts", "`a\nb` + 1", 8, CodeToken.Number)]
     [Arguments("python", "'''a\nb''' + 1", 5, CodeToken.String)]
-    [Arguments("md", "src/*\n1", 6, CodeToken.Number)]
+    [Arguments("md", "src/*\n# a", 6, CodeToken.Constant)]
     [Arguments("cs", "\"/*\"\n1", 5, CodeToken.Number)]
     public async Task ACommentOrStringOfSeveralLinesIsColouredToItsEnd(
         string language, string text, int at, CodeToken token)
@@ -334,12 +334,53 @@ public class CodeEditorTests
         await Assert.That(highlighter.TokenAt(at)).IsEqualTo(token);
     }
 
+    // Each character of `kinds` is what the one above it is: a word that a language would keep for itself is plain.
+    [Test]
+    [Arguments("# Use it as is", "CCCCCCCCCCCCCC")]
+    [Arguments("#hashtag for you", "................")]
+    [Arguments("write it as you type", "....................")]
+    [Arguments("don't `return` it", "......SSSSSSSS...")]
+    [Arguments("a **bold** and *it* 2 * 3", "..TTTTTTTT.....TTTT......")]
+    [Arguments("a_file_name _so_", "............TTTT")]
+    [Arguments("- [x] done", "OOOOO.....")]
+    [Arguments("12. an *item*", "OOO....TTTTTT")]
+    [Arguments("> quoted", "O.......")]
+    [Arguments("see [this](a.md).", "....FFFFFFSSSSSS.")]
+    [Arguments("a <!-- if --> b", "..MMMMMMMMMMM..")]
+    [Arguments(@"\*not\* it", "..........")]
+    [Arguments("```like this``` if", "SSSSSSSSSSSSSSS...")]
+    [Arguments("```cs\nif *a*\n\n``` x\n```\nif", "SSSSS.SSSSSS..SSSSS.SSS...")]
+    [Arguments("~~~\n```\n~~~\n*a*", "SSS.SSS.SSS.TTT")]
+    public async Task MarkdownIsColouredAsMarkdownNotAsCode(string text, string kinds)
+    {
+        var editor = new TextEditor { Multiline = true };
+        editor.SetText(text);
+        var highlighter = new CodeHighlighter();
+        highlighter.Update(editor, "md");
+        string read = string.Concat(text.Select((_, at) => highlighter.TokenAt(at) switch
+        {
+            CodeToken.Constant => 'C',
+            CodeToken.String => 'S',
+            CodeToken.Type => 'T',
+            CodeToken.Operator => 'O',
+            CodeToken.Function => 'F',
+            CodeToken.Comment => 'M',
+            CodeToken.Plain => '.',
+            _ => '?',
+        }));
+        await Assert.That(read).IsEqualTo(kinds);
+    }
+
     // The colours after any run of edits are those of the text read afresh.
     [Test]
     public async Task EditsLeaveTheColoursAFreshReadGives()
     {
-        string[] pieces = ["/*", "*/", "\n", "\"", "\"\"\"", "`", "// a", " x = 1;", "f(", ")", "\\", "\n\n", "'"];
-        foreach (string language in (string[])["cs", "ts", "python", "json"])
+        string[] pieces =
+        [
+            "/*", "*/", "\n", "\"", "\"\"\"", "`", "// a", " x = 1;", "f(", ")", "\\", "\n\n", "'",
+            "\n```\n", "~~~", "# ",
+        ];
+        foreach (string language in (string[])["cs", "ts", "python", "json", "md"])
         {
             var random = new Random(71);
             var editor = new TextEditor { Multiline = true };
