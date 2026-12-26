@@ -611,12 +611,14 @@ internal struct CompositorCommand
     public static CompositorCommand ScrollWithin(int id, float dx, float dy, double time) =>
         new() { Kind = CommandKind.ScrollBy, VisualId = id, Value = new(dx, dy, 1, 0), Time = time };
 
-    public static CompositorCommand Reveal(int id, RectF contentRect, double time, bool centred = false) =>
+    public static CompositorCommand Reveal(
+        int id, RectF contentRect, double time, bool centred = false, double seconds = 0) =>
         new()
         {
             Kind = centred ? CommandKind.ScrollIntoViewCentred : CommandKind.ScrollIntoView,
             VisualId = id,
             Value = new(contentRect.X, contentRect.Y, contentRect.Width, contentRect.Height),
+            SpringDuration = (float)seconds,
             Time = time,
         };
 

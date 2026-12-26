@@ -2149,16 +2149,16 @@ public sealed partial class HeadlessHost : IDisposable, IWindowSystem
 
     /// <summary>
     /// Scrolls each scroller the element is in so it and <paramref name="margin"/> px round it show, and settles; its
-    /// bounds after.
+    /// bounds after. While the window is recorded (see <see cref="Record"/>) the page glides there.
     /// </summary>
     public RectF ScrollIntoView(SemanticNode node, float margin = 8)
     {
         if (_app is IInspected inspected)
         {
-            inspected.Reveal(node.VisualId, margin);
+            inspected.Reveal(node.VisualId, margin, ScrollSeconds);
         }
 
-        Settle();
+        SettleScroll();
         SemanticNode? after = Tree.GetSemantics().FirstOrDefault(semantic => semantic.VisualId == node.VisualId);
         return after?.Bounds ?? node.Bounds;
     }

@@ -1841,6 +1841,7 @@ using (Recording film = host.Record("demo.mp4", blur: 4))
   `fps=` is 60 unless given.
 - **A pointer is drawn and takes its time.** While recording, a click travels to what it presses and `type` writes a
   letter at a time. Without a recording both happen at once, as before.
+- **The page glides** to what is out of sight before the pointer goes to it, in about half a second.
 - **The camera works on the finished picture.** The window is drawn at twice its size, so a zoom up to 2 is sharp, and
   the app's own layout never changes.
 - **`blur=4`** draws four moments in each frame and mixes them, so what moves blurs. It takes four times as long;

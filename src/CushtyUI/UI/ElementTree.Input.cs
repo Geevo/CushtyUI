@@ -541,9 +541,10 @@ internal sealed partial class ElementTree<TMsg>
     }
 
     /// <summary>
-    /// Scrolls every scroller the element is in, innermost first, so the element shows; false if there is none.
+    /// Scrolls every scroller the element is in, innermost first, so the element shows, in <paramref name="seconds"/>
+    /// or at the usual speed; false if there is no such element.
     /// </summary>
-    public bool RevealVisual(int visualId, double now, float margin = 8)
+    public bool RevealVisual(int visualId, double now, float margin = 8, double seconds = 0)
     {
         int node = _nodes.OfVisual(visualId);
         if (node < 0)
@@ -566,7 +567,7 @@ internal sealed partial class ElementTree<TMsg>
                 rect.Y - origin.Y - margin,
                 rect.Width + (2 * margin),
                 rect.Height + (2 * margin));
-            Send(CompositorCommand.Reveal(scroller + 1, withMargin, Now));
+            Send(CompositorCommand.Reveal(scroller + 1, withMargin, Now, seconds: seconds));
         }
 
         return true;

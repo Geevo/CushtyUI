@@ -195,7 +195,8 @@ internal sealed partial class Compositor
                 {
                     bool centred = command.Kind == CommandKind.ScrollIntoViewCentred;
                     _visuals[revealIndex].Live = true;
-                    Reveal(ref _visuals[revealIndex], command.Value, time, centred);
+                    SpringSpec spring = command.SpringDuration > 0 ? new(command.SpringDuration, 0) : ScrollSpring;
+                    Reveal(ref _visuals[revealIndex], command.Value, time, centred, spring);
                 }
 
                 break;

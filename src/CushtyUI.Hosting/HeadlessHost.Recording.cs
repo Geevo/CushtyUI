@@ -8,6 +8,7 @@ namespace CushtyUI.Hosting;
 public sealed partial class HeadlessHost
 {
     private const double FilmedSettleSeconds = 0.5;
+    private const double FilmedScrollSeconds = 0.6;
 
     private Recording? _recording; // the root's, whichever window it films
     private Hand? _hand;
@@ -56,6 +57,27 @@ public sealed partial class HeadlessHost
         else
         {
             Hand.MoveTo(x, y, over);
+        }
+    }
+
+    /// <summary>How long scrolling to an element takes on film; 0, the app's own speed, otherwise.</summary>
+    private double ScrollSeconds => _root._recording is null ? 0 : FilmedScrollSeconds;
+
+    // On film the last pixel of a scroll isn't waited for, nor motion that was there before it.
+    private void SettleScroll()
+    {
+        const double Nearly = 1.5; // times the scroll's length: a thousandth of the way is left
+        if (_root._recording is null)
+        {
+            Settle();
+            return;
+        }
+
+        Pump();
+        double end = Now + (FilmedScrollSeconds * Nearly);
+        while (AnyMoving() && Now < end)
+        {
+            StepTo(Math.Min(end, Now + FrameSeconds));
         }
     }
 

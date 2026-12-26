@@ -1520,9 +1520,9 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
     bool ISemanticActions.ScrollIntoView(int visualId) =>
         ActsOn(visualId) is not null && ((IInspected)this).Reveal(visualId, 8);
 
-    bool IInspected.Reveal(int visualId, float margin)
+    bool IInspected.Reveal(int visualId, float margin, double seconds)
     {
-        if (_context is not { } ui || !Tree.RevealVisual(visualId, ui.Now, margin))
+        if (_context is not { } ui || !Tree.RevealVisual(visualId, ui.Now, margin, seconds))
         {
             return false;
         }

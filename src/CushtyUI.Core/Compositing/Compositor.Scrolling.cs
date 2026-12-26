@@ -202,7 +202,7 @@ internal sealed partial class Compositor
         }
     }
 
-    private void Reveal(ref Visual visual, Vector4 area, double time, bool centred)
+    private void Reveal(ref Visual visual, Vector4 area, double time, bool centred, in SpringSpec spring)
     {
         if (!visual.Scrollable)
         {
@@ -210,8 +210,8 @@ internal sealed partial class Compositor
         }
 
         visual.Seeking = false;
-        RevealAlong(ref visual, 0, area.X, area.Z, time, centred, again: false);
-        RevealAlong(ref visual, 1, area.Y, area.W, time, centred, again: false);
+        RevealAlong(ref visual, 0, area.X, area.Z, time, centred, again: false, spring);
+        RevealAlong(ref visual, 1, area.Y, area.W, time, centred, again: false, spring);
     }
 
     // To a part whose place was estimated, and again as the place becomes known, unless scrolled otherwise since.
@@ -224,12 +224,19 @@ internal sealed partial class Compositor
         }
 
         visual.Seeking = true;
-        RevealAlong(ref visual, 1, value.X, value.Y, time, centred: value.Z != 0, again: !begins);
+        RevealAlong(ref visual, 1, value.X, value.Y, time, centred: value.Z != 0, again: !begins, ScrollSpring);
     }
 
     // again: it's to be in the middle though it's in view, on its way there.
     private void RevealAlong(
-        ref Visual visual, int axis, double start, double length, double time, bool centred, bool again)
+        ref Visual visual,
+        int axis,
+        double start,
+        double length,
+        double time,
+        bool centred,
+        bool again,
+        in SpringSpec spring)
     {
         Channel track = _tracks[visual.TrackSlot][ScrollX + axis];
         double view = _tracks[visual.TrackSlot][axis == 0 ? Width : Height].Target;
@@ -255,7 +262,7 @@ internal sealed partial class Compositor
             return;
         }
 
-        track.AnimateTo(offset, ScrollSpring, time);
+        track.AnimateTo(offset, spring, time);
         if (track.IsActive)
         {
             ActiveTrackCount++;

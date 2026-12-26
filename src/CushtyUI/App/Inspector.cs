@@ -28,7 +28,9 @@ internal interface IInspected
     /// What the app's own Render calls have allocated so far, so alloc can say whose bytes they were.
     /// </summary>
     long AppRenderAllocatedBytes { get; }
-    bool Reveal(int visualId, float margin);
+    bool Reveal(int visualId, float margin) => Reveal(visualId, margin, seconds: 0);
+    /// <summary>Scrolls the element into view in <paramref name="seconds"/>; 0 is the usual speed.</summary>
+    bool Reveal(int visualId, float margin, double seconds);
     void InspectorClosed(Inspector inspector);
     /// <summary>The slowest Update and Render since <see cref="StartWorkTimesOver"/>, for the live report.</summary>
     WorkTimes SlowestWork { get; }

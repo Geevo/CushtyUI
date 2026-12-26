@@ -35,6 +35,33 @@ internal sealed partial class FilmedApp : App
     }
 }
 
+/// <summary>A button some way down a page, which notes where it is scrolled to at every frame while watched.</summary>
+internal sealed partial class LongPage : App
+{
+    public int Pressed { get; private set; }
+    public bool Watched { get; set; }
+    public List<float> Places { get; } = [];
+
+    [Command]
+    private void Press() => Pressed++;
+
+    protected override void Render()
+    {
+        if (Watched)
+        {
+            Places.Add(ScrollOffsetOf("page").Y);
+            RenderNextFrame();
+        }
+
+        using (Column(id: "page").FillWidth().Grow().ScrollY())
+        {
+            Box(label: "Top").FillWidth().Height(900).KeepSize();
+            Button("Far", PressCommand);
+            Box(label: "Rest").FillWidth().Height(400).KeepSize();
+        }
+    }
+}
+
 /// <summary>
 /// A film of a headless window: a frame for every 1/60 s of its clock, with a pointer that takes its time, a camera on
 /// the finished picture, and nothing changed for a window that isn't filmed.
@@ -173,6 +200,38 @@ public class RecordingTests
             }
 
             await Assert.That(host.Settle()).IsGreaterThan(1.5); // and still moving afterwards
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Test]
+    public async Task ThePageGlidesToWhatIsOutOfSightWhileFilmed()
+    {
+        SkipUndrawn.RequireDrawing();
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new LongPage();
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 300, Fonts = fonts });
+        host.Settle();
+        string folder = NewFolder();
+        try
+        {
+            using (Recording film = host.Record(folder))
+            {
+                app.Watched = true;
+                app.Invalidate();
+                double start = host.Now;
+                film.Click("Far");
+                await Assert.That(app.Pressed).IsEqualTo(1); // the page has come to rest under the pointer
+                await Assert.That(host.Now - start).IsLessThan(2.5); // though the app never does
+            }
+
+            float way = app.Places[^1] - app.Places[0];
+            float most = app.Places.Zip(app.Places.Skip(1), (before, after) => after - before).Max();
+            await Assert.That(way).IsGreaterThan(600);
+            await Assert.That(most / way).IsLessThan(0.08f); // of the way in one frame: at the app's own speed, 0.2
         }
         finally
         {
