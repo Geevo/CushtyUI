@@ -577,7 +577,7 @@ public sealed class HeadlessFileDialogs : IFileDialogHost
 /// GPU pipeline into an offscreen texture that <see cref="Capture"/> reads back.
 /// <para>For tests, benchmarks and agents that drive and inspect an app.</para>
 /// </summary>
-public sealed class HeadlessHost : IDisposable, IWindowSystem
+public sealed partial class HeadlessHost : IDisposable, IWindowSystem
 {
     private readonly AppBase _app;
     private readonly HeadlessHost _root;
@@ -1007,6 +1007,9 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
             or PlatformEventKind.PointerUp)
         {
             Pointer = new Vector2(platformEvent.X, platformEvent.Y);
+            PointerSeen = true;
+            ButtonHeld = platformEvent.Kind == PlatformEventKind.PointerDown
+                || (ButtonHeld && platformEvent.Kind == PlatformEventKind.PointerMove);
         }
 
         platformEvent.Modifiers |= _root._modifiersDown;
@@ -1070,6 +1073,7 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
         }
 
         _closed = true;
+        _recording?.Dispose();
         for (int i = _windows.Count - 1; i >= 0; i = Math.Min(i, _windows.Count) - 1)
         {
             if (_windows[i] != this)
@@ -1234,8 +1238,7 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
         double end = Now + seconds;
         while (Now < end - 1e-9)
         {
-            Clock.Set(Math.Min(end, Now + frameInterval));
-            Pump();
+            StepTo(Math.Min(end, Now + frameInterval));
         }
     }
 
@@ -1268,8 +1271,7 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
         while (true)
         {
             double passed = System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalSeconds;
-            Clock.Set(Math.Max(Now, from + passed));
-            Pump();
+            StepTo(Math.Max(Now, from + passed));
             if (until?.Invoke() == true)
             {
                 return true;
@@ -1292,7 +1294,8 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
     /// loads. Returns the clock time it took; throws if motion is still running, or images or work still pending,
     /// after <paramref name="maxSeconds"/> (a spring that never settles is a bug worth seeing). With
     /// <paramref name="untilAutoScroll"/> it stops too when a drag held at an edge starts scrolling what it is in,
-    /// which goes on until the button is let go.
+    /// which goes on until the button is let go. While the app is recorded motion gets half a second at most, so
+    /// something that moves for long or for ever doesn't hold the film up.
     /// </summary>
     public double Settle(
         double maxSeconds = 10,
@@ -1337,13 +1340,17 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
                 continue;
             }
 
+            if (_root._recording != null && Now - start >= FilmedSettleSeconds)
+            {
+                break;
+            }
+
             if (Now - start > maxSeconds)
             {
                 throw new TimeoutException($"Still animating after {maxSeconds} s: {DescribeMoving()}");
             }
 
-            Clock.Set(Now + frameInterval);
-            Pump();
+            StepTo(Now + frameInterval);
         }
 
         return Now - start;
@@ -1666,15 +1673,17 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
     /// </summary>
     public RgbaImage Capture()
     {
-        IRenderer renderer = _renderer
-            ?? throw new InvalidOperationException(
-                "Nothing is drawn here to capture: HeadlessOptions.Render is false, or CUSHTY_HEADLESS_GPU=0 is set.");
+        IRenderer renderer = DrawingRenderer;
         Compositor.Invalidate();
-        Frame();
+        Frame(); // first: a change of the window's size may be waiting for it
         var image = new RgbaImage(renderer.PixelWidth, renderer.PixelHeight);
         renderer.ReadPixels(image.Pixels);
         return image;
     }
+
+    private IRenderer DrawingRenderer => _renderer
+        ?? throw new InvalidOperationException(
+            "Nothing is drawn here to capture: HeadlessOptions.Render is false, or CUSHTY_HEADLESS_GPU=0 is set.");
 
     /// <summary>
     /// Tests: the renderer is resized to this (pixels) after the next frame is acquired, before it is drawn.
@@ -1769,34 +1778,13 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
     /// <summary>Moves the mouse to a point in the window, logical px, and handles it.</summary>
     public void PointerMove(float x, float y, KeyModifiers modifiers = KeyModifiers.None)
     {
-        Post(new PlatformEvent { Kind = PlatformEventKind.PointerMove, X = x, Y = y, Modifiers = modifiers });
+        PostMove(x, y, modifiers);
         Pump();
     }
 
     /// <summary>Moves to (x, y), presses and releases the left button, and pumps.</summary>
-    public void Click(float x, float y, KeyModifiers modifiers = KeyModifiers.None, byte clicks = 1)
-    {
-        Post(new PlatformEvent { Kind = PlatformEventKind.PointerMove, X = x, Y = y });
-        Post(new PlatformEvent
-        {
-            Kind = PlatformEventKind.PointerDown,
-            Button = PointerButton.Left,
-            X = x,
-            Y = y,
-            Clicks = clicks,
-            Modifiers = modifiers,
-        });
-        Post(new PlatformEvent
-        {
-            Kind = PlatformEventKind.PointerUp,
-            Button = PointerButton.Left,
-            X = x,
-            Y = y,
-            Clicks = clicks,
-            Modifiers = modifiers,
-        });
-        Pump();
-    }
+    public void Click(float x, float y, KeyModifiers modifiers = KeyModifiers.None, byte clicks = 1) =>
+        Press(PointerButton.Left, x, y, modifiers, clicks);
 
     /// <summary>A finger touches at (x, y), and pumps.</summary>
     public void TouchDown(float x, float y) => Touch(PlatformEventKind.TouchDown, x, y);
@@ -1843,52 +1831,14 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
     }
 
     /// <summary>Moves to (x, y) and presses and releases the right button (a context menu), and pumps.</summary>
-    public void ContextClick(float x, float y)
-    {
-        Post(new PlatformEvent { Kind = PlatformEventKind.PointerMove, X = x, Y = y });
-        Post(new PlatformEvent
-        {
-            Kind = PlatformEventKind.PointerDown,
-            Button = PointerButton.Right,
-            X = x,
-            Y = y,
-            Clicks = 1,
-        });
-        Post(new PlatformEvent
-        {
-            Kind = PlatformEventKind.PointerUp,
-            Button = PointerButton.Right,
-            X = x,
-            Y = y,
-            Clicks = 1,
-        });
-        Pump();
-    }
+    public void ContextClick(float x, float y) =>
+        Press(PointerButton.Right, x, y, KeyModifiers.None, clicks: 1);
 
     /// <summary>
     /// Moves to (x, y) and presses and releases the middle button (Linux's paste of the primary selection), and pumps.
     /// </summary>
-    public void MiddleClick(float x, float y)
-    {
-        Post(new PlatformEvent { Kind = PlatformEventKind.PointerMove, X = x, Y = y });
-        Post(new PlatformEvent
-        {
-            Kind = PlatformEventKind.PointerDown,
-            Button = PointerButton.Middle,
-            X = x,
-            Y = y,
-            Clicks = 1,
-        });
-        Post(new PlatformEvent
-        {
-            Kind = PlatformEventKind.PointerUp,
-            Button = PointerButton.Middle,
-            X = x,
-            Y = y,
-            Clicks = 1,
-        });
-        Pump();
-    }
+    public void MiddleClick(float x, float y) =>
+        Press(PointerButton.Middle, x, y, KeyModifiers.None, clicks: 1);
 
     /// <summary>Right-clicks the middle of the element with this name, and settles.</summary>
     public void ContextClick(string name, Role role = Role.None)
@@ -1912,31 +1862,16 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
     /// </summary>
     public void PointerDown(float x, float y, byte clicks = 1, KeyModifiers modifiers = KeyModifiers.None)
     {
-        Post(new PlatformEvent { Kind = PlatformEventKind.PointerMove, X = x, Y = y, Modifiers = modifiers });
-        Post(new PlatformEvent
-        {
-            Kind = PlatformEventKind.PointerDown,
-            Button = PointerButton.Left,
-            X = x,
-            Y = y,
-            Clicks = clicks,
-            Modifiers = modifiers,
-        });
+        FilmedHand?.MoveTo(x, y, modifiers: modifiers);
+        PostMove(x, y, modifiers);
+        PostButton(PlatformEventKind.PointerDown, PointerButton.Left, x, y, modifiers, clicks);
         Pump();
     }
 
     /// <summary>Releases the left button at (x, y), and pumps.</summary>
     public void PointerUp(float x, float y, KeyModifiers modifiers = KeyModifiers.None)
     {
-        Post(new PlatformEvent
-        {
-            Kind = PlatformEventKind.PointerUp,
-            Button = PointerButton.Left,
-            X = x,
-            Y = y,
-            Clicks = 1,
-            Modifiers = modifiers,
-        });
+        PostButton(PlatformEventKind.PointerUp, PointerButton.Left, x, y, modifiers, clicks: 1);
         Pump();
     }
 
@@ -1955,13 +1890,22 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
         KeyModifiers modifiers = KeyModifiers.None)
     {
         PointerDown(x0, y0, modifiers: modifiers);
-        for (int i = 1; i <= steps; i++)
+        if (FilmedHand is { } hand)
         {
-            float progress = (float)i / steps;
-            Clock.Set(Now + (1.0 / 60));
-            float x = x0 + ((x1 - x0) * progress);
-            float y = y0 + ((y1 - y0) * progress);
-            PointerMove(x, y, modifiers);
+            hand.HoldButton();
+            hand.MoveTo(x1, y1, modifiers: modifiers);
+            hand.HoldButton();
+        }
+        else
+        {
+            for (int i = 1; i <= steps; i++)
+            {
+                float progress = (float)i / steps;
+                Clock.Set(Now + (1.0 / 60));
+                float x = x0 + ((x1 - x0) * progress);
+                float y = y0 + ((y1 - y0) * progress);
+                PointerMove(x, y, modifiers);
+            }
         }
 
         if (release)
@@ -2088,6 +2032,7 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
     /// </summary>
     public void Wheel(float x, float y, float dx, float dy, KeyModifiers modifiers = KeyModifiers.None)
     {
+        FilmedHand?.MoveTo(x, y, modifiers: modifiers);
         Post(new PlatformEvent
         {
             Kind = PlatformEventKind.Wheel,
@@ -2148,8 +2093,23 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
     private readonly HashSet<int> _keysDown = [];
     private KeyModifiers _modifiersDown; // by their own keys, for every window: the root's is the one read
 
-    /// <summary>Types text as committed text input (as a keyboard without an IME delivers it).</summary>
+    /// <summary>
+    /// Types text as committed text input (as a keyboard without an IME delivers it): a letter at a time while the
+    /// window is recorded (see <see cref="Record"/>), all at once otherwise.
+    /// </summary>
     public void Type(ReadOnlySpan<char> text)
+    {
+        if (FilmedHand is { } hand)
+        {
+            hand.Type(text);
+        }
+        else
+        {
+            TypeAtOnce(text);
+        }
+    }
+
+    internal void TypeAtOnce(ReadOnlySpan<char> text)
     {
         while (text.Length > 0)
         {
@@ -2282,6 +2242,14 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
     /// </summary>
     public SemanticNode Click(string name, Role role = Role.None, KeyModifiers modifiers = KeyModifiers.None)
     {
+        SemanticNode node = Reach(name, role);
+        Click(node.Bounds.X + (node.Bounds.Width / 2), node.Bounds.Y + (node.Bounds.Height / 2), modifiers);
+        return node;
+    }
+
+    // The element as the pointer can go to it: scrolled into view if it was out of sight.
+    internal SemanticNode Reach(string name, Role role)
+    {
         SemanticNode node = Find(name, role);
         if (!node.Is(SemanticState.Visible))
         {
@@ -2289,14 +2257,10 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
             node = Find(name, role);
         }
 
-        if (!node.Is(SemanticState.Visible))
-        {
-            throw new InvalidOperationException(
-                $"Can't click {node.ToString().Trim()}: it isn't visible, and scrolling didn't bring it into view.");
-        }
-
-        Click(node.Bounds.X + (node.Bounds.Width / 2), node.Bounds.Y + (node.Bounds.Height / 2), modifiers);
-        return node;
+        return node.Is(SemanticState.Visible)
+            ? node
+            : throw new InvalidOperationException(
+                $"Can't point at {node.ToString().Trim()}: it isn't visible, and scrolling didn't bring it into view.");
     }
 
     /// <summary>
@@ -2384,6 +2348,7 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
     {
         if (_root == this)
         {
+            _recording?.Dispose();
             for (int i = _windows.Count - 1; i >= 0; i--)
             {
                 if (_windows[i] != this)

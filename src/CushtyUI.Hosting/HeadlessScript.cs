@@ -62,7 +62,8 @@ public static partial class HeadlessScript
           leavedrag                     take the held drag out of the window, dropping nothing
           hover "name" [role]           move the pointer over an element; says the cursor it shows
           hover <x> <y>                 the same at a point (logical px)
-          move <x> <y>                  move the pointer
+          move "name" [role] [over=S]   move the pointer to an element, travelling there in S seconds if given
+          move <x> <y> [over=S]         the same to a point (logical px)
           focus "name" [role]           press Tab until the element has focus
         """
         + "\n  key <combo> [nosettle]        e.g. tab, shift+tab, enter, escape, space, down, ctrl+a, backspace, "
@@ -71,7 +72,8 @@ public static partial class HeadlessScript
           key <combo> hold              press it and keep it down, as a game's keys are; again, and it repeats
           key <combo> release           let go of it; a click, a wheel or a key between key shift hold and
                                         key shift release has Shift held
-          type "text" [nosettle]        type text into the focused element
+          type "text" [over=S] [nosettle]
+                                        type text into the focused element, a letter at a time in S seconds if given
           typeinto "name" "text"        focus a field (text, password, number or combo box), select all, type; a
                                         number is taken on key enter or as the focus leaves
           scroll "name" [role] <dy> [dx] [keys]  wheel over an element (positive dy scrolls down, dx right),
@@ -122,6 +124,18 @@ public static partial class HeadlessScript
                                         render every frame of the next seconds into one sheet, left to right then
                                         down, cut to the element and 24 px (or N) around it; after click or key
                                         ... nosettle it shows a transition as it runs
+          record <file.mp4 | folder> [fps=60] [blur=1]
+                                        film the window from here on: every frame the clock passes, with the
+                                        pointer drawn in, which now travels to what it clicks and presses it, and
+                                        text typed a letter at a time. An .mp4 needs ffmpeg on the PATH; a folder
+                                        (no extension) gets a PNG a frame. blur=4 averages 4 moments a frame, so
+                                        what moves blurs. size and scale come before it.
+                                        A command waits half a second at most for motion: advance films more
+          record stop                   end the video and say how long it is (the script's end does too)
+          zoom "name" [role] <times> [over=0.8]
+                                        bring the recording's camera up to an element, in that many seconds: the
+                                        picture is enlarged, not the app, and is sharp to twice its size
+          zoom out [over=0.8]           back to the whole window
           sweep [WxH...] [light|dark...] [lang...] [shots=<dir>] [code... -code...]
                                         check at each size and theme (by default the smallest the window
                                         allows, each side of each width the layout changes at, the window's
@@ -361,6 +375,7 @@ public static partial class HeadlessScript
                 failed++;
                 if (!interactive)
                 {
+                    FinishRecording(host, output);
                     host.Close();
                     return 1;
                 }
@@ -372,6 +387,12 @@ public static partial class HeadlessScript
                 result = Math.Max(result, interactive ? 0 : NotRun(input, output, lineNumber));
                 break;
             }
+        }
+
+        if (!FinishRecording(host, output))
+        {
+            failed++;
+            result = 1;
         }
 
         host.Close();
@@ -1653,7 +1674,8 @@ public static partial class HeadlessScript
             }
 
             string word = token.ToString();
-            if (quotedText >= 0 && word != "nosettle" && PickOf(word) == 0)
+            bool timed = tokens.Count > 0 && tokens[0] == "type" && IsSetting(word, "over");
+            if (quotedText >= 0 && word != "nosettle" && !timed && PickOf(word) == 0)
             {
                 throw AfterQuote($"\"{tokens[quotedText]}\"", line[start..]);
             }

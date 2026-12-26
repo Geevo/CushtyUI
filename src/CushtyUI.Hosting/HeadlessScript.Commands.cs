@@ -112,6 +112,12 @@ public static partial class HeadlessScript
             case "film":
                 Film(host, words, output);
                 break;
+            case "record":
+                Record(root, host, words, output);
+                break;
+            case "zoom":
+                Zoom(root, words);
+                break;
             case "menu":
                 ContextClick(host, words);
                 break;
@@ -140,8 +146,7 @@ public static partial class HeadlessScript
                 Hover(host, words, output);
                 break;
             case "move":
-                host.PointerMove(Num(words[Arg(words, 1)]), Num(words[Arg(words, 2)]));
-                host.Settle();
+                MovePointer(host, words);
                 break;
             case "focus":
                 host.Focus(words[Arg(words, 1)], LastRoleAt(words, 2));
@@ -989,19 +994,7 @@ public static partial class HeadlessScript
 
     private static void Hover(HeadlessHost host, List<string> words, TextWriter output)
     {
-        // hover "name" [role], or hover x y as move takes it.
-        if (words.Count >= 3 && IsNumber(words[1]) && IsNumber(words[2]))
-        {
-            host.PointerMove(Num(words[1]), Num(words[2]));
-        }
-        else
-        {
-            SemanticNode node = host.Find(words[Arg(words, 1)], LastRoleAt(words, 2));
-            host.PointerMove(
-                node.Bounds.X + (node.Bounds.Width / 2), node.Bounds.Y + (node.Bounds.Height / 2));
-        }
-
-        host.Settle();
+        MovePointer(host, words);
         output.WriteLine($"cursor {host.TextInput.Cursor}");
     }
 
@@ -1039,7 +1032,17 @@ public static partial class HeadlessScript
         }
 
         bool settle = !TakeNoSettle(words, 2);
-        host.Type(RestOf(words, Arg(words, 1))); // type Why does it flake? types all of it
+        double? over = words.Count > 2 && IsSetting(words[^1], "over") ? TakeSetting(words, "over") : null;
+        string text = RestOf(words, Arg(words, 1)); // type Why does it flake? types all of it
+        if (over is null)
+        {
+            host.Type(text);
+        }
+        else
+        {
+            host.Hand.Type(text, over);
+        }
+
         if (settle)
         {
             host.Settle();

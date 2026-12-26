@@ -1804,7 +1804,52 @@ capture shot.png                    # or shot shot.png
 shot order.png "Order" group        # scrolled into view and cut to the element and 24 px round it (pad=N for more)
 click "Restart" nosettle            # don't wait for what the click starts (key and type take it too)...
 film morph.png 0.3 "Restarting" pad=60  # ...and render each frame of the next 0.3 s into one sheet, cut to an element and 60 px round it
+record demo.mp4 blur=4              # from here every frame goes into a video, until record stop (see below)
+move "Send" over=0.5                # the pointer to the middle of an element, taking half a second; move 420 310 to a point
+type "Shipped it" over=1.2          # letter by letter, the last at 1.2 s
+zoom "Message" 2 over=0.8           # the video closes in on an element, twice the size; zoom out goes back
 ```
+
+### Recording a video
+
+`record` films the app as the script drives it, for a README, a bug report or a demo that is made again with each
+release:
+
+```text
+size 1920 1080
+record demo.mp4 blur=4
+move "New message" over=0.5
+click "New message"
+type "Shipped it" over=1.2
+zoom "Message" 2 over=0.8
+advance 1
+record stop
+```
+
+```csharp
+using (Recording film = host.Record("demo.mp4", blur: 4))
+{
+    film.Move("New message", over: 0.5);
+    film.Click("New message");
+    film.Type("Shipped it", over: 1.2);
+    film.Zoom("Message", 2, over: 0.8);
+    film.Wait(1);
+}
+```
+
+- **Every frame is there.** The clock is the script's, so a slow machine takes longer to record and drops nothing.
+  `fps=` is 60 unless given.
+- **A pointer is drawn and takes its time.** While recording, a click travels to what it presses and `type` writes a
+  letter at a time. Without a recording both happen at once, as before.
+- **The camera works on the finished picture.** The window is drawn at twice its size, so a zoom up to 2 is sharp, and
+  the app's own layout never changes.
+- **`blur=4`** draws four moments in each frame and mixes them, so what moves blurs. It takes four times as long;
+  8 is smoother for something fast.
+- **A command waits half a second at most for motion**, so an app that never rests still films. `advance 1` holds
+  for longer.
+- **An .mp4 needs [ffmpeg](https://ffmpeg.org) on the PATH.** It isn't part of CushtyUI. A folder in place of the
+  file (`record frames`) gets a numbered PNG a frame and needs nothing.
+- `size` and `scale` come before `record`: a video has one size from start to end. There is no sound.
 
 Published builds keep the script, `check` and the inspector, so an agent can drive the binary that ships.
 They stay off until asked for: `--headless` asks, and Ctrl+Shift+I opens the inspector only with
