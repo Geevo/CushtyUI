@@ -63,7 +63,8 @@ internal sealed class Mp4File : FrameWriter
 {
     private readonly string _path;
     private readonly Process _ffmpeg;
-    private readonly Task<string> _errors;
+    private readonly Thread _listener; // to what ffmpeg says is wrong, so it never waits to be heard
+    private string _errors = "";
 
     public Mp4File(string path, int width, int height, int fps, string encoder = "ffmpeg")
     {
@@ -104,7 +105,8 @@ internal sealed class Mp4File : FrameWriter
                     + "(a name with no extension) for a PNG a frame.");
         }
 
-        _errors = _ffmpeg.StandardError.ReadToEndAsync();
+        _listener = new Thread(() => _errors = _ffmpeg.StandardError.ReadToEnd()) { IsBackground = true };
+        _listener.Start();
     }
 
     public override void Write(RgbaImage frame)
@@ -139,6 +141,9 @@ internal sealed class Mp4File : FrameWriter
         _ffmpeg.Dispose();
     }
 
-    private InvalidOperationException Failed() =>
-        new($"ffmpeg couldn't write {_path}: {_errors.GetAwaiter().GetResult().Trim()}");
+    private InvalidOperationException Failed()
+    {
+        _listener.Join();
+        return new InvalidOperationException($"ffmpeg couldn't write {_path}: {_errors.Trim()}");
+    }
 }

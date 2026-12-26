@@ -63,31 +63,11 @@ internal static class Deflate
         return output;
     }
 
-    // Every piece's block, made by this thread and as many of the pool's as there are cores for. The pool is used by
-    // hand because Parallel.For adds 188 KB to every app.
     private static byte[][] Blocks(byte[] data)
     {
         var pieces = new byte[Math.Max(1, (data.Length + PieceSize - 1) / PieceSize)][];
-        var left = new CountdownEvent(pieces.Length);
-        int taken = 0;
-        int helpers = OperatingSystem.IsBrowser() ? 0 : Math.Min(pieces.Length, Environment.ProcessorCount) - 1;
-        for (int helper = 0; helper < helpers; helper++)
-        {
-            ThreadPool.UnsafeQueueUserWorkItem(_ => Work(), null);
-        }
-
-        Work();
-        left.Wait();
+        SharedWork.Run(pieces.Length, piece => pieces[piece] = Block(data, piece));
         return pieces;
-
-        void Work()
-        {
-            while (Interlocked.Increment(ref taken) - 1 is int piece && piece < pieces.Length)
-            {
-                pieces[piece] = Block(data, piece);
-                left.Signal();
-            }
-        }
     }
 
     // One piece as a block of its own, ended on a whole byte so the next can follow it.

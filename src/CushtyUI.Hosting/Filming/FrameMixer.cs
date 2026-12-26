@@ -10,6 +10,7 @@ namespace CushtyUI.Hosting.Filming;
 internal sealed class FrameMixer(int width, int height)
 {
     private const int Channels = 3;
+    private const int RowsAPiece = 32; // what one thread mixes at a time
     private readonly float[] _sum = new float[width * height * Channels];
     private readonly Samples _across = new(width);
     private readonly Samples _down = new(height);
@@ -23,7 +24,14 @@ internal sealed class FrameMixer(int width, int height)
     {
         _across.Take(view.X * scale, view.Width * scale, picture.Width);
         _down.Take(view.Y * scale, view.Height * scale, picture.Height);
-        Parallel.For(0, height, y => AddRow(picture, y));
+        SharedWork.Run((height + RowsAPiece - 1) / RowsAPiece, piece =>
+        {
+            int end = Math.Min(height, (piece + 1) * RowsAPiece);
+            for (int y = piece * RowsAPiece; y < end; y++)
+            {
+                AddRow(picture, y);
+            }
+        });
         _pictures++;
     }
 
