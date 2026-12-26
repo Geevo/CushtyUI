@@ -163,6 +163,8 @@ public static partial class HeadlessScript
           help                          the commands on one screen
           help <command>...             all that each takes (help click expect)
           help all                      this text
+          restart                      starts the app again, its data as at a start, in a session --ask keeps;
+                                       the window's size and theme and the tabs shown come back
           quit
         Where several elements have a name, #n after it picks the nth as an error lists them: click "Rename" #2.
         Lines starting with # are comments.
@@ -283,7 +285,10 @@ public static partial class HeadlessScript
             if (interactive && LiveEdits.UnderWatch)
             {
                 string picture = Path.Combine(AppContext.BaseDirectory, "headless-changed.png");
-                edits = new LiveEdits(SourceEdits.OfThisApp(), SessionPlace.OfThisApp(), picture);
+                edits = new LiveEdits(SourceEdits.OfThisApp(), SessionPlace.OfThisApp(), picture)
+                {
+                    CanRestart = asked != null,
+                };
                 // The app started again for an edit reads on from the same pipe.
                 input = Console.IsInputRedirected && asked == null
                     ? new PipedLines(Console.OpenStandardInput())
@@ -363,6 +368,12 @@ public static partial class HeadlessScript
             if (trimmed.Length == 0 || trimmed[0] == '#')
             {
                 continue;
+            }
+
+            if (trimmed == "restart" && edits is { CanRestart: true })
+            {
+                edits.Restart(output);
+                return result;
             }
 
             string? behind = trimmed is "quit" or "exit" ? null : edits?.WaitForPatch(host, trimmed);

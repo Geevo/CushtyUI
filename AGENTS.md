@@ -25,7 +25,7 @@ dotnet run --project samples/Gallery -- --ask 'click "Inbox" tab; check'
 The first ask builds and starts it (25 s for the Gallery from nothing, about 5 s after that), later ones answer in about
 1 s, or 0.2 s when the built app is asked directly (`samples/Gallery/bin/Debug/net10.0/Gallery --ask 'check'`). After an
 edit the answer says what changed on the page, where a picture of it is and which problems it brought; one that
-doesn't compile answers with the error. `--ask 'quit'` ends it.
+doesn't compile answers with the error. `--ask 'restart'` starts its data afresh, `--ask 'quit'` ends it.
 
 `dotnet build -v:q -nologo` prints the errors and little else. The same by hand, the app reading commands appended to a
 file (each echoed in the log with `ok` or `error:` after it, about 0.1 s a command, `quit` ends it):

@@ -103,6 +103,9 @@ public static partial class HeadlessScript
             case "remote":
                 SetRemote(host, words);
                 break;
+            case "restart":
+                throw new InvalidOperationException(
+                    "restart is for a session --ask keeps: run a script again to start its app again");
             case "click":
                 Click(host, words);
                 break;

@@ -25,6 +25,21 @@ public partial class SessionPlaceTests
         await Assert.That(after.Sent).IsEqualTo(0); // an ordinary click isn't done again
     }
 
+    // In a session --ask keeps, which starts the app again as it closes.
+    [Test]
+    public async Task ARestartAskedForIsBackAtItsTabWithItsDataAfresh()
+    {
+        using var session = new Session();
+        string before = session.Run("click \"Drafts\" tab\nrestart\nclick \"Send\"", out ViewsApp app);
+        await Assert.That(before).EndsWith(AskedLines.Restarts + Environment.NewLine);
+        await Assert.That(app.Sent).IsEqualTo(0); // what comes after it is for the app started again
+
+        string printed = session.Run("stats", out ViewsApp after);
+        await Assert.That(printed).StartsWith("note: the app started again; back to \"Drafts\".");
+        await Assert.That(printed).DoesNotContain("restart"); // once
+        await Assert.That(after.View).IsEqualTo(1);
+    }
+
     [Test]
     public async Task ATabThatWentIsSaidAndTheRestIsBack()
     {
@@ -166,7 +181,7 @@ public partial class SessionPlaceTests
             using var host = new HeadlessHost(
                 app, new HeadlessOptions { Width = 400, Height = 300, Fonts = _fonts });
             var output = new StringWriter();
-            var edits = new LiveEdits(new SourceEdits([], DateTime.UtcNow), Place());
+            var edits = new LiveEdits(new SourceEdits([], DateTime.UtcNow), Place()) { CanRestart = true };
             HeadlessScript.Execute(
                 host, new StringReader(script), output, interactive: true, echo: true, edits);
             return output.ToString();

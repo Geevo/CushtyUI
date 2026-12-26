@@ -18,20 +18,36 @@ internal sealed class LiveEdits(SourceEdits edits, SessionPlace? place = null, s
     private TimeSpan _slowest;
     private DateTime _told;
     private PageElement? _page;
+    private bool _restarts;
 
     /// <summary>Whether <c>dotnet watch</c> started this app and patches it.</summary>
     public static bool UnderWatch => HotReload.On && Environment.GetEnvironmentVariable("DOTNET_WATCH") == "1";
 
     /// <summary>
-    /// Whether an edit was patched in that the page already open can't run (<see cref="HotReload.AddedField"/>).
+    /// Whether the app has to start again: a command asked for it, or an edit was patched in that the page already
+    /// open can't run (<see cref="HotReload.AddedField"/>).
     /// </summary>
-    public bool NeedsRestart => HotReload.AddedField != null;
+    public bool NeedsRestart => _restarts || HotReload.AddedField != null;
+
+    /// <summary>Whether something starts the app again when it closes, as <c>--ask</c> does.</summary>
+    public bool CanRestart { get; init; }
 
     /// <summary>Where the session is, for the app started again to go back to.</summary>
     public SessionPlace? Place => place;
 
     /// <summary>The file a picture of what an edit changed goes to, or null for none.</summary>
     public string? Picture => picture;
+
+    /// <summary>
+    /// Has the app started again once it closes, back at its <see cref="Place"/> with its data afresh.
+    /// </summary>
+    public void Restart(TextWriter output)
+    {
+        _restarts = true;
+        place?.Wait(SessionPlace.Restart);
+        output.WriteLine(AskedLines.Restarts);
+        output.Flush();
+    }
 
     /// <summary>Keeps the page as a command left it, to compare with once it's patched.</summary>
     public void Remember(HeadlessHost host) => _page = PageOf(host);

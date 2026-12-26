@@ -20,6 +20,9 @@ internal sealed class AskedLines(string file, TextWriter output, TimeSpan idle) 
     /// <summary>What the log says once an ask's commands have run, with its number.</summary>
     public const string Answered = "#answered ";
 
+    /// <summary>What the log says when a command has the app start again.</summary>
+    public const string Restarts = "#restarts";
+
     /// <summary>What the name of the file ends in that keeps how far this one was read.</summary>
     public const string ReadFile = ".read";
 

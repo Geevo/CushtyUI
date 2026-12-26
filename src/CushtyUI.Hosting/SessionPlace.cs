@@ -9,6 +9,9 @@ namespace CushtyUI.Hosting;
 /// </summary>
 internal sealed class SessionPlace(string file)
 {
+    /// <summary>The command that starts the app again, waiting in the place while it does.</summary>
+    public const string Restart = "restart";
+
     private const string Setting = "setting ";
     private const string Tab = "tab ";
     private const string TreeItem = "treeitem ";
@@ -67,10 +70,11 @@ internal sealed class SessionPlace(string file)
             }
         }
 
+        bool wasAsked = waiting == Restart;
         if (lines.Length > 0)
         {
             output.WriteLine(
-                "note: an edit restarted the app"
+                (wasAsked ? "note: the app started again" : "note: an edit restarted the app")
                     + (back.Count > 0 ? "; back to " + string.Join(", ", back) : "")
                     + (lost.Count > 0 ? "; no longer there: " + string.Join(", ", lost) : "")
                     + ". What was typed, scrolled or opened is as at a start");
@@ -78,7 +82,7 @@ internal sealed class SessionPlace(string file)
         }
 
         Save(host);
-        return waiting;
+        return wasAsked ? null : waiting;
     }
 
     /// <summary>A command ran: kept when it says how the window is.</summary>

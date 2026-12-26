@@ -65,8 +65,9 @@ needs the C++ build tools NativeAOT asks for. Every layout call, control, colour
    `check` prints one line a problem with `file:line` and the fix. `find "Add"` says where an element is and which line
    made it. `help` is one screen, `help expect click` says all those two take.
 3. Before you finish: `--ask 'sweep'` checks every size, light and dark, and `--ask 'theme light; shot shot.png'`
-   takes a picture: look at it. `--ask 'quit'` ends the session; an edit that restarts the app starts its data afresh.
-4. What a call takes is a line in `docs/calls.txt` in this package: `grep "^Confirm(" calls.txt`, `grep "^\.Scroll" calls.txt` for a setting
+   takes a picture: look at it. An edit keeps the data the page holds:
+   `--ask 'restart; check'` starts the app again with what it starts with. `--ask 'quit'` ends the session.
+4. What a call takes is a line in `docs/calls.txt` in this package: `grep "^Confirm(" calls.txt`, `grep "^Scroll" calls.txt` for a setting
    chained after an element.
 
 ## A page

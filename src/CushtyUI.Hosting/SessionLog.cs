@@ -19,7 +19,7 @@ internal sealed class SessionLog
     public bool Ended { get; private set; }
 
     /// <summary>
-    /// The app closed, or is about to, for an edit it has to start again for: it does when a file is saved.
+    /// The app closed, or is about to, to start again, for an edit or as asked: it does when a file is saved.
     /// </summary>
     public bool NeedsRestart { get; private set; }
 
@@ -54,7 +54,7 @@ internal sealed class SessionLog
             return false;
         }
 
-        if (line.StartsWith(HotReload.NeedsRestart, StringComparison.Ordinal))
+        if (line == AskedLines.Restarts || line.StartsWith(HotReload.NeedsRestart, StringComparison.Ordinal))
         {
             NeedsRestart = true;
             return false;
