@@ -2,7 +2,8 @@
 # runner has a GPU, and the whole suite drawn in software takes far too long, so it runs with nothing drawn (a test
 # that looks at a picture is skipped), then the renderers' own tests run in software (WARP, lavapipe). Run the suite
 # on a PC with a GPU before a merge that changes how something looks. The packages are made too, and an app on them
-# published and run on both and on a Mac; the Mac's own tests are mac.yml, run by hand.
+# published and run on both, and on a Mac before a release and when this is run by hand: GitHub is often short of Macs,
+# and a run that gets none in 15 minutes fails. The Mac's own tests are mac.yml, run by hand.
 name: ci
 
 # A change to these alone runs nothing. The other docs are read by the tests or go in the packages, so they do.
@@ -102,13 +103,17 @@ jobs:
           path: artifacts/packages/*.nupkg
           if-no-files-found: error
 
-  # The packages as someone new meets them: the template's app made, published with NativeAOT and run, on each system.
+  # The packages as someone new meets them: the template's app made, published with NativeAOT and run, on each system
+  # (a Mac only for a release's tag or a run by hand).
   try:
     needs: pack
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-latest, macos-latest]
+        os: >-
+          ${{ fromJSON((startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch')
+          && '["windows-latest", "ubuntu-latest", "macos-latest"]'
+          || '["windows-latest", "ubuntu-latest"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     env:
