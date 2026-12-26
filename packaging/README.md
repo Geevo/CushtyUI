@@ -53,17 +53,21 @@ public sealed partial class HelloApp : App
 `dotnet run` starts it. `dotnet publish -r win-x64` makes one executable, which
 needs the C++ build tools NativeAOT asks for. Every layout call, control, colour and script command is in
 `docs/cushtyui.md` in this package (the first build prints its path): search it rather than reading it whole.
+`docs/calls.txt` has a line for each call, with what it takes.
 
 ## The loop
 
-1. `dotnet build -v:q -nologo`. Warnings are errors. A `CUSHTYnnn` error says what to write instead: do that.
-2. `dotnet run -- --headless -c "size 900 600; check; sweep; shot shot.png"`, then look at `shot.png`. `check`
-   prints one line a problem with `file:line` and the fix; `sweep` checks every size and light and dark. Drive it
-   first to check a state: `-c "typeinto \"Name\" \"Milk\"; key Enter; check; shot added.png"`.
-3. `help` in a script lists the commands; `find "Add"` and `tree "Name" depth=2` say where an element is and which
-   line made it; `click "Remove Milk" button`. `expect "name" [role] <state>` needs a state: `present`, `gone`,
-   `checked`, `focused`, `value=Milk` and more. The window follows the system's light or dark, and `sweep` leaves it
-   so: `theme light` or `theme dark` before a `shot` picks one.
+1. `dotnet run -- --ask 'check'` builds the app, runs commands in a window you can't see and prints their answer.
+   The first ask starts a session (about 5 s); it stays open, takes up each edit as you save it and answers in about
+   1 s, so ask after every edit. An answer that starts with `note: the code was patched` says what the edit changed,
+   where a picture of it is and which problems it brought. A `CUSHTYnnn` error says what to write instead: do that.
+2. Commands go together with `;`: `--ask 'click "Add" button; typeinto "Name" "Milk"; key enter; expect "Milk" present'`.
+   `check` prints one line a problem with `file:line` and the fix. `find "Add"` says where an element is and which line
+   made it. `help` is one screen, `help expect click` says all those two take.
+3. Before you finish: `--ask 'sweep'` checks every size, light and dark, and `--ask 'theme light; shot shot.png'`
+   takes a picture: look at it. `--ask 'quit'` ends the session; an edit that restarts the app starts its data afresh.
+4. What a call takes is a line in `docs/calls.txt` in this package: `grep "^Confirm(" calls.txt`, `grep "^\.Scroll" calls.txt` for a setting
+   chained after an element.
 
 ## A page
 

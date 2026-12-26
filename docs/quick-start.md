@@ -6,7 +6,7 @@
 > Apps describe the window from state in `Render()`, a container's children nested in its `using` block and its
 > settings chained after the call, and change state in `[Command]` methods; steady frames allocate nothing.
 
-Every app runs headless from a script (`--headless -c "check; shot a.png"`), so an agent can find elements,
+Every app runs headless from a script (`dotnet run -- --ask 'check; shot a.png'`), so an agent can find elements,
 drive them, check a page for problems with file and line, and look at screenshots without a display.
 
 ## A new app
@@ -98,15 +98,17 @@ its own content (a text, a command and a label) and its
 `id:`, `role:` and `label:`; how it's laid out, looks and acts chains after it, layout first, then look, then
 input: `Row(id: note.Id).Gap(8).PadX(12).PadY(8).Fill(Colors.Surface).Border(1, Colors.Border).Radius(8).OnClick(OpenCommand)`.
 A value that may be absent can stay in the chain: a setter given null does nothing (`.TextColor(bad ? Colors.Error : null)`),
-and one that turns something on takes a bool (`.Center(centred)`, `.Muted(done)`); one value of several worked
+and one that turns something on takes a bool (`.Center(centred)`, `.Muted(done)`), but for scrolling
+(`.Scroll(narrow ? ScrollMode.Vertical : ScrollMode.None)`); one value of several worked
 out from state takes the long form, `.TextSize(compact ? TextSize.Small : TextSize.Body)`, not `.Small()`. A `[Command]` method in a partial
 class becomes `AddCommand`, `RemoveCommand(id)` for one taking a value and `MoveCommand(card, -1)` for one taking
 two; the window renders again after each.
 A field given no command (`DateField(_from, label: "From")`) keeps its own value and re-renders as it changes;
 so does a table (`Table(state, count, id: "files")`), which keeps its selection and sort.
 
-`dotnet run -- --headless -c "size 900 600; check; sweep; shot a.png"` checks it; the package's README (AGENTS.md in the repository) has the loop and a session
-kept open (`tail -f cmds.txt | dotnet run --no-build -- --headless > out.log`, 0.1 s a command, not 5 to 8 s a run).
+`dotnet run -- --ask 'size 900 600; check; sweep; shot a.png'` checks it, in a session the first ask starts and the next ones
+find open: an edit is in it as soon as it's saved, and an answer takes about 1 s. The package's README (AGENTS.md in the
+repository) has the loop. What a call takes is a line of the package's `docs/calls.txt`: `grep "^Table(" calls.txt`.
 A card titled by bold text first in it (or `.Role(Role.Heading)`) is named by it: `shot c.png "Ingredients" group`. `theme light` or
 `theme dark` picks one; a script types only into what has focus (`click "Email" textfield; type "a@b.c"`, or
 `typeinto "Email" "a@b.c"`); `tree :41` shows what line 41 of your page made; `expect "Order 3" option selected`,
@@ -301,7 +303,11 @@ means the dialog's element (`click "Refund" button`).
   `using (Within(Button("Sort", ToggleSortCommand))) { if (_sorting) { using (Menu().OnDismiss(ToggleSortCommand)) { ... } } }`.
   Choosing a menu item closes the menu, by its `OnDismiss`; a `MenuCheck` leaves it open. An app styled like a web page sets
   `ClickCursor = PointerCursor.Pointer` for the hand over what can be clicked; a chromeless top bar takes
-  `.WindowDrag()`. A dialog that closes on a press outside it, as a picker does: `Dialog().OnDismiss(CloseCommand)
+  `.WindowDrag()`. A question is `Confirm("Remove Milk?", "It can't be undone.", "Remove", RemoveCommand, CancelCommand)`,
+  whose other button always says Cancel. A dialog with buttons of your own, shown while a field says so:
+  `if (_renaming) { using (Dialog().OnDismiss(CancelCommand)) { DialogTitle("Rename"); TextField(_name, label: "Name").FillWidth();
+  using (Row().Gap(8).Justify(Justify.End)) { Button("Keep it", CancelCommand); Button("Rename", RenameCommand, ButtonKind.Primary).Default(); } } }`.
+  A dialog that closes on a press outside it, as a picker does: `Dialog().OnDismiss(CloseCommand)
   .DismissOnScrim()` (the command palette does), and one over the whole window: `Dialog().FillWindow()`. A light through a text's glyphs, for "Working…":
   `Text("Working").Loop(LoopKind.Shimmer, 2)`.
 - More state: `new TextEditor { Multiline = true }` for a text area (give it a Height or MinHeight), a code
@@ -315,7 +321,8 @@ means the dialog's element (`click "Refund" button`).
   out `.OnDismiss`, which would take the focus from it);
   `.LineNumbers()` and `.Wrap(false)` (long lines scroll across instead of wrapping); `.ReadOnly()` to read, select
   and copy but not edit (a code viewer);
-  `NumberField(new NumberState(value: 4, min: 1, max: 24))` (no command needed), read `.Value`, set with `.Set(6)`;
+  `NumberField(new NumberState(value: 4, min: 1, max: 24))` (no command needed), read `.Value`, set with `.Set(6)`,
+  which always holds a number (cleared, it goes back to the one before);
   an exact amount is `DecimalField(_price)` with `_price = new DecimalState(12.50m, currency: "£")` (the sign is
   optional), its `.Value` a `decimal`;
   `ChipField(chips, suggestions, TagsCommand)` with `chips = new ChipState()`, `chips.Chips` the list, `chips.Event` in

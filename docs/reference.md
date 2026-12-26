@@ -1662,10 +1662,26 @@ note: the code was patched (hot reload) and the windows rendered again
   picture of it: bin/Debug/net10.0/headless-changed.png (98x55)
 ```
 
-An edit that can't be patched (a field's type, a new base class) restarts the app, about 7 s for the Gallery. The
+An edit that can't be patched (a field's type, a new base class) restarts the app, about 7 s for the Gallery. So does a
+new field with a value (`_name = new()`) under `--ask`: a page already open has the field without the value, as its
+constructor has run. In a session kept by hand the app closes there, and starts again at the next save. The
 session goes on at the same size, theme, language and scales with the same tabs, sidebar page and tree row
 selected, and runs the command that was waiting. Other clicks aren't done again, as one may have saved or sent
 something: what was typed, scrolled or opened is as at a start.
+
+Problems `check` finds that it didn't before the edit are listed under what changed, with their lines and fixes.
+
+`--ask` keeps such a session for you. The first ask starts it (4 s for a small app), later ones find it open:
+
+```bash
+dotnet run --project samples/Gallery -- --ask 'click "Inbox" tab; check'
+```
+
+It prints the commands' answer alone and exits with 1 when one failed. An app that doesn't compile, or fails as it
+starts, answers with why. Paths are relative to the folder it's asked from, and two asks at once take turns. The session
+is built in the project's `obj/live`, so it never holds the app's own build locked. `dotnet run` checks the build first,
+about 1 s an ask; the built app asked directly (`bin/Debug/net10.0/Gallery --ask 'check'`) answers in about 0.2 s. `quit`
+ends the session, and so does half an hour with nothing asked.
 
 ```bash
 dotnet watch --project samples/Gallery
@@ -1932,7 +1948,8 @@ Every command prints `ok` or `error: ...` (a lookup that finds nothing lists up 
 that finds several lists them, and `tree "name"` prints each; with a dialog open, a name means the dialog's
 element). A request from the app that matched nothing, a `Focus`, `ScrollIntoView` or `ScrollToRow` whose id no
 element has, prints `note: ...` before the `ok` of the command that caused it. `help` lists
-them all. `CUSHTY_HEADLESS_GPU=0` runs with no GPU (everything but `capture`), in an app's own tests too: a build
+the commands on one screen, `help click` says all that `click` takes and `help all` prints everything. A `tree` past
+6,000 characters is an outline, as deep as fits; `tree "name"` opens a part and `depth=all` the whole. `CUSHTY_HEADLESS_GPU=0` runs with no GPU (everything but `capture`), in an app's own tests too: a build
 machine with none draws in software, which is most of a test's time.
 `CUSHTY_HEADLESS_SCALE=1.5` sets the pixel density, and `CUSHTY_HEADLESS_SHUFFLE=random` (or a seed) runs the rest
 of awaiting commands shuffled, printing the seed. In tests, `HeadlessHost` does the same from C#

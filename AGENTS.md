@@ -16,9 +16,19 @@ Every app built on `DesktopHost` runs headless from a script, NativeAOT and publ
 dotnet run --project samples/Gallery -- --headless -c "size 1000 640; check; shot /tmp/page.png"
 ```
 
-`dotnet build -v:q -nologo` prints the errors and little else. Each `dotnet run` costs 5 to 8 s before the first
-command; to try many commands on one build, keep a session open, the app reading commands appended to a file
-(each echoed in the log with `ok` or `error:` after it, about 0.1 s a command, `quit` ends it):
+Better, ask a session that stays open and takes up each edit as it's saved:
+
+```bash
+dotnet run --project samples/Gallery -- --ask 'click "Inbox" tab; check'
+```
+
+The first ask builds and starts it (25 s for the Gallery from nothing, about 5 s after that), later ones answer in about
+1 s, or 0.2 s when the built app is asked directly (`samples/Gallery/bin/Debug/net10.0/Gallery --ask 'check'`). After an
+edit the answer says what changed on the page, where a picture of it is and which problems it brought; one that
+doesn't compile answers with the error. `--ask 'quit'` ends it.
+
+`dotnet build -v:q -nologo` prints the errors and little else. The same by hand, the app reading commands appended to a
+file (each echoed in the log with `ok` or `error:` after it, about 0.1 s a command, `quit` ends it):
 
 ```bash
 : > cmds.txt; tail -f cmds.txt | timeout 1800 dotnet run --project samples/Gallery --no-build -- --headless > out.log &
@@ -63,7 +73,7 @@ The loop for a page you wrote:
    and the slowest command and Render, named, since `measure`: `Gallery --live 'click "Inbox" tab; wait 1; wheel "Inbox" list 3; measure; wheel "Inbox" list 10; quit'`.
    `--live help` lists its commands. The benchmarks in docs/reference.md are such scripts.
 
-`help` in the script lists every command. From C#, `HeadlessHost` does the same (`host.Check()`,
+`help` in the script lists the commands on one screen, `help click` says all that one takes and `help all` everything. From C#, `HeadlessHost` does the same (`host.Check()`,
 `host.Click("Save", Role.Button)`, `host.Capture()`).
 
 ## The compiler finds the rest
