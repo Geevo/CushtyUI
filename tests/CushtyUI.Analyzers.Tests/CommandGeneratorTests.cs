@@ -69,6 +69,34 @@ public class CommandGeneratorTests
     }
 
     [Test]
+    public async Task ACommandTakesNullWhereItsMethodDoes()
+    {
+        const string Rooms = """
+            using CushtyUI;
+            public sealed partial class RoomsPage
+            {
+                public string? Shown = "Kitchen";
+                [Command] private void Show(string? room) => Shown = room;
+                [Command] private void Move(UiContext ui, string? room, int by) { }
+                public Command[] Commands() => [MoveCommand(null, 1), ShowCommand(null)];
+            }
+            """;
+        (Compilation compiled, ImmutableArray<Diagnostic> found) = Run(Rooms);
+        await Assert.That(found).IsEmpty();
+        // CS8625, null given to a string, is a warning, and the error an app with warnings as errors sees.
+        await Assert.That(string.Join("\n", compiled.GetDiagnostics()
+            .Where(diagnostic => diagnostic.Severity >= DiagnosticSeverity.Warning))).IsEqualTo("");
+
+        using var image = new MemoryStream();
+        compiled.Emit(image);
+        Type type = System.Reflection.Assembly.Load(image.ToArray()).GetType("RoomsPage")!;
+        object page = Activator.CreateInstance(type)!;
+        var commands = (Command[])type.GetMethod("Commands")!.Invoke(page, null)!;
+        commands[1].Invoke(null!, page);
+        await Assert.That(type.GetField("Shown")!.GetValue(page)).IsNull();
+    }
+
+    [Test]
     public async Task AMethodThatCantBeACommandIsAnError()
     {
         const string Wrong = """

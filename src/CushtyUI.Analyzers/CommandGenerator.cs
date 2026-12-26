@@ -43,6 +43,11 @@ public sealed class CommandGenerator : IIncrementalGenerator
         context.RegisterSourceOutput(all, static (output, found) => Emit(output, found));
     }
 
+    // With the ? of a reference that may be null, which the plain format leaves out: Show(string? room) is a command
+    // that takes null too.
+    private static readonly SymbolDisplayFormat ValueFormat = SymbolDisplayFormat.FullyQualifiedFormat
+        .AddMiscellaneousOptions(SymbolDisplayMiscellaneousOptions.IncludeNullableReferenceTypeModifier);
+
     private static CommandMethod Describe(IMethodSymbol method, SyntaxNode node)
     {
         INamedTypeSymbol type = method.ContainingType;
@@ -55,7 +60,7 @@ public sealed class CommandGenerator : IIncrementalGenerator
             method.Name,
             Accessibility(method.DeclaredAccessibility),
             context,
-            [.. values.Select(value => value.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat))],
+            [.. values.Select(value => value.Type.ToDisplayString(ValueFormat))],
             [.. values.Select(value => value.Name)],
             problem,
             node.GetLocation());
