@@ -2,9 +2,10 @@ namespace CushtyUI.Hosting;
 
 /// <summary>
 /// Keeps a headless session under <c>dotnet watch</c> in step with the source: a command sent straight after an edit
-/// is saved waits for its patch, rather than answering from the page as it was, and says so when none comes.
+/// is saved waits for its patch, rather than answering from the page as it was, and says so when none comes. An edit
+/// that restarts the app instead brings it back to its <see cref="Place"/>.
 /// </summary>
-internal sealed class LiveEdits(SourceEdits edits)
+internal sealed class LiveEdits(SourceEdits edits, SessionPlace? place = null)
 {
     // The first patch of a session loads the compiler, and one for a new file its project; another takes a fraction
     // of a second.
@@ -20,11 +21,22 @@ internal sealed class LiveEdits(SourceEdits edits)
     /// <summary>Whether <c>dotnet watch</c> started this app and patches it.</summary>
     public static bool UnderWatch => HotReload.On && Environment.GetEnvironmentVariable("DOTNET_WATCH") == "1";
 
+    /// <summary>Where the session is, for the app started again to go back to.</summary>
+    public SessionPlace? Place => place;
+
     /// <summary>
     /// Waits until the running code has every edit saved so far: null then, or what to say when it hasn't been
-    /// patched with the last one in the time a patch takes.
+    /// patched with the last one in the time a patch takes. <paramref name="command"/> is the one to run then, or in
+    /// the app started again when that's how the edit is taken up.
     /// </summary>
-    public string? WaitForPatch(HeadlessHost host)
+    public string? WaitForPatch(HeadlessHost host, string command)
+    {
+        string? behind = Wait(host, command);
+        place?.Wait(null);
+        return behind;
+    }
+
+    private string? Wait(HeadlessHost host, string command)
     {
         while (true)
         {
@@ -38,6 +50,7 @@ internal sealed class LiveEdits(SourceEdits edits)
             TimeSpan waited = DateTime.UtcNow - (edits.LatestMayBeIn ? host.Patched : edits.Saved);
             if (waited < Limit)
             {
+                place?.Wait(command);
                 Thread.Sleep(10);
             }
             else if (edits.LatestMayBeIn)

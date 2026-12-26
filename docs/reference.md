@@ -1651,6 +1651,11 @@ is saved waits for its patch (0.3 s; 3 s for a session's first). With no patch i
 the code doesn't compile, the command isn't run: `error: the window is older than Team.cs, saved 2.0 s ago`. Sent again
 it runs on the window as it is, with a note.
 
+An edit that can't be patched (a field's type, a new base class) restarts the app, about 7 s for the Gallery. The
+session goes on at the same size, theme, language and scales with the same tabs, sidebar page and tree row
+selected, and runs the command that was waiting. Other clicks aren't done again, as one may have saved or sent
+something: what was typed, scrolled or opened is as at a start.
+
 ```bash
 dotnet watch --project samples/Gallery
 ```

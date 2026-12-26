@@ -270,7 +270,14 @@ public static partial class HeadlessScript
         // so the log reads as one, and a failed line doesn't end it, as at a terminal, but fails the run at its end.
         try
         {
-            LiveEdits? edits = interactive && LiveEdits.UnderWatch ? new LiveEdits(SourceEdits.OfThisApp()) : null;
+            LiveEdits? edits = null;
+            if (interactive && LiveEdits.UnderWatch)
+            {
+                edits = new LiveEdits(SourceEdits.OfThisApp(), SessionPlace.OfThisApp());
+                // The app started again for an edit reads on from the same pipe.
+                input = Console.IsInputRedirected ? new PipedLines(Console.OpenStandardInput()) : input;
+            }
+
             return Execute(
                 host, input, Console.Out, interactive, echo: interactive && Console.IsInputRedirected, edits);
         }
@@ -327,8 +334,11 @@ public static partial class HeadlessScript
         int result = 0;
         int failed = 0;
         int patches = host.Patches;
-        while (input.ReadLine() is { } line)
+        SessionPlace? place = edits?.Place;
+        string? next = place?.GoBack(host, output, command => Execute(host, Tokenize(command), TextWriter.Null));
+        while ((next ?? input.ReadLine()) is { } line)
         {
+            next = null;
             lineNumber++;
             string trimmed = line.Trim();
             if (trimmed.Length == 0 || trimmed[0] == '#')
@@ -336,7 +346,7 @@ public static partial class HeadlessScript
                 continue;
             }
 
-            string? behind = trimmed is "quit" or "exit" ? null : edits?.WaitForPatch(host);
+            string? behind = trimmed is "quit" or "exit" ? null : edits?.WaitForPatch(host, trimmed);
 
             // dotnet watch patched the code while the script waited for this line: the window rendered again on its
             // own thread's next pass, which a script only runs when a command settles, so this one would read the
@@ -358,6 +368,7 @@ public static partial class HeadlessScript
                 List<string> words = Tokenize(trimmed);
                 if (words[0] is "quit" or "exit")
                 {
+                    place?.Forget();
                     break;
                 }
 
@@ -379,6 +390,7 @@ public static partial class HeadlessScript
                     output.WriteLine("note: " + note);
                 }
 
+                place?.Did(trimmed);
                 output.WriteLine("ok");
             }
             catch (ProblemsFound problems)
@@ -409,9 +421,12 @@ public static partial class HeadlessScript
             output.Flush();
             if (host.QuitRequested)
             {
+                place?.Forget();
                 result = Math.Max(result, interactive ? 0 : NotRun(input, output, lineNumber));
                 break;
             }
+
+            place?.Save(host);
         }
 
         if (!FinishRecording(host, output))

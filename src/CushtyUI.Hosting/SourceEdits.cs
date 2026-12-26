@@ -53,7 +53,7 @@ internal sealed class SourceEdits
         Look();
     }
 
-    /// <summary>The app that is running: each assembly beside it whose debug file names sources on this machine.</summary>
+    /// <summary>The running app: each assembly beside it whose debug file names sources on this machine.</summary>
     public static SourceEdits OfThisApp()
     {
         var sources = new List<CompiledSource>();
@@ -67,7 +67,7 @@ internal sealed class SourceEdits
             }
 
             int before = sources.Count;
-            AddSourcesOf(assembly, sources);
+            sources.AddRange(CompiledInto(assembly).Where(source => File.Exists(source.Path)));
             if (sources.Count > before && File.GetLastWriteTimeUtc(assembly) is var built && built < compiled)
             {
                 compiled = built;
@@ -91,9 +91,6 @@ internal sealed class SourceEdits
 
     /// <summary>A file made since isn't in the running code yet: its project is loaded again first.</summary>
     public bool HasNewFile { get; private set; }
-
-    /// <summary>Whether the running code was compiled from <paramref name="path"/>.</summary>
-    public bool Follows(string path) => _sources.ContainsKey(path);
 
     /// <summary>Reads what has been saved since it last looked.</summary>
     public void Look()
@@ -223,13 +220,17 @@ internal sealed class SourceEdits
         }
     }
 
-    private static void AddSourcesOf(string assembly, List<CompiledSource> into)
+    /// <summary>
+    /// The files <paramref name="assembly"/> was compiled from, by the debug file beside it, but for generated ones.
+    /// </summary>
+    internal static List<CompiledSource> CompiledInto(string assembly)
     {
+        var sources = new List<CompiledSource>();
         using var file = new PEReader(File.OpenRead(assembly));
         if (!file.TryOpenAssociatedPortablePdb(assembly, OpenIfThere, out MetadataReaderProvider? provider, out _)
             || provider == null)
         {
-            return;
+            return sources;
         }
 
         using (provider)
@@ -240,12 +241,14 @@ internal sealed class SourceEdits
             {
                 Document document = reader.GetDocument(handle);
                 string path = reader.GetString(document.Name);
-                if (!path.Contains(generated, StringComparison.Ordinal) && File.Exists(path))
+                if (!path.Contains(generated, StringComparison.Ordinal))
                 {
-                    into.Add(new CompiledSource(path, reader.GetBlobBytes(document.Hash)));
+                    sources.Add(new CompiledSource(path, reader.GetBlobBytes(document.Hash)));
                 }
             }
         }
+
+        return sources;
     }
 
     private static FileStream? OpenIfThere(string path) => File.Exists(path) ? File.OpenRead(path) : null;

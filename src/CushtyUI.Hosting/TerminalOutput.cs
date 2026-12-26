@@ -12,6 +12,7 @@ namespace CushtyUI.Hosting;
 internal static partial class TerminalOutput
 {
     private const uint ParentProcess = unchecked((uint)-1);
+    private const int StandardInput = -10;
     private const int StandardOutput = -11;
     private const int StandardError = -12;
     private const uint UnknownFile = 0;
@@ -20,20 +21,29 @@ internal static partial class TerminalOutput
     /// Prints in the terminal the app was started from, where it has nowhere else to print. Before the first use of
     /// <see cref="Console"/>, which keeps the output it finds then. Started from the desktop, there is no terminal,
     /// and this does nothing.
+    /// <para>Under <c>dotnet watch</c> it belongs to the terminal wherever it prints: a Ctrl+C there is how the app is
+    /// asked to close before it's started again, and one it can't reach is waited for, 5 seconds, then killed.</para>
     /// </summary>
     [SupportedOSPlatform("windows")]
     public static void UseParentTerminal()
     {
+        nint input = GetStdHandle(StandardInput);
         nint output = GetStdHandle(StandardOutput);
         nint error = GetStdHandle(StandardError);
         bool hasOutput = GetFileType(output) != UnknownFile;
         bool hasError = GetFileType(error) != UnknownFile;
-        if ((hasOutput && hasError) || !AttachConsole(ParentProcess))
+        bool watched = Environment.GetEnvironmentVariable("DOTNET_WATCH") == "1";
+        if ((hasOutput && hasError && !watched) || !AttachConsole(ParentProcess))
         {
             return;
         }
 
-        // Attaching may point both at the terminal: one sent to a file or a pipe stays there.
+        // Attaching may point them at the terminal: one sent to a file or a pipe stays there.
+        if (GetFileType(input) != UnknownFile)
+        {
+            SetStdHandle(StandardInput, input);
+        }
+
         if (hasOutput)
         {
             SetStdHandle(StandardOutput, output);

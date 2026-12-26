@@ -175,16 +175,13 @@ public class HotReloadTests
             Skip.Test("a NativeAOT build is never patched, so it looks for no sources");
         }
 
-        string here = ThisFile();
-        if (!File.Exists(here))
-        {
-            Skip.Test("run away from its source");
-        }
-
-        await Assert.That(SourceEdits.OfThisApp().Follows(here)).IsTrue();
+        const string ThisFile = nameof(HotReloadTests) + ".cs";
+        CompiledSource source = SourceEdits.CompiledInto(Path.Combine(AppContext.BaseDirectory, "CushtyUI.Tests.dll"))
+            .Single(source => source.Path.EndsWith(ThisFile, StringComparison.Ordinal));
+        byte[] text = File.ReadAllBytes(Path.Combine(Headless.ProjectDir, ThisFile));
+        await Assert.That(source.Sha256.AsSpan().SequenceEqual(System.Security.Cryptography.SHA256.HashData(text)))
+            .IsTrue();
     }
-
-    private static string ThisFile([System.Runtime.CompilerServices.CallerFilePath] string path = "") => path;
 
     private static int Run(HeadlessHost host, EditedPage page, string script, TextWriter output) =>
         HeadlessScript.Execute(

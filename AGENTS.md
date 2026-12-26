@@ -29,7 +29,8 @@ session, rebuild and start it again after an edit (a build while it runs fails w
 run -- --headless` in place of `dotnet run`, and an edit to a page is patched in (hot reload) and taken up before the
 next command (`note: the code was patched`), which waits for it, so it can be sent as soon as the file is saved. `error: the window is
 older than Team.cs` means the edit isn't in, most often because it doesn't compile: `dotnet watch` prints why in the
-same log. An edit it can't patch restarts the app, back on its first page.
+same log. An edit it can't patch restarts the app (about 7 s), back at its size, theme and tabs; what was typed, scrolled
+or opened has to be done again.
 
 The loop for a page you wrote:
 
