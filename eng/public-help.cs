@@ -166,7 +166,7 @@ internal sealed class CallList(CSharpCompilation all, Dictionary<string, XElemen
     }
 
     private static string Returned(IMethodSymbol method) =>
-        method.ReturnsVoid || method.ReturnType.Name == "Element" ? "" : $": {Named(method.ReturnType)}";
+        method.ReturnsVoid || method.ReturnType.Name == "Element" ? "" : $": {Returned(method.ReturnType)}";
 
     private static bool IsWritten(IParameterSymbol parameter) =>
         !parameter.Name.StartsWith("caller", StringComparison.Ordinal);
@@ -198,6 +198,10 @@ internal sealed class CallList(CSharpCompilation all, Dictionary<string, XElemen
         };
         return $"{text} = {shown}";
     }
+
+    // Any text will do for a parameter, but what comes back is what a local's type has to say.
+    private static string Returned(ITypeSymbol type) =>
+        type.ToDisplayString(Short) is "ReadOnlySpan<char>" ? "ReadOnlySpan<char>" : Named(type);
 
     private static string Named(ITypeSymbol type)
     {
