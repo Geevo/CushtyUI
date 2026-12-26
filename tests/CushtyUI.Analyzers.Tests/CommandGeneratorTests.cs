@@ -97,6 +97,24 @@ public class CommandGeneratorTests
     }
 
     [Test]
+    public async Task ACommandNeedsNoConstructorToRun()
+    {
+        // A hot reload that adds one runs neither the page's constructor nor its static one.
+        const string Counter = """
+            using CushtyUI;
+            public sealed partial class CounterPage
+            {
+                [Command] private void Add() { }
+                [Command] private void Set(int count) { }
+            }
+            """;
+        (Compilation compiled, _) = Run(Counter);
+        INamedTypeSymbol page = compiled.GetTypeByMetadataName("CounterPage")!;
+        await Assert.That(page.GetMembers("AddCommand").Length).IsEqualTo(1);
+        await Assert.That(page.StaticConstructors.Length).IsEqualTo(0);
+    }
+
+    [Test]
     public async Task AMethodThatCantBeACommandIsAnError()
     {
         const string Wrong = """

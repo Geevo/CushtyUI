@@ -312,10 +312,11 @@ public sealed class CommandGenerator : IIncrementalGenerator
                 string call = method.TakesContext
                     ? $"static (target, ui) => target.{method.Name}(ui)"
                     : $"static target => target.{method.Name}()";
-                text.AppendLine(
-                    $"    private static readonly {handler} {field} = {Command}.Named<{handler}>({call}, \"{name}\");");
+                // Made as it's asked for: a hot reload that adds a command runs no static constructor.
+                text.AppendLine($"    private static {handler}? {field};");
+                string made = $"{field} ??= {Command}.Named<{handler}>({call}, \"{name}\")";
                 text.AppendLine($"    /// <summary>Calls <see cref=\"{method.Name}\"/>.</summary>");
-                text.AppendLine($"    {method.Access} {Command} {member} => {Command}.Of(this, {field});");
+                text.AppendLine($"    {method.Access} {Command} {member} => {Command}.Of(this, {made});");
             }
             else
             {
@@ -332,12 +333,12 @@ public sealed class CommandGenerator : IIncrementalGenerator
                 string arguments = string.Join(", ", method.ValueNames.Select(valueName => "@" + valueName));
                 string refs = string.Join(
                     " and ", method.ValueNames.Select(valueName => $"<paramref name=\"{valueName}\"/>"));
-                text.AppendLine(
-                    $"    private static readonly {handler} {field} = {Command}.Named<{handler}>({call}, \"{name}\");");
+                text.AppendLine($"    private static {handler}? {field};");
+                string made = $"{field} ??= {Command}.Named<{handler}>({call}, \"{name}\")";
                 text.AppendLine($"    /// <summary>Calls <see cref=\"{method.Name}\"/> with {refs}.</summary>");
                 text.AppendLine(
                     $"    {method.Access} {Command} {member}({parameters}) => " +
-                    $"{Command}.Of(this, {field}, {arguments});");
+                    $"{Command}.Of(this, {made}, {arguments});");
             }
         }
 
