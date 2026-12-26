@@ -35,6 +35,12 @@ internal sealed partial class Compositor(GlyphCache? glyphCache = null, ImageCac
     /// </summary>
     public const double FontSizeSettle = 0.1;
 
+    /// <summary>
+    /// A transform set again, with no spring, within this many seconds is taken as moving (a camera worked out each
+    /// frame); this long after its last change what is under it is redrawn snapped and sharp.
+    /// </summary>
+    public const double TransformSettle = 0.1;
+
     /// <summary>Wheel scrolling: a short critically damped spring, retargeted by every wheel event.</summary>
     public static readonly SpringSpec ScrollSpring = new(0.18, 0);
 
@@ -166,7 +172,29 @@ internal sealed partial class Compositor(GlyphCache? glyphCache = null, ImageCac
         public float LoopPeriod, LoopFrom, LoopSpan;
         // Degrees added to a spin's angle, so a held or resumed spin goes on from where it was.
         public float SpinTurn;
+        // When it was last set to something else with no spring, and until when that counts as moving.
+        public double SteppedAt, SteppingUntil;
         public bool SpinHeld;           // a spin held still at SpinTurn: nothing moves, so no frames are drawn for it
+    }
+
+    // Notes a transform set with no spring. Set once, it has only been put somewhere. Set again soon after, it is
+    // moving: snapped to pixels each frame, its text would step a pixel at a time.
+    private void StepTransform(ref Xform xform, double time)
+    {
+        if (time > xform.SteppedAt && time - xform.SteppedAt < TransformSettle)
+        {
+            xform.SteppingUntil = time + TransformSettle;
+            SettleAt(xform.SteppingUntil);
+        }
+
+        xform.SteppedAt = time;
+    }
+
+    // Asks for a frame at a time, to draw what stopped changing as it rests.
+    private void SettleAt(double time)
+    {
+        _settleAt = _settlePending ? Math.Max(_settleAt, time) : time;
+        _settlePending = true;
     }
 
     // A spin's angle at a time: its turn plus, unless held, how far the clock has turned it.
@@ -185,7 +213,13 @@ internal sealed partial class Compositor(GlyphCache? glyphCache = null, ImageCac
 
     private static Xform NoXform()
     {
-        var xform = new Xform { OriginX = 0.5f, OriginY = 0.5f };
+        var xform = new Xform
+        {
+            OriginX = 0.5f,
+            OriginY = 0.5f,
+            SteppedAt = double.NegativeInfinity,
+            SteppingUntil = double.NegativeInfinity,
+        };
         xform.Tracks[ScaleX] = new SpringTrack(1);
         xform.Tracks[ScaleY] = new SpringTrack(1);
         for (int channel = 0; channel < XformChannelCount; channel++)
@@ -379,8 +413,8 @@ internal sealed partial class Compositor(GlyphCache? glyphCache = null, ImageCac
     private int _dead; // removed visuals not yet compacted away (see Compact)
     private readonly Dictionary<int, int> _indexById = new(64);
     private double _lastSampleTime = double.NegativeInfinity;
-    private double _sizeSettleAt;
-    private bool _sizeSettlePending;
+    private double _settleAt;
+    private bool _settlePending;
     private int _nextOrder;
     private bool _orderDirty;
     private bool _clipsDirty;
@@ -847,7 +881,7 @@ internal sealed partial class Compositor(GlyphCache? glyphCache = null, ImageCac
     /// </summary>
     public double NextDeadline(double now)
     {
-        double due = _sizeSettlePending ? _sizeSettleAt : double.PositiveInfinity;
+        double due = _settlePending ? _settleAt : double.PositiveInfinity;
         if (_caretVisual == 0 || now - _caretEpoch >= CaretBlinkTimeout)
         {
             return due;
@@ -865,10 +899,10 @@ internal sealed partial class Compositor(GlyphCache? glyphCache = null, ImageCac
             NeedsRedraw = true;
         }
 
-        if (_sizeSettlePending && now >= _sizeSettleAt)
+        if (_settlePending && now >= _settleAt)
         {
-            // Text whose size stopped animating is redrawn sharp at its exact size.
-            _sizeSettlePending = false;
+            // Text whose size or transform stopped changing is redrawn sharp at its exact size.
+            _settlePending = false;
             NeedsRedraw = true;
         }
     }

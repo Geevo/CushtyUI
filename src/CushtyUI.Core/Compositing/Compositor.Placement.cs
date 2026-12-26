@@ -495,7 +495,8 @@ internal sealed partial class Compositor
         float tx = (float)tracks[MoveX].Value(time), ty = (float)tracks[MoveY].Value(time);
         float scaleWide = (float)tracks[ScaleX].Value(time), scaleTall = (float)tracks[ScaleY].Value(time);
         float degrees = (float)tracks[Rotation].Value(time);
-        bool active = tracks[MoveX].IsActive
+        bool active = time < xform.SteppingUntil
+            || tracks[MoveX].IsActive
             || tracks[MoveY].IsActive
             || tracks[ScaleX].IsActive
             || tracks[ScaleY].IsActive

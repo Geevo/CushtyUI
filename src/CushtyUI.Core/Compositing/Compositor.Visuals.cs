@@ -589,12 +589,7 @@ internal sealed partial class Compositor
             if (visual.HasSizeChange && time - detail.SizeChangedAt < FontSizeSettle)
             {
                 detail.SizeBucketUntil = time + FontSizeSettle;
-                if (!_sizeSettlePending || detail.SizeBucketUntil > _sizeSettleAt)
-                {
-                    _sizeSettleAt = detail.SizeBucketUntil;
-                }
-
-                _sizeSettlePending = true;
+                SettleAt(detail.SizeBucketUntil);
             }
 
             detail.SizeChangedAt = time;

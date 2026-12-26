@@ -343,6 +343,75 @@ public class TransformTests
         await Assert.That(Differing("settled", fresh.Capture(), host.Capture(), 1)).IsEqualTo(0);
     }
 
+    // A camera worked out each frame (a slow push in, set with no spring) had its text snapped to whole pixels at every
+    // frame, as if each were where it rests: the words wobbled up and down against their own page as it grew.
+    [Test]
+    public async Task ATransformSetEachFrameCarriesItsTextSmoothlyThenSharpens()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        int step = 0;
+        void Render(Ui<Msg> ui)
+        {
+            ui.Root.Fill(ColorF.White);
+            using (ui.Column()
+                .Absolute(0, 0).Size(300, 160)
+                .Transform(new Transform2D(0, -step * 0.05f, 1.5f + (step * 0.001f), 1.5f + (step * 0.001f), 0))
+                .TransformOrigin(0, 0).Snap())
+            {
+                ui.Text("Hamburg").Absolute(20, 60).FontSize(20).TextColor(ColorF.Black);
+            }
+        }
+
+        var app = new SceneApp(Render);
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 480, Height = 260, Fonts = fonts });
+        host.Settle();
+        var middles = new List<double>();
+        for (step = 1; step <= 60; step++)
+        {
+            host.Clock.Set(host.Now + (1 / 60.0));
+            app.Rerender();
+            host.Pump();
+            middles.Add(InkMiddle(host.Capture()));
+        }
+
+        step--;
+        // The first two are the step that says it moves; the words' middle then goes by the same amount each frame.
+        double each = (middles[^1] - middles[2]) / (middles.Count - 3);
+        double worst = 0;
+        for (int i = 3; i < middles.Count; i++)
+        {
+            worst = Math.Max(worst, Math.Abs(middles[i] - middles[i - 1] - each));
+        }
+
+        await Assert.That(worst).IsLessThan(0.1);
+
+        host.Settle();
+        host.Advance(0.5);
+        int settled = host.FramesRendered;
+        host.Advance(1);
+        await Assert.That(host.FramesRendered).IsEqualTo(settled);
+        using var fresh = Host(Render, fonts, 480, 260);
+        fresh.Settle();
+        await Assert.That(Differing("stepped", fresh.Capture(), host.Capture(), 1)).IsEqualTo(0);
+    }
+
+    // The height of the middle of the dark pixels, each counted by how dark it is.
+    private static double InkMiddle(RgbaImage image)
+    {
+        double sum = 0, weight = 0;
+        for (int y = 0; y < image.Height; y++)
+        {
+            for (int x = 0; x < image.Width; x++)
+            {
+                double ink = 255 - image.Pixels[((y * image.Width) + x) * 4];
+                sum += ink * y;
+                weight += ink;
+            }
+        }
+
+        return sum / weight;
+    }
+
     // A page zooming into place (the Gallery's Zoom transition) rested once its scale was within 0.00005 of 1. That
     // left its edges 700 px from the middle 0.035 px from where they rest, which at a sharp edge is 8 levels: the whole
     // page changed at once in the last frame, a pop after frames changing 2. Now its last frame changes no more than

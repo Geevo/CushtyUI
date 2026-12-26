@@ -596,6 +596,7 @@ internal sealed partial class Compositor
 
         bool animate = command.SpringDuration > 0;
         SpringSpec spec = animate ? new SpringSpec(command.SpringDuration, command.SpringBounce) : default;
+        bool stepped = false;
         for (int i = 0; i < count; i++)
         {
             ref SpringTrack track = ref xform.Tracks[first + i];
@@ -609,8 +610,14 @@ internal sealed partial class Compositor
             }
             else
             {
+                stepped |= track.Target != command.Value[i];
                 track.Snap(command.Value[i]);
             }
+        }
+
+        if (stepped)
+        {
+            StepTransform(ref xform, time);
         }
 
         _xformMoved = true;
