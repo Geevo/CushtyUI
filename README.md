@@ -6,27 +6,11 @@
 [![Build](https://img.shields.io/github/actions/workflow/status/Geevo/CushtyUI/ci.yml?branch=master&label=build)](https://github.com/Geevo/CushtyUI/actions/workflows/ci.yml)
 [![Licence: MIT](https://img.shields.io/github/license/Geevo/CushtyUI)](LICENSE)
 
-A GPU-drawn UI framework for C# and .NET, built for NativeAOT: one small executable, little memory, and frames
-that allocate nothing.
+A GPU-drawn UI framework for C# and .NET, built for NativeAOT. Write your app in plain C# and publish it as one small
+executable for Windows, Linux or macOS, with little memory and frames that allocate nothing.
 
-![The Gallery's home page](tests/CushtyUI.Tests/Goldens/page-home-dark@1x.png)
-
-## The numbers
-
-The Gallery, 25 pages including a 100,000-message inbox, a rich-text editor and live charts, published with
-NativeAOT and measured on Windows 11 with an RTX 5080 and a 240 Hz screen:
-
-| | |
-|---|---|
-| Executable | 10.3 MB, one file, nothing to install |
-| Memory (working set) | 61 MB at start, 70 MB scrolling the inbox |
-| First frame | about 240 ms after launch |
-| Frame CPU time | 0.3 ms typical, 0.5 ms at the 99th percentile |
-| Allocations | 0 bytes in a steady frame |
-| Input to its frame presented | 1 to 4 ms typical scrolling, 8 ms at the 99th percentile |
-
-That's one machine, and yours will differ. The scripts that measured them ship with every app (`--live`), so you
-can measure them yourself.
+It comes with the controls (buttons, fields, lists, tables, menus, dialogs, rich-text and code editors), layout,
+animation, light and dark themes, and screen reader support.
 
 ## What a page looks like
 
@@ -86,6 +70,47 @@ A web page is an element too. `WebView(_web).Grow()` shows one with the browser 
 ships none, and menus, dialogs, shadows and fades draw over it on Windows, macOS and Linux as over anything else
 ([how](docs/reference.md#web-pages)).
 
+## Try it
+
+You need the .NET 10 or 11 SDK. An app can target `net10.0` or `net11.0`.
+
+```bash
+dotnet new install CushtyUI.Templates
+dotnet new cushtyui -n Notes
+cd Notes
+dotnet run
+```
+
+In a project you have, `dotnet add package CushtyUI`. [The quick start](docs/quick-start.md) is a whole app on one page.
+
+To publish your app as one executable, which needs the C++ build tools NativeAOT
+[asks for](https://learn.microsoft.com/dotnet/core/deploying/native-aot/#prerequisites), name the system it's for
+(`win-x64`, `linux-x64`, `osx-arm64`):
+
+```bash
+dotnet publish -r win-x64
+```
+
+To run the Gallery, the sample app with every control:
+
+```bash
+git clone https://github.com/Geevo/CushtyUI
+cd CushtyUI
+dotnet run --project samples/Gallery
+```
+
+[samples/TvLauncher](samples/TvLauncher/README.md) is a home screen for an Android TV or Google TV, and runs in a
+window on a PC too.
+
+## Built with it
+
+Pages from [the Gallery](samples/Gallery), the sample app that shows every control:
+
+| | |
+|---|---|
+| ![Inbox](tests/CushtyUI.Tests/Goldens/page-inbox-dark@1x.png) | ![Rich editor](tests/CushtyUI.Tests/Goldens/page-rich-light@1x.png) |
+| ![Stocks](tests/CushtyUI.Tests/Goldens/page-stocks-dark@1x.png) | ![Board](tests/CushtyUI.Tests/Goldens/page-board-light@1x.png) |
+
 ## Made for people and for AI agents
 
 - **It reads top to bottom.** What an element is goes in the call, how it looks chains after it, and nesting
@@ -99,12 +124,22 @@ ships none, and menus, dialogs, shadows and fades draw over it on Windows, macOS
 - **Accessible from the start.** Screen readers get the tree through UI Automation on Windows, AT-SPI on Linux and
   NSAccessibility on macOS.
 
-## Screenshots
+## The numbers
+
+Measured on the largest sample app, 25 pages with a 100,000-message inbox, a rich-text editor and live charts.
+Published with NativeAOT, on Windows 11 with an RTX 5080 and a 240 Hz screen:
 
 | | |
 |---|---|
-| ![Inbox](tests/CushtyUI.Tests/Goldens/page-inbox-dark@1x.png) | ![Rich editor](tests/CushtyUI.Tests/Goldens/page-rich-light@1x.png) |
-| ![Stocks](tests/CushtyUI.Tests/Goldens/page-stocks-dark@1x.png) | ![Board](tests/CushtyUI.Tests/Goldens/page-board-light@1x.png) |
+| Executable | 10.3 MB, one file, nothing to install |
+| Memory (working set) | 61 MB at start, 70 MB scrolling the inbox |
+| First frame | about 240 ms after launch |
+| Frame CPU time | 0.3 ms typical, 0.5 ms at the 99th percentile |
+| Allocations | 0 bytes in a steady frame |
+| Input to its frame presented | 1 to 4 ms typical scrolling, 8 ms at the 99th percentile |
+
+That's one machine, and yours will differ. The scripts that measured them ship with every app (`--live`), so you
+can measure them yourself.
 
 ## C# all the way down
 
@@ -120,37 +155,6 @@ it loads is the system's own.
 | Android TV | Vulkan, full screen, with a remote; early, tried on one 64-bit TV box, no typing in text fields yet |
 
 Tested on NVIDIA and Intel GPUs, not yet AMD.
-
-## Try it
-
-You need the .NET 10 or 11 SDK. An app can target `net10.0` or `net11.0`.
-
-```bash
-dotnet new install CushtyUI.Templates
-dotnet new cushtyui -n Notes
-cd Notes
-dotnet run
-```
-
-In a project you have, `dotnet add package CushtyUI`. [The quick start](docs/quick-start.md) is a whole app on one page.
-
-The Gallery shows every control:
-
-```bash
-git clone https://github.com/Geevo/CushtyUI
-cd CushtyUI
-dotnet run --project samples/Gallery
-```
-
-[samples/TvLauncher](samples/TvLauncher/README.md) is a home screen for an Android TV or Google TV, and runs in a
-window on a PC too.
-
-As one executable, which needs the C++ build tools NativeAOT
-[asks for](https://learn.microsoft.com/dotnet/core/deploying/native-aot/#prerequisites):
-
-```bash
-dotnet publish samples/Gallery -c Release -p:CushtyStaticNative=true -o artifacts/gallery
-```
 
 ## More
 
