@@ -63,6 +63,69 @@ public class DocumentTabTests
         await Assert.That(host.Check()).IsEmpty();
     }
 
+    // Segments made below what's shown, or made again there, scrolled the page down to them.
+    [Test]
+    public async Task APageStaysWhereItIsAsTabsAreMadeBelowTheFold()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        int made = 0;
+        var app = new SceneApp(ui =>
+        {
+            using (ui.Column().Id("page").Size(300, 200).ScrollY())
+            {
+                ui.Button("Make it again", Msg.Toggle);
+                ui.Box().Height(150 + (made * 50)).KeepSize();
+                using (ui.Segmented(id: made, label: "Range"))
+                {
+                    ui.Segment("Day", true, Msg.Toggle);
+                    ui.Segment("Week", false, Msg.Toggle);
+                }
+
+                ui.Box().Height(600).KeepSize();
+            }
+        });
+        using var host = new HeadlessHost(app, new HeadlessOptions { Fonts = fonts, Render = false });
+        host.Settle();
+        float top = host.Find("Make it again").Bounds.Y;
+        made = 1;
+        host.Click("Make it again", Role.Button);
+        host.Settle();
+        await Assert.That(host.Find("Make it again").Bounds.Y).IsEqualTo(top);
+    }
+
+    // A tab chosen past the end of its strip still comes into view, in the strip or in what scrolls it sideways.
+    [Test]
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task ATabChosenOutOfViewIsScrolledTo(bool itself)
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        int chosen = 0;
+        var app = new SceneApp(ui =>
+        {
+            using (ui.Column().Size(300, 200))
+            {
+                ui.Button("Last", Msg.Toggle);
+                using (itself ? ui.Row() : ui.Row().ScrollX())
+                {
+                    using (itself ? ui.Tabs().Label("Files").ScrollX() : ui.Tabs().Label("Files").KeepSize())
+                    {
+                        for (int tab = 0; tab < 20; tab++)
+                        {
+                            ui.Tab(ui.Format($"File {tab}"), tab == chosen, Msg.Toggle).Id(tab);
+                        }
+                    }
+                }
+            }
+        });
+        using var host = new HeadlessHost(app, new HeadlessOptions { Fonts = fonts, Render = false });
+        host.Settle();
+        chosen = 19;
+        host.Click("Last", Role.Button);
+        host.Settle();
+        await Assert.That(host.Find("File 19", Role.Tab).Bounds.Right).IsLessThanOrEqualTo(300);
+    }
+
     // How far a part of the window is from being all one colour: a cross or a dot drawn there, or nothing.
     private static int Ink(HeadlessHost host, RectF bounds)
     {

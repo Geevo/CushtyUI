@@ -2193,7 +2193,17 @@ internal sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree
         }
     }
 
-    void ILayoutHost.TabChosen(int tab) => RevealInScroller(tab);
+    void ILayoutHost.TabChosen(int tab)
+    {
+        int strip = _nodes[tab].Parent;
+        int scroller = _scrollers.Above(strip);
+        // In a strip that scrolls, or what scrolls sideways round one: a page it's on stays where it is.
+        bool isOwn = scroller == strip || _nodes[strip].Layout.Direction == Axis.Column;
+        if (scroller >= 0 && (isOwn || _nodes[scroller].Layout.Scroll == ScrollMode.Horizontal))
+        {
+            RevealInScroller(tab);
+        }
+    }
 
     // Compositor sync ----------------------------------------------------------------------------
 
