@@ -5,7 +5,7 @@ namespace CushtyUI.Hosting;
 /// is saved waits for its patch, rather than answering from the page as it was, and says so when none comes. An edit
 /// that restarts the app instead brings it back to its <see cref="Place"/>.
 /// </summary>
-internal sealed class LiveEdits(SourceEdits edits, SessionPlace? place = null)
+internal sealed class LiveEdits(SourceEdits edits, SessionPlace? place = null, string? picture = null)
 {
     // The first patch of a session loads the compiler, and one for a new file its project; another takes a fraction
     // of a second.
@@ -17,12 +17,27 @@ internal sealed class LiveEdits(SourceEdits edits, SessionPlace? place = null)
     private int _patches;
     private TimeSpan _slowest;
     private DateTime _told;
+    private PageElement? _page;
 
     /// <summary>Whether <c>dotnet watch</c> started this app and patches it.</summary>
     public static bool UnderWatch => HotReload.On && Environment.GetEnvironmentVariable("DOTNET_WATCH") == "1";
 
     /// <summary>Where the session is, for the app started again to go back to.</summary>
     public SessionPlace? Place => place;
+
+    /// <summary>The file a picture of what an edit changed goes to, or null for none.</summary>
+    public string? Picture => picture;
+
+    /// <summary>Keeps the page as a command left it, to compare with once it's patched.</summary>
+    public void Remember(HeadlessHost host) => _page = PageOf(host);
+
+    /// <summary>What is otherwise on the page now than when it was remembered; null when it never was.</summary>
+    public PageChanges? Changes(HeadlessHost host)
+    {
+        PageElement? before = _page;
+        _page = PageOf(host);
+        return before != null && _page != null ? new PageChanges(before, _page) : null;
+    }
 
     /// <summary>
     /// Waits until the running code has every edit saved so far: null then, or what to say when it hasn't been
@@ -35,6 +50,9 @@ internal sealed class LiveEdits(SourceEdits edits, SessionPlace? place = null)
         place?.Wait(null);
         return behind;
     }
+
+    private static PageElement? PageOf(HeadlessHost host) =>
+        PageElement.Of(host.Elements, host.Elements.InspectRoot);
 
     private string? Wait(HeadlessHost host, string command)
     {

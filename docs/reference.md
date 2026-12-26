@@ -1651,6 +1651,17 @@ is saved waits for its patch (0.3 s; 3 s for a session's first). With no patch i
 the code doesn't compile, the command isn't run: `error: the window is older than Team.cs, saved 2.0 s ago`. Sent again
 it runs on the window as it is, with a note.
 
+After the patch it says what the edit did to the page, with the line that made each element, and where a picture of that
+part is. What only moved is counted, and rows made by one line are one entry:
+
+```
+note: the code was patched (hot reload) and the windows rendered again
+  Button "Cancel" border 1 → 0, fill #1C1F27 → #D9375C [457,318 74x31] · Buttons.cs:44
+  new Text "Try one" [324,315 924x16] · Buttons.cs:52
+  8 more moved or resized only
+  picture of it: bin/Debug/net10.0/headless-changed.png (98x55)
+```
+
 An edit that can't be patched (a field's type, a new base class) restarts the app, about 7 s for the Gallery. The
 session goes on at the same size, theme, language and scales with the same tabs, sidebar page and tree row
 selected, and runs the command that was waiting. Other clicks aren't done again, as one may have saved or sent

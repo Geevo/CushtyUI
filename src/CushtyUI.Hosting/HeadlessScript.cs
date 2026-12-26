@@ -273,7 +273,8 @@ public static partial class HeadlessScript
             LiveEdits? edits = null;
             if (interactive && LiveEdits.UnderWatch)
             {
-                edits = new LiveEdits(SourceEdits.OfThisApp(), SessionPlace.OfThisApp());
+                string picture = Path.Combine(AppContext.BaseDirectory, "headless-changed.png");
+                edits = new LiveEdits(SourceEdits.OfThisApp(), SessionPlace.OfThisApp(), picture);
                 // The app started again for an edit reads on from the same pipe.
                 input = Console.IsInputRedirected ? new PipedLines(Console.OpenStandardInput()) : input;
             }
@@ -336,6 +337,7 @@ public static partial class HeadlessScript
         int patches = host.Patches;
         SessionPlace? place = edits?.Place;
         string? next = place?.GoBack(host, output, command => Execute(host, Tokenize(command), TextWriter.Null));
+        edits?.Remember(host);
         while ((next ?? input.ReadLine()) is { } line)
         {
             next = null;
@@ -356,6 +358,7 @@ public static partial class HeadlessScript
                 patches = host.Patches;
                 host.Settle();
                 output.WriteLine("note: the code was patched (hot reload) and the windows rendered again");
+                TellChanges(host, edits, output);
             }
 
             if (!interactive || echo)
@@ -427,6 +430,7 @@ public static partial class HeadlessScript
             }
 
             place?.Save(host);
+            edits?.Remember(host);
         }
 
         if (!FinishRecording(host, output))
@@ -1401,6 +1405,26 @@ public static partial class HeadlessScript
         float pad = Num(words[index][4..]);
         words.RemoveAt(index);
         return pad;
+    }
+
+    // What the patch changed on the page, and a picture of that part, so the next command needn't be a look for it.
+    private static void TellChanges(HeadlessHost host, LiveEdits? edits, TextWriter output)
+    {
+        if (edits?.Changes(host) is not { } changes)
+        {
+            return;
+        }
+
+        changes.Write(output);
+        if (edits.Picture is not { } path || changes.Box.IsEmpty || !host.Draws)
+        {
+            return;
+        }
+
+        const float Pad = 12;
+        RgbaImage picture = Crop(host.Capture(), changes.Box, Pad, host.Ui.Scale);
+        Png.Save(picture, path);
+        output.WriteLine($"  picture of it: {path} ({picture.Width}x{picture.Height})");
     }
 
     private static RgbaImage Crop(RgbaImage image, RectF bounds, float pad, float scale)

@@ -1685,6 +1685,9 @@ public sealed partial class HeadlessHost : IDisposable, IWindowSystem
         return image;
     }
 
+    /// <summary>Whether it draws, so <see cref="Capture"/> has a picture to give.</summary>
+    internal bool Draws => _renderer != null;
+
     private IRenderer DrawingRenderer => _renderer
         ?? throw new InvalidOperationException(
             "Nothing is drawn here to capture: HeadlessOptions.Render is false, or CUSHTY_HEADLESS_GPU=0 is set.");

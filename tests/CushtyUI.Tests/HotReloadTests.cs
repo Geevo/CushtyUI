@@ -97,6 +97,9 @@ public class HotReloadTests
         await patch;
 
         await Assert.That(output.ToString()).Contains("note: the code was patched");
+        await Assert.That(output.ToString()).Contains("Text \"Before\" → \"After\"");
+        await Assert.That(output.ToString().Contains("picture of it")).IsEqualTo(host.Draws);
+        await Assert.That(File.Exists(page.Picture)).IsEqualTo(host.Draws);
         await Assert.That(code).IsEqualTo(0);
     }
 
@@ -185,7 +188,7 @@ public class HotReloadTests
 
     private static int Run(HeadlessHost host, EditedPage page, string script, TextWriter output) =>
         HeadlessScript.Execute(
-            host, new StringReader(script), output, interactive: true, echo: true, new LiveEdits(page.Edits()));
+            host, new StringReader(script), output, interactive: true, echo: true, page.LiveEdits());
 
     // A page's source file, as it was compiled and as it is saved over.
     private sealed class EditedPage : IDisposable
@@ -209,6 +212,10 @@ public class HotReloadTests
             File.WriteAllText(Path, text);
             File.SetLastWriteTimeUtc(Path, DateTime.UtcNow - ago);
         }
+
+        public string Picture => System.IO.Path.Combine(Folder, "changed.png");
+
+        public LiveEdits LiveEdits() => new(Edits(), place: null, Picture);
 
         public SourceEdits Edits()
         {
