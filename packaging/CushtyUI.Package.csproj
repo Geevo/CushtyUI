@@ -33,7 +33,7 @@
           Pack="true" PackagePath="analyzers/dotnet/cs/" Visible="false" />
   </ItemGroup>
   <!-- The libraries, and the XML comments an editor shows of those that build them: only an app's members, as
-       eng/public-help.cs leaves out the internal ones the compiler writes too. -->
+       eng/public-help.cs leaves out the internal ones the compiler writes too, and docs/calls.txt, a line a call. -->
   <Target Name="CushtyPackLibraries" DependsOnTargets="ResolveReferences">
     <PropertyGroup>
       <CushtyHelpFolder>$(MSBuildProjectDirectory)/$(IntermediateOutputPath)help/</CushtyHelpFolder>
@@ -44,6 +44,7 @@
                               Condition="'%(Extension)' == '.dll'" />
       <TfmSpecificPackageFile PackagePath="lib/$(TargetFramework)/"
                               Include="@(CushtyHelp->'$(CushtyHelpFolder)%(Filename)%(Extension)')" />
+      <TfmSpecificPackageFile PackagePath="docs/" Include="$(CushtyHelpFolder)calls.txt" />
     </ItemGroup>
     <Exec Command="dotnet run eng/public-help.cs -- &quot;$(CushtyHelpFolder.TrimEnd('/'))&quot; @(CushtyHelp->'&quot;%(FullPath)&quot;', ' ')"
           WorkingDirectory="$(MSBuildProjectDirectory)/.." />
