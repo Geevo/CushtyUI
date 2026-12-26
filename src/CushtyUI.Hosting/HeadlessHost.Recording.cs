@@ -14,9 +14,10 @@ public sealed partial class HeadlessHost
 
     /// <summary>
     /// Films this window from now until the recording is disposed: to an <c>.mp4</c>, which needs ffmpeg on the PATH,
-    /// or to a folder of PNGs, a name with no extension. <paramref name="fps"/> is frames a second of the app's time,
-    /// not of real time, so a slow machine drops none. With <paramref name="blur"/> each frame is the mean of that many
-    /// moments, 4 or 8, and what moves is blurred as a camera would. Needs <see cref="HeadlessOptions.Render"/>.
+    /// or to a folder of PNGs, a name with no extension, in place of the frames an earlier film left there.
+    /// <paramref name="fps"/> is frames a second of the app's time, not of real time, so a slow machine drops none.
+    /// With <paramref name="blur"/> each frame is the mean of that many moments, 4 or 8, and what moves is blurred as a
+    /// camera would. Needs <see cref="HeadlessOptions.Render"/>.
     /// </summary>
     public Recording Record(string path, int fps = 60, int blur = 1)
     {

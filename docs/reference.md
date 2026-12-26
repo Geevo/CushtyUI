@@ -1848,7 +1848,7 @@ using (Recording film = host.Record("demo.mp4", blur: 4))
 - **A command waits half a second at most for motion**, so an app that never rests still films. `advance 1` holds
   for longer.
 - **An .mp4 needs [ffmpeg](https://ffmpeg.org) on the PATH.** It isn't part of CushtyUI. A folder in place of the
-  file (`record frames`) gets a numbered PNG a frame and needs nothing.
+  file (`record frames`) gets a numbered PNG a frame, in place of an earlier recording's, and needs nothing.
 - `size` and `scale` come before `record`: a video has one size from start to end. There is no sound.
 
 Published builds keep the script, `check` and the inspector, so an agent can drive the binary that ships.
