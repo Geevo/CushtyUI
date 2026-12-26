@@ -23,6 +23,10 @@ internal static class AddedFields
     /// <summary>The first such field of the types a patch updated, as "MainApp._name", or null.</summary>
     [UnconditionalSuppressMessage(
         "Trimming",
+        "IL2065:UnrecognizedReflectionPattern",
+        Justification = "Runs only after a patch, which a trimmed app never takes.")]
+    [UnconditionalSuppressMessage(
+        "Trimming",
         "IL2075:UnrecognizedReflectionPattern",
         Justification = "Runs only after a patch, which a trimmed app never takes.")]
     public static string? In(Type[] updated)

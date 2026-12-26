@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Text;
 
@@ -39,6 +40,13 @@ internal sealed class AskedSession
         _restart = Path.Combine(_folder, "restart.txt"); // watched: build/CushtyUI.App.targets
     }
 
+    /// <summary>
+    /// Whether the build has <c>--ask</c>: a published one doesn't, with no source beside it to run.
+    /// </summary>
+    [FeatureSwitchDefinition("CushtyUI.DevTools.Ask")]
+    public static bool IsSupported => DevTools.IsEnabled
+        && (!AppContext.TryGetSwitch("CushtyUI.DevTools.Ask", out bool on) || on);
+
     /// <summary>The app's exit code when it was started to ask (<c>--ask "check"</c>), null when it wasn't.</summary>
     public static int? Run(TextWriter output)
     {
@@ -49,16 +57,15 @@ internal sealed class AskedSession
             return null;
         }
 
-        string? project = ProjectOf(args[0]);
-        if (project == null)
+        if (IsSupported && ProjectOf(args[0]) is { } project)
         {
-            output.WriteLine(
-                "error: --ask runs the app from its source, which only a Debug build knows: dotnet run -- --ask ...");
-            return 1;
+            string commands = ask + 1 < args.Length ? args[ask + 1] : "help";
+            return new AskedSession(project).Ask(commands, output);
         }
 
-        string commands = ask + 1 < args.Length ? args[ask + 1] : "help";
-        return new AskedSession(project).Ask(commands, output);
+        output.WriteLine(
+            "error: --ask runs the app from its source, which only a Debug build knows: dotnet run -- --ask ...");
+        return 1;
     }
 
     /// <summary>The commands asked of this process, one that <c>--ask</c> started; null for any other.</summary>
@@ -242,8 +249,7 @@ internal sealed class AskedSession
         }
         else
         {
-            string line = $"DOTNET_CLI_UI_LANGUAGE=en {watch} > \"{_log}\" 2>&1 < /dev/null";
-            start = new ProcessStartInfo("/bin/sh", ["-c", $"trap '' HUP; {line}"]);
+            start = new ProcessStartInfo("/bin/sh", ["-c", ShellLine(watch, _log)]);
         }
 
         File.WriteAllText(_restart, "");
@@ -251,6 +257,14 @@ internal sealed class AskedSession
             ?? throw new InvalidOperationException("dotnet watch didn't start");
         File.WriteAllText(_process, FormattableString.Invariant($"{process.Id} {process.StartTime.Ticks}"));
     }
+
+    /// <summary>
+    /// Runs a command apart from who asked, all it says going to the log: the shell's own output first, then the
+    /// command in its place. A shell left waiting for it would keep the pipe the answer is read from, and the reader
+    /// with it, until the session ends.
+    /// </summary>
+    internal static string ShellLine(string command, string log) =>
+        $"exec > \"{log}\" 2>&1 < /dev/null; trap '' HUP; export DOTNET_CLI_UI_LANGUAGE=en; exec {command}";
 
     // The session's first process, or null when it has ended. Its start says it's not another by the same number.
     private Process? SessionProcess()

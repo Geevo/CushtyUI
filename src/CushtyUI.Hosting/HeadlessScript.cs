@@ -235,7 +235,7 @@ public static partial class HeadlessScript
     public static int Run(AppBase app, WindowOptions window, DesktopOptions options, string source, bool inline = false)
     {
         bool interactive = source == "-" && !inline;
-        using AskedLines? asked = AskedSession.Commands();
+        using AskedLines? asked = AskedSession.IsSupported ? AskedSession.Commands() : null;
         TextReader input;
         if (asked != null)
         {
@@ -297,7 +297,7 @@ public static partial class HeadlessScript
 
             bool echo = interactive && Console.IsInputRedirected;
             int result = Execute(host, input, Console.Out, interactive, echo, edits);
-            if (asked != null && edits is not { NeedsRestart: true })
+            if (AskedSession.IsSupported && asked != null && edits is not { NeedsRestart: true })
             {
                 AskedSession.EndThis();
             }

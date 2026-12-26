@@ -94,6 +94,10 @@
   <ItemGroup Condition="'$(CushtyDevTools)' == 'false'">
     <RuntimeHostConfigurationOption Include="CushtyUI.DevTools" Value="false" Trim="true" />
   </ItemGroup>
+  <!-- Asking runs the app from its source (docs/reference.md, Hot reload), which a published build isn't beside. -->
+  <ItemGroup Condition="'$(CushtyDevTools)' == 'false' or '$(_IsPublishing)' == 'true'">
+    <RuntimeHostConfigurationOption Include="CushtyUI.DevTools.Ask" Value="false" Trim="true" />
+  </ItemGroup>
   <ItemGroup Condition="'$(CushtyDevTools)' == '' and '$(_IsPublishing)' == 'true'">
     <RuntimeHostConfigurationOption Include="CushtyUI.DevTools.AskFirst" Value="true" />
   </ItemGroup>

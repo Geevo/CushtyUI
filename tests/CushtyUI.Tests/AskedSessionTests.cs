@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using CushtyUI.Hosting;
 
 namespace CushtyUI.Tests;
@@ -46,6 +47,34 @@ public class AskedSessionTests
         using var lines = new AskedLines(file, TextWriter.Null, TimeSpan.FromMilliseconds(30));
         await Assert.That(lines.ReadLine()).IsNull();
         File.Delete(file);
+    }
+
+    [Test]
+    public async Task AnAnswerReadFromAPipeEndsWhileTheSessionGoesOn()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            Skip.Test("the session starts by cmd.exe, holding no handle of the one who asked");
+        }
+
+        string log = Path.GetTempFileName();
+        try
+        {
+            string line = AskedSession.ShellLine("sleep 5", log);
+            var ask = new ProcessStartInfo("/bin/sh", ["-c", "/bin/sh -c \"$0\" & echo answered", line])
+            {
+                RedirectStandardOutput = true,
+            };
+            long start = Stopwatch.GetTimestamp();
+            using Process asked = Process.Start(ask)!;
+            string answer = await asked.StandardOutput.ReadToEndAsync();
+            await Assert.That(answer).IsEqualTo("answered\n");
+            await Assert.That(Stopwatch.GetElapsedTime(start)).IsLessThan(TimeSpan.FromSeconds(4));
+        }
+        finally
+        {
+            File.Delete(log);
+        }
     }
 
     [Test]

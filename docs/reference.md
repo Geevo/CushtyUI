@@ -1681,7 +1681,8 @@ It prints the commands' answer alone and exits with 1 when one failed. An app th
 starts, answers with why. Paths are relative to the folder it's asked from, and two asks at once take turns. The session
 is built in the project's `obj/live`, so it never holds the app's own build locked. `dotnet run` checks the build first,
 about 1 s an ask; the built app asked directly (`bin/Debug/net10.0/Gallery --ask 'check'`) answers in about 0.2 s. An
-edit keeps the data a page holds: `restart` starts the app again with what it starts with. `quit` ends the session, and so does half an hour with nothing asked.
+edit keeps the data a page holds: `restart` starts the app again with what it starts with. `quit` ends the session, and
+so does half an hour with nothing asked. A published build has no source beside it to run, so it has no `--ask`.
 
 ```bash
 dotnet watch --project samples/Gallery
