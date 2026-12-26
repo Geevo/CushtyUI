@@ -82,6 +82,56 @@ public class ImageTests
         await Assert.That(premultipliedOk).IsEqualTo(partial);
     }
 
+    // A photo and its thumbnails, larger together than the 4096 px atlas: the frame used to draw one image in another's
+    // place. Now the photo is drawn from half its size until there's room for all of it again.
+    [Test]
+    public async Task ImagesThatDoNotFitTheAtlasTogetherAreEachDrawn()
+    {
+        using ImageSource photo = Plain(4000, 2800, 20);
+        ImageSource[] thumbs = [Plain(1600, 1200, 80), Plain(1600, 1200, 140), Plain(1600, 1200, 200)];
+        int shown = thumbs.Length;
+        var app = new SceneApp(ui =>
+        {
+            ui.Image(photo).Id(1).Label("Photo").Absolute(0, 0).Size(4000, 2800);
+            for (int thumb = 0; thumb < shown; thumb++)
+            {
+                ui.Image(thumbs[thumb]).Id(10 + thumb).Label("Thumb").Absolute(thumb * 200, 300).Size(1600, 1200);
+            }
+        });
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 800, Height = 600 });
+        host.Settle();
+        RgbaImage picture = host.Capture();
+        string greys = $"{Grey(picture, 400, 100)} {Grey(picture, 100, 400)} {Grey(picture, 300, 400)} "
+            + $"{Grey(picture, 500, 400)}";
+        await Assert.That(greys).IsEqualTo("20 80 140 200");
+        await Assert.That(PhotoLevel()).IsEqualTo(1);
+
+        shown = 0;
+        app.Invalidate();
+        host.Settle();
+        host.Capture();
+        await Assert.That(PhotoLevel()).IsEqualTo(0);
+        foreach (ImageSource thumb in thumbs)
+        {
+            thumb.Dispose();
+        }
+
+        int PhotoLevel() => host.Compositor.Images.ChooseLevel(photo, 4000, 2800);
+    }
+
+    private static int Grey(RgbaImage picture, int x, int y) => picture.Pixel(x, y)[0];
+
+    private static ImageSource Plain(int width, int height, byte grey)
+    {
+        byte[] pixels = new byte[width * height * 4];
+        for (int i = 0; i < pixels.Length; i++)
+        {
+            pixels[i] = i % 4 == 3 ? byte.MaxValue : grey;
+        }
+
+        return ImageSource.FromPixels(width, height, pixels);
+    }
+
     // An SVG file decodes, with a viewBox or with only a size: a red circle on nothing, the size the file gives, red
     // in the middle and clear in the corners.
     [Test]
