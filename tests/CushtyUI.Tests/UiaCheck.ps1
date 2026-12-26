@@ -41,24 +41,55 @@ foreach ($n in $names) {
 }
 "pages $($names.Count), elements $elements, unnamed $unnamed"
 Check ($unnamed -eq 0) "every control on every page is named"
+# A page just opened comes in over the one leaving, longer on a busy machine, and what's found first may be on the one
+# leaving. So nothing below waits a fixed time: it waits for what it expects, and looks again if the element went.
+function WaitFor([scriptblock]$expected) {
+  for ($k = 0; $k -lt 40; $k++) { if (& $expected) { return $true }; Start-Sleep -Milliseconds 250 }
+  return $false
+}
+function OpenPage($name) {
+  $tab = $win.FindFirst($TS::Descendants, (New-Object System.Windows.Automation.AndCondition (Prop $AE::NameProperty $name), (Prop $AE::ControlTypeProperty $CT::TabItem)))
+  $selection = $tab.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern); $selection.Select()
+  Check (WaitFor { $selection.Current.IsSelected }) "page $name opens"
+}
+# Throws once the element is gone; reading a pattern's value then gives nothing instead.
+function StillThere($element) { $null = $element.GetCurrentPropertyValue($AE::ProcessIdProperty) }
+# Runs a check on the page's first control of a type: true or false from it, or $null if none stayed for it.
+function OnFirst($type, [scriptblock]$check) {
+  for ($look = 0; $look -lt 40; $look++) {
+    $control = $win.FindFirst($TS::Descendants, (Prop $AE::ControlTypeProperty $type))
+    if ($control) { try { return (& $check $control) } catch [System.Management.Automation.MethodInvocationException] { if ($_.Exception.InnerException -isnot [System.Windows.Automation.ElementNotAvailableException]) { throw } } }
+    Start-Sleep -Milliseconds 250
+  }
+  return $null
+}
 # Toggle: a checkbox
-$homeTab = $win.FindFirst($TS::Descendants, (New-Object System.Windows.Automation.AndCondition (Prop $AE::NameProperty 'Buttons and choices'), (Prop $AE::ControlTypeProperty $CT::TabItem)))
-$homeTab.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select(); Start-Sleep -Milliseconds 500
-$cb = $win.FindFirst($TS::Descendants, (Prop $AE::ControlTypeProperty $CT::CheckBox))
-if ($cb) { $tg = $cb.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern); $before = $tg.Current.ToggleState; $tg.Toggle(); Start-Sleep -Milliseconds 500; $after = $tg.Current.ToggleState; $tg.Toggle(); Start-Sleep -Milliseconds 500
-  Check ($before -ne $after -and $tg.Current.ToggleState -eq $before) "a checkbox toggles through UI Automation and back" } else { Check $false "a checkbox is there" }
+OpenPage 'Buttons and choices'
+$toggled = OnFirst $CT::CheckBox {
+  param($box)
+  $toggle = $box.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern); $before = $toggle.Current.ToggleState; StillThere $box
+  $toggle.Toggle(); $changed = WaitFor { StillThere $box; $toggle.Current.ToggleState -ne $before }
+  $toggle.Toggle(); $changed -and (WaitFor { StillThere $box; $toggle.Current.ToggleState -eq $before })
+}
+Check ($null -ne $toggled) "a checkbox is there"
+Check ($toggled -ne $false) "a checkbox toggles through UI Automation and back"
 # RangeValue: the width slider on Text
-$win.FindFirst($TS::Descendants, (New-Object System.Windows.Automation.AndCondition (Prop $AE::NameProperty 'Text'), (Prop $AE::ControlTypeProperty $CT::TabItem))).GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select(); Start-Sleep -Milliseconds 500
-$sl = $win.FindFirst($TS::Descendants, (Prop $AE::ControlTypeProperty $CT::Slider))
-if ($sl) { $rv = $sl.GetCurrentPattern([System.Windows.Automation.RangeValuePattern]::Pattern); $rv.SetValue(300); Start-Sleep -Milliseconds 500; Check ([int]$rv.Current.Value -eq 300) "a slider is set through RangeValue ($($rv.Current.Value))" } else { Check $false "a slider is there" }
+OpenPage 'Text'
+$slid = OnFirst $CT::Slider {
+  param($slider)
+  $range = $slider.GetCurrentPattern([System.Windows.Automation.RangeValuePattern]::Pattern); $range.SetValue(300)
+  WaitFor { StillThere $slider; [int]$range.Current.Value -eq 300 }
+}
+Check ($null -ne $slid) "a slider is there"
+Check ($slid -ne $false) "a slider is set through RangeValue"
 # Value, focus and its event, and hit testing
 [System.Windows.Automation.Automation]::AddAutomationFocusChangedEventHandler([System.Windows.Automation.AutomationFocusChangedEventHandler]([Ev].GetMethod('OnFocus')).CreateDelegate([System.Windows.Automation.AutomationFocusChangedEventHandler])); Start-Sleep -Milliseconds 500
 $edit = $win.FindFirst($TS::Descendants, (Prop $AE::NameProperty 'Search pages'))
-$edit.SetFocus(); Start-Sleep -Milliseconds 1000
-Check ($edit.Current.HasKeyboardFocus) "SetFocus puts the keyboard focus on the field"
-Check ($AE::FocusedElement.Current.Name -eq 'Search pages') "UI Automation's focused element is the field"
-$edit.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue('slider'); Start-Sleep -Milliseconds 500
-Check ($edit.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value -eq 'slider') "a field's value is set and read back"
+$edit.SetFocus()
+Check (WaitFor { $edit.Current.HasKeyboardFocus }) "SetFocus puts the keyboard focus on the field"
+Check (WaitFor { $AE::FocusedElement.Current.Name -eq 'Search pages' }) "UI Automation's focused element is the field"
+$edit.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue('slider')
+Check (WaitFor { $edit.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value -eq 'slider' }) "a field's value is set and read back"
 $pt = $AE::FromPoint((New-Object System.Windows.Point ($edit.Current.BoundingRectangle.X + 20), ($edit.Current.BoundingRectangle.Y + 10)))
 Check ($pt.Current.Name -eq 'Search pages') "the element at a point is the field it is over"
 # Events come from UI Automation's own threads, later when the machine is busy: wait for it.

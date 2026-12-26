@@ -5,10 +5,20 @@
 # published and run on both and on a Mac; the Mac's own tests are mac.yml, run by hand.
 name: ci
 
+# A change to these alone runs nothing. The other docs are read by the tests or go in the packages, so they do.
 on:
   push:
     branches: [master]
+    paths-ignore: &docs
+      - README.md
+      - CONTRIBUTING.md
+      - SECURITY.md
+      - brand/banner.png
+      - docs/architecture.md
+      - docs/why-using.md
+      - samples/**/README.md
   pull_request:
+    paths-ignore: *docs
   workflow_dispatch:
   workflow_call: # release.yml runs it before it publishes
 
