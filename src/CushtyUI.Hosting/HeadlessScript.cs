@@ -233,8 +233,13 @@ public static partial class HeadlessScript
     public static int Run(AppBase app, WindowOptions window, DesktopOptions options, string source, bool inline = false)
     {
         bool interactive = source == "-" && !inline;
+        using AskedLines? asked = AskedSession.Commands();
         TextReader input;
-        if (inline)
+        if (asked != null)
+        {
+            input = asked;
+        }
+        else if (inline)
         {
             input = new StringReader(Lines(source));
         }
@@ -280,11 +285,19 @@ public static partial class HeadlessScript
                 string picture = Path.Combine(AppContext.BaseDirectory, "headless-changed.png");
                 edits = new LiveEdits(SourceEdits.OfThisApp(), SessionPlace.OfThisApp(), picture);
                 // The app started again for an edit reads on from the same pipe.
-                input = Console.IsInputRedirected ? new PipedLines(Console.OpenStandardInput()) : input;
+                input = Console.IsInputRedirected && asked == null
+                    ? new PipedLines(Console.OpenStandardInput())
+                    : input;
             }
 
-            return Execute(
-                host, input, Console.Out, interactive, echo: interactive && Console.IsInputRedirected, edits);
+            bool echo = interactive && Console.IsInputRedirected;
+            int result = Execute(host, input, Console.Out, interactive, echo, edits);
+            if (asked != null && edits is not { NeedsRestart: true })
+            {
+                AskedSession.EndThis();
+            }
+
+            return result;
         }
         finally
         {
@@ -353,6 +366,11 @@ public static partial class HeadlessScript
             }
 
             string? behind = trimmed is "quit" or "exit" ? null : edits?.WaitForPatch(host, trimmed);
+            if (edits is { NeedsRestart: true } && trimmed is not ("quit" or "exit"))
+            {
+                place?.Wait(trimmed);
+                return result;
+            }
 
             // dotnet watch patched the code while the script waited for this line: the window rendered again on its
             // own thread's next pass, which a script only runs when a command settles, so this one would read the
@@ -360,9 +378,15 @@ public static partial class HeadlessScript
             if (host.Patches != patches)
             {
                 patches = host.Patches;
+                // The page is as the code before the patch made it until it settles.
+                List<ElementProblem> before = edits != null ? host.Check() : [];
                 host.Settle();
                 output.WriteLine("note: the code was patched (hot reload) and the windows rendered again");
                 TellChanges(host, edits, output);
+                if (edits != null)
+                {
+                    TellNewProblems(before, host.Check(), output);
+                }
             }
 
             if (!interactive || echo)
@@ -1429,6 +1453,46 @@ public static partial class HeadlessScript
         RgbaImage picture = Crop(host.Capture(), changes.Box, Pad, host.Ui.Scale);
         Png.Save(picture, path);
         output.WriteLine($"  picture of it: {path} ({picture.Width}x{picture.Height})");
+    }
+
+    // The problems check finds that it didn't before the patch.
+    private static void TellNewProblems(List<ElementProblem> before, List<ElementProblem> now, TextWriter output)
+    {
+        List<(string Key, string Line, int Alike)> brought = OneACause(NewProblems(before, now));
+        if (brought.Count == 0)
+        {
+            return;
+        }
+
+        output.WriteLine(brought.Count == 1 ? "  a new problem:" : $"  {brought.Count} new problems:");
+        foreach ((_, string line, int alike) in brought)
+        {
+            output.WriteLine("    " + line + Alike(alike));
+        }
+    }
+
+    // Not by their lines, which an edit moves. One of the same kind in the same method as one that went is that one,
+    // its element's text or value changed.
+    internal static List<ElementProblem> NewProblems(List<ElementProblem> before, List<ElementProblem> now)
+    {
+        List<ElementProblem> old = [.. before];
+        List<ElementProblem> changed = now.FindAll(problem => !Take(old, problem, sameElement: true));
+        return changed.FindAll(problem => !Take(old, problem, sameElement: false));
+    }
+
+    private static bool Take(List<ElementProblem> old, ElementProblem problem, bool sameElement)
+    {
+        int found = old.FindIndex(other =>
+            other.Code == problem.Code
+            && other.SourceFile == problem.SourceFile
+            && other.SourceMember == problem.SourceMember
+            && (!sameElement || other.Element == problem.Element));
+        if (found >= 0)
+        {
+            old.RemoveAt(found);
+        }
+
+        return found >= 0;
     }
 
     private static RgbaImage Crop(RgbaImage image, RectF bounds, float pad, float scale)

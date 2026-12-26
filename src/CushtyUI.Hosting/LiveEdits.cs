@@ -22,6 +22,11 @@ internal sealed class LiveEdits(SourceEdits edits, SessionPlace? place = null, s
     /// <summary>Whether <c>dotnet watch</c> started this app and patches it.</summary>
     public static bool UnderWatch => HotReload.On && Environment.GetEnvironmentVariable("DOTNET_WATCH") == "1";
 
+    /// <summary>
+    /// Whether an edit was patched in that the page already open can't run (<see cref="HotReload.AddedField"/>).
+    /// </summary>
+    public bool NeedsRestart => HotReload.AddedField != null;
+
     /// <summary>Where the session is, for the app started again to go back to.</summary>
     public SessionPlace? Place => place;
 

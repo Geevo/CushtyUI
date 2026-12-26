@@ -72,6 +72,11 @@ public static class DesktopHost
 
     private static int RunApp(AppBase app, WindowOptions mainOptions, DesktopOptions? options)
     {
+        if (DevTools.IsEnabled && AskedSession.Run(Console.Out) is { } answered)
+        {
+            return answered;
+        }
+
         options ??= new DesktopOptions();
         // The GPU's driver takes a quarter of a second to start: it starts now, beside the fonts and the window.
         RendererFactory.StartDevice(options.Renderer);
@@ -190,7 +195,9 @@ public static class DesktopHost
                 : null;
         }
 
-        if (Array.IndexOf(Environment.GetCommandLineArgs(), "--headless") > 0
+        string[] args = Environment.GetCommandLineArgs();
+        if (Array.IndexOf(args, "--headless") > 0
+            || Array.IndexOf(args, "--ask") > 0
             || Environment.GetEnvironmentVariable("CUSHTY_HEADLESS") is { Length: > 0 })
         {
             Console.Error.WriteLine("[cushtyui] " + DevTools.NotInThisBuild);

@@ -83,6 +83,10 @@
     <Using Include="CushtyUI.Container&lt;CushtyUI.Command&gt;" Alias="Container" />
   </ItemGroup>
 
+  <!-- What a session of the app's own (its ask option starts one) writes to have dotnet watch start the app again. -->
+  <ItemGroup Condition="'$(CushtyDevTools)' != 'false'">
+    <Watch Include="$(MSBuildProjectDirectory)/obj/live/session/restart.txt" Visible="false" />
+  </ItemGroup>
   <!-- The tools for building an app (the headless script and its checks, the inspector) are in every build. A
        published one keeps them off until asked: the headless flag asks, and the inspector's shortcut needs
        CUSHTY_DEVTOOLS=1. CushtyDevTools=true makes a published build behave as dotnet run does; false leaves them out

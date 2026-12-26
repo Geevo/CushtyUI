@@ -27,6 +27,15 @@ internal static class HotReload
     /// </summary>
     public static bool On => MetadataUpdater.IsSupported;
 
+    /// <summary>How the line starts that says an edit needs the app started again.</summary>
+    internal const string NeedsRestart = "[cushtyui] the edit added ";
+
+    /// <summary>
+    /// A field an edit added ("MainApp._name") whose value the objects already made don't have, so that the app has
+    /// to start again; null when there is none.
+    /// </summary>
+    public static string? AddedField { get; private set; }
+
     /// <summary>An app started: it renders again after each patch until it is collected.</summary>
     public static void Add(IReloadable app)
     {
@@ -47,6 +56,14 @@ internal static class HotReload
     /// <summary>Called by the runtime after a patch, on its own thread: every live window renders again.</summary>
     public static void UpdateApplication(Type[]? updatedTypes)
     {
+        if (AddedField == null && updatedTypes != null && AddedFields.In(updatedTypes) is { } added)
+        {
+            AddedField = added;
+            Console.WriteLine(
+                $"{NeedsRestart}{added}, which has no value on a page already open (hot reload runs no constructor): "
+                    + "the app has to start again");
+        }
+
         IReloadable? only = OnlyFor.Value;
         lock (Gate)
         {

@@ -18,6 +18,10 @@ public class HotReloadTests
         protected override void Render()
         {
             Text(Heading);
+            if (Heading == "Faint")
+            {
+                Text("Too faint to read").TextColor(Colors.Tint(Colors.Text));
+            }
         }
 
         protected override void Update(UiContext ui, SubMsg message)
@@ -171,6 +175,65 @@ public class HotReloadTests
     }
 
     [Test]
+    public async Task AnEditSaysWhichProblemsItBrought()
+    {
+        using var page = new EditedPage();
+        using HeadlessHost host = page.Open();
+        var output = new StringWriter();
+        HeadlessScript.Execute(
+            host, new PatchingReader("find \"Before\"", "stats") { Heading = "Faint" }, output,
+            interactive: true, echo: true, page.LiveEdits());
+        await Assert.That(output.ToString()).Contains("  a new problem:");
+        await Assert.That(output.ToString()).Contains(": contrast: Text \"Too faint to read\"");
+
+        // The same page patched again: nothing it brought.
+        output = new StringWriter();
+        HeadlessScript.Execute(
+            host, new PatchingReader("stats", "stats") { Heading = "Faint" }, output,
+            interactive: true, echo: true, page.LiveEdits());
+        await Assert.That(output.ToString()).Contains("the code was patched");
+        await Assert.That(output.ToString()).DoesNotContain("new problem");
+    }
+
+    [Test]
+    public async Task AProblemMovedOrRenamedByAnEditIsNotNew()
+    {
+        var save = new ElementProblem("contrast", 4, "button \"Save\"", "", "", "Page.cs", 10, "Render");
+        var rename = save with { Element = "button \"Keep\"", SourceLine = 12 };
+        var other = save with { Element = "button \"Close\"", SourceLine = 20 };
+        await Assert.That(HeadlessScript.NewProblems([save], [save with { SourceLine = 14 }]).Count).IsEqualTo(0);
+        await Assert.That(HeadlessScript.NewProblems([save], [rename]).Count).IsEqualTo(0);
+        await Assert.That(HeadlessScript.NewProblems([save], [other, save]).Single()).IsEqualTo(other);
+        await Assert.That(HeadlessScript.NewProblems([], [save]).Single()).IsEqualTo(save);
+    }
+
+    // What a patch adds with a value is what the app starts again for; a field with none works on the page as it is.
+    [Test]
+    public async Task AFieldWithAValueIsToldFromOneWithNone()
+    {
+        if (Allocations.Measured) // NativeAOT
+        {
+            Skip.Test("a NativeAOT build is never patched, and has no IL to read");
+        }
+
+        const System.Reflection.BindingFlags Any = System.Reflection.BindingFlags.Instance
+            | System.Reflection.BindingFlags.NonPublic
+            | System.Reflection.BindingFlags.Public;
+        System.Reflection.ConstructorInfo made = typeof(Fields).GetConstructors(Any).Single();
+        await Assert.That(AddedFields.Sets(made, typeof(Fields).GetField("_editor", Any)!)).IsTrue();
+        await Assert.That(AddedFields.Sets(made, typeof(Fields).GetField("_presses", Any)!)).IsFalse();
+        await Assert.That(AddedFields.In([typeof(Fields)])).IsNull(); // compiled with the assembly, not added
+    }
+
+    private sealed class Fields
+    {
+        private readonly TextEditor _editor = new();
+        private int _presses;
+
+        public string Press() => $"{++_presses} {_editor.Value}";
+    }
+
+    [Test]
     public async Task TheRunningAppsSourcesComeFromItsDebugFiles()
     {
         if (Allocations.Measured) // NativeAOT
@@ -246,11 +309,13 @@ public class HotReloadTests
     {
         private int _line;
 
+        public string Heading { get; init; } = "After";
+
         public override string? ReadLine()
         {
             if (_line == 1)
             {
-                PatchedApp.Heading = "After";
+                PatchedApp.Heading = Heading;
                 Task.Run(() => HotReload.UpdateApplication(null)).Wait();
             }
 
