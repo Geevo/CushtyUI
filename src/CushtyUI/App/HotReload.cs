@@ -72,4 +72,7 @@ internal interface IReloadable
     /// settles before that line when this has changed, so what it finds is the patched page's.
     /// </summary>
     int Patches { get; }
+
+    /// <summary>When the last of <see cref="Patches"/> reached it.</summary>
+    DateTime Patched { get; }
 }

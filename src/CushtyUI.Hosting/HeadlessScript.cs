@@ -270,7 +270,9 @@ public static partial class HeadlessScript
         // so the log reads as one, and a failed line doesn't end it, as at a terminal, but fails the run at its end.
         try
         {
-            return Execute(host, input, Console.Out, interactive, echo: interactive && Console.IsInputRedirected);
+            LiveEdits? edits = interactive && LiveEdits.UnderWatch ? new LiveEdits(SourceEdits.OfThisApp()) : null;
+            return Execute(
+                host, input, Console.Out, interactive, echo: interactive && Console.IsInputRedirected, edits);
         }
         finally
         {
@@ -309,7 +311,16 @@ public static partial class HeadlessScript
         TextReader input,
         TextWriter output,
         bool interactive,
-        bool echo = false)
+        bool echo = false) => Execute(host, input, output, interactive, echo, edits: null);
+
+    // With the edits a session under dotnet watch waits for.
+    internal static int Execute(
+        HeadlessHost host,
+        TextReader input,
+        TextWriter output,
+        bool interactive,
+        bool echo,
+        LiveEdits? edits)
     {
         host.Settle(untilAutoScroll: true); // a drag held at an edge from the last script scrolls as advance says
         int lineNumber = 0;
@@ -324,6 +335,8 @@ public static partial class HeadlessScript
             {
                 continue;
             }
+
+            string? behind = trimmed is "quit" or "exit" ? null : edits?.WaitForPatch(host);
 
             // dotnet watch patched the code while the script waited for this line: the window rendered again on its
             // own thread's next pass, which a script only runs when a command settles, so this one would read the
@@ -346,6 +359,18 @@ public static partial class HeadlessScript
                 if (words[0] is "quit" or "exit")
                 {
                     break;
+                }
+
+                if (behind != null && edits!.TellFirst())
+                {
+                    throw new InvalidOperationException(
+                        behind + ", so this wasn't run: dotnet watch prints why, most often a compile error. "
+                            + "Send it again to run it on the window as it is");
+                }
+
+                if (behind != null)
+                {
+                    output.WriteLine("note: " + behind);
                 }
 
                 Execute(host, words, output);

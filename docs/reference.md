@@ -1644,8 +1644,12 @@ Hot reload: under `dotnet watch`, or an IDE's hot reload, an edit to a page is p
 every open window renders again with it, keeping the page's state. It works in a debug build under JIT, which
 `build/CushtyUI.App.targets` keeps it on for (an app with `PublishAot` had it off); a published build is never patched.
 A method holding a `stackalloc` can't be patched, and `dotnet watch` restarts the app for an edit to one: format
-text with `Text($"...")` or `Format($"...")` rather than into a stack buffer. A headless session takes a
-patch up before its next command and says so.
+text with `Text($"...")` or `Format($"...")` rather than into a stack buffer.
+
+A headless session under `dotnet watch` never answers from the page as it was before an edit: a command sent as a file
+is saved waits for its patch (0.3 s; 3 s for a session's first). With no patch in the time one takes, most often because
+the code doesn't compile, the command isn't run: `error: the window is older than Team.cs, saved 2.0 s ago`. Sent again
+it runs on the window as it is, with a note.
 
 ```bash
 dotnet watch --project samples/Gallery

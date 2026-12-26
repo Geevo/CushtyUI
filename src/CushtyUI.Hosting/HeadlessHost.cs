@@ -1135,6 +1135,10 @@ public sealed partial class HeadlessHost : IDisposable, IWindowSystem
             return patches;
         }
     }
+
+    /// <summary>When the last of <see cref="Patches"/> reached a window.</summary>
+    internal DateTime Patched => _root._windows.Max(window => window._app is IReloadable app ? app.Patched : default);
+
     /// <summary>Of <see cref="Pumps"/>, those in which the app's thread allocated.</summary>
     public int AllocatingPumps => _root._allocatingPumps;
     private long _allocated;
