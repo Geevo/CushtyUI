@@ -1319,11 +1319,12 @@ public sealed class HeadlessHost : IDisposable, IWindowSystem
                 double seconds = System.Diagnostics.Stopwatch.GetElapsedTime(waited).TotalSeconds;
                 if (seconds > maxSeconds)
                 {
-                    int loading = CushtyUI.Imaging.ImageSource.Pending;
-                    throw new TimeoutException(loading > 0
-                        ? $"{loading} image(s) still loading after {maxSeconds} s"
-                        : $"{AppWork()} piece(s) of the app's work (async commands, tracked tasks) still running "
-                            + $"after {maxSeconds} s");
+                    // The app's work first: the images still loading are counted over every window there is.
+                    int running = work ? AppWork() : 0;
+                    throw new TimeoutException(running > 0
+                        ? $"{running} piece(s) of the app's work (async commands, tracked tasks) still running "
+                            + $"after {maxSeconds} s"
+                        : $"{CushtyUI.Imaging.ImageSource.Pending} image(s) still loading after {maxSeconds} s");
                 }
 
                 if (work && AppWork() > 0)
