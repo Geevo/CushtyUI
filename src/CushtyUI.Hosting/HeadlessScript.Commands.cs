@@ -29,7 +29,7 @@ public static partial class HeadlessScript
                 AnswerDialog(root, words, output);
                 break;
             case "help":
-                output.WriteLine(Help.TrimEnd()); // the ok after it on a line of its own
+                WriteHelp(words, output);
                 break;
             case "dragout":
                 EndDragOut(root, host, words, output);
@@ -367,14 +367,14 @@ public static partial class HeadlessScript
     // The elements below a name or a line of the app, or the whole page.
     private static void Tree(HeadlessHost host, List<string> words, TextWriter output)
     {
-        int depth = int.MaxValue;
+        int? depth = null;
         bool parts = false;
         var rest = new List<string>();
         foreach (string word in words.GetRange(1, words.Count - 1))
         {
             if (word.StartsWith("depth=", StringComparison.Ordinal))
             {
-                depth = Int(word.AsSpan(6));
+                depth = word == "depth=all" ? int.MaxValue : Int(word.AsSpan(6));
             }
             else if (word == "parts")
             {
@@ -388,7 +388,7 @@ public static partial class HeadlessScript
 
         if (rest.Count == 0)
         {
-            output.Write(host.ElementDump(0, depth, parts));
+            WriteTree(host, 0, depth, parts, output);
             return;
         }
         // What a line of the app made: :88 or Billing.cs:88, the outermost elements from it.
@@ -402,8 +402,34 @@ public static partial class HeadlessScript
         }
     }
 
+    // About two screens: a page's tree past this is an outline, as deep as fits, and the parts of it are asked for.
+    private const int LongestTree = 6000;
+
+    private static void WriteTree(HeadlessHost host, int element, int? depth, bool parts, TextWriter output)
+    {
+        string whole = host.ElementDump(element, depth ?? int.MaxValue, parts);
+        if (depth != null || whole.Length <= LongestTree)
+        {
+            output.Write(whole);
+            return;
+        }
+
+        int shown = 1;
+        string outline = host.ElementDump(element, shown, parts);
+        while (host.ElementDump(element, shown + 1, parts) is { Length: <= LongestTree } deeper)
+        {
+            outline = deeper;
+            shown++;
+        }
+
+        output.Write(outline);
+        output.WriteLine(
+            $"-- an outline, to depth={shown}: tree \"name\" or tree :88 (a line above) shows a part, depth=all the "
+                + $"whole ({whole.Length / 1000} KB)");
+    }
+
     private static void WriteMade(
-        HeadlessHost host, List<int> made, string line, int depth, bool parts, TextWriter output)
+        HeadlessHost host, List<int> made, string line, int? depth, bool parts, TextWriter output)
     {
         if (made.Count == 0)
         {
@@ -418,7 +444,7 @@ public static partial class HeadlessScript
                 output.WriteLine($"-- {i + 1} of {made.Count}");
             }
 
-            output.Write(host.ElementDump(made[i], depth, parts));
+            WriteTree(host, made[i], depth, parts, output);
         }
 
         if (made.Count > 3)
@@ -428,7 +454,7 @@ public static partial class HeadlessScript
     }
 
     // Every element so named, one tree after another: a name the page uses twice shows both.
-    private static void WriteNamed(HeadlessHost host, List<string> rest, int depth, bool parts, TextWriter output)
+    private static void WriteNamed(HeadlessHost host, List<string> rest, int? depth, bool parts, TextWriter output)
     {
         Role role = rest.Count > 1 && Semantics.TryParseRole(rest[1], out Role parsed) ? parsed : Role.None;
         List<SemanticNode> all = Semantics.FindAll(host.Semantics(), rest[0], role);
@@ -446,7 +472,7 @@ public static partial class HeadlessScript
                 output.WriteLine($"-- {i + 1} of {all.Count}: {all[i].ToString().Trim()}");
             }
 
-            output.Write(host.ElementDump(all[i].VisualId - 1, depth, parts));
+            WriteTree(host, all[i].VisualId - 1, depth, parts, output);
         }
     }
 

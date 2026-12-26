@@ -138,4 +138,74 @@ public class HeadlessOutputTests
         await Assert.That(text).DoesNotContain("-- 1 of");
         await Assert.That(text).Contains("Pro, $12 a month");
     }
+
+    [Test]
+    public async Task HelpIsOneScreenAndNamesEveryCommand()
+    {
+        await Assert.That(HeadlessScript.ShortHelp.Length).IsLessThan(2000);
+        IEnumerable<string> commands = HeadlessScript.Help.Split('\n')
+            .Where(line => line.Length > 2 && line.StartsWith("  ", StringComparison.Ordinal) && line[2] != ' ')
+            .SelectMany(HeadlessScript.NamesOf)
+            .Distinct();
+        string[] shown = HeadlessScript.ShortHelp.Split([' ', '\n', '\r'], StringSplitOptions.RemoveEmptyEntries);
+        // capture is shot by its older name.
+        await Assert.That(commands.Where(command => command != "capture" && !shown.Contains(command))).IsEmpty();
+        await Assert.That(commands.Count()).IsGreaterThan(40);
+    }
+
+    [Test]
+    public async Task HelpOnACommandIsItsLinesAlone()
+    {
+        string expect = HeadlessScript.HelpOn("expect");
+        await Assert.That(expect).Contains("expect \"name\" [role] <check>");
+        await Assert.That(expect).Contains("value=TEXT");
+        await Assert.That(expect).DoesNotContain("settle");
+        await Assert.That(HeadlessScript.HelpOn("shot")).Contains("capture | shot");
+        // Four ways to click, and no other command.
+        await Assert.That(HeadlessScript.HelpOn("click")).DoesNotContain("middleclick");
+        await Assert.That(HeadlessScript.HelpOn("nothing")).IsEmpty();
+    }
+
+    [Test]
+    public async Task ALongTreeIsAnOutlineUnlessItsDepthIsGiven()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new SceneApp(ui => Halve(ui, 6)) { Theme = Theme.Dark };
+        using var host = new HeadlessHost(app,
+            new HeadlessOptions { Width = 400, Height = 4000, Fonts = fonts, Render = false });
+        host.Settle();
+        string outline = Run(host, "tree");
+        string whole = Run(host, "tree depth=all");
+        await Assert.That(whole.Length).IsGreaterThan(6000);
+        await Assert.That(outline.Length).IsLessThan(6500);
+        await Assert.That(outline).Contains("-- an outline, to depth=");
+        await Assert.That(whole).DoesNotContain("-- an outline");
+    }
+
+    // Two groups in every group, made on lines of their own, so none folds as a loop's rows do.
+    private static void Halve(Ui<Msg> ui, int levels)
+    {
+        if (levels == 0)
+        {
+            ui.Text("End");
+            return;
+        }
+
+        using (ui.Column().Id(1).Label("First half"))
+        {
+            Halve(ui, levels - 1);
+        }
+
+        using (ui.Column().Id(2).Label("Second half"))
+        {
+            Halve(ui, levels - 1);
+        }
+    }
+
+    private static string Run(HeadlessHost host, string command)
+    {
+        var output = new StringWriter();
+        HeadlessScript.Execute(host, new StringReader(command + "\n"), output, interactive: false);
+        return output.ToString();
+    }
 }

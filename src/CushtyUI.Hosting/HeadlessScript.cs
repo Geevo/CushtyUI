@@ -17,7 +17,7 @@ namespace CushtyUI.Hosting;
 /// </summary>
 public static partial class HeadlessScript
 {
-    /// <summary>The list of commands that <c>help</c> prints.</summary>
+    /// <summary>Every command and all it takes, as <c>help all</c> prints.</summary>
     public static readonly string Help = ("""
         Commands (names are matched exactly; quote them; a role narrows the match):
           dump [all] [focus] [full]     print the semantic tree (role "name" value state key #id [x,y wxh]);
@@ -28,8 +28,10 @@ public static partial class HeadlessScript
           actions "name" [role] [full]  what the element does when used: each click, key, menu, drop or drag and
                                         the command it runs, with the file and line that set it up; keys bound by
                                         what it's in say "inside" and are taken while the focus is in it
-          tree ["name" [role]] [depth=N] [parts] print the element tree (or that of each element so named) with bounds,
-                                        flags and each element's key, method and file:line in the app
+          tree ["name" [role]] [depth=N|all] [parts]
+                                        print the element tree (or that of each element so named) with bounds,
+                                        flags and each element's key, method and file:line in the app; one past
+                                        6,000 characters is an outline, as deep as fits, unless depth= says
           tree :88 | tree Page.cs:88    the tree of what that line of the app made, unnamed boxes too (first three)
           check [code...] [-code...]    list what a person would trip on, each with file:line and a fix, and
                                         fail the script at its end (the rest still runs); name codes to check
@@ -158,7 +160,9 @@ public static partial class HeadlessScript
                                         passes it drew, and what the GPU took a frame where the renderer measures it
                                         (none does yet)
           stats                         frames, clock time, renderer, layers and passes of the last frame
-          help                          this text
+          help                          the commands on one screen
+          help <command>...             all that each takes (help click expect)
+          help all                      this text
           quit
         Where several elements have a name, #n after it picks the nth as an error lists them: click "Rename" #2.
         Lines starting with # are comments.
