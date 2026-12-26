@@ -2,6 +2,10 @@
 
 ![CushtyUI: C# apps, drawn on the GPU](brand/banner.png)
 
+[![NuGet](https://img.shields.io/nuget/v/CushtyUI)](https://www.nuget.org/packages/CushtyUI)
+[![Build](https://img.shields.io/github/actions/workflow/status/Geevo/CushtyUI/ci.yml?branch=master&label=build)](https://github.com/Geevo/CushtyUI/actions/workflows/ci.yml)
+[![Licence: MIT](https://img.shields.io/github/license/Geevo/CushtyUI)](LICENSE)
+
 A GPU-drawn UI framework for C# and .NET, built for NativeAOT: one small executable, little memory, and frames
 that allocate nothing.
 
