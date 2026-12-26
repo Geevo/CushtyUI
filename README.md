@@ -161,7 +161,7 @@ Tested on NVIDIA and Intel GPUs, not yet AMD.
 - [docs/reference.md](docs/reference.md): the whole API, controls, text, layout, the scripts and analyzers
 - [docs/quick-start.md](docs/quick-start.md): one page for an AI agent writing an app
 - [AGENTS.md](AGENTS.md): working on CushtyUI, and the check loop for a page
-- [docs/why-using.md](docs/why-using.md): `using` as a container's body, and what else we tried
+- [docs/why-using.md](docs/why-using.md): why we landed on `using` for containers
 - [docs/architecture.md](docs/architecture.md): how it's built
 - [CONTRIBUTING.md](CONTRIBUTING.md): reporting bugs and changing the code
 
