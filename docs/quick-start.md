@@ -127,7 +127,7 @@ means the dialog's element (`click "Refund" button`).
   are left and right, turned round in a language written right to left (`.Mirror(false)` keeps one left to right, `.Mirror(true)` in it follows the language again);
   `Grow()` splits spare space after sizing to content. `Share()` splits by weight alone. Both follow the parent's
   main axis, as does `Shrink()`. `FillWidth()` always asks for width.
-  breakpoints `Below(w)`, `ByWidth(w, narrow, wide)`; by a container's own width, inside its using,
+  breakpoints `Below(w)`, `ByWidth(w, narrow, wide)` (a whole page under Phone layouts, below); by a container's own width, inside its using,
   `using (Container<Msg> panel = Column(id: "panel").Grow()) { bool stacked = panel.Below(600); ... }`.
   Side by side when wide, stacked when narrow:
   `Row().Gap(16).Direction(narrow ? Axis.Column : Axis.Row)`, its columns `.Share()` (stacked, each keeps
@@ -452,6 +452,77 @@ means the dialog's element (`click "Refund" button`).
   `protected override void Started(UiContext ui)`, and the public `OnWindowChanged(UiContext ui, WindowChanges changes)`,
   `bool OnCloseRequested(UiContext ui, CloseReason reason)` and `OnClosed(UiContext ui)`. Asking about unsaved work before it closes: docs/reference.md,
   "Asking before a window closes".
+
+## Phone layouts
+
+`Below(600)` is true while the window is narrower than 600, so one page serves a phone and a desktop. Here the list and
+the open note sit side by side when there's room, and take turns on a phone:
+
+```csharp
+public sealed partial class NotesApp : App
+{
+    private readonly string[] _notes = ["Buy milk", "Ring the bank", "Water the plants"];
+    private int? _open;
+
+    protected override void Render()
+    {
+        bool phone = Below(600);
+
+        using (Content("Notes").Direction(Axis.Row))
+        {
+            if (!phone || _open == null)
+            {
+                NoteList(phone);
+            }
+
+            if (!phone || _open != null)
+            {
+                OpenNote(phone);
+            }
+        }
+    }
+
+    private void NoteList(bool phone)
+    {
+        using (Column().Width(phone ? null : 280).Grow(phone ? 1 : 0).Pad(16).Gap(8).ScrollY())
+        {
+            for (int note = 0; note < _notes.Length; note++)
+            {
+                Button(_notes[note], OpenCommand(note), id: note).MinHeight(phone ? 48 : 36).FillWidth();
+            }
+        }
+    }
+
+    private void OpenNote(bool phone)
+    {
+        using (Column().Grow().Pad(phone ? 16 : 32).Gap(16).ScrollY())
+        {
+            if (phone)
+            {
+                Button("Back", BackCommand).MinHeight(48);
+            }
+
+            Text(_open is int note ? _notes[note] : "Pick a note").Title().Wrap();
+        }
+    }
+
+    [Command]
+    private void Open(int note) => _open = note;
+
+    [Command]
+    private void Back() => _open = null;
+}
+```
+
+- `Below(w)` for a yes or no, `ByWidth(w, narrow, wide)` for a value: `.Pad(ByWidth(600, 16, 32))`. Both count in the
+  window's units, not its pixels, so a phone is about 360 to 430 wide.
+- A row that stacks: `Row().Gap(16).Direction(phone ? Axis.Column : Axis.Row)`.
+- A part that goes by its own width, not the window's (a card in a grid, a panel beside a sidebar), asks its container
+  inside its `using`: `panel.Below(600)`.
+- Fingers need about 48: `.MinHeight(48)`, not `.Height(48)`, so larger system text still fits.
+- `size 390 844; check; shot phone.png` shows it at a phone's size. `sweep` finds each width you asked about and
+  checks both sides of it. A window goes no narrower than its `MinWidth`.
+- In a browser: [the reference](https://github.com/Geevo/CushtyUI/blob/HEAD/docs/reference.md#in-a-browser).
 
 ## Key names
 

@@ -1619,6 +1619,77 @@ rules it has: English, German, Dutch, the Nordic languages, Finnish, Estonian, G
 Bulgarian, Spanish, Italian, Portuguese, French, Polish, Russian, Ukrainian, Czech, Slovak, Arabic, Hebrew,
 Japanese, Chinese, Korean, Vietnamese, Thai, Indonesian and Malay.
 
+## In a browser
+
+The same `App` runs in a browser as WebAssembly, drawn with WebGPU or WebGL 2. It's built from this repository: the
+NuGet package has the desktop only. `samples/WebGallery` is a whole one. Copy its project file and `wwwroot`, and
+Program.cs is one line:
+
+```csharp
+BrowserWasmHost.Register(new NotesApp());
+```
+
+`dotnet publish -c Release` makes `wwwroot`, a folder of plain files for any web server.
+
+- A command that awaits, a `Post` and an image that finishes loading each draw the page by themselves, as on a desktop.
+  A tab in the background draws when it's next shown: browsers stop its frames.
+- Layout for a phone is in docs/quick-start.md, under Phone layouts. The page's HTML needs
+  `<meta name="viewport" content="width=device-width, initial-scale=1">`, or a phone reports a desktop's width.
+
+### A loading screen
+
+The first visit downloads .NET and the app, and nothing of the app can draw until it has. So the loading screen is
+the page's own HTML and CSS, over the canvas, and takes any look you give it (samples/WebGallery/wwwroot/index.html):
+
+```html
+<canvas id="cushtyui-canvas"></canvas>
+<div id="loading">
+  <h1>Notes</h1>
+  <div class="bar"></div>
+  <p role="status">Loading</p>
+</div>
+```
+
+```css
+#loading { position: fixed; inset: 0; background: #14131b; transition: opacity 0.25s, visibility 0.25s; }
+#loading.done { opacity: 0; visibility: hidden; }
+.bar::after {
+  content: ""; display: block; height: 4px; background: #8b7cf6;
+  transform: scaleX(var(--progress, 0)); transform-origin: left;
+}
+```
+
+main.mjs moves the bar as files arrive, fades the screen out once the first frame is drawn, and says so if the app
+can't start:
+
+```js
+import { dotnet } from "./_framework/dotnet.js";
+import * as bridge from "./_content/CushtyUI.Web.BrowserWasm/browserwasm-bridge.mjs";
+
+const loading = document.getElementById("loading");
+const showProgress = (loaded, total) => loading.style.setProperty("--progress", loaded / total);
+
+try {
+    const { setModuleImports, getAssemblyExports, runMain } = await dotnet
+        .withModuleConfig({ onDownloadResourceProgress: showProgress })
+        .create();
+    setModuleImports("cushtyui-browserwasm", bridge);
+
+    const exports = await getAssemblyExports("CushtyUI.Web.BrowserWasm");
+    const hostExports = exports.CushtyUI.Web.BrowserWasm.BrowserWasmHost;
+
+    await runMain();
+    await bridge.mountCanvas(document.getElementById("cushtyui-canvas"), hostExports);
+
+    // mountCanvas has asked for the first frame, so this runs once it's drawn.
+    requestAnimationFrame(() => loading.classList.add("done"));
+} catch (error) {
+    loading.classList.add("failed");
+    loading.querySelector("p").textContent = `The app didn't start: ${error.message ?? error}`;
+    throw error;
+}
+```
+
 ## Requirements
 
 | | Version / note |
@@ -1947,6 +2018,7 @@ own container, open in its `using`: `bool stacked = panel.Below(600)`, or `panel
 the width it was last laid out at, the window's before its first layout, and where the layout that follows
 crosses the width the window is described again before it's shown, so its first frame is right. `sweep` finds the
 window widths where such an answer changes, by resizing the window, and checks each side of them too.
+docs/quick-start.md has a whole page that does it, under Phone layouts.
 
 Every command prints `ok` or `error: ...` (a lookup that finds nothing lists up to five names it likely meant; one
 that finds several lists them, and `tree "name"` prints each; with a dialog open, a name means the dialog's
@@ -2037,7 +2109,7 @@ The test `AScreenReaderCanReadAndDriveTheAppOverAtSpi` drives an app over the re
 
 ## The package
 
-`CushtyUI`, not published yet, is the one package: the components, the primitives, the window host, every renderer and
+`CushtyUI`, on NuGet, is the one package: the components, the primitives, the window host, every renderer and
 the analyzers. An app that wants the components inherits `App`; one that makes everything
 itself inherits `UiApp`, and NativeAOT leaves out the components it doesn't use.
 
@@ -2090,6 +2162,7 @@ src/CushtyUI.Analyzers        Roslyn analyzers (CUSHTY001 to 023) every app buil
 Which project may reference which, and which may see another's internals, is held by ArchitectureTests: a new
 reference or friend assembly is added there, on purpose, with the reason.
 packaging                     the NuGet package, CushtyUI, made from the libraries above
+samples/WebGallery            the Gallery in a browser
 samples/Gallery               every control and showcase app, the benchmarks' target (--live)
 samples/TvLauncher            a home screen for an Android TV, in a window with made-up apps on a PC
 tests/CushtyUI.Tests          TUnit tests (also run under NativeAOT)

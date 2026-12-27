@@ -134,6 +134,7 @@ leave `CushtyPlatform=sdl` and `any` (CUSHTY100) to CushtyUI's own tests.
 - A layout that changes with the window: `Below(1200)` or `ByWidth(1200, narrow, wide)`, so `sweep`
   knows the breakpoint. One that changes with the room its container is given (a panel beside a sidebar):
   `panel.Below(600)` on the container, open in its `using`, which `sweep` finds too.
+  docs/quick-start.md has a page for phone and desktop, under Phone layouts.
 - Name every control a screen reader would meet: its own text, `label: "..."` or `.LabelledBy(id)`; a name with
   a value in it, `label: $"Remove {name}"`, formats into the render's text as `Text($"...")` does.
 
