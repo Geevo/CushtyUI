@@ -116,6 +116,8 @@ internal sealed class FrameStats
     public bool GpuTimingSupported;
 
     public long FramesRendered;
+    /// <summary>Frames that went on with an animation, or were one of a page rendering every frame.</summary>
+    public long ContinuingFrames;
     /// <summary>Times the render loop held a frame back because a batch larger than the ring was mid-stream.</summary>
     public long DeferredForBatch;
     /// <summary>Managed bytes allocated on the render thread inside frame bodies, cumulative.</summary>
@@ -153,6 +155,7 @@ internal sealed class FrameStats
         InputLatencyMs.Clear();
         GpuUs.Clear();
         FramesRendered = 0;
+        ContinuingFrames = 0;
         DeferredForBatch = 0;
         FrameAllocatedBytes = 0;
         AllocatingFrames = 0;

@@ -734,7 +734,14 @@ internal sealed class RenderLoop
         marks.AllocAfterTick = GC.GetAllocatedBytesForCurrentThread();
         _compositor.BuildScene(_scene, now);
         marks.AllocAfterBuild = GC.GetAllocatedBytesForCurrentThread();
-        _pacer?.BeforePresent(_pendingInput, _continuing);
+        // A page rendering every frame is a run as an animation is, though nothing moves by itself between its frames.
+        bool continues = _continuing || _pageEveryFrame;
+        if (continues)
+        {
+            Stats.ContinuingFrames++;
+        }
+
+        _pacer?.BeforePresent(_pendingInput, continues);
         // The surface's size, which a late resize doesn't move: a resize drained after the acquire is drawn into a
         // surface of the size before it, and a window waiting for a frame of its new size must wait for the next.
         int surfaceWidth = renderer.PixelWidth;

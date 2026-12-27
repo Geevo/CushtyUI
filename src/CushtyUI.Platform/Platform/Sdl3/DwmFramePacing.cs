@@ -13,11 +13,11 @@ namespace CushtyUI.Platform.Sdl3;
 /// the start of a refresh and is shown at the next one, a whole refresh later (16.7 ms at 60 Hz, 4.2 at 240 Hz) for
 /// about a millisecond of work. A frame that starts <c>lead</c> before the refresh that will show it, its own work
 /// (the recent peak of acquire to submit) plus a margin DWM needs to take it, samples its state that much nearer the
-/// moment it is seen: <see cref="Pace"/>. Only frames that continue an animation, drag or burst of typing are paced;
-/// the first one after idle starts at once. A margin that proved too small (DWM missed a frame) grows by a quarter of a
-/// millisecond and narrows again after 2 s without one. While frames take a refresh or more, they start at once, as
-/// under FIFO. <c>CUSHTY_PACING=fifo</c> turns it off (see <see cref="PacingDisabled"/>); the statistics are measured
-/// regardless.
+/// moment it is seen: <see cref="Pace"/>. Only frames that continue an animation, drag, burst of typing or page
+/// rendering every frame are paced; the first one after idle starts at once. A margin that proved too small (DWM
+/// missed a frame) grows by a quarter of a millisecond and narrows again after 2 s without one. While frames take a
+/// refresh or more, they start at once, as under FIFO. <c>CUSHTY_PACING=fifo</c> turns it off (see
+/// <see cref="PacingDisabled"/>); the statistics are measured regardless.
 /// </para>
 /// Allocation-free after creation.
 /// </summary>
@@ -248,6 +248,15 @@ internal sealed unsafe partial class DwmFramePacing : IFramePacer, IDisposable
         return lastShown != 0 && first < lastShown + (period / 2) ? lastShown + period : first;
     }
 
+    /// <summary>
+    /// Whether a run's frames each fit in a refresh: a frame's own work, and what the app took since the last present
+    /// to have this one ready (nothing for an animation, a render for a page rendering every frame). Such a frame
+    /// waits for its place before the refresh even when the last one's has just gone by: started at once, it came a
+    /// few milliseconds after the last and the next nearly two refreshes later. One that doesn't fit starts at once,
+    /// as waiting would cost it every other refresh.
+    /// </summary>
+    internal static bool KeepsUp(long work, long sinceLastPresent, long period) => work + sinceLastPresent < period;
+
     // the app thread's paced work, run once, just before a paced frame samples its state
     private Action? _beforeStart;
     private bool _paceThisFrame;
@@ -275,13 +284,11 @@ internal sealed unsafe partial class DwmFramePacing : IFramePacer, IDisposable
             _lastLate = now;
         }
 
-        bool run = _lastContinuing && now - _lastSubmit < 3 * _period;
-        // The last frame's refresh is still to come: this one, however quick, would only take its place.
+        // The last frame's refresh is still to come: this one, however quick, would only take its place. It waits,
+        // however long frames take.
         bool taken = now < _lastShown;
-        // A frame for a refresh of its own starts at once unless it continues an animation that takes less than a
-        // refresh; one whose refresh is taken waits, however long frames take.
-        bool atOnce = !run || _work >= _period;
-        if (PacingDisabled || (atOnce && !taken))
+        bool keepsUp = _lastContinuing && KeepsUp(_work, now - _lastSubmit, _period);
+        if (PacingDisabled || (!keepsUp && !taken))
         {
             beforeStart();
             return;

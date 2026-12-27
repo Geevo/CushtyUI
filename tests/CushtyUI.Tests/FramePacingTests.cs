@@ -38,4 +38,16 @@ public class FramePacingTests
         await Assert.That(DwmFramePacing.Target(VBlank + Period + 10, VBlank + Period, VBlank, Period))
             .IsEqualTo(VBlank + (2 * Period));
     }
+
+    // A page rendering every frame has each frame ready a render after the last present, sometimes just past the
+    // refresh: it still waits for its place before the next, unless it can't make one a refresh.
+    [Test]
+    public async Task APageIsHeldToTheRefreshWhileItsRendersFitInOne()
+    {
+        const long Work = Period / 8;
+        await Assert.That(DwmFramePacing.KeepsUp(Work, sinceLastPresent: 0, Period)).IsTrue();
+        await Assert.That(DwmFramePacing.KeepsUp(Work, sinceLastPresent: Period / 2, Period)).IsTrue();
+        await Assert.That(DwmFramePacing.KeepsUp(Work, sinceLastPresent: Period, Period)).IsFalse();
+        await Assert.That(DwmFramePacing.KeepsUp(Period, sinceLastPresent: 0, Period)).IsFalse();
+    }
 }

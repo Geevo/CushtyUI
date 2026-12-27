@@ -142,6 +142,10 @@ public partial class EveryFrameTests
         // present intervals are theirs (it had one or none in a run of hundreds).
         FrameStats stats = DesktopHost.LastSessionStats!;
         await Assert.That(stats.IntervalMs.Count).IsGreaterThan((int)(stats.FramesRendered / 2));
+
+        // And they are paced as an animation's are: taken for frames after a rest, one ready just past a refresh was
+        // made at once and the next nearly two refreshes later (at 60 Hz, 3 ms and then 30).
+        await Assert.That(stats.ContinuingFrames).IsGreaterThan(stats.FramesRendered / 2);
     }
 
     [Test]

@@ -28,7 +28,7 @@ internal interface IFramePacer
 
     /// <summary>
     /// Right before the frame is presented; <paramref name="continuing"/> if the one before it left something
-    /// animating.
+    /// animating, or it is one of a page rendering every frame.
     /// </summary>
     void BeforePresent(long inputStamp, bool continuing);
 
