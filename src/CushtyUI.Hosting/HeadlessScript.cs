@@ -281,13 +281,15 @@ public static partial class HeadlessScript
                 + $"{host.RendererDescription}{prompt}");
         // Piped in (tail -f cmds.txt | app --headless, a session kept open), each command is echoed as a script's is,
         // so the log reads as one, and a failed line doesn't end it, as at a terminal, but fails the run at its end.
+        LiveEdits? edits = null;
         try
         {
-            LiveEdits? edits = null;
             if (interactive && LiveEdits.UnderWatch)
             {
                 string picture = Path.Combine(AppContext.BaseDirectory, "headless-changed.png");
-                edits = new LiveEdits(SourceEdits.OfThisApp(), SessionPlace.OfThisApp(), picture)
+                DateTime building = AskedSession.IsSupported ? AskedSession.Building() : default;
+                WatchLog? log = AskedSession.IsSupported ? AskedSession.Log() : null;
+                edits = new LiveEdits(SourceEdits.OfThisApp(building, log), SessionPlace.OfThisApp(), picture)
                 {
                     CanRestart = asked != null,
                 };
@@ -308,6 +310,7 @@ public static partial class HeadlessScript
         }
         finally
         {
+            edits?.Dispose();
             if (!interactive)
             {
                 input.Dispose();
@@ -378,7 +381,7 @@ public static partial class HeadlessScript
                 return result;
             }
 
-            string? behind = trimmed is "quit" or "exit" ? null : edits?.WaitForPatch(host, trimmed);
+            string? behind = trimmed is "quit" or "exit" ? null : edits?.WaitForPatch(host, trimmed, output);
             if (edits is { NeedsRestart: true } && trimmed is not ("quit" or "exit"))
             {
                 place?.Wait(trimmed);

@@ -71,7 +71,7 @@ internal static class HotReload
             {
                 if (weak.TryGetTarget(out IReloadable? app) && (only == null || ReferenceEquals(app, only)))
                 {
-                    app.Reload();
+                    app.Reload(updatedTypes ?? []);
                 }
             }
         }
@@ -81,8 +81,10 @@ internal static class HotReload
 /// <summary>An app <see cref="HotReload"/> renders again after a patch.</summary>
 internal interface IReloadable
 {
-    /// <summary>Renders the window again on its own thread, called from any thread.</summary>
-    void Reload();
+    /// <summary>
+    /// Renders the window again on its own thread after a patch to <paramref name="types"/>, called from any thread.
+    /// </summary>
+    void Reload(Type[] types);
 
     /// <summary>
     /// How many patches have reached it: a headless script, waiting on its next line rather than on window events,
@@ -90,6 +92,15 @@ internal interface IReloadable
     /// </summary>
     int Patches { get; }
 
-    /// <summary>When the last of <see cref="Patches"/> reached it.</summary>
-    DateTime Patched { get; }
+    /// <summary>The patches that have reached it, from the one at <paramref name="start"/> on.</summary>
+    IReadOnlyList<CodePatch> PatchesFrom(int start);
+}
+
+/// <summary>A patch hot reload made to the running code: when it was in, and the types it changed.</summary>
+/// <remarks>Not a record: its generated text would bring .NET's date formatting into every published app.</remarks>
+internal sealed class CodePatch(DateTime time, Type[] types)
+{
+    public DateTime Time => time;
+
+    public Type[] Types => types;
 }

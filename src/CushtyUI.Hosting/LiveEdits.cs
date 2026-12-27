@@ -5,16 +5,20 @@ namespace CushtyUI.Hosting;
 /// is saved waits for its patch, rather than answering from the page as it was, and says so when none comes. An edit
 /// that restarts the app instead brings it back to its <see cref="Place"/>.
 /// </summary>
-internal sealed class LiveEdits(SourceEdits edits, SessionPlace? place = null, string? picture = null)
+internal sealed class LiveEdits(SourceEdits edits, SessionPlace? place = null, string? picture = null) : IDisposable
 {
     // The first patch of a session loads the compiler, and one for a new file its project; another takes a fraction
     // of a second.
     private static readonly TimeSpan FirstPatch = TimeSpan.FromSeconds(15);
     private static readonly TimeSpan NextPatch = TimeSpan.FromSeconds(2);
-    // For the patch after one that came while an edit was being saved.
-    private static readonly TimeSpan FollowingPatch = TimeSpan.FromSeconds(0.5);
+    private static readonly TimeSpan UnknownPatch = TimeSpan.FromSeconds(5);
+
+    // For an edit saved as the app came up. dotnet watch starts looking for edits a moment later, about 2 s on a slow
+    // laptop, and never patches in one saved before then. So this waits less than FirstPatch before starting again.
+    private static readonly TimeSpan NotYetWatched = TimeSpan.FromSeconds(5);
 
     private int _patches;
+    private DateTime _patched;
     private TimeSpan _slowest;
     private DateTime _told;
     private PageElement? _page;
@@ -31,6 +35,9 @@ internal sealed class LiveEdits(SourceEdits edits, SessionPlace? place = null, s
 
     /// <summary>Whether something starts the app again when it closes, as <c>--ask</c> does.</summary>
     public bool CanRestart { get; init; }
+
+    /// <summary>When the app came up.</summary>
+    public DateTime Started { get; init; } = DateTime.UtcNow;
 
     /// <summary>Where the session is, for the app started again to go back to.</summary>
     public SessionPlace? Place => place;
@@ -49,6 +56,8 @@ internal sealed class LiveEdits(SourceEdits edits, SessionPlace? place = null, s
         output.Flush();
     }
 
+    public void Dispose() => edits.Dispose();
+
     /// <summary>Keeps the page as a command left it, to compare with once it's patched.</summary>
     public void Remember(HeadlessHost host) => _page = PageOf(host);
 
@@ -63,11 +72,17 @@ internal sealed class LiveEdits(SourceEdits edits, SessionPlace? place = null, s
     /// <summary>
     /// Waits until the running code has every edit saved so far: null then, or what to say when it hasn't been
     /// patched with the last one in the time a patch takes. <paramref name="command"/> is the one to run then, or in
-    /// the app started again when that's how the edit is taken up.
+    /// the app started again when that's how the edit is taken up, which <paramref name="output"/> is told.
     /// </summary>
-    public string? WaitForPatch(HeadlessHost host, string command)
+    public string? WaitForPatch(HeadlessHost host, string command, TextWriter output)
     {
         string? behind = Wait(host, command);
+        if (behind != null && CanRestart && !edits.Failed)
+        {
+            Restart(output);
+            return null;
+        }
+
         place?.Wait(null);
         return behind;
     }
@@ -86,23 +101,24 @@ internal sealed class LiveEdits(SourceEdits edits, SessionPlace? place = null, s
                 return null;
             }
 
-            TimeSpan waited = DateTime.UtcNow - (edits.LatestMayBeIn ? host.Patched : edits.Saved);
-            if (waited < Limit)
+            TimeSpan waited = DateTime.UtcNow - (PatchedWithoutIt ? _patched : edits.Saved);
+            if (waited < Limit && !edits.Failed)
             {
                 place?.Wait(command);
                 Thread.Sleep(10);
             }
-            else if (edits.LatestMayBeIn)
+            else if (!edits.Settle())
             {
-                edits.NothingFollowed();
-            }
-            else
-            {
+                TimeSpan ago = DateTime.UtcNow - edits.Saved;
                 return FormattableString.Invariant(
-                    $"the window is older than {Path.GetFileName(file)}, saved {waited.TotalSeconds:0.0} s ago");
+                    $"the window is older than {Path.GetFileName(file)}, saved {ago.TotalSeconds:0.0} s ago");
             }
         }
     }
+
+    // A patch came after the save without it being known to be in. The wait is counted from that patch: the save is
+    // being compiled for the next one, or was lost.
+    private bool PatchedWithoutIt => _patched > edits.Saved;
 
     /// <summary>True the first time the window is behind an edit: once told, a command runs on it as it is.</summary>
     public bool TellFirst()
@@ -117,14 +133,27 @@ internal sealed class LiveEdits(SourceEdits edits, SessionPlace? place = null, s
     {
         get
         {
-            if (edits.LatestMayBeIn)
+            if (CanRestart && !edits.Watched && edits.FirstSaved < Started + NotYetWatched)
             {
-                return FollowingPatch;
+                return NotYetWatched;
             }
 
-            if (_patches == 0 || edits.HasNewFile)
+            // dotnet watch has already compiled it, so no later patch will bring it.
+            if (edits.Doubtful)
+            {
+                return NextPatch;
+            }
+
+            if (!edits.Watched || edits.HasNewFile)
             {
                 return FirstPatch;
+            }
+
+            // Once this runs out it's taken to be in, so it has to outlast any patch, and how long one takes on this
+            // machine isn't known yet.
+            if (edits.MayBeIn && _slowest == default)
+            {
+                return UnknownPatch;
             }
 
             var slow = TimeSpan.FromTicks(Math.Min(_slowest.Ticks * 5, FirstPatch.Ticks));
@@ -134,20 +163,16 @@ internal sealed class LiveEdits(SourceEdits edits, SessionPlace? place = null, s
 
     private void TakeUp(HeadlessHost host)
     {
-        int patches = host.Patches;
-        if (patches == _patches)
+        foreach (CodePatch patch in host.PatchesFrom(_patches))
         {
-            return;
+            _patches++;
+            _patched = patch.Time;
+            bool usual = edits.Watched && !edits.HasNewFile;
+            TimeSpan? took = edits.Patched(patch.Time, patch.Types.Select(SourceEdits.NameOf));
+            if (usual && took > _slowest)
+            {
+                _slowest = took.Value;
+            }
         }
-
-        bool first = _patches == 0;
-        _patches = patches;
-        TimeSpan took = host.Patched - edits.Saved;
-        if (!first && edits.Latest != null && !edits.HasNewFile && took > _slowest)
-        {
-            _slowest = took;
-        }
-
-        edits.Patched(host.Patched, first);
     }
 }

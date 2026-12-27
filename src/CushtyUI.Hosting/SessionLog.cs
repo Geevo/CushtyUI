@@ -33,11 +33,15 @@ internal sealed class SessionLog
     public void Begin() => Failed = false;
 
     /// <summary>The app starts again.</summary>
-    public void Restarted() => (NeedsRestart, Ended) = (false, false);
+    public void Restarted() => (NeedsRestart, Ended, IsSilent) = (false, false, true);
+
+    /// <summary>Whether nothing was said since the app was to start again.</summary>
+    public bool IsSilent { get; private set; }
 
     /// <summary>Takes the log's next line; true when it's for the one asking.</summary>
     public bool Tells(string line)
     {
+        IsSilent = false;
         if (line.StartsWith(AskedLines.Answered, StringComparison.Ordinal))
         {
             Answered = line[AskedLines.Answered.Length..];

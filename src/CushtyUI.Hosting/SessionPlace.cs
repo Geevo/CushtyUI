@@ -50,6 +50,7 @@ internal sealed class SessionPlace(string file)
         List<string> lost = [];
         string? waiting = null;
         string[] lines = Read();
+        _written = string.Join('\n', lines); // with a command waiting, which goes from it now
         foreach (string line in lines)
         {
             if (line.StartsWith(Waiting, StringComparison.Ordinal))

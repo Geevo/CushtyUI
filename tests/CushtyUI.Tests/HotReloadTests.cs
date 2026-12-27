@@ -10,6 +10,9 @@ namespace CushtyUI.Tests;
 [NotInParallel(nameof(HotReloadTests))] // PatchedApp.Heading is one for both tests
 public class HotReloadTests
 {
+    // A source file's text with the type a patch to PatchedApp is known by: the one round it.
+    private const string PatchedText = $"public class {nameof(HotReloadTests)};";
+
     private sealed class PatchedApp : App<SubMsg>
     {
         // Stands in for the code a patch replaces: what Render says before and after.
@@ -86,14 +89,19 @@ public class HotReloadTests
     [Test]
     public async Task ACommandSentAsAFileIsSavedWaitsForItsPatch()
     {
+        if (Allocations.Measured) // NativeAOT
+        {
+            Skip.Test("a NativeAOT build is never patched, and has no tokens to tell an added field by");
+        }
+
         using var page = new EditedPage();
         using HeadlessHost host = page.Open();
-        page.Save("After");
+        page.Save(PatchedText);
         var patch = Task.Run(async () =>
         {
             await Task.Delay(200);
             PatchedApp.Heading = "After";
-            HotReload.UpdateApplication(null);
+            HotReload.UpdateApplication([typeof(PatchedApp)]);
         });
 
         var output = new StringWriter();
@@ -124,6 +132,53 @@ public class HotReloadTests
         await Assert.That(code).IsEqualTo(1);
     }
 
+    // dotnet watch takes an edit saved before it looks for any as what is running, so no patch comes for it.
+    [Test]
+    [Arguments(1)]
+    [Arguments(20)] // after the app came up, and still none was ever patched in
+    [Arguments(-1)] // before it did, but after the compiler had read the file
+    public async Task AnEditStartsTheAppAgainWhenNoPatchEverCame(int secondsAfter)
+    {
+        using var page = new EditedPage();
+        using HeadlessHost host = page.Open();
+        page.Save("class Page { After }", TimeSpan.FromMinutes(1));
+        DateTime started = File.GetLastWriteTimeUtc(page.Path).AddSeconds(-secondsAfter);
+        var output = new StringWriter();
+        using var edits = new LiveEdits(page.Edits()) { CanRestart = true, Started = started };
+        HeadlessScript.Execute(
+            host, new StringReader("find \"Before\""), output, interactive: true, echo: true, edits);
+
+        await Assert.That(edits.NeedsRestart).IsTrue();
+        await Assert.That(output.ToString()).Contains(AskedLines.Restarts);
+        await Assert.That(output.ToString()).DoesNotContain("> find");
+    }
+
+    // The patch for the second brings only the second: the page is still the one before the first.
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task AnEditMissedAsTheAppCameUpStartsItAgainThoughALaterOneIsPatchedIn(bool bothPatched)
+    {
+        if (Allocations.Measured) // NativeAOT
+        {
+            Skip.Test("a NativeAOT build is never patched, and has no tokens to tell an added field by");
+        }
+
+        using var page = new EditedPage();
+        using HeadlessHost host = page.Open();
+        page.Save("class List { After }", TimeSpan.FromSeconds(8));
+        page.SaveOther(nameof(HotReloadTests), "After", TimeSpan.FromSeconds(3));
+        SourceEdits sources = page.Edits(nameof(HotReloadTests));
+        HotReload.UpdateApplication(bothPatched ? [typeof(PatchedApp), typeof(List<int>)] : [typeof(PatchedApp)]);
+
+        var output = new StringWriter();
+        using var edits = new LiveEdits(sources) { CanRestart = true };
+        HeadlessScript.Execute(
+            host, new StringReader("find \"Before\""), output, interactive: true, echo: true, edits);
+        await Assert.That(edits.NeedsRestart).IsEqualTo(!bothPatched);
+        await Assert.That(output.ToString().Contains("> find")).IsEqualTo(bothPatched);
+    }
+
     [Test]
     public async Task AFileSavedWithTheSameTextIsNoEdit()
     {
@@ -136,42 +191,253 @@ public class HotReloadTests
         edits.Look();
         await Assert.That(edits.Latest).IsEqualTo(page.Path);
 
+        // Undone, it may be in a patch being made: it's forgotten once none came.
         page.Save("Before");
         edits.Look();
+        await Assert.That(edits.Latest).IsEqualTo(page.Path);
+        await Assert.That(edits.Settle()).IsTrue();
         await Assert.That(edits.Latest).IsNull();
     }
 
     [Test]
-    public async Task AFileMadeBesideThePageIsAnEditUntilAPatch()
+    public async Task AFileMadeBesideThePageIsAnEditUntilAPatchNamesItsType()
     {
         using var page = new EditedPage();
         SourceEdits edits = page.Edits();
-        string added = System.IO.Path.Combine(page.Folder, "Added.cs");
-        File.WriteAllText(added, "class Added;");
+        page.SaveOther("Added", "", TimeSpan.FromSeconds(-1));
         edits.Look();
-        await Assert.That(edits.Latest).IsEqualTo(added);
+        await Assert.That(System.IO.Path.GetFileName(edits.Latest)).IsEqualTo("Added.cs");
         await Assert.That(edits.HasNewFile).IsTrue();
 
-        edits.Patched(DateTime.UtcNow.AddSeconds(1), first: false);
+        edits.Patched(DateTime.UtcNow.AddSeconds(2), ["Page"]);
+        await Assert.That(edits.HasNewFile).IsTrue();
+        edits.Patched(DateTime.UtcNow.AddSeconds(3), ["Added"]);
         await Assert.That(edits.Latest).IsNull();
     }
 
     [Test]
-    public async Task ASecondFileSavedWhileTheFirstWasCompiledOnlyMayBeInItsPatch()
+    public async Task APatchBringsTheFilesWhoseTypesItNames()
+    {
+        using var page = new EditedPage();
+        SourceEdits edits = page.Edits("Second");
+        DateTime now = DateTime.UtcNow;
+        page.Save("public partial class Page { After }", TimeSpan.FromSeconds(-10));
+        page.SaveOther("Second", "After", TimeSpan.FromSeconds(-11));
+        edits.Look();
+        edits.Patched(now.AddSeconds(12), ["Second"]);
+        await Assert.That(edits.Latest).IsEqualTo(page.Path); // saved before what is known to have been seen
+        await Assert.That(edits.Settle()).IsFalse();
+
+        edits.Patched(now.AddSeconds(13), ["Page"]);
+        await Assert.That(edits.Latest).IsNull();
+    }
+
+    // A comment changes no type, so no patch names it: a later edit's patch was compiled with it.
+    [Test]
+    public async Task AnEditThatChangedNoTypeIsInWithTheNextOneOnceEditsAreSeen()
+    {
+        using var page = new EditedPage();
+        SourceEdits edits = page.Edits("Second");
+        DateTime now = DateTime.UtcNow;
+        page.SaveOther("Second", "One", TimeSpan.FromSeconds(-10));
+        edits.Look();
+        edits.Patched(now.AddSeconds(11), ["Second"]);
+        await Assert.That(edits.Latest).IsNull();
+
+        page.Save("class Page; // a comment", TimeSpan.FromSeconds(-15));
+        edits.Look();
+        page.SaveOther("Second", "Two", TimeSpan.FromSeconds(-16));
+        edits.Look();
+        edits.Patched(now.AddSeconds(17), ["Second"]);
+        await Assert.That(edits.Latest).IsNull();
+    }
+
+    // Which of its files a type's patch came from can't be told, so neither counts until edits are known to be seen.
+    [Test]
+    public async Task APatchToATypeInTwoSavedFilesProvesNeither()
+    {
+        using var page = new EditedPage();
+        SourceEdits edits = page.Edits("Second");
+        DateTime now = DateTime.UtcNow;
+        page.Save("partial class Second { After }", TimeSpan.FromSeconds(-10));
+        page.SaveOther("Second", "After", TimeSpan.FromSeconds(-15));
+        edits.Look();
+        edits.Patched(now.AddSeconds(16), ["Second"]);
+        await Assert.That(edits.Latest).IsNotNull();
+        await Assert.That(edits.FirstSaved).IsEqualTo(File.GetLastWriteTimeUtc(page.Path));
+        await Assert.That(edits.Watched).IsFalse();
+        await Assert.That(edits.Settle()).IsFalse();
+    }
+
+    // A session's log says what became of each save, so there's no waiting to see whether another patch comes, and
+    // nothing is taken for in because none did.
+    [Test]
+    public async Task TheLogOfTheWatchSaysWhichSavesAreIn()
+    {
+        using var page = new EditedPage();
+        using SourceEdits edits = page.Edits(log: page.Log);
+
+        DateTime now = DateTime.UtcNow;
+        page.Save("class Page { broken", TimeSpan.FromSeconds(-1));
+        edits.Look();
+        page.Say("Unable to apply changes due to compilation errors.", "updated: ./Page.cs");
+        edits.Look();
+        await Assert.That(edits.Failed).IsTrue();
+
+        page.Save("class Page { }", TimeSpan.FromSeconds(-10));
+        edits.Look();
+        await Assert.That(edits.Failed).IsFalse();
+        edits.Patched(now.AddSeconds(12), ["Page"]);
+        await Assert.That(edits.Latest).IsEqualTo(page.Path);
+        await Assert.That(edits.Settle()).IsFalse();
+        page.Say("Hot reload succeeded.", "updated: ./Page.cs");
+        edits.Look();
+        await Assert.That(edits.Latest).IsNull();
+
+        page.Save("class Page { } // a comment", TimeSpan.FromSeconds(-20));
+        edits.Look();
+        await Assert.That(edits.Latest).IsEqualTo(page.Path);
+        page.Say("No C# changes to apply.", "updated: ./Page.cs");
+        edits.Look();
+        await Assert.That(edits.Latest).IsNull();
+    }
+
+    // It's told a moment before the save is read here, and could be of the save before it: known once no more comes.
+    [Test]
+    public async Task ASaveTheWatchSawFirstIsInOnceNothingMoreIsSaidOfIt()
+    {
+        using var page = new EditedPage();
+        using SourceEdits edits = page.Edits(log: page.Log);
+
+        DateTime now = DateTime.UtcNow;
+        page.Save("class Page { }", TimeSpan.FromSeconds(-1));
+        edits.Look();
+        edits.Patched(now.AddSeconds(2), ["Page"]);
+        await Assert.That(edits.Latest).IsNull();
+
+        page.Save("class Page { } // a comment", TimeSpan.FromSeconds(-10));
+        page.Say("No C# changes to apply.", "updated: ./Page.cs");
+        edits.Look();
+        edits.Look();
+        await Assert.That(edits.Latest).IsEqualTo(page.Path);
+        await Assert.That(edits.Settle()).IsTrue();
+        edits.Look();
+        await Assert.That(edits.Latest).IsNull();
+
+        page.Save("class Page { } // another", TimeSpan.FromSeconds(-20));
+        edits.Look();
+        await Assert.That(edits.Settle()).IsFalse(); // all that was said is of the one before
+        await Assert.That(edits.Latest).IsEqualTo(page.Path);
+    }
+
+    // dotnet watch loads the project again for a new file, and some SDKs take the edits saved with it for what is
+    // running: they say it's patched in, and a later patch to that file is only what came since.
+    [Test]
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task AnEditSavedWithANewFileIsInOnlyWhenAPatchNamesIt(bool named)
+    {
+        using var page = new EditedPage();
+        using SourceEdits edits = page.Edits("Part", log: page.Log);
+
+        DateTime now = DateTime.UtcNow;
+        page.SaveOther("Part", "", TimeSpan.FromSeconds(-1));
+        edits.Look();
+        page.Say("Hot reload succeeded.", "updated: ./Part.cs");
+        edits.Patched(now.AddSeconds(2), ["Part"]);
+        await Assert.That(edits.Latest).IsNull();
+
+        page.SaveOther("New", "", TimeSpan.FromSeconds(-10));
+        page.Save("class Page { }", TimeSpan.FromSeconds(-10));
+        edits.Look();
+        page.Say("Hot reload succeeded.", "added: ./New.cs", "updated: ./Page.cs");
+        edits.Patched(now.AddSeconds(12), named ? ["New", "Page"] : ["New"]);
+        edits.Look();
+        await Assert.That(edits.Latest).IsEqualTo(named ? null : page.Path);
+        await Assert.That(edits.Doubtful).IsEqualTo(!named);
+
+        page.Save("class Page { int _more; }", TimeSpan.FromSeconds(-20));
+        edits.Look();
+        page.Say("Hot reload succeeded.", "updated: ./Page.cs");
+        edits.Patched(now.AddSeconds(22), ["Page"]);
+        edits.Look();
+        await Assert.That(edits.Latest).IsEqualTo(named ? null : page.Path);
+    }
+
+    // Before a patch named its type, dotnet watch can have compared it with what it read as the app came up.
+    [Test]
+    public async Task AnEditTheWatchFoundNoChangeInIsNotInBeforeItIsKnownToSeeEdits()
+    {
+        using var page = new EditedPage();
+        using SourceEdits edits = page.Edits(log: page.Log);
+        page.Save("class Page { }", TimeSpan.FromSeconds(-1));
+        edits.Look();
+        page.Say("No C# changes to apply.", "updated: ./Page.cs");
+        edits.Look();
+        await Assert.That(edits.Latest).IsEqualTo(page.Path);
+    }
+
+    // The patch may be the first save's alone, so the second is waited for: in with it when no other comes. One that
+    // didn't compile, mended, is such a pair.
+    [Test]
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task ASecondSaveOfAFileIsOnlyInWithTheFirstWhenNoPatchFollows(bool follows)
     {
         using var page = new EditedPage();
         SourceEdits edits = page.Edits();
-        page.Save("After");
-        string added = System.IO.Path.Combine(page.Folder, "Added.cs");
-        File.WriteAllText(added, "class Added;");
-        File.SetLastWriteTimeUtc(added, DateTime.UtcNow.AddSeconds(1));
+        DateTime now = DateTime.UtcNow;
+        page.Save("class Page { One }", TimeSpan.FromSeconds(-10));
+        edits.Look();
+        page.Save("class Page { Two }", TimeSpan.FromSeconds(-11));
+        edits.Look();
+        edits.Patched(now.AddSeconds(12), ["Page"]);
+        await Assert.That(edits.Latest).IsEqualTo(page.Path);
+        await Assert.That(edits.MayBeIn).IsTrue();
 
-        edits.Patched(DateTime.UtcNow.AddSeconds(2), first: false);
-        await Assert.That(edits.Latest).IsEqualTo(added);
-        await Assert.That(edits.LatestMayBeIn).IsTrue();
+        if (follows)
+        {
+            edits.Patched(now.AddSeconds(13), ["Page"]);
+        }
+        else
+        {
+            await Assert.That(edits.Settle()).IsTrue();
+        }
 
-        edits.NothingFollowed();
         await Assert.That(edits.Latest).IsNull();
+    }
+
+    [Test]
+    public async Task ASaveIsReadAsItIsMade()
+    {
+        using var page = new EditedPage();
+        using SourceEdits edits = page.Edits();
+        edits.Watch();
+        page.Save("class Page { One }");
+        for (int i = 0; i < 500 && edits.Latest == null; i++)
+        {
+            await Task.Delay(10); // by the watcher alone
+        }
+
+        await Assert.That(edits.Latest).IsEqualTo(page.Path);
+    }
+
+    [Test]
+    public async Task AnEditSavedBeforeTheBuildBeganIsInIt()
+    {
+        using var page = new EditedPage();
+        page.Save("class Page { After }", TimeSpan.FromSeconds(10));
+        DateTime now = DateTime.UtcNow;
+        await Assert.That(page.Edits(building: now.AddSeconds(-5)).Latest).IsNull();
+        await Assert.That(page.Edits(building: now.AddSeconds(-15)).Latest).IsEqualTo(page.Path);
+    }
+
+    [Test]
+    public async Task APatchedTypeIsNamedAsItsFileDeclaresIt()
+    {
+        await Assert.That(SourceEdits.NameOf(typeof(Fields))).IsEqualTo(nameof(HotReloadTests));
+        await Assert.That(SourceEdits.NameOf(typeof(List<int>.Enumerator))).IsEqualTo("List");
+        await Assert.That(SourceEdits.NameOf(typeof(OnlyInThisFile))).IsEqualTo(nameof(OnlyInThisFile));
     }
 
     [Test]
@@ -280,11 +546,39 @@ public class HotReloadTests
 
         public LiveEdits LiveEdits() => new(Edits(), place: null, Picture);
 
-        public SourceEdits Edits()
+        public WatchLog Log => new(System.IO.Path.Combine(Folder, "log.txt"), Folder);
+
+        // What dotnet watch writes there of the files saved: each, and what became of them.
+        public void Say(string outcome, params string[] files) => File.AppendAllLines(
+            System.IO.Path.Combine(Folder, "log.txt"),
+            [.. files.Select(file => $"dotnet watch ⌚ File {file}"), $"dotnet watch 🔥 {outcome}"]);
+
+        // Of the page and the other type's file, both compiled holding "Before".
+        public SourceEdits Edits(string? other = null, DateTime building = default, WatchLog? log = null)
         {
-            Directory.SetLastWriteTimeUtc(Folder, _compiled); // a file added this very moment changes it
             byte[] hash = System.Security.Cryptography.SHA256.HashData("Before"u8);
-            return new SourceEdits([new CompiledSource(Path, hash)], _compiled);
+            List<CompiledSource> sources = [new CompiledSource(Path, hash)];
+            if (other != null)
+            {
+                string path = System.IO.Path.Combine(Folder, other + ".cs");
+                if (!File.Exists(path))
+                {
+                    File.WriteAllText(path, "Before");
+                    File.SetLastWriteTimeUtc(path, _compiled);
+                }
+
+                sources.Add(new CompiledSource(path, hash));
+            }
+
+            Directory.SetLastWriteTimeUtc(Folder, _compiled); // a file added this very moment changes it
+            return new SourceEdits(sources, _compiled, building, log);
+        }
+
+        public void SaveOther(string type, string text, TimeSpan ago)
+        {
+            string path = System.IO.Path.Combine(Folder, type + ".cs");
+            File.WriteAllText(path, $"[Test] internal partial class {type}<T> {{ {text} }}");
+            File.SetLastWriteTimeUtc(path, DateTime.UtcNow - ago);
         }
 
         public HeadlessHost Open()
@@ -323,3 +617,5 @@ public class HotReloadTests
         }
     }
 }
+
+file sealed class OnlyInThisFile;

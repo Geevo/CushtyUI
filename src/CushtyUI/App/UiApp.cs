@@ -859,19 +859,18 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
     }
 
     // Hot reload patched the code: queue nothing but a wake, and running the queue renders again.
-    void IReloadable.Reload()
+    void IReloadable.Reload(Type[] types)
     {
-        Volatile.Write(ref _patched, DateTime.UtcNow.Ticks);
-        Interlocked.Increment(ref _patches);
+        CodePatch[] before = Volatile.Read(ref _patches);
+        Volatile.Write(ref _patches, [.. before, new CodePatch(DateTime.UtcNow, types)]);
         _sync?.Post(static _ => { }, null);
     }
 
-    int IReloadable.Patches => Volatile.Read(ref _patches);
+    int IReloadable.Patches => Volatile.Read(ref _patches).Length;
 
-    DateTime IReloadable.Patched => new(Volatile.Read(ref _patched), DateTimeKind.Utc);
+    IReadOnlyList<CodePatch> IReloadable.PatchesFrom(int start) => Volatile.Read(ref _patches)[start..];
 
-    private int _patches;
-    private long _patched;
+    private CodePatch[] _patches = []; // HotReload makes them one at a time
 
     // An awaited task finished: wake the window, from whichever thread finished it.
     private void WakeForAwait()

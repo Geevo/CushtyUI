@@ -51,9 +51,11 @@ public partial class SessionPlaceTests
     }
 
     [Test]
-    public async Task TheCommandWaitingForTheEditRunsOnceAfterTheRestart()
+    [Arguments(true)]
+    [Arguments(false)] // with nothing else of the window to keep
+    public async Task TheCommandWaitingForTheEditRunsOnceAfterTheRestart(bool tabs)
     {
-        using var session = new Session();
+        using var session = new Session { Tabs = tabs };
         session.Place().Wait("click \"Send\"");
         string printed = session.Run("stats", out ViewsApp app);
         await Assert.That(app.Sent).IsEqualTo(1);
@@ -137,6 +139,7 @@ public partial class SessionPlaceTests
 
     private sealed partial class ViewsApp : App
     {
+        public bool HasTabs { get; init; } = true;
         public int View { get; private set; }
         public int Sent { get; private set; }
         public (float Width, float Height) Size { get; private set; }
@@ -148,10 +151,13 @@ public partial class SessionPlaceTests
             Dark = Colors.IsDark;
             using (Column())
             {
-                using (Tabs(label: "Views"))
+                if (HasTabs)
                 {
-                    Tab("Inbox", View == 0, ShowCommand(0));
-                    Tab("Drafts", View == 1, ShowCommand(1));
+                    using (Tabs(label: "Views"))
+                    {
+                        Tab("Inbox", View == 0, ShowCommand(0));
+                        Tab("Drafts", View == 1, ShowCommand(1));
+                    }
                 }
 
                 Button("Send", SendCommand);
@@ -171,13 +177,15 @@ public partial class SessionPlaceTests
         private readonly FontLibrary _fonts = Headless.BundledFonts();
         private readonly string _folder = Directory.CreateTempSubdirectory("cushtyui-session").FullName;
 
+        public bool Tabs { get; init; } = true;
+
         public string File => Path.Combine(_folder, "session.txt");
 
         public SessionPlace Place() => new(File);
 
         public string Run(string script, out ViewsApp app)
         {
-            app = new ViewsApp();
+            app = new ViewsApp { HasTabs = Tabs };
             using var host = new HeadlessHost(
                 app, new HeadlessOptions { Width = 400, Height = 300, Fonts = _fonts });
             var output = new StringWriter();

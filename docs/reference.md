@@ -1723,7 +1723,9 @@ text with `Text($"...")` or `Format($"...")` rather than into a stack buffer.
 A headless session under `dotnet watch` never answers from the page as it was before an edit: a command sent as a file
 is saved waits for its patch (0.3 s; 3 s for a session's first). With no patch in the time one takes, most often because
 the code doesn't compile, the command isn't run: `error: the window is older than Team.cs, saved 2.0 s ago`. Sent again
-it runs on the window as it is, with a note.
+it runs on the window as it is, with a note. An edit counts as in once a patch names a type its file declares.
+`dotnet watch` never sees one saved as the app comes up, and with some SDKs leaves out one saved together with a new
+file: an `--ask` session starts the app again then, with every edit in.
 
 After the patch it says what the edit did to the page, with the line that made each element, and where a picture of that
 part is. What only moved is counted, and rows made by one line are one entry:

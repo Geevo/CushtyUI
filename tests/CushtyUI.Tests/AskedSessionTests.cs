@@ -7,10 +7,11 @@ namespace CushtyUI.Tests;
 /// <c>--ask</c>: the commands read from a session's file, by the app and by the one started again for an edit, and
 /// what of the log is an answer.
 /// </summary>
-[NotInParallel(nameof(AskedSessionTests))] // an ask sets the folder its paths are relative to
 public class AskedSessionTests
 {
+    // It sets the current folder, which is the whole process's: a program another test starts would hold it open.
     [Test]
+    [NotInParallel]
     public async Task AnAppStartedAgainReadsOnAndEachAskIsAnswered()
     {
         string folder = Directory.CreateTempSubdirectory("cushtyui-ask").FullName;
@@ -77,6 +78,39 @@ public class AskedSessionTests
         }
     }
 
+    // Some .NET 10 SDKs find no edit when only the argument says where the session is built.
+    [Test]
+    public async Task DotnetWatchIsToldWhereTheSessionIsBuiltByTheEnvironmentToo()
+    {
+        string folder = Directory.CreateTempSubdirectory("cushtyui asked").FullName;
+        try
+        {
+            bool windows = OperatingSystem.IsWindows();
+            string dotnet = Path.Combine(folder, windows ? "dotnet.cmd" : "dotnet");
+            string says = windows
+                ? "@echo %ArtifactsPath%\r\n@echo %*\r\n"
+                : "#!/bin/sh\necho $ArtifactsPath\necho $*\n";
+            await File.WriteAllTextAsync(dotnet, says);
+            if (!windows)
+            {
+                File.SetUnixFileMode(dotnet, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+            }
+
+            string live = Path.Combine(folder, "obj", "live");
+            string log = Path.Combine(folder, "log.txt");
+            using Process watch = Process.Start(
+                AskedSession.Watching(dotnet, Path.Combine(folder, "Page.csproj"), live, "commands.txt", log))!;
+            await watch.WaitForExitAsync();
+            string[] lines = await File.ReadAllLinesAsync(log);
+            await Assert.That(lines[0].Trim()).IsEqualTo(live);
+            await Assert.That(lines[1]).Contains($"--property:ArtifactsPath={live}");
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
     [Test]
     public async Task TheAnswerLeavesOutWhatTheBuildSays()
     {
@@ -121,6 +155,11 @@ public class AskedSessionTests
         await Assert.That(log is { Ended: true, NeedsRestart: true, Failed: false }).IsTrue();
         log.Restarted();
         await Assert.That(log is { Ended: false, NeedsRestart: false }).IsTrue();
+
+        // dotnet watch says something once it heard: until then it's asked again.
+        await Assert.That(log.IsSilent).IsTrue();
+        Tell(log, "  Determining projects to restore...");
+        await Assert.That(log.IsSilent).IsFalse();
     }
 
     [Test]

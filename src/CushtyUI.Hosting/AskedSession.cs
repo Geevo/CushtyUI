@@ -19,6 +19,12 @@ internal sealed class AskedSession
 
     private static readonly TimeSpan Closing = TimeSpan.FromSeconds(5);
 
+    private static readonly TimeSpan Unheard = TimeSpan.FromSeconds(5);
+
+    private const string LiveFolder = "ArtifactsPath";
+    private const string LogFile = "log.txt";
+    private const string RestartFile = "restart.txt"; // watched: build/CushtyUI.App.targets
+
     private readonly string _project;
     private readonly string _live;
     private readonly string _folder;
@@ -34,10 +40,10 @@ internal sealed class AskedSession
         _live = Path.Combine(Path.GetDirectoryName(project)!, "obj", "live");
         _folder = Path.Combine(_live, "session");
         _commands = Path.Combine(_folder, "commands.txt");
-        _log = Path.Combine(_folder, "log.txt");
+        _log = Path.Combine(_folder, LogFile);
         _told = Path.Combine(_folder, "told.txt");
         _process = Path.Combine(_folder, "process.txt");
-        _restart = Path.Combine(_folder, "restart.txt"); // watched: build/CushtyUI.App.targets
+        _restart = Path.Combine(_folder, RestartFile);
     }
 
     /// <summary>
@@ -71,9 +77,48 @@ internal sealed class AskedSession
     /// <summary>The commands asked of this process, one that <c>--ask</c> started; null for any other.</summary>
     public static AskedLines? Commands()
     {
+        if (Asked() is not { } commands)
+        {
+            return null;
+        }
+
+        // Said to dotnet watch, not to what the app starts: a build of another project would go there too.
+        Environment.SetEnvironmentVariable(LiveFolder, null);
+        return new AskedLines(commands, Console.Out, Idle);
+    }
+
+    /// <summary>
+    /// A time no later than the build of this process began, when <c>--ask</c> started it; the default for any other.
+    /// </summary>
+    public static DateTime Building() =>
+        OfThis(RestartFile) is { } restart && File.Exists(restart)
+            && long.TryParse(File.ReadAllText(restart).Split(' ')[0], out long ticks)
+            ? new DateTime(ticks, DateTimeKind.Utc)
+            : default;
+
+    /// <summary>What <c>dotnet watch</c> says, for an app <c>--ask</c> started; null for any other.</summary>
+    public static WatchLog? Log() =>
+        OfThis(LogFile) is { } log ? new WatchLog(log, Environment.CurrentDirectory) : null;
+
+    // A file of the session this process runs in.
+    private static string? OfThis(string file) =>
+        Asked() is { } commands ? Path.Combine(Path.GetDirectoryName(commands)!, file) : null;
+
+    // The file this process reads its commands from; null when --ask didn't start it.
+    private static string? Asked()
+    {
         string[] args = Environment.GetCommandLineArgs();
         int asked = args.Length > 1 ? Array.IndexOf(args, "--asked", 1) : -1;
-        return asked > 0 && asked + 1 < args.Length ? new AskedLines(args[asked + 1], Console.Out, Idle) : null;
+        return asked >= 0 && asked + 1 < args.Length ? args[asked + 1] : null;
+    }
+
+    // Before dotnet watch is started, and again for it to build: when that was first asked for, and a number that
+    // makes each time it's asked a change to the file. Returns that number, the time of this one.
+    private long AskForBuild(DateTime asked)
+    {
+        long now = Stopwatch.GetTimestamp();
+        File.WriteAllText(_restart, FormattableString.Invariant($"{asked.Ticks} {now}"));
+        return now;
     }
 
     /// <summary>Ends the session this process is in, dotnet watch with it, once the process has ended.</summary>
@@ -164,6 +209,8 @@ internal sealed class AskedSession
         string folder = AskedLines.Folder + Environment.CurrentDirectory;
         File.AppendAllLines(_commands, [folder, .. lines, AskedLines.End + number]);
         long started = Stopwatch.GetTimestamp();
+        DateTime building = default;
+        long buildAsked = 0;
         while (true)
         {
             at = Read(log, at, output);
@@ -176,8 +223,14 @@ internal sealed class AskedSession
             string? why = null;
             if (log is { Ended: true, NeedsRestart: true })
             {
-                File.WriteAllText(_restart, number);
+                building = DateTime.UtcNow;
+                buildAsked = AskForBuild(building);
                 log.Restarted();
+            }
+            else if (log.IsSilent && Stopwatch.GetElapsedTime(buildAsked) > Unheard)
+            {
+                // dotnet watch says it waits for a file to change a moment before it does.
+                buildAsked = AskForBuild(building);
             }
             else if (log.Ended)
             {
@@ -233,29 +286,39 @@ internal sealed class AskedSession
     private void Start()
     {
         string dotnet = Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") ?? "dotnet";
-        string watch = $"\"{dotnet}\" watch --project \"{_project}\" --non-interactive run "
-            + $"\"--property:ArtifactsPath={_live}\" -- --headless --asked \"{_commands}\"";
-        ProcessStartInfo start;
+        ProcessStartInfo start = Watching(dotnet, _project, _live, _commands, _log);
+        AskForBuild(DateTime.UtcNow);
+        using Process process = Process.Start(start)
+            ?? throw new InvalidOperationException("dotnet watch didn't start");
+        File.WriteAllText(_process, FormattableString.Invariant($"{process.Id} {process.StartTime.Ticks}"));
+    }
+
+    /// <summary>
+    /// How <c>dotnet watch</c> is started, the app built in <paramref name="live"/>. It's told so twice: some .NET 10
+    /// SDKs build where the argument says but look for edits in the app's own build, and find none, unless the
+    /// environment says it too.
+    /// </summary>
+    internal static ProcessStartInfo Watching(string dotnet, string project, string live, string commands, string log)
+    {
+        string watch = $"\"{dotnet}\" watch --project \"{project}\" --non-interactive run "
+            + $"\"--property:{LiveFolder}={live}\" -- --headless --asked \"{commands}\"";
         if (OperatingSystem.IsWindows())
         {
             // By the shell, so that it holds none of this process's handles: whoever reads the answer from a pipe
             // would wait for the session to end. In UTF-8, which a console of its own isn't in.
-            string line = $"chcp 65001>nul & set DOTNET_CLI_UI_LANGUAGE=en& {watch} > \"{_log}\" 2>&1 < nul";
-            start = new ProcessStartInfo("cmd.exe", $"/d /s /c \"{line}\"")
+            string set = $"set DOTNET_CLI_UI_LANGUAGE=en& set \"{LiveFolder}={live}\"";
+            string line = $"chcp 65001>nul & {set}& {watch} > \"{log}\" 2>&1 < nul";
+            return new ProcessStartInfo("cmd.exe", $"/d /s /c \"{line}\"")
             {
                 UseShellExecute = true,
                 WindowStyle = ProcessWindowStyle.Hidden,
             };
         }
-        else
-        {
-            start = new ProcessStartInfo("/bin/sh", ["-c", ShellLine(watch, _log)]);
-        }
 
-        File.WriteAllText(_restart, "");
-        using Process process = Process.Start(start)
-            ?? throw new InvalidOperationException("dotnet watch didn't start");
-        File.WriteAllText(_process, FormattableString.Invariant($"{process.Id} {process.StartTime.Ticks}"));
+        return new ProcessStartInfo("/bin/sh", ["-c", ShellLine(watch, log)])
+        {
+            Environment = { [LiveFolder] = live },
+        };
     }
 
     /// <summary>
