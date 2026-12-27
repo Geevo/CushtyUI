@@ -233,7 +233,7 @@ public sealed class UiContext : ICompositorSink
         ThreadWake?.Invoke();
     }
 
-    /// <summary>The host's thread-safe wake (an SDL user event on the desktop).</summary>
+    /// <summary>The host's thread-safe wake; null where it looks for itself (headless).</summary>
     internal Action? ThreadWake;
 
     /// <summary>Set by <see cref="WakeFromAnyThread"/>; the headless host pumps again while it is set.</summary>

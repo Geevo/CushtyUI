@@ -149,7 +149,7 @@ public static class DesktopHost
         LaunchTimeline.Mark("window");
         IPlatformWindow window = main.Window;
         Volatile.Write(ref wakeOnPreferences, windows);
-        ImageSource.Loaded = windows.WakeAny; // a finished decode wakes the loop to lay it out
+        ImageSource.Loaded += windows.WakeAny; // a finished decode wakes the loop to lay it out
 
         // Ctrl+C or a kill closes the app the way its window would: the loop ends, the summary prints, OnClosed runs.
         void Stop(PosixSignalContext context)
@@ -170,6 +170,7 @@ public static class DesktopHost
         LaunchTimeline.Close();
         loop.Run();
 
+        ImageSource.Loaded -= windows.WakeAny;
         windows.CloseAll(except: main);
         RenderLoop render = main.Render;
         // Read while the window still draws: stopping lets the GPU driver go, and with it what it held.

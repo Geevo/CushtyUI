@@ -136,9 +136,10 @@ public sealed class ImageSource : IDisposable
     }
 
     /// <summary>
-    /// Called on the worker thread after any image finishes loading (the desktop host wakes its event loop).
+    /// Raised on the worker thread after any image finishes loading: a host wakes for it, to lay the image out and
+    /// draw it.
     /// </summary>
-    public static Action? Loaded { get; set; }
+    public static event Action? Loaded;
 
     /// <summary>Loads that have not finished yet, across all images.</summary>
     public static int Pending => Volatile.Read(ref s_pending);

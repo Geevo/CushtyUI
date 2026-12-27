@@ -84,6 +84,11 @@ public sealed class WebAppHost : IWebHost
     private bool _started;
     private bool _animating;
     private bool _rafScheduled;
+    private bool _closed;
+
+    // Work that finished with no input waits for the next frame. True at first, for what came before the app started.
+    private volatile bool _woken = true;
+
     private int _lastScrollVersion;
     private int _languageVersion = -1;
 
@@ -136,8 +141,11 @@ public sealed class WebAppHost : IWebHost
             Shaper = _textEngine,
             TextInput = _textInput,
             SystemTheme = darkMode ? SystemTheme.Dark : SystemTheme.Light,
+            ThreadWake = Wake,
         };
         window.Ui = _ui;
+        ImageSource.InstallDefaultDecoder(); // unless the app chose its own before opening
+        ImageSource.Loaded += Wake;
 
         _renderer = new WebGpuRenderer(_bridge, pixelW, pixelH);
         ScheduleFrame();
@@ -169,6 +177,13 @@ public sealed class WebAppHost : IWebHost
         else if (nowSeconds >= _app.NextTimer(_ui))
         {
             _app.OnTimer(_ui);
+            _ui.Commit();
+        }
+
+        if (_woken)
+        {
+            _woken = false;
+            _app.OnEventsHandled(_ui);
             _ui.Commit();
         }
 
@@ -414,6 +429,8 @@ public sealed class WebAppHost : IWebHost
 
     public void Dispose()
     {
+        _closed = true;
+        ImageSource.Loaded -= Wake;
         _renderer.Dispose();
         _queue.Dispose();
     }
@@ -440,6 +457,16 @@ public sealed class WebAppHost : IWebHost
         while (_queue.TryDequeue(out CompositorCommand command))
         {
             _compositor.Apply(in command);
+        }
+    }
+
+    // A posted command, the rest of an awaiting one or a loaded image: the page draws only when it asks for a frame.
+    private void Wake()
+    {
+        if (!_closed)
+        {
+            _woken = true;
+            ScheduleFrame();
         }
     }
 

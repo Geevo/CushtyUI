@@ -380,7 +380,17 @@ public sealed class AppWindow
         }
     }
 
-    internal void WakeAll() => _system?.Wake();
+    internal void WakeAll()
+    {
+        if (_system == null)
+        {
+            Ui?.ThreadWake?.Invoke(); // a page in a browser: the one window its host has
+        }
+        else
+        {
+            _system.Wake();
+        }
+    }
 
     private void Request<T>(ref T? wanted, T value)
         where T : struct
