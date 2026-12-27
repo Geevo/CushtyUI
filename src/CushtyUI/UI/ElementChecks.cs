@@ -84,10 +84,13 @@ internal static class ElementChecks
     /// <summary>
     /// Checks the window's tree. <paramref name="semantics"/>, when given, adds controls with no name, and
     /// <paramref name="hitTest"/> (the visual id the pointer finds at a point, as presented) controls something
-    /// invisible takes the clicks of.
+    /// invisible takes the clicks of. <paramref name="textScale"/> is how much larger the system asks for text.
     /// </summary>
     public static List<ElementProblem> Run(
-        IElementInspector tree, IReadOnlyList<SemanticNode>? semantics, Func<float, float, int>? hitTest = null)
+        IElementInspector tree,
+        IReadOnlyList<SemanticNode>? semantics,
+        Func<float, float, int>? hitTest = null,
+        float textScale = 1)
     {
         var problems = new List<ElementProblem>();
         int root = tree.InspectRoot;
@@ -113,7 +116,7 @@ internal static class ElementChecks
             SecondContent(tree, semantics, problems);
         }
 
-        var walk = new Walk(tree, problems, rootInfo.Bounds);
+        var walk = new Walk(tree, problems, rootInfo.Bounds, textScale);
         walk.Visit(rootInfo.Id, rootInfo.Bounds, tree.InspectBackground);
         walk.SmallTargets();
         if (hitTest != null)
@@ -281,8 +284,12 @@ internal static class ElementChecks
         }
     }
 
-    private sealed partial class Walk(IElementInspector tree, List<ElementProblem> problems, RectF window)
+    private sealed partial class Walk(
+        IElementInspector tree, List<ElementProblem> problems, RectF window, float textScale)
     {
+        // A drawn box smaller than this is a label (a shortcut's keys, a count), not a card.
+        private const float CardLeastWidth = 48, CardLeastHeight = 24;
+
         // Each control's whole bounds (its size) and the part that can be hit now (what's close to it).
         public readonly List<(int Id, RectF Bounds, RectF Hit)> Targets = [];
 
@@ -1352,8 +1359,8 @@ internal static class ElementChecks
             bool drawn = element.Paint.BorderWidth > 0 && element.Paint.BorderColor.A > 0.1f && !ruleOnly
                 || element.Paint.Fill.A > 0.1f && background.Contrast(behind) > 1.08;
             if (!drawn
-                || element.Bounds.Width < 48
-                || element.Bounds.Height < 24
+                || element.Bounds.Width < CardLeastWidth
+                || element.Bounds.Height < CardLeastHeight
                 || IsEditor(element.Role))
             {
                 return;
@@ -1396,6 +1403,14 @@ internal static class ElementChecks
             if ((element.Flags & ElementFlags.Clickable) != 0)
             {
                 return; // a control's own padding is its design: small in a toolbar
+            }
+
+            // Larger text grows a label past a card's least size, and it's a label still.
+            float labelScale = MathF.Max(1, textScale);
+            if (element.Bounds.Width < CardLeastWidth * labelScale
+                || element.Bounds.Height < CardLeastHeight * labelScale)
+            {
+                return;
             }
 
             // A box that scrolls moves its content under its edges by design (a dialog opened on its default button

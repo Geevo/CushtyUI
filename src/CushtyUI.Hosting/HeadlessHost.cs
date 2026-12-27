@@ -2192,7 +2192,7 @@ public sealed partial class HeadlessHost : IDisposable, IWindowSystem
     /// <see cref="ElementChecks"/>).
     /// </summary>
     public List<ElementProblem> Check() =>
-        ElementChecks.Run(Elements, Tree.GetSemantics(), Snapshot.HitTest);
+        ElementChecks.Run(Elements, Tree.GetSemantics(), Snapshot.HitTest, Ui.TextScale);
 
     /// <summary>
     /// The element tree as indented text with each element's bounds, flags and the app's file, line and method,

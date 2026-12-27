@@ -367,6 +367,42 @@ public class LayoutChecksTests
         await Assert.That(host.Check().Count(problem => problem.Code == "no-padding")).IsEqualTo(0);
     }
 
+    // A shortcut in a thin outline is a small label at any text size: larger text grows it, but not into a card.
+    [Test]
+    public async Task ASmallLabelInLargeTextIsntACardThatNeedsPadding()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new PaletteTests.PaletteApp { Theme = Theme.Light with { FontSize = 15 } };
+        app.Palette.Open();
+        using var host = new HeadlessHost(
+            app,
+            new HeadlessOptions { Width = 800, Height = 600, Fonts = fonts, Render = false, TextScale = 1.5f });
+        host.Settle();
+        await Assert.That(host.Check().Count(problem => problem.Code == "no-padding")).IsEqualTo(0);
+    }
+
+    [Test]
+    public async Task ACardInLargeTextStillNeedsPadding()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        using var host = new HeadlessHost(
+            new BareCardApp { Theme = Theme.Light },
+            new HeadlessOptions { Width = 400, Height = 200, Fonts = fonts, Render = false, TextScale = 1.5f });
+        host.Settle();
+        await Assert.That(host.Check().Count(problem => problem.Code == "no-padding")).IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task LargeTextPastAShortBoxIsStillReported()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        using var host = new HeadlessHost(
+            new ShortBoxApp { Theme = Theme.Light },
+            new HeadlessOptions { Width = 400, Height = 200, Fonts = fonts, Render = false, TextScale = 1.5f });
+        host.Settle();
+        await Assert.That(host.Check().Count(problem => problem.Code == "spills")).IsEqualTo(1);
+    }
+
     // A notice in a column of at most 440 px, centred in a page that scrolls down, as wide as the one long path in it
     // that has no place to break: it runs out of both sides of the window, and nothing scrolls sideways to it.
     internal sealed class NoticeApp : App<int>
@@ -704,6 +740,31 @@ internal sealed partial class SpillingButtonApp : App
     [Command]
     private void Pick()
     {
+    }
+}
+
+internal sealed class ShortBoxApp : App
+{
+    protected override void Render()
+    {
+        Root.Pad(20).ItemsStart().Fill(Colors.Background);
+        using (Row().Size(120, 30).PadX(12).ItemsCenter().Border(1, Colors.Border))
+        {
+            Text("Wider than its box").KeepSize();
+        }
+    }
+}
+
+internal sealed class BareCardApp : App
+{
+    protected override void Render()
+    {
+        Root.Pad(20).Fill(Colors.Background);
+        using (Column().Border(1, Colors.Border))
+        {
+            Text("Two lines of text");
+            Text("in a card with no padding");
+        }
     }
 }
 
