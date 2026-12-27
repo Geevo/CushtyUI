@@ -328,6 +328,84 @@ public class LongDocumentTests
         protected override void Update(UiContext ui, SubMsg message) { }
     }
 
+    private sealed class WrappedApp : App<SubMsg>
+    {
+        public readonly TextEditor Notes = new() { Multiline = true };
+
+        public WrappedApp() => Notes.SetText(string.Join("\n", Enumerable.Range(1, 60).Select(line =>
+            $"# {line}\nA paragraph long enough to wrap onto several lines of a field this narrow, number {line}.")));
+
+        protected override void Render() =>
+            TextField(Notes, id: "notes", label: "Notes", placeholder: "Write").Size(200, 160);
+
+        public float? TopOf(int offset, string id = "notes") => LineTopOf(id, offset);
+
+        public void ShowAtTop(int offset) => ScrollTo("notes", LineTopOf("notes", offset)!.Value);
+
+        public float Scrolled => ScrollOffsetOf("notes").Y;
+
+        protected override void Update(UiContext ui, SubMsg message) { }
+    }
+
+    // An outline puts a heading at the top of a wrapped text: the line it's on, and the later one a wrapped line's
+    // end is on. Nothing is said of a text changed since it was laid out, nor of an id no field has.
+    [Test]
+    public async Task LineTopOfPutsAWrappedTextsLineAtTheTop()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new WrappedApp();
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 300, Fonts = fonts });
+        host.Settle();
+        TextLayout layout = app.Tree.GetTextLayout(host.Find("Notes", Role.TextField).VisualId)!;
+        int heading = app.Notes.Text.IndexOf("# 30\n", StringComparison.Ordinal);
+        int line = 0;
+        while (layout.Lines[line].CharStart < heading)
+        {
+            line++;
+        }
+
+        await Assert.That(line).IsGreaterThan(2 * 29); // the paragraphs before it wrap
+        await Assert.That(app.TopOf(0)).IsEqualTo(0);
+        await Assert.That(app.TopOf(heading)).IsEqualTo(layout.Lines[line].Top);
+        int paragraphEnd = app.Notes.Text.IndexOf("# 31\n", StringComparison.Ordinal) - 1;
+        await Assert.That(app.TopOf(paragraphEnd)!.Value).IsGreaterThan(layout.Lines[line + 1].Top);
+
+        app.ShowAtTop(heading);
+        host.Settle();
+        await Assert.That(app.Scrolled).IsEqualTo(layout.Lines[line].Top).Within(0.5f);
+
+        await Assert.That(app.TopOf(0, "nothing")).IsNull();
+        app.Notes.SetText("Changed");
+        await Assert.That(app.TopOf(0)).IsNull();
+        app.Invalidate();
+        host.Settle();
+        await Assert.That(app.TopOf(400)).IsEqualTo(0);
+        app.Notes.SetText("");
+        app.Invalidate();
+        host.Settle();
+        await Assert.That(app.TopOf(0)).IsEqualTo(0); // its placeholder shows
+    }
+
+    // What an input method composes at the caret is laid out with the text, and moves the lines after it.
+    [Test]
+    public async Task LineTopOfCountsWhatIsBeingComposed()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new WrappedApp();
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 300, Fonts = fonts });
+        host.Settle();
+        int heading = app.Notes.Text.IndexOf("# 2\n", StringComparison.Ordinal);
+        float before = app.TopOf(heading)!.Value;
+
+        app.Notes.Select(3, 3);
+        app.Notes.SetPreedit("a phrase long enough to need a line or two of its own", 0);
+        await Assert.That(app.TopOf(heading)).IsNull();
+        app.Invalidate();
+        host.Settle();
+        await Assert.That(app.TopOf(heading)!.Value).IsGreaterThan(before);
+        await Assert.That(app.TopOf(0)).IsEqualTo(0);
+    }
+
     // An editor's Go to line scrolls its field's line into view as a list's row is: to the nearer edge from where it
     // is, or the middle, whichever lines it wraps onto and whatever height they have.
     [Test]

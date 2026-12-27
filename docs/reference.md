@@ -979,6 +979,9 @@ Glyphs are placed only for the lines read, as a field reads what it draws: `Line
 lines' glyphs, and `Glyphs`, all of them, lays out the whole text. A long text that isn't wrapped (64K characters or
 more, as a source file in an editor) is shaped lazily too: its lines are estimated from their characters and each is
 shaped when read, taking its real width and height then. `ScrollToRow("code", line - 1)` is an editor's Go to line: a field's rows are its text's lines.
+It goes to the nearer edge, or the middle. For the top, as an outline jumping to a heading, scroll to where the line is:
+`if (LineTopOf("code", offset) is { } top) { ScrollTo("code", top); }`. It counts wrapped lines, and is null until the
+field's text, once changed, is laid out.
 
 **A code editor** is `CodeEditor`, a text field with what writing code needs. Its state is the app's, one an open file:
 

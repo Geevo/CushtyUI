@@ -194,6 +194,53 @@ internal sealed class Fields(Nodes nodes, Sender sender, Marks marks, Scrollers 
         return editor.Caret + (editor.Preedit.IsEmpty ? 0 : editor.PreeditCursor);
     }
 
+    /// <summary>
+    /// How far down the text of field <paramref name="index"/> the line holding <paramref name="offset"/> starts, or
+    /// null when what's laid out isn't the text the field has now.
+    /// </summary>
+    public float? LineTop(int index, int offset)
+    {
+        ref Node node = ref nodes[index];
+        if (node.Field is not { } field || node.TextLayout is not { LineCount: > 0 } layout)
+        {
+            return null;
+        }
+
+        if (node.ShowsPlaceholder)
+        {
+            return field.Editor.Length == 0 ? 0 : null;
+        }
+
+        if (!Shows(layout.Text, field))
+        {
+            return null;
+        }
+
+        int shownAt = ToDisplay(field.Editor, Math.Clamp(offset, 0, field.Editor.Length));
+        return layout.Lines[layout.LineOf(shownAt)].Top;
+    }
+
+    // Whether a text laid out is the one a field has now, with what an input method composes at its caret.
+    private static bool Shows(ReadOnlySpan<char> laidOut, Field field)
+    {
+        TextEditor editor = field.Editor;
+        ReadOnlySpan<char> composing = editor.Preedit;
+        if (laidOut.Length != editor.Length + composing.Length)
+        {
+            return false;
+        }
+
+        if (field.Masked)
+        {
+            return true; // dots, one a character
+        }
+
+        int caret = composing.IsEmpty ? 0 : editor.Caret;
+        return laidOut[..caret].SequenceEqual(editor.Text[..caret])
+            && laidOut.Slice(caret, composing.Length).SequenceEqual(composing)
+            && laidOut[(caret + composing.Length)..].SequenceEqual(editor.Text[caret..]);
+    }
+
     // The room a field has for its text.
     private static Vector2 Room(in Node node)
     {

@@ -434,6 +434,18 @@ internal sealed partial class ElementTree<TMsg>
         return node >= 0;
     }
 
+    /// <summary>
+    /// Where the line holding a character of a text field's text starts, by the field's key (see
+    /// <see cref="Fields.LineTop"/>); null if no field has it.
+    /// </summary>
+    public float? LineTopOf(ElementId key, int offset)
+    {
+        SizeReads++;
+        LayoutReads++;
+        int node = InnerPart(WithKey(key.Value));
+        return node >= 0 ? _fields.LineTop(node, offset) : null;
+    }
+
     private bool TryGetBoundsOfKey(long key, out RectF bounds)
     {
         SizeReads++;

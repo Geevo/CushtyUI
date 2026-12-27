@@ -1866,6 +1866,14 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
     /// </summary>
     public RectF LaidOutBoundsOf(ElementId id) => Tree.TryGetLaidOutBounds(id, out RectF bounds) ? bounds : default;
 
+    /// <summary>
+    /// How far down its text the line holding character <paramref name="offset"/> starts, in logical px, in the text
+    /// field with the id <paramref name="field"/>: on a wrapped text, the line it wrapped onto. Give it to
+    /// <see cref="ScrollTo"/> to put that line at the top of the field, as an outline that jumps to a heading does.
+    /// Null if no text field has the id, or its text changed since it was laid out.
+    /// </summary>
+    public float? LineTopOf(ElementId field, int offset) => Tree.LineTopOf(field, offset);
+
     /// <summary>Whether text is selected on the page (labels, paragraphs, <c>Selectable()</c> text): a Copy
     /// command's to grey when there's none.</summary>
     public bool HasTextSelection => Tree.HasTextSelection;

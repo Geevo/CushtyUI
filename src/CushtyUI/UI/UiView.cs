@@ -222,6 +222,9 @@ public abstract partial class UiView<TMsg> : IUiHost<TMsg> where TMsg : struct
     /// <inheritdoc cref="UiApp{TMsg}.LaidOutBoundsOf(ElementId)"/>
     protected RectF LaidOutBoundsOf(ElementId id) => RunningApp.LaidOutBoundsOf(id);
 
+    /// <inheritdoc cref="UiApp{TMsg}.LineTopOf(ElementId, int)"/>
+    protected float? LineTopOf(ElementId field, int offset) => RunningApp.LineTopOf(field, offset);
+
     /// <inheritdoc cref="UiApp{TMsg}.HasTextSelection"/>
     protected bool HasTextSelection => RunningApp.HasTextSelection;
 
