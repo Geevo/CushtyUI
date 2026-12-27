@@ -8,7 +8,8 @@ namespace CushtyUI.Tests;
 
 /// <summary>
 /// With <c>CUSHTY_HEADLESS_GPU=0</c> nothing is drawn, so a test that reads a picture back is skipped, not failed: the
-/// rest of the suite then runs in a few minutes on a build machine that would draw in software.
+/// rest of the suite then runs in a few minutes on a build machine that would draw in software. A test that stops half
+/// way, skipped or failed, leaves the language as it found it: the language is the process's, so the next test's too.
 /// </summary>
 public sealed class SkipUndrawn : ITestExecutor
 {
@@ -27,6 +28,7 @@ public sealed class SkipUndrawn : ITestExecutor
 
     public async ValueTask ExecuteTest(TestContext context, Func<ValueTask> action)
     {
+        string? language = AppLanguage.Asked;
         try
         {
             await action();
@@ -34,6 +36,10 @@ public sealed class SkipUndrawn : ITestExecutor
         catch (InvalidOperationException error) when (NothingIsDrawn && IsUndrawn(error))
         {
             Skip.Test(Reason);
+        }
+        finally
+        {
+            AppLanguage.Restore(language);
         }
     }
 

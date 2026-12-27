@@ -11,6 +11,20 @@ namespace CushtyUI.Tests;
 [NotInParallel]
 public class RightToLeftTests
 {
+    // One skipped at its picture, where nothing is drawn, left the tests after it running right to left.
+    [Test]
+    public async Task ATestThatStopsHalfWayLeavesTheLanguageAsItWas()
+    {
+        string? before = AppLanguage.Asked;
+        await Assert.That(async () => await new SkipUndrawn().ExecuteTest(TestContext.Current!, () =>
+        {
+            AppLanguage.Set("pseudo-rtl");
+            throw new NotSupportedException();
+        })).Throws<NotSupportedException>();
+        await Assert.That(AppLanguage.Asked).IsEqualTo(before);
+        await Assert.That(AppLanguage.IsRightToLeft).IsFalse();
+    }
+
     [Test]
     public async Task ARowRunsFromTheRight()
     {
