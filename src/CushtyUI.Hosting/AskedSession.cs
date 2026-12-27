@@ -195,7 +195,7 @@ internal sealed class AskedSession
             if (why != null)
             {
                 output.WriteLine($"error: {why}, so the session ended; the next --ask starts one (its log: {_log})");
-                End();
+                End(keepLog: true);
                 return 1;
             }
 
@@ -287,7 +287,8 @@ internal sealed class AskedSession
         }
     }
 
-    private void End()
+    // The log stays for the one who asked when it says why the session ended; the next session writes its own.
+    private void End(bool keepLog = false)
     {
         // The app that ends its own session is a part of it until it has closed.
         for (int attempt = 0; attempt < 50 && SessionProcess() is { } process; attempt++)
@@ -303,9 +304,14 @@ internal sealed class AskedSession
             }
         }
 
-        foreach (string file in (string[])[_process, _told, _commands, _commands + AskedLines.ReadFile, _log, _restart])
+        foreach (string file in (string[])[_process, _told, _commands, _commands + AskedLines.ReadFile, _restart])
         {
             Delete(file);
+        }
+
+        if (!keepLog)
+        {
+            Delete(_log);
         }
     }
 

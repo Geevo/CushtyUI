@@ -60,6 +60,23 @@ public class AppTargetsTests
         await Assert.That(given.GetProperty("CushtyPlatform").GetString()).IsNotEqualTo("");
     }
 
+    // What starts an app's live session again is watched only while there is a session: dotnet watch ends with an
+    // error for a file in a folder that isn't there, in the app or in any project it's built from.
+    [Test]
+    public async Task ASessionsFileIsWatchedOnlyWhileThereIsASession()
+    {
+        await Assert.That(await WatchesSession(started: false)).IsFalse();
+        await Assert.That(await WatchesSession(started: true)).IsTrue();
+    }
+
+    private static async Task<bool> WatchesSession(bool started)
+    {
+        JsonElement result = await EvaluateApp("net10.0", "", ["-getItem:Watch"], session: started);
+        return result.GetProperty("Items").TryGetProperty("Watch", out JsonElement watched)
+            && watched.EnumerateArray().Any(file =>
+                file.GetProperty("Identity").GetString()!.EndsWith("restart.txt", StringComparison.Ordinal));
+    }
+
     private static string? Root()
     {
         string? root = Repository.Root;
@@ -128,7 +145,7 @@ public class AppTargetsTests
     // The runtime identifier is set before the targets are imported, or with runtimeAfterImport after, as the SDK sets
     // it for an app that names none.
     private static async Task<JsonElement> EvaluateApp(
-        string framework, string properties, string[] queries, string? runtimeAfterImport = null)
+        string framework, string properties, string[] queries, string? runtimeAfterImport = null, bool session = false)
     {
         string? root = Root();
         if (root == null)
@@ -139,6 +156,13 @@ public class AppTargetsTests
         string name = $"cushtyui-targets-{Environment.ProcessId}-{Guid.NewGuid():N}";
         string folder = Path.Combine(Path.GetTempPath(), name);
         Directory.CreateDirectory(folder);
+        if (session)
+        {
+            string live = Path.Combine(folder, "obj", "live", "session");
+            Directory.CreateDirectory(live);
+            await File.WriteAllTextAsync(Path.Combine(live, "restart.txt"), "");
+        }
+
         try
         {
             string targets = Path.Combine(root!, "build", "CushtyUI.App.targets");

@@ -83,9 +83,12 @@
     <Using Include="CushtyUI.Container&lt;CushtyUI.Command&gt;" Alias="Container" />
   </ItemGroup>
 
-  <!-- What a session of the app's own (its ask option starts one) writes to have dotnet watch start the app again. -->
+  <!-- What a session of the app's own (its ask option starts one) writes to have dotnet watch start the app again.
+       Only where there is one: dotnet watch ends with an error for a file in a folder that isn't there, and each
+       project of CushtyUI's an app is built from in this repository imports this too. -->
   <ItemGroup Condition="'$(CushtyDevTools)' != 'false'">
-    <Watch Include="$(MSBuildProjectDirectory)/obj/live/session/restart.txt" Visible="false" />
+    <Watch Include="$(MSBuildProjectDirectory)/obj/live/session/restart.txt" Visible="false"
+           Condition="Exists('$(MSBuildProjectDirectory)/obj/live/session/restart.txt')" />
   </ItemGroup>
   <!-- The tools for building an app (the headless script and its checks, the inspector) are in every build. A
        published one keeps them off until asked: the headless flag asks, and the inspector's shortcut needs

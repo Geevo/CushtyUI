@@ -64,7 +64,9 @@ internal sealed class SessionLog
         if (line.StartsWith(Watch, StringComparison.Ordinal))
         {
             FollowWatch(line);
-            return compileError && Fails(line);
+            bool watchFailed = line.Contains("An unexpected error occurred", StringComparison.Ordinal);
+            Failed |= watchFailed;
+            return watchFailed || (compileError && Fails(line));
         }
 
         if (compileError)

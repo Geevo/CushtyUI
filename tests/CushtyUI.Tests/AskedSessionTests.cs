@@ -150,5 +150,19 @@ public class AskedSessionTests
         await Assert.That(log.Ended).IsTrue();
     }
 
+    [Test]
+    public async Task WhatEndsDotnetWatchItselfIsTold()
+    {
+        var log = new SessionLog();
+        string told = Tell(
+            log,
+            "dotnet watch ⌚ Loading projects ...",
+            "dotnet watch ❌ An unexpected error occurred: The directory name 'C:/page' does not exist.",
+            "   at System.IO.FileSystemWatcher..ctor(String path)");
+        await Assert.That(told)
+            .IsEqualTo("dotnet watch ❌ An unexpected error occurred: The directory name 'C:/page' does not exist.");
+        await Assert.That(log.Failed).IsTrue();
+    }
+
     private static string Tell(SessionLog log, params string[] lines) => string.Join('|', lines.Where(log.Tells));
 }
