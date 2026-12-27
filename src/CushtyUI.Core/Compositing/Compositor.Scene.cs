@@ -736,9 +736,23 @@ internal sealed partial class Compositor
         }
 
         float worldScale = WorldScale(frame.World);
-        int level = Images.ChooseLevel(
-            source, imageWidth * imageScale * scale * worldScale, imageHeight * imageScale * scale * worldScale);
-        ImageEntry entry = Images.Get(source, level);
+        ImageEntry entry;
+        if (source.Compressed != null)
+        {
+            if (!SupportsBlockImages)
+            {
+                return false;
+            }
+
+            entry = new ImageEntry(0, 0, source.PixelWidth, source.PixelHeight);
+        }
+        else
+        {
+            int level = Images.ChooseLevel(
+                source, imageWidth * imageScale * scale * worldScale, imageHeight * imageScale * scale * worldScale);
+            entry = Images.Get(source, level);
+        }
+
         ref QuadPrimitive quad = ref scene.AddQuad();
         quad.Bounds = new Vector4(left / scale, top / scale, (right - left) / scale, (bottom - top) / scale);
         float radius = Math.Clamp(
@@ -755,6 +769,14 @@ internal sealed partial class Compositor
         quad.Opacity = opacity;
         quad.Clip = ToVector(frame.Clip);
         quad.Kind = QuadPrimitive.KindImage;
+        if (source.Compressed is { } compressed)
+        {
+            scene.HasBlockImages = true;
+            // Image quads have no border. Preserve all 32 bits of the texture key in that unused slot.
+            quad.BorderWidth = BitConverter.Int32BitsToSingle(source.Id);
+            quad.Background.X = compressed.StraightAlpha ? 0 : 1;
+        }
+
         quad.GlyphScale = visual.ImagePixelated ? worldScale : 0;
         return true;
     }

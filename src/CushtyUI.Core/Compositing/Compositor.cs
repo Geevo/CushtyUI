@@ -594,6 +594,8 @@ internal sealed partial class Compositor(GlyphCache? glyphCache = null, ImageCac
     /// <summary>The image atlas this compositor fills (the renderer mirrors <see cref="ImageCache.Page"/>).</summary>
     public ImageCache Images { get; } = imageCache ?? new ImageCache();
 
+    public bool SupportsBlockImages { get; set; }
+
     /// <summary>Image quads emitted by the last <see cref="BuildScene"/>.</summary>
     public int LastImageCount { get; private set; }
 

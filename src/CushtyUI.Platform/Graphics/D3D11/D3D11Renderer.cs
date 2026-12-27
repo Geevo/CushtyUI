@@ -54,6 +54,7 @@ internal sealed unsafe partial class D3D11Renderer : IRenderer
     private Texture? _colorAtlasTexture;
     private int _colorAtlasVersion = -1;
     private AtlasPage? _colorAtlasSource;
+    private bool _hasBlockImages;
     private Texture? _imageAtlasTexture;
     private int _imageAtlasVersion = -1;
     private AtlasPage? _imageAtlasSource;
@@ -84,6 +85,7 @@ internal sealed unsafe partial class D3D11Renderer : IRenderer
     public bool DeviceLost => _lossReason != null;
     public string? DeviceLossReason => _lossReason;
     public bool IsSoftware => _gpu?.IsSoftware ?? false;
+    public bool SupportsBlockImages => true;
     public bool IsOffscreen { get; }
     public bool CanBeTransparent => false;
     public bool Transparent { get; set; }
@@ -235,6 +237,7 @@ internal sealed unsafe partial class D3D11Renderer : IRenderer
             }
         }
 
+        ReleaseDds(all: false);
         if (images?.Page is { } page && (page.UsedHeight > 0 || _imageAtlasSource != null))
         {
             bool isNew = !ReferenceEquals(page, _imageAtlasSource) || page.Version != _imageAtlasVersion;
@@ -333,6 +336,7 @@ internal sealed unsafe partial class D3D11Renderer : IRenderer
         ImageCache? images = null,
         Action? beforePresent = null)
     {
+        _hasBlockImages = scene.HasBlockImages;
         if (LayerHook.Drawing is { } layers
             && layers.EndFrame(this, scene, in clear, scale, glyphs, images, beforePresent))
         {
@@ -418,11 +422,11 @@ internal sealed unsafe partial class D3D11Renderer : IRenderer
 
         if (pass.End > pass.Start)
         {
-            DrawQuads(pass, scale);
+            DrawQuads(pass, scale, quads);
         }
     }
 
-    private void DrawQuads(in FramePlan.Pass pass, float scale)
+    private void DrawQuads(in FramePlan.Pass pass, float scale, ReadOnlySpan<QuadPrimitive> quads = default)
     {
         var globals = new Globals
         {
@@ -457,7 +461,14 @@ internal sealed unsafe partial class D3D11Renderer : IRenderer
             _nearestSampler, _nearestSampler, _nearestSampler, _linearSampler, _nearestSampler,
         };
         PixelSamplers(samplers, Samplers);
-        Draw(4, (uint)(pass.End - pass.Start));
+        if (_hasBlockImages && pass.End > pass.Start)
+        {
+            DrawImageRuns(quads, pass.Start, pass.End, globals);
+        }
+        else
+        {
+            Draw(4, (uint)(pass.End - pass.Start));
+        }
     }
 
     public void ForceDeviceLoss() => _lossReason = "forced";

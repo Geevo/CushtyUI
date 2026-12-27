@@ -74,7 +74,7 @@ jobs:
       - name: Drawing tests, in software
         run: >-
           dotnet run --project tests/CushtyUI.Tests -c Release --no-build -- --treenode-filter
-          "/*/*/(HeadlessTests|OwnRendererTests|RingSliceTests|PlainAreaTests|DrawingTests|PictureTests|LayerTests|TextureLimitTests)/*"
+          "/*/*/(HeadlessTests|OwnRendererTests|RingSliceTests|PlainAreaTests|DrawingTests|PictureTests|LayerTests|TextureLimitTests|DdsTests)/*"
 
   pack:
     runs-on: windows-latest

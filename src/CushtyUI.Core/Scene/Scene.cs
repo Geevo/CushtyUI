@@ -28,6 +28,8 @@ internal sealed class Scene
 
     public int QuadCount { get; private set; }
 
+    public bool HasBlockImages { get; set; }
+
     /// <summary>
     /// Current storage, in quads. It only grows, by doubling, when a frame needs more than ever before.
     /// </summary>
@@ -72,6 +74,7 @@ internal sealed class Scene
     public void Clear()
     {
         QuadCount = 0;
+        HasBlockImages = false;
         _transformCount = 1;
         _glassCount = 0;
         _liquidCount = 0;

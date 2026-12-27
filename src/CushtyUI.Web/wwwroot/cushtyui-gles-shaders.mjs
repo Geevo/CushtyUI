@@ -3,7 +3,7 @@
 
 export const GLES_QUAD_VERT = `#version 300 es
 // Made by eng/gles-shaders.cs from quad.hlsl; run it again after a change there, rather than edit this.
-// sha256 92df3bb0cf8609bd95aff6ff728ecf14a3330a3231233c33788a7f815e35e3fc
+// sha256 9c9480e3559a6de0a2727e8c7bcbb03e25a99ba57292ceb0f89c0c80ba9d971d
 precision highp float;
 precision highp int;
 precision highp sampler2D;
@@ -229,7 +229,7 @@ void main() {
 
 export const GLES_QUAD_FRAG = `#version 300 es
 // Made by eng/gles-shaders.cs from quad.hlsl; run it again after a change there, rather than edit this.
-// sha256 92df3bb0cf8609bd95aff6ff728ecf14a3330a3231233c33788a7f815e35e3fc
+// sha256 9c9480e3559a6de0a2727e8c7bcbb03e25a99ba57292ceb0f89c0c80ba9d971d
 precision highp float;
 precision highp int;
 precision highp sampler2D;

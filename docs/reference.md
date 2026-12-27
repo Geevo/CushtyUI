@@ -504,6 +504,16 @@ An app decodes every format. One that knows which it shows can list them, and th
 executable (about 140 KB for all six): `<CushtyImageFormats>png;jpeg</CushtyImageFormats>` (`webp`, `gif`, `bmp`,
 `qoi`, `tga`; PNG and SVG always; an SVG's `<text>` isn't drawn: save it as paths). A GIF in an app that listed only those fails with an `Error` that says so.
 
+For an app that explicitly selects `RendererBackend.D3D11`, `ImageSource.FromDds(bytes, width, height)`
+keeps one compressed mip of a BC1, BC3 or BC7 texture. Pass the desired size in physical pixels.
+The call copies the blocks, so the original bytes can be returned to a pool. Keep the source for as
+long as the image is visible, then dispose it. `BlockBytes` reports bytes kept for device recovery.
+RGB values are display bytes. Unspecified alpha is treated as straight.
+
+The method returns null for unsupported files, arrays, cubes, a level over 8 MiB or over four times
+the requested size. Supply a decoded image in that case. Other renderers skip compressed images.
+Use a regular image for PNG export or copying pixels to the clipboard.
+
 <a id="web-pages"></a>
 Web pages, drawn by the browser engine the system has (WebView2 on Windows, WKWebView on macOS, WebKitGTK
 on Linux; CushtyUI ships none):

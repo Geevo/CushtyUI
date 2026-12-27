@@ -88,6 +88,7 @@ internal interface IRenderer : IDisposable
     bool DeviceLost { get; }
     string? DeviceLossReason { get; }
     bool IsSoftware { get; }
+    bool SupportsBlockImages => false;
     bool IsOffscreen { get; }
     bool CanBeTransparent { get; }
     bool Transparent { get; set; }
