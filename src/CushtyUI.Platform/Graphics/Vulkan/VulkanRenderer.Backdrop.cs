@@ -22,8 +22,8 @@ internal sealed unsafe partial class VulkanRenderer
 
     private void EnsureBackdropTextures()
     {
-        uint width = FramePlan.Room(_backdropWidth, _width, MaxTextureSide);
-        uint height = FramePlan.Room(_backdropHeight, _height, MaxTextureSide);
+        uint width = _plan.Room.For(_backdropWidth, _width, MaxTextureSide);
+        uint height = _plan.Room.For(_backdropHeight, _height, MaxTextureSide);
         if (_backdropWidth == width && _backdropHeight == height)
         {
             return;

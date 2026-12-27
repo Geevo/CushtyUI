@@ -758,8 +758,8 @@ internal sealed unsafe partial class SdlGpuRenderer : IRenderer
 
     private void EnsureSceneTexture()
     {
-        uint width = FramePlan.Room(_sceneWidth, _width, MaxTextureSide);
-        uint height = FramePlan.Room(_sceneHeight, _height, MaxTextureSide);
+        uint width = _plan.Room.For(_sceneWidth, _width, MaxTextureSide);
+        uint height = _plan.Room.For(_sceneHeight, _height, MaxTextureSide);
         if (_sceneTexture != 0 && _sceneWidth == width && _sceneHeight == height)
         {
             return;
@@ -904,6 +904,7 @@ internal sealed unsafe partial class SdlGpuRenderer : IRenderer
     // True when the main target must be a texture of its own, as a blur reads it and a swapchain's can't be read.
     private bool PlanFrame(Scene.Scene scene, ColorF clear, float scale)
     {
+        _plan.Room.Follow(_width, _height, Environment.TickCount64);
         if (scene.Glasses.Length > 0 && scene.Quads.Length > 0)
         {
             EnsureGlassCapacity(scene.Glasses.Length);

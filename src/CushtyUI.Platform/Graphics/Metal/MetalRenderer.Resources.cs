@@ -226,8 +226,8 @@ internal sealed unsafe partial class MetalRenderer
 
     private void EnsureSceneTexture()
     {
-        uint width = FramePlan.Room(_sceneWidth, _width, MaxTextureSide);
-        uint height = FramePlan.Room(_sceneHeight, _height, MaxTextureSide);
+        uint width = _plan.Room.For(_sceneWidth, _width, MaxTextureSide);
+        uint height = _plan.Room.For(_sceneHeight, _height, MaxTextureSide);
         if (_sceneTexture != 0 && _sceneWidth == width && _sceneHeight == height)
         {
             return;

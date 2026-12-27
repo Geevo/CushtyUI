@@ -227,6 +227,7 @@ internal sealed unsafe partial class GlesRenderer : IRenderer
     // True when the main target must be a texture of its own, as a blur reads it and the window's can't be read.
     private bool PlanFrame(Scene.Scene scene, ColorF clear, float scale)
     {
+        _plan.Room.Follow(_width, _height, Environment.TickCount64);
         if (scene.Glasses.Length > 0 && scene.Quads.Length > 0)
         {
             EnsureData(ref _glassData, scene.Glasses.Length, 4, GlassPrimitive.SizeInBytes);

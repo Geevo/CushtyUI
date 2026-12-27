@@ -30,6 +30,7 @@ internal sealed partial class Compositor
                 SetProperty(command, time);
                 break;
             case CommandKind.SetViewport:
+                FrameOnceResized(in command);
                 ViewportPixelWidth = (int)command.Value.X;
                 ViewportPixelHeight = (int)command.Value.Y;
                 Scale = command.Value.Z;

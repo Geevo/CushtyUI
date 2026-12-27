@@ -70,6 +70,9 @@ internal sealed class FramePlan
     private uint _pixelWidth, _pixelHeight;
     private float _scale, _origin;
 
+    /// <summary>The size of the textures that follow the window's, told of it at each frame.</summary>
+    public WindowRoom Room { get; } = new();
+
     public int PassCount { get; private set; }
     public int LayerDepths { get; private set; }
     public int SegmentCount { get; private set; }
@@ -261,23 +264,6 @@ internal sealed class FramePlan
     }
 
     public static uint Half(uint size) => (size + 1) / 2;
-
-    private const uint RoomStep = 128, RoomKept = 256;
-
-    /// <summary>
-    /// The size to make a texture that follows the window: the one it has while that holds the window with less than
-    /// 256 to spare, else the window's in steps of 128, so dragging an edge doesn't make a texture each frame.
-    /// </summary>
-    public static uint Room(uint allocated, uint needed, uint limit)
-    {
-        if (needed <= allocated && allocated - needed < RoomKept)
-        {
-            return allocated;
-        }
-
-        uint roomy = (needed + RoomStep - 1) / RoomStep * RoomStep;
-        return Math.Max(needed, Math.Min(roomy, limit));
-    }
 
     private static bool ScreenRect(
         in QuadPrimitive quad, ReadOnlySpan<TransformPrimitive> transforms, float pad, out float x0, out float y0,

@@ -197,6 +197,20 @@ internal sealed partial class Compositor(GlyphCache? glyphCache = null, ImageCac
         _settlePending = true;
     }
 
+    // Asks for frames a second after the last change of the window's size. Its textures are made with room to grow
+    // while it's dragged and cut to fit by the next frame after (WindowRoom), and a window at rest draws none: without
+    // these it kept the large ones till something on the page changed.
+    private void FrameOnceResized(in CompositorCommand viewport)
+    {
+        bool opening = ViewportPixelWidth == 0;
+        bool resized = ViewportPixelWidth != (int)viewport.Value.X || ViewportPixelHeight != (int)viewport.Value.Y;
+        if (resized && !opening)
+        {
+            _resizedAt = viewport.Time + ResizeRest;
+            _resizedFrames = ResizeFrames;
+        }
+    }
+
     // A spin's angle at a time: its turn plus, unless held, how far the clock has turned it.
     private static float SpinAngle(in Xform xform, double time)
     {
@@ -415,6 +429,11 @@ internal sealed partial class Compositor(GlyphCache? glyphCache = null, ImageCac
     private double _lastSampleTime = double.NegativeInfinity;
     private double _settleAt;
     private bool _settlePending;
+    private const double ResizeRest = 1; // seconds, longer than WindowRoom waits to call a window's size settled
+    private const double ResizeFrameGap = 0.05;
+    private const int ResizeFrames = 3; // the first makes the textures that fit, the next two free what it let go of
+    private double _resizedAt;
+    private int _resizedFrames;
     private int _nextOrder;
     private bool _orderDirty;
     private bool _clipsDirty;
@@ -882,6 +901,11 @@ internal sealed partial class Compositor(GlyphCache? glyphCache = null, ImageCac
     public double NextDeadline(double now)
     {
         double due = _settlePending ? _settleAt : double.PositiveInfinity;
+        if (_resizedFrames > 0)
+        {
+            due = Math.Min(due, _resizedAt);
+        }
+
         if (_caretVisual == 0 || now - _caretEpoch >= CaretBlinkTimeout)
         {
             return due;
@@ -903,6 +927,13 @@ internal sealed partial class Compositor(GlyphCache? glyphCache = null, ImageCac
         {
             // Text whose size or transform stopped changing is redrawn sharp at its exact size.
             _settlePending = false;
+            NeedsRedraw = true;
+        }
+
+        if (_resizedFrames > 0 && now >= _resizedAt)
+        {
+            _resizedFrames--;
+            _resizedAt = now + ResizeFrameGap;
             NeedsRedraw = true;
         }
     }

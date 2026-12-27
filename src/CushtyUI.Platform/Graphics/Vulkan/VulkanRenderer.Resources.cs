@@ -179,8 +179,8 @@ internal sealed unsafe partial class VulkanRenderer
 
     private void EnsureSceneTexture()
     {
-        uint width = FramePlan.Room(_sceneTexture?.Width ?? 0, _width, MaxTextureSide);
-        uint height = FramePlan.Room(_sceneTexture?.Height ?? 0, _height, MaxTextureSide);
+        uint width = _plan.Room.For(_sceneTexture?.Width ?? 0, _width, MaxTextureSide);
+        uint height = _plan.Room.For(_sceneTexture?.Height ?? 0, _height, MaxTextureSide);
         if (_sceneTexture == null || _sceneTexture.Width != width || _sceneTexture.Height != height)
         {
             MakeTexture(ref _sceneTexture, width, height, 1, _format, target: true);

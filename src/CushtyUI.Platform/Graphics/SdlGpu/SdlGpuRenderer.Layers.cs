@@ -73,8 +73,8 @@ internal sealed unsafe partial class SdlGpuRenderer
 
     private void EnsureLayerTextures(int depths)
     {
-        uint width = FramePlan.Room(_layerWidth, _width, MaxTextureSide);
-        uint height = FramePlan.Room(_layerHeight, _height, MaxTextureSide);
+        uint width = _plan.Room.For(_layerWidth, _width, MaxTextureSide);
+        uint height = _plan.Room.For(_layerHeight, _height, MaxTextureSide);
         if (_layerWidth != width || _layerHeight != height)
         {
             ReleaseLayerTextures();
