@@ -114,7 +114,7 @@ A card titled by bold text first in it (or `.Role(Role.Heading)`) is named by it
 `typeinto "Email" "a@b.c"`); `tree :41` shows what line 41 of your page made; `expect "Order 3" option selected`,
 `expect "Refund order" gone`, `expect "Pharmacy" tablecell gone` (a table's row removed);
 `advance 0.5` moves the clock (a toast timing out). A `shot` after a click shows what
-it settles to; a transition as it runs is `click "Reader" tab nosettle; film t.png 0.45`, every frame in one sheet, and `record demo.mp4` films the rest of the script. With a dialog open, a name
+it settles to; a transition as it runs is `click "Reader" tab nosettle; film t.png 0.45`, every frame in one sheet, and `record demo.mp4` films the rest of the script as a video ([how](reference.md#recording-a-video)). With a dialog open, a name
 means the dialog's element (`click "Refund" button`).
 
 ## What there is

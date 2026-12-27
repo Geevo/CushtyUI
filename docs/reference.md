@@ -1927,7 +1927,8 @@ zoom "Message" 2 over=0.8           # the video closes in on an element, twice t
 release:
 
 ```text
-size 1920 1080
+size 960 540
+scale 2
 record demo.mp4 blur=4
 move "New message" over=0.5
 click "New message"
@@ -1961,7 +1962,13 @@ using (Recording film = host.Record("demo.mp4", blur: 4))
   for longer.
 - **An .mp4 needs [ffmpeg](https://ffmpeg.org) on the PATH.** It isn't part of CushtyUI. A folder in place of the
   file (`record frames`) gets a numbered PNG a frame, in place of an earlier recording's, and needs nothing.
-- `size` and `scale` come before `record`: a video has one size from start to end. There is no sound.
+- **`size` and `scale` come before `record`**: a video has one size from start to end. Pick a size the page fills and
+  enlarge it: 960 by 540 at `scale 2` is a 1920×1080 video.
+- **Zoom on something small**, a button or a field: the camera centres on its middle, and the middle of a wide row is
+  empty.
+- What the app times is on its own clock, `Now` and `At(time, command)`, which the film runs. A `Task.Delay` runs on the
+  real one.
+- There is no sound.
 
 Published builds keep the script, `check` and the inspector, so an agent can drive the binary that ships.
 They stay off until asked for: `--headless` asks, and Ctrl+Shift+I opens the inspector only with

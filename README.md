@@ -111,6 +111,34 @@ Pages from [the Gallery](samples/Gallery), the sample app that shows every contr
 | ![Inbox](tests/CushtyUI.Tests/Goldens/page-inbox-dark@1x.png) | ![Rich editor](tests/CushtyUI.Tests/Goldens/page-rich-light@1x.png) |
 | ![Stocks](tests/CushtyUI.Tests/Goldens/page-stocks-dark@1x.png) | ![Board](tests/CushtyUI.Tests/Goldens/page-board-light@1x.png) |
 
+## Your app films itself
+
+The app that ships is the app in the video. Write what a person would do, and CushtyUI records it: the pointer
+travels, the camera moves in, and no frame is dropped. This films the notes app above:
+
+```text
+size 640 360
+scale 2
+record demo.mp4
+advance 0.5
+click "Add note"
+click "Add note"
+zoom "Remove Buy milk" 1.6
+click "Remove Buy milk"
+zoom out
+advance 1
+record stop
+```
+
+```bash
+dotnet run -- --headless demo.txt
+```
+
+That is five seconds of 1280×720 video. Run it again after a redesign and the video is up to date. There is no screen to
+capture and no editor to open, and an agent can write the script. An .mp4 needs [ffmpeg](https://ffmpeg.org)
+installed, and there is no sound. It works in the source today and comes to the NuGet package in the next version.
+[More on recording](docs/reference.md#recording-a-video).
+
 ## Made for people and for AI agents
 
 - **It reads top to bottom.** What an element is goes in the call, how it looks chains after it, and nesting

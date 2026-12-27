@@ -65,7 +65,7 @@ The loop for a page you wrote:
    value past 200 characters is cut, with its length; `full` at the end of `find`, `actions` or `dump` shows it whole.
 5. `alloc <command>` after one warm-up run: what a frame allocates. Steady frames allocate nothing.
 6. `film sheet.png 0.3 "name"` after `click ... nosettle` (or `key`): every frame of an animation in one picture.
-   `record demo.mp4` ... `record stop` films the script as a video, with a pointer, `move`, `type ... over=1` and `zoom`.
+   To film the app for people to watch, see "Filming an app" below.
 7. `gpu`: how many layers and passes this page draws (no renderer measures the GPU's time yet).
 
 8. On a real desktop, `--live "<script>"` drives the real window at real speed through the same input
@@ -75,6 +75,40 @@ The loop for a page you wrote:
 
 `help` in the script lists the commands on one screen, `help click` says all that one takes and `help all` everything. From C#, `HeadlessHost` does the same (`host.Check()`,
 `host.Click("Save", Role.Button)`, `host.Capture()`).
+
+## Filming an app
+
+A video of an app is a script it runs, kept in a file so it can be made again after a change:
+
+```text
+size 640 360
+scale 2
+record demo.mp4
+advance 0.5
+click "Add note"
+zoom "Remove Buy milk" 1.6
+click "Remove Buy milk"
+zoom out
+advance 1
+record stop
+```
+
+`dotnet run -- --headless demo.txt` films it (an .mp4 needs ffmpeg on the PATH; there is no sound). Then look at it, as
+a picture of two frames a second, up to 10 s of it:
+`ffmpeg -v error -y -i demo.mp4 -vf "fps=2,scale=426:-1,tile=4x5" -frames:v 1 sheet.png`.
+
+- Pick a `size` the page fills and enlarge it with `scale 2`: 640 by 360 makes a 1280×720 video, 960 by 540 a
+  1920×1080 one. A small page in a large window films as empty space.
+- `zoom` centres on the middle of what it names, so name something small, the button about to be pressed. The middle of
+  a wide row or a text that grows is empty.
+- Show one thing the app really does, from start to end, with data worth looking at: what comes before `record`
+  isn't filmed, so add it there. Give a result a moment (`advance 1`) before the next step.
+- `type "Shipped it" over=1.2` writes letter by letter, `move "Save" over=0.5` points without pressing, and `blur=4`
+  after the file's name blurs what moves, at four times the wait: leave it for the last take.
+- What the app times must be on its own clock (`Now`, `At(time, command)`), which the film runs. A `Task.Delay` runs on
+  the real one and comes in at the wrong moment.
+
+docs/reference.md has the rest, under Recording a video.
 
 ## The compiler finds the rest
 
