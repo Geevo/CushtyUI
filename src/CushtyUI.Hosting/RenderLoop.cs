@@ -372,6 +372,7 @@ internal sealed class RenderLoop
             renderer = CreateRenderer(_initialWidth, _initialHeight, dwmPaces);
             _software = renderer.IsSoftware;
             _compositor.Software = _software;
+            _compositor.SupportsBlockImages = renderer.SupportsBlockImages;
             LaunchTimeline.Mark("gpu device");
             RendererDescription = $"{renderer.AdapterName} via {renderer.ProviderName}/{renderer.BackendName}, "
                 + $"{renderer.SurfaceFormatName}, present={renderer.PresentModeName}";

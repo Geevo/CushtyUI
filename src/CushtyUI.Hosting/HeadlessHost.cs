@@ -763,6 +763,7 @@ public sealed partial class HeadlessHost : IDisposable, IWindowSystem
         if (options.Render && Environment.GetEnvironmentVariable("CUSHTY_HEADLESS_GPU") != "0")
         {
             _renderer = RendererFactory.CreateOffscreen(options.Renderer, pixelWidth, pixelHeight);
+            Compositor.SupportsBlockImages = _renderer.SupportsBlockImages;
         }
 
         WindowEvents.Resize(Ui, pixelWidth, pixelHeight, options.Scale);

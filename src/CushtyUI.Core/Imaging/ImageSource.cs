@@ -9,7 +9,7 @@ public enum ImageState : byte
     /// <summary>Being read and decoded on a worker thread; nothing is drawn yet.</summary>
     Loading,
     /// <summary>
-    /// Decoded: <see cref="ImageSource.PixelWidth"/>, <see cref="ImageSource.PixelHeight"/> and the pixels are known.
+    /// Ready to draw. The dimensions are known and the source holds pixels or compressed blocks.
     /// </summary>
     Ready,
     /// <summary>
@@ -47,7 +47,7 @@ internal sealed class ImageLevel(int width, int height, byte[] pixels)
 /// wait on a decode and a large image drawn small is not aliased. Create it once and keep it (a field of the
 /// app), not in <c>Render</c>. <see cref="Dispose"/> lets the renderer drop its copy.
 /// </summary>
-public sealed class ImageSource : IDisposable
+public sealed partial class ImageSource : IDisposable
 {
     private static readonly Lock RegistryLock = new();
     private static readonly Dictionary<int, ImageSource> ById = [];
@@ -400,7 +400,8 @@ public sealed class ImageSource : IDisposable
     }
 
     /// <summary>
-    /// Writes the picture to a PNG file at its full size, over any there. False, and no file, when it hasn't loaded.
+    /// Writes the picture to a PNG file at its full size, over any there. Returns false without writing a file
+    /// when the picture hasn't loaded or <see cref="FromDds"/> supplied compressed blocks.
     /// </summary>
     public bool SavePng(string path)
     {
@@ -414,10 +415,10 @@ public sealed class ImageSource : IDisposable
         return true;
     }
 
-    /// <summary>The picture at its full size with straight alpha, as a file holds it; null until it's ready.</summary>
+    /// <summary>The full picture with straight alpha, or null for a pending, failed or compressed image.</summary>
     internal RgbaImage? ToRgba()
     {
-        if (State != ImageState.Ready)
+        if (State != ImageState.Ready || Compressed != null)
         {
             return null;
         }
