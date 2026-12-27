@@ -86,27 +86,29 @@ scale 2
 record demo.mp4
 advance 0.5
 click "Add note"
-zoom "Remove Buy milk" 1.6
+zoom "Remove Buy milk"
 click "Remove Buy milk"
 zoom out
 advance 1
 record stop
 ```
 
-`dotnet run -- --headless demo.txt` films it (an .mp4 needs ffmpeg on the PATH; there is no sound). Then look at it, as
+`dotnet run -- --headless demo.txt` films it (an .mp4 needs ffmpeg on the PATH). Then look at it, as
 a picture of two frames a second, up to 10 s of it:
 `ffmpeg -v error -y -i demo.mp4 -vf "fps=2,scale=426:-1,tile=4x5" -frames:v 1 sheet.png`.
 
 - Pick a `size` the page fills and enlarge it with `scale 2`: 640 by 360 makes a 1280×720 video, 960 by 540 a
   1920×1080 one. A small page in a large window films as empty space.
-- `zoom` centres on the middle of what it names, so name something small, the button about to be pressed. The middle of
-  a wide row or a text that grows is empty.
+- `zoom "name"` goes as close as shows all of what it names, twice its size at most, so name what the viewer should
+  look at: a row or a card, not the page. `zoom "name" 1.5` says how close.
+- `record demo.mp4 sound=music.wav` lays a track under it, faded out at the end.
 - Show one thing the app really does, from start to end, with data worth looking at: what comes before `record`
   isn't filmed, so add it there. Give a result a moment (`advance 1`) before the next step.
 - `type "Shipped it" over=1.2` writes letter by letter, `move "Save" over=0.5` points without pressing, and `blur=4`
   after the file's name blurs what moves, at four times the wait: leave it for the last take.
-- What the app times must be on its own clock (`Now`, `At(time, command)`), which the film runs. A `Task.Delay` runs on
-  the real one and comes in at the wrong moment.
+- What the app times must be on its own clock, which the film runs: `Now`, `At(time, command)`, and a wait given it,
+  `await Task.Delay(TimeSpan.FromSeconds(5), Context.Clock)`. A plain `Task.Delay` runs on real time and comes in at the
+  wrong moment.
 
 docs/reference.md has the rest, under Recording a video.
 

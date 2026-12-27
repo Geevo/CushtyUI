@@ -126,17 +126,19 @@ public static partial class HeadlessScript
                                         render every frame of the next seconds into one sheet, left to right then
                                         down, cut to the element and 24 px (or N) around it; after click or key
                                         ... nosettle it shows a transition as it runs
-          record <file.mp4 | folder> [fps=60] [blur=1]
+          record <file.mp4 | folder> [fps=60] [blur=1] [sound=<file>]
                                         film the window from here on: every frame the clock passes, with the
                                         pointer drawn in, which now travels to what it clicks and presses it, and
                                         text typed a letter at a time. An .mp4 needs ffmpeg on the PATH; a folder
                                         (no extension) gets a PNG a frame. blur=4 averages 4 moments a frame, so
-                                        what moves blurs. size and scale come before it.
+                                        what moves blurs. sound=music.wav goes under an .mp4 and fades out where
+                                        it ends. size and scale come before it.
                                         A command waits half a second at most for motion: advance films more
           record stop                   end the video and say how long it is (the script's end does too)
-          zoom "name" [role] <times> [over=0.8]
-                                        bring the recording's camera up to an element, in that many seconds: the
-                                        picture is enlarged, not the app, and is sharp to twice its size
+          zoom "name" [role] [times] [over=0.8]
+                                        bring the recording's camera up to an element, in that many seconds: as
+                                        close as shows all of it, twice its size at most, or that many times its
+                                        size. The picture is enlarged, not the app, and is sharp to twice its size
           zoom out [over=0.8]           back to the whole window
           sweep [WxH...] [light|dark...] [lang...] [shots=<dir>] [code... -code...]
                                         check at each size and theme (by default the smallest the window

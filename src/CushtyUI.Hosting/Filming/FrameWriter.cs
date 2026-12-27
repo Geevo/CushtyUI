@@ -13,18 +13,26 @@ internal abstract class FrameWriter
     /// <summary>Returns once everything is written, and throws if it couldn't be.</summary>
     public abstract void Finish();
 
-    public static FrameWriter For(string path, int width, int height, int fps)
+    public static FrameWriter For(string path, int width, int height, int fps, string? sound = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        string? soundFile = sound is null ? null : Path.GetFullPath(sound);
+        if (soundFile is not null && !File.Exists(soundFile))
+        {
+            throw new FileNotFoundException($"There is no sound file {soundFile}.", soundFile);
+        }
+
         string full = Path.GetFullPath(path);
         string extension = Path.GetExtension(full);
         if (extension.Length == 0)
         {
-            return new PictureFolder(full);
+            return sound is null
+                ? new PictureFolder(full)
+                : throw new ArgumentException("A folder of pictures has no sound: record to an .mp4 for it.");
         }
 
         return extension.Equals(".mp4", StringComparison.OrdinalIgnoreCase)
-            ? new Mp4File(full, width, height, fps)
+            ? new Mp4File(full, width, height, fps, soundFile)
             : throw new ArgumentException(
                 $"A recording is an .mp4 file, or a folder (a name with no extension) of PNGs, not \"{extension}\".");
     }
@@ -61,14 +69,17 @@ internal sealed class PictureFolder : FrameWriter
 /// <summary>H.264 in an MP4, made by the ffmpeg on the PATH, which is given each frame as it is drawn.</summary>
 internal sealed class Mp4File : FrameWriter
 {
-    private readonly string _path;
+    private readonly string _path, _encoder;
+    private readonly string? _sound;
+    private readonly int _fps;
     private readonly Process _ffmpeg;
     private readonly Thread _listener; // to what ffmpeg says is wrong, so it never waits to be heard
     private string _errors = "";
+    private int _frames;
 
-    public Mp4File(string path, int width, int height, int fps, string encoder = "ffmpeg")
+    public Mp4File(string path, int width, int height, int fps, string? sound = null, string encoder = "ffmpeg")
     {
-        _path = path;
+        (_path, _fps, _sound, _encoder) = (path, fps, sound, encoder);
         string folder = Path.GetDirectoryName(path)!;
         if (!Directory.Exists(folder))
         {
@@ -111,6 +122,7 @@ internal sealed class Mp4File : FrameWriter
 
     public override void Write(RgbaImage frame)
     {
+        _frames++;
         try
         {
             _ffmpeg.StandardInput.BaseStream.Write(frame.Pixels);
@@ -139,6 +151,49 @@ internal sealed class Mp4File : FrameWriter
         }
 
         _ffmpeg.Dispose();
+        if (_sound is not null && _frames > 0)
+        {
+            LayUnder(_sound);
+        }
+    }
+
+    // How long the film is, and so where the sound fades, is known only now: the pictures are copied as they are into a
+    // file with the sound, which takes the film's place. If it can't be made the film stays, silent.
+    private void LayUnder(string sound)
+    {
+        const double FadeSeconds = 1;
+        string together = _path + ".sound.mp4";
+        double length = (double)_frames / _fps;
+        double fade = Math.Min(FadeSeconds, length);
+        string filter = string.Create(
+            CultureInfo.InvariantCulture, $"apad,afade=t=out:st={length - fade:0.###}:d={fade:0.###}");
+        string[] pictures = ["-i", _path, "-i", sound, "-map", "0:v", "-map", "1:a:0", "-c:v", "copy"];
+        string[] audio = ["-af", filter, "-c:a", "aac", "-b:a", "192k"];
+        string[] output =
+            ["-t", length.ToString("0.###", CultureInfo.InvariantCulture), "-movflags", "+faststart", together];
+        var start = new ProcessStartInfo(_encoder)
+        {
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+        };
+        string[] quiet = ["-y", "-nostdin", "-loglevel", "error"];
+        foreach (string argument in (string[])[.. quiet, .. pictures, .. audio, .. output])
+        {
+            start.ArgumentList.Add(argument);
+        }
+
+        using Process ffmpeg = Process.Start(start)!;
+        string errors = ffmpeg.StandardError.ReadToEnd();
+        ffmpeg.WaitForExit();
+        if (ffmpeg.ExitCode != 0)
+        {
+            File.Delete(together);
+            throw new InvalidOperationException(
+                $"ffmpeg couldn't lay {sound} under the film, which is at {_path} without it: {errors.Trim()}");
+        }
+
+        File.Move(together, _path, overwrite: true);
     }
 
     private InvalidOperationException Failed()

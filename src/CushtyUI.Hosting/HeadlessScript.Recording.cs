@@ -6,16 +6,17 @@ namespace CushtyUI.Hosting;
 // The commands that make a video: record, zoom, and the over= of move and type.
 public static partial class HeadlessScript
 {
-    // record <file.mp4 | folder> [fps=60] [blur=1], or record stop.
+    // record <file.mp4 | folder> [fps=60] [blur=1] [sound=<file>], or record stop.
     private static void Record(HeadlessHost root, HeadlessHost host, List<string> words, TextWriter output)
     {
         int fps = (int)(TakeSetting(words, "fps") ?? 60);
         int blur = (int)(TakeSetting(words, "blur") ?? 1);
+        string? sound = TakeText(words, "sound");
         string path = words[Arg(words, 1)];
         NothingFrom(words, 2);
         if (path != "stop")
         {
-            host.Record(path, fps, blur);
+            host.Record(path, fps, blur, sound);
             return;
         }
 
@@ -57,7 +58,7 @@ public static partial class HeadlessScript
         }
     }
 
-    // zoom "name" [role] <times> [over=], or zoom out [over=].
+    // zoom "name" [role] [times] [over=], or zoom out [over=].
     private static void Zoom(HeadlessHost root, List<string> words)
     {
         Recording recording = root.RecordingNow
@@ -69,9 +70,15 @@ public static partial class HeadlessScript
             return;
         }
 
-        float times = Num(words[Math.Max(Arg(words, 2), words.Count - 1)]);
-        words.RemoveAt(words.Count - 1);
-        recording.Zoom(words[1], times, LastRoleAt(words, 2), over);
+        string name = words[Arg(words, 1)];
+        float? times = null;
+        if (words.Count > 2 && words[^1] is [(>= '0' and <= '9') or '.', ..])
+        {
+            times = Num(words[^1]);
+            words.RemoveAt(words.Count - 1);
+        }
+
+        recording.Zoom(name, times, LastRoleAt(words, 2), over);
     }
 
     // move or hover: "name" [role], or x y, there at once, or in over= seconds; a recording's pointer always travels.
@@ -94,7 +101,10 @@ public static partial class HeadlessScript
 
     // A word such as over=1.2 after the command's first argument: the last one, taken off the words; null if there is
     // none.
-    private static float? TakeSetting(List<string> words, string name)
+    private static float? TakeSetting(List<string> words, string name) =>
+        TakeText(words, name) is { } value ? Num(value) : null;
+
+    private static string? TakeText(List<string> words, string name)
     {
         int index = words.FindLastIndex(word => IsSetting(word, name));
         if (index <= 0)
@@ -102,7 +112,7 @@ public static partial class HeadlessScript
             return null;
         }
 
-        float value = Num(words[index].AsSpan(name.Length + 1).ToString());
+        string value = words[index][(name.Length + 1)..];
         words.RemoveAt(index);
         return value;
     }

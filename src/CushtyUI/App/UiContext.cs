@@ -59,6 +59,8 @@ public sealed class UiContext : ICompositorSink
 
     /// <summary>
     /// The clock the window's animations and timers run by; <see cref="Now"/> is its time. A test's can be set by hand.
+    /// Give it to what waits, <c>await Task.Delay(TimeSpan.FromSeconds(5), Context.Clock)</c>, and the wait follows a
+    /// test's clock and a recording's too, where a plain <c>Task.Delay</c> runs on real time.
     /// </summary>
     public AnimationClock Clock { get; }
 

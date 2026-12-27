@@ -17,7 +17,7 @@ public static partial class HeadlessScript
                   close   remote on
           system  clipboard   dialog file.txt   dropfile "name" a.txt   droptext   dragfile   leavedrag   dragout   urls
           measure alloc <command>   gpu   stats   names
-          video   record demo.mp4   record stop   zoom "name" 2
+          video   record demo.mp4   record stop   zoom "name"   zoom out
           session restart   quit   help all
         """;
 

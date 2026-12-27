@@ -18,9 +18,10 @@ public sealed partial class HeadlessHost
     /// or to a folder of PNGs, a name with no extension, in place of the frames an earlier film left there.
     /// <paramref name="fps"/> is frames a second of the app's time, not of real time, so a slow machine drops none.
     /// With <paramref name="blur"/> each frame is the mean of that many moments, 4 or 8, and what moves is blurred as a
-    /// camera would. Needs <see cref="HeadlessOptions.Render"/>.
+    /// camera would. <paramref name="sound"/> is a music or speech file laid under an <c>.mp4</c> from its start, faded
+    /// out where the film ends. Needs <see cref="HeadlessOptions.Render"/>.
     /// </summary>
-    public Recording Record(string path, int fps = 60, int blur = 1)
+    public Recording Record(string path, int fps = 60, int blur = 1, string? sound = null)
     {
         if (_root._recording is { } running)
         {
@@ -29,7 +30,7 @@ public sealed partial class HeadlessHost
 
         _ = DrawingRenderer; // says so if there is none
         Pump();
-        var recording = new Recording(this, path, fps, blur);
+        var recording = new Recording(this, path, fps, blur, sound);
         _root._recording = recording;
         return recording;
     }
@@ -106,8 +107,16 @@ public sealed partial class HeadlessHost
         }
     }
 
+    // What waits on the clock carries on at the time it waited for, not at the next frame's: a countdown of short waits
+    // would run late by a part of a frame each.
     internal void SetTime(double time)
     {
+        while (Clock.NextDue is var due && due < time)
+        {
+            Clock.Set(Math.Max(Now, due));
+            Pump();
+        }
+
         Clock.Set(time);
         Pump();
     }

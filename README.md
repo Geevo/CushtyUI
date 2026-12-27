@@ -123,7 +123,7 @@ record demo.mp4
 advance 0.5
 click "Add note"
 click "Add note"
-zoom "Remove Buy milk" 1.6
+zoom "Remove Buy milk"
 click "Remove Buy milk"
 zoom out
 advance 1
@@ -135,8 +135,9 @@ dotnet run -- --headless demo.txt
 ```
 
 That is five seconds of 1280×720 video. Run it again after a redesign and the video is up to date. There is no screen to
-capture and no editor to open, and an agent can write the script. An .mp4 needs [ffmpeg](https://ffmpeg.org)
-installed, and there is no sound. It works in the source today and comes to the NuGet package in the next version.
+capture and no editor to open, and an agent can write the script. `record demo.mp4 sound=music.wav` puts a track under
+it. An .mp4 needs [ffmpeg](https://ffmpeg.org) installed. It works in the source today and comes to the NuGet package in
+the next version.
 [More on recording](docs/reference.md#recording-a-video).
 
 ## Made for people and for AI agents

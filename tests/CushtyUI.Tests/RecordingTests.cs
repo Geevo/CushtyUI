@@ -349,6 +349,44 @@ public class RecordingTests
     }
 
     [Test]
+    public async Task AZoomWithNoNumberFitsWhatItNames()
+    {
+        var camera = new Camera(400, 300);
+        await Assert.That(camera.TimesToFit(200, 20, most: 2)).IsEqualTo(1.6f); // four fifths of the width
+        await Assert.That(camera.TimesToFit(20, 160, most: 2)).IsEqualTo(1.5f); // or of the height
+        await Assert.That(camera.TimesToFit(40, 40, most: 2)).IsEqualTo(2f);
+        await Assert.That(camera.TimesToFit(400, 40, most: 2)).IsEqualTo(1f);
+        await Assert.That(camera.TimesToFit(0, 0, most: 2)).IsEqualTo(2f);
+
+        SkipUndrawn.RequireDrawing();
+        using FontLibrary fonts = Headless.BundledFonts();
+        string told = NewFolder();
+        string fitted = NewFolder();
+        try
+        {
+            // The button is small, so as close as it gets is twice its size.
+            foreach ((string folder, string zoom) in new[] { (told, "\"Send\" button 2"), (fitted, "\"Send\" button") })
+            {
+                using HeadlessHost host = Open(fonts, new FilmedApp());
+                string script = $"record {folder} fps=20\nzoom {zoom} over=0.2\nadvance 0.1";
+                var output = new StringWriter();
+                int code = HeadlessScript.Execute(host, new StringReader(script), output, interactive: false);
+                await Assert.That(code).IsEqualTo(0).Because(output.ToString());
+            }
+
+            int last = Directory.GetFiles(told).Length;
+            await Assert.That(Directory.GetFiles(fitted).Length).IsEqualTo(last);
+            await Assert.That(Differing(Frame(told, last), Frame(fitted, last))).IsEqualTo(0);
+            await Assert.That(Differing(Frame(told, 1), Frame(told, last))).IsGreaterThan(100);
+        }
+        finally
+        {
+            Directory.Delete(told, recursive: true);
+            Directory.Delete(fitted, recursive: true);
+        }
+    }
+
+    [Test]
     public async Task WhatCannotBeRecordedSaysWhy()
     {
         SkipUndrawn.RequireDrawing();
@@ -357,9 +395,13 @@ public class RecordingTests
         string folder = NewFolder();
         await Assert.That(() => host.Record("film.gif")).Throws<ArgumentException>()
             .WithMessageContaining("an .mp4 file, or a folder");
-        await Assert.That(() => new Mp4File(Path.GetFullPath("film.mp4"), 64, 64, 60, "no-such-encoder"))
+        await Assert.That(() => new Mp4File(Path.GetFullPath("film.mp4"), 64, 64, 60, encoder: "no-such-encoder"))
             .Throws<InvalidOperationException>().WithMessageContaining("needs ffmpeg on the PATH");
-        await Assert.That(host.Ui.Scale).IsEqualTo(1f); // neither left the window at the film's scale
+        await Assert.That(() => host.Record("film.mp4", sound: "no-such.wav")).Throws<FileNotFoundException>()
+            .WithMessageContaining("There is no sound file");
+        await Assert.That(() => host.Record(folder, sound: Environment.ProcessPath)).Throws<ArgumentException>()
+            .WithMessageContaining("A folder of pictures has no sound");
+        await Assert.That(host.Ui.Scale).IsEqualTo(1f); // none left the window at the film's scale
 
         try
         {
@@ -452,5 +494,86 @@ public class RecordingTests
         {
             File.Delete(path);
         }
+    }
+
+    // A track shorter than the film is followed by silence, and the film is as long as its pictures.
+    [Test]
+    public async Task ASoundIsLaidUnderAnMp4()
+    {
+        SkipUndrawn.RequireDrawing();
+        string path = NewFolder() + ".mp4";
+        string sound = NewFolder() + ".wav";
+        using FontLibrary fonts = Headless.BundledFonts();
+        using HeadlessHost host = Open(fonts, new FilmedApp());
+        try
+        {
+            await File.WriteAllBytesAsync(sound, Tone(seconds: 0.5));
+            var output = new StringWriter();
+            string script = $"record {path} fps=20 sound=\"{sound}\"\nadvance 1.5";
+            int code = HeadlessScript.Execute(host, new StringReader(script), output, interactive: false);
+            if (output.ToString().Contains("needs ffmpeg", StringComparison.Ordinal))
+            {
+                Skip.Test("there is no ffmpeg here to write an .mp4 with");
+            }
+
+            await Assert.That(code).IsEqualTo(0).Because(output.ToString());
+            byte[] film = await File.ReadAllBytesAsync(path);
+            await Assert.That(film.AsSpan().IndexOf("avc1"u8)).IsGreaterThan(0);
+            await Assert.That(film.AsSpan().IndexOf("mp4a"u8)).IsGreaterThan(0);
+            await Assert.That(LengthOf(film)).IsBetween(1.45, 1.6);
+            await Assert.That(File.Exists(path + ".sound.mp4")).IsFalse();
+
+            // What isn't sound costs the track, not the film.
+            await File.WriteAllTextAsync(sound, "not a sound");
+            using HeadlessHost next = Open(fonts, new FilmedApp());
+            await Assert.That(() =>
+            {
+                using Recording again = next.Record(path, fps: 20, sound: sound);
+                again.Wait(0.2);
+            }).Throws<InvalidOperationException>().WithMessageContaining("without it");
+            await Assert.That(new FileInfo(path).Length).IsGreaterThan(0);
+        }
+        finally
+        {
+            File.Delete(path);
+            File.Delete(sound);
+        }
+    }
+
+    // The film's length in seconds, from its header (mvhd): a time scale and a duration, each 32 bits.
+    private static double LengthOf(byte[] film)
+    {
+        ReadOnlySpan<byte> header = film.AsSpan(film.AsSpan().IndexOf("mvhd"u8) + 16);
+        double ticksPerSecond = System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(header);
+        return System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(header[4..]) / ticksPerSecond;
+    }
+
+    // A WAV of one note: 8,000 samples a second, 16 bits, one channel.
+    private static byte[] Tone(double seconds)
+    {
+        const int Rate = 8000;
+        const double Note = 440;
+        int samples = (int)(Rate * seconds);
+        using var stream = new MemoryStream();
+        using var writer = new BinaryWriter(stream);
+        writer.Write("RIFF"u8);
+        writer.Write(36 + (samples * 2));
+        writer.Write("WAVEfmt "u8);
+        writer.Write(16);
+        writer.Write((short)1);
+        writer.Write((short)1);
+        writer.Write(Rate);
+        writer.Write(Rate * 2);
+        writer.Write((short)2);
+        writer.Write((short)16);
+        writer.Write("data"u8);
+        writer.Write(samples * 2);
+        for (int i = 0; i < samples; i++)
+        {
+            writer.Write((short)(8000 * Math.Sin(2 * Math.PI * Note * i / Rate)));
+        }
+
+        writer.Flush();
+        return stream.ToArray();
     }
 }

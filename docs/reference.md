@@ -1918,7 +1918,7 @@ film morph.png 0.3 "Restarting" pad=60  # ...and render each frame of the next 0
 record demo.mp4 blur=4              # from here every frame goes into a video, until record stop (see below)
 move "Send" over=0.5                # the pointer to the middle of an element, taking half a second; move 420 310 to a point
 type "Shipped it" over=1.2          # letter by letter, the last at 1.2 s
-zoom "Message" 2 over=0.8           # the video closes in on an element, twice the size; zoom out goes back
+zoom "Message" over=0.8             # the video closes in on an element, all of it in view; zoom out goes back
 ```
 
 ### Recording a video
@@ -1933,7 +1933,7 @@ record demo.mp4 blur=4
 move "New message" over=0.5
 click "New message"
 type "Shipped it" over=1.2
-zoom "Message" 2 over=0.8
+zoom "Message" over=0.8
 advance 1
 record stop
 ```
@@ -1944,7 +1944,7 @@ using (Recording film = host.Record("demo.mp4", blur: 4))
     film.Move("New message", over: 0.5);
     film.Click("New message");
     film.Type("Shipped it", over: 1.2);
-    film.Zoom("Message", 2, over: 0.8);
+    film.Zoom("Message", over: 0.8);
     film.Wait(1);
 }
 ```
@@ -1964,11 +1964,15 @@ using (Recording film = host.Record("demo.mp4", blur: 4))
   file (`record frames`) gets a numbered PNG a frame, in place of an earlier recording's, and needs nothing.
 - **`size` and `scale` come before `record`**: a video has one size from start to end. Pick a size the page fills and
   enlarge it: 960 by 540 at `scale 2` is a 1920×1080 video.
-- **Zoom on something small**, a button or a field: the camera centres on its middle, and the middle of a wide row is
-  empty.
-- What the app times is on its own clock, `Now` and `At(time, command)`, which the film runs. A `Task.Delay` runs on the
-  real one.
-- There is no sound.
+- **`zoom "Message"` fits what it names**, with room around it, and stops at twice its size. A number after it
+  (`zoom "Message" 1.5`) says how close instead. Something as wide or as high as the window leaves the camera where it
+  shows everything.
+- **`sound=music.wav`** lays a file under an .mp4 from its start, in any format ffmpeg reads, and fades it out over the
+  last second. A shorter one is followed by silence. The app's own sounds aren't recorded.
+- **What the app times follows the film** when it is on the window's clock: `Now`, `At(time, command)`, and any wait
+  given `Context.Clock`, as in `await Task.Delay(TimeSpan.FromSeconds(5), Context.Clock)`. The clock is a .NET
+  `TimeProvider`, so code that knows nothing of CushtyUI can take one. A plain `Task.Delay` runs on real time and comes
+  in at the wrong moment. A test's `Settle` moves the clock for such a wait, so it takes no real time.
 
 Published builds keep the script, `check` and the inspector, so an agent can drive the binary that ships.
 They stay off until asked for: `--headless` asks, and Ctrl+Shift+I opens the inspector only with

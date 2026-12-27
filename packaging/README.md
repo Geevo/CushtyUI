@@ -73,8 +73,10 @@ needs the C++ build tools NativeAOT asks for. Every layout call, control, colour
    `dotnet run -- --headless demo.txt` makes the video (it needs ffmpeg on the PATH):
    `size 640 360`, `scale 2`, `record demo.mp4`, `advance 0.5`, `click "Name"`, `type "Oat milk" over=1.2`,
    `click "Add"`, `advance 1`, `record stop`. Pick a size the page fills. What comes before `record` isn't filmed: add
-   the data worth looking at there. `move "Save" over=0.5` points without pressing; `zoom "Save" 1.6` moves in and
-   `zoom out` back, on something small, as a wide row is cropped. Look at the result, up to 10 s of it in one picture:
+   the data worth looking at there. `move "Save" over=0.5` points without pressing; `zoom "Save"` moves in as
+   close as shows all of it, `zoom out` back; `record demo.mp4 sound=music.wav` lays a track under it. A wait in the app
+   follows the film when it is given the window's clock: `await Task.Delay(TimeSpan.FromSeconds(5), Context.Clock)`.
+   Look at the result, up to 10 s of it in one picture:
    `ffmpeg -v error -y -i demo.mp4 -vf "fps=2,scale=426:-1,tile=4x5" -frames:v 1 sheet.png`.
 
 ## A page

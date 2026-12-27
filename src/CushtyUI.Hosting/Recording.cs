@@ -15,7 +15,7 @@ namespace CushtyUI.Hosting;
 ///     film.Move("New message", over: 0.5);
 ///     film.Click("New message");
 ///     film.Type("Shipped it", over: 1.2);
-///     film.Zoom("Message", 2, over: 0.8);
+///     film.Zoom("Message", over: 0.8);
 /// }
 /// </code></example>
 public sealed class Recording : IDisposable
@@ -41,7 +41,7 @@ public sealed class Recording : IDisposable
     private long _samples;
     private bool _finished;
 
-    internal Recording(HeadlessHost host, string path, int fps, int blur)
+    internal Recording(HeadlessHost host, string path, int fps, int blur, string? sound)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(fps, 1);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(fps, MostFramesPerSecond);
@@ -51,7 +51,7 @@ public sealed class Recording : IDisposable
         Path = path;
         Width = (int)MathF.Round(host.Ui.Width * _scaleBefore);
         Height = (int)MathF.Round(host.Ui.Height * _scaleBefore);
-        _writer = FrameWriter.For(path, Width, Height, fps);
+        _writer = FrameWriter.For(path, Width, Height, fps, sound);
         _mixer = new FrameMixer(Width, Height);
         _camera = new Camera(host.Ui.Width, host.Ui.Height);
         host.SetScale(_scaleBefore * Detail);
@@ -107,15 +107,21 @@ public sealed class Recording : IDisposable
     }
 
     /// <summary>
-    /// Brings the camera up to the element with this name until it is <paramref name="times"/> its size, in
-    /// <paramref name="over"/> seconds. The app isn't told: it is the finished picture that is enlarged, sharp to twice
-    /// its size.
+    /// Brings the camera up to the element with this name in <paramref name="over"/> seconds: as close as shows all of
+    /// it, twice its size at most, or until it is <paramref name="times"/> its size. The app isn't told: it is the
+    /// finished picture that is enlarged, sharp to twice its size.
     /// </summary>
-    public void Zoom(string name, float times, Role role = Role.None, double over = ZoomSeconds)
+    public void Zoom(string name, float? times = null, Role role = Role.None, double over = ZoomSeconds)
     {
-        ArgumentOutOfRangeException.ThrowIfLessThan(times, 1);
-        (float x, float y) = HeadlessHost.MiddleOf(Host.Reach(name, role));
-        _camera.GoTo(x, y, times, _host.Now, over);
+        if (times is { } given)
+        {
+            ArgumentOutOfRangeException.ThrowIfLessThan(given, 1, nameof(times));
+        }
+
+        SemanticNode element = Host.Reach(name, role);
+        (float x, float y) = HeadlessHost.MiddleOf(element);
+        float closer = times ?? _camera.TimesToFit(element.Bounds.Width, element.Bounds.Height, most: Detail);
+        _camera.GoTo(x, y, closer, _host.Now, over);
         Host.Advance(over);
     }
 

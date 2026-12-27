@@ -22,6 +22,17 @@ internal sealed class Camera(float width, float height)
         Go(new RectF(left, top, wide, high), now, seconds);
     }
 
+    /// <summary>
+    /// How much closer the camera can go with all of a <paramref name="wide"/> by <paramref name="high"/> element in
+    /// the picture and room around it: 1, the whole window, for one that fills it, and <paramref name="most"/> at most.
+    /// </summary>
+    public float TimesToFit(float wide, float high, float most)
+    {
+        const float Filled = 0.8f; // of the picture's width or height, whichever is reached first
+        float times = Filled * Math.Min(width / Math.Max(1, wide), height / Math.Max(1, high));
+        return Math.Clamp(times, 1, most);
+    }
+
     /// <summary>Goes back to the whole window.</summary>
     public void GoBack(double now, double seconds) => Go(new RectF(0, 0, width, height), now, seconds);
 
