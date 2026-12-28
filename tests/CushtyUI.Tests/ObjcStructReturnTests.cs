@@ -21,7 +21,6 @@ public partial class ObjcStructReturnTests
         "CocoaNative.cs NSRect s_sendLarge",
         "CocoaNative.cs NSRect s_sendLarge",
         "CocoaNative.cs NSRect s_sendLarge",
-        "CocoaNative.cs NSSize s_send",
     ];
 
     private static readonly HashSet<string> Scalars =
