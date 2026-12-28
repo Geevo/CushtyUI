@@ -163,9 +163,6 @@ internal sealed partial class ElementTree<TMsg>
         return node >= 0 && _nodes[node].Alive && !_nodes[node].Disabled ? _fields.At(node) : null;
     }
 
-    /// <summary>The semantic tree as indented text (see <see cref="Semantics.Dump"/>).</summary>
-    public string DumpSemantics() => Semantics.Dump(GetSemantics());
-
     private static bool IsLeaf(Role role) => role is Role.Text or Role.Button or Role.MenuItem or Role.Checkbox
         or Role.Switch or Role.Slider or Role.TextField or Role.Tooltip or Role.Image or Role.Link
         or Role.RadioButton or Role.Tab or Role.Option or Role.ComboBox or Role.ProgressBar or Role.CheckMenuItem

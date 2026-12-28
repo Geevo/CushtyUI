@@ -25,8 +25,6 @@ internal sealed partial class ElementTree<TMsg>
         private bool _underModal; // a dialog is open over the view the covers are of
         private ElementTree<TMsg>? _tree;
 
-        public override bool HasViews => _shown.Count > 0;
-
         public override ControlState ControlOf(INativeView view, bool sends)
         {
             foreach (NativeViewControl shown in _shown)

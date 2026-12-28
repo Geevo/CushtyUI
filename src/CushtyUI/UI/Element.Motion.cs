@@ -108,12 +108,6 @@ public readonly partial struct Element<TMsg> where TMsg : struct
         return this;
     }
 
-    internal Element<TMsg> SetMorph(long key)
-    {
-        Desc.Paint.Morph = key;
-        return this;
-    }
-
     /// <summary>
     /// How the element replaces the one with the same morph key (see <c>Morph</c>), in place of the
     /// default morph: the old one leaves with all it holds as the new one comes, by a fade, a slide, a push or a zoom.

@@ -12,13 +12,6 @@ internal sealed partial class ElementTree<TMsg>
     private readonly WheelScroll _wheel;
     private readonly ScrollbarInput _scrollbars;
 
-    /// <summary>How long the wheel rests before its next event starts a new run (<see cref="Wheel"/>), in seconds.
-    /// </summary>
-    public const double WheelLatchRest = WheelScroll.Rest;
-
-    /// <summary>Extra reach outside the bar, so a 6 px thumb is not a 6 px target.</summary>
-    public const float ScrollbarHitSlop = ScrollbarInput.HitSlop;
-
     /// <summary>
     /// PageUp/PageDown and track clicks move by this fraction of the viewport, keeping a little context.
     /// </summary>
@@ -27,16 +20,8 @@ internal sealed partial class ElementTree<TMsg>
     /// <summary>Arrow keys scroll by this many logical px.</summary>
     public const float LineStep = Scrollers.LineStep;
 
-    /// <summary>How the thumb widens and lights with the pointer over its bar, when the theme asks it to.</summary>
-    public static readonly SpringSpec ScrollbarHoverSpring = ScrollbarInput.HoverSpring;
-
     /// <summary>True while a scrollbar thumb is held.</summary>
     public bool DraggingScrollbar => _scrollbars.Held >= 0;
-
-    /// <summary>
-    /// The scroller whose bar the pointer is over (its node), or -1; followed only when the theme widens or lights one.
-    /// </summary>
-    public int ScrollbarHovered => _scrollbars.Hovered;
 
     /// <summary>True if a thumb drag has moved since it was last flushed.</summary>
     public bool ScrollbarDragPending => _scrollbars.IsPending;
@@ -45,7 +30,7 @@ internal sealed partial class ElementTree<TMsg>
     /// Scrolls the scroll containers at and above <paramref name="hitVisualId"/>: each takes the part of the delta
     /// along the axes it scrolls, nearest first, and the rest goes on to the ones around it. A touchpad's scroll down
     /// over a code block that scrolls sideways moves the page, and only its sideways part moves the block. A run of
-    /// events less than <see cref="WheelLatchRest"/> apart stays on the scroller its first one moved while the
+    /// events less than <see cref="WheelScroll.Rest"/> apart stays on the scroller its first one moved while the
     /// pointer is in it, so a fling down a page isn't caught by a list inside it that comes under the pointer. Only
     /// sends commands: the render thread animates the offsets.
     /// </summary>

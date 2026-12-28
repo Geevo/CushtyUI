@@ -157,8 +157,7 @@ public sealed record Theme
 
     /// <summary>
     /// A thumb with the pointer over its bar; transparent (the default) keeps the colour it has at rest. The thumb
-    /// moves to it on <c>ElementTree.ScrollbarHoverSpring</c>, as it does to
-    /// <see cref="ScrollbarHoverThickness"/>.
+    /// springs to it, as it does to <see cref="ScrollbarHoverThickness"/>.
     /// </summary>
     public ColorF ScrollbarHover { get; init; }
 

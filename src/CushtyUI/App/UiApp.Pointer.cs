@@ -10,7 +10,7 @@ public abstract partial class UiApp<TMsg>
     {
         if (tree.DragExternal)
         {
-            EndDrag(ui); // pointer events again: the external drag left without a drop
+            EndDrag(); // pointer events again: the external drag left without a drop
         }
 
         if (_titlePress)
@@ -118,7 +118,7 @@ public abstract partial class UiApp<TMsg>
         HideTooltip(ui);
         if (tree.DragActive)
         {
-            EndDrag(ui); // a second button during a drag (or a stale external one) cancels it
+            EndDrag(); // a second button during a drag (or a stale external one) cancels it
         }
 
         if (platformEvent.Button == PointerButton.Left)
@@ -472,10 +472,10 @@ public abstract partial class UiApp<TMsg>
             Dispatch(ui, message);
         }
 
-        EndDrag(ui);
+        EndDrag();
     }
 
-    private void EndDrag(UiContext ui)
+    private void EndDrag()
     {
         if (Tree.DragEnd())
         {

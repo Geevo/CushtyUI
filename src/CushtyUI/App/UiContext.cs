@@ -540,11 +540,6 @@ public sealed class UiContext : ICompositorSink
 
     internal void SetBounds(int id, RectF bounds)
         => Set(id, VisualProperty.Bounds, new Vector4(bounds.X, bounds.Y, bounds.Width, bounds.Height));
-    internal void AnimateBounds(int id, RectF bounds, in SpringSpec spring)
-        => Animate(id, VisualProperty.Bounds, new Vector4(bounds.X, bounds.Y, bounds.Width, bounds.Height), spring);
-    internal void SetFill(int id, ColorF colour) => Set(id, VisualProperty.Fill, colour.ToVector4());
-    internal void AnimateFill(int id, ColorF colour, in SpringSpec spring)
-        => Animate(id, VisualProperty.Fill, colour.ToVector4(), spring);
 
     internal void SetBackground(ColorF color) => Send(CompositorCommand.Background(color, Now));
 

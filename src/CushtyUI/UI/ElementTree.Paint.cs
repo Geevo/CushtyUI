@@ -146,7 +146,7 @@ internal sealed partial class ElementTree<TMsg>
             || (paint.IsGlass
                 && (!SameBits(in sent.Glass, in extras.Glass) || sent.GlassText != extras.GlassText)))
         {
-            SendGlass(index, ref sent, in motion);
+            SendGlass(index, ref sent);
         }
     }
 
@@ -331,7 +331,7 @@ internal sealed partial class ElementTree<TMsg>
         sent.StripeWidth = extras.StripeWidth;
     }
 
-    private void SendGlass(int index, ref SentEffects sent, in PaintMotion motion)
+    private void SendGlass(int index, ref SentEffects sent)
     {
         ref PaintStyle paint = ref _nodes[index].Paint;
         ref readonly PaintExtras extras = ref _extras[index];

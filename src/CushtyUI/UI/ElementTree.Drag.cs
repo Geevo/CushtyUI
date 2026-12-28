@@ -14,22 +14,6 @@ internal sealed partial class ElementTree<TMsg>
     private RowsState? _dropList; // the list of rows that is the drop target itself, and the row the drag is over
     private int _dropRow = -1;
 
-    /// <summary>
-    /// How far (logical px) the pointer must move with the button held before a press becomes a drag.
-    /// </summary>
-    public const float DragThreshold = DragDrop.Threshold;
-
-    /// <summary>
-    /// Autoscroll speed (logical px per second) with the pointer at, or past, a scroll container's edge.
-    /// </summary>
-    public const float AutoScrollSpeed = DragScroll.EdgeSpeed;
-
-    /// <summary>
-    /// How far past a scroll container's edge (logical px) the pointer goes for each step up in autoscroll speed: one
-    /// more <see cref="AutoScrollSpeed"/> each, to four times it.
-    /// </summary>
-    public const float AutoScrollRamp = DragScroll.Ramp;
-
     /// <summary>A drag is in progress (in-app or from another app).</summary>
     public bool DragActive => _drag.IsActive;
 
@@ -38,9 +22,6 @@ internal sealed partial class ElementTree<TMsg>
 
     /// <summary>Visual ids of drag previews and everything in them: hit tests skip them.</summary>
     public ReadOnlySpan<int> NoHitVisualIds => _drag.NoHitVisualIds;
-
-    /// <summary>Visual id of the drop target under the drag, or -1.</summary>
-    public int DragTargetVisualId => _drag.Target >= 0 ? _drag.Target + 1 : -1;
 
     /// <summary>
     /// A left press at (x, y) on <paramref name="hitVisualId"/>: remembers the drag source under it, if any.

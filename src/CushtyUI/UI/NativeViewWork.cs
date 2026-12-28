@@ -10,9 +10,6 @@ namespace CushtyUI;
 internal abstract class NativeViewWork<TMsg>
     where TMsg : struct
 {
-    /// <summary>Whether any element shows a native view, or showed one till the last update.</summary>
-    public abstract bool HasViews { get; }
-
     /// <summary>
     /// The control of the element that shows <paramref name="view"/>, the same each render; it
     /// <paramref name="sends"/> the element's message when the view changes.

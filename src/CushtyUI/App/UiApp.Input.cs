@@ -311,7 +311,7 @@ public abstract partial class UiApp<TMsg>
     {
         if (tree.DragActive && !tree.DragExternal)
         {
-            EndDrag(ui);
+            EndDrag();
         }
         else if (tree.DraggingElement)
         {

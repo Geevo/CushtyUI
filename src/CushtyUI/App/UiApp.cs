@@ -525,7 +525,7 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
         _titlePress = false;
         if (tree.DragActive && !tree.DragExternal)
         {
-            EndDrag(ui);
+            EndDrag();
         }
 
         tree.DragEnd();

@@ -2466,9 +2466,6 @@ internal sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree
     /// <summary>The focused text field's editor, or null (start/stop platform text input on change).</summary>
     public TextEditor? FocusedEditor => _focus.IsLive ? _fields.At(_focus.Node) : null;
 
-    /// <summary>Visual id of the focused text field, or -1.</summary>
-    public int FocusedEditorVisualId => FocusedEditor != null ? _focus.Node + 1 : -1;
-
     /// <summary>
     /// Re-sends the focused field's caret, selection and composition after the app changed its editor
     /// without re-rendering (caret moves and selection never need a re-render).

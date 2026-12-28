@@ -90,7 +90,7 @@ public abstract partial class UiApp<TMsg>
 
         if (tree.DragActive && !tree.DragExternal)
         {
-            EndDrag(ui);
+            EndDrag();
             tree.PointerMove(ui.HitTest(_pointerX, _pointerY), ui.Now);
             return true;
         }
