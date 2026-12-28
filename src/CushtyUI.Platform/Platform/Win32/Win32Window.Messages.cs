@@ -193,12 +193,6 @@ internal sealed unsafe partial class Win32Window
             case MessageWake:
                 Enqueue(new PlatformEvent { Kind = PlatformEventKind.Wake, WindowId = Id });
                 return 0;
-            case MessageQuit:
-                Enqueue(new PlatformEvent { Kind = PlatformEventKind.Quit });
-                return 0;
-            case MessageBenchTime:
-                s_benchTime = wParam;
-                return 0;
             default:
                 return HandleInput(message, wParam, lParam, out handled);
         }

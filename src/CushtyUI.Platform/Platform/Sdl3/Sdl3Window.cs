@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Globalization;
 using System.Runtime.InteropServices;
 using CushtyUI.Platform.Linux;
 
@@ -206,104 +205,6 @@ internal sealed unsafe class Sdl3Window : IPlatformWindow, IWindowsFrameOwner
         }
 
         _wakeType = s_wakeType;
-        if (Environment.GetEnvironmentVariable("CUSHTY_BENCH_WHEEL") is { Length: > 0 } wheel)
-        {
-            StartBench(wheel, key: false);
-        }
-        else if (Environment.GetEnvironmentVariable("CUSHTY_BENCH_KEY") is { Length: > 0 } key)
-        {
-            StartBench(key, key: true);
-        }
-    }
-
-    /// <summary>
-    /// Bench aids. After <c>delay</c> seconds a thread queues input <c>hz</c> times a second for <c>seconds</c>, then
-    /// asks the app to quit, so the session summary prints. The events go through SDL's queue like real ones, and the
-    /// desktop's pointer and keyboard are left alone.
-    /// <para>CUSHTY_BENCH_WHEEL="x,y,hz,seconds,delay[,notches]": wheel steps at window point (x, y), the direction
-    /// flipping every 1.5 s.</para>
-    /// <para>CUSHTY_BENCH_KEY="keycode,hz,seconds,delay": presses and releases an SDL keycode (0x40000051 is
-    /// Down).</para>
-    /// </summary>
-    private void StartBench(string spec, bool key)
-    {
-        string[] parts = spec.Split(',');
-        var invariant = CultureInfo.InvariantCulture;
-        int at = key ? 1 : 2;
-        float x = key ? 0 : float.Parse(parts[0], invariant);
-        float y = key ? 0 : float.Parse(parts[1], invariant);
-        float notches = !key && parts.Length > 5 ? float.Parse(parts[5], invariant) : 1;
-        uint code = 0;
-        if (key && parts[0].StartsWith("0x", StringComparison.OrdinalIgnoreCase))
-        {
-            code = uint.Parse(parts[0].AsSpan(2), NumberStyles.HexNumber, invariant);
-        }
-        else if (key)
-        {
-            code = uint.Parse(parts[0], invariant);
-        }
-
-        double refreshRate = double.Parse(parts[at], invariant);
-        double seconds = double.Parse(parts[at + 1], invariant);
-        double delay = double.Parse(parts[at + 2], invariant);
-        uint id = Id;
-        var thread = new Thread(() =>
-        {
-            Thread.Sleep(TimeSpan.FromSeconds(delay));
-            int count = (int)(seconds * refreshRate);
-            long start = Stopwatch.GetTimestamp();
-            for (int i = 0; i < count; i++)
-            {
-                long due = start + (long)(i / refreshRate * Stopwatch.Frequency);
-                while (Stopwatch.GetTimestamp() < due)
-                {
-                    double left = (due - Stopwatch.GetTimestamp()) / (double)Stopwatch.Frequency;
-                    if (left > 0.002)
-                    {
-                        Thread.Sleep(1);
-                    }
-                    else
-                    {
-                        Thread.SpinWait(50);
-                    }
-                }
-
-                SdlEvent sdlEvent = default;
-                if (key)
-                {
-                    sdlEvent.Key.Type = SdlEventType.KeyDown;
-                    sdlEvent.Key.Timestamp = Sdl.SDL_GetTicksNS();
-                    sdlEvent.Key.WindowId = id;
-                    sdlEvent.Key.Key = code;
-                    sdlEvent.Key.Down = 1;
-                    Sdl.SDL_PushEvent(&sdlEvent);
-                    sdlEvent.Key.Type = SdlEventType.KeyUp;
-                    sdlEvent.Key.Down = 0;
-                }
-                else
-                {
-                    sdlEvent.Wheel.Type = SdlEventType.MouseWheel;
-                    sdlEvent.Wheel.WindowId = id;
-                    sdlEvent.Wheel.Y = (int)(i / (1.5 * refreshRate)) % 2 == 0 ? -notches : notches;
-                    sdlEvent.Wheel.MouseX = x;
-                    sdlEvent.Wheel.MouseY = y;
-                }
-
-                sdlEvent.Timestamp = Sdl.SDL_GetTicksNS();
-                Sdl.SDL_PushEvent(&sdlEvent);
-            }
-
-            Thread.Sleep(500);
-            SdlEvent quit = default;
-            quit.Type = SdlEventType.Quit;
-            quit.Timestamp = Sdl.SDL_GetTicksNS();
-            Sdl.SDL_PushEvent(&quit);
-        })
-        {
-            IsBackground = true,
-            Name = "bench input"
-        };
-        thread.Start();
     }
 
     private readonly uint _wakeType;

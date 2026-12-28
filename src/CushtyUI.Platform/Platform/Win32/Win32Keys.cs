@@ -91,22 +91,6 @@ internal static class Win32Keys
         return char.ToLowerInvariant((char)character);
     }
 
-    /// <summary>The virtual key of a key code, for the bench's posted keys: letters, digits and the arrows.</summary>
-    public static int ToVirtualKey(int key) => key switch
-    {
-        Keys.Left => Left,
-        Keys.Right => Right,
-        Keys.Up => Up,
-        Keys.Down => Down,
-        Keys.PageUp => PageUp,
-        Keys.PageDown => PageDown,
-        Keys.Home => Home,
-        Keys.End => End,
-        Keys.Enter => Return,
-        >= 'a' and <= 'z' => key - 32,
-        _ => key,
-    };
-
     /// <summary>The modifiers held now.</summary>
     public static KeyModifiers Modifiers()
     {
