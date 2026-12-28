@@ -20,19 +20,35 @@ Check ($null -ne $culture -and $culture.Name.Length -gt 0) "the window says the 
 [Win]::SetForegroundWindow([IntPtr]$win.Current.NativeWindowHandle) | Out-Null; Start-Sleep -Milliseconds 800
 $tabs = $win.FindAll($TS::Descendants, (Prop $AE::ControlTypeProperty $CT::TabItem)); $names = @(); foreach ($t in $tabs) { $names += $t.Current.Name }
 Check ($names.Count -ge 20) "the sidebar has its pages as tabs ($($names.Count))"
+# A page just opened comes in over the one leaving, longer on a busy machine, and what's found first may be on the one
+# leaving. So nothing below waits a fixed time: it waits for what it expects, and looks again if the element went.
+function WaitFor([scriptblock]$expected, $tries = 40) {
+  for ($k = 0; $k -lt $tries; $k++) { if (& $expected) { return $true }; Start-Sleep -Milliseconds 250 }
+  return $false
+}
+# Picks a page and waits until its tab says it's the one shown: a busy machine may take many seconds over a page, and
+# what's looked at before then is the page leaving.
+function OpenPage($name) {
+  $tab = $win.FindFirst($TS::Descendants, (New-Object System.Windows.Automation.AndCondition (Prop $AE::NameProperty $name), (Prop $AE::ControlTypeProperty $CT::TabItem)))
+  $selection = $tab.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern); $selection.Select()
+  $clock = [System.Diagnostics.Stopwatch]::StartNew(); $opened = WaitFor { $selection.Current.IsSelected } 160
+  if ($clock.Elapsed.TotalSeconds -gt 2) { "page $name took $([int]$clock.Elapsed.TotalSeconds) s" }
+  Check $opened "page $name opens"
+}
+# Throws once the element is gone; reading its name, type or a pattern's value then gives nothing instead.
+function StillThere($element) { $null = $element.GetCurrentPropertyValue($AE::ProcessIdProperty) }
 $elements = 0; $unnamed = 0
 # A page slides in over some hundred ms, longer on a busy machine, and elements of the one leaving are gone as it is
 # walked: wait until the count of elements is the same twice, and walk again if one vanished under the walk.
 function Settled() { $last = -1; for ($k = 0; $k -lt 40; $k++) { try { $c = $win.FindAll($TS::Descendants, [System.Windows.Automation.Condition]::TrueCondition).Count } catch { $c = -2 }; if ($c -eq $last -and $c -gt 0) { return }; $last = $c; Start-Sleep -Milliseconds 250 } }
 foreach ($n in $names) {
-  $tab = $win.FindFirst($TS::Descendants, (New-Object System.Windows.Automation.AndCondition (Prop $AE::NameProperty $n), (Prop $AE::ControlTypeProperty $CT::TabItem)))
-  try { $tab.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select() } catch { Check $false "page $n selects"; continue }
+  try { OpenPage $n } catch { Check $false "page $n selects"; continue }
   $un = $null
-  for ($attempt = 0; $attempt -lt 4 -and $null -eq $un; $attempt++) {
+  for ($attempt = 0; $attempt -lt 10 -and $null -eq $un; $attempt++) {
     Settled
     try {
       $all = $win.FindAll($TS::Descendants, [System.Windows.Automation.Condition]::TrueCondition); $found = @()
-      foreach ($e in $all) { $t = $e.Current.ControlType; if ($t -notin $CT::Pane, $CT::Group, $CT::Text, $CT::Custom -and [string]::IsNullOrWhiteSpace($e.Current.Name)) { $found += "$($t.ProgrammaticName) on page $n at $([int]$e.Current.BoundingRectangle.X),$([int]$e.Current.BoundingRectangle.Y)" } }
+      foreach ($e in $all) { $t = $e.Current.ControlType; if ($t -notin $CT::Pane, $CT::Group, $CT::Text, $CT::Custom -and [string]::IsNullOrWhiteSpace($e.Current.Name)) { StillThere $e; $found += "$($t.ProgrammaticName) on page $n at $([int]$e.Current.BoundingRectangle.X),$([int]$e.Current.BoundingRectangle.Y)" } }
       $un = $found; $elements += $all.Count
     } catch { Start-Sleep -Milliseconds 300 }   # an element went away under the walk: the page was still changing
   }
@@ -41,19 +57,6 @@ foreach ($n in $names) {
 }
 "pages $($names.Count), elements $elements, unnamed $unnamed"
 Check ($unnamed -eq 0) "every control on every page is named"
-# A page just opened comes in over the one leaving, longer on a busy machine, and what's found first may be on the one
-# leaving. So nothing below waits a fixed time: it waits for what it expects, and looks again if the element went.
-function WaitFor([scriptblock]$expected) {
-  for ($k = 0; $k -lt 40; $k++) { if (& $expected) { return $true }; Start-Sleep -Milliseconds 250 }
-  return $false
-}
-function OpenPage($name) {
-  $tab = $win.FindFirst($TS::Descendants, (New-Object System.Windows.Automation.AndCondition (Prop $AE::NameProperty $name), (Prop $AE::ControlTypeProperty $CT::TabItem)))
-  $selection = $tab.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern); $selection.Select()
-  Check (WaitFor { $selection.Current.IsSelected }) "page $name opens"
-}
-# Throws once the element is gone; reading a pattern's value then gives nothing instead.
-function StillThere($element) { $null = $element.GetCurrentPropertyValue($AE::ProcessIdProperty) }
 # Runs a check on the page's first control of a type: true or false from it, or $null if none stayed for it.
 function OnFirst($type, [scriptblock]$check) {
   for ($look = 0; $look -lt 40; $look++) {
