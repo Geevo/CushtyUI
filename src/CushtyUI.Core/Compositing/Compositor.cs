@@ -285,14 +285,22 @@ internal sealed partial class Compositor(GlyphCache? glyphCache = null, ImageCac
 
         _extras.Free(visual.Extra);
         _xforms.Free(visual.Xf);
+        if (visual.Detail != 0)
+        {
+            _details[visual.Detail].Surface = null;
+        }
+
         _details.Free(visual.Detail);
         visual.Extra = visual.Xf = visual.Detail = 0;
     }
+
+    public SurfaceUpdates? SurfaceUpdates { get; set; }
 
     // What few visuals have: a scroller's offsets and extent, what follows a scroller, a text's rectangles, pinned
     // line numbers, a font size that changes. Of the 12,000 visuals of a 1,000-row table, one has any.
     private struct Detail
     {
+        public SurfaceContent? Surface;
         public double BaseScrollX, BaseScrollY; // presented scroll offset
         // While its scroll moves: how far its content is drawn from where it rests (see Frame.Carry).
         public Vector2 ScrollCarry;

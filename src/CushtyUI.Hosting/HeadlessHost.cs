@@ -766,6 +766,11 @@ public sealed partial class HeadlessHost : IDisposable, IWindowSystem
             Compositor.SupportsBlockImages = _renderer.SupportsBlockImages;
         }
 
+        if (_renderer is { SupportsSurfaces: true })
+        {
+            Compositor.SurfaceUpdates = _queue.SurfaceUpdates = new SurfaceUpdates(_renderer.MaxTextureSide);
+        }
+
         WindowEvents.Resize(Ui, pixelWidth, pixelHeight, options.Scale);
         Ui.SetBackground(new ColorF(0.07f, 0.07f, 0.09f));
         Ui.SystemTheme = root != null ? root.Ui.SystemTheme : options.SystemTheme;

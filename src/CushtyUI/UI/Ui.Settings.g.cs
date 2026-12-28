@@ -785,6 +785,41 @@ public sealed partial class Ui<TMsg>
     }
 
     /// <summary>
+    /// A native GPU target inside the element. Give it a size and a label. Use a stable factory, for example
+    /// <c>static () =&gt; new ModelView()</c>. Each visible target owns its instance on the render thread.
+    /// Pass an immutable snapshot as <paramref name="state"/>. A new reference redraws the picture.
+    /// Set <paramref name="animate"/> to keep drawing while visible. Hosts without native GPU surfaces
+    /// draw only the element's fill.
+    /// </summary>
+    public Element<TMsg> GpuSurface(
+        Func<IGpuSurface> create,
+        object? state = null,
+        bool animate = false,
+        ElementId? id = null,
+        Role? role = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+    {
+        Element<TMsg> element = GpuSurfaceCore(create, state, animate, callerFile, callerLine, callerMember);
+
+        if (id.HasValue)
+        {
+            element.SetId(id.Value.Value);
+        }
+
+        if (role.HasValue)
+        {
+            element.Role(role.Value);
+        }
+
+        label.ApplyTo(element);
+
+        return element;
+    }
+
+    /// <summary>
     /// A line chart of <paramref name="series"/> (app state: changed in place, the same instance every render), drawn
     /// on the GPU across the element's box: <paramref name="lineWidth"/> logical px wide in the text colour
     /// (<c>TextColor</c>, animated like text), and under it the same colour at <paramref name="area"/> opacity fading

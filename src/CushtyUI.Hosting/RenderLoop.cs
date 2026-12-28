@@ -376,6 +376,10 @@ internal sealed class RenderLoop
             LaunchTimeline.Mark("gpu device");
             RendererDescription = $"{renderer.AdapterName} via {renderer.ProviderName}/{renderer.BackendName}, "
                 + $"{renderer.SurfaceFormatName}, present={renderer.PresentModeName}";
+            if (renderer.SupportsSurfaces)
+            {
+                _compositor.SurfaceUpdates = _queue.SurfaceUpdates = new SurfaceUpdates(renderer.MaxTextureSide);
+            }
         }
         catch (Exception error)
         {

@@ -115,6 +115,27 @@ internal sealed partial class Compositor
                 }
 
                 break;
+            case CommandKind.SetSurface:
+                SurfaceUpdate update = SurfaceUpdates!.Take();
+                if (_indexById.TryGetValue(command.VisualId, out int surfaceIndex))
+                {
+                    ref SurfaceContent? content = ref DetailOf(ref _visuals[surfaceIndex]).Surface;
+                    if (update.Create == null)
+                    {
+                        content = null;
+                        break;
+                    }
+
+                    if (content?.Create != update.Create)
+                    {
+                        content = new SurfaceContent(update.Create);
+                    }
+
+                    content.State = update.State;
+                    content.Animate = update.Animate;
+                }
+
+                break;
             case CommandKind.SetImage:
                 if (_indexById.TryGetValue(command.VisualId, out int imageIndex))
                 {

@@ -480,7 +480,9 @@ internal sealed unsafe partial class GlesRenderer
         }
 
         _inFrame = false;
-        if (MakeCurrent())
+        bool current = MakeCurrent();
+        _surfaces?.Dispose();
+        if (current)
         {
             _targetTexture?.Release();
             _sceneTexture?.Release();

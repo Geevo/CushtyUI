@@ -49,9 +49,10 @@ internal struct OwnMotion
     public Vector4 SentLoop;        // the looping motion last sent (SetLoop)
 }
 
-/// <summary>The image, icon or plot an element shows, as last sent, and the size it has of itself.</summary>
+/// <summary>The last picture sent (image, icon, plot or GPU surface) and its natural size.</summary>
 internal struct SentPicture
 {
+    public SurfaceUpdate Surface;
     public int ImageId;
     public ImageFit Fit;
     public bool Pixelated;

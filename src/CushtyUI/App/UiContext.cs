@@ -479,6 +479,8 @@ public sealed class UiContext : ICompositorSink
         _queue.Enqueue(command);
     }
 
+    SurfaceUpdates? ICompositorSink.SurfaceUpdates => _queue.SurfaceUpdates;
+
     void ICompositorSink.Send(in CompositorCommand command) => Send(command);
 
     private PlatformEvent[] _posted = new PlatformEvent[16];

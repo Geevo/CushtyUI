@@ -275,6 +275,15 @@ internal sealed unsafe partial class GlesRenderer : IRenderer
         EnsureData(ref _quadData, quads.Length, 256, QuadPrimitive.SizeInBytes);
         EnsureData(ref _transformData, transforms.Length, 16, TransformPrimitive.SizeInBytes);
         EnsureData(ref _liquidData, scene.LiquidShapes.Length, 8, LiquidShape.SizeInBytes);
+        if (_surfaces != null || scene.Surfaces is { Count: > 0 })
+        {
+            _surfaces ??= new(() => new Surface(this));
+            if (_surfaces.Update(scene.Surfaces))
+            {
+                _plan.ForgetBackdrops();
+            }
+        }
+
         SyncAtlases(glyphs, images);
         bool useSceneTarget = PlanFrame(scene, clear, scale);
 
@@ -366,7 +375,8 @@ internal sealed unsafe partial class GlesRenderer : IRenderer
         Gl.Uniform2f(_quadUniforms.Window, target == 0 ? 1 : 0, _height);
         BindTexture(AtlasUnit, _atlasTexture!.Name, _nearestSampler);
         BindTexture(ColorAtlasUnit, _colorAtlasTexture!.Name, _nearestSampler);
-        BindTexture(ImageAtlasUnit, _imageAtlasTexture!.Name, _nearestSampler);
+        uint image = pass.Surface == 0 ? _imageAtlasTexture!.Name : _surfaces![pass.Surface].Texture;
+        BindTexture(ImageAtlasUnit, image, _nearestSampler);
         BindTexture(BackdropUnit, _backdropTexture!.Name, _linearSampler, Gl.Texture2DArray);
         BindTexture(LayerUnit, LayerSource(pass.Target).Name, _nearestSampler);
         BindData(QuadUnit, 0, _quadData);

@@ -277,6 +277,7 @@ internal sealed unsafe partial class D3D11Renderer
 
         _inFrame = false;
         ClearState();
+        _surfaces?.Dispose();
         _targetTexture?.Release();
         _sceneTexture?.Release();
         _sceneWidth = _sceneHeight = 0;

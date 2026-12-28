@@ -39,6 +39,8 @@ internal static unsafe class Gl
     public static delegate* unmanaged<uint, void> Enable;
     public static delegate* unmanaged<uint, void> Disable;
     public static delegate* unmanaged<uint, uint, void> BlendFunc;
+    public static delegate* unmanaged<uint, void> BlendEquation;
+    public static delegate* unmanaged<byte, byte, byte, byte, void> ColorMask;
     public static delegate* unmanaged<float, float, float, float, void> ClearColor;
     public static delegate* unmanaged<uint, void> Clear;
     public static delegate* unmanaged<uint, uint> CreateShader;
@@ -121,6 +123,8 @@ internal static unsafe class Gl
         Enable = (delegate* unmanaged<uint, void>)Find(library, "glEnable");
         Disable = (delegate* unmanaged<uint, void>)Find(library, "glDisable");
         BlendFunc = (delegate* unmanaged<uint, uint, void>)Find(library, "glBlendFunc");
+        BlendEquation = (delegate* unmanaged<uint, void>)Find(library, "glBlendEquation");
+        ColorMask = (delegate* unmanaged<byte, byte, byte, byte, void>)Find(library, "glColorMask");
         ClearColor = (delegate* unmanaged<float, float, float, float, void>)Find(library, "glClearColor");
         Clear = (delegate* unmanaged<uint, void>)Find(library, "glClear");
         CreateShader = (delegate* unmanaged<uint, uint>)Find(library, "glCreateShader");

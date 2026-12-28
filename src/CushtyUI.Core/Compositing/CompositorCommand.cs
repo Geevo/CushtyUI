@@ -84,6 +84,8 @@ internal enum CommandKind : byte
     /// It paints above the fill, below text.
     /// </summary>
     SetImage,
+    /// <summary>Take this visual's next GPU drawing from the window's queue of surface updates.</summary>
+    SetSurface,
     /// <summary>
     /// Draws a vector path in the visual's text colour: Value.X = <see cref="Imaging.VectorPath.Id"/> (0 removes
     /// it). Its view box is fitted into the visual (aspect kept, centred). It paints above the fill and any image.

@@ -244,6 +244,26 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     }
 
     /// <summary>
+    /// A native GPU target inside the element. Give it a size and a label. Use a stable factory, for example
+    /// <c>static () =&gt; new ModelView()</c>. Each visible target owns its instance on the render thread.
+    /// Pass an immutable snapshot as <paramref name="state"/>. A new reference redraws the picture.
+    /// Set <paramref name="animate"/> to keep drawing while visible. Hosts without native GPU surfaces
+    /// draw only the element's fill.
+    /// </summary>
+    private Element<TMsg> GpuSurfaceCore(
+        Func<IGpuSurface> create, object? state, bool animate, [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+    {
+        Source(callerFile, callerLine, callerMember);
+        ArgumentNullException.ThrowIfNull(create);
+        Element<TMsg> element = BoxCore();
+        ref ElementDesc<TMsg> desc = ref Items[element.Index];
+        Pictures.Of(ref desc.Picture, ref desc.Parts).Surface = new(create, state, animate);
+        Semantics.Of(ref desc.Semantics, ref desc.Parts).Role = Role.Image;
+        return element;
+    }
+
+    /// <summary>
     /// A vector icon drawn in the text colour (<c>TextColor</c>, the theme's Text unless set, animated like text), its
     /// view box fitted into the element's box (aspect kept, centred). Its natural size is the view box size in logical
     /// px; with only a width or a height set, the other follows the aspect ratio. Rasterized once per size on the

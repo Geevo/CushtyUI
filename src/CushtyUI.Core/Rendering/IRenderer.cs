@@ -102,6 +102,9 @@ internal interface IRenderer : IDisposable
     bool ResizePending { get; }
     uint MaxTextureSide { get; }
 
+    /// <summary>Whether the renderer can give an app a native target for a GPU surface.</summary>
+    bool SupportsSurfaces => false;
+
     bool GpuTimingSupported { get; }
     SampleWindow? GpuTimes { get; set; }
 

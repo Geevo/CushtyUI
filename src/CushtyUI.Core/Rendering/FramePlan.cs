@@ -23,6 +23,7 @@ internal sealed class FramePlan
     {
         public int Target;   // 0: main target; d: layer texture of depth d
         public int Start, End;
+        public int Surface;  // 1 + the index in Scene.Surfaces, or 0 to sample the image atlas
         public bool Clear;
         public int Area;     // composite quad index for layer scissor (-1 for main target)
         public int Backdrop; // glass segment to capture after the pass, or -1
@@ -132,7 +133,7 @@ internal sealed class FramePlan
         }
 
         FirstDrawn = scene.HoleCount > 0 ? 0 : CoveringGlass(quads, scene.Layers, clear);
-        PlanPasses(quads, scene.Layers);
+        PlanPasses(quads, scene.Layers, scene.Surfaces);
     }
 
     // Glass moving or growing over what holds still is blurred for once: the second frame of it blurs the whole
@@ -567,7 +568,8 @@ internal sealed class FramePlan
     private static bool StartsAfter(in LayerSpan layer, in LayerSpan other)
         => layer.Start > other.Start || (layer.Start == other.Start && layer.End < other.End);
 
-    private void PlanPasses(ReadOnlySpan<QuadPrimitive> quads, ReadOnlySpan<LayerSpan> layers)
+    private void PlanPasses(
+        ReadOnlySpan<QuadPrimitive> quads, ReadOnlySpan<LayerSpan> layers, List<SurfaceDraw>? surfaces)
     {
         int layerCount = layers.Length;
         if (_layerOrder.Length < layerCount)
@@ -595,6 +597,7 @@ internal sealed class FramePlan
             nextLayer++;
         }
 
+        int surface = 0;
         BeginPass(ref count, 0, position, clear: true, area: -1);
         while (true)
         {
@@ -607,7 +610,7 @@ internal sealed class FramePlan
                 break;
             }
 
-            _passes[count - 1].End = next;
+            EndPass(ref count, next, surfaces, ref surface);
             position = next;
             if (next == layerEnd)
             {
@@ -629,9 +632,39 @@ internal sealed class FramePlan
             }
         }
 
-        _passes[count - 1].End = quads.Length;
+        EndPass(ref count, quads.Length, surfaces, ref surface);
         PassCount = count;
         LayerDepths = maxDepth;
+    }
+
+    // Each surface reads its own texture in the image slot. Split only the affected pass, keeping its clear
+    // on the first part and any backdrop capture on the last. All parts use the same layer and scissor.
+    private void EndPass(ref int count, int end, List<SurfaceDraw>? surfaces, ref int surface)
+    {
+        while (surfaces != null && surface < surfaces.Count && surfaces[surface].Quad < end)
+        {
+            int index = surfaces[surface++].Quad;
+            Pass pass = _passes[count - 1];
+            if (index < pass.Start)
+            {
+                continue; // skipped under covering glass
+            }
+
+            if (index > pass.Start)
+            {
+                _passes[count - 1].End = index;
+                BeginPass(ref count, pass.Target, index, false, pass.Area);
+            }
+
+            _passes[count - 1].Surface = surface;
+            _passes[count - 1].End = index + 1;
+            if (index + 1 < end)
+            {
+                BeginPass(ref count, pass.Target, index + 1, false, pass.Area);
+            }
+        }
+
+        _passes[count - 1].End = end;
     }
 
     private void BeginPass(ref int count, int target, int start, bool clear, int area)

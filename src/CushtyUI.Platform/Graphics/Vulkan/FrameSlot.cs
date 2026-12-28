@@ -53,5 +53,6 @@ internal sealed class FrameSlot
     public readonly ulong[] QuadSets = new ulong[FramePlan.MaxLayerDepths + 1]; // one for each target's depth
     public readonly ulong[] BlurSets = new ulong[FramePlan.PassesPerSegment];
 
+    public List<(IGpuSurface Drawing, ulong Pool)>? RetiredSurfaces;
     public readonly List<Retired> Retired = new(64);
 }

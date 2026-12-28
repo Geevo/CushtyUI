@@ -56,6 +56,9 @@ internal sealed class Scene
     /// <summary>Groups drawn into a texture of their own and then at their opacity, in the order they ended.</summary>
     public ReadOnlySpan<LayerSpan> Layers => _layers.AsSpan(0, _layerCount);
 
+    /// <summary>Image quads drawn by the app into their own textures, in paint order.</summary>
+    public List<SurfaceDraw>? Surfaces { get; set; }
+
     /// <summary>
     /// Where the system draws in the scene's place (a web page), in the order they're drawn; null until the first.
     /// </summary>
@@ -81,6 +84,7 @@ internal sealed class Scene
         _liquidCount = 0;
         _layerCount = 0;
         _openLayers = 0;
+        Surfaces?.Clear();
         HoleCount = 0;
         CurrentTransform = 0;
         CurrentClipRadii = default;
