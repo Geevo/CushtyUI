@@ -7,13 +7,16 @@ namespace CushtyUI.Diagnostics;
 public sealed class RgbaImage
 {
     /// <summary>A transparent image of this size, in pixels.</summary>
-    public RgbaImage(int width, int height)
+    public RgbaImage(int width, int height) : this(width, height, null) { }
+
+    // A supplied array belongs to this image and holds exactly four bytes per pixel.
+    internal RgbaImage(int width, int height, byte[]? pixels)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(width);
         ArgumentOutOfRangeException.ThrowIfNegative(height);
         Width = width;
         Height = height;
-        Pixels = new byte[width * height * 4];
+        Pixels = pixels ?? new byte[width * height * 4];
     }
 
     /// <summary>How wide it is, in pixels.</summary>
@@ -130,9 +133,8 @@ public static class Png
             throw new InvalidDataException(error);
         }
 
-        var image = new RgbaImage(width, height);
-        rgba.AsSpan(0, image.Pixels.Length).CopyTo(image.Pixels);
-        return image;
+        // Starting with an empty buffer makes the decoder allocate exactly the image's pixels.
+        return new RgbaImage(width, height, rgba);
     }
 
     private static void WriteChunk(Stream output, ReadOnlySpan<byte> type, ReadOnlySpan<byte> data)
