@@ -189,31 +189,21 @@ internal sealed partial class Compositor
             float snappedX = PixelSnap.Floor(px);
             int bin = Math.Min(
                 GlyphCache.SubpixelBins - 1, (int)((px + (1f / 256) - snappedX) * GlyphCache.SubpixelBins));
-            GlyphEntry entry = cache.Get(GlyphIds.Font(glyph.Glyph, font), GlyphIds.Glyph(glyph.Glyph), pixelSize, bin);
-            if (entry.Width == 0)
+            ref readonly GlyphCache.PreparedGlyph shape = ref cache.Prepared(font, glyph.Glyph, pixelSize, bin);
+            if (shape.Texels.Z == 0)
             {
                 continue;
             }
 
-            Vector4 box = GlyphBox(entry);
-
             ref QuadPrimitive quad = ref scene.AddQuad();
-            quad.Bounds = new Vector4(
-                (snappedX + glide.X + box.X) * inverseScale,
-                (baseline + glide.Y - box.Y) * inverseScale,
-                box.Z * inverseScale,
-                box.W * inverseScale);
-            quad.CornerRadii = new Vector4(entry.X, entry.Y, entry.Width, entry.Height);
+            var pen = new Vector4(snappedX + glide.X, baseline + glide.Y, 0, 0);
+            quad.Bounds = (pen + shape.Box) * inverseScale;
+            quad.CornerRadii = shape.Texels;
             quad.Background = InkOf(glyph, color);
             quad.Opacity = opacity;
             quad.Clip = clip;
-            quad.Kind = entry.Color ? QuadPrimitive.KindColorGlyph : QuadPrimitive.KindGlyph;
-            if (gliding)
-            {
-                quad.GlyphScale = 1; // resampled 1:1 at the fractional position
-            }
-
-            ResampleIfScaled(ref quad, entry);
+            quad.Kind = shape.Color ? QuadPrimitive.KindColorGlyph : QuadPrimitive.KindGlyph;
+            quad.GlyphScale = gliding ? 1 : shape.Scale;
             emitted++;
         }
 
