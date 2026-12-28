@@ -19,6 +19,11 @@ internal abstract class WindowLayers(nint window)
     /// <summary>The window drawn into.</summary>
     public nint Window { get; } = window;
 
+    /// <summary>
+    /// What is behind the window shows where the layer under the views is clear; set by the renderer as it attaches.
+    /// </summary>
+    public bool SeeThrough { get; set; }
+
     /// <summary>Whether a renderer still draws into it; false once its last view went.</summary>
     public bool IsOpen => _open;
 

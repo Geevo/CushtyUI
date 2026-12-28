@@ -66,6 +66,10 @@ internal sealed partial class Compositor
             case CommandKind.SetWindowActive:
                 SetFrameActive(command.Value.X != 0, time);
                 break;
+            case CommandKind.SetWindowBlurred:
+                Blurred = command.Value.X != 0;
+                NeedsRedraw = true;
+                break;
             case CommandKind.SetWindowHidden:
                 _hidden = command.Value.X != 0;
                 if (!_hidden)

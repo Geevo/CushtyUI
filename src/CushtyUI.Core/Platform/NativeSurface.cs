@@ -29,4 +29,9 @@ public readonly record struct NativeSurface(NativeSurfaceKind Kind, nint Display
 {
     /// <summary>SDL's own SDL_Window*, which SDL_GPU draws into, in the tests' build alone.</summary>
     internal nint SdlWindow { get; init; }
+
+    /// <summary>
+    /// A window of Windows made to be seen through where its frames are clear, which it has to be from the start.
+    /// </summary>
+    internal bool SeeThrough { get; init; }
 }

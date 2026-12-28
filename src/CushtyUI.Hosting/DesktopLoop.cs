@@ -405,6 +405,7 @@ internal sealed class DesktopLoop : IDisposable
         for (int i = 0; i < open.Count; i++)
         {
             DesktopWindow window = open[i];
+            window.Handle.CanDrawSeeThrough = window.Render.CanBeTransparent;
             if (window.HadEvents && !_main.Ui.QuitRequested)
             {
                 // What changed about the window in this batch (its state, size, screen, scale), told once.
@@ -422,6 +423,7 @@ internal sealed class DesktopLoop : IDisposable
             }
 
             window.Ui.RestIfDue(window.App);
+            WindowEvents.FollowBlur(window.App, window.Ui);
 
             // The main window publishes every batch (as it always has); others only when they have something.
             if (window == _main || window.HadEvents || window.Ui.HasUncommitted)

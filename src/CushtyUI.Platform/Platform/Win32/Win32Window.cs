@@ -27,6 +27,7 @@ internal sealed unsafe partial class Win32Window : IPlatformWindow, IWindowsFram
     private const uint StyleClipChildren = 0x02000000;
     private const uint StyleClipSiblings = 0x04000000;
     private const uint ExtendedAppWindow = 0x00040000;
+    private const uint ExtendedNoRedirectionBitmap = 0x00200000; // no surface of its own behind the frames
     private const int ShowNormal = 5;
     private const int ShowMaximized = 3;
     private const int ShowMinimize = 6;
@@ -51,6 +52,7 @@ internal sealed unsafe partial class Win32Window : IPlatformWindow, IWindowsFram
     private static int s_dispatching; // window procedures running on this thread: a pump inside one waits
     private static SystemTheme s_theme = ReadSystemTheme();
     private static ColorF? s_accent = ReadAccent();
+    private static bool s_transparency = ReadTransparency();
     private static readonly double TicksPerMillisecond = Stopwatch.Frequency / 1000.0;
 
     private readonly nint _hwnd;
@@ -95,7 +97,8 @@ internal sealed unsafe partial class Win32Window : IPlatformWindow, IWindowsFram
 
     /// <summary>
     /// Opens a window hidden, its client area <paramref name="placement"/>'s size in logical px at the scale of the
-    /// monitor it opens on, and its top-left there if one is given; maximized as it's shown if asked.
+    /// monitor it opens on, and its top-left there if one is given; maximized as it's shown if asked. With
+    /// <paramref name="desktopBlur"/>, made so that the desktop can show through its frames, where Windows has that.
     /// </summary>
     public Win32Window(
         string title,
@@ -103,9 +106,11 @@ internal sealed unsafe partial class Win32Window : IPlatformWindow, IWindowsFram
         bool resizable = true,
         WindowFrame frame = WindowFrame.System,
         bool maximized = false,
-        bool systemPlaces = false)
+        bool systemPlaces = false,
+        bool desktopBlur = false)
     {
         Frame = frame;
+        _seeThrough = desktopBlur && BlursDesktop;
         _resizable = resizable;
         _maximized = maximized;
         Id = s_nextId++;
@@ -131,8 +136,9 @@ internal sealed unsafe partial class Win32Window : IPlatformWindow, IWindowsFram
         s_creating = this;
         fixed (char* text = title)
         {
+            uint extended = ExtendedAppWindow | (_seeThrough ? ExtendedNoRedirectionBitmap : 0);
             _hwnd = Win32.CreateWindowExW(
-                ExtendedAppWindow, s_class, text, style, x, y, placement.Width, placement.Height,
+                extended, s_class, text, style, x, y, placement.Width, placement.Height,
                 0, 0, Instance, 0);
         }
 
@@ -526,25 +532,30 @@ internal sealed unsafe partial class Win32Window : IPlatformWindow, IWindowsFram
         return new ColorF((accent & 0xFF) / 255f, ((accent >> 8) & 0xFF) / 255f, ((accent >> 16) & 0xFF) / 255f);
     }
 
-    private static SystemTheme ReadSystemTheme()
+    private static SystemTheme ReadSystemTheme() => ReadPersonalization("AppsUseLightTheme") switch
+    {
+        null => SystemTheme.Unknown,
+        0 => SystemTheme.Dark,
+        _ => SystemTheme.Light,
+    };
+
+    // The system's "Transparency effects" switch, which is on unless it says otherwise.
+    private static bool ReadTransparency() => ReadPersonalization("EnableTransparency") != 0;
+
+    private static uint? ReadPersonalization(string name)
     {
         const int CurrentUser = unchecked((int)0x80000001); // HKEY_CURRENT_USER, sign-extended as a handle
         const uint DwordOnly = 0x10; // RRF_RT_REG_DWORD
-        uint light = 0;
+        uint read = 0;
         uint size = sizeof(uint);
         int status;
         fixed (char* key = "Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize")
-        fixed (char* value = "AppsUseLightTheme")
+        fixed (char* value = name)
         {
-            status = Win32.RegGetValueW(CurrentUser, key, value, DwordOnly, null, &light, &size);
+            status = Win32.RegGetValueW(CurrentUser, key, value, DwordOnly, null, &read, &size);
         }
 
-        if (status != 0)
-        {
-            return SystemTheme.Unknown;
-        }
-
-        return light == 0 ? SystemTheme.Dark : SystemTheme.Light;
+        return status == 0 ? read : null;
     }
 
     // A system frame's title bar dark while the system is, and the menus Windows draws for the window (its system
@@ -583,7 +594,8 @@ internal sealed unsafe partial class Win32Window : IPlatformWindow, IWindowsFram
     }
 
     /// <inheritdoc/>
-    public NativeSurface GetNativeSurface() => new(NativeSurfaceKind.Win32, Instance, _hwnd);
+    public NativeSurface GetNativeSurface() =>
+        new(NativeSurfaceKind.Win32, Instance, _hwnd) { SeeThrough = _seeThrough };
 
     /// <inheritdoc/>
     public void Wake() => Win32.PostMessageW(_hwnd, MessagePresentationChanged, 0, 0);

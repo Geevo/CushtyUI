@@ -133,14 +133,21 @@ internal static class DesktopPlatform
     /// <summary>
     /// Opens a window, hidden (<see cref="IPlatformWindow.Show"/>): maximised as it's shown if asked, and where the
     /// system puts a new window rather than centred, with <paramref name="systemPlaces"/>, when no position is given.
+    /// Made to be seen through where it has to be from the start, with <paramref name="desktopBlur"/> (Windows).
     /// </summary>
     /// <exception cref="DisplayUnavailableException">On Linux, no display server answers.</exception>
     public static IPlatformWindow Open(
-        string title, WindowBounds placement, bool resizable, WindowFrame frame, bool maximized, bool systemPlaces)
+        string title,
+        WindowBounds placement,
+        bool resizable,
+        WindowFrame frame,
+        bool maximized,
+        bool systemPlaces,
+        bool desktopBlur)
     {
         try
         {
-            return OpenOn(title, placement, resizable, frame, maximized, systemPlaces);
+            return OpenOn(title, placement, resizable, frame, maximized, systemPlaces, desktopBlur);
         }
         catch (Exception error) when (OperatingSystem.IsLinux() && NoDisplay())
         {
@@ -167,11 +174,17 @@ internal static class DesktopPlatform
     private static bool IsSet(string variable) => Environment.GetEnvironmentVariable(variable) is { Length: > 0 };
 
     private static IPlatformWindow OpenOn(
-        string title, WindowBounds placement, bool resizable, WindowFrame frame, bool maximized, bool systemPlaces)
+        string title,
+        WindowBounds placement,
+        bool resizable,
+        WindowFrame frame,
+        bool maximized,
+        bool systemPlaces,
+        bool desktopBlur)
     {
         if (UsesWin32)
         {
-            return new Win32Window(title, placement, resizable, frame, maximized, systemPlaces);
+            return new Win32Window(title, placement, resizable, frame, maximized, systemPlaces, desktopBlur);
         }
 
         if (UsesCocoa)

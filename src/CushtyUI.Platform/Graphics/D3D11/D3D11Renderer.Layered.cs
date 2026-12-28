@@ -97,6 +97,7 @@ internal sealed unsafe partial class D3D11Renderer
             renderer.ReleaseSwapChain();
             renderer.Flush(); // the window takes the layers once its swapchain is gone
             Gpu gpu = renderer._gpu!;
+            layers.SeeThrough = renderer._native.SeeThrough;
             if (!layers.Attach(
                 gpu.Factory, gpu.Device, renderer._width, renderer._height, renderer._format, WaitableSwapChain,
                 out nint under, out nint over))

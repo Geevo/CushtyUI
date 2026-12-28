@@ -705,10 +705,20 @@ internal sealed partial class Compositor(GlyphCache? glyphCache = null, ImageCac
     /// </summary>
     public int Inset { get; private set; }
 
+    /// <summary>The system blurs the desktop behind the window, which shows through where nothing is drawn.</summary>
+    public bool Blurred { get; private set; }
+
+    // How much of the background is left over the blurred desktop: enough that text on it can be read whatever is
+    // behind the window, a white page behind a dark one included, and little enough that the desktop still shows.
+    private const float BlurTint = 0.85f;
+
+    // What the window has where the app draws nothing.
+    private ColorF WindowFill => Blurred ? Background with { A = BlurTint } : Background;
+
     /// <summary>
     /// What the surface is cleared to: the background, or nothing round a window that draws its own shadow.
     /// </summary>
-    public ColorF ClearColor => Inset > 0 ? default : Background;
+    public ColorF ClearColor => Inset > 0 ? default : WindowFill;
 
     // The window within the surface, in logical px: what the app draws is cut to it when there is a margin.
     private RectF WindowClip => Inset > 0

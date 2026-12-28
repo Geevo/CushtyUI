@@ -224,12 +224,15 @@ internal sealed unsafe partial class D3D11Renderer
     private void CreateSwapChain()
     {
         const uint RenderTargetOutput = 0x20;
+        const int Stretch = 0;
         const int ScalingNone = 1;
+        const int Premultiplied = 1; // DXGI_ALPHA_MODE_PREMULTIPLIED
         const int FlipDiscard = 4;
         const uint NoWindowChanges = 1;
         const uint NoAltEnter = 2;
         nint factory = _gpu!.Factory;
-        _tears = _pacing == PresentPacing.Immediate && Native.AllowsTearing(factory);
+        bool seeThrough = _native.SeeThrough;
+        _tears = _pacing == PresentPacing.Immediate && !seeThrough && Native.AllowsTearing(factory);
         _swapChainFlags = WaitableSwapChain | (_tears ? TearingSwapChain : 0);
         var desc = new Native.SwapChainDesc
         {
@@ -239,15 +242,27 @@ internal sealed unsafe partial class D3D11Renderer
             SampleCount = 1,
             Usage = RenderTargetOutput,
             BufferCount = SwapChainBuffers,
-            Scaling = ScalingNone,
+            Scaling = seeThrough ? Stretch : ScalingNone, // the one kind there is for a composed swapchain
             SwapEffect = FlipDiscard,
+            AlphaMode = seeThrough ? Premultiplied : 0,
             Flags = _swapChainFlags,
         };
         nint made;
-        Native.Check(
-            ((delegate* unmanaged[Stdcall]<nint, nint, nint, Native.SwapChainDesc*, nint, nint, nint*, int>)
-                Native.Table(factory)[15])(factory, _gpu.Device, _native.Window, &desc, 0, 0, &made),
-            "CreateSwapChainForHwnd");
+        if (seeThrough)
+        {
+            Native.Check(
+                ((delegate* unmanaged[Stdcall]<nint, nint, Native.SwapChainDesc*, nint, nint*, int>)
+                    Native.Table(factory)[24])(factory, _gpu.Device, &desc, 0, &made),
+                "CreateSwapChainForComposition");
+        }
+        else
+        {
+            Native.Check(
+                ((delegate* unmanaged[Stdcall]<nint, nint, nint, Native.SwapChainDesc*, nint, nint, nint*, int>)
+                    Native.Table(factory)[15])(factory, _gpu.Device, _native.Window, &desc, 0, 0, &made),
+                "CreateSwapChainForHwnd");
+        }
+
         Guid id = Native.SwapChain2Id;
         Native.Check(Marshal.QueryInterface(made, in id, out _swapChain), "IDXGISwapChain2");
         Native.Release(ref made);
@@ -259,10 +274,16 @@ internal sealed unsafe partial class D3D11Renderer
             "SetMaximumFrameLatency");
         _frameReady = ((delegate* unmanaged[Stdcall]<nint, nint>)Native.Table(_swapChain)[33])(_swapChain);
         _frameTaken = false;
+        if (seeThrough)
+        {
+            _composition = new WindowComposition(_native.Window, _swapChain);
+        }
     }
 
     private void ReleaseSwapChain()
     {
+        _composition?.Dispose();
+        _composition = null;
         Native.Release(ref _backBuffer);
         if (_frameReady != 0)
         {

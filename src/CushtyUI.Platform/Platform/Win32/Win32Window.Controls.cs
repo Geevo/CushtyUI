@@ -169,6 +169,28 @@ internal sealed unsafe partial class Win32Window
         Enqueue(new PlatformEvent { Kind = PlatformEventKind.WindowStateChanged, WindowId = Id });
     }
 
+    // Windows 11 22H2, the first with a backdrop an app can ask for by name.
+    private static bool BlursDesktop => OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22621);
+
+    private readonly bool _seeThrough; // made to have the desktop show through it
+
+    /// <inheritdoc/>
+    public bool CanBlurDesktop => _seeThrough && s_transparency;
+
+    /// <inheritdoc/>
+    public void SetDesktopBlur(bool blurred)
+    {
+        if (!_seeThrough)
+        {
+            return;
+        }
+
+        const uint SystemBackdropType = 38; // DWMWA_SYSTEMBACKDROP_TYPE
+        const int UsualBackdrop = 0, BlurredBackdrop = 3; // DWMSBT_AUTO, DWMSBT_TRANSIENTWINDOW (acrylic)
+        int backdrop = blurred ? BlurredBackdrop : UsualBackdrop;
+        Win32.DwmSetWindowAttribute(_hwnd, SystemBackdropType, &backdrop, sizeof(int));
+    }
+
     /// <inheritdoc/>
     public bool BeginResize(FrameEdge edge)
     {

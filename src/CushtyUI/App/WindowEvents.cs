@@ -23,6 +23,23 @@ internal static class WindowEvents
         }
     }
 
+    /// <summary>
+    /// Has the window drawn with the desktop blurred behind it, or solid, as it now should be. No event of the
+    /// system's says so where the app reduced transparency or its renderer went to software, so the app is told here
+    /// and what it renders for it comes in the same frame.
+    /// </summary>
+    internal static void FollowBlur(AppBase app, UiContext ui)
+    {
+        if (ui.Window is not { BlurChanged: true } window)
+        {
+            return;
+        }
+
+        TellChanges(app, ui);
+        app.OnEventsHandled(ui);
+        window.FollowBlur();
+    }
+
     /// <summary>Has <paramref name="app"/> handle one event of its window.</summary>
     internal static void Deliver(AppBase app, UiContext ui, in PlatformEvent platformEvent)
     {
