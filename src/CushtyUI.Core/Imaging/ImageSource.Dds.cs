@@ -4,23 +4,37 @@ namespace CushtyUI.Imaging;
 
 public sealed partial class ImageSource
 {
-    // The source may finish loading before a window chooses a renderer, or be shown in two windows
-    // with different renderers. Keep only the selected blocks until an atlas actually needs pixels.
+    /// <summary>
+    /// One compressed mip, which can load before a window chooses its renderer. Windows using an atlas
+    /// share a single background decode of the same blocks.
+    /// </summary>
     internal sealed class BlockImage(DdsLevel level, byte[] blocks)
     {
         private int _requested;
 
+        /// <summary>Width of the selected mip in texels, excluding any padding in the last block.</summary>
         public int Width => level.Width;
+
+        /// <summary>Height of the selected mip in texels, excluding any padding in the last block.</summary>
         public int Height => level.Height;
+
+        /// <summary>DXGI format number for the shader resource, with RGB treated as display bytes.</summary>
         public int Format => (int)level.Format;
+
+        /// <summary>Byte pitch of a row of 4×4 blocks, including the padded edge.</summary>
         public int RowBytes => level.RowBytes;
+
+        /// <summary>Whether to multiply each texel by its alpha before filtering.</summary>
         public bool StraightAlpha => level.StraightAlpha;
+
+        /// <summary>Owned copy of the selected mip for first upload and device recovery.</summary>
         public byte[] Blocks => blocks;
 
         public void DecodeInto(Span<byte> pixels) => level.DecodeInto(blocks, pixels);
 
         private ImageLevel[] DecodeLevels() => DecodeForAtlas(level, blocks);
 
+        // Multiple windows can reach the same source on different render threads before the worker finishes.
         public void RequestPixels(ImageSource source)
         {
             if (!ImageCodec.DdsDecoded || Interlocked.Exchange(ref _requested, 1) != 0)
@@ -46,17 +60,21 @@ public sealed partial class ImageSource
         }
     }
 
+    /// <summary>The mip available for direct upload, retained even if another window needs the atlas.</summary>
     internal BlockImage? Compressed { get; private set; }
 
     /// <summary>Compressed bytes kept for direct upload and device recovery. Zero for atlas-only images.</summary>
     public int BlockBytes => Compressed?.Blocks.Length ?? 0;
 
-    private static ImageLevel[] DecodeForAtlas(DdsLevel level, ReadOnlySpan<byte> blocks) =>
-        BuildLevels(level.Width, level.Height, level.Decode(blocks, keepAlphaMode: true), level.StraightAlpha);
+    private static ImageLevel[] DecodeForAtlas(DdsLevel level, ReadOnlySpan<byte> blocks)
+    {
+        byte[] pixels = level.Decode(blocks, keepAlphaMode: true);
+        return BuildLevels(level.Width, level.Height, pixels, level.StraightAlpha);
+    }
 
     private ImageLevel[] ReadDds(ReadOnlySpan<byte> data, out int width, out int height)
     {
-        DdsLevel level = DdsLevel.Read(data, ImageHeader.MaxPixels, _targetWidth, _targetHeight);
+        var level = DdsLevel.Read(data, ImageHeader.MaxPixels, _targetWidth, _targetHeight);
         width = level.ImageWidth;
         height = level.ImageHeight;
 

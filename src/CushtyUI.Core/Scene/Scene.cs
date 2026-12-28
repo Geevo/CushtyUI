@@ -28,6 +28,7 @@ internal sealed class Scene
 
     public int QuadCount { get; private set; }
 
+    /// <summary>At least one quad needs its own texture, so the renderer must split draws at texture changes.</summary>
     public bool HasBlockImages { get; set; }
 
     /// <summary>

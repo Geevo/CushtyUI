@@ -88,7 +88,10 @@ internal interface IRenderer : IDisposable
     bool DeviceLost { get; }
     string? DeviceLossReason { get; }
     bool IsSoftware { get; }
+
+    /// <summary>Whether the renderer can sample BC1, BC3 and BC7 textures outside the RGBA atlas.</summary>
     bool SupportsBlockImages => false;
+
     bool IsOffscreen { get; }
     bool CanBeTransparent { get; }
     bool Transparent { get; set; }

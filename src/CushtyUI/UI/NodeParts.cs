@@ -56,7 +56,7 @@ internal struct SentPicture
     public ImageFit Fit;
     public bool Pixelated;
     public ImageState ImageState;
-    public bool HasImagePixels;
+    public bool HasImagePixels;    // a DDS can gain atlas pixels while its state stays Ready
     public int PathId;
     public VectorPath? IconPath;    // the icon's path, held while shown: the registry holds paths only weakly
     public int PlotId, PlotVersion; // a Plot's series and its version when last sent

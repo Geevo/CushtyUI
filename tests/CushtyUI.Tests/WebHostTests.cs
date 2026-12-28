@@ -12,6 +12,7 @@ internal sealed class FakeWebBridge : IWebBridge
     public int DrawCalls { get; private set; }
     public int LastQuadCount { get; private set; }
     public int GrayAtlasUploads { get; private set; }
+    /// <summary>True once the host uploads image data beyond the initial empty atlas.</summary>
     public bool UploadedImagePixels { get; private set; }
     public int SurfaceWidth { get; private set; }
     public int SurfaceHeight { get; private set; }
