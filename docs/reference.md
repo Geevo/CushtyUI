@@ -180,7 +180,9 @@ the state changes, so none re-runs `Render`.
   is inside it at once, and `.Animate(spring)` picks another spring or brings motion back inside a `Snap()`.
   `Motion = MotionMode.Off` on the app leaves only `.Animate` parts moving (popups, hover and the focus ring
   change at once too), and `ReducedMotion` snaps
-  everything. Placed at once whatever the page says: what follows the pointer (a drag preview, and all an
+  everything but what says something is loading: a `Spinner()`, a `Skeleton()` and a `Progress` with no value keep
+  going, as a still one looks stuck. `.Spin(0.9f, !ReducedMotion)` holds a spinner still too.
+  Placed at once whatever the page says: what follows the pointer (a drag preview, and all an
   `OnDrag`, slider or column edge changes while held), what typing reflows, a virtual list's rows as it
   scrolls or when an update also moves its window, an element's first frame and a window resize. A drag and drop is not a hold: the cards and
   buckets it opens room in spring.

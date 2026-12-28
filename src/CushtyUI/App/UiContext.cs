@@ -127,9 +127,10 @@ public sealed class UiContext : ICompositorSink
     public static bool SystemMenuBar { get; set; }
 
     /// <summary>
-    /// Reduced-motion preference: when true, animated property changes snap instead. True while the OS asks for it
-    /// (<see cref="SystemReducedMotion"/>) or the window is drawn on the CPU (<see cref="SoftwareRendering"/>),
-    /// whatever the app set.
+    /// Reduced-motion preference: when true, animated property changes snap instead. What says something is loading (a
+    /// spinner, a skeleton, a progress bar with no value) keeps going, as a still one looks stuck. True while the OS
+    /// asks for it (<see cref="SystemReducedMotion"/>) or the window is drawn on the CPU
+    /// (<see cref="SoftwareRendering"/>), whatever the app set.
     /// </summary>
     public bool ReducedMotion
     {
