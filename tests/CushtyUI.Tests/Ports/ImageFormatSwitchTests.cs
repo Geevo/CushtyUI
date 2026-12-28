@@ -35,6 +35,6 @@ public class ImageFormatSwitchTests
     public async Task TheDecodersNameSaysWhichFormatsItReads()
     {
         await Assert.That(BuiltInDecoder.Instance.Name)
-            .IsEqualTo("CushtyUI (PNG, JPEG, WebP, GIF, BMP, QOI, TGA, SVG)");
+            .IsEqualTo("CushtyUI (PNG, JPEG, WebP, GIF, BMP, QOI, TGA, DDS, SVG)");
     }
 }

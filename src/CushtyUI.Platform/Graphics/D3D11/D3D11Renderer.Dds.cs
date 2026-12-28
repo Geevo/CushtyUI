@@ -34,12 +34,12 @@ internal sealed unsafe partial class D3D11Renderer
         }
 
         // The texture covers whole 4 by 4 blocks. The quad only shows the original dimensions.
-        uint width = (uint)(source.PixelWidth + 3) & ~3u;
-        uint height = (uint)(source.PixelHeight + 3) & ~3u;
+        uint width = (uint)(level.Width + 3) & ~3u;
+        uint height = (uint)(level.Height + 3) & ~3u;
         Texture? texture = null;
         try
         {
-            MakeTexture(ref texture, width, height, 1, (int)level.Format, target: false);
+            MakeTexture(ref texture, width, height, 1, level.Format, target: false);
             var box = new Native.Box { Right = width, Bottom = height, Back = 1 };
             fixed (byte* data = level.Blocks)
             {

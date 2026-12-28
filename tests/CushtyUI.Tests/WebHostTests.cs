@@ -12,6 +12,7 @@ internal sealed class FakeWebBridge : IWebBridge
     public int DrawCalls { get; private set; }
     public int LastQuadCount { get; private set; }
     public int GrayAtlasUploads { get; private set; }
+    public bool UploadedImagePixels { get; private set; }
     public int SurfaceWidth { get; private set; }
     public int SurfaceHeight { get; private set; }
 
@@ -43,6 +44,7 @@ internal sealed class FakeWebBridge : IWebBridge
 
     public void UploadImageAtlas(int atlasSize, int x, int y, int width, int height, ReadOnlySpan<byte> pixels)
     {
+        UploadedImagePixels |= pixels.ContainsAnyExcept((byte)0);
     }
 
     public void DrawFrame(

@@ -8,7 +8,7 @@ namespace CushtyUI.Imaging;
 /// An image's size read from its header, before anything decodes it, so a file that states a size past
 /// <see cref="MaxPixels"/> is refused before a decoder asks for the memory: a 20,000 px PNG square compresses to
 /// a few kB and would decode to 1.6 GB, and <c>&lt;svg width="100000" height="100000"&gt;</c> asks nanosvg for
-/// a 40 GB raster. Reads PNG, JPEG, GIF, WebP, BMP, QOI and SVG, the formats CushtyUI decodes but TGA.
+/// a 40 GB raster. Reads PNG, JPEG, GIF, WebP, BMP, QOI, DDS and SVG, the formats CushtyUI decodes but TGA.
 /// </summary>
 public static class ImageHeader
 {
@@ -74,7 +74,7 @@ public static class ImageHeader
         return head.IndexOf("<svg"u8) >= 0;
     }
 
-    private enum Format { None, Png, Jpeg, Gif, WebP, Bmp, Qoi }
+    private enum Format { None, Png, Jpeg, Gif, WebP, Bmp, Qoi, Dds }
 
     private static Format Raster(ReadOnlySpan<byte> data)
     {
@@ -103,6 +103,11 @@ public static class ImageHeader
             return Format.Bmp;
         }
 
+        if (data.StartsWith("DDS "u8))
+        {
+            return Format.Dds;
+        }
+
         return data.StartsWith("qoif"u8) ? Format.Qoi : Format.None;
     }
 
@@ -111,6 +116,10 @@ public static class ImageHeader
         (width, height) = (0, 0);
         switch (Raster(data))
         {
+            case Format.Dds when data.Length >= 20:
+                width = BinaryPrimitives.ReadUInt32LittleEndian(data[16..]);
+                height = BinaryPrimitives.ReadUInt32LittleEndian(data[12..]);
+                return true;
             case Format.Png when data.Length >= 24:
                 width = BinaryPrimitives.ReadUInt32BigEndian(data[16..]);
                 height = BinaryPrimitives.ReadUInt32BigEndian(data[20..]);

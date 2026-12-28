@@ -737,17 +737,19 @@ internal sealed partial class Compositor
 
         float worldScale = WorldScale(frame.World);
         ImageEntry entry;
-        if (source.Compressed != null)
+        ImageSource.BlockImage? compressed = SupportsBlockImages ? source.Compressed : null;
+        if (compressed != null)
         {
-            if (!SupportsBlockImages)
-            {
-                return false;
-            }
-
-            entry = new ImageEntry(0, 0, source.PixelWidth, source.PixelHeight);
+            entry = new ImageEntry(0, 0, compressed.Width, compressed.Height);
         }
         else
         {
+            if (!source.HasPixels)
+            {
+                source.Compressed!.RequestPixels(source);
+                return false;
+            }
+
             int level = Images.ChooseLevel(
                 source, imageWidth * imageScale * scale * worldScale, imageHeight * imageScale * scale * worldScale);
             entry = Images.Get(source, level);
@@ -769,7 +771,7 @@ internal sealed partial class Compositor
         quad.Opacity = opacity;
         quad.Clip = ToVector(frame.Clip);
         quad.Kind = QuadPrimitive.KindImage;
-        if (source.Compressed is { } compressed)
+        if (compressed != null)
         {
             scene.HasBlockImages = true;
             // Image quads have no border. Preserve all 32 bits of the texture key in that unused slot.

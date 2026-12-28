@@ -1231,7 +1231,8 @@ internal sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree
         ref SentPicture sent = ref PictureOf(ref node, index);
         int id = image?.Id ?? 0;
         ImageState state = image?.State ?? ImageState.Loading;
-        bool changed = id != sent.ImageId || state != sent.ImageState;
+        bool hasPixels = image?.HasPixels ?? false;
+        bool changed = id != sent.ImageId || state != sent.ImageState || hasPixels != sent.HasImagePixels;
         if (!changed && (id == 0 || (picture.Fit == sent.Fit && picture.Pixelated == sent.Pixelated)))
         {
             return;
@@ -1253,6 +1254,7 @@ internal sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree
 
         sent.ImageId = id;
         sent.ImageState = state;
+        sent.HasImagePixels = hasPixels;
         sent.Fit = picture.Fit;
         sent.Pixelated = picture.Pixelated;
         Send(CompositorCommand.Image(index + 1, id, picture.Fit, (int)state, Now, picture.Pixelated));
@@ -2146,7 +2148,9 @@ internal sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree
         {
             for (int node = 0; node < _nodes.HighWater; node++)
             {
-                if (_images[node] is { } image && image.State != _pictures[node].ImageState)
+                // A ready DDS can finish decoding for an atlas after its dimensions are known.
+                if (_images[node] is { } image && (image.State != _pictures[node].ImageState ||
+                    image.HasPixels != _pictures[node].HasImagePixels))
                 {
                     return true;
                 }

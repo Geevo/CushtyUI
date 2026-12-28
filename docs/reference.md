@@ -500,19 +500,27 @@ Checkbox("Reviewed", task.Done, ToggleCommand(task.Id)).ReadOnly();             
 
 An image measures as an empty box until it has decoded, then the window lays out again by itself. A file
 that is missing or isn't an image draws nothing; `_photo.Error` says why and the dump shows `failed`.
-An app decodes every format. One that knows which it shows can list them, and the other decoders stay out of its
-executable (about 140 KB for all six): `<CushtyImageFormats>png;jpeg</CushtyImageFormats>` (`webp`, `gif`, `bmp`,
-`qoi`, `tga`; PNG and SVG always; an SVG's `<text>` isn't drawn: save it as paths). A GIF in an app that listed only those fails with an `Error` that says so.
+An app decodes every format by default. Set `<CushtyImageFormats>png;jpeg</CushtyImageFormats>` to leave
+unused decoders out of a trimmed executable. The other choices are `webp`, `gif`, `bmp`, `qoi`, `tga` and
+`dds`. PNG and SVG are always included. Save SVG text as paths. A format left out fails with an `Error`
+that says how to add it.
 
-For an app that explicitly selects `RendererBackend.D3D11`, `ImageSource.FromDds(bytes, width, height)`
-keeps one compressed mip of a BC1, BC3 or BC7 texture. Pass the desired size in physical pixels.
-The call copies the blocks, so the original bytes can be returned to a pool. Keep the source for as
-long as the image is visible, then dispose it. `BlockBytes` reports bytes kept for device recovery.
-RGB values are display bytes. Unspecified alpha is treated as straight.
+For a single 2D DDS texture in BC1, BC3 or BC7 (including DXT1 and DXT5), you can give the size in physical
+pixels at which you plan to draw it. Both loaders pick the smallest mip that covers that size. Without a
+size they use the full image. Other formats ignore the hint.
 
-The method returns null for unsupported files, arrays, cubes, a level over 8 MiB or over four times
-the requested size. Supply a decoded image in that case. Other renderers skip compressed images.
-Use a regular image for PNG export or copying pixels to the clipboard.
+```csharp
+ImageSource portrait = ImageSource.FromEncoded(bytes, width: 160, height: 200);
+ImageSource logo = ImageSource.Load("logo.dds", width: 96, height: 64, density: 2);
+```
+
+`PixelWidth` and `PixelHeight` always describe the original picture. `Size` divides those dimensions by
+`density`. Keep the input bytes unchanged until loading finishes. PNG export and clipboard copies use
+the selected mip's resolution.
+
+Direct3D 11 uploads the selected blocks directly and keeps them for device recovery. `BlockBytes` reports
+their size. Other renderers decode the same mip to RGBA on a worker. A mip over 8 MiB or over four times
+either requested dimension uses the regular RGBA atlas on every renderer.
 
 <a id="web-pages"></a>
 Web pages, drawn by the browser engine the system has (WebView2 on Windows, WKWebView on macOS, WebKitGTK
@@ -1705,7 +1713,7 @@ try {
 | | Version / note |
 |---|---|
 | .NET SDK | 10 or 11 |
-| Images | None: PNG, JPEG, WebP, GIF, BMP, QOI, TGA and SVG are decoded in C# (`BuiltInDecoder`); all of them unless the project lists fewer in `CushtyImageFormats` |
+| Images | `BuiltInDecoder` reads PNG, JPEG, WebP, GIF, BMP, QOI, TGA, DDS and SVG in C# with no native dependency. A project can list fewer in `CushtyImageFormats`. |
 | GPU | D3D11 (Windows; where it can't start, Vulkan), Vulkan or OpenGL ES 3.0 (Linux, CushtyUI's own), Metal (macOS, CushtyUI's own), WebGPU or WebGL 2 (browsers). On Linux a GPU comes before the CPU whichever API reaches it: Vulkan on a GPU, then OpenGL ES on a GPU (a virtual machine, an older GPU or a remote session with no Vulkan driver for it), then Vulkan on the CPU (lavapipe), then OpenGL ES on it (llvmpipe), and the other API where the one picked can't start; on the CPU motion is reduced. `CUSHTY_RENDERER=vulkan`, `gles` or `metal` names one. In a browser WebGL 2 draws where WebGPU can't start (`?webgl` in the page's address asks for it). Tried on NVIDIA under Windows and on NVIDIA and Intel under Linux, not yet on AMD. |
 | Fonts and shaping | None: reading, hinting, rasterizing, colour glyphs and shaping are in C# (`CushtyUI.Text.Fonts`) |
 | Bidi, line and word breaking | None: UAX #9, #14 and #29 are in C# (`CushtyUI.Text.Unicode`, Unicode 17.0.0) |
