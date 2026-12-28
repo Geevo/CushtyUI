@@ -86,8 +86,8 @@ internal sealed unsafe partial class D3D11Renderer : IRenderer
     public string? DeviceLossReason => _lossReason;
     public bool IsSoftware => _gpu?.IsSoftware ?? false;
 
-    /// <summary>The pixel shader can sample a compressed texture in the image atlas's slot.</summary>
-    public bool SupportsBlockImages => true;
+    /// <summary>Every device at the feature level asked for reads them.</summary>
+    public uint LargestBlockImage => LargestTextureSide;
 
     public bool IsOffscreen { get; }
     public bool CanBeTransparent => false;
@@ -240,7 +240,6 @@ internal sealed unsafe partial class D3D11Renderer : IRenderer
             }
         }
 
-        ReleaseDds(all: false);
         if (images?.Page is { } page && (page.UsedHeight > 0 || _imageAtlasSource != null))
         {
             bool isNew = !ReferenceEquals(page, _imageAtlasSource) || page.Version != _imageAtlasVersion;
@@ -349,7 +348,6 @@ internal sealed unsafe partial class D3D11Renderer : IRenderer
         ImageCache? images = null,
         Action? beforePresent = null)
     {
-        _hasBlockImages = scene.HasBlockImages;
         if (LayerHook.Drawing is { } layers
             && layers.EndFrame(this, scene, in clear, scale, glyphs, images, beforePresent))
         {
@@ -369,6 +367,7 @@ internal sealed unsafe partial class D3D11Renderer : IRenderer
         EnsureTransformCapacity(transforms.Length);
         EnsureLiquidCapacity(scene.LiquidShapes.Length);
         SyncAtlases(glyphs, images);
+        _hasBlockImages = BlockTextures.Prepare(scene) > 0;
         bool useSceneTarget = PlanFrame(scene, clear, scale);
 
         UploadBuffer(_quadBuffer, quads);
@@ -474,13 +473,24 @@ internal sealed unsafe partial class D3D11Renderer : IRenderer
             _nearestSampler, _nearestSampler, _nearestSampler, _linearSampler, _nearestSampler,
         };
         PixelSamplers(samplers, Samplers);
-        if (_hasBlockImages && pass.End > pass.Start)
+        var runs = new ImageRuns(quads, pass.Start, pass.End, _hasBlockImages);
+        int bound = 0;
+        while (runs.MoveNext())
         {
-            DrawImageRuns(quads, pass.Start, pass.End, globals);
-        }
-        else
-        {
-            Draw(4, (uint)(pass.End - pass.Start));
+            if (runs.Start > pass.Start)
+            {
+                globals.FirstQuad = (uint)runs.Start;
+                SetConstants(&globals, (uint)sizeof(Globals));
+            }
+
+            if (runs.Image != bound)
+            {
+                bound = runs.Image;
+                nint image = bound == 0 ? _imageAtlasTexture!.Read : BlockTextures[bound].Read;
+                PixelResources(2, &image, 1);
+            }
+
+            Draw(4, (uint)(runs.End - runs.Start));
         }
     }
 

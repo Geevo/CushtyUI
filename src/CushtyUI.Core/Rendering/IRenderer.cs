@@ -89,8 +89,11 @@ internal interface IRenderer : IDisposable
     string? DeviceLossReason { get; }
     bool IsSoftware { get; }
 
-    /// <summary>Whether the renderer can sample BC1, BC3 and BC7 textures outside the RGBA atlas.</summary>
-    bool SupportsBlockImages => false;
+    /// <summary>
+    /// The longest side of a BC1, BC3 or BC7 picture it can draw as it is, in pixels. 0 where the GPU can't read them,
+    /// and they are unpacked into the atlas instead.
+    /// </summary>
+    uint LargestBlockImage => 0;
 
     bool IsOffscreen { get; }
     bool CanBeTransparent { get; }

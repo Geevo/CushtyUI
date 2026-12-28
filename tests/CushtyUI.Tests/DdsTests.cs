@@ -325,7 +325,7 @@ public class DdsTests
         RgbaImage picture = host.Capture();
         await Assert.That((int)picture.Pixel(12, 16)[0]).IsEqualTo(255);
         await Assert.That((int)picture.Pixel(54, 16)[2]).IsEqualTo(255);
-        await Assert.That(image.HasPixels).IsEqualTo(!host.Compositor.SupportsBlockImages);
+        await Assert.That(image.HasPixels).IsEqualTo(host.Compositor.LargestBlockImage == 0);
     }
 
     [Test]
@@ -377,14 +377,14 @@ public class DdsTests
         await Assert.That(image.HasPixels).IsFalse();
         await Assert.That(host.Compositor.Images.EntryCount).IsEqualTo(0);
 
-        host.Compositor.SupportsBlockImages = false;
+        host.Compositor.LargestBlockImage = Width - 1; // more than the GPU can hold: unpacked instead
         host.Compositor.Invalidate();
         host.Settle();
         await Assert.That(host.Compositor.Images.EntryCount).IsEqualTo(1);
         RgbaImage atlas = host.Capture();
         await Assert.That(OwnRendererTests.LargestDifference(direct, atlas)).IsLessThanOrEqualTo(2);
 
-        host.Compositor.SupportsBlockImages = true;
+        host.Compositor.LargestBlockImage = Width;
         await Assert.That(OwnRendererTests.LargestDifference(direct, host.Capture())).IsEqualTo(0);
     }
 

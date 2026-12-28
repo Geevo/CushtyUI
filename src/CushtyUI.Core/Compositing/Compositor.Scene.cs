@@ -755,7 +755,12 @@ internal sealed partial class Compositor
         float neededWidth = imageWidth * imageScale * scale * worldScale;
         float neededHeight = imageHeight * imageScale * scale * worldScale;
         ImageEntry entry;
-        ImageSource.BlockImage? compressed = SupportsBlockImages ? source.Compressed : null;
+        ImageSource.BlockImage? compressed = source.Compressed;
+        if (compressed != null && Math.Max(compressed.Width, compressed.Height) > LargestBlockImage)
+        {
+            compressed = null;
+        }
+
         // The GPU holds the blocks at one size. Shrunk past half, whole texels fall between the ones it reads, and fine
         // lines come out as stripes that crawl as the picture moves. The atlas has smaller sizes, already smoothed.
         // A picture on screen that shrinks this far keeps its blocks until those are decoded, so it never blinks out.
@@ -804,8 +809,7 @@ internal sealed partial class Compositor
         {
             scene.HasBlockImages = true;
             compressed.Drawn = true;
-            // Image quads have no border. Preserve all 32 bits of the texture key in that unused slot.
-            quad.BorderWidth = BitConverter.Int32BitsToSingle(source.Id);
+            quad.BlockImage = source.Id;
             quad.Background.X = compressed.StraightAlpha ? 0 : 1;
         }
 

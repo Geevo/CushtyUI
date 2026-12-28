@@ -600,8 +600,11 @@ internal sealed partial class Compositor(GlyphCache? glyphCache = null, ImageCac
     /// <summary>The image atlas this compositor fills (the renderer mirrors <see cref="ImageCache.Page"/>).</summary>
     public ImageCache Images { get; } = imageCache ?? new ImageCache();
 
-    /// <summary>Set by the host for this window. Other windows can draw the same source through the atlas.</summary>
-    public bool SupportsBlockImages { get; set; }
+    /// <summary>
+    /// <see cref="Rendering.IRenderer.LargestBlockImage"/> of this window's renderer, set by the host. Other windows
+    /// can draw the same source through the atlas.
+    /// </summary>
+    public uint LargestBlockImage { get; set; }
 
     // The app can commit a surface before the renderer tells us whether it can draw one.
     public SurfaceUpdates SurfaceUpdates => field ??= new();
