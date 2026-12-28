@@ -2094,7 +2094,8 @@ compiler and the editor report these at the line:
 | CUSHTY023 | info | one sentence made of two keys, `$"{Strings.New} {Strings.Messages}"`: another language may need the words in another order, so make it one key with holes |
 | CUSHTY100 | warning (build) | `CushtyPlatform` is `sdl` or `any`, which bring SDL and are for CushtyUI's own tests: leave it out; `-p:CushtySystemLibraries=true` if it's meant |
 
-`<CushtyAnalyzers>false</CushtyAnalyzers>` in the project turns CUSHTY001 to 005, 007 and 009 to 015 off (the commands are still made), and `<NoWarn>CUSHTY002</NoWarn>` or a
+`<CushtyAnalyzers>false</CushtyAnalyzers>` in the project turns CUSHTY001 to 005, 007, 009, 011 to 016, 022 and 023 off
+(the commands are still made, and a `Strings` folder is still checked), and `<NoWarn>CUSHTY002</NoWarn>` or a
 line in `.editorconfig` (`dotnet_diagnostic.CUSHTY004.severity = none`) turns one off. They run in the
 compiler only, nothing ships with the app.
 

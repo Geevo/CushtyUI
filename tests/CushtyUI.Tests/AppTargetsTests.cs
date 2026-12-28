@@ -1,13 +1,14 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace CushtyUI.Tests;
 
 /// <summary>
 /// What build/CushtyUI.App.targets gives an app, read from MSBuild's evaluation of a throwaway project importing it.
 /// </summary>
-public class AppTargetsTests
+public partial class AppTargetsTests
 {
     // An app keeps the ILCompiler its SDK brings, with no explicit reference and no runtime version: the targets
     // raised a .NET 10 app's to 10.0.15, a fixed patch to keep up with by hand, and given a PackageReference every
@@ -44,6 +45,27 @@ public class AppTargetsTests
         await Assert.That(result.GetProperty("Properties").GetProperty("IlcFoldIdenticalMethodBodies").GetString())
             .IsEqualTo(folds);
     }
+
+    // CushtyAnalyzers=false silences every check of a page's code by a list of their ids, so a check added later
+    // without being put in the list went on being reported. The checks of [Command] methods and of Strings files
+    // aren't in it.
+    [Test]
+    public async Task TurningTheAnalyzersOffSilencesEachOne()
+    {
+        string analyzer = Path.Combine(Repository.RootOrSkip(), "src", "CushtyUI.Analyzers", "UiAnalyzer.cs");
+        string source = await File.ReadAllTextAsync(analyzer);
+        string[] rules = [.. RuleId().Matches(source).Select(rule => rule.Value).Distinct().Order()];
+
+        JsonElement result = await EvaluateApp("net10.0", "", ["-getProperty:NoWarn"]);
+        string silenced = result.GetProperty("Properties").GetProperty("NoWarn").GetString()!;
+        string[] ours = [.. RuleId().Matches(silenced).Select(rule => rule.Value).Order()];
+
+        await Assert.That(rules.Length).IsGreaterThan(0);
+        await Assert.That(string.Join(' ', ours)).IsEqualTo(string.Join(' ', rules));
+    }
+
+    [GeneratedRegex(@"\bCUSHTY\d{3}\b")]
+    private static partial Regex RuleId();
 
     // SDL was the fallback on Linux, and its library beside every app. It's for CushtyUI's own tests alone.
     [Test]

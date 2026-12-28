@@ -41,7 +41,7 @@
   </PropertyGroup>
 
   <!-- CushtyUI's analyzers and generator (src/CushtyUI.Analyzers): mistakes in UI code found as it is typed, CUSHTY001 to
-       CUSHTY015, and the commands of [Command] methods (CUSHTY006 when one can't be made). Every executable gets them;
+       CUSHTY023, and the commands of [Command] methods (CUSHTY006 when one can't be made). Every executable gets them;
        CushtyAnalyzers=false turns the checks off and keeps the commands, and <NoWarn>CUSHTY002</NoWarn> or an
        .editorconfig line (dotnet_diagnostic.CUSHTY002.severity = none) turns one off. They run in the compiler, so they
        are built for its machine whatever the app's runtime identifier (an arm64 one wouldn't load in an x64 build). -->
@@ -67,7 +67,7 @@
     <CompilerVisibleProperty Include="CushtyPseudoLanguages" />
   </ItemGroup>
   <PropertyGroup Condition="'$(CushtyAnalyzers)' == 'false'">
-    <NoWarn>$(NoWarn);CUSHTY001;CUSHTY002;CUSHTY003;CUSHTY004;CUSHTY005;CUSHTY007;CUSHTY009;CUSHTY010;CUSHTY011;CUSHTY012;CUSHTY013;CUSHTY014;CUSHTY015</NoWarn>
+    <NoWarn>$(NoWarn);CUSHTY001;CUSHTY002;CUSHTY003;CUSHTY004;CUSHTY005;CUSHTY007;CUSHTY009;CUSHTY011;CUSHTY012;CUSHTY013;CUSHTY014;CUSHTY015;CUSHTY016;CUSHTY022;CUSHTY023</NoWarn>
   </PropertyGroup>
 
   <!-- The namespaces a page uses, for every executable, so a new app's Program.cs needs no using lines to find
