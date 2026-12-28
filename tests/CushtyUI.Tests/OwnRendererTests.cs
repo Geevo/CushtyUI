@@ -160,6 +160,29 @@ public class OwnRendererTests
         }
     }
 
+    // The device that replaces a lost one can be another driver's, one without the storage buffers the first had.
+    [Test]
+    [NotInParallel("gles")]
+    public async Task OpenGlEsDrawsTheSameAfterADeviceWithBuffersIsReplacedByOneWithout()
+    {
+        SkipWithout(RendererBackend.Gles);
+        using FontLibrary fonts = Headless.BundledFonts();
+        using HeadlessHost host = Open(Scene(), fonts, RendererBackend.Gles);
+        RgbaImage before = host.Capture();
+        IRenderer renderer = host.Renderer!;
+        Environment.SetEnvironmentVariable("CUSHTY_TEST_GLES_DATA", "textures");
+        try
+        {
+            renderer.ForceDeviceLoss();
+            renderer.RecreateDevice(renderer.IsSoftware ? AdapterUse.Software : AdapterUse.GpuOnly);
+            await Assert.That(LargestDifference(before, host.Capture())).IsLessThanOrEqualTo(1);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("CUSHTY_TEST_GLES_DATA", null);
+        }
+    }
+
     [Test]
     [NotInParallel("gles")]
     [Arguments(RendererBackend.D3D11)]

@@ -419,6 +419,7 @@ internal sealed unsafe partial class GlesRenderer
         data.Name = name;
         data.Capacity = capacity;
         data.TexelsPerItem = texelsPerItem;
+        data.IsBuffer = false; // it was one if the device this replaces had them
     }
 
     // Whole rows in one upload and what is left of the last in another.
