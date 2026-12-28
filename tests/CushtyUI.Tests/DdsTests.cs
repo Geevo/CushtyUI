@@ -337,8 +337,15 @@ public class DdsTests
     [Arguments(Bc1, RendererBackend.D3D11)]
     [Arguments(Bc3, RendererBackend.D3D11)]
     [Arguments(Bc7, RendererBackend.D3D11)]
+    [Arguments(Bc1, RendererBackend.Vulkan)]
+    [Arguments(Bc3, RendererBackend.Vulkan)]
     [Arguments(Bc7, RendererBackend.Vulkan)]
+    [Arguments(Bc1, RendererBackend.Gles)]
+    [Arguments(Bc3, RendererBackend.Gles)]
     [Arguments(Bc7, RendererBackend.Gles)]
+    [Arguments(Bc1, RendererBackend.Metal)]
+    [Arguments(Bc3, RendererBackend.Metal)]
+    [Arguments(Bc7, RendererBackend.Metal)]
     public async Task AtlasPixelsMatchDirectUpload(int format, RendererBackend renderer)
     {
         OwnRendererTests.SkipWithout(renderer);
@@ -376,9 +383,15 @@ public class DdsTests
         host.Settle();
         // D3D11 section 19.5.2 allows hardware-dependent interpolation for BC1 and BC3. Use the
         // same reference device on every machine to check those formats to within two display bytes.
-        if (format != Bc7)
+        // The other renderers have no such device, so what GPUs are known to differ by is allowed there.
+        int allowed = 2;
+        if (format != Bc7 && renderer == RendererBackend.D3D11)
         {
             host.Renderer!.RecreateDevice(AdapterUse.Software);
+        }
+        else if (format != Bc7)
+        {
+            allowed = 8;
         }
 
         RgbaImage direct = host.Capture();
@@ -390,7 +403,7 @@ public class DdsTests
         host.Settle();
         await Assert.That(host.Compositor.Images.EntryCount).IsEqualTo(1);
         RgbaImage atlas = host.Capture();
-        await Assert.That(OwnRendererTests.LargestDifference(direct, atlas)).IsLessThanOrEqualTo(2);
+        await Assert.That(OwnRendererTests.LargestDifference(direct, atlas)).IsLessThanOrEqualTo(allowed);
 
         host.Compositor.LargestBlockImage = Width;
         await Assert.That(OwnRendererTests.LargestDifference(direct, host.Capture())).IsEqualTo(0);
@@ -400,6 +413,7 @@ public class DdsTests
     [Arguments(RendererBackend.D3D11)]
     [Arguments(RendererBackend.Vulkan)]
     [Arguments(RendererBackend.Gles)]
+    [Arguments(RendererBackend.Metal)]
     public async Task TransparentBlueDoesNotBleedIntoRedWhenFiltering(RendererBackend renderer)
     {
         OwnRendererTests.SkipWithout(renderer);
@@ -462,6 +476,7 @@ public class DdsTests
     [Arguments(RendererBackend.D3D11)]
     [Arguments(RendererBackend.Vulkan)]
     [Arguments(RendererBackend.Gles)]
+    [Arguments(RendererBackend.Metal)]
     public async Task ALargePictureDrawnSmallHasNoStripes(RendererBackend renderer)
     {
         OwnRendererTests.SkipWithout(renderer);
@@ -487,6 +502,7 @@ public class DdsTests
     [Arguments(RendererBackend.D3D11)]
     [Arguments(RendererBackend.Vulkan)]
     [Arguments(RendererBackend.Gles)]
+    [Arguments(RendererBackend.Metal)]
     public async Task APictureThatShrinksIsNeverMissing(RendererBackend renderer)
     {
         OwnRendererTests.SkipWithout(renderer);
@@ -511,6 +527,7 @@ public class DdsTests
     [Arguments(RendererBackend.D3D11)]
     [Arguments(RendererBackend.Vulkan)]
     [Arguments(RendererBackend.Gles)]
+    [Arguments(RendererBackend.Metal)]
     public async Task ImagesAlternateWithTheAtlasAndSurviveDeviceReplacement(RendererBackend renderer)
     {
         OwnRendererTests.SkipWithout(renderer);
@@ -567,6 +584,7 @@ public class DdsTests
     [Arguments(RendererBackend.D3D11)]
     [Arguments(RendererBackend.Vulkan)]
     [Arguments(RendererBackend.Gles)]
+    [Arguments(RendererBackend.Metal)]
     public async Task ManyPicturesInAFrameEachKeepTheirOwn(RendererBackend renderer)
     {
         OwnRendererTests.SkipWithout(renderer);

@@ -213,7 +213,7 @@ internal sealed unsafe partial class MetalRenderer
         SetViewport(encoder, _width, _height);
         SetScissor(encoder, 0, 0, (int)_width, (int)_height);
         var one = new FramePlan.Pass { Start = 0, End = 1, Area = -1, Backdrop = -1 };
-        DrawQuads(encoder, one, scale, &shape);
+        DrawQuads(encoder, one, default, scale, &shape);
         ObjC.Call(encoder, Sel.EndEncoding);
     }
 
