@@ -152,7 +152,10 @@ public class OwnRendererTests
         {
             using HeadlessHost textures = Open(Scene(), fonts, RendererBackend.Gles);
             await Assert.That(textures.LastBackdropSegments).IsEqualTo(1);
-            await Assert.That(LargestDifference(buffers.Capture(), textures.Capture())).IsEqualTo(0);
+
+            // An AMD GPU rounds a blended pixel by a level between the two shaders.
+            int allowed = buffers.RendererDescription.Contains("AMD", StringComparison.Ordinal) ? 1 : 0;
+            await Assert.That(LargestDifference(buffers.Capture(), textures.Capture())).IsLessThanOrEqualTo(allowed);
         }
         finally
         {

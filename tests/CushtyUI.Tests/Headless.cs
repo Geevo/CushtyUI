@@ -105,9 +105,10 @@ internal static class Headless
         scale == 1 ? name : string.Create(CultureInfo.InvariantCulture, $"{name}@{scale:0.#}x");
 
     // An Intel UHD 620 rounds some blended pixels differently: up to 21 in a glass scene, by 3 or 4 levels of 255.
-    // Windows' software driver does in 4 pixels of the icons at 2x, by 4 levels. An NVIDIA GPU and Mesa's lavapipe
-    // keep to the tolerance there, so only those two are let off, and only by this much.
-    private static readonly string[] RoundsDifferently = ["Intel", "Microsoft Basic Render Driver"];
+    // Windows' software driver does in 4 pixels of the icons at 2x, by 4 levels, and an AMD RX 9070 XT up to 22 in a
+    // glass scene, by 3. An NVIDIA GPU and Mesa's lavapipe keep to the tolerance there, so only those three are let
+    // off, and only by this much.
+    private static readonly string[] RoundsDifferently = ["Intel", "AMD", "Microsoft Basic Render Driver"];
     private const int RoundedPixels = 32;
     private const int RoundedLevels = 4;
 

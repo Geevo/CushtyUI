@@ -16,12 +16,14 @@ public class HeadlessTests
         new(new SceneApp(render),
             new HeadlessOptions { Width = width, Height = height, Scale = scale, Fonts = fonts, Render = gpu });
 
-    // The rounding known of Intel's GPUs and of Windows' software driver passes; one pixel or one level past it
-    // doesn't, nor any of it on another.
+    // The rounding known of Intel's and AMD's GPUs and of Windows' software driver passes; one pixel or one level past
+    // it doesn't, nor any of it on another.
     [Test]
     [Arguments("Intel(R) UHD Graphics 620 (KBL GT2) via CushtyUI/vulkan", 21, 4, true)]
     [Arguments("Intel(R) UHD Graphics 620 (KBL GT2) via CushtyUI/vulkan", 33, 4, false)]
     [Arguments("Intel(R) UHD Graphics 620 (KBL GT2) via CushtyUI/vulkan", 1, 5, false)]
+    [Arguments("AMD Radeon RX 9070 XT (RADV NAVI48) via CushtyUI/vulkan", 22, 3, true)]
+    [Arguments("AMD Radeon RX 9070 XT (RADV NAVI48) via CushtyUI/vulkan", 341, 135, false)]
     [Arguments("Microsoft Basic Render Driver via CushtyUI/direct3d11", 4, 4, true)]
     [Arguments("Microsoft Basic Render Driver via CushtyUI/direct3d11", 39, 110, false)]
     [Arguments("NVIDIA GeForce RTX 5080 via CushtyUI/d3d11", 1, 3, false)]
