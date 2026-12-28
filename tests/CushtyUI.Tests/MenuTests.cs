@@ -38,6 +38,30 @@ public class MenuTests
         protected override void Update(UiContext ui, Msg message) { }
     }
 
+    // Enter goes to a dialog's button from a radio button or a checkbox in it; in a menu there is none to go to.
+    [Test]
+    [Arguments(Role.RadioButton)]
+    [Arguments(Role.Checkbox)]
+    [Arguments(Role.CheckMenuItem)]
+    public async Task EnterPicksACheckedItemOfAMenuWhateverItsRole(Role role)
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        int picked = 0;
+        var app = new SceneApp(ui =>
+        {
+            using (ui.Column(id: 1).Absolute(20, 20).Size(80, 28))
+            using (ui.Menu().OnDismiss(Msg.None))
+            {
+                ui.MenuCheck("Dark", false, Msg.Toggle).Role(role, false);
+            }
+        }, message => picked += message == Msg.Toggle ? 1 : 0);
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 480, Height = 320, Fonts = fonts });
+        host.Settle();
+        host.Focus("Dark", role);
+        host.Key(Keys.Enter);
+        await Assert.That(picked).IsEqualTo(1);
+    }
+
     private static RectF At(HeadlessHost host, IconMenuApp app, int visual)
     {
         host.Compositor.TryGetBounds(visual, host.Now, out RectF bounds);

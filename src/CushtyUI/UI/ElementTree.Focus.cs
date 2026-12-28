@@ -361,7 +361,8 @@ internal sealed partial class ElementTree<TMsg>
     /// <summary>
     /// Presses the focused element with <paramref name="key"/>: Space presses anything clickable, Enter anything but a
     /// checkbox or a radio button, which leave Enter to the dialog's <c>Default()</c> button as a browser's form does,
-    /// unless the arrows move the focus: a remote's centre button is its only press.
+    /// unless they are in a menu, which has no such button, or the arrows move the focus: a remote's centre button is
+    /// its only press.
     /// </summary>
     public bool TryActivateFocused(out TMsg message, int key = Keys.Space)
     {
@@ -369,7 +370,10 @@ internal sealed partial class ElementTree<TMsg>
         if (_focus.IsLive
             && _nodes[_focus.Node].HasClick
             && !_nodes[_focus.Node].Disabled
-            && !(enter && !ArrowsMoveFocus && _nodes[_focus.Node].Role is Role.Checkbox or Role.RadioButton))
+            && !(enter
+                && !ArrowsMoveFocus
+                && _nodes[_focus.Node].Role is Role.Checkbox or Role.RadioButton
+                && !IsInMenu(_focus.Node)))
         {
             _controls.Click(_focus.Node, byKey: true);
             message = Click(_focus.Node);
@@ -378,5 +382,17 @@ internal sealed partial class ElementTree<TMsg>
 
         message = default;
         return false;
+    }
+
+    // Whether the nearest popup it is in is a menu.
+    private bool IsInMenu(int index)
+    {
+        int popup = _nodes[index].Parent;
+        while (popup >= 0 && !_nodes[popup].Overlay)
+        {
+            popup = _nodes[popup].Parent;
+        }
+
+        return popup >= 0 && _nodes[popup].Role == Role.Menu;
     }
 }
