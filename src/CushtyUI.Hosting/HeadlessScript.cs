@@ -357,11 +357,13 @@ public static partial class HeadlessScript
         bool echo,
         LiveEdits? edits)
     {
+        // Counted before the page is rendered: a patch that comes as it settles may not be on it, so it's taken up as
+        // new before the first command.
+        int patches = host.Patches;
         host.Settle(untilAutoScroll: true); // a drag held at an edge from the last script scrolls as advance says
         int lineNumber = 0;
         int result = 0;
         int failed = 0;
-        int patches = host.Patches;
         SessionPlace? place = edits?.Place;
         string? next = place?.GoBack(host, output, command => Execute(host, Tokenize(command), TextWriter.Null));
         edits?.Remember(host);

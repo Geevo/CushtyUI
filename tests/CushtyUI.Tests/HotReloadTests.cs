@@ -18,9 +18,15 @@ public class HotReloadTests
         // Stands in for the code a patch replaces: what Render says before and after.
         public static string Heading { get; set; } = "Before";
 
+        // Called once, as the page is next rendered.
+        public Action? AsItRenders { get; set; }
+
         protected override void Render()
         {
             Text(Heading);
+            Action? asItRenders = AsItRenders;
+            AsItRenders = null;
+            asItRenders?.Invoke();
             if (Heading == "Faint")
             {
                 Text("Too faint to read").TextColor(Colors.Tint(Colors.Text));
@@ -87,6 +93,31 @@ public class HotReloadTests
     }
 
     [Test]
+    public async Task APatchThatComesAsAScriptStartsIsTakenUp()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        PatchedApp.Heading = "Before";
+        var app = new PatchedApp();
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 200, Height = 100, Fonts = fonts });
+        HotReload.Add(app);
+        HotReload.OnlyFor.Value = app;
+        host.Settle();
+
+        // The script renders the page for the first patch, and the second comes while it does.
+        HotReload.UpdateApplication(null);
+        app.AsItRenders = () =>
+        {
+            PatchedApp.Heading = "After";
+            HotReload.UpdateApplication(null);
+        };
+        var output = new StringWriter();
+        int code = HeadlessScript.Execute(host, new StringReader("find \"After\""), output, interactive: false);
+
+        await Assert.That(output.ToString()).Contains("note: the code was patched");
+        await Assert.That(code).IsEqualTo(0);
+    }
+
+    [Test]
     public async Task ACommandSentAsAFileIsSavedWaitsForItsPatch()
     {
         if (Allocations.Measured) // NativeAOT
@@ -97,15 +128,17 @@ public class HotReloadTests
         using var page = new EditedPage();
         using HeadlessHost host = page.Open();
         page.Save(PatchedText);
-        var patch = Task.Run(async () =>
+        // The patch comes some time after the command is read, however long the script took to start.
+        Task patch = Task.CompletedTask;
+        var input = new AskingReader("find \"After\"", () => patch = Task.Run(async () =>
         {
             await Task.Delay(200);
             PatchedApp.Heading = "After";
             HotReload.UpdateApplication([typeof(PatchedApp)]);
-        });
+        }));
 
         var output = new StringWriter();
-        int code = Run(host, page, "find \"After\"", output);
+        int code = HeadlessScript.Execute(host, input, output, interactive: true, echo: true, page.LiveEdits());
         await patch;
 
         await Assert.That(output.ToString()).Contains("note: the code was patched");
@@ -595,6 +628,24 @@ public class HotReloadTests
         {
             _fonts.Dispose();
             Directory.Delete(Folder, recursive: true);
+        }
+    }
+
+    // One command, and what happens as it's read.
+    private sealed class AskingReader(string command, Action asked) : TextReader
+    {
+        private bool _read;
+
+        public override string? ReadLine()
+        {
+            if (_read)
+            {
+                return null;
+            }
+
+            _read = true;
+            asked();
+            return command;
         }
     }
 
