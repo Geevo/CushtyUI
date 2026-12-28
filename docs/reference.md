@@ -1450,8 +1450,9 @@ Where the system can't blur, the window has its solid background, so a page need
 to differ asks `Window.IsBlurred`, which changes as the app runs: it goes solid when the user turns transparency off
 in the system's settings, when the app sets `ReducedTransparency`, and under software drawing. The page renders again
 each time. Body text can be read over any desktop; muted text there is fainter over a bright one behind a dark window,
-so put what matters on a fill. On macOS the window stays solid for now. Windows shows its blur as flat grey while the window isn't the active one, title bar
-included. A test sets `host.WindowControls.CanBlurDesktop`.
+so put what matters on a fill. `.Glass()` blurs the page behind it, not the desktop, so over a part without a fill it
+shows the window's background. On macOS the window stays solid for now. Windows shows its blur as flat grey while the
+window isn't the active one, title bar included. A test sets `host.WindowControls.CanBlurDesktop`.
 
 A request the platform can't honour does nothing: `Window.Can(WindowCapabilities.Position)` says before asking.
 
