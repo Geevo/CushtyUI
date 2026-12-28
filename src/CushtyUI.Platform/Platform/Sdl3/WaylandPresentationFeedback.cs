@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using CushtyUI.Diagnostics;
 using CushtyUI.Platform;
+using CushtyUI.Platform.Pacing;
 
 namespace CushtyUI.Platform.Sdl3;
 
@@ -25,8 +26,6 @@ namespace CushtyUI.Platform.Sdl3;
 /// </summary>
 internal sealed unsafe class WaylandPresentationFeedback : IFramePacer, IDisposable
 {
-    public static readonly bool PacingDisabled = Environment.GetEnvironmentVariable("CUSHTY_PACING") == "fifo";
-
     private const string Lib = "libwayland-client.so.0";
     private const int Slots = 16;
     private const int MaxInstances = 64;
@@ -466,7 +465,7 @@ internal sealed unsafe class WaylandPresentationFeedback : IFramePacer, IDisposa
         Poll();
         long now = Stopwatch.GetTimestamp();
         _frameStart = now;
-        if (PacingDisabled)
+        if (PacingSetting.PacingDisabled)
         {
             return;
         }

@@ -1,3 +1,4 @@
+using CushtyUI.Platform.Pacing;
 using CushtyUI.Rendering;
 using CushtyUI.Text.FreeType;
 
@@ -28,7 +29,7 @@ public sealed record DesktopOptions
     /// <summary>
     /// How frames are timed to the display: locked to its refresh unless set here or by <c>CUSHTY_PACING</c>.
     /// </summary>
-    public PresentPacing Pacing { get; init; } = PacingFromEnvironment();
+    public PresentPacing Pacing { get; init; } = PacingSetting.Named ?? PresentPacing.Fifo;
     /// <summary>Which GPU rendering backend to use (<c>CUSHTY_RENDERER=vulkan</c>, say, when Auto).</summary>
     public RendererBackend Renderer { get; init; } = RendererBackend.Auto;
     /// <summary>Print a one-line frame report every second while frames are being produced.</summary>
@@ -64,11 +65,4 @@ public sealed record DesktopOptions
     /// whose pages show the source language until <c>lang</c>); a page changes it later as a bare <c>Language</c>.
     /// </summary>
     public string? Language { get; init; }
-
-    /// <summary>CUSHTY_PACING names a <see cref="PresentPacing"/>; FIFO without it.</summary>
-    private static PresentPacing PacingFromEnvironment()
-    {
-        string? named = Environment.GetEnvironmentVariable("CUSHTY_PACING");
-        return Enum.TryParse(named, ignoreCase: true, out PresentPacing pacing) ? pacing : PresentPacing.Fifo;
-    }
 }

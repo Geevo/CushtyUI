@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using CushtyUI.Diagnostics;
 using CushtyUI.Platform;
+using CushtyUI.Platform.Pacing;
 
 namespace CushtyUI.Platform.Sdl3;
 
@@ -16,21 +17,16 @@ namespace CushtyUI.Platform.Sdl3;
 /// moment it is seen: <see cref="Pace"/>. Only frames that continue an animation, drag, burst of typing or page
 /// rendering every frame are paced; the first one after idle starts at once. A margin that proved too small (DWM
 /// missed a frame) grows by a quarter of a millisecond and narrows again after 2 s without one. While frames take a
-/// refresh or more, they start at once, as under FIFO. <c>CUSHTY_PACING=fifo</c> turns it off (see
-/// <see cref="PacingDisabled"/>); the statistics are measured regardless.
+/// refresh or more, they start at once, as under FIFO. <c>CUSHTY_PACING=fifo</c> turns it off
+/// (<see cref="PacingSetting"/>); the statistics are measured regardless.
 /// </para>
+/// DWM's timing is the compositor's, which on a mixed-refresh setup is the primary monitor's, as DWM refuses a window
+/// handle. Measured, at 60 Hz a frame's state is 2.7 ms old when shown against FIFO's 15.8, and at 240 Hz 2.2 against
+/// 3.9, with nothing missed by DWM.
 /// Allocation-free after creation.
 /// </summary>
 internal sealed unsafe partial class DwmFramePacing : IFramePacer, IDisposable
 {
-    /// <summary>
-    /// <c>CUSHTY_PACING=fifo</c> turns the pacing off (the statistics are still measured). DWM's timing is the
-    /// compositor's, which on a mixed-refresh setup is the primary monitor's, and DWM refuses a window handle, so a
-    /// frame that proved late cannot be seen and the margin cannot adapt: measured, at 60 Hz a frame's state is 2.7 ms
-    /// old when shown against FIFO's 15.8, and at 240 Hz 2.2 against 3.9, with nothing missed by DWM.
-    /// </summary>
-    public static readonly bool PacingDisabled = Environment.GetEnvironmentVariable("CUSHTY_PACING") == "fifo";
-
     [StructLayout(LayoutKind.Sequential, Pack = 1)] // dwmapi.h packs it: sizeof is 292, not 320
     private struct TimingInfo // DWM_TIMING_INFO
     {
@@ -288,7 +284,7 @@ internal sealed unsafe partial class DwmFramePacing : IFramePacer, IDisposable
         // however long frames take.
         bool taken = now < _lastShown;
         bool keepsUp = _lastContinuing && KeepsUp(_work, now - _lastSubmit, _period);
-        if (PacingDisabled || (!keepsUp && !taken))
+        if (PacingSetting.PacingDisabled || (!keepsUp && !taken))
         {
             beforeStart();
             return;

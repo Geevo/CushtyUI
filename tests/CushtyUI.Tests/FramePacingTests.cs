@@ -1,5 +1,7 @@
 using CushtyUI.Hosting;
+using CushtyUI.Platform.Pacing;
 using CushtyUI.Platform.Sdl3;
+using CushtyUI.Rendering;
 
 namespace CushtyUI.Tests;
 
@@ -12,6 +14,32 @@ public class FramePacingTests
 {
     private const long Period = 41_667; // 240 Hz on a 10 MHz clock
     private const long VBlank = 1_000_000;
+
+    [Test]
+    [Arguments("fifo", PresentPacing.Fifo)]
+    [Arguments("FIFO", PresentPacing.Fifo)]
+    [Arguments("Mailbox", PresentPacing.Mailbox)]
+    [Arguments("", null)]
+    [Arguments(null, null)]
+    [Arguments("vsync", null)]
+    public async Task ThePacingSettingIsReadInAnyCase(string? value, PresentPacing? named)
+    {
+        await Assert.That(PacingSetting.Parse(value)).IsEqualTo(named);
+    }
+
+    // Read in more than one place, the variable meant one thing to the renderer and another to the pacing.
+    [Test]
+    public async Task ThePacingSettingIsReadInOnePlace()
+    {
+        string src = Path.Combine(Repository.RootOrSkip(), "src");
+        string obj = $"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}";
+        IEnumerable<string?> readers = Directory.EnumerateFiles(src, "*.cs", SearchOption.AllDirectories)
+            .Where(file => !file.Contains(obj))
+            .Where(file => File.ReadAllText(file).Contains("GetEnvironmentVariable(\"CUSHTY_PACING\")"))
+            .Select(Path.GetFileName);
+
+        await Assert.That(string.Join(' ', readers)).IsEqualTo("PacingSetting.cs");
+    }
 
     [Test]
     public async Task AFrameIsMadeForTheFirstRefreshItCanReach()

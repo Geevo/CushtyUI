@@ -4,6 +4,7 @@ using CushtyUI.Compositing;
 using CushtyUI.Diagnostics;
 using CushtyUI.Motion;
 using CushtyUI.Platform;
+using CushtyUI.Platform.Pacing;
 using CushtyUI.Platform.Sdl3;
 using CushtyUI.Rendering;
 using CushtyUI.Text;
@@ -366,7 +367,7 @@ internal sealed class RenderLoop
     {
         IRenderer renderer;
         Dwm = OperatingSystem.IsWindows() ? DwmFramePacing.TryCreate(_surface) : null;
-        bool dwmPaces = Dwm != null && !DwmFramePacing.PacingDisabled;
+        bool dwmPaces = Dwm != null && !PacingSetting.PacingDisabled;
         try
         {
             renderer = CreateRenderer(_initialWidth, _initialHeight, dwmPaces);
@@ -390,11 +391,11 @@ internal sealed class RenderLoop
         _pacer = (IFramePacer?)Feedback ?? Dwm;
         _waitForComposition = Dwm == null ? null : Dwm.WaitForComposition;
         _beforeResizePresent = Dwm == null ? null : BeforeResizePresent;
-        bool waylandPaces = Feedback != null && !WaylandPresentationFeedback.PacingDisabled;
+        bool waylandPaces = Feedback != null && !PacingSetting.PacingDisabled;
         _snapshot.PaceAtFrameStart = waylandPaces || dwmPaces;
         if (_options.LiveStats && Feedback != null)
         {
-            string pacing = WaylandPresentationFeedback.PacingDisabled
+            string pacing = PacingSetting.PacingDisabled
                 ? ", pacing off (CUSHTY_PACING=fifo)"
                 : ", frames paced to it";
             TraceWriter.Standard.WriteLine($"[cushtyui] presentation feedback: wp_presentation{pacing}");
