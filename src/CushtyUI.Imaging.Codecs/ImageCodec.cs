@@ -1,4 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Numerics;
+using System.Runtime.InteropServices;
 
 namespace CushtyUI.Imaging.Codecs;
 
@@ -7,6 +9,32 @@ public readonly record struct DecodedImage(int Width, int Height, byte[] Rgba)
 {
     internal static void Unpremultiply(Span<byte> pixels)
     {
+        if (Vector.IsHardwareAccelerated && BitConverter.IsLittleEndian)
+        {
+            // Signed lanes let even baseline x64 convert between integers and floats in one instruction.
+            var mask = new Vector<int>(255);
+            Span<Vector<int>> groups = MemoryMarshal.Cast<byte, Vector<int>>(pixels);
+            foreach (ref Vector<int> group in groups)
+            {
+                Vector<int> alpha = group >>> 24;
+                if (alpha == mask)
+                {
+                    continue;
+                }
+
+                // Alpha zero leaves the colour alone, just as 255 does. Keep the original alpha in the result.
+                var divisor = Vector.ConditionalSelect(Vector.Equals(alpha, Vector<int>.Zero), mask, alpha);
+                var scale = Vector.ConvertToSingle(divisor);
+                var bias = Vector.ConvertToSingle(divisor >> 1);
+                var red = Unscale(group & mask, scale, bias);
+                var green = Unscale((group >> 8) & mask, scale, bias);
+                var blue = Unscale((group >> 16) & mask, scale, bias);
+                group = red | (green << 8) | (blue << 16) | (alpha << 24);
+            }
+
+            pixels = pixels[(groups.Length * Vector<byte>.Count)..];
+        }
+
         for (int pixel = 0; pixel < pixels.Length; pixel += 4)
         {
             int alpha = pixels[pixel + 3];
@@ -20,6 +48,15 @@ public readonly record struct DecodedImage(int Width, int Height, byte[] Rgba)
                 pixels[channel] = (byte)Math.Min(255, ((pixels[channel] * 255) + (alpha / 2)) / alpha);
             }
         }
+    }
+
+    private static Vector<int> Unscale(Vector<int> colour, Vector<float> divisor, Vector<float> bias)
+    {
+        // The numerator is an exact integer below 65536. A non-integral quotient is at least 1/255 from
+        // the next integer, so rounding to float before truncation cannot change the integer result.
+        var full = new Vector<float>(255);
+        var scaled = ((Vector.ConvertToSingle(colour) * full) + bias) / divisor;
+        return Vector.ConvertToInt32Native(Vector.Min(scaled, full));
     }
 }
 

@@ -451,11 +451,7 @@ public sealed class UiContext : ICompositorSink
             return null; // a kind of picture nothing here reads
         }
 
-        var pixels = new RgbaImage(width, height);
-        rgba.CopyTo(pixels.Pixels, 0);
-        using var png = new MemoryStream();
-        Png.Write(pixels, png);
-        return png.ToArray();
+        return Png.Encode(new RgbaImage(width, height, rgba));
     }
 
     /// <summary>

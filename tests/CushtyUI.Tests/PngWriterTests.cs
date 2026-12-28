@@ -8,6 +8,67 @@ namespace CushtyUI.Tests;
 public class PngWriterTests
 {
     [Test]
+    public async Task AFailedPieceIsReportedToTheCaller()
+    {
+        var error = new InvalidOperationException("piece failed");
+        Exception? reported = null;
+        try
+        {
+            SharedWork.Run(8, piece =>
+            {
+                if (piece == 3)
+                {
+                    throw error;
+                }
+            });
+        }
+        catch (InvalidOperationException caught)
+        {
+            reported = caught;
+        }
+
+        await Assert.That(reported).IsSameReferenceAs(error);
+    }
+
+    [Test]
+    [NotInParallel]
+    public async Task RepeatedScreenshotsReuseTheFilteredRows()
+    {
+        var picture = new RgbaImage(512, 256);
+        picture.Pixels.AsSpan().Fill(255);
+        long allocated;
+        using (NoGc.Region())
+        {
+            Png.Write(picture, Stream.Null);
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            Png.Write(picture, Stream.Null);
+            allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        }
+
+        await Assert.That(allocated).IsLessThan(64L * 1024);
+    }
+
+    [Test]
+    [NotInParallel]
+    public async Task CompressingNoiseAllocatesOnlyOneLargeResult()
+    {
+        byte[] noise = new byte[256 * 1024];
+        new Random(33).NextBytes(noise);
+        long allocated;
+        byte[] compressed;
+        using (NoGc.Region())
+        {
+            Deflate.Compress(noise);
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            compressed = Deflate.Compress(noise);
+            allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        }
+
+        await Assert.That(allocated).IsLessThan(compressed.LongLength + (32 * 1024));
+        await Assert.That(Unpack(compressed).AsSpan().SequenceEqual(noise)).IsTrue();
+    }
+
+    [Test]
     [NotInParallel]
     public async Task WritingAnotherBlockReusesItsScratch()
     {

@@ -32,8 +32,8 @@ public sealed partial class TextEditor
     /// <summary>
     /// What the edits since <paramref name="textVersion"/> (a <see cref="TextVersion"/> read before) changed, as one
     /// stretch of the text, so what's worked out from a long text (its colours, an outline) is worked out again only
-    /// there. Null where that isn't known, as after <see cref="SetText"/>: read the whole text. Ask each time the text
-    /// is read, the first time too: edits are told apart only where they were asked about.
+    /// there. Null where that isn't known, as after <see cref="SetText(ReadOnlySpan{char})"/>: read the whole text.
+    /// Ask each time the text is read, the first time too: edits are told apart only where they were asked about.
     /// </summary>
     public TextChange? ChangeSince(int textVersion)
     {

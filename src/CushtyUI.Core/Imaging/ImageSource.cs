@@ -494,24 +494,24 @@ public sealed partial class ImageSource : IDisposable
     private static void Premultiply(Span<byte> pixels)
     {
         int offset = 0;
-        if (Vector128.IsHardwareAccelerated && BitConverter.IsLittleEndian)
+        if (Vector.IsHardwareAccelerated && BitConverter.IsLittleEndian)
         {
-            var mask = Vector128.Create(0xff000000u).AsByte();
-            for (; offset <= pixels.Length - Vector128<byte>.Count; offset += Vector128<byte>.Count)
+            var mask = new Vector<uint>(0xff000000u);
+            for (; offset <= pixels.Length - Vector<byte>.Count; offset += Vector<byte>.Count)
             {
-                var colours = Vector128.Create(pixels[offset..]);
+                var colours = new Vector<uint>(pixels[offset..]);
                 if ((colours & mask) == mask)
                 {
                     continue;
                 }
 
                 // Each pixel is two 16-bit lanes, RG and BA. Give each lane the same alpha factor.
-                Vector128<uint> alpha = colours.AsUInt32() >> 24;
-                Vector128<ushort> factors = (alpha | (alpha << 16)).AsUInt16();
+                Vector<uint> alpha = colours >> 24;
+                var factors = Vector.AsVectorUInt16(alpha | (alpha << 16));
                 // Scale the low and high bytes separately. 255 scaled by alpha restores the original alpha.
-                var redBlue = Scale(colours.AsUInt16() & Vector128.Create((ushort)255), factors);
-                var greenAlpha = Scale((colours | mask).AsUInt16() >> 8, factors);
-                (redBlue | (greenAlpha << 8)).AsByte().CopyTo(pixels[offset..]);
+                var redBlue = Scale(Vector.AsVectorUInt16(colours) & new Vector<ushort>(255), factors);
+                var greenAlpha = Scale(Vector.AsVectorUInt16(colours | mask) >> 8, factors);
+                Vector.AsVectorByte(redBlue | (greenAlpha << 8)).CopyTo(pixels[offset..]);
             }
         }
 
@@ -529,10 +529,10 @@ public sealed partial class ImageSource : IDisposable
         }
     }
 
-    private static Vector128<ushort> Scale(Vector128<ushort> colours, Vector128<ushort> factors)
+    private static Vector<ushort> Scale(Vector<ushort> colours, Vector<ushort> factors)
     {
         // Exact rounded division by 255 for products through 255 * 255; the biased sum still fits in 16 bits.
-        Vector128<ushort> biased = (colours * factors) + Vector128.Create((ushort)128);
+        Vector<ushort> biased = (colours * factors) + new Vector<ushort>(128);
         return (biased + (biased >> 8)) >> 8;
     }
 
@@ -558,17 +558,21 @@ public sealed partial class ImageSource : IDisposable
         return dst;
     }
 
-    private static void HalveRow(ReadOnlySpan<byte> top, ReadOnlySpan<byte> bottom, Span<byte> target)
+    // The film camera also halves a pair of rows, but always produces an opaque frame.
+    internal static void HalveRow(ReadOnlySpan<byte> top, ReadOnlySpan<byte> bottom, Span<byte> target,
+        bool opaque = false)
     {
         int offset = 0;
         if (Vector128.IsHardwareAccelerated)
         {
+            uint alpha = BitConverter.IsLittleEndian ? 0xff000000u : 0x000000ffu;
+            var mask = Vector128.Create(opaque ? alpha : 0u).AsByte();
             // Eight pixels from each row make four output pixels.
             for (; offset <= top.Length - 32; offset += 32)
             {
                 var low = Average(top[offset..], bottom[offset..]);
                 var high = Average(top[(offset + 16)..], bottom[(offset + 16)..]);
-                Vector128.Narrow(low, high).CopyTo(target[(offset / 2)..]);
+                (Vector128.Narrow(low, high) | mask).CopyTo(target[(offset / 2)..]);
             }
         }
 
@@ -580,6 +584,11 @@ public sealed partial class ImageSource : IDisposable
                 int sum = top[offset + channel] + top[right + channel]
                     + bottom[offset + channel] + bottom[right + channel];
                 target[(offset / 2) + channel] = (byte)((sum + 2) >> 2);
+            }
+
+            if (opaque)
+            {
+                target[(offset / 2) + 3] = 255;
             }
         }
     }

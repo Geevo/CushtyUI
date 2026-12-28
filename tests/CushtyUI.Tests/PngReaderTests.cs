@@ -9,6 +9,7 @@ public class PngReaderTests
     public async Task ReadingAllocatesOneImageOfPixels()
     {
         var picture = new RgbaImage(512, 512);
+        new Random(71).NextBytes(picture.Pixels);
         using var file = new MemoryStream(Png.Encode(picture));
         long allocated;
         using (NoGc.Region())
@@ -20,7 +21,7 @@ public class PngReaderTests
             allocated = GC.GetAllocatedBytesForCurrentThread() - before;
         }
 
-        // Allow room for the small compressed file and scratch space alongside a single MiB of pixels.
+        // The compressed file is over a MiB. Only the decoded pixels and a little scratch should be new.
         await Assert.That(allocated).IsLessThan(picture.Pixels.LongLength + (256 * 1024));
     }
 

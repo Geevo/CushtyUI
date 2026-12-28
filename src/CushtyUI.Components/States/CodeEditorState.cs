@@ -102,14 +102,7 @@ public sealed partial class CodeEditorState : ControlState
     /// </summary>
     public void SetText(ReadOnlySpan<char> text)
     {
-        if (text.Contains('\r'))
-        {
-            char[] code = text.ToArray();
-            int length = TextEditor.NormalizeNewlines(code);
-            text = code.AsSpan(0, length);
-        }
-
-        Editor.SetText(text);
+        Editor.SetText(text, normalizeNewlines: true);
         Editor.MoveTo(0);
         _closers.Clear();
     }

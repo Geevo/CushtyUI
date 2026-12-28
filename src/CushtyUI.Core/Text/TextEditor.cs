@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Globalization;
 
 namespace CushtyUI.Text;
@@ -80,7 +81,7 @@ public sealed partial class TextEditor(int capacity = 64)
     /// <summary>
     /// The text as a string, for app code (validation, saving, sending). It is made once per change of the text and
     /// kept, so reading it again allocates nothing; <see cref="Text"/> never allocates. Setting it is
-    /// <see cref="SetText"/>: the caret goes to the end and the undo history is forgotten.
+    /// <see cref="SetText(ReadOnlySpan{char})"/>: the caret goes to the end and the undo history is forgotten.
     /// </summary>
     public string Value
     {
@@ -180,8 +181,8 @@ public sealed partial class TextEditor(int capacity = 64)
 
     /// <summary>
     /// The field showing it is <c>ReadOnly()</c>: typing, pasting, cutting, deleting, undo and redo, a composition
-    /// and a spelling fix change nothing, where moving, selecting and copying still work. <see cref="SetText"/> still
-    /// sets the text, as the app's own.
+    /// and a spelling fix change nothing, where moving, selecting and copying still work.
+    /// <see cref="SetText(ReadOnlySpan{char})"/> still sets the text, as the app's own.
     /// </summary>
     public bool ReadOnly { get; internal set; }
 
@@ -230,7 +231,7 @@ public sealed partial class TextEditor(int capacity = 64)
 
     private bool _keepsUndo = true;
 
-    /// <summary>Which characters typing and pasting put in (<see cref="SetText"/> takes anything).</summary>
+    /// <summary>Which characters typing and pasting put in. Setting the text directly takes anything.</summary>
     public TextFilter Filter { get; set; }
 
     /// <summary>True if <paramref name="character"/> passes <paramref name="filter"/>.</summary>
@@ -255,13 +256,19 @@ public sealed partial class TextEditor(int capacity = 64)
     public bool CanRedo => _undone > 0;
 
     /// <summary>Replaces everything, puts the caret at the end and forgets the undo history.</summary>
-    public void SetText(ReadOnlySpan<char> text)
+    public void SetText(ReadOnlySpan<char> text) => SetText(text, normalizeNewlines: false);
+
+    /// <summary>
+    /// Replaces everything, puts the caret at the end and forgets the undo history. With
+    /// <paramref name="normalizeNewlines"/>, each CRLF and lone CR becomes LF in the editor's own buffer.
+    /// </summary>
+    public void SetText(ReadOnlySpan<char> text, bool normalizeNewlines)
     {
         ForgetEdits();
         _length = 0;
         EnsureCapacity(WithRoom(text.Length));
         text.CopyTo(_text);
-        _length = text.Length;
+        _length = normalizeNewlines ? NormalizeNewlines(_text.AsSpan(0, text.Length)) : text.Length;
         Caret = Anchor = _length;
         _editCount = _undone = _undoTop = 0;
         _preeditLength = 0;
@@ -545,24 +552,22 @@ public sealed partial class TextEditor(int capacity = 64)
     public static int NormalizeNewlines(Span<char> text)
     {
         int written = 0;
-        for (int i = 0; i < text.Length; i++)
+        Span<char> rest = text;
+        while (rest.IndexOf('\r') is int end && end >= 0)
         {
-            char character = text[i];
-            if (character == '\r')
+            rest[..end].CopyTo(text[written..]);
+            written += end;
+            rest = rest[(end + 1)..];
+            if (!rest.IsEmpty && rest[0] == '\n')
             {
-                bool pair = i + 1 < text.Length && text[i + 1] == '\n';
-                if (pair)
-                {
-                    i++;
-                }
-
-                character = '\n';
+                rest = rest[1..];
             }
 
-            text[written++] = character;
+            text[written++] = '\n';
         }
 
-        return written;
+        rest.CopyTo(text[written..]);
+        return written + rest.Length;
     }
 
     // Editing ----------------------------------------------------------------------------------
@@ -575,28 +580,45 @@ public sealed partial class TextEditor(int capacity = 64)
             return;
         }
 
-        if (Filter != TextFilter.None && text.Length > 0)
+        if (Filter == TextFilter.None || text.IsEmpty)
         {
-            Span<char> kept = text.Length <= 256 ? stackalloc char[text.Length] : new char[text.Length];
-            int keptLength = 0;
+            InsertCore(text);
+            return;
+        }
+
+        // Even at the limit a selection is deleted if any character passes the filter.
+        int room = MaxLength - (_length - (SelectionEnd - SelectionStart));
+        int limit = Math.Min(text.Length, Math.Max(1, room));
+        char[]? rented = null;
+        Span<char> kept = limit <= 256 ? stackalloc char[limit] : (rented = ArrayPool<char>.Shared.Rent(limit));
+        int keptLength = 0;
+        try
+        {
             foreach (char character in text)
             {
                 if (Accepts(Filter, character))
                 {
                     kept[keptLength++] = character;
+                    if (keptLength == limit)
+                    {
+                        break;
+                    }
                 }
             }
 
-            if (keptLength == 0)
+            if (keptLength != 0)
             {
-                return; // nothing of it goes in: the selection stays
+                InsertCore(kept[..keptLength]);
             }
-
-            InsertCore(kept[..keptLength]);
-            return;
         }
-
-        InsertCore(text);
+        finally
+        {
+            if (rented != null)
+            {
+                kept[..keptLength].Clear();
+                ArrayPool<char>.Shared.Return(rented);
+            }
+        }
     }
 
     private void InsertCore(ReadOnlySpan<char> text)
@@ -951,7 +973,15 @@ public sealed partial class TextEditor(int capacity = 64)
 
         // A long text grows by a quarter, not twice over.
         int grown = _text.Length >= LongText ? _text.Length + (_text.Length / 4) : _text.Length * 2;
-        Array.Resize(ref _text, Math.Max(grown, length));
+        int size = Math.Max(grown, length);
+        if (_length == 0)
+        {
+            _text = new char[size];
+        }
+        else
+        {
+            Array.Resize(ref _text, size);
+        }
     }
 
     private const int LongText = 1 << 20;
