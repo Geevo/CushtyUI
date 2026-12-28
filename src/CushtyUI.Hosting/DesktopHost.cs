@@ -6,7 +6,6 @@ using CushtyUI.Imaging;
 using CushtyUI.Motion;
 using CushtyUI.Platform;
 using CushtyUI.Platform.Linux;
-using CushtyUI.Platform.Sdl3;
 using CushtyUI.Text.FreeType;
 
 namespace CushtyUI.Hosting;

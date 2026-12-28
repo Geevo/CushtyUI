@@ -1,4 +1,4 @@
-namespace CushtyUI.Platform.Sdl3;
+namespace CushtyUI.Platform.Pacing;
 
 /// <summary>
 /// Frame pacing on the render thread: starts each frame of an animation, drag or burst of typing just before the

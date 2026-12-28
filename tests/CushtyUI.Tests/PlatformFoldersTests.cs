@@ -19,6 +19,7 @@ public partial class PlatformFoldersTests
         ("CushtyUI.Platform/Platform/Wayland", "CushtyUI.Platform.Wayland"),
         ("CushtyUI.Platform/Platform/X11", "CushtyUI.Platform.X11"),
         ("CushtyUI.Platform/Platform/Cocoa", "CushtyUI.Platform.Cocoa"),
+        ("CushtyUI.Platform/Platform/Pacing", "CushtyUI.Platform.Pacing"),
         ("CushtyUI.Platform/Graphics/SdlGpu", "CushtyUI.Graphics.SdlGpu"),
         ("CushtyUI.Platform/Platform/Sdl3", "CushtyUI.Platform.Sdl3"),
         ("CushtyUI.Platform/Platform/Win32", "CushtyUI.Platform.Win32"),

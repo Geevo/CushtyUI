@@ -2,9 +2,8 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using CushtyUI.Diagnostics;
 using CushtyUI.Platform;
-using CushtyUI.Platform.Pacing;
 
-namespace CushtyUI.Platform.Sdl3;
+namespace CushtyUI.Platform.Pacing;
 
 /// <summary>
 /// When frames reach the screen, from the compositor (Wayland's wp_presentation), and frame pacing built on it.

@@ -1,6 +1,5 @@
 using CushtyUI.Hosting;
 using CushtyUI.Platform.Pacing;
-using CushtyUI.Platform.Sdl3;
 using CushtyUI.Rendering;
 
 namespace CushtyUI.Tests;

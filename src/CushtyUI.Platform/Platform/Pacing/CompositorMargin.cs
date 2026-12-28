@@ -1,6 +1,6 @@
 using System.Diagnostics;
 
-namespace CushtyUI.Platform.Sdl3;
+namespace CushtyUI.Platform.Pacing;
 
 /// <summary>
 /// How long before a refresh the compositor needs a frame for that refresh to show it, learnt from when frames were

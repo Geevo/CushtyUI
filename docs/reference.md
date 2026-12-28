@@ -2177,6 +2177,7 @@ src/CushtyUI.Platform         what's asked of the system and the GPU, knowing Co
   Platform/Win32              CushtyUI's own windows and input on Windows
   Platform/Wayland, X11       the same on Linux, with what the two share in Platform/Linux
   Platform/Cocoa              the same on macOS
+  Platform/Pacing             when each frame starts, from DWM's timing on Windows and Wayland's presentation feedback
   Platform/Sdl3               SDL3's windows and input, in the tests' build alone: LibraryImport bindings, event translation
   Graphics/D3D11              Direct3D 11 renderer, the default on Windows
   Graphics/Vulkan             Vulkan renderer, the default on Linux

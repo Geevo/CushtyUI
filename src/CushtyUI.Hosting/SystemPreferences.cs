@@ -1,6 +1,5 @@
 using CushtyUI.Platform;
 using CushtyUI.Platform.AtSpi;
-using CushtyUI.Platform.Sdl3;
 
 namespace CushtyUI.Hosting;
 

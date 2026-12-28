@@ -2,9 +2,8 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using CushtyUI.Diagnostics;
 using CushtyUI.Platform;
-using CushtyUI.Platform.Pacing;
 
-namespace CushtyUI.Platform.Sdl3;
+namespace CushtyUI.Platform.Pacing;
 
 /// <summary>
 /// Frame pacing on Windows, from DWM's composition timing (<c>DwmGetCompositionTimingInfo</c>: the time of a vertical

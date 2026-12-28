@@ -5,7 +5,6 @@ using CushtyUI.Diagnostics;
 using CushtyUI.Motion;
 using CushtyUI.Platform;
 using CushtyUI.Platform.Pacing;
-using CushtyUI.Platform.Sdl3;
 using CushtyUI.Rendering;
 using CushtyUI.Text;
 
