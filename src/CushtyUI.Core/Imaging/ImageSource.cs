@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Runtime.Intrinsics;
 using CushtyUI.Diagnostics;
 using CushtyUI.Imaging.Codecs;
 
@@ -436,7 +437,7 @@ public sealed partial class ImageSource : IDisposable
     {
         if (straightAlpha)
         {
-            Premultiply(rgba);
+            Premultiply(rgba.AsSpan(0, width * height * 4));
         }
 
         int count = 1 + BitOperations.Log2((uint)Math.Max(width, height));
@@ -490,9 +491,31 @@ public sealed partial class ImageSource : IDisposable
         return picture;
     }
 
-    private static void Premultiply(byte[] pixels)
+    private static void Premultiply(Span<byte> pixels)
     {
-        for (int i = 0; i < pixels.Length; i += 4)
+        int offset = 0;
+        if (Vector128.IsHardwareAccelerated && BitConverter.IsLittleEndian)
+        {
+            var mask = Vector128.Create(0xff000000u).AsByte();
+            for (; offset <= pixels.Length - Vector128<byte>.Count; offset += Vector128<byte>.Count)
+            {
+                var colours = Vector128.Create(pixels[offset..]);
+                if ((colours & mask) == mask)
+                {
+                    continue;
+                }
+
+                // Each pixel is two 16-bit lanes, RG and BA. Give each lane the same alpha factor.
+                Vector128<uint> alpha = colours.AsUInt32() >> 24;
+                Vector128<ushort> factors = (alpha | (alpha << 16)).AsUInt16();
+                // Scale the low and high bytes separately. 255 scaled by alpha restores the original alpha.
+                var redBlue = Scale(colours.AsUInt16() & Vector128.Create((ushort)255), factors);
+                var greenAlpha = Scale((colours | mask).AsUInt16() >> 8, factors);
+                (redBlue | (greenAlpha << 8)).AsByte().CopyTo(pixels[offset..]);
+            }
+        }
+
+        for (int i = offset; i < pixels.Length; i += 4)
         {
             int alpha = pixels[i + 3];
             if (alpha == 255)
@@ -506,30 +529,72 @@ public sealed partial class ImageSource : IDisposable
         }
     }
 
+    private static Vector128<ushort> Scale(Vector128<ushort> colours, Vector128<ushort> factors)
+    {
+        // Exact rounded division by 255 for products through 255 * 255; the biased sum still fits in 16 bits.
+        Vector128<ushort> biased = (colours * factors) + Vector128.Create((ushort)128);
+        return (biased + (biased >> 8)) >> 8;
+    }
+
     private static byte[] Halve(ImageLevel src, int width, int height)
     {
         var dst = new byte[width * height * 4];
-        byte[] sourcePixels = src.Pixels;
-        int sourceWidth = src.Width, sourceHeight = src.Height;
+        if (src.Width == 1)
+        {
+            // One column has the same pairs in memory as one row.
+            ReadOnlySpan<byte> column = src.Pixels.AsSpan(0, src.Height * 4);
+            HalveRow(column, column, dst);
+            return dst;
+        }
+
+        int stride = src.Width * 4;
         for (int y = 0; y < height; y++)
         {
-            int y0 = Math.Min(sourceHeight - 1, y * 2), y1 = Math.Min(sourceHeight - 1, y * 2 + 1);
-            for (int x = 0; x < width; x++)
-            {
-                int x0 = Math.Min(sourceWidth - 1, x * 2), x1 = Math.Min(sourceWidth - 1, x * 2 + 1);
-                int topLeft = (y0 * sourceWidth + x0) * 4;
-                int topRight = (y0 * sourceWidth + x1) * 4;
-                int bottomLeft = (y1 * sourceWidth + x0) * 4;
-                int bottomRight = (y1 * sourceWidth + x1) * 4;
-                int target = (y * width + x) * 4;
-                for (int channel = 0; channel < 4; channel++)
-                {
-                    dst[target + channel] = (byte)((sourcePixels[topLeft + channel] + sourcePixels[topRight + channel]
-                        + sourcePixels[bottomLeft + channel] + sourcePixels[bottomRight + channel] + 2) >> 2);
-                }
-            }
+            ReadOnlySpan<byte> top = src.Pixels.AsSpan(y * 2 * stride, stride);
+            ReadOnlySpan<byte> bottom = src.Pixels.AsSpan(Math.Min(src.Height - 1, (y * 2) + 1) * stride, stride);
+            HalveRow(top, bottom, dst.AsSpan(y * width * 4, width * 4));
         }
 
         return dst;
+    }
+
+    private static void HalveRow(ReadOnlySpan<byte> top, ReadOnlySpan<byte> bottom, Span<byte> target)
+    {
+        int offset = 0;
+        if (Vector128.IsHardwareAccelerated)
+        {
+            // Eight pixels from each row make four output pixels.
+            for (; offset <= top.Length - 32; offset += 32)
+            {
+                var low = Average(top[offset..], bottom[offset..]);
+                var high = Average(top[(offset + 16)..], bottom[(offset + 16)..]);
+                Vector128.Narrow(low, high).CopyTo(target[(offset / 2)..]);
+            }
+        }
+
+        for (; offset < top.Length; offset += 8)
+        {
+            int right = Math.Min(offset + 4, top.Length - 4);
+            for (int channel = 0; channel < 4; channel++)
+            {
+                int sum = top[offset + channel] + top[right + channel]
+                    + bottom[offset + channel] + bottom[right + channel];
+                target[(offset / 2) + channel] = (byte)((sum + 2) >> 2);
+            }
+        }
+    }
+
+    private static Vector128<ushort> Average(ReadOnlySpan<byte> top, ReadOnlySpan<byte> bottom)
+    {
+        // Round once, after both rows have been added.
+        Vector128<ushort> sum = PairSums(Vector128.Create(top)) + PairSums(Vector128.Create(bottom));
+        return (sum + Vector128.Create((ushort)2)) >> 2;
+    }
+
+    private static Vector128<ushort> PairSums(Vector128<byte> pixels)
+    {
+        // Put the even pixels in the low half and the odd pixels in the high half.
+        Vector128<byte> pairs = Vector128.Shuffle(pixels.AsUInt32(), Vector128.Create(0u, 2, 1, 3)).AsByte();
+        return Vector128.WidenLower(pairs) + Vector128.WidenUpper(pairs);
     }
 }
