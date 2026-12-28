@@ -1,5 +1,4 @@
 using System.Runtime.InteropServices;
-using CushtyUI.Platform.Linux;
 
 namespace CushtyUI.Platform.Cocoa;
 
@@ -239,7 +238,7 @@ internal sealed unsafe partial class CocoaWebView
         string? mime = Objc.Send(response, Sel("MIMEType")) is var type and not 0 ? Objc.Text(type) : null;
         long expected = Objc.Send(response, Sel("expectedContentLength"));
         string folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
-        string path = LinuxWebView.FreePath(folder, Objc.Text(suggested));
+        string path = WebKitPage.FreePath(folder, Objc.Text(suggested));
         bool asks = (page._settings.Asks & WebAsks.Downloads) != 0;
         var shown = new WebDownload(address, Path.GetFileName(path), mime, expected >= 0 ? expected : null, path)
         {

@@ -1,6 +1,5 @@
 using System.Runtime.InteropServices;
 using System.Globalization;
-using CushtyUI.Platform.Linux;
 
 namespace CushtyUI.Platform.Cocoa;
 
@@ -76,7 +75,7 @@ internal sealed unsafe partial class CocoaWebView
         Objc.Call(content, Sel("addScriptMessageHandler:name:"), _delegate, Objc.String(BridgeName));
         Objc.Call(
             content, Sel("addScriptMessageHandler:contentWorld:name:"), _delegate, viewWorld, Objc.String(ViewName));
-        AddScript(content, LinuxWebView.Bridge, 0);
+        AddScript(content, WebKitPage.Bridge, 0);
         AddScript(content, ViewScript, viewWorld);
         if (_settings.StartScript is { } start)
         {
@@ -588,7 +587,7 @@ internal sealed unsafe partial class CocoaWebView
     }
 
     public void PostMessage(ReadOnlySpan<char> text) =>
-        RunScript("window.__cushtyui && window.__cushtyui(" + LinuxWebView.ScriptString(text) + ");");
+        RunScript("window.__cushtyui && window.__cushtyui(" + WebKitPage.ScriptString(text) + ");");
 
     public void RunScript(string script)
     {

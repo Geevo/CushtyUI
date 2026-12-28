@@ -8,31 +8,6 @@ namespace CushtyUI.Platform.Linux;
 // with.
 internal sealed unsafe partial class LinuxWebView
 {
-    // The page's side of the message bridge: cushtyui.postMessage(text) and cushtyui's message events, over WebKit's
-    // script message handler named cushtyui. What the app sends is delivered by __cushtyui, which the page can't
-    // replace.
-    internal const string Bridge = """
-        (() => {
-          const handlers = window.webkit && window.webkit.messageHandlers;
-          const host = handlers && handlers.cushtyui;
-          if (!host || window.cushtyui) return;
-          const target = new EventTarget();
-          const cushtyui = {
-            postMessage: text => host.postMessage(String(text)),
-            addEventListener: (type, listener) => target.addEventListener(type, listener),
-            removeEventListener: (type, listener) => target.removeEventListener(type, listener),
-            onmessage: null,
-          };
-          const deliver = data => {
-            const message = new MessageEvent('message', { data });
-            target.dispatchEvent(message);
-            if (typeof cushtyui.onmessage === 'function') cushtyui.onmessage(message);
-          };
-          Object.defineProperty(window, 'cushtyui', { value: Object.freeze(cushtyui) });
-          Object.defineProperty(window, '__cushtyui', { value: deliver });
-        })();
-        """;
-
     // ---- Made with the view, on the toolkit's thread -------------------------
 
     private void SetUp()
@@ -73,7 +48,7 @@ internal sealed unsafe partial class LinuxWebView
 
         Connect(manager, "script-message-received::cushtyui",
             (nint)(delegate* unmanaged<nint, nint, nint, void>)&MessageFromPage);
-        AddScript(manager, Bridge);
+        AddScript(manager, WebKitPage.Bridge);
         if (_settings.StartScript is { } start)
         {
             AddScript(manager, start);
@@ -256,7 +231,7 @@ internal sealed unsafe partial class LinuxWebView
     // ---- What the app asks ---------------------------------------------------
 
     public void PostMessage(ReadOnlySpan<char> text) =>
-        RunScriptNow("window.__cushtyui && window.__cushtyui(" + ScriptString(text) + ");");
+        RunScriptNow("window.__cushtyui && window.__cushtyui(" + WebKitPage.ScriptString(text) + ");");
 
     public void RunScript(string script) => RunScriptNow(script);
 
@@ -277,29 +252,4 @@ internal sealed unsafe partial class LinuxWebView
             }
         }
     });
-
-    // Text as a script's string literal: quotes, backslashes, controls, line and paragraph separators and each half
-    // of a surrogate pair escaped, so nothing in it ends the string or the script.
-    internal static string ScriptString(ReadOnlySpan<char> text)
-    {
-        var literal = new StringBuilder(text.Length + 2);
-        literal.Append('"');
-        foreach (char character in text)
-        {
-            if (character is '"' or '\\')
-            {
-                literal.Append('\\').Append(character);
-            }
-            else if (character < ' ' || character is '\u2028' or '\u2029' || char.IsSurrogate(character))
-            {
-                literal.Append("\\u").Append(((int)character).ToString("x4", null));
-            }
-            else
-            {
-                literal.Append(character);
-            }
-        }
-
-        return literal.Append('"').ToString();
-    }
 }

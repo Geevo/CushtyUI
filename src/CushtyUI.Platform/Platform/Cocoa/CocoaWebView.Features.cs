@@ -1,6 +1,5 @@
 using System.Runtime.InteropServices;
 using System.Globalization;
-using CushtyUI.Platform.Linux;
 
 namespace CushtyUI.Platform.Cocoa;
 
@@ -35,7 +34,7 @@ internal sealed unsafe partial class CocoaWebView
             return;
         }
 
-        string needle = LinuxWebView.ScriptString(text);
+        string needle = WebKitPage.ScriptString(text);
         string lower = matchCase ? "" : ".toLowerCase()";
         string count = $"(() => {{ const t = (document.body ? document.body.innerText : ''){lower}, ";
         count += $"n = {needle}{lower}; let c = 0; ";

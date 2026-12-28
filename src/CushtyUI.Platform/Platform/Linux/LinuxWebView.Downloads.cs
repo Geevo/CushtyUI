@@ -80,25 +80,6 @@ internal sealed unsafe partial class LinuxWebView
             : named;
     }
 
-    // Where a file named as the site suggests goes in a folder: its name, or "name (2).ext" past one there.
-    internal static string FreePath(string folder, string suggested)
-    {
-        string name = Path.GetFileName(suggested.Replace('\\', '/'));
-        if (name.Length == 0 || name is "." or "..")
-        {
-            name = "download";
-        }
-
-        string path = Path.Combine(folder, name);
-        string stem = Path.GetFileNameWithoutExtension(name), extension = Path.GetExtension(name);
-        for (int copy = 2; File.Exists(path) || Directory.Exists(path); copy++)
-        {
-            path = Path.Combine(folder, $"{stem} ({copy}){extension}");
-        }
-
-        return path;
-    }
-
     // One download, held from its start till it ends, its signals' data a handle to this.
     private sealed class LinuxDownload
     {
@@ -162,7 +143,7 @@ internal sealed unsafe partial class LinuxWebView
                 held._size = length > 0 ? (long)length : -1;
             }
 
-            string path = FreePath(DownloadsFolder(), name);
+            string path = WebKitPage.FreePath(DownloadsFolder(), name);
             if (!held._asks)
             {
                 held.SaveTo(path);
