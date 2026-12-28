@@ -1861,7 +1861,9 @@ exits 1.
 Diagnostics (any app): `CUSHTY_TEST_DEVICE_LOSS=<s>` forces a GPU device loss every `s` seconds to
 exercise recovery; `CUSHTY_TRACE_RESIZE=1` traces live resize;
 `CUSHTY_DEBUG_ACTIVE=1` lists the springs still moving each second; `CUSHTY_LAT_TRACE=1` prints why an input took
-more than 9 ms to reach the screen. On Wayland, frames are paced to the compositor's presentation times
+more than 9 ms to reach the screen; `CUSHTY_TRACE_ALLOC=1` prints each frame the render thread allocated in, and which
+part of the frame did; `CUSHTY_TRACE_X11=1` prints an X server's errors, its wheel and its close requests. On Wayland,
+frames are paced to the compositor's presentation times
 (`wp_presentation`), and the summary reports input→screen and submit→screen times from them. On Windows they are
 paced to DWM's refresh and presented without waiting for a vertical blank (Mailbox), one frame a refresh: a frame of an
 animation is sampled about its own work plus 1.5 ms before the refresh that shows it, and DWM takes it at its next
