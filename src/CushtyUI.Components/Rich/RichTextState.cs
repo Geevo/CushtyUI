@@ -307,7 +307,6 @@ public sealed partial class RichTextState : DocumentState, IClickTarget
     internal uint AttrAt(int index) => _attr[index];
     internal static RichMark Marks(uint attr) => MarksOf(attr);
     internal static int LinkId(uint attr) => LinkOf(attr);
-    internal static uint StyleBits(uint attr) => attr; // runs split where these differ
     internal string? LinkAddress(int id) => id == 0 ? null : _links[id - 1];
     internal ReadOnlySpan<char> RawText => _text.AsSpan(0, _length);
 

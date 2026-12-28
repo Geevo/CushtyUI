@@ -135,27 +135,6 @@ public sealed class VectorPath
         s_sweepAt = Math.Max(64, ById.Count * 2);
     }
 
-    /// <summary>How many paths are registered and not yet collected (tests).</summary>
-    internal static int LiveCount
-    {
-        get
-        {
-            lock (RegistryLock)
-            {
-                int live = 0;
-                foreach (WeakReference<VectorPath> reference in ById.Values)
-                {
-                    if (reference.TryGetTarget(out _))
-                    {
-                        live++;
-                    }
-                }
-
-                return live;
-            }
-        }
-    }
-
     /// <summary>
     /// Unique, positive; what the compositor is sent. 0 for a path made only to be rasterized once, which is kept
     /// nowhere (<see cref="PathBuilder.BuildUnregistered"/>).

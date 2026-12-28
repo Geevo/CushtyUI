@@ -259,9 +259,6 @@ public sealed class DateState : ControlState, IValueSource
     internal DateOnly CalendarFirst => DateOnly.FromDateTime(Calendar.MinSupportedDateTime);
     internal DateOnly CalendarLast => DateOnly.FromDateTime(Calendar.MaxSupportedDateTime);
 
-    // Whether the calendar holds the day: only those it holds can be put in a cell.
-    internal bool InCalendar(DateOnly day) => day >= CalendarFirst && day <= CalendarLast;
-
     // The day's number in its month, in the culture's calendar.
     /// <summary>Day of the month in the active calendar.</summary>
     public int DayOfMonth(DateOnly day) => Calendar.GetDayOfMonth(day.ToDateTime(TimeOnly.MinValue));
