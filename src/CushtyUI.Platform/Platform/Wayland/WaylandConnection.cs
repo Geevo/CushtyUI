@@ -13,6 +13,7 @@ internal static unsafe partial class WaylandConnection
 {
     public static nint Display { get; private set; }
     public static nint Compositor, WmBase, Seat, DataDeviceManager, DecorationManager, Viewporter, Exporter;
+    public static nint BlurManager;
     public static nint Shm, IconManager, Activation, WmDialog, PrimaryManager;
     public static nint FractionalScaleManager, CursorShapeManager, TextInputManager, OutputManager;
     private static uint s_seatVersion;
@@ -132,6 +133,9 @@ internal static unsafe partial class WaylandConnection
                         target.OnEvent((WaylandObject)kind, opcode, args);
                     }
 
+                    break;
+                case WaylandObject.BlurManager when opcode == 0:
+                    OnBlurCapabilities(args[0].Unsigned);
                     break;
                 case WaylandObject.Seat:
                     OnSeat(opcode, args);
@@ -269,6 +273,11 @@ internal static unsafe partial class WaylandConnection
         {
             PrimaryManager = Bind(name, WaylandProtocols.PrimaryManager, version, 1);
         }
+        else if (Wl.Is(interfaceName, "ext_background_effect_manager_v1"u8))
+        {
+            BlurManager = Bind(name, WaylandProtocols.BlurManager, version, 1);
+            Listen(BlurManager, WaylandObject.BlurManager);
+        }
         else if (Wl.Is(interfaceName, "zxdg_exporter_v2"u8))
         {
             Exporter = Bind(name, WaylandProtocols.Exporter, version, 1);
@@ -280,6 +289,26 @@ internal static unsafe partial class WaylandConnection
         else if (Wl.Is(interfaceName, "org_kde_kwin_server_decoration_manager"u8))
         {
             IsKWin = true;
+        }
+    }
+
+    /// <summary>The compositor blurs what is behind a surface that asks, now (it may stop, and say so).</summary>
+    public static bool BlursBehind { get; private set; }
+
+    // What the compositor can do behind a surface, said as it's bound and again when the user turns blur on or off.
+    private static void OnBlurCapabilities(uint capabilities)
+    {
+        const uint Blur = 1;
+        bool blurs = (capabilities & Blur) != 0;
+        if (blurs == BlursBehind)
+        {
+            return;
+        }
+
+        BlursBehind = blurs;
+        foreach (WaylandWindow window in Windows.Values)
+        {
+            Enqueue(new PlatformEvent { Kind = PlatformEventKind.WindowStateChanged, WindowId = window.Id });
         }
     }
 

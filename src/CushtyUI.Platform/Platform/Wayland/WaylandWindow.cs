@@ -788,6 +788,98 @@ internal sealed unsafe class WaylandWindow : IPlatformWindow
         {
             Wl.Destroy(region);
         }
+
+        SendBlur(margin, width, height);
+    }
+
+    // The desktop's blur behind the window, whose shape it has to be told: where a frame of our own has rounded
+    // corners it would show past them, a square corner of blur over the shadow.
+    private void SendBlur(int margin, int width, int height)
+    {
+        const int GetBackgroundEffect = 1, SetBlurRegion = 1, CreateRegion = 1;
+        if (!_blurred)
+        {
+            if (_blur != 0)
+            {
+                Wl.Request(_blur, SetBlurRegion, [WlArgument.Of((nint)0)]); // none
+            }
+
+            return;
+        }
+
+        if (_blur == 0)
+        {
+            _blur = Wl.Create(
+                WaylandConnection.BlurManager, GetBackgroundEffect, WaylandProtocols.Blur,
+                [default, WlArgument.Of(_surface)]);
+        }
+
+        nint region = Wl.Create(WaylandConnection.Compositor, CreateRegion, WaylandProtocols.Region, [default]);
+        if (WaylandConnection.IsKWin)
+        {
+            // KWin up to 6.8 measures the region from the window rather than from its surface, which starts at the
+            // shadow. It keeps the blur within the window itself, so a region past every edge is right either way.
+            AddRect(region, 0, 0, width + (2 * margin), height + (2 * margin));
+        }
+        else
+        {
+            AddWindowShape(region, margin, width, height);
+        }
+
+        Wl.Request(_blur, SetBlurRegion, [WlArgument.Of(region)]);
+        Wl.Destroy(region);
+    }
+
+    private void AddWindowShape(nint region, int margin, int width, int height)
+    {
+        int top = margin > 0 ? (int)MathF.Ceiling(Style.TopCorner) : 0;
+        int bottom = margin > 0 ? (int)MathF.Ceiling(Style.BottomCorner) : 0;
+        for (int row = 0; row < top; row++)
+        {
+            int inset = CornerInset(top, row);
+            AddRect(region, margin + inset, margin + row, width - (2 * inset), 1);
+        }
+
+        AddRect(region, margin, margin + top, width, height - top - bottom);
+        for (int row = 0; row < bottom; row++)
+        {
+            int inset = CornerInset(bottom, row);
+            AddRect(region, margin + inset, margin + height - 1 - row, width - (2 * inset), 1);
+        }
+    }
+
+    // How far in a corner's curve is, a row's middle down from its flat edge, rounded to stay within it.
+    internal static int CornerInset(int radius, int row)
+    {
+        float up = radius - row - 0.5f;
+        return (int)MathF.Ceiling(radius - MathF.Sqrt((radius * radius) - (up * up)));
+    }
+
+    private static void AddRect(nint region, int x, int y, int width, int height)
+    {
+        if (width > 0 && height > 0)
+        {
+            Wl.Request(region, 1,
+            [
+                WlArgument.Of(x), WlArgument.Of(y), WlArgument.Of(width), WlArgument.Of(height),
+            ]);
+        }
+    }
+
+    private nint _blur;
+    private bool _blurred;
+
+    /// <inheritdoc/>
+    public bool CanBlurDesktop => WaylandConnection.BlursBehind;
+
+    /// <inheritdoc/>
+    public void SetDesktopBlur(bool blurred)
+    {
+        lock (_frameLock)
+        {
+            _blurred = blurred;
+            _sentWidth = 0; // sent with the next frame, which draws the window to match
+        }
     }
 
     /// <summary>After the first frame is on screen a window opened maximized is maximized.</summary>
@@ -986,6 +1078,7 @@ internal sealed unsafe class WaylandWindow : IPlatformWindow
             Wl.Destroy(_dialog);
             Wl.Destroy(_iconBuffer);
             Wl.Destroy(_fractionalScale);
+            Wl.Destroy(_blur);
             Wl.Destroy(_viewport);
             Wl.Destroy(_decoration);
             Wl.Destroy(_toplevel);
