@@ -293,7 +293,7 @@ internal sealed unsafe partial class D3D11Renderer
         _colorAtlasTexture?.Release();
         _colorAtlasVersion = -1;
         _colorAtlasSource = null;
-        ReleaseDds(all: true);
+        BlockTextures.Release();
         _imageAtlasTexture?.Release();
         _imageAtlasVersion = -1;
         _imageAtlasSource = null;

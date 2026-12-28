@@ -23,6 +23,7 @@ internal sealed unsafe partial class MetalRenderer
         try
         {
             _queue = _gpu.TakeQueue();
+            LargestBlockImage = ReadsBlocks(_gpu.Device) ? LargestTextureSide : 0;
             _format = IsOffscreen ? Mtl.FormatRgba8 : Mtl.FormatBgra8;
             _pass = ObjC.Retain(ObjC.Send(ObjC.PassDescriptorClass, Sel.PassDescriptor));
             _colour = ObjC.Send(ObjC.Send(_pass, Sel.ColorAttachments), Sel.ObjectAtIndex, 0);
@@ -123,9 +124,12 @@ internal sealed unsafe partial class MetalRenderer
 
     // Copies whole rows of pixels into a texture, from its left edge, through a buffer of their own the GPU reads in
     // order with the frames.
-    private void Upload(nint texture, byte* rows, int rowBytes, int y, int width, int height)
+    private void Upload(nint texture, byte* rows, int rowBytes, int y, int width, int height) =>
+        Upload(texture, rows, rowBytes, (nint)rowBytes * height, y, width, height);
+
+    // The same where a row of bytes isn't a row of pixels: a compressed picture's holds four.
+    private void Upload(nint texture, byte* rows, int rowBytes, nint length, int y, int width, int height)
     {
-        nint length = (nint)rowBytes * height;
         nint staging = ObjC.Send(_gpu!.Device, Sel.NewBufferWithBytes, (nint)rows, length, Mtl.SharedWriteCombined);
         if (staging == 0)
         {
@@ -269,6 +273,7 @@ internal sealed unsafe partial class MetalRenderer
         _colorAtlasVersion = -1;
         _colorAtlasSource = null;
         ObjC.Release(ref _imageAtlasTexture);
+        BlockTextures.Release();
         _imageAtlasVersion = -1;
         _imageAtlasSource = null;
         ObjC.Release(ref _download);

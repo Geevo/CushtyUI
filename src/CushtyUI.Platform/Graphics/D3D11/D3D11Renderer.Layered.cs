@@ -228,6 +228,7 @@ internal sealed unsafe partial class D3D11Renderer
         EnsureTransformCapacity(transforms.Length);
         EnsureLiquidCapacity(scene.LiquidShapes.Length);
         SyncAtlases(glyphs, images);
+        _hasBlockImages = BlockTextures.Prepare(scene) > 0;
         bool useSceneTarget = PlanFrame(scene, clear, scale);
 
         UploadBuffer(_quadBuffer, quads);

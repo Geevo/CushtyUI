@@ -373,7 +373,7 @@ internal sealed class RenderLoop
             renderer = CreateRenderer(_initialWidth, _initialHeight, dwmPaces);
             _software = renderer.IsSoftware;
             _compositor.Software = _software;
-            _compositor.SupportsBlockImages = renderer.SupportsBlockImages;
+            _compositor.LargestBlockImage = renderer.LargestBlockImage;
             if (renderer.SupportsSurfaces)
             {
                 _compositor.MaxSurfaceSide = renderer.MaxTextureSide;

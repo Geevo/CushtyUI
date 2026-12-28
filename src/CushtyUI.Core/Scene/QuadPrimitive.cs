@@ -48,6 +48,16 @@ internal struct QuadPrimitive
     /// </summary>
     public Vector4 ClipRadii;
 
+    /// <summary>
+    /// Images only: the source whose compressed blocks are drawn, by id, or 0 for one in the atlas. Kept bit for bit
+    /// in <see cref="BorderWidth"/>, which an image has no other use for and the shader doesn't read for one.
+    /// </summary>
+    public int BlockImage
+    {
+        readonly get => BitConverter.SingleToInt32Bits(BorderWidth);
+        set => BorderWidth = BitConverter.Int32BitsToSingle(value);
+    }
+
     public const int SizeInBytes = 128;
     /// <summary>
     /// A rounded rect with a uniform solid border of <see cref="BorderWidth"/>. With <see cref="GlyphScale"/> 1

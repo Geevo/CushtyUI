@@ -82,6 +82,7 @@ internal sealed unsafe partial class VulkanRenderer : IRenderer
     public int PixelHeight => (int)_height;
     public bool ResizePending => _needsReconfigure;
     public uint MaxTextureSide => _gpu?.MaxImageSide ?? 0;
+    public uint LargestBlockImage => _gpu is { ReadsBlocks: true } gpu ? gpu.MaxImageSide : 0;
     public bool GpuTimingSupported => false;
     public SampleWindow? GpuTimes { get; set; }
     public long AtlasUploadBytes { get; private set; }
@@ -335,6 +336,7 @@ internal sealed unsafe partial class VulkanRenderer : IRenderer
         }
 
         SyncAtlases(glyphs, images);
+        _blockQuads = BlockTextures.Prepare(scene);
         bool useSceneTarget = PlanFrame(scene, clear, scale);
         Texture window = IsOffscreen ? _targetTexture! : _images[_imageIndex];
         Texture mainTarget = useSceneTarget ? _sceneTexture! : window;
@@ -414,24 +416,35 @@ internal sealed unsafe partial class VulkanRenderer : IRenderer
         BeginPass(pass.Clear ? _programs!.ClearPass : _programs!.LoadPass, target.Framebuffers[0], area, colour);
         if (_holes is { Count: > 0 } holes)
         {
-            holes.DrawPass(pass, scale);
+            holes.DrawPass(pass, quads, scale);
         }
         else if (pass.End > pass.Start)
         {
-            DrawQuads(pass, scale);
+            DrawQuads(pass, quads, scale);
         }
 
         Vk.CmdEndRenderPass(Commands);
     }
 
-    private void DrawQuads(in FramePlan.Pass pass, float scale)
+    private void DrawQuads(in FramePlan.Pass pass, ReadOnlySpan<QuadPrimitive> quads, float scale)
+    {
+        ulong images = pass.Surface == 0 ? _slots[_slotCursor].QuadSets[pass.Target] : _surfaces![pass.Surface].Set;
+        var runs = new ImageRuns(quads, pass.Start, pass.End, _blockQuads > 0);
+        while (runs.MoveNext())
+        {
+            ulong set = runs.Image == 0 ? images : PictureSet(BlockTextures[runs.Image], pass.Target);
+            DrawQuads(set, (uint)runs.Start, (uint)(runs.End - runs.Start), scale);
+        }
+    }
+
+    private void DrawQuads(ulong quadSet, uint first, uint count, float scale)
     {
         var globals = new Globals
         {
             ViewportWidth = _width,
             ViewportHeight = _height,
             Scale = scale,
-            FirstQuad = (uint)pass.Start,
+            FirstQuad = first,
             OriginX = Origin,
             OriginY = Origin,
         };
@@ -440,15 +453,14 @@ internal sealed unsafe partial class VulkanRenderer : IRenderer
         FrameSlot slot = _slots[_slotCursor];
         uint constants = WriteConstants(&globals, (uint)sizeof(Globals));
         uint* offsets = stackalloc uint[ConstantSets] { constants, constants };
-        ulong images = pass.Surface == 0 ? slot.QuadSets[pass.Target] : _surfaces![pass.Surface].Set;
         ulong* sets = stackalloc ulong[Sets]
         {
-            slot.VertexSet, slot.ConstantSet, images, slot.ConstantSet,
+            slot.VertexSet, slot.ConstantSet, quadSet, slot.ConstantSet,
         };
         SetViewport(_width, _height);
         Vk.CmdBindPipeline(Commands, 0, _programs!.QuadPipeline);
         Vk.CmdBindDescriptorSets(Commands, 0, _programs.QuadLayout, 0, Sets, sets, ConstantSets, offsets);
-        Vk.CmdDraw(Commands, 4, (uint)(pass.End - pass.Start), 0, 0);
+        Vk.CmdDraw(Commands, 4, count, 0, 0);
     }
 
     public void ForceDeviceLoss() => _lossReason = "forced";

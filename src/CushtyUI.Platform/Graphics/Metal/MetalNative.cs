@@ -189,6 +189,7 @@ internal static unsafe class ObjC
 internal static class Sel
 {
     public static nint Alloc, Init, Release, Retain, InitWithBytes, Utf8String, LocalizedDescription, RespondsTo;
+    public static nint ReadsBlocks;
     public static nint Name, NewCommandQueue, NewLibrary, NewFunction, NewPipeline, NewBuffer, NewBufferWithBytes;
     public static nint NewTexture, NewSampler, Contents, Count, ObjectAtIndex, IsLowPower, IsRemovable;
     public static nint CommandBuffer, RenderEncoder, BlitEncoder, Commit, WaitUntilCompleted, Status, Error, Code;
@@ -212,6 +213,7 @@ internal static class Sel
         Utf8String = ObjC.Selector("UTF8String");
         LocalizedDescription = ObjC.Selector("localizedDescription");
         RespondsTo = ObjC.Selector("respondsToSelector:");
+        ReadsBlocks = ObjC.Selector("supportsBCTextureCompression");
         Name = ObjC.Selector("name");
         NewCommandQueue = ObjC.Selector("newCommandQueue");
         NewLibrary = ObjC.Selector("newLibraryWithSource:options:error:");
@@ -296,6 +298,9 @@ internal static class Mtl
     public const nint FormatRgba8 = 70;
     public const nint FormatBgra8 = 80;
     public const nint FormatRgba16Float = 115;
+    public const nint FormatBc1 = 130;
+    public const nint FormatBc3 = 134;
+    public const nint FormatBc7 = 152;
 
     public const nint Texture2D = 2;
     public const nint Texture2DArray = 3;

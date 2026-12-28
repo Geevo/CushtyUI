@@ -77,6 +77,7 @@ internal sealed unsafe partial class MetalRenderer : IRenderer
     public int PixelHeight => (int)_height;
     public bool ResizePending => _needsReconfigure;
     public uint MaxTextureSide => LargestTextureSide;
+    public uint LargestBlockImage { get; private set; }
     public bool GpuTimingSupported => false;
     public SampleWindow? GpuTimes { get; set; }
     public long AtlasUploadBytes { get; private set; }
@@ -300,6 +301,7 @@ internal sealed unsafe partial class MetalRenderer : IRenderer
         }
 
         SyncAtlases(glyphs, images);
+        _hasBlockImages = BlockTextures.Prepare(scene) > 0;
         bool useSceneTarget = PlanFrame(scene, clear, scale);
 
         UploadBuffer(_quadBuffers[_slot], quads);
@@ -364,7 +366,7 @@ internal sealed unsafe partial class MetalRenderer : IRenderer
 
         if (pass.End > pass.Start)
         {
-            DrawQuads(encoder, pass, scale);
+            DrawQuads(encoder, pass, quads, scale);
         }
 
         ObjC.Call(encoder, Sel.EndEncoding);
@@ -383,20 +385,19 @@ internal sealed unsafe partial class MetalRenderer : IRenderer
     }
 
     // The pass's quads, or with an erase shape, that one shape cleared out of the target.
-    private void DrawQuads(nint encoder, in FramePlan.Pass pass, float scale, QuadPrimitive* erase = null)
+    private void DrawQuads(
+        nint encoder, in FramePlan.Pass pass, ReadOnlySpan<QuadPrimitive> quads, float scale,
+        QuadPrimitive* erase = null)
     {
         var globals = new Globals
         {
             ViewportWidth = _width,
             ViewportHeight = _height,
             Scale = scale,
-            FirstQuad = (uint)pass.Start,
             OriginX = Origin,
             OriginY = Origin,
         };
         ObjC.Call(encoder, Sel.SetPipeline, _gpu!.Pipeline(erase != null ? Shader.Erase : Shader.Quad, _format));
-        ObjC.Call(encoder, Sel.SetVertexBytes, (nint)(&globals), sizeof(Globals), 0);
-        ObjC.Call(encoder, Sel.SetFragmentBytes, (nint)(&globals), sizeof(Globals), 0);
         if (erase != null)
         {
             ObjC.Call(encoder, Sel.SetVertexBytes, (nint)erase, sizeof(QuadPrimitive), 1);
@@ -414,8 +415,6 @@ internal sealed unsafe partial class MetalRenderer : IRenderer
         ObjC.Call(encoder, Sel.SetFragmentBuffer, _liquidBuffers[_slot], 0, 4);
         ObjC.Call(encoder, Sel.SetFragmentTexture, _atlasTexture, 0);
         ObjC.Call(encoder, Sel.SetFragmentTexture, _colorAtlasTexture, 1);
-        nint image = pass.Surface == 0 ? _imageAtlasTexture : _surfaces![pass.Surface].Texture;
-        ObjC.Call(encoder, Sel.SetFragmentTexture, image, 2);
         ObjC.Call(encoder, Sel.SetFragmentTexture, _backdropTexture, 3);
         ObjC.Call(encoder, Sel.SetFragmentTexture, LayerSource(pass.Target), 4);
         nint nearest = _gpu.NearestSampler;
@@ -424,7 +423,17 @@ internal sealed unsafe partial class MetalRenderer : IRenderer
         ObjC.Call(encoder, Sel.SetFragmentSampler, nearest, 2);
         ObjC.Call(encoder, Sel.SetFragmentSampler, _gpu.LinearSampler, 3);
         ObjC.Call(encoder, Sel.SetFragmentSampler, nearest, 4);
-        ObjC.Call(encoder, Sel.Draw, Mtl.TriangleStrip, 0, 4, pass.End - pass.Start);
+        nint images = pass.Surface == 0 ? _imageAtlasTexture : _surfaces![pass.Surface].Texture;
+        var runs = new ImageRuns(quads, pass.Start, pass.End, _hasBlockImages && erase == null);
+        while (runs.MoveNext())
+        {
+            nint read = runs.Image == 0 ? images : BlockTextures[runs.Image];
+            ObjC.Call(encoder, Sel.SetFragmentTexture, read, 2);
+            globals.FirstQuad = (uint)runs.Start;
+            ObjC.Call(encoder, Sel.SetVertexBytes, (nint)(&globals), sizeof(Globals), 0);
+            ObjC.Call(encoder, Sel.SetFragmentBytes, (nint)(&globals), sizeof(Globals), 0);
+            ObjC.Call(encoder, Sel.Draw, Mtl.TriangleStrip, 0, 4, runs.End - runs.Start);
+        }
     }
 
     public void ForceDeviceLoss() => _lossReason = "forced";

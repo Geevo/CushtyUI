@@ -291,6 +291,49 @@ public class GpuSurfaceTests
     }
 
     [Test]
+    [NotInParallel("gles")]
+    [Arguments(RendererBackend.D3D11)]
+    [Arguments(RendererBackend.Vulkan)]
+    [Arguments(RendererBackend.Metal)]
+    [Arguments(RendererBackend.Gles)]
+    public async Task ASurfaceAndCompressedPicturesEachReadTheirOwnTexture(RendererBackend backend)
+    {
+        OwnRendererTests.SkipWithout(backend);
+        const int Side = 16;
+        byte[] file = DdsTests.FileWithBlocks(4, 4, 8, DdsTests.Bc1);
+        file[149] = 0x07; // the first colour's high byte: most of green
+        using ImageSource green = DdsTests.Ready(ImageSource.FromEncoded(file));
+        using var blue = ImageSource.FromPixels(1, 1, [0, 0, 255, 255]);
+        var calls = new Calls();
+        int[] channels = [1, 0, 1, 2, 0, 2]; // what each place shows: green, the surface's red, or blue
+        var app = new SceneApp(ui =>
+        {
+            for (int place = 0; place < channels.Length; place++)
+            {
+                Element<Msg> shown = channels[place] switch
+                {
+                    0 => ui.GpuSurface(calls.Open, true, id: place, label: "Surface"),
+                    1 => ui.Image(green, id: place, label: "Compressed"),
+                    _ => ui.Image(blue, id: place, label: "Blue"),
+                };
+                shown.Absolute(place * Side, 0).Size(Side, Side);
+            }
+        });
+        var options = new HeadlessOptions { Width = channels.Length * Side, Height = Side, Renderer = backend };
+        using var host = new HeadlessHost(app, options);
+        DdsTests.SkipWithoutBlocks(host);
+        host.Settle();
+        RgbaImage image = host.Capture();
+        for (int place = 0; place < channels.Length; place++)
+        {
+            byte[] pixel = image.Pixel((place * Side) + (Side / 2), Side / 2).ToArray();
+            await Assert.That((int)pixel[channels[place]]).IsGreaterThan(200);
+            await Assert.That((int)pixel[(channels[place] + 1) % 3]).IsLessThan(40);
+            await Assert.That((int)pixel[(channels[place] + 2) % 3]).IsLessThan(40);
+        }
+    }
+
+    [Test]
     public async Task NoRendererLeavesLayoutAndSemanticsWithoutAFrameLoop()
     {
         var calls = new Calls();

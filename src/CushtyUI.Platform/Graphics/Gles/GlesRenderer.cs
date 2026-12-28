@@ -76,6 +76,7 @@ internal sealed unsafe partial class GlesRenderer : IRenderer
     public int PixelHeight => (int)_height;
     public bool ResizePending => _needsReconfigure;
     public uint MaxTextureSide { get; private set; } = 4096;
+    public uint LargestBlockImage { get; private set; }
     public bool GpuTimingSupported => false;
     public SampleWindow? GpuTimes { get; set; }
     public long AtlasUploadBytes { get; private set; }
@@ -285,6 +286,7 @@ internal sealed unsafe partial class GlesRenderer : IRenderer
         }
 
         SyncAtlases(glyphs, images);
+        _hasBlockImages = BlockTextures.Prepare(scene) > 0;
         bool useSceneTarget = PlanFrame(scene, clear, scale);
 
         UploadData(_quadData, quads);
@@ -353,7 +355,7 @@ internal sealed unsafe partial class GlesRenderer : IRenderer
 
         if (pass.End > pass.Start)
         {
-            DrawQuads(pass, target, scale);
+            DrawQuads(pass, quads, target, scale);
         }
     }
 
@@ -364,26 +366,31 @@ internal sealed unsafe partial class GlesRenderer : IRenderer
         Gl.Scissor(x, row, Math.Max(0, width), Math.Max(0, height));
     }
 
-    private void DrawQuads(in FramePlan.Pass pass, uint target, float scale)
+    private void DrawQuads(in FramePlan.Pass pass, ReadOnlySpan<QuadPrimitive> quads, uint target, float scale)
     {
         Gl.UseProgram(_quadProgram);
         Gl.Enable(Gl.Blend);
         Gl.Uniform2f(_quadUniforms.Viewport, _width, _height);
         Gl.Uniform1f(_quadUniforms.Scale, scale);
-        Gl.Uniform1ui(_quadUniforms.FirstQuad, (uint)pass.Start);
         Gl.Uniform2f(_quadUniforms.Origin, Origin, Origin);
         Gl.Uniform2f(_quadUniforms.Window, target == 0 ? 1 : 0, _height);
         BindTexture(AtlasUnit, _atlasTexture!.Name, _nearestSampler);
         BindTexture(ColorAtlasUnit, _colorAtlasTexture!.Name, _nearestSampler);
-        uint image = pass.Surface == 0 ? _imageAtlasTexture!.Name : _surfaces![pass.Surface].Texture;
-        BindTexture(ImageAtlasUnit, image, _nearestSampler);
         BindTexture(BackdropUnit, _backdropTexture!.Name, _linearSampler, Gl.Texture2DArray);
         BindTexture(LayerUnit, LayerSource(pass.Target).Name, _nearestSampler);
         BindData(QuadUnit, 0, _quadData);
         BindData(TransformUnit, 1, _transformData);
         BindData(GlassUnit, 2, _glassData);
         BindData(LiquidUnit, 3, _liquidData);
-        Gl.DrawArraysInstanced(Gl.TriangleStrip, 0, 4, pass.End - pass.Start);
+        uint images = pass.Surface == 0 ? _imageAtlasTexture!.Name : _surfaces![pass.Surface].Texture;
+        var runs = new ImageRuns(quads, pass.Start, pass.End, _hasBlockImages);
+        while (runs.MoveNext())
+        {
+            uint read = runs.Image == 0 ? images : BlockTextures[runs.Image].Name;
+            BindTexture(ImageAtlasUnit, read, _nearestSampler);
+            Gl.Uniform1ui(_quadUniforms.FirstQuad, (uint)runs.Start);
+            Gl.DrawArraysInstanced(Gl.TriangleStrip, 0, 4, runs.End - runs.Start);
+        }
     }
 
     private void BindData(int unit, uint binding, in ShaderData data)

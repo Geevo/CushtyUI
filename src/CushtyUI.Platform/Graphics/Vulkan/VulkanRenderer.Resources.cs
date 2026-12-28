@@ -78,22 +78,22 @@ internal sealed unsafe partial class VulkanRenderer
         slot.Commands = commands;
         slot.Finished = _gpu.MakeFence();
         slot.ImageReady = _gpu.MakeSemaphore();
-        slot.VertexSet = MakeSet(_programs!.VertexSetLayout);
-        slot.ConstantSet = MakeSet(_programs.ConstantSetLayout);
+        slot.VertexSet = MakeSet(_descriptors, _programs!.VertexSetLayout);
+        slot.ConstantSet = MakeSet(_descriptors, _programs.ConstantSetLayout);
         foreach (ref ulong set in slot.QuadSets.AsSpan())
         {
-            set = MakeSet(_programs.QuadSetLayout);
+            set = MakeSet(_descriptors, _programs.QuadSetLayout);
         }
 
         foreach (ref ulong set in slot.BlurSets.AsSpan())
         {
-            set = MakeSet(_programs.BlurSetLayout);
+            set = MakeSet(_descriptors, _programs.BlurSetLayout);
         }
     }
 
-    private ulong MakeSet(ulong layout)
+    private ulong MakeSet(ulong pool, ulong layout)
     {
-        var info = new DescriptorSetInfo { Pool = _descriptors, Count = 1, Layouts = &layout };
+        var info = new DescriptorSetInfo { Pool = pool, Count = 1, Layouts = &layout };
         ulong set;
         Vk.Check(Vk.AllocateDescriptorSets(_gpu!.Device, &info, &set), "vkAllocateDescriptorSets");
         return set;
@@ -212,6 +212,7 @@ internal sealed unsafe partial class VulkanRenderer
         Retire(_atlasTexture);
         Retire(_colorAtlasTexture);
         Retire(_imageAtlasTexture);
+        BlockTextures.Release();
         Retire(ref _download);
         _atlasVersion = _colorAtlasVersion = _imageAtlasVersion = -1;
         _atlasSource = null;
@@ -230,6 +231,7 @@ internal sealed unsafe partial class VulkanRenderer
         _slotCursor = 0;
         Vk.DestroyDescriptorPool(device, _descriptors, 0);
         _descriptors = 0;
+        ReleasePictureSets();
         if (_surface != 0)
         {
             Vk.DestroySurface(Gpu.Instance, _surface, 0);

@@ -21,6 +21,9 @@ internal static unsafe class Vk
     public const int FormatRgba8 = 37;
     public const int FormatBgra8 = 44;
     public const int FormatRgba16Float = 97;
+    public const int FormatBc1 = 133;
+    public const int FormatBc3 = 137;
+    public const int FormatBc7 = 145;
 
     public const int LayoutUndefined = 0;
     public const int LayoutGeneral = 1;
@@ -85,6 +88,7 @@ internal static unsafe class Vk
 
     public static delegate* unmanaged<nint, uint*, nint*, int> EnumeratePhysicalDevices;
     public static delegate* unmanaged<nint, PhysicalDeviceProperties*, void> GetPhysicalDeviceProperties;
+    public static delegate* unmanaged<nint, PhysicalDeviceFeatures*, void> GetPhysicalDeviceFeatures;
     public static delegate* unmanaged<nint, PhysicalDeviceMemory*, void> GetPhysicalDeviceMemory;
     public static delegate* unmanaged<nint, uint*, QueueFamily*, void> GetQueueFamilies;
     public static delegate* unmanaged<nint, DeviceInfo*, nint, nint*, int> CreateDevice;
@@ -237,6 +241,8 @@ internal static unsafe class Vk
             Find(instance, "vkEnumeratePhysicalDevices"u8);
         GetPhysicalDeviceProperties = (delegate* unmanaged<nint, PhysicalDeviceProperties*, void>)
             Find(instance, "vkGetPhysicalDeviceProperties"u8);
+        GetPhysicalDeviceFeatures = (delegate* unmanaged<nint, PhysicalDeviceFeatures*, void>)
+            Find(instance, "vkGetPhysicalDeviceFeatures"u8);
         GetPhysicalDeviceMemory = (delegate* unmanaged<nint, PhysicalDeviceMemory*, void>)
             Find(instance, "vkGetPhysicalDeviceMemoryProperties"u8);
         GetQueueFamilies = (delegate* unmanaged<nint, uint*, QueueFamily*, void>)

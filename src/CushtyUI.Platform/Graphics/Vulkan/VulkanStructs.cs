@@ -98,7 +98,15 @@ internal unsafe struct DeviceInfo()
     public byte** Layers;
     public uint ExtensionCount;
     public byte** Extensions;
-    public void* Features;
+    public PhysicalDeviceFeatures* Features;
+}
+
+/// <summary>VkPhysicalDeviceFeatures: 55 switches of four bytes, of which one matters here.</summary>
+[StructLayout(LayoutKind.Explicit, Size = 55 * sizeof(uint))]
+internal struct PhysicalDeviceFeatures
+{
+    [FieldOffset(22 * sizeof(uint))]
+    public uint TextureCompressionBc;
 }
 
 [StructLayout(LayoutKind.Sequential)]

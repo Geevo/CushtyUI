@@ -40,6 +40,9 @@ internal sealed unsafe partial class GlesRenderer
         string extensions = Gl.Text(Gl.Extensions);
         _halfFloatTargets = extensions.Contains("GL_EXT_color_buffer_float", StringComparison.Ordinal)
             || extensions.Contains("GL_EXT_color_buffer_half_float", StringComparison.Ordinal);
+        bool readsBlocks = extensions.Contains("GL_EXT_texture_compression_s3tc", StringComparison.Ordinal)
+            && extensions.Contains("GL_EXT_texture_compression_bptc", StringComparison.Ordinal);
+        LargestBlockImage = readsBlocks ? MaxTextureSide : 0;
 
         _dataBuffers = HasDataBuffers();
         _quadProgram = MakeProgram("quad", _dataBuffers);
@@ -416,6 +419,7 @@ internal sealed unsafe partial class GlesRenderer
         data.Name = name;
         data.Capacity = capacity;
         data.TexelsPerItem = texelsPerItem;
+        data.IsBuffer = false; // it was one if the device this replaces had them
     }
 
     // Whole rows in one upload and what is left of the last in another.
@@ -495,6 +499,7 @@ internal sealed unsafe partial class GlesRenderer
             _atlasTexture?.Release();
             _colorAtlasTexture?.Release();
             _imageAtlasTexture?.Release();
+            _blockTextures?.Release();
             for (int i = 0; i < FramesInFlight; i++)
             {
                 if (_frameFences[i] != 0)
@@ -519,6 +524,7 @@ internal sealed unsafe partial class GlesRenderer
         _atlasSource = null;
         _colorAtlasSource = null;
         _imageAtlasSource = null;
+        _blockTextures = null; // a lost context took its textures with it
         _quadProgram = _blurProgram = _vertexArray = _nearestSampler = _linearSampler = 0;
         ReleaseContext();
     }

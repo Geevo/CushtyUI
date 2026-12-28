@@ -518,6 +518,10 @@ For a single 2D DDS texture in BC1, BC3 or BC7 (including DXT1 and DXT5), you ca
 pixels at which you plan to draw it. Both loaders pick the smallest mip that covers that size. Without a
 size they use the full image. Other formats ignore the hint.
 
+These pictures stay compressed in the GPU's memory, where BC1 takes an eighth of the room and BC3 and BC7 a
+quarter. A GPU that can't read them, and a browser, gets them unpacked, where several large ones at once can be
+drawn softer.
+
 ```csharp
 ImageSource portrait = ImageSource.FromEncoded(bytes, width: 160, height: 200);
 ImageSource logo = ImageSource.Load("logo.dds", width: 96, height: 64, density: 2);
