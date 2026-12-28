@@ -274,7 +274,7 @@ internal sealed class DesktopLoop : IDisposable
             for (int i = 0; i < open.Count; i++)
             {
                 open[i].HadEvents = true;
-                open[i].Ui.SystemAccent = DesktopPlatform.SystemAccent; // a change of accent comes as this too
+                open[i].Ui.SystemAccent = _preferences.Accent; // a change of accent comes as this too
                 WindowEvents.Deliver(open[i].App, open[i].Ui, in platformEvent);
             }
 

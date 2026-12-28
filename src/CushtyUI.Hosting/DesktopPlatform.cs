@@ -363,7 +363,10 @@ internal static class DesktopPlatform
         }
     }
 
-    /// <summary>The accent colour the user picked for the whole system: Windows' and a Mac's; null elsewhere.</summary>
+    /// <summary>
+    /// The accent colour the user picked for the whole system: Windows' and a Mac's; null elsewhere, where the
+    /// settings portal gives it (<see cref="SystemPreferences.Accent"/>).
+    /// </summary>
     public static ColorF? SystemAccent
     {
         get

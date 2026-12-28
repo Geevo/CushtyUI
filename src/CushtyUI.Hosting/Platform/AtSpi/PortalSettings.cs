@@ -20,7 +20,8 @@ internal static class PortalSettings
     }
 
     /// <summary>
-    /// A setting as what it is: a string, bool, double, uint or int; null as for <see cref="ReadString"/>.
+    /// A setting as what it is: a string, bool, double, uint or int, or three doubles together (a colour); null as
+    /// for <see cref="ReadString"/>.
     /// </summary>
     public static object? Read(string settingsNamespace, string key, int timeoutMs = 250)
     {
@@ -75,8 +76,27 @@ internal static class PortalSettings
             DBusType.Double => reader.Double(),
             DBusType.UInt32 => reader.UInt32(),
             DBusType.Int32 => reader.Int32(),
+            DBusType.Struct => ThreeDoubles(reader),
             _ => null,
         };
+    }
+
+    /// <summary>The struct at the reader as three doubles, a colour's; null for one that holds anything else.</summary>
+    private static object? ThreeDoubles(DBusReader reader)
+    {
+        reader.Enter();
+        Span<double> values = stackalloc double[3];
+        for (int i = 0; i < values.Length; i++)
+        {
+            if (reader.Type != DBusType.Double)
+            {
+                return null;
+            }
+
+            values[i] = reader.Double();
+        }
+
+        return reader.Type == DBusType.Invalid ? (values[0], values[1], values[2]) : null;
     }
 
     /// <summary>

@@ -114,9 +114,9 @@ public sealed class UiContext : ICompositorSink
     public CushtyUI.SystemTheme SystemTheme { get; set; }
 
     /// <summary>
-    /// The accent colour the user picked for the whole system, where there is one (Windows, macOS), null elsewhere;
-    /// kept current by the host as <see cref="SystemTheme"/> is, a change heard as it is.
-    /// <c>Theme = Theme.System.WithAccent(colour)</c> takes it.
+    /// The accent colour the user picked for the whole system, where there is one (Windows, macOS and a Linux desktop
+    /// whose settings portal gives one), null elsewhere; kept current by the host as <see cref="SystemTheme"/> is, a
+    /// change heard as it is. <c>Theme = Theme.System.WithAccent(colour)</c> takes it.
     /// </summary>
     public ColorF? SystemAccent { get; set; }
 

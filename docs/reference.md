@@ -172,6 +172,8 @@ the state changes, so none re-runs `Render`.
   page's times the system's (`TextScale`, 0.5 to 3), and the system asking for less motion holds
   `ReducedMotion` on whatever the app set. They're read off the app's thread and followed as they change; headless,
   `textscale 1.5` and `motion reduced` play the system (`HeadlessOptions.TextScale`, `host.SetSystemPreferences`).
+  The accent colour the user picked for the whole system is `Context.SystemAccent` (Linux's portal gives it as
+  `accent-color`), null where there is none: `Theme = Theme.System.WithAccent(accent)` takes it.
 - **Motion is on by default, one rule for every element.** What moves or changes size springs on the theme's
   spring, colours fade, what comes in fades in and what goes fades out where it was, rows of a virtual list
   included, and a theme change fades. What comes into a row or column with something after it grows into the

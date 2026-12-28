@@ -4,12 +4,12 @@ using CushtyUI.Platform.AtSpi;
 namespace CushtyUI.Hosting;
 
 /// <summary>
-/// The OS's reduced motion and text size, read off the app's thread and followed as they change: on Linux from the
-/// settings portal (<c>org.freedesktop.appearance reduced-motion</c>, GNOME's <c>enable-animations</c> and
-/// <c>text-scaling-factor</c>, which KDE's portal gives from its own settings too), on Windows from its settings as a
-/// window is activated. The host applies them to every window's <see cref="UiContext"/>. GNOME's window button layout
-/// (<c>org.gnome.desktop.wm.preferences button-layout</c>) is read with them, so the first window doesn't wait on a
-/// portal call of its own for it.
+/// The OS's reduced motion, text size and accent colour, read off the app's thread and followed as they change: on
+/// Linux from the settings portal (<c>org.freedesktop.appearance</c>'s <c>reduced-motion</c> and <c>accent-color</c>,
+/// GNOME's <c>enable-animations</c> and <c>text-scaling-factor</c>, which KDE's portal gives from its own settings
+/// too), on Windows from its settings as a window is activated. The host applies them to every window's
+/// <see cref="UiContext"/>. GNOME's window button layout (<c>org.gnome.desktop.wm.preferences button-layout</c>) is
+/// read with them, so the first window doesn't wait on a portal call of its own for it.
 /// </summary>
 internal sealed class SystemPreferences : IDisposable
 {
@@ -32,6 +32,7 @@ internal sealed class SystemPreferences : IDisposable
     private bool _portalReducedMotion, _animationsOff;
     private float _textScale = 1;
     private string? _buttonLayout;
+    private ColorF? _portalAccent;
     private int _version;
     private int _applied;
 
@@ -44,6 +45,7 @@ internal sealed class SystemPreferences : IDisposable
             (string, string)[] keys =
             [
                 (Appearance, "reduced-motion"),
+                (Appearance, "accent-color"),
                 (GnomeInterface, "enable-animations"),
                 (GnomeInterface, "text-scaling-factor"),
                 (GnomeWindowManager, "button-layout"),
@@ -91,6 +93,26 @@ internal sealed class SystemPreferences : IDisposable
             lock (_gate)
             {
                 return _textScale;
+            }
+        }
+    }
+
+    /// <summary>
+    /// The accent colour the user picked for the whole system; null where there is none. On Linux it is the portal's,
+    /// elsewhere the platform's own.
+    /// </summary>
+    public ColorF? Accent
+    {
+        get
+        {
+            if (!OperatingSystem.IsLinux())
+            {
+                return DesktopPlatform.SystemAccent;
+            }
+
+            lock (_gate)
+            {
+                return _portalAccent;
             }
         }
     }
@@ -168,6 +190,9 @@ internal sealed class SystemPreferences : IDisposable
                 case "reduced-motion" when settingsNamespace == Appearance:
                     _portalReducedMotion = value is uint reduce && reduce == 1; // 0 no preference, 1 reduce
                     break;
+                case "accent-color" when settingsNamespace == Appearance:
+                    _portalAccent = AccentFrom(value);
+                    break;
                 case "enable-animations":
                     _animationsOff = value is false;
                     break;
@@ -189,9 +214,20 @@ internal sealed class SystemPreferences : IDisposable
         _wake?.Invoke();
     }
 
+    /// <summary>
+    /// The portal's red, green and blue from 0 to 1; anything outside that is how a desktop says it has no accent.
+    /// </summary>
+    private static ColorF? AccentFrom(object? value)
+    {
+        return value is (double red and >= 0 and <= 1, double green and >= 0 and <= 1, double blue and >= 0 and <= 1)
+            ? new ColorF((float)red, (float)green, (float)blue)
+            : null;
+    }
+
     /// <summary>Gives a new window the values as they are.</summary>
     public void ApplyTo(UiContext ui)
     {
+        ui.SystemAccent = Accent;
         lock (_gate)
         {
             ui.SystemReducedMotion = _portalReducedMotion || _animationsOff;
