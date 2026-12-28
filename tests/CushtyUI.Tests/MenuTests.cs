@@ -43,6 +43,7 @@ public class MenuTests
     [Arguments(Role.RadioButton)]
     [Arguments(Role.Checkbox)]
     [Arguments(Role.CheckMenuItem)]
+    [Arguments(Role.RadioMenuItem)]
     public async Task EnterPicksACheckedItemOfAMenuWhateverItsRole(Role role)
     {
         using FontLibrary fonts = Headless.BundledFonts();
@@ -60,6 +61,31 @@ public class MenuTests
         host.Focus("Dark", role);
         host.Key(Keys.Enter);
         await Assert.That(picked).IsEqualTo(1);
+    }
+
+    // A role given in the call left the item unchecked, whatever it was given.
+    [Test]
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task AMenuItemKeepsItsCheckWithARoleGivenInTheCall(bool dark)
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new SceneApp(ui =>
+        {
+            using (ui.Column(id: 1).Absolute(20, 20).Size(80, 28))
+            using (ui.Menu().OnDismiss(Msg.None))
+            {
+                ui.MenuCheck("Dark", dark, Msg.Toggle, role: Role.RadioMenuItem);
+            }
+        });
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 480, Height = 320, Fonts = fonts });
+        host.Settle();
+        SemanticNode item = host.Find("Dark", Role.RadioMenuItem);
+        await Assert.That(item.Is(SemanticState.Checked)).IsEqualTo(dark);
+        var said = new StringWriter();
+        HeadlessScript.Execute(
+            host, new StringReader("actions \"Dark\" radiomenuitem\n"), said, interactive: false);
+        await Assert.That(said.ToString()).Contains("click, Space or Enter");
     }
 
     private static RectF At(HeadlessHost host, IconMenuApp app, int visual)

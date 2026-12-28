@@ -108,7 +108,7 @@ internal sealed unsafe partial class CocoaAccessibilityBridge
         Role.ScrollView => ("AXScrollArea", null),
         Role.Menu => ("AXMenu", null),
         Role.MenuBar => ("AXMenuBar", null),
-        Role.MenuItem or Role.CheckMenuItem => ("AXMenuItem", null),
+        Role.MenuItem or Role.CheckMenuItem or Role.RadioMenuItem => ("AXMenuItem", null),
         Role.TabList => ("AXTabGroup", null),
         Role.Tab => ("AXRadioButton", "AXTabButton"),
         Role.Tree => ("AXOutline", null),
@@ -133,7 +133,7 @@ internal sealed unsafe partial class CocoaAccessibilityBridge
 
     // What a press does something to: a click on it, as the app's own input.
     private static bool Pressable(Role role) => role is Role.Button or Role.Link or Role.MenuItem
-        or Role.CheckMenuItem or Role.Checkbox or Role.Switch or Role.RadioButton or Role.Tab
+        or Role.CheckMenuItem or Role.RadioMenuItem or Role.Checkbox or Role.Switch or Role.RadioButton or Role.Tab
         or Role.Option or Role.ComboBox or Role.TreeItem or Role.ListItem or Role.TableRow;
 
     private static bool Ranged(Role role) =>
@@ -249,7 +249,7 @@ internal sealed unsafe partial class CocoaAccessibilityBridge
             return node.Is(SemanticState.Checked) ? 1 : 0;
         }
 
-        if (role is Role.RadioButton or Role.Tab)
+        if (role is Role.RadioButton or Role.RadioMenuItem or Role.Tab)
         {
             return node.Is(SemanticState.Checked) || node.Is(SemanticState.Selected) ? 1 : 0;
         }

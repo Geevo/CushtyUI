@@ -687,8 +687,10 @@ internal sealed partial class ElementTree<TMsg> : IElementInspector
         }
         else if (node.HasClick)
         {
-            // Space presses what has the focus, Enter all but a checkbox or radio button (Enter is the dialog's)
-            string press = node.Role is Role.Checkbox or Role.RadioButton ? "click or Space" : "click, Space or Enter";
+            // Space presses what has the focus, Enter all but a checkbox or radio button (Enter is the dialog's), and
+            // in a menu those too
+            bool enterIsTheDialogs = node.Role is Role.Checkbox or Role.RadioButton && !IsInMenu(index);
+            string press = enterIsTheDialogs ? "click or Space" : "click, Space or Enter";
             string click = IsFocusable(index) ? press : "click";
             into.Add(new(click, ActionName(ClickRuns(index)), index));
             if (!node.Shortcut.IsNone)

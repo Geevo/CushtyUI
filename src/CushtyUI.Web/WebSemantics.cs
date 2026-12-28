@@ -492,6 +492,7 @@ public sealed class WebSemantics
         Role.Menu => "menu",
         Role.MenuItem => "menuitem",
         Role.CheckMenuItem => "menuitemcheckbox",
+        Role.RadioMenuItem => "menuitemradio",
         Role.MenuBar => "menubar",
         Role.Tooltip => "tooltip",
         Role.Image => "img",

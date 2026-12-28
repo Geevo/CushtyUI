@@ -167,7 +167,7 @@ internal sealed partial class ElementTree<TMsg>
         or Role.Switch or Role.Slider or Role.TextField or Role.Tooltip or Role.Image or Role.Link
         or Role.RadioButton or Role.Tab or Role.Option or Role.ComboBox or Role.ProgressBar or Role.CheckMenuItem
         or Role.Separator or Role.TreeItem or Role.TableCell or Role.ColumnHeader or Role.SpinButton
-        or Role.PasswordText;
+        or Role.PasswordText or Role.RadioMenuItem;
 
     private Role EffectiveRole(int index, bool inMenu)
     {
@@ -1053,7 +1053,7 @@ internal sealed partial class ElementTree<TMsg>
             }
 
             Role role = EffectiveRole(child, inMenu: false);
-            if (role is Role.MenuItem or Role.CheckMenuItem)
+            if (role is Role.MenuItem or Role.CheckMenuItem or Role.RadioMenuItem)
             {
                 HashText(child, ref hash);
                 hash.Add('\n');

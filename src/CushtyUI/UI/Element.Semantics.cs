@@ -43,10 +43,20 @@ public readonly partial struct Element<TMsg> where TMsg : struct
 
     /// <summary>
     /// Sets what the element is for accessibility and tools, overriding the role worked out from how it was
-    /// built. <paramref name="isChecked"/> is the state of a checkbox or switch. <see cref="Role.Decoration"/>
-    /// leaves the element and its subtree out of the semantic tree.
+    /// built, and keeping whether it is checked. <see cref="Role.Decoration"/> leaves the element and its subtree out
+    /// of the semantic tree.
     /// </summary>
-    public Element<TMsg> Role(Role role, bool isChecked = false)
+    public Element<TMsg> Role(Role role)
+    {
+        SemanticsPart.Role = role;
+        return this;
+    }
+
+    /// <summary>
+    /// Sets what the element is for accessibility and tools, and whether it is checked: for a checkbox, a switch or a
+    /// radio button of the app's own.
+    /// </summary>
+    public Element<TMsg> Role(Role role, bool isChecked)
     {
         SemanticsPart.Role = role;
         ControlPart.Checked = isChecked;

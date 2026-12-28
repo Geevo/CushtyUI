@@ -1367,7 +1367,7 @@ export const SemanticAction = Object.freeze({
     Focus: 0, Activate: 1, SetValue: 2, ReplaceText: 3, Select: 4, Expand: 5, Collapse: 6, ScrollIntoView: 7,
 });
 
-const CHECKABLE = new Set(["checkbox", "switch", "radio", "menuitemcheckbox"]);
+const CHECKABLE = new Set(["checkbox", "switch", "radio", "menuitemcheckbox", "menuitemradio"]);
 const SELECTABLE = new Set(["tab", "option", "row", "treeitem", "gridcell"]);
 const POPUP = new Set(["combobox", "menuitem", "button"]);
 

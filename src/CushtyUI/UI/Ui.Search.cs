@@ -90,5 +90,6 @@ public sealed partial class Ui<TMsg>
     // A control whose words, its own and those inside it, are its name: what a search finds is the control.
     private static bool IsNamedControl(Role role) => role is Role.Button or Role.Checkbox or Role.Switch or Role.Slider
         or Role.TextField or Role.Link or Role.RadioButton or Role.Tab or Role.Option or Role.ComboBox
-        or Role.MenuItem or Role.CheckMenuItem or Role.ListItem or Role.TreeItem or Role.SpinButton;
+        or Role.MenuItem or Role.CheckMenuItem or Role.RadioMenuItem or Role.ListItem or Role.TreeItem
+        or Role.SpinButton;
 }

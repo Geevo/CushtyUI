@@ -126,6 +126,10 @@ public class WebSemanticsTests
         await Allocations.AssertNone(worst);
     }
 
+    [Test]
+    public async Task AMenusChoiceIsARadioItemOfTheMenu() =>
+        await Assert.That(WebSemantics.AriaRole(Role.RadioMenuItem)).IsEqualTo("menuitemradio");
+
     // Scrolling moves elements without the tree describing itself differently: their new bounds are sent on their own,
     // the rows scrolled out of the list's clip too, so the page's elements stay over what is drawn.
     [Test]

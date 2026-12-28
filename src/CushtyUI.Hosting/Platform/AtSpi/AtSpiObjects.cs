@@ -488,6 +488,7 @@ internal sealed partial class AtSpiBridge
             Role.Link => (88, "link"),
             Role.Group => (39, "panel"),
             Role.RadioButton => (44, "radio button"),
+            Role.RadioMenuItem => (45, "radio menu item"),
             Role.RadioGroup => (99, "grouping"),
             Role.ComboBox => (11, "combo box"),
             Role.ListBox => (98, "list box"),
@@ -588,7 +589,7 @@ internal sealed partial class AtSpiBridge
                 }
 
                 break;
-            case Role.Checkbox or Role.Switch or Role.RadioButton or Role.CheckMenuItem:
+            case Role.Checkbox or Role.Switch or Role.RadioButton or Role.CheckMenuItem or Role.RadioMenuItem:
                 states |= Bit(Checkable);
                 if (node.Is(SemanticState.Checked))
                 {
@@ -728,7 +729,8 @@ internal sealed partial class AtSpiBridge
     private static string? PrimaryAction(SemanticNode node) => node.Role switch
     {
         Role.Checkbox or Role.Switch => "toggle",
-        Role.Button or Role.MenuItem or Role.RadioButton or Role.Tab or Role.Option or Role.TreeItem => "click",
+        Role.Button or Role.MenuItem or Role.RadioButton or Role.RadioMenuItem or Role.Tab or Role.Option
+            or Role.TreeItem => "click",
         // not a header row, nor a fixed title; a calendar day
         Role.TableRow or Role.ColumnHeader or Role.TableCell when node.Is(SemanticState.Focusable) => "click",
         Role.CheckMenuItem => "toggle",

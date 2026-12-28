@@ -639,7 +639,7 @@ using (MenuBar())                                                     // F10 foc
                     {
                         using (Menu(PopupPlacement.End).OnDismiss(ToggleSubCommand))
                         {
-                            MenuItem("Dark", ToggleDarkCommand);
+                            MenuCheck("Dark", _dark, PickDarkCommand, role: Role.RadioMenuItem);   // one of several
                         }
                     }
                 }

@@ -164,7 +164,7 @@ public sealed class SearchIndex
         Role.Tab => "tab",
         Role.ComboBox => "combo box",
         Role.SpinButton => "spin button",
-        Role.MenuItem or Role.CheckMenuItem => "menu item",
+        Role.MenuItem or Role.CheckMenuItem or Role.RadioMenuItem => "menu item",
         Role.ProgressBar => "progress bar",
         _ => "",
     };

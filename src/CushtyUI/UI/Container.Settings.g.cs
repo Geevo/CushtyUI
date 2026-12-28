@@ -1180,9 +1180,17 @@ public readonly partial struct Container<TMsg>
         return this;
     }
 
+    /// <inheritdoc cref="Element{TMsg}.Role(Role)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> Role(Role role)
+    {
+        _element.Role(role);
+        return this;
+    }
+
     /// <inheritdoc cref="Element{TMsg}.Role(Role, bool)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Container<TMsg> Role(Role role, bool isChecked = false)
+    public Container<TMsg> Role(Role role, bool isChecked)
     {
         _element.Role(role, isChecked);
         return this;

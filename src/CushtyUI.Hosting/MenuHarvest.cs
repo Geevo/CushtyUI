@@ -212,7 +212,7 @@ internal sealed class MenuHarvest(ISemanticTree tree, ISemanticActions actions)
         while (index < end)
         {
             Role role = nodes[index].Role;
-            if (role is Role.MenuItem or Role.CheckMenuItem)
+            if (role is Role.MenuItem or Role.CheckMenuItem or Role.RadioMenuItem)
             {
                 items.Add(index);
                 index = EndOf(nodes, index);

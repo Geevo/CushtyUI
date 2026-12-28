@@ -258,6 +258,33 @@ public class UiaBridgeTests
         await Assert.That(expander.GetExpandCollapseState()).IsEqualTo(1);
     }
 
+    // A menu's item that is one choice of several: a menu item to a client, selected while it is the one picked.
+    [Test]
+    public async Task AMenusChoiceIsAMenuItemThatIsSelectedOrNot()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new SceneApp(ui =>
+        {
+            using (ui.Column(id: 1).Absolute(20, 20).Size(80, 28))
+            using (ui.Menu().OnDismiss(Msg.None))
+            {
+                ui.MenuCheck("Dark", true, Msg.Toggle, role: Role.RadioMenuItem);
+                ui.MenuCheck("Light", false, Msg.Toggle, role: Role.RadioMenuItem);
+            }
+        });
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 300, Fonts = fonts });
+        host.Settle();
+        using UiaBridge bridge = Bridge(host);
+        await Assert.That(IsSelected("Dark")).IsTrue();
+        await Assert.That(IsSelected("Light")).IsFalse();
+
+        bool IsSelected(string name)
+        {
+            UiaElement item = bridge.Element(IdOf(bridge, name, Role.RadioMenuItem));
+            return ((ISelectionItemProvider)item.GetPatternProvider(UiaNative.PatternSelectionItem)!).GetIsSelected();
+        }
+    }
+
     // Words given without a number were dropped.
     [Test]
     public async Task ValueTextAloneIsRead()

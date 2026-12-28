@@ -358,7 +358,8 @@ internal partial class UiaElement : IRawElementProviderSimple, IRawElementProvid
         UiaNative.PatternValue => role is Role.TextField or Role.PasswordText or Role.ComboBox or Role.SpinButton,
         UiaNative.PatternRangeValue => role is Role.Slider or Role.ProgressBar or Role.SpinButton or Role.Separator,
         UiaNative.PatternSelectionItem
-            => role is Role.Option or Role.Tab or Role.RadioButton or Role.TableRow or Role.ListItem,
+            => role is Role.Option or Role.Tab or Role.RadioButton or Role.RadioMenuItem or Role.TableRow
+                or Role.ListItem,
         UiaNative.PatternExpandCollapse => role is Role.ComboBox or Role.TreeItem or Role.MenuItem,
         _ => false,
     };
@@ -492,7 +493,7 @@ internal partial class UiaElement : IRawElementProviderSimple, IRawElementProvid
         Role.Text or Role.Heading or Role.Notification => 50020,
         Role.Button or Role.Switch => 50000,
         Role.Checkbox => 50002,
-        Role.CheckMenuItem => 50011,
+        Role.CheckMenuItem or Role.RadioMenuItem => 50011,
         Role.Slider => 50015,
         Role.TextField or Role.PasswordText => 50004,
         Role.List or Role.ListBox => 50008,
@@ -686,7 +687,8 @@ internal partial class UiaElement : IRawElementProviderSimple, IRawElementProvid
     public bool GetIsSelected()
     {
         SemanticNode node = Node();
-        return node.Is(SemanticState.Selected) || (node.Role == Role.RadioButton && node.Is(SemanticState.Checked));
+        return node.Is(SemanticState.Selected)
+            || (node.Role is Role.RadioButton or Role.RadioMenuItem && node.Is(SemanticState.Checked));
     }
 
     public IRawElementProviderSimple? GetSelectionContainer()

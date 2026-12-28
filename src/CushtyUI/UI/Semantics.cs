@@ -138,6 +138,11 @@ public enum Role : byte
     Article,
     /// <summary>A list that grows as things happen, newest last: a chat's messages, a build's output.</summary>
     Log,
+    /// <summary>
+    /// A menu item that is one choice of several, checked when it is the one picked:
+    /// <c>MenuCheck("Dark", _dark, PickDarkCommand, role: Role.RadioMenuItem)</c>.
+    /// </summary>
+    RadioMenuItem,
 }
 
 /// <summary>A container whose items are one Tab stop, moved between with the arrow keys.</summary>
@@ -455,6 +460,7 @@ public static class Semantics
         Role.ProgressBar => "progressbar",
         Role.MenuBar => "menubar",
         Role.CheckMenuItem => "checkmenuitem",
+        Role.RadioMenuItem => "radiomenuitem",
         Role.SpinButton => "spinbutton",
         Role.PasswordText => "password",
         Role.ListItem => "listitem",
@@ -605,7 +611,7 @@ public static class Semantics
     public static bool NeedsName(Role role) =>
         role is Role.Button or Role.Checkbox or Role.Switch or Role.Slider or Role.TextField or Role.MenuItem
             or Role.Image or Role.Link or Role.SpinButton or Role.PasswordText or Role.RadioButton or Role.ComboBox
-            or Role.Option or Role.Tab or Role.CheckMenuItem or Role.Dialog or Role.Alert;
+            or Role.Option or Role.Tab or Role.CheckMenuItem or Role.RadioMenuItem or Role.Dialog or Role.Alert;
 
     /// <summary>
     /// Every control in the tree that has no name, for a check that an app is usable with a screen reader.
@@ -704,7 +710,7 @@ public static class Semantics
             builder.Append(isChecked ? " on" : " off");
         }
 
-        if (node.Role is Role.CheckMenuItem)
+        if (node.Role is Role.CheckMenuItem or Role.RadioMenuItem)
         {
             builder.Append(isChecked ? " checked" : " unchecked");
         }

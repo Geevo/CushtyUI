@@ -302,7 +302,7 @@ means the dialog's element (`click "Refund" button`).
   (`Location` is the folder to start in), and `answer.Path` is where to write, null if cancelled. `using (Popup(PopupPlacement.AboveEnd).OnDismiss(CloseCommand))` inside the button it opens from
   (`Below Above Start End BelowEnd AboveEnd`). A control that isn't opened with `using` opens with `Within`:
   `using (Within(Button("Sort", ToggleSortCommand))) { if (_sorting) { using (Menu().OnDismiss(ToggleSortCommand)) { ... } } }`.
-  Choosing a menu item closes the menu, by its `OnDismiss`; a `MenuCheck` leaves it open. An app styled like a web page sets
+  Choosing a menu item closes the menu, by its `OnDismiss`; a `MenuCheck` leaves it open (`role: Role.RadioMenuItem` for one choice of several). An app styled like a web page sets
   `ClickCursor = PointerCursor.Pointer` for the hand over what can be clicked; a chromeless top bar takes
   `.WindowDrag()`. A question is `Confirm("Remove Milk?", "It can't be undone.", "Remove", RemoveCommand, CancelCommand)`,
   whose other button always says Cancel. A dialog with buttons of your own, shown while a field says so:
