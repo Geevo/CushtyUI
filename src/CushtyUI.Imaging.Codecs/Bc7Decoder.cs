@@ -18,7 +18,7 @@ internal static class Bc7Decoder
 
         int mode = BitOperations.TrailingZeroCount((uint)block[0]);
         UInt128 bits = BinaryPrimitives.ReadUInt128LittleEndian(block) >> (mode + 1);
-        var (subsets, partitionBits, colourBits, alphaBits, indexBits, secondBits) = mode switch
+        (int subsets, int partitionBits, int colourBits, int alphaBits, int indexBits, int secondBits) = mode switch
         {
             0 => (3, 4, 4, 0, 3, 0),
             1 => (2, 6, 6, 0, 3, 0),
@@ -50,12 +50,21 @@ internal static class Bc7Decoder
 
         // Modes 4 and 5 have two sets of indices and just one subset. Each subset's anchor omits its high bit.
         UInt128 second = bits >> ((16 * indexBits) - subsets);
+        if (BlockPixels.Supported)
+        {
+            BlockPixels.DecodeBc7(tile, endpoints, groups, anchors, indexBits, (ulong)bits,
+                secondBits, (ulong)second, swapIndices, rotation);
+            return;
+        }
+
+        ReadOnlySpan<byte> primaryWeights = Weights(indexBits);
+        ReadOnlySpan<byte> secondaryWeights = secondBits == 0 ? [] : Weights(secondBits);
         for (int pixel = 0; pixel < 16; pixel++)
         {
             int start = (int)(groups & 3) * 8;
             int anchor = anchors & 1;
-            int colour = Weight(indexBits, Take(ref bits, indexBits - anchor));
-            int alpha = secondBits == 0 ? colour : Weight(secondBits, Take(ref second, secondBits - anchor));
+            int colour = primaryWeights[Take(ref bits, indexBits - anchor)];
+            int alpha = secondBits == 0 ? colour : secondaryWeights[Take(ref second, secondBits - anchor)];
             if (swapIndices)
             {
                 (colour, alpha) = (alpha, colour);
@@ -89,46 +98,46 @@ internal static class Bc7Decoder
     private static void ReadEndpoints(
         ref UInt128 bits, Span<byte> endpoints, int mode, int count, int colourBits, int alphaBits)
     {
-        // Endpoints are stored channel by channel. A missing alpha channel means fully opaque.
-        for (int channel = 0; channel < 4; channel++)
+        // All the values for one channel fit in a word. Read the following precision bits ahead of
+        // time so each endpoint can be expanded as we read it. Mode 1 shares a bit per pair.
+        int precisionBits = mode switch
+        {
+            1 => count / 2,
+            0 or 3 or 6 or 7 => count,
+            _ => 0,
+        };
+        int valueBits = ((3 * colourBits) + alphaBits) * count;
+        int precision = (int)(bits >> valueBits);
+        int channels = alphaBits == 0 ? 3 : 4;
+        endpoints.Fill(255); // Missing alpha is opaque.
+        for (int channel = 0; channel < channels; channel++)
         {
             int width = channel == 3 ? alphaBits : colourBits;
+            int mask = (1 << width) - 1;
+            int stored = precisionBits == 0 ? width : width + 1;
+            ulong values = (ulong)bits;
+            bits >>= width * count;
             for (int endpoint = 0; endpoint < count; endpoint++)
             {
-                endpoints[(endpoint * 4) + channel] = width == 0 ? (byte)255 : (byte)Take(ref bits, width);
-            }
-        }
-
-        // A precision bit extends each component. Mode 1 shares it between the two endpoints of a subset.
-        bool extra = mode is 0 or 1 or 3 or 6 or 7;
-        int low = 0;
-        for (int endpoint = 0; endpoint < count; endpoint++)
-        {
-            if (extra && (mode != 1 || (endpoint & 1) == 0))
-            {
-                low = Take(ref bits, 1);
-            }
-
-            int channels = alphaBits == 0 ? 3 : 4;
-            for (int channel = 0; channel < channels; channel++)
-            {
-                int width = channel == 3 ? alphaBits : colourBits;
-                int index = (endpoint * 4) + channel;
-                int value = endpoints[index];
-                if (extra)
+                int value = (int)values & mask;
+                values >>= width;
+                if (precisionBits != 0)
                 {
-                    value = (value << 1) | low;
-                    width++;
+                    int position = mode == 1 ? endpoint / 2 : endpoint;
+                    value = (value << 1) | ((precision >> position) & 1);
                 }
 
                 // Replicate the high bits into the low end of the byte.
-                value <<= 8 - width;
-                endpoints[index] = (byte)(value | (value >> width));
+                value <<= 8 - stored;
+                endpoints[(endpoint * 4) + channel] = (byte)(value | (value >> stored));
             }
         }
+
+        bits >>= precisionBits;
     }
 
-    private static int Weight(int width, int index)
+    // A 2, 3 or 4 bit index selects one of 4, 8 or 16 weights. Always leave 16 bytes for a vector lookup.
+    internal static ReadOnlySpan<byte> Weights(int width)
     {
         ReadOnlySpan<byte> weights =
         [
@@ -136,7 +145,7 @@ internal static class Bc7Decoder
             0, 9, 18, 27, 37, 46, 55, 64,
             0, 4, 9, 13, 17, 21, 26, 30, 34, 38, 43, 47, 51, 55, 60, 64,
         ];
-        return weights[(1 << width) - 4 + index];
+        return weights.Slice((1 << width) - 4, 16);
     }
 
     // Each partition packs 16 subset numbers (two bits per pixel) and a mask of its anchor pixels,

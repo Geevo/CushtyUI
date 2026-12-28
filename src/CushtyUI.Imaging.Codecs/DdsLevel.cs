@@ -12,18 +12,22 @@ internal enum BlockFormat
     Bc7 = 98,
 }
 
-// The level covers Width by Height pixels. Layout still sees the dimensions in the file's header.
+/// <summary>
+/// A validated range of compressed blocks in a DDS file. ImageWidth and ImageHeight give the original
+/// dimensions for layout. Width and Height count visible texels in the selected mip. Offset and Length
+/// locate its bytes and RowBytes includes the last block's padding.
+/// </summary>
 internal readonly record struct DdsLevel(
     int ImageWidth, int ImageHeight, int Width, int Height, BlockFormat Format, bool StraightAlpha,
     int Offset, int RowBytes, int Length)
 {
+    /// <summary>The selected mip alone, without the header or any adjacent levels.</summary>
     public ReadOnlySpan<byte> Blocks(ReadOnlySpan<byte> file) => file.Slice(Offset, Length);
 
     // Choose the smallest complete mip that covers the requested physical size. A missing size means level zero.
     public static DdsLevel Read(ReadOnlySpan<byte> data, long maxPixels, int targetWidth = 0, int targetHeight = 0)
     {
-        static uint Word(ReadOnlySpan<byte> bytes, int offset) =>
-            BinaryPrimitives.ReadUInt32LittleEndian(bytes[offset..]);
+        static uint Word(ReadOnlySpan<byte> bytes, int at) => BinaryPrimitives.ReadUInt32LittleEndian(bytes[at..]);
 
         const int HeaderBytes = 128; // Four-byte signature and a 124-byte header.
         const int ExtendedHeaderBytes = HeaderBytes + 20;
@@ -118,7 +122,8 @@ internal readonly record struct DdsLevel(
     // Decode a block at a time, cropping the unused texels of partial blocks at the right and bottom edges.
     public byte[] Decode(ReadOnlySpan<byte> blocks, bool keepAlphaMode = false)
     {
-        byte[] rgba = new byte[Width * Height * 4];
+        // Every visible texel is overwritten, including those in partial edge blocks.
+        byte[] rgba = GC.AllocateUninitializedArray<byte>(Width * Height * 4);
         DecodeInto(blocks, rgba, keepAlphaMode);
         return rgba;
     }
@@ -141,11 +146,22 @@ internal readonly record struct DdsLevel(
                 }
 
                 blocks = blocks[blockBytes..];
+                int stride = Width * 4;
+                Span<byte> output = rgba[((y * stride) + (x * 4))..];
+                if (x + 4 <= Width && y + 4 <= Height)
+                {
+                    // A whole block is four fixed-size copies. Only the last row or column can need clipping.
+                    tile[..16].CopyTo(output);
+                    tile[16..32].CopyTo(output[stride..]);
+                    tile[32..48].CopyTo(output[(stride * 2)..]);
+                    tile[48..].CopyTo(output[(stride * 3)..]);
+                    continue;
+                }
+
                 int rowBytes = Math.Min(4, Width - x) * 4;
                 for (int row = 0; row < 4 && y + row < Height; row++)
                 {
-                    int offset = (((y + row) * Width) + x) * 4;
-                    tile.Slice(row * 16, rowBytes).CopyTo(rgba[offset..]);
+                    tile.Slice(row * 16, rowBytes).CopyTo(output[(row * stride)..]);
                 }
             }
         }
@@ -184,17 +200,34 @@ internal readonly record struct DdsLevel(
             }
         }
 
-        palette[3] = palette[7] = palette[11] = 255;
-        palette[15] = transparent ? (byte)0 : (byte)255;
+        byte opacity = separateAlpha ? (byte)0 : (byte)255;
+        palette[3] = opacity;
+        palette[7] = opacity;
+        palette[11] = opacity;
+        palette[15] = transparent ? (byte)0 : opacity;
+        Span<byte> alpha = stackalloc byte[8];
+        ulong alphaIndices = 0;
+        if (separateAlpha)
+        {
+            AlphaPalette(block, alpha);
+            alphaIndices = BinaryPrimitives.ReadUInt64LittleEndian(block) >> 16;
+        }
+
+        if (BlockPixels.Supported)
+        {
+            BlockPixels.DecodeDxt(tile, palette, indices, separateAlpha ? alpha : [], alphaIndices);
+            return;
+        }
+
         for (int pixel = 0; pixel < 16; pixel++)
         {
             palette.Slice((int)(indices & 3) * 4, 4).CopyTo(tile[(pixel * 4)..]);
             indices >>= 2;
-        }
-
-        if (separateAlpha)
-        {
-            DecodeAlpha(block, tile);
+            if (separateAlpha)
+            {
+                tile[(pixel * 4) + 3] = alpha[(int)(alphaIndices & 7)];
+                alphaIndices >>= 3;
+            }
         }
     }
 
@@ -206,25 +239,27 @@ internal readonly record struct DdsLevel(
         colour[2] = (byte)((blue << 3) | (blue >> 2));
     }
 
-    private static void DecodeAlpha(ReadOnlySpan<byte> block, Span<byte> tile)
+    private static void AlphaPalette(ReadOnlySpan<byte> block, Span<byte> alpha)
     {
-        Span<byte> alpha = stackalloc byte[8];
         alpha[0] = block[0];
         alpha[1] = block[1];
         alpha[6] = 0;
         alpha[7] = 255;
-        int steps = alpha[0] > alpha[1] ? 7 : 5;
-        for (int i = 1; i < steps; i++)
+        if (alpha[0] > alpha[1])
         {
-            int mix = ((steps - i) * alpha[0]) + (i * alpha[1]);
-            alpha[i + 1] = (byte)((mix + (steps / 2)) / steps);
+            for (int i = 1; i < 7; i++)
+            {
+                int mix = ((7 - i) * alpha[0]) + (i * alpha[1]);
+                alpha[i + 1] = (byte)((mix + 3) / 7);
+            }
         }
-
-        ulong indices = BinaryPrimitives.ReadUInt64LittleEndian(block) >> 16;
-        for (int channel = 3; channel < tile.Length; channel += 4)
+        else
         {
-            tile[channel] = alpha[(int)(indices & 7)];
-            indices >>= 3;
+            for (int i = 1; i < 5; i++)
+            {
+                int mix = ((5 - i) * alpha[0]) + (i * alpha[1]);
+                alpha[i + 1] = (byte)((mix + 2) / 5);
+            }
         }
     }
 }

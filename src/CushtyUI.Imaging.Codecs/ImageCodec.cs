@@ -35,6 +35,7 @@ public enum ImageFormat : byte
     Tga,
     Jpeg,
     WebP,
+    /// <summary>A 2D DirectDraw Surface with BC1, BC3 or BC7 blocks.</summary>
     Dds,
 }
 
@@ -132,6 +133,7 @@ public static class ImageCodec
     [FeatureSwitchDefinition(TgaSwitch)]
     private static bool TgaDecoded => On(TgaSwitch);
 
+    /// <summary>The same feature switch guards the RGBA decoder and the direct upload path in Core.</summary>
     [FeatureSwitchDefinition(DdsSwitch)]
     internal static bool DdsDecoded => On(DdsSwitch);
 
@@ -208,7 +210,7 @@ public static class ImageCodec
 
         if (format == ImageFormat.Dds && DdsDecoded)
         {
-            DdsLevel level = DdsLevel.Read(data, maxPixels);
+            var level = DdsLevel.Read(data, maxPixels);
             return new DecodedImage(level.Width, level.Height, level.Decode(level.Blocks(data)));
         }
 

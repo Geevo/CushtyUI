@@ -138,15 +138,15 @@ public sealed partial class ImageSource : IDisposable
     }
 
     /// <summary>
-    /// Raised on the worker thread after any image finishes loading: a host wakes for it, to lay the image out and
-    /// draw it.
+    /// Raised on the worker thread when a load finishes so hosts can lay out and draw the image.
+    /// A DDS can raise it again when a renderer requests pixels for its atlas.
     /// </summary>
     public static event Action? Loaded;
 
-    /// <summary>Loads that have not finished yet, across all images.</summary>
+    /// <summary>Loads and atlas decodes still running, across all images.</summary>
     public static int Pending => Volatile.Read(ref s_pending);
 
-    /// <summary>Goes up by one each time any image finishes loading (ready or failed).</summary>
+    /// <summary>Goes up once per completed load or atlas decode, including failures.</summary>
     public static int Completions => Volatile.Read(ref s_completions);
 
     /// <summary>Process-wide id, used by the compositor to find the pixels. Never reused.</summary>
@@ -193,6 +193,7 @@ public sealed partial class ImageSource : IDisposable
     /// <summary>The mip chain for the atlas, largest first. Empty until decoded.</summary>
     internal ReadOnlySpan<ImageLevel> Levels => State == ImageState.Ready ? _levels : [];
 
+    /// <summary>Whether an atlas can draw this image. A DDS can be ready for direct upload first.</summary>
     internal bool HasPixels => _levels.Length != 0;
 
     /// <summary>Starts loading <paramref name="path"/> in the background.</summary>
@@ -257,7 +258,7 @@ public sealed partial class ImageSource : IDisposable
         }
 
         var source = new ImageSource(density, null);
-        var levels = BuildLevels(width, height, rgba[..(width * height * 4)].ToArray());
+        ImageLevel[] levels = BuildLevels(width, height, rgba[..(width * height * 4)].ToArray());
         source.Finish(levels, null, notify: false, width, height);
         return source;
     }
@@ -296,7 +297,7 @@ public sealed partial class ImageSource : IDisposable
             }
             else
             {
-                var levels = BuildLevels(_targetWidth, _targetHeight, rgba);
+                ImageLevel[] levels = BuildLevels(_targetWidth, _targetHeight, rgba);
                 Finish(levels, null, notify: false, _targetWidth, _targetHeight);
             }
 
@@ -475,7 +476,7 @@ public sealed partial class ImageSource : IDisposable
             return null;
         }
 
-        if (ImageCodec.DdsDecoded && Compressed is { } block)
+        if (Compressed is { } block && ImageCodec.DdsDecoded)
         {
             var decoded = new RgbaImage(block.Width, block.Height);
             block.DecodeInto(decoded.Pixels);

@@ -54,7 +54,7 @@ internal sealed unsafe partial class D3D11Renderer : IRenderer
     private Texture? _colorAtlasTexture;
     private int _colorAtlasVersion = -1;
     private AtlasPage? _colorAtlasSource;
-    private bool _hasBlockImages;
+    private bool _hasBlockImages; // the current frame can switch textures between image quads
     private Texture? _imageAtlasTexture;
     private int _imageAtlasVersion = -1;
     private AtlasPage? _imageAtlasSource;
@@ -85,7 +85,10 @@ internal sealed unsafe partial class D3D11Renderer : IRenderer
     public bool DeviceLost => _lossReason != null;
     public string? DeviceLossReason => _lossReason;
     public bool IsSoftware => _gpu?.IsSoftware ?? false;
+
+    /// <summary>The pixel shader can sample a compressed texture in the image atlas's slot.</summary>
     public bool SupportsBlockImages => true;
+
     public bool IsOffscreen { get; }
     public bool CanBeTransparent => false;
     public bool Transparent { get; set; }
