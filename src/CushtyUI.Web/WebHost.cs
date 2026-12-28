@@ -1,4 +1,5 @@
 using CushtyUI.Compositing;
+using CushtyUI.Imaging;
 using CushtyUI.Platform;
 using CushtyUI.Rendering;
 using CushtyUI.Text;
@@ -51,6 +52,8 @@ public sealed class WebHost<TMsg> : IWebHost where TMsg : struct
     private bool _snapNextLayout = true;
     private bool _animating;
     private bool _rafScheduled;
+    private bool _closed;
+    private int _imageCompletions;
     private bool _pointerDown;
     private float _pointerX;
     private float _pointerY;
@@ -84,6 +87,8 @@ public sealed class WebHost<TMsg> : IWebHost where TMsg : struct
         };
         _ui = new Ui<TMsg> { Windows = _tree };
         _renderer = new WebGpuRenderer(_bridge, pixelW, pixelH);
+        ImageSource.InstallDefaultDecoder();
+        ImageSource.Loaded += ScheduleFrame;
 
         ScheduleFrame();
     }
@@ -98,13 +103,15 @@ public sealed class WebHost<TMsg> : IWebHost where TMsg : struct
     {
         _rafScheduled = false;
 
-        if (_dirty)
+        int completions = ImageSource.Completions;
+        if (_dirty || (_imageCompletions != completions && _tree.ImagesChanged))
         {
             RenderApp(nowSeconds, animate: !_snapNextLayout);
             _dirty = false;
             _snapNextLayout = false;
         }
 
+        _imageCompletions = completions;
         _animating = _compositor.Tick(nowSeconds) || _compositor.IsLooping;
         _compositor.WriteSnapshot(_snapshot, nowSeconds);
         _compositor.BuildScene(_scene, nowSeconds);
@@ -118,7 +125,7 @@ public sealed class WebHost<TMsg> : IWebHost where TMsg : struct
         if (status != FrameStatus.DeviceLost)
         {
             ColorF clear = ResolvedTheme.Background;
-            _renderer.EndFrame(_scene, clear, _scale, _glyphs);
+            _renderer.EndFrame(_scene, clear, _scale, _glyphs, _compositor.Images);
             FramesRendered++;
         }
 
@@ -308,7 +315,12 @@ public sealed class WebHost<TMsg> : IWebHost where TMsg : struct
         ScheduleFrame();
     }
 
-    public void Dispose() => _renderer.Dispose();
+    public void Dispose()
+    {
+        _closed = true;
+        ImageSource.Loaded -= ScheduleFrame;
+        _renderer.Dispose();
+    }
 
     // What an app of this kind, with no window or theme of its own, has no use for.
     void IWebHost.OnPointerLeave() { }
@@ -356,7 +368,7 @@ public sealed class WebHost<TMsg> : IWebHost where TMsg : struct
 
     private void ScheduleFrame()
     {
-        if (!_rafScheduled)
+        if (!_closed && !_rafScheduled)
         {
             _rafScheduled = true;
             _bridge.RequestAnimationFrame();

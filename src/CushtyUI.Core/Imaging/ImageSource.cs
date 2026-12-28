@@ -1,5 +1,6 @@
 using System.Numerics;
 using CushtyUI.Diagnostics;
+using CushtyUI.Imaging.Codecs;
 
 namespace CushtyUI.Imaging;
 
@@ -42,10 +43,9 @@ internal sealed class ImageLevel(int width, int height, byte[] pixels)
 }
 
 /// <summary>
-/// An image for <c>ui.Image(...)</c>. Loading reads and decodes on a worker thread, premultiplies, and builds
-/// a mip chain (each level half the size of the one before, box filtered), so the app and render threads never
-/// wait on a decode and a large image drawn small is not aliased. Create it once and keep it (a field of the
-/// app), not in <c>Render</c>. <see cref="Dispose"/> lets the renderer drop its copy.
+/// An image for <c>ui.Image(...)</c>. A worker reads the image and builds a chain of smaller, filtered
+/// versions for drawing at different sizes. A DDS can supply a compressed level for direct upload instead.
+/// Create the source once and keep it in a field. <see cref="Dispose"/> lets the renderer drop its copy.
 /// </summary>
 public sealed partial class ImageSource : IDisposable
 {
@@ -59,13 +59,13 @@ public sealed partial class ImageSource : IDisposable
     private static List<(ImageSource, Func<byte[]>)>? s_held = [];
 
     private volatile ImageState _state;
-    private ImageLevel[] _levels = [];
+    private volatile ImageLevel[] _levels = [];
+    private readonly int _targetWidth;
+    private readonly int _targetHeight;
     private readonly ManualResetEventSlim _done = new(false);
     private volatile Func<byte[]>? _paint; // set until a painted image is painted
-    private int _paintWidth;
-    private int _paintHeight;
 
-    private ImageSource(float density, string? path)
+    private ImageSource(float density, string? path, int width = 0, int height = 0)
     {
         if (!(density > 0))
         {
@@ -74,6 +74,8 @@ public sealed partial class ImageSource : IDisposable
 
         Density = density;
         Path = path;
+        _targetWidth = width;
+        _targetHeight = height;
         lock (RegistryLock)
         {
             Id = ++s_nextId;
@@ -82,8 +84,8 @@ public sealed partial class ImageSource : IDisposable
     }
 
     /// <summary>
-    /// The decoder used for files and bytes: <see cref="BuiltInDecoder"/> (PNG, JPEG, WebP, GIF, BMP, QOI, TGA and
-    /// SVG, in C#) unless the app sets another.
+    /// The decoder used for files and bytes: <see cref="BuiltInDecoder"/> (PNG, JPEG, WebP, GIF, BMP, QOI, TGA,
+    /// DDS and SVG, in C#) unless the app sets another.
     /// </summary>
     public static IImageDecoder Decoder
     {
@@ -188,8 +190,10 @@ public sealed partial class ImageSource : IDisposable
     /// <summary><see cref="Dispose"/> was called: it isn't drawn any more.</summary>
     public bool IsDisposed { get; private set; }
 
-    /// <summary>The mip chain, largest first; empty until <see cref="ImageState.Ready"/>.</summary>
+    /// <summary>The mip chain for the atlas, largest first. Empty until decoded.</summary>
     internal ReadOnlySpan<ImageLevel> Levels => State == ImageState.Ready ? _levels : [];
+
+    internal bool HasPixels => _levels.Length != 0;
 
     /// <summary>Starts loading <paramref name="path"/> in the background.</summary>
     public static ImageSource Load(string path, float density = 1)
@@ -199,11 +203,43 @@ public sealed partial class ImageSource : IDisposable
         return source;
     }
 
-    /// <summary>Starts decoding encoded bytes (a PNG, JPEG, ... file's contents) in the background.</summary>
+    /// <summary>
+    /// Loads a file in the background. For a BC1, BC3 or BC7 DDS, keep the smallest mip covering
+    /// <paramref name="width"/> by <paramref name="height"/> physical pixels. Other formats ignore the hint.
+    /// <see cref="Size"/> always uses the original dimensions divided by <paramref name="density"/>.
+    /// </summary>
+    public static ImageSource Load(string path, int width, int height, float density = 1)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(width);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(height);
+        var source = new ImageSource(density, path, width, height);
+        source.Start(() => File.ReadAllBytes(path));
+        return source;
+    }
+
+    /// <summary>
+    /// Decodes a file's contents in the background. Keep the bytes unchanged until loading finishes.
+    /// </summary>
     public static ImageSource FromEncoded(byte[] data, float density = 1)
     {
         ArgumentNullException.ThrowIfNull(data);
         var source = new ImageSource(density, null);
+        source.Start(() => data);
+        return source;
+    }
+
+    /// <summary>
+    /// Decodes bytes in the background. For a BC1, BC3 or BC7 DDS, keep the smallest mip covering
+    /// <paramref name="width"/> by <paramref name="height"/> physical pixels. Other formats ignore the hint.
+    /// <see cref="Size"/> always uses the original dimensions divided by <paramref name="density"/>.
+    /// Keep the bytes unchanged until loading finishes.
+    /// </summary>
+    public static ImageSource FromEncoded(byte[] data, int width, int height, float density = 1)
+    {
+        ArgumentNullException.ThrowIfNull(data);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(width);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(height);
+        var source = new ImageSource(density, null, width, height);
         source.Start(() => data);
         return source;
     }
@@ -221,7 +257,8 @@ public sealed partial class ImageSource : IDisposable
         }
 
         var source = new ImageSource(density, null);
-        source.Finish(BuildLevels(width, height, rgba[..(width * height * 4)].ToArray()), null, notify: false);
+        var levels = BuildLevels(width, height, rgba[..(width * height * 4)].ToArray());
+        source.Finish(levels, null, notify: false, width, height);
         return source;
     }
 
@@ -238,7 +275,7 @@ public sealed partial class ImageSource : IDisposable
             throw new ArgumentException($"Expected a positive size, got {width}x{height}.");
         }
 
-        return new ImageSource(density, null) { _paint = paint, _paintWidth = width, _paintHeight = height };
+        return new ImageSource(density, null, width, height) { _paint = paint };
     }
 
     private void PaintNow()
@@ -252,13 +289,15 @@ public sealed partial class ImageSource : IDisposable
             }
 
             byte[] rgba = paint();
-            if (rgba.Length < (long)_paintWidth * _paintHeight * 4)
+            if (rgba.Length < (long)_targetWidth * _targetHeight * 4)
             {
-                Finish(null, $"painted {rgba.Length} bytes for {_paintWidth}x{_paintHeight}", notify: false);
+                string error = $"painted {rgba.Length} bytes for {_targetWidth}x{_targetHeight}";
+                Finish(null, error, notify: false, 0, 0);
             }
             else
             {
-                Finish(BuildLevels(_paintWidth, _paintHeight, rgba), null, notify: false);
+                var levels = BuildLevels(_targetWidth, _targetHeight, rgba);
+                Finish(levels, null, notify: false, _targetWidth, _targetHeight);
             }
 
             _paint = null; // volatile: after the state it publishes
@@ -332,11 +371,17 @@ public sealed partial class ImageSource : IDisposable
         {
             var (self, read) = ((ImageSource, Func<byte[]>))state!;
             ImageLevel[]? levels = null;
+            int width = 0, height = 0;
             string? error = null;
             try
             {
                 byte[] data = read();
-                if (Decoder.TryDecode(data, out int width, out int height, out byte[] rgba, out error))
+                IImageDecoder decoder = Decoder;
+                if (decoder is BuiltInDecoder && data.AsSpan().StartsWith("DDS "u8) && ImageCodec.DdsDecoded)
+                {
+                    levels = self.ReadDds(data, out width, out height);
+                }
+                else if (decoder.TryDecode(data, out width, out height, out byte[] rgba, out error))
                 {
                     levels = BuildLevels(width, height, rgba);
                 }
@@ -350,17 +395,17 @@ public sealed partial class ImageSource : IDisposable
                 error = exception.Message;
             }
 
-            self.Finish(levels, error, notify: true);
+            self.Finish(levels, error, notify: true, width, height);
         }, (this, read));
     }
 
-    private void Finish(ImageLevel[]? levels, string? error, bool notify)
+    private void Finish(ImageLevel[]? levels, string? error, bool notify, int width, int height)
     {
         if (levels != null)
         {
             _levels = levels;
-            PixelWidth = levels[0].Width;
-            PixelHeight = levels[0].Height;
+            PixelWidth = width;
+            PixelHeight = height;
             _state = ImageState.Ready; // volatile: publishes the levels
         }
         else
@@ -370,22 +415,29 @@ public sealed partial class ImageSource : IDisposable
         }
 
         _done.Set();
-        if (!notify)
+        if (notify)
         {
-            return;
+            NotifyLoaded();
         }
+    }
 
+    private static void NotifyLoaded()
+    {
         Interlocked.Increment(ref s_completions);
         Interlocked.Decrement(ref s_pending);
         Loaded?.Invoke();
     }
 
     /// <summary>
-    /// Premultiplies level 0 in place and halves it down to 1×1 with a 2×2 box filter (odd edges average what exists).
+    /// Premultiplies straight alpha in place and halves the image with a 2×2 box filter.
     /// </summary>
-    internal static ImageLevel[] BuildLevels(int width, int height, byte[] rgba)
+    internal static ImageLevel[] BuildLevels(int width, int height, byte[] rgba, bool straightAlpha = true)
     {
-        Premultiply(rgba);
+        if (straightAlpha)
+        {
+            Premultiply(rgba);
+        }
+
         int count = 1 + BitOperations.Log2((uint)Math.Max(width, height));
         var levels = new ImageLevel[count];
         levels[0] = new ImageLevel(width, height, rgba);
@@ -400,8 +452,8 @@ public sealed partial class ImageSource : IDisposable
     }
 
     /// <summary>
-    /// Writes the picture to a PNG file at its full size, over any there. Returns false without writing a file
-    /// when the picture hasn't loaded or <see cref="FromDds"/> supplied compressed blocks.
+    /// Writes the picture to a PNG file, replacing any there. A DDS is saved at its selected mip's resolution.
+    /// Returns false without writing a file when the picture hasn't loaded.
     /// </summary>
     public bool SavePng(string path)
     {
@@ -415,32 +467,25 @@ public sealed partial class ImageSource : IDisposable
         return true;
     }
 
-    /// <summary>The full picture with straight alpha, or null for a pending, failed or compressed image.</summary>
+    /// <summary>The retained picture with straight alpha, or null for a pending or failed image.</summary>
     internal RgbaImage? ToRgba()
     {
-        if (State != ImageState.Ready || Compressed != null)
+        if (State != ImageState.Ready)
         {
             return null;
+        }
+
+        if (ImageCodec.DdsDecoded && Compressed is { } block)
+        {
+            var decoded = new RgbaImage(block.Width, block.Height);
+            block.DecodeInto(decoded.Pixels);
+            return decoded;
         }
 
         ImageLevel full = _levels[0];
         var picture = new RgbaImage(full.Width, full.Height);
         full.Pixels.AsSpan(0, picture.Pixels.Length).CopyTo(picture.Pixels);
-        Span<byte> pixels = picture.Pixels;
-        for (int i = 0; i < pixels.Length; i += 4)
-        {
-            int alpha = pixels[i + 3];
-            if (alpha is 0 or 255)
-            {
-                continue;
-            }
-
-            for (int channel = i; channel < i + 3; channel++)
-            {
-                pixels[channel] = (byte)Math.Min(255, ((pixels[channel] * 255) + (alpha / 2)) / alpha);
-            }
-        }
-
+        DecodedImage.Unpremultiply(picture.Pixels);
         return picture;
     }
 

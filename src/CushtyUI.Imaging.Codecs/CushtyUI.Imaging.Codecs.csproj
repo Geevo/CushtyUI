@@ -7,6 +7,8 @@
     <AllowUnsafeBlocks>false</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
+    <!-- Core can retain a validated DDS level for direct upload instead of decoding it immediately. -->
+    <InternalsVisibleTo Include="CushtyUI.Core" />
     <InternalsVisibleTo Include="CushtyUI.Tests" />
   </ItemGroup>
 </Project>

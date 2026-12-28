@@ -32,9 +32,11 @@ public partial class ArchitectureTests
 
     // Who may see a library's internals besides its tests. Core's scene, compositor and text internals are drawn by
     // the renderers (Platform), built on by the UI (CushtyUI) and run by the hosts (Hosting, Web); the UI's tree
-    // and context are driven by the hosts; Platform's windows are made by Hosting. Nothing else is a friend.
+    // and context are driven by the hosts. Platform's windows are made by Hosting. Core uses the codecs' validated
+    // DDS level to keep just its compressed blocks for renderers that can upload them directly.
     private static readonly Dictionary<string, string[]> Friends = new()
     {
+        ["CushtyUI.Imaging.Codecs"] = ["CushtyUI.Core"],
         ["CushtyUI.Core"] = ["CushtyUI", "CushtyUI.Hosting", "CushtyUI.Platform", "CushtyUI.Web"],
         ["CushtyUI"] = ["CushtyUI.Hosting", "CushtyUI.Web"],
         ["CushtyUI.Platform"] = ["CushtyUI.Hosting"],

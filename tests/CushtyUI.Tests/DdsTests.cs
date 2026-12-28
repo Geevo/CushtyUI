@@ -2,7 +2,9 @@ using System.Buffers.Binary;
 using CushtyUI.Diagnostics;
 using CushtyUI.Hosting;
 using CushtyUI.Imaging;
+using CushtyUI.Imaging.Codecs;
 using CushtyUI.Rendering;
+using CushtyUI.Web;
 
 namespace CushtyUI.Tests;
 
@@ -32,6 +34,28 @@ public class DdsTests
         return data;
     }
 
+    private static ImageSource Ready(ImageSource image)
+    {
+        if (!image.Wait(TimeSpan.FromSeconds(10)) || image.State != ImageState.Ready)
+        {
+            throw new InvalidOperationException(image.ToString());
+        }
+
+        return image;
+    }
+
+    [Test]
+    public async Task EncodedBc1UsesTheUsualLoaderAndDensity()
+    {
+        byte[] data = FileWithBlocks(4, 4, 8, Bc1);
+        data[149] = 0xf8;
+        using var image = ImageSource.FromEncoded(data, density: 2);
+        await Assert.That(image.Wait(TimeSpan.FromSeconds(10))).IsTrue();
+        await Assert.That(image.State).IsEqualTo(ImageState.Ready).Because(image.Error ?? "");
+        await Assert.That(image.Size.X).IsEqualTo(2);
+        await Assert.That((int)image.ToRgba()!.Pixel(0, 0)[0]).IsEqualTo(255);
+    }
+
     [Test]
     [Arguments(Bc1, 16)]
     [Arguments(Bc3, 32)]
@@ -39,13 +63,14 @@ public class DdsTests
     public async Task TheEdgeBlockIsPaddedButTheImageIsNot(int format, int bytes)
     {
         byte[] data = FileWithBlocks(7, 3, bytes, format);
-        using ImageSource image = ImageSource.FromDds(data, 7, 3)!;
+        using ImageSource image = Ready(ImageSource.FromEncoded(data));
         await Assert.That(image.PixelWidth).IsEqualTo(7);
         await Assert.That(image.PixelHeight).IsEqualTo(3);
         await Assert.That(image.BlockBytes).IsEqualTo(bytes);
-        await Assert.That(image.Wait(TimeSpan.Zero)).IsTrue();
-        await Assert.That(image.ToRgba()).IsNull();
-        await Assert.That(ImageSource.FromDds(data.AsSpan(0, data.Length - 1), 7, 3)).IsNull();
+        await Assert.That(image.ToRgba()!.Pixels.Length).IsEqualTo(7 * 3 * 4);
+        using var truncated = ImageSource.FromEncoded(data[..^1]);
+        await Assert.That(truncated.Wait(TimeSpan.FromSeconds(10))).IsTrue();
+        await Assert.That(truncated.State).IsEqualTo(ImageState.Failed);
     }
 
     [Test]
@@ -56,7 +81,7 @@ public class DdsTests
         byte[] data = FileWithBlocks(4, 4, 0);
         System.Text.Encoding.ASCII.GetBytes(tag, data.AsSpan(84));
         data[128] = 55;
-        using ImageSource image = ImageSource.FromDds(data.AsSpan(0, 128 + bytes), 4, 4)!;
+        using ImageSource image = Ready(ImageSource.FromEncoded(data[..(128 + bytes)]));
         await Assert.That((int)image.Compressed!.Blocks[0]).IsEqualTo(55);
         await Assert.That(image.BlockBytes).IsEqualTo(bytes);
     }
@@ -67,9 +92,14 @@ public class DdsTests
         byte[] data = FileWithBlocks(16, 16, 256 + 64 + 16);
         Put(data, 28, 3);
         data[148 + 256] = 42;
-        using ImageSource image = ImageSource.FromDds(data, 5, 6)!;
+        using var original = Ready(ImageSource.FromEncoded(data));
+        await Assert.That(original.BlockBytes).IsEqualTo(256);
+        using var image = Ready(ImageSource.FromEncoded(data, width: 5, height: 6, density: 2));
         Array.Clear(data);
-        await Assert.That(image.PixelWidth).IsEqualTo(8);
+        await Assert.That(image.PixelWidth).IsEqualTo(16);
+        await Assert.That(image.Size.X).IsEqualTo(8);
+        await Assert.That(image.Compressed!.Width).IsEqualTo(8);
+        await Assert.That(image.Levels.Length).IsEqualTo(0);
         await Assert.That(image.BlockBytes).IsEqualTo(64);
         await Assert.That((int)image.Compressed!.Blocks[0]).IsEqualTo(42);
     }
@@ -90,44 +120,265 @@ public class DdsTests
     [Arguments(136, 4)]
     [Arguments(140, 2)]
     [Arguments(144, 4)]
-    public async Task AnUnsupportedHeaderLeavesDecodingToTheCaller(int offset, int value)
+    public async Task AnUnsupportedHeaderFailsLikeAnyOtherImage(int offset, int value)
     {
         byte[] data = FileWithBlocks(4, 4, 16);
         Put(data, offset, value);
-        await Assert.That(ImageSource.FromDds(data, 4, 4)).IsNull();
+        using var image = ImageSource.FromEncoded(data, width: 4, height: 4);
+        await Assert.That(image.Wait(TimeSpan.FromSeconds(10))).IsTrue();
+        await Assert.That(image.State).IsEqualTo(ImageState.Failed);
+        await Assert.That(image.Error).IsNotNull();
+        await Assert.That(image.BlockBytes).IsEqualTo(0);
     }
 
     [Test]
     public async Task BothDimensionsMustFitAndTheChosenMipMustBeComplete()
     {
         // BC7 levels 13x9, 6x4 and 3x2 take 12, 2 and 1 blocks. Only the last is too short.
-        byte[] data = FileWithBlocks(13, 9, 15 * 16);
+        byte[] data = FileWithBlocks(13, 9, (15 * 16) - 1);
         Put(data, 28, 3);
-        await Assert.That(ImageSource.FromDds(data, 0, 3)).IsNull();
-        await Assert.That(ImageSource.FromDds(data, 3, -1)).IsNull();
+        await Assert.That(() => ImageSource.FromEncoded(data, 0, 3)).Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => ImageSource.Load("photo.dds", 3, -1)).Throws<ArgumentOutOfRangeException>();
         data[148 + (12 * 16)] = 42;
-        using ImageSource image = ImageSource.FromDds(data, 3, 3)!;
-        await Assert.That(image.PixelWidth).IsEqualTo(6);
-        await Assert.That(image.PixelHeight).IsEqualTo(4);
+        using var image = Ready(ImageSource.FromEncoded(data, width: 3, height: 3));
+        await Assert.That((image.PixelWidth, image.PixelHeight)).IsEqualTo((13, 9));
+        await Assert.That((image.Compressed!.Width, image.Compressed.Height)).IsEqualTo((6, 4));
         await Assert.That(image.BlockBytes).IsEqualTo(32);
         await Assert.That((int)image.Compressed!.Blocks[0]).IsEqualTo(42);
-        for (int size = 0; size < 148 + (14 * 16); size++)
+        using var truncated = ImageSource.FromEncoded(data, width: 3, height: 2);
+        await Assert.That(truncated.Wait(TimeSpan.FromSeconds(10))).IsTrue();
+        await Assert.That(truncated.State).IsEqualTo(ImageState.Failed);
+        for (int size = 0; size < 148 + (12 * 16); size++)
         {
-            await Assert.That(ImageSource.FromDds(data.AsSpan(0, size), 3, 3)).IsNull();
+            bool decoded = ImageCodec.TryDecode(data.AsSpan(0, size), ImageHeader.MaxPixels, out _, out _);
+            await Assert.That(decoded).IsFalse();
         }
     }
 
     [Test]
-    public async Task LimitsApplyToTheSelectedLevel()
+    public async Task LevelsOutsideTheUploadLimitsStillDecode()
     {
         // A 4096x2048 BC7 level occupies exactly 8 MiB. One more block column exceeds the limit.
         byte[] data = FileWithBlocks(4097, 2048, 4100 * 2048);
-        await Assert.That(ImageSource.FromDds(data, 4097, 2048)).IsNull();
+        using var large = Ready(ImageSource.FromEncoded(data));
+        await Assert.That(large.BlockBytes).IsEqualTo(0);
+        await Assert.That(large.Levels[0].Width).IsEqualTo(4097);
+        using var small = Ready(ImageSource.FromEncoded(FileWithBlocks(20, 16, 320), 4, 4));
+        await Assert.That(small.BlockBytes).IsEqualTo(0);
+        await Assert.That(small.Levels[0].Width).IsEqualTo(20);
         Put(data, 16, 4096);
-        await Assert.That(ImageSource.FromDds(data, 1023, 512)).IsNull();
-        await Assert.That(ImageSource.FromDds(data, 1024, 511)).IsNull();
-        using ImageSource image = ImageSource.FromDds(data, 1024, 512)!;
+        using var image = Ready(ImageSource.FromEncoded(data, 1024, 512));
         await Assert.That(image.BlockBytes).IsEqualTo(8 * 1024 * 1024);
+    }
+
+    [Test]
+    public async Task LoadAndExportUseTheSelectedMipButLayoutSeesTheOriginal()
+    {
+        byte[] data = FileWithBlocks(16, 8, 64 + 16, Bc1);
+        Put(data, 28, 2);
+        data[148 + 65] = 0xf8; // Red and blue in the 8 by 4 mip. The full image is black.
+        data[148 + 72] = 31;
+        string path = Path.GetTempFileName();
+        try
+        {
+            await File.WriteAllBytesAsync(path, data);
+            using var image = Ready(ImageSource.Load(path, width: 7, height: 3, density: 4));
+            await Assert.That(image.Path).IsEqualTo(path);
+            await Assert.That((image.Size.X, image.Size.Y)).IsEqualTo((4f, 2f));
+            await Assert.That(image.BlockBytes).IsEqualTo(16);
+            await Assert.That(image.SavePng(path)).IsTrue();
+            RgbaImage saved = Png.Load(path);
+            await Assert.That((saved.Width, saved.Height)).IsEqualTo((8, 4));
+            await Assert.That((int)saved.Pixel(0, 0)[0]).IsEqualTo(255);
+            await Assert.That((int)saved.Pixel(7, 3)[2]).IsEqualTo(255);
+            await Assert.That(image.HasPixels).IsFalse();
+
+            using var png = Ready(ImageSource.Load(path, width: 1, height: 1, density: 2));
+            await Assert.That((png.Size.X, png.Size.Y)).IsEqualTo((4f, 2f));
+            await Assert.That(png.BlockBytes).IsEqualTo(0);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Test]
+    public async Task TheDecoderReturnsStraightAlphaButTheAtlasKeepsPremultipliedPixels()
+    {
+        byte[] data = FileWithBlocks(4, 4, 16, Bc3);
+        Put(data, 144, 2);
+        data[148] = 132;
+        Put(data, 156, 0x8000); // Premultiplied red at alpha 132.
+        bool decoded = BuiltInDecoder.Instance.TryDecode(data, out int width, out int height,
+            out byte[] rgba, out string? error);
+        await Assert.That(decoded).IsTrue().Because(error ?? "");
+        await Assert.That((width, height)).IsEqualTo((4, 4));
+        await Assert.That((int)rgba[0]).IsEqualTo(255);
+        await Assert.That((int)rgba[3]).IsEqualTo(132);
+        using var image = Ready(ImageSource.FromEncoded(data));
+        var app = new SceneApp(ui => ui.Image(image, label: "Red").Size(32, 32));
+        using var host = new HeadlessHost(app, new HeadlessOptions { Render = false });
+        host.Settle();
+        await Assert.That((int)image.Levels[0].Pixels[0]).IsEqualTo(132);
+        await Assert.That((int)image.ToRgba()!.Pixels[0]).IsEqualTo(255);
+    }
+
+    [Test]
+    public async Task AFileOverThePixelLimitIsRefusedBeforeAllocatingForIt()
+    {
+        byte[] data = FileWithBlocks(16384, 16384, 0);
+        using var image = ImageSource.FromEncoded(data, width: 4, height: 4);
+        await Assert.That(image.Wait(TimeSpan.FromSeconds(10))).IsTrue();
+        await Assert.That(image.State).IsEqualTo(ImageState.Failed);
+        await Assert.That(image.Error).Contains("larger than");
+        await Assert.That(ImageCodec.TryDecode(FileWithBlocks(4, 4, 16), 15, out _, out _)).IsFalse();
+    }
+
+    [Test, NotInParallel]
+    public async Task AnAppCanLeaveDdsOutEvenOnTheDirectPath()
+    {
+        const string DdsSwitch = "CushtyUI.Imaging.Codecs.Dds";
+        AppContext.SetSwitch(DdsSwitch, false);
+        try
+        {
+            using var image = ImageSource.FromEncoded(FileWithBlocks(4, 4, 16), width: 4, height: 4);
+            await Assert.That(image.Wait(TimeSpan.FromSeconds(10))).IsTrue();
+            await Assert.That(image.State).IsEqualTo(ImageState.Failed);
+            await Assert.That(image.Error).Contains("<CushtyImageFormats>png;dds</CushtyImageFormats>");
+        }
+        finally
+        {
+            AppContext.SetSwitch(DdsSwitch, true);
+        }
+    }
+
+    [Test]
+    public async Task AnAtlasRequestsPixelsAndRedrawsWhenTheyArrive()
+    {
+        byte[] data = FileWithBlocks(8, 8, 64 + 16, Bc3);
+        Put(data, 28, 2);
+        data[148 + 64] = 128; // Blue at half opacity in the small mip.
+        data[148 + 72] = 31;
+        using var image = Ready(ImageSource.FromEncoded(data, width: 4, height: 4));
+        var app = new SceneApp(ui => ui.Image(image, label: "Blue").Absolute(0, 0).Size(32, 32));
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 32, Height = 32, Render = false });
+        host.Settle();
+        await Assert.That(host.Compositor.LastImageCount).IsEqualTo(1);
+        await Assert.That(host.Compositor.Images.EntryCount).IsEqualTo(1);
+        await Assert.That(image.Levels[0].Width).IsEqualTo(4);
+        byte[] pixels = image.Levels[0].Pixels;
+        await Assert.That((int)pixels[2]).IsEqualTo(128);
+        await Assert.That((int)pixels[3]).IsEqualTo(128);
+    }
+
+    [Test]
+    public async Task WebHostUploadsTheDecodedAtlasAfterTheWorkerFinishes()
+    {
+        byte[] data = FileWithBlocks(4, 4, 8, Bc1);
+        data[149] = 0xf8;
+        using var image = Ready(ImageSource.FromEncoded(data));
+        var bridge = new FakeWebBridge();
+        using var host = new WebHost<int>(new WebPicture(image), bridge, 32, 32);
+        host.OnFrame(bridge.Clock);
+        bool woke = SpinWait.SpinUntil(() => image.HasPixels && host.IsFrameScheduled, TimeSpan.FromSeconds(5));
+        await Assert.That(woke).IsTrue();
+        host.OnFrame(bridge.Clock + 0.016);
+        await Assert.That(bridge.UploadedImagePixels).IsTrue();
+    }
+
+    private sealed class WebPicture(ImageSource image) : IWebApp<int>
+    {
+        public void Render(Ui<int> ui) => ui.Image(image, label: "Red").Size(32, 32);
+
+        public void Update(int message)
+        {
+        }
+    }
+
+    [Test]
+    [Arguments(RendererBackend.Auto)]
+    [Arguments(RendererBackend.Vulkan)]
+    public async Task TheSelectedMipCoversTheWholePicture(RendererBackend renderer)
+    {
+        if (renderer == RendererBackend.Vulkan)
+        {
+            OwnRendererTests.SkipWithout(renderer);
+        }
+
+        byte[] data = FileWithBlocks(16, 8, 64 + 16, Bc1);
+        Put(data, 28, 2);
+        data[148 + 65] = 0xf8;
+        data[148 + 72] = 31;
+        using var image = Ready(ImageSource.FromEncoded(data, width: 8, height: 4, density: 2));
+        var app = new SceneApp(ui => ui.Image(image, label: "Red and blue").Absolute(0, 0).Size(64, 32));
+        var options = new HeadlessOptions { Width = 64, Height = 32, Renderer = renderer };
+        using var host = new HeadlessHost(app, options);
+        host.Settle();
+        RgbaImage picture = host.Capture();
+        await Assert.That((int)picture.Pixel(12, 16)[0]).IsEqualTo(255);
+        await Assert.That((int)picture.Pixel(54, 16)[2]).IsEqualTo(255);
+        await Assert.That(image.HasPixels).IsEqualTo(!host.Compositor.SupportsBlockImages);
+    }
+
+    [Test]
+    [Arguments(Bc1)]
+    [Arguments(Bc3)]
+    [Arguments(Bc7)]
+    public async Task AtlasPixelsMatchDirectUpload(int format)
+    {
+        OwnRendererTests.SkipWithout(RendererBackend.D3D11);
+
+        // One block for every BC7 mode and partition, exercising both index streams and channel rotations.
+        const int Width = 64 * 4;
+        const int Height = 8 * 4;
+        int blockBytes = format == Bc1 ? 8 : 16;
+        byte[] data = FileWithBlocks(Width, Height, 64 * 8 * blockBytes, format);
+        new Random(8341).NextBytes(data.AsSpan(148));
+        if (format == Bc7)
+        {
+            for (int mode = 0; mode < 8; mode++)
+            {
+                for (int partition = 0; partition < 64; partition++)
+                {
+                    int offset = 148 + (((mode * 64) + partition) * 16);
+                    int prefix = (1 << mode) | (partition << (mode + 1));
+                    int mask = (1 << (mode + 7)) - 1;
+                    int start = BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(offset));
+                    BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(offset), (ushort)((start & ~mask) | prefix));
+                }
+            }
+        }
+
+        using var image = Ready(ImageSource.FromEncoded(data));
+        var app = new SceneApp(ui => ui.Image(image, label: "Blocks").Absolute(0, 0).Size(Width, Height));
+        using var host = new HeadlessHost(app, new HeadlessOptions
+        {
+            Width = Width,
+            Height = Height,
+            Renderer = RendererBackend.D3D11,
+        });
+        host.Settle();
+        // D3D11 section 19.5.2 allows hardware-dependent interpolation for BC1 and BC3. Use the
+        // same reference device on every machine to check those formats to within two display bytes.
+        if (format != Bc7)
+        {
+            host.Renderer!.RecreateDevice(AdapterUse.Software);
+        }
+
+        RgbaImage direct = host.Capture();
+        await Assert.That(image.HasPixels).IsFalse();
+        await Assert.That(host.Compositor.Images.EntryCount).IsEqualTo(0);
+
+        host.Compositor.SupportsBlockImages = false;
+        host.Compositor.Invalidate();
+        host.Settle();
+        await Assert.That(host.Compositor.Images.EntryCount).IsEqualTo(1);
+        RgbaImage atlas = host.Capture();
+        await Assert.That(OwnRendererTests.LargestDifference(direct, atlas)).IsLessThanOrEqualTo(2);
+
+        host.Compositor.SupportsBlockImages = true;
+        await Assert.That(OwnRendererTests.LargestDifference(direct, host.Capture())).IsEqualTo(0);
     }
 
     [Test]
@@ -147,7 +398,7 @@ public class DdsTests
             indices.CopyTo(data.AsSpan(150));
             Put(data, 156, premultiplied ? 0x8000 : 0x001ff800); // RGB565 red and black or red and blue.
             Put(data, 160, 0x50505050);
-            return ImageSource.FromDds(data, 4, 4)!;
+            return Ready(ImageSource.FromEncoded(data));
         }
 
         using ImageSource straight = Edge(false);
@@ -191,10 +442,10 @@ public class DdsTests
         white[148] = 0xc0;
         white.AsSpan(149, 7).Fill(255);
         white[156] = 1;
-        using ImageSource redImage = ImageSource.FromDds(red, 4, 4)!;
+        using ImageSource redImage = Ready(ImageSource.FromEncoded(red));
         using var greenImage = ImageSource.FromPixels(1, 1, [0, 255, 0, 255]);
-        using ImageSource blueImage = ImageSource.FromDds(blue, 4, 4)!;
-        using ImageSource whiteImage = ImageSource.FromDds(white, 4, 4)!;
+        using ImageSource blueImage = Ready(ImageSource.FromEncoded(blue));
+        using ImageSource whiteImage = Ready(ImageSource.FromEncoded(white));
         var app = new SceneApp(ui =>
         {
             ui.Image(redImage, id: 1, label: "Red").Absolute(0, 0).Size(32, 32);

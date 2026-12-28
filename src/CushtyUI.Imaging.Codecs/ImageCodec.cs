@@ -3,7 +3,25 @@ using System.Diagnostics.CodeAnalysis;
 namespace CushtyUI.Imaging.Codecs;
 
 /// <summary>A decoded image: straight (not premultiplied) alpha RGBA, 8 bits a channel, rows top to bottom.</summary>
-public readonly record struct DecodedImage(int Width, int Height, byte[] Rgba);
+public readonly record struct DecodedImage(int Width, int Height, byte[] Rgba)
+{
+    internal static void Unpremultiply(Span<byte> pixels)
+    {
+        for (int pixel = 0; pixel < pixels.Length; pixel += 4)
+        {
+            int alpha = pixels[pixel + 3];
+            if (alpha is 0 or 255)
+            {
+                continue;
+            }
+
+            for (int channel = pixel; channel < pixel + 3; channel++)
+            {
+                pixels[channel] = (byte)Math.Min(255, ((pixels[channel] * 255) + (alpha / 2)) / alpha);
+            }
+        }
+    }
+}
 
 /// <summary>The image formats this library decodes.</summary>
 public enum ImageFormat : byte
@@ -17,6 +35,7 @@ public enum ImageFormat : byte
     Tga,
     Jpeg,
     WebP,
+    Dds,
 }
 
 /// <summary>
@@ -61,13 +80,18 @@ public static class ImageCodec
             return ImageFormat.WebP;
         }
 
+        if (data.StartsWith("DDS "u8))
+        {
+            return ImageFormat.Dds;
+        }
+
         return TgaDecoder.Matches(data) ? ImageFormat.Tga : ImageFormat.Unknown;
     }
 
     /// <summary>
     /// Whether <paramref name="format"/> is decoded here. PNG always is; each other format unless the app leaves it
     /// out with its feature switch (<c>CushtyUI.Imaging.Codecs.Jpeg</c>, <c>.WebP</c>, <c>.Gif</c>, <c>.Bmp</c>,
-    /// <c>.Qoi</c>, <c>.Tga</c> set false), which a trimmed executable leaves the decoder out of too.
+    /// <c>.Qoi</c>, <c>.Tga</c>, <c>.Dds</c> set false), which a trimmed executable leaves the decoder out of too.
     /// </summary>
     public static bool Decodes(ImageFormat format) => format switch
     {
@@ -78,6 +102,7 @@ public static class ImageCodec
         ImageFormat.Bmp => BmpDecoded,
         ImageFormat.Qoi => QoiDecoded,
         ImageFormat.Tga => TgaDecoded,
+        ImageFormat.Dds => DdsDecoded,
         _ => false,
     };
 
@@ -87,6 +112,7 @@ public static class ImageCodec
     private const string BmpSwitch = "CushtyUI.Imaging.Codecs.Bmp";
     private const string QoiSwitch = "CushtyUI.Imaging.Codecs.Qoi";
     private const string TgaSwitch = "CushtyUI.Imaging.Codecs.Tga";
+    private const string DdsSwitch = "CushtyUI.Imaging.Codecs.Dds";
 
     [FeatureSwitchDefinition(JpegSwitch)]
     private static bool JpegDecoded => On(JpegSwitch);
@@ -105,6 +131,9 @@ public static class ImageCodec
 
     [FeatureSwitchDefinition(TgaSwitch)]
     private static bool TgaDecoded => On(TgaSwitch);
+
+    [FeatureSwitchDefinition(DdsSwitch)]
+    internal static bool DdsDecoded => On(DdsSwitch);
 
     // A format is on unless its switch says otherwise.
     private static bool On(string name) => !AppContext.TryGetSwitch(name, out bool on) || on;
@@ -177,6 +206,12 @@ public static class ImageCodec
             return TgaDecoder.Decode(data, maxPixels);
         }
 
+        if (format == ImageFormat.Dds && DdsDecoded)
+        {
+            DdsLevel level = DdsLevel.Read(data, maxPixels);
+            return new DecodedImage(level.Width, level.Height, level.Decode(level.Blocks(data)));
+        }
+
         return null;
     }
 
@@ -187,6 +222,7 @@ public static class ImageCodec
         ImageFormat.Gif => GifSwitch,
         ImageFormat.Bmp => BmpSwitch,
         ImageFormat.Qoi => QoiSwitch,
+        ImageFormat.Dds => DdsSwitch,
         _ => TgaSwitch,
     };
 

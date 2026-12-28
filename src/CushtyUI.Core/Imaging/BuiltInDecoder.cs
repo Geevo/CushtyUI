@@ -3,8 +3,8 @@ using CushtyUI.Imaging.Codecs;
 namespace CushtyUI.Imaging;
 
 /// <summary>
-/// CushtyUI's own image decoder, in C# with no native library: PNG, JPEG, WebP, GIF (the first frame), BMP, QOI and
-/// TGA through <see cref="ImageCodec"/>, unless the app's project keeps only some
+/// CushtyUI's own image decoder, in C# with no native library: PNG, JPEG, WebP, GIF (the first frame), BMP, QOI,
+/// TGA and DDS through <see cref="ImageCodec"/>, unless the app's project keeps only some
 /// (<c>&lt;CushtyImageFormats&gt;png;jpeg&lt;/CushtyImageFormats&gt;</c>), and SVG drawn by
 /// <see cref="SvgDecoder"/>. Each file is bounds
 /// checked as it is read, and a size past <see cref="ImageHeader.MaxPixels"/> is refused before anything is
@@ -29,6 +29,7 @@ public sealed class BuiltInDecoder : IImageDecoder
         [
             (ImageFormat.Png, "PNG"), (ImageFormat.Jpeg, "JPEG"), (ImageFormat.WebP, "WebP"),
             (ImageFormat.Gif, "GIF"), (ImageFormat.Bmp, "BMP"), (ImageFormat.Qoi, "QOI"), (ImageFormat.Tga, "TGA"),
+            (ImageFormat.Dds, "DDS"),
         ];
         var names = new List<string>();
         foreach ((ImageFormat format, string name) in formats)
