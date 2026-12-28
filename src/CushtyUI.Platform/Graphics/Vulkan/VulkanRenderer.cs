@@ -325,6 +325,15 @@ internal sealed unsafe partial class VulkanRenderer : IRenderer
         _inFrame = false;
         Record();
         ReadOnlySpan<QuadPrimitive> quads = scene.Quads;
+        if (_surfaces != null || scene.Surfaces is { Count: > 0 })
+        {
+            _surfaces ??= new(() => new Surface(this));
+            if (_surfaces.Update(scene.Surfaces))
+            {
+                _plan.ForgetBackdrops();
+            }
+        }
+
         SyncAtlases(glyphs, images);
         bool useSceneTarget = PlanFrame(scene, clear, scale);
         Texture window = IsOffscreen ? _targetTexture! : _images[_imageIndex];
@@ -400,7 +409,7 @@ internal sealed unsafe partial class VulkanRenderer : IRenderer
         }
 
         LayOut(_backdropTexture!, Vk.LayoutRead);
-        LayOut(LayerSource(pass.Target), Vk.LayoutRead);
+        LayOut(pass.Surface == 0 ? LayerSource(pass.Target) : _noLayerTexture!, Vk.LayoutRead);
         LayOut(target, Vk.LayoutTarget);
         BeginPass(pass.Clear ? _programs!.ClearPass : _programs!.LoadPass, target.Framebuffers[0], area, colour);
         if (_holes is { Count: > 0 } holes)
@@ -431,9 +440,10 @@ internal sealed unsafe partial class VulkanRenderer : IRenderer
         FrameSlot slot = _slots[_slotCursor];
         uint constants = WriteConstants(&globals, (uint)sizeof(Globals));
         uint* offsets = stackalloc uint[ConstantSets] { constants, constants };
+        ulong images = pass.Surface == 0 ? slot.QuadSets[pass.Target] : _surfaces![pass.Surface].Set;
         ulong* sets = stackalloc ulong[Sets]
         {
-            slot.VertexSet, slot.ConstantSet, slot.QuadSets[pass.Target], slot.ConstantSet,
+            slot.VertexSet, slot.ConstantSet, images, slot.ConstantSet,
         };
         SetViewport(_width, _height);
         Vk.CmdBindPipeline(Commands, 0, _programs!.QuadPipeline);
@@ -494,7 +504,7 @@ internal sealed unsafe partial class VulkanRenderer : IRenderer
         _gpu!.WaitIdle();
         foreach (FrameSlot slot in _slots)
         {
-            _gpu.Destroy(slot.Retired);
+            ReleaseRetired(slot);
         }
 
         Vk.DestroySurface(Gpu.Instance, _surface, 0);

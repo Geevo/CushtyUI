@@ -1221,6 +1221,12 @@ internal sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree
     private void SyncImage(ref Node node, int index, ref ElementDesc<TMsg> desc)
     {
         ref readonly PictureDesc picture = ref _render.Pictures[desc.Picture];
+        if (!picture.Surface.Same(_pictures[index].Surface))
+        {
+            PictureOf(ref node, index).Surface = picture.Surface;
+            _sender.Surface(index + 1, picture.Surface);
+        }
+
         ImageSource? image = picture.Image;
         _images[index] = image;
         if (image == null && !node.HasPicture)

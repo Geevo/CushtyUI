@@ -285,6 +285,11 @@ internal sealed partial class Compositor(GlyphCache? glyphCache = null, ImageCac
 
         _extras.Free(visual.Extra);
         _xforms.Free(visual.Xf);
+        if (visual.Detail != 0)
+        {
+            _details[visual.Detail].Surface = null;
+        }
+
         _details.Free(visual.Detail);
         visual.Extra = visual.Xf = visual.Detail = 0;
     }
@@ -293,6 +298,7 @@ internal sealed partial class Compositor(GlyphCache? glyphCache = null, ImageCac
     // line numbers, a font size that changes. Of the 12,000 visuals of a 1,000-row table, one has any.
     private struct Detail
     {
+        public SurfaceContent? Surface;
         public double BaseScrollX, BaseScrollY; // presented scroll offset
         // While its scroll moves: how far its content is drawn from where it rests (see Frame.Carry).
         public Vector2 ScrollCarry;
@@ -596,6 +602,10 @@ internal sealed partial class Compositor(GlyphCache? glyphCache = null, ImageCac
 
     /// <summary>Set by the host for this window. Other windows can draw the same source through the atlas.</summary>
     public bool SupportsBlockImages { get; set; }
+
+    // The app can commit a surface before the renderer tells us whether it can draw one.
+    public SurfaceUpdates SurfaceUpdates => field ??= new();
+    public uint MaxSurfaceSide { get; set; }
 
     /// <summary>Image quads emitted by the last <see cref="BuildScene"/>.</summary>
     public int LastImageCount { get; private set; }

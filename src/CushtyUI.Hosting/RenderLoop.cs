@@ -248,6 +248,7 @@ internal sealed class RenderLoop
         _glyphs = new GlyphCache(rasterizer ?? NoGlyphs.Instance); // paths need it without fonts too
         _compositor = new Compositor(_glyphs);
         _queue = queue;
+        _queue.SurfaceUpdates = _compositor.SurfaceUpdates;
         _snapshot = snapshot;
         _clock = clock;
         _surface = surface;
@@ -373,6 +374,11 @@ internal sealed class RenderLoop
             _software = renderer.IsSoftware;
             _compositor.Software = _software;
             _compositor.SupportsBlockImages = renderer.SupportsBlockImages;
+            if (renderer.SupportsSurfaces)
+            {
+                _compositor.MaxSurfaceSide = renderer.MaxTextureSide;
+            }
+
             LaunchTimeline.Mark("gpu device");
             RendererDescription = $"{renderer.AdapterName} via {renderer.ProviderName}/{renderer.BackendName}, "
                 + $"{renderer.SurfaceFormatName}, present={renderer.PresentModeName}";

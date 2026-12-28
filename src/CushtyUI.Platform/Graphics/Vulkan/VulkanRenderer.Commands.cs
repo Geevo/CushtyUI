@@ -26,7 +26,7 @@ internal sealed unsafe partial class VulkanRenderer
 
         FrameSlot slot = _slots[_slotCursor];
         WaitFor(slot);
-        _gpu!.Destroy(slot.Retired);
+        ReleaseRetired(slot);
         slot.StagingUsed = 0;
         if (slot.Staging.Size > KeptStaging)
         {
@@ -242,6 +242,11 @@ internal sealed unsafe partial class VulkanRenderer
     private void FillBuffers(Scene.Scene scene)
     {
         int draws = _plan.PassCount + (_plan.SegmentCount * FramePlan.PassesPerSegment);
+        if (scene.HoleCount > 0)
+        {
+            draws += 2 * MostHoles; // each picture can also split a draw in two
+        }
+
         EnsureCapacity(ref _quadCapacity, LeastQuads, scene.Quads.Length + scene.HoleCount);
         EnsureCapacity(ref _transformCapacity, LeastTransforms, Math.Max(1, scene.Transforms.Length));
         EnsureCapacity(ref _glassCapacity, LeastGlasses, Math.Max(1, _plan.Glasses.Length));
@@ -337,14 +342,18 @@ internal sealed unsafe partial class VulkanRenderer
         Describe(slot.ConstantSet, 0, Vk.DescriptorUniformDynamic, &constants);
         Describe(slot.VertexSet, 0, Vk.DescriptorStorage, &quads);
         Describe(slot.VertexSet, 1, Vk.DescriptorStorage, &transforms);
-        for (int depth = 0; depth <= _plan.LayerDepths; depth++)
+        int surfaces = _surfaces?.Count ?? 0;
+        for (int index = 0; index <= _plan.LayerDepths + surfaces; index++)
         {
-            ulong set = slot.QuadSets[depth];
+            int surface = index - _plan.LayerDepths;
+            ulong set = surface > 0 ? _surfaces![surface].Set : slot.QuadSets[index];
+            Texture image = surface > 0 ? _surfaces![surface].Colour : _imageAtlasTexture!;
+            Texture layer = surface > 0 ? _noLayerTexture! : LayerSource(index);
             Describe(set, 0, _atlasTexture!, _programs!.NearestSampler);
             Describe(set, 1, _colorAtlasTexture!, _programs.NearestSampler);
-            Describe(set, 2, _imageAtlasTexture!, _programs.NearestSampler);
+            Describe(set, 2, image, _programs.NearestSampler);
             Describe(set, 3, _backdropTexture!, _programs.LinearSampler);
-            Describe(set, 4, LayerSource(depth), _programs.NearestSampler);
+            Describe(set, 4, layer, _programs.NearestSampler);
             Describe(set, 5, Vk.DescriptorStorage, &quads);
             Describe(set, 6, Vk.DescriptorStorage, &transforms);
             Describe(set, 7, Vk.DescriptorStorage, &glasses);

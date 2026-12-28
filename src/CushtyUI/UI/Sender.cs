@@ -62,6 +62,15 @@ internal sealed class Sender(ICompositorSink sink)
         }
     }
 
+    public void Surface(int visual, in SurfaceUpdate update)
+    {
+        if (sink.SurfaceUpdates is { } updates)
+        {
+            updates.Add(update);
+            Send(new CompositorCommand { Kind = CommandKind.SetSurface, VisualId = visual, Time = Now });
+        }
+    }
+
     public void Send(in CompositorCommand command)
     {
         sink.Send(command);

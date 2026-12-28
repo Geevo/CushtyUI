@@ -292,7 +292,7 @@ internal sealed partial class Compositor
         return ref quad;
     }
 
-    // What an element draws in its box besides text: an image and a path when it has a size, and a plot.
+    // What an element draws in its box besides text: an image, a path, a GPU surface or a plot.
     private void EmitPictures(
         Scene.Scene scene, ref Visual visual, ref Frame frame, bool sized, float opacity, float scale, double time,
         ref SceneCounts counts)
@@ -308,6 +308,22 @@ internal sealed partial class Compositor
         }
 
         ref Detail detail = ref _details[visual.Detail];
+        if (sized && detail.Surface is { } content)
+        {
+            int limit = (int)Math.Min(MaxSurfaceSide, 4096u); // At most 64 MiB for one RGBA8 target.
+            float density = Math.Min(scale, limit / Math.Max(frame.Rect.Width, frame.Rect.Height));
+            int width = Math.Clamp((int)MathF.Round(frame.Rect.Width * density), 1, limit);
+            int height = Math.Clamp((int)MathF.Round(frame.Rect.Height * density), 1, limit);
+            int index = scene.QuadCount;
+            ref QuadPrimitive quad = ref AddBoxQuad(
+                scene, ref frame, _tracks.Read(visual.TrackSlot), frame.Rect.Width, frame.Rect.Height, opacity, time);
+            quad.Kind = QuadPrimitive.KindImage;
+            quad.Background = Vector4.One;
+            quad.BorderColor = new Vector4(0, 0, width, height);
+            (scene.Surfaces ??= []).Add(new SurfaceDraw(content, index, width, height, scale, time));
+            _loopsDrawn |= content.Animate && visual.RetireGroup == 0;
+        }
+
         if (detail.RectFill > 2 && _rects[detail.RectStart].Kind == CommandKind.PlotStyle)
         {
             EmitPlot(scene, ref visual, ref frame, opacity, time);

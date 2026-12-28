@@ -157,6 +157,7 @@ Call[] elementCalls =
     new("Span", "Phrase text", "text"),
     new("Spacer", "float weight = 1", "weight"),
     new("Image", "ImageSource source", "source"),
+    new("GpuSurface", "Func<IGpuSurface> create, object? state = null, bool animate = false", "create, state, animate"),
     new("Plot", "PlotSeries series, float lineWidth = 2, float area = 0", "series, lineWidth, area"),
     new("Progress", "float fraction, ColorF? color = null", "fraction, color"),
     new("Progress", "ColorF? color = null", "color"),

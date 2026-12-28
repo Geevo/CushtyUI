@@ -308,9 +308,10 @@ internal struct SectionDesc
     public float Above;      // the padding added for the rows above them
 }
 
-/// <summary>What is drawn in an element's box: an image, an icon or a plot.</summary>
+/// <summary>What is drawn in an element's box: an image, an icon, a GPU surface or a plot.</summary>
 internal struct PictureDesc
 {
+    public Compositing.SurfaceUpdate Surface;
     public ImageSource? Image;
     public ImageFit Fit;
     public bool Pixelated;       // an image's pixels shown when it's enlarged, not smoothed

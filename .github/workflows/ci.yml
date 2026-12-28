@@ -71,6 +71,9 @@ jobs:
           CUSHTY_HEADLESS_GPU: "0"
         run: dotnet run --project tests/CushtyUI.Tests -c Release --no-build
 
+      - name: GPU surfaces, in software
+        run: dotnet run --project tests/CushtyUI.Tests -c Release --no-build -- --treenode-filter "/*/*/GpuSurfaceTests/*"
+
       - name: Drawing tests, in software
         run: >-
           dotnet run --project tests/CushtyUI.Tests -c Release --no-build -- --treenode-filter

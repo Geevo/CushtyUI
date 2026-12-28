@@ -483,6 +483,11 @@ another), a `.Tooltip("cat.png")` beside it its caption: an image file's thumbna
 (`At`, `RenderAt`, `RenderNextFrame`); `NextTimer` is sealed so that tooltip timing can share it, and a timer's
 command runs as a click's does, an `await` in it coming back on the app's thread with the window rendering after it.
 
+For a 2D drawing, a 3D viewport or custom shaders, use
+`GpuSurface(static () => new ModelView(), camera, animate: true, label: "Model preview").Size(480, 320)`.
+The app implements `IGpuSurface` using the active renderer's native handles.
+See [Drawing into a GPU surface](gpu-surfaces.md).
+
 Images and disabled controls:
 
 ```csharp

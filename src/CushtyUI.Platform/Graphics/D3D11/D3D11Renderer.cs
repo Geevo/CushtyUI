@@ -302,6 +302,16 @@ internal sealed unsafe partial class D3D11Renderer : IRenderer
     // True when the main target must be a texture of its own, as a blur reads it and a swapchain's can't be read.
     private bool PlanFrame(Scene.Scene scene, ColorF clear, float scale)
     {
+        if (_surfaces != null || scene.Surfaces is { Count: > 0 })
+        {
+            _surfaces ??= new(() => new Surface(this));
+            if (_surfaces.Update(scene.Surfaces))
+            {
+                _plan.ForgetBackdrops();
+                _overDrawn?.Forget();
+            }
+        }
+
         _plan.Room.Follow(_width, _height, Environment.TickCount64);
         if (scene.Glasses.Length > 0 && scene.Quads.Length > 0)
         {
@@ -449,7 +459,7 @@ internal sealed unsafe partial class D3D11Renderer : IRenderer
         {
             _atlasTexture!.Read,
             _colorAtlasTexture!.Read,
-            _imageAtlasTexture!.Read,
+            pass.Surface == 0 ? _imageAtlasTexture!.Read : _surfaces![pass.Surface].Read,
             _backdropTexture!.Read,
             LayerSource(pass.Target).Read,
             _quadBuffer.Read,

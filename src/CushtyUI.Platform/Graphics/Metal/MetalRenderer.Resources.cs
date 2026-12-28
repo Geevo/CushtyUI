@@ -254,6 +254,7 @@ internal sealed unsafe partial class MetalRenderer
         }
 
         ReleaseDrawable();
+        _surfaces?.Dispose();
         ObjC.Release(ref _targetTexture);
         ObjC.Release(ref _sceneTexture);
         _sceneWidth = _sceneHeight = 0;

@@ -290,6 +290,15 @@ internal sealed unsafe partial class MetalRenderer : IRenderer
         EnsureQuadCapacity(quads.Length);
         EnsureTransformCapacity(transforms.Length);
         EnsureLiquidCapacity(scene.LiquidShapes.Length);
+        if (_surfaces != null || scene.Surfaces is { Count: > 0 })
+        {
+            _surfaces ??= new(() => new Surface(this));
+            if (_surfaces.Update(scene.Surfaces))
+            {
+                _plan.ForgetBackdrops();
+            }
+        }
+
         SyncAtlases(glyphs, images);
         bool useSceneTarget = PlanFrame(scene, clear, scale);
 
@@ -405,7 +414,8 @@ internal sealed unsafe partial class MetalRenderer : IRenderer
         ObjC.Call(encoder, Sel.SetFragmentBuffer, _liquidBuffers[_slot], 0, 4);
         ObjC.Call(encoder, Sel.SetFragmentTexture, _atlasTexture, 0);
         ObjC.Call(encoder, Sel.SetFragmentTexture, _colorAtlasTexture, 1);
-        ObjC.Call(encoder, Sel.SetFragmentTexture, _imageAtlasTexture, 2);
+        nint image = pass.Surface == 0 ? _imageAtlasTexture : _surfaces![pass.Surface].Texture;
+        ObjC.Call(encoder, Sel.SetFragmentTexture, image, 2);
         ObjC.Call(encoder, Sel.SetFragmentTexture, _backdropTexture, 3);
         ObjC.Call(encoder, Sel.SetFragmentTexture, LayerSource(pass.Target), 4);
         nint nearest = _gpu.NearestSampler;

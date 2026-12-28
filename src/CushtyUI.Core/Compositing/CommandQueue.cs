@@ -42,6 +42,8 @@ internal sealed class CommandQueue : IDisposable
         _mask = capacityPowerOfTwo - 1;
     }
 
+    public SurfaceUpdates? SurfaceUpdates { get; set; }
+
     public int Capacity => _ring.Length;
 
     /// <summary>The pictures asked for with <see cref="CommandKind.TakePicture"/>, waiting for their frame.</summary>

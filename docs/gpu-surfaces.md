@@ -1,0 +1,77 @@
+# Drawing into a GPU surface
+
+Use `GpuSurface` for a 2D canvas, a 3D viewport or a picture drawn by a custom shader.
+Give it a size. CushtyUI draws its texture in the element's place, with the usual clipping, rounded corners,
+opacity, transforms and input. Later elements can draw over it. The window owns presentation.
+
+```csharp
+// In Render(). _camera is an immutable snapshot. Replace it when a command moves the camera.
+GpuSurface(static () => new ModelView(), _camera, animate: true, label: "Model preview")
+    .FillWidth().Height(320).Radius(12);
+```
+
+`ModelView` implements `IGpuSurface`. Its factory, `Draw` and `Dispose` run on the renderer's thread. Keep the
+factory stable and give each instance its own GPU resources. Avoid reading the page or calling the UI on this
+thread. A command can change the camera, selection or model by passing a new snapshot on the next render.
+
+Leave `animate` at its default of `false` for a still picture. After the first draw, the compositor can keep sampling
+the texture until the state reference or the target changes. Mutating the same object won't trigger a redraw.
+With `animate: true` the compositor requests frames while the surface is visible. Use `frame.Time` in seconds for
+motion, including in headless recordings. This does not call the page's `Render()` each frame.
+
+## Drawing a frame
+
+The callback gets a cleared, single-sample colour attachment. Set your viewport to `PixelWidth` by `PixelHeight`.
+The dimensions follow the element and the display scale, limited proportionally to 4096 pixels per side or a
+smaller device limit. Partial clipping leaves the full target available. Write premultiplied, sRGB-encoded
+colour with texture row zero at the top of the element. Transparent pixels show the element's fill.
+Create any depth buffer, multisample target, shaders, pipelines and geometry in the app. Resolve or draw the
+final colour into the supplied target before returning.
+
+Inspect `frame.Api` and use the matching property. The properties are named tuples of native handles and throw
+for the wrong API. Use your graphics binding's non-owning wrappers or pass the handles to native code.
+Never release CushtyUI's objects. Record on the supplied context or command buffer and finish any pass or
+encoder you open. Leave submission, presentation and synchronization to the renderer.
+
+| API | Handles and state during the callback |
+| --- | --- |
+| `D3D11` | Device, immediate context, RGBA8 texture and bound render-target view. The viewport and scissor cover the texture. Set your pipeline state. The renderer clears context state afterwards. |
+| `Vulkan` | Physical device, device, graphics queue family, recording primary command buffer, image, view and numeric `VkFormat`. Begin your own compatible render pass. Enter and leave in `VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL`. |
+| `Metal` | Device, command buffer and RGBA8Unorm texture. Use a colour attachment with a store action of `store`. End encoding before returning. |
+| `Gles` | Current EGL context, RGBA8 texture and bound framebuffer on Linux's OpenGL ES 3 path. GL's lower framebuffer row appears at the top of the UI. Use your own VAO and restore any changed attachments, object state and context bindings. |
+
+The control borrows its handles for the duration of `Draw`. Keep only the device information needed to release
+app-owned resources in `Dispose`. On Metal and Vulkan use `FrameSlot` (0 or 1) to select a set of mutable
+upload resources whose previous commands have completed. On the immediate APIs the slot is always zero.
+Native work runs in the app's process. Invalid handles or commands can crash it.
+
+The renderer can replace the instance when its target changes size, goes out of view, or loses its device.
+A capture such as `PictureOf` can draw the same scene again with a separate instance and device. Make the
+picture reproducible from the snapshot and clock. Hosts without a supported native renderer, including the
+browser and layout-only tests, keep the element, its fill and semantics without invoking the factory.
+
+## Drawing on Windows
+
+Here is a Windows adapter for an app that already has a native drawing routine. `ModelRenderer` belongs to
+the app. For a backend the app doesn't handle, returning leaves the element's fill visible.
+
+```csharp
+sealed class ModelView : IGpuSurface
+{
+    private readonly ModelRenderer _model = new();
+
+    public void Draw(in GpuSurfaceFrame frame)
+    {
+        if (frame.Api == GpuSurfaceApi.D3D11)
+        {
+            var (device, context, _, target) = frame.D3D11;
+            _model.Draw(device, context, target, frame.PixelWidth, frame.PixelHeight, frame.State, frame.Time);
+        }
+    }
+
+    public void Dispose() => _model.Dispose();
+}
+```
+
+[GpuSurfaceTests](../tests/CushtyUI.Tests/GpuSurfaceTests.cs) draws on each supported backend. On Windows,
+it also checks the first frame of a window whose app committed a surface before the renderer started.

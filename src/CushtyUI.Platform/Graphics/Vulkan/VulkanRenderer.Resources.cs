@@ -196,6 +196,7 @@ internal sealed unsafe partial class VulkanRenderer
 
         nint device = _gpu.Device;
         _gpu.WaitIdle();
+        _surfaces?.Dispose();
         _holes?.Dispose(); // the pictures in holes, imported on this device: made again on the next, as drawn
         _holes = null;
         _inFrame = false;
@@ -260,7 +261,7 @@ internal sealed unsafe partial class VulkanRenderer
     private void EmptySlot(FrameSlot slot)
     {
         nint device = _gpu!.Device;
-        _gpu.Destroy(slot.Retired);
+        ReleaseRetired(slot);
         Vk.DestroyCommandPool(device, slot.Pool, 0);
         Vk.DestroyFence(device, slot.Finished, 0);
         Vk.DestroySemaphore(device, slot.ImageReady, 0);
