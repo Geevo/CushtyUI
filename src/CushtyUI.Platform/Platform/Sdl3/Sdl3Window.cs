@@ -1584,11 +1584,11 @@ internal sealed unsafe class Sdl3Window : IPlatformWindow, IWindowsFrameOwner
         Sdl.SDL_SetTextInputArea(Handle, &rect, (int)MathF.Round(caretX * toWindow));
     }
 
-    public void SetClipboardText(ReadOnlySpan<char> text)
+    public bool SetClipboardText(ReadOnlySpan<char> text)
     {
         fixed (byte* utf8 = Utf8Z(text))
         {
-            Sdl.SDL_SetClipboardText(utf8);
+            return Sdl.SDL_SetClipboardText(utf8) != 0;
         }
     }
 
@@ -1625,16 +1625,9 @@ internal sealed unsafe class Sdl3Window : IPlatformWindow, IWindowsFrameOwner
         return _utf8;
     }
 
-    public void SetClipboard(ReadOnlySpan<char> text, ReadOnlySpan<char> html)
+    public bool SetClipboard(ReadOnlySpan<char> text, ReadOnlySpan<char> html)
     {
-        if (html.IsEmpty)
-        {
-            SetClipboardText(text);
-        }
-        else
-        {
-            SdlClipboard.Set(text, html);
-        }
+        return html.IsEmpty ? SetClipboardText(text) : SdlClipboard.Set(text, html);
     }
 
     public int GetClipboardHtml(ref char[] buffer) => SdlClipboard.GetHtml(ref buffer);

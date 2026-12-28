@@ -404,10 +404,10 @@ internal sealed unsafe partial class Win32Window
     }
 
     /// <inheritdoc/>
-    public void SetClipboardText(ReadOnlySpan<char> text) => Win32Clipboard.Set(_hwnd, text, []);
+    public bool SetClipboardText(ReadOnlySpan<char> text) => Win32Clipboard.Set(_hwnd, text, []);
 
     /// <inheritdoc/>
-    public void SetClipboard(ReadOnlySpan<char> text, ReadOnlySpan<char> html) =>
+    public bool SetClipboard(ReadOnlySpan<char> text, ReadOnlySpan<char> html) =>
         Win32Clipboard.Set(_hwnd, text, html);
 
     /// <inheritdoc/>
@@ -423,5 +423,5 @@ internal sealed unsafe partial class Win32Window
     public byte[]? GetClipboardImage() => Win32Clipboard.GetImage(_hwnd);
 
     /// <inheritdoc/>
-    public void SetClipboardImage(RgbaImage picture) => Win32Clipboard.SetImage(_hwnd, picture);
+    public bool SetClipboardImage(RgbaImage picture) => Win32Clipboard.SetImage(_hwnd, picture);
 }

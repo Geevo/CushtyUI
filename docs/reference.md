@@ -58,7 +58,7 @@ the state changes, so none re-runs `Render`.
   `Container<Command>`), and wire clicks with `[Command]`
   methods on a `partial` class (`SwitchCommand`, `PickSizeCommand(size)` for one taking a value, `MoveCommand(card, -1)` for
   one taking two: two ints, an int and an enum, or a reference and one such value). A command reaches the window in bare calls, as a render does: `Now`, `Focus("email")`,
-  `SetClipboard(text)` (or a picture, `SetClipboard(_photo)`), `ClipboardText()`, `ClipboardFiles()`, `ClipboardImage()`,
+  `SetClipboard(text)` (or a picture, `SetClipboard(_photo)`; false when the system didn't take it), `ClipboardText()`, `ClipboardFiles()`, `ClipboardImage()`,
   `OpenWindow(...)`, `ShowFileDialog(...)`, `await PictureOf("chart")` (an element as the window shows it, an `ImageSource` to copy or
   `SavePng(path)`), and `Context` for the rest. A command is a struct holding the
   view, a delegate made once and the value, so a click allocates nothing. The window renders again after every

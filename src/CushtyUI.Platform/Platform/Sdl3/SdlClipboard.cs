@@ -49,12 +49,12 @@ internal static unsafe class SdlClipboard
     }
 
     /// <summary>Puts <paramref name="text"/> and <paramref name="html"/> on the clipboard together.</summary>
-    public static void Set(ReadOnlySpan<char> text, ReadOnlySpan<char> html)
+    public static bool Set(ReadOnlySpan<char> text, ReadOnlySpan<char> html)
     {
         EnsureTypes();
         Store(text, ref s_text, ref s_textLength, ref s_textCapacity);
         Store(html, ref s_html, ref s_htmlLength, ref s_htmlCapacity);
-        Sdl.SDL_SetClipboardData(&Provide, null, null, s_types, TypeCount);
+        return Sdl.SDL_SetClipboardData(&Provide, null, null, s_types, TypeCount) != 0;
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]

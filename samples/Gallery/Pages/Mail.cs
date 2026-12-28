@@ -812,8 +812,8 @@ public sealed partial class MailPage(GalleryApp app) : GalleryView
         {
             if (_subject.HasSelection)
             {
-                SetClipboard(_subject.SelectedText);
-                if (cut)
+                bool copied = SetClipboard(_subject.SelectedText);
+                if (cut && copied)
                 {
                     _subject.DeleteBackward();
                 }
@@ -821,8 +821,8 @@ public sealed partial class MailPage(GalleryApp app) : GalleryView
         }
         else if (_body.HasSelection)
         {
-            SetClipboard(_body.SelectedText(), _body.SelectedHtml());
-            if (cut)
+            bool copied = SetClipboard(_body.SelectedText(), _body.SelectedHtml());
+            if (cut && copied)
             {
                 _body.DeleteBackward();
             }

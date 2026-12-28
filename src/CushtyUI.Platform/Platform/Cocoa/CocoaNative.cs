@@ -247,6 +247,9 @@ internal static unsafe class Objc
     public static bool SendBool(nint target, nint selector, nint first) =>
         ((delegate* unmanaged<nint, nint, nint, byte>)s_send)(target, selector, first) != 0;
 
+    public static bool SendBool(nint target, nint selector, nint first, nint second) =>
+        ((delegate* unmanaged<nint, nint, nint, nint, byte>)s_send)(target, selector, first, second) != 0;
+
     public static NSPoint SendPoint(nint target, nint selector) =>
         ((delegate* unmanaged<nint, nint, NSPoint>)s_send)(target, selector);
 

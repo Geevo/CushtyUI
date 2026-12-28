@@ -1003,9 +1003,9 @@ internal sealed unsafe class X11Window : IPlatformWindow
     {
     }
 
-    public void SetClipboardText(ReadOnlySpan<char> text) => X11Connection.SetSelection(X11Atoms.Clipboard, text, []);
+    public bool SetClipboardText(ReadOnlySpan<char> text) => X11Connection.SetSelection(X11Atoms.Clipboard, text, []);
 
-    public void SetClipboard(ReadOnlySpan<char> text, ReadOnlySpan<char> html) =>
+    public bool SetClipboard(ReadOnlySpan<char> text, ReadOnlySpan<char> html) =>
         X11Connection.SetSelection(X11Atoms.Clipboard, text, html);
 
     public int GetClipboardText(ref char[] buffer) =>
@@ -1019,7 +1019,7 @@ internal sealed unsafe class X11Window : IPlatformWindow
 
     public byte[]? GetClipboardImage() => X11Connection.GetClipboardData("image/png", "image/bmp", "image/jpeg");
 
-    public void SetClipboardImage(RgbaImage picture) =>
+    public bool SetClipboardImage(RgbaImage picture) =>
         X11Connection.SetSelection(X11Atoms.Clipboard, [], [], Png.Encode(picture));
 
     public void SetPrimarySelection(ReadOnlySpan<char> text) =>

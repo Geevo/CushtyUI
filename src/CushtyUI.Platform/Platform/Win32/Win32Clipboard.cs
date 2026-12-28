@@ -51,35 +51,27 @@ internal static unsafe class Win32Clipboard
     }
 
     /// <summary>
-    /// Puts <paramref name="text"/> on the clipboard, with <paramref name="html"/> beside it unless empty.
+    /// Puts <paramref name="text"/> on the clipboard, with <paramref name="html"/> beside it unless empty. False, and
+    /// the clipboard as it was, while another app holds it open; false too when Windows didn't take the text.
     /// </summary>
-    public static void Set(nint owner, ReadOnlySpan<char> text, ReadOnlySpan<char> html)
+    public static bool Set(nint owner, ReadOnlySpan<char> text, ReadOnlySpan<char> html)
     {
         if (!Open(owner))
         {
-            return;
+            return false;
         }
 
         try
         {
             Win32.EmptyClipboard();
-            nint memory = Copy(MemoryMarshalBytes(text), terminator: 2);
-            if (memory != 0 && Win32.SetClipboardData(UnicodeText, memory) == 0)
+            bool taken = Give(UnicodeText, MemoryMarshalBytes(text), terminator: 2);
+            if (!html.IsEmpty)
             {
-                Win32.GlobalFree(memory);
+                int length = HtmlDocument(html);
+                Give(HtmlFormat, s_utf8.AsSpan(0, length), terminator: 1);
             }
 
-            if (html.IsEmpty)
-            {
-                return;
-            }
-
-            int length = HtmlDocument(html);
-            nint htmlMemory = Copy(s_utf8.AsSpan(0, length), terminator: 1);
-            if (htmlMemory != 0 && Win32.SetClipboardData(HtmlFormat, htmlMemory) == 0)
-            {
-                Win32.GlobalFree(htmlMemory);
-            }
+            return taken;
         }
         finally
         {
@@ -89,21 +81,23 @@ internal static unsafe class Win32Clipboard
 
     /// <summary>
     /// Puts a picture on the clipboard: as a PNG, which keeps what shows through it, and as a bitmap on white for the
-    /// apps that read only those. Windows makes the other bitmap formats of that one.
+    /// apps that read only those. Windows makes the other bitmap formats of that one. False when it took neither, as
+    /// while another app holds the clipboard open.
     /// </summary>
-    public static void SetImage(nint owner, RgbaImage picture)
+    public static bool SetImage(nint owner, RgbaImage picture)
     {
         byte[] png = Png.Encode(picture), bitmap = Bitmap(picture);
         if (!Open(owner))
         {
-            return;
+            return false;
         }
 
         try
         {
             Win32.EmptyClipboard();
-            Give(PngFormat, png);
-            Give(DeviceIndependentBitmap, bitmap);
+            bool pngTaken = Give(PngFormat, png, terminator: 0);
+            bool bitmapTaken = Give(DeviceIndependentBitmap, bitmap, terminator: 0);
+            return pngTaken || bitmapTaken;
         }
         finally
         {
@@ -111,13 +105,22 @@ internal static unsafe class Win32Clipboard
         }
     }
 
-    private static void Give(uint format, byte[] data)
+    // Hands the clipboard a copy of the data in one format, whose memory is Windows' once it has taken it.
+    private static bool Give(uint format, ReadOnlySpan<byte> data, int terminator)
     {
-        nint memory = Copy(data, terminator: 0);
-        if (memory != 0 && Win32.SetClipboardData(format, memory) == 0)
+        nint memory = Copy(data, terminator);
+        if (memory == 0)
         {
-            Win32.GlobalFree(memory);
+            return false;
         }
+
+        if (Win32.SetClipboardData(format, memory) != 0)
+        {
+            return true;
+        }
+
+        Win32.GlobalFree(memory);
+        return false;
     }
 
     // A device-independent bitmap, 24 bits a pixel: its header, then its rows from the bottom up, each a whole number

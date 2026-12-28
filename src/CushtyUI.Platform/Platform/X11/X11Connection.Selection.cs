@@ -37,13 +37,13 @@ internal static unsafe partial class X11Connection
     }
 
     /// <summary>Takes a selection (the clipboard or the primary) with text, and HTML beside it unless empty, or with
-    /// a picture as a PNG.</summary>
-    public static void SetSelection(
+    /// a picture as a PNG. False with no connection to take it on.</summary>
+    public static bool SetSelection(
         uint selection, ReadOnlySpan<char> text, ReadOnlySpan<char> html, byte[]? png = null)
     {
         if (Connection == 0)
         {
-            return;
+            return false;
         }
 
         if (png != null && s_png == 0)
@@ -54,6 +54,7 @@ internal static unsafe partial class X11Connection
         Owned[selection] = new Held(text.ToString(), html.ToString(), png);
         Xcb.xcb_set_selection_owner(Connection, SelectionWindow, selection, LastTime);
         Xcb.xcb_flush(Connection);
+        return true;
     }
 
     private static void OnSelectionClear(byte* xEvent)

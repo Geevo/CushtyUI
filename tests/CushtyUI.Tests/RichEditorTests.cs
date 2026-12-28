@@ -261,6 +261,25 @@ public class RichEditorTests
         await Assert.That(app.Body.ToPlainText()).EndsWith("itemx");
     }
 
+    // The text went from the document and was nowhere to paste from.
+    [Test]
+    public async Task ACutTheClipboardRefusesKeepsTheText()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new RichApp(RichTextState.FromHtml("<p>a word</p>"));
+        using HeadlessHost host = Open(app, fonts);
+        FocusEditor(host);
+        host.Key(Keys.A, KeyModifiers.Ctrl);
+        host.TextInput.ClipboardRefuses = true;
+        host.Key(Keys.X, KeyModifiers.Ctrl);
+        await Assert.That(app.Body.ToPlainText()).IsEqualTo("a word");
+
+        host.TextInput.ClipboardRefuses = false;
+        host.Key(Keys.X, KeyModifiers.Ctrl);
+        await Assert.That(app.Body.ToPlainText()).IsEqualTo("");
+        await Assert.That(host.TextInput.Clipboard).IsEqualTo("a word");
+    }
+
     [Test]
     public async Task APlaceholderShowsWhenEmptyAndTheCaretBlinkIsTheOnlyIdleWork()
     {

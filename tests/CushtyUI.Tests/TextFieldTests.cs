@@ -22,7 +22,12 @@ public class TextFieldTests
         public void StartTextInput() { }
         public void StopTextInput() { }
         public void SetTextInputArea(RectF area, float caretX) { }
-        public void SetClipboardText(ReadOnlySpan<char> text) => Text = text.ToString();
+        public bool SetClipboardText(ReadOnlySpan<char> text)
+        {
+            Text = text.ToString();
+            return true;
+        }
+
         public int GetClipboardText(ref char[] buffer)
         {
             if (buffer.Length < Text.Length)

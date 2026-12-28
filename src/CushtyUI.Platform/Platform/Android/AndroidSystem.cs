@@ -9,12 +9,13 @@ internal static class AndroidSystem
     private const string ClipLabel = "CushtyUI";
     private const string ViewAction = "android.intent.action.VIEW";
 
-    /// <summary>Puts text, and HTML with it where there is some, on the system's clipboard.</summary>
-    public static void SetClipboard(ReadOnlySpan<char> text, ReadOnlySpan<char> html)
+    /// <summary>Puts text, and HTML with it where there is some, on the system's clipboard. False if it couldn't.
+    /// </summary>
+    public static bool SetClipboard(ReadOnlySpan<char> text, ReadOnlySpan<char> html)
     {
         if (!Jni.Push())
         {
-            return;
+            return false;
         }
 
         try
@@ -30,10 +31,7 @@ internal static class AndroidSystem
                     "(Ljava/lang/CharSequence;Ljava/lang/CharSequence;Ljava/lang/String;)Landroid/content/ClipData;",
                     isStatic: true), label, Jni.JavaString(text), Jni.JavaString(html));
             nint set = Jni.Method(Jni.ClassOf(manager), "setPrimaryClip", "(Landroid/content/ClipData;)V");
-            if (clip != 0)
-            {
-                Jni.CallVoid(manager, set, clip);
-            }
+            return clip != 0 && Jni.CallVoid(manager, set, clip);
         }
         finally
         {

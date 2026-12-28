@@ -2021,13 +2021,13 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
     /// </summary>
     protected bool IsHeadless => Context.IsHeadless;
 
-    /// <summary>Puts <paramref name="text"/> on the clipboard.</summary>
-    protected void SetClipboard(ReadOnlySpan<char> text) => Context.SetClipboardText(text);
+    /// <inheritdoc cref="UiContext.SetClipboardText"/>
+    protected bool SetClipboard(ReadOnlySpan<char> text) => Context.SetClipboardText(text);
 
     /// <summary>Puts <paramref name="text"/> on the clipboard with <paramref name="html"/> beside it, for an app
-    /// that pastes formatting.</summary>
-    protected void SetClipboard(ReadOnlySpan<char> text, ReadOnlySpan<char> html) =>
-        Context.TextInput?.SetClipboard(text, html);
+    /// that pastes formatting. False when the system didn't take the text.</summary>
+    protected bool SetClipboard(ReadOnlySpan<char> text, ReadOnlySpan<char> html) =>
+        Context.TextInput?.SetClipboard(text, html) ?? false;
 
     /// <inheritdoc cref="UiContext.SetClipboardImage"/>
     protected bool SetClipboard(ImageSource picture) => Context.SetClipboardImage(picture);

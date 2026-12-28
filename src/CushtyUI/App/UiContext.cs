@@ -385,14 +385,15 @@ public sealed class UiContext : ICompositorSink
     private char[] _clipboard = [];
 
     /// <summary>
-    /// Puts <paramref name="text"/> on the clipboard, as a Copy command does. Headless, it goes to the host's own
-    /// clipboard (<c>HeadlessHost.TextInput.Clipboard</c>).
+    /// Puts <paramref name="text"/> on the clipboard, as a Copy command does. False when the system didn't take it, as
+    /// on Windows while another app holds the clipboard: worth saying, or trying again. A browser doesn't say, so there
+    /// it is always true. Headless, it goes to the host's own clipboard (<c>HeadlessHost.TextInput.Clipboard</c>).
     /// </summary>
-    public void SetClipboardText(ReadOnlySpan<char> text) => TextInput?.SetClipboardText(text);
+    public bool SetClipboardText(ReadOnlySpan<char> text) => TextInput?.SetClipboardText(text) ?? false;
 
     /// <summary>
     /// Puts a picture on the clipboard at its full size, for an image editor, a chat or a document to paste,
-    /// see-through parts and all. False, and the clipboard as it was, when <paramref name="picture"/> hasn't loaded.
+    /// see-through parts and all. False when <paramref name="picture"/> hasn't loaded or the system didn't take it.
     /// </summary>
     public bool SetClipboardImage(ImageSource picture)
     {
@@ -402,8 +403,7 @@ public sealed class UiContext : ICompositorSink
             return false;
         }
 
-        TextInput?.SetClipboardImage(pixels);
-        return true;
+        return TextInput?.SetClipboardImage(pixels) ?? false;
     }
 
     /// <summary>The host answers <see cref="TakePicture"/>: a browser tab's doesn't.</summary>

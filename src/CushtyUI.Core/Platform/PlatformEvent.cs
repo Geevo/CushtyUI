@@ -278,16 +278,20 @@ public interface ITextInputHost
     /// The focused field's area and the caret's x offset in it, in logical px: the IME puts its candidate window there.
     /// </summary>
     void SetTextInputArea(RectF area, float caretX);
-    /// <summary>Puts plain text on the clipboard.</summary>
-    void SetClipboardText(ReadOnlySpan<char> text);
+    /// <summary>
+    /// Puts plain text on the clipboard. False when the system didn't take it: on Windows while another app holds the
+    /// clipboard, on Linux without one to copy to. A browser doesn't say, so there it is always true.
+    /// </summary>
+    bool SetClipboardText(ReadOnlySpan<char> text);
     /// <summary>
     /// Reads the clipboard into <paramref name="buffer"/> (grown if needed); returns the length, 0 if empty.
     /// </summary>
     int GetClipboardText(ref char[] buffer);
     /// <summary>
-    /// Puts plain text and HTML on the clipboard together (apps that read HTML take it, others the text).
+    /// Puts plain text and HTML on the clipboard together (apps that read HTML take it, others the text). False when
+    /// the system didn't take the text, as <see cref="SetClipboardText"/> says.
     /// </summary>
-    void SetClipboard(ReadOnlySpan<char> text, ReadOnlySpan<char> html) => SetClipboardText(text);
+    bool SetClipboard(ReadOnlySpan<char> text, ReadOnlySpan<char> html) => SetClipboardText(text);
     /// <summary>
     /// Reads HTML from the clipboard into <paramref name="buffer"/>; returns the length, 0 when there is none.
     /// </summary>
@@ -299,8 +303,11 @@ public interface ITextInputHost
     /// picture.
     /// </summary>
     byte[]? GetClipboardImage() => null;
-    /// <summary>Puts a picture on the clipboard, in place of what was there.</summary>
-    void SetClipboardImage(RgbaImage picture) { }
+    /// <summary>
+    /// Puts a picture on the clipboard, in place of what was there. False when the system didn't take it, or takes no
+    /// pictures.
+    /// </summary>
+    bool SetClipboardImage(RgbaImage picture) => false;
     /// <summary>
     /// Offers <paramref name="text"/> as the primary selection, the text a middle click pastes on Linux: what was last
     /// selected, in this app or another. Nothing where there is none (Windows, macOS).

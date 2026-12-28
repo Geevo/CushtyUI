@@ -768,9 +768,9 @@ internal sealed unsafe partial class CocoaWindow : IPlatformWindow
 
     // ---- Text, the clipboard and the cursor ------------------------------------------------------------------------
 
-    public void SetClipboardText(ReadOnlySpan<char> text) => CocoaApp.SetClipboard(text, []);
+    public bool SetClipboardText(ReadOnlySpan<char> text) => CocoaApp.SetClipboard(text, []);
 
-    public void SetClipboard(ReadOnlySpan<char> text, ReadOnlySpan<char> html) => CocoaApp.SetClipboard(text, html);
+    public bool SetClipboard(ReadOnlySpan<char> text, ReadOnlySpan<char> html) => CocoaApp.SetClipboard(text, html);
 
     public int GetClipboardText(ref char[] buffer) => CocoaApp.GetClipboard(ref buffer, html: false);
 
@@ -780,7 +780,7 @@ internal sealed unsafe partial class CocoaWindow : IPlatformWindow
 
     public byte[]? GetClipboardImage() => CocoaApp.GetClipboardImage();
 
-    public void SetClipboardImage(RgbaImage picture) => CocoaApp.SetClipboardImage(Png.Encode(picture));
+    public bool SetClipboardImage(RgbaImage picture) => CocoaApp.SetClipboardImage(Png.Encode(picture));
 
     public void SetCursor(PointerCursor cursor) => CocoaApp.SetCursor(cursor);
 

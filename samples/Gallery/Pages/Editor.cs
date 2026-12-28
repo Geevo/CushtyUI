@@ -1549,8 +1549,8 @@ public sealed partial class EditorPage : GalleryView
             return;
         }
 
-        SetClipboard(state.SelectedText(), state.SelectedHtml());
-        if (cut)
+        bool copied = SetClipboard(state.SelectedText(), state.SelectedHtml());
+        if (cut && copied)
         {
             state.DeleteBackward();
         }

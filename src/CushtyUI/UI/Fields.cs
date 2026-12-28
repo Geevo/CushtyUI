@@ -790,7 +790,8 @@ internal sealed class Fields(Nodes nodes, Sender sender, Marks marks, Scrollers 
         }
     }
 
-    // What is selected goes to the clipboard, but a password's. False with nothing to copy.
+    // What is selected goes to the clipboard, but a password's. False with nothing to copy, or when the clipboard
+    // didn't take it: a cut would lose the text.
     private static bool Copy(Field field, ITextInputHost? host)
     {
         if (!field.Editor.HasSelection || field.Masked)
@@ -798,8 +799,7 @@ internal sealed class Fields(Nodes nodes, Sender sender, Marks marks, Scrollers 
             return false;
         }
 
-        host?.SetClipboardText(field.Editor.SelectedText);
-        return true;
+        return host != null && host.SetClipboardText(field.Editor.SelectedText);
     }
 
     // Left and Right, by a letter or a word. In a right-to-left paragraph Left moves forward through the text.

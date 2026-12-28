@@ -175,6 +175,18 @@ public class PictureTests
     }
 
     [Test]
+    public async Task APictureTheClipboardRefusesIsNotCopied()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        using HeadlessHost host = CommandTests.Open(new CopyApp(ImageSource.FromPixels(1, 1, [255, 0, 0, 255])), fonts);
+        host.Settle();
+        host.TextInput.ClipboardRefuses = true;
+        host.Click("Copy", Role.Button);
+        await Assert.That(host.Find("Not copied", Role.Text)).IsNotNull();
+        await Assert.That(host.TextInput.ClipboardImage).IsNull();
+    }
+
+    [Test]
     public async Task TheBitmapBesideItIsTheRightWayUpOnWhite()
     {
         var picture = new RgbaImage(1, 2);

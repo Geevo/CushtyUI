@@ -35,16 +35,18 @@ public sealed class WebAppHost : IWebHost
 
         public void ReceiveClipboard(string text) => _clipboard = text ?? "";
 
-        public void SetClipboardText(ReadOnlySpan<char> text)
+        public bool SetClipboardText(ReadOnlySpan<char> text)
         {
             _clipboard = text.ToString();
             bridge.SetClipboardText(_clipboard);
+            return true; // the browser answers later, if at all
         }
 
-        public void SetClipboardImage(RgbaImage picture)
+        public bool SetClipboardImage(RgbaImage picture)
         {
             _clipboard = "";
             bridge.SetClipboardImage(Png.Encode(picture));
+            return true;
         }
 
         public int GetClipboardText(ref char[] buffer)

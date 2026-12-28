@@ -432,16 +432,32 @@ public sealed class HeadlessTextInput : ITextInputHost
         set => _held.Image = value;
     }
 
-    /// <inheritdoc/>
-    public void SetClipboardText(ReadOnlySpan<char> text) => SetClipboard(text, []);
+    /// <summary>
+    /// Has the clipboard take nothing the app copies, as Windows does while another app holds it, to test what the app
+    /// does then.
+    /// </summary>
+    public bool ClipboardRefuses
+    {
+        get => _held.Refuses;
+        set => _held.Refuses = value;
+    }
 
     /// <inheritdoc/>
-    public void SetClipboard(ReadOnlySpan<char> text, ReadOnlySpan<char> html)
+    public bool SetClipboardText(ReadOnlySpan<char> text) => SetClipboard(text, []);
+
+    /// <inheritdoc/>
+    public bool SetClipboard(ReadOnlySpan<char> text, ReadOnlySpan<char> html)
     {
+        if (ClipboardRefuses)
+        {
+            return false;
+        }
+
         Clipboard = text.ToString();
         ClipboardHtml = html.ToString();
         ClipboardFiles = [];
         ClipboardImage = null;
+        return true;
     }
 
     /// <inheritdoc/>
@@ -451,10 +467,15 @@ public sealed class HeadlessTextInput : ITextInputHost
     public byte[]? GetClipboardImage() => ClipboardImage;
 
     /// <inheritdoc/>
-    public void SetClipboardImage(RgbaImage picture)
+    public bool SetClipboardImage(RgbaImage picture)
     {
-        SetClipboard([], []);
+        if (!SetClipboard([], []))
+        {
+            return false;
+        }
+
         ClipboardImage = Png.Encode(picture);
+        return true;
     }
 
     /// <inheritdoc/>
@@ -515,6 +536,7 @@ public sealed class HeadlessTextInput : ITextInputHost
         public string Html = "";
         public IReadOnlyList<string> Files = [];
         public byte[]? Image;
+        public bool Refuses;
         public char[] Primary = new char[256];
         public int PrimaryLength;
     }

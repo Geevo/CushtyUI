@@ -268,7 +268,8 @@ means the dialog's element (`click "Refund" button`).
   come into it or leave it); an id
   is an int, a long or a string, `id: "ing-7-name"` then `Focus("ing-7-name")`. A miss (no element with that id) is
   printed by the headless script as `note:`. `SetClipboard(text)` and `ClipboardText()` copy and paste;
-  `SetClipboard(_photo)` copies an `ImageSource`, false when it hasn't loaded;
+  `SetClipboard(_photo)` copies an `ImageSource`; each is false when the system didn't take it (another Windows app
+  holding the clipboard) or the picture hasn't loaded;
   `await PictureOf("chart")` in an `async void` command is an element as the window shows it, to copy or
   `picture.SavePng(path)`: only what's on screen, so `ScrollIntoView("chart")` first, and null when none of it is;
   `ClipboardFiles()` are the files copied in a file manager and `ClipboardImage()` a copied picture as a PNG's bytes

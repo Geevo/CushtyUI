@@ -848,7 +848,8 @@ internal sealed class Documents(Nodes nodes, Sender sender, Marks marks, Scrolle
         document.MoveTo(to, shift);
     }
 
-    // The selection on the clipboard as text and as HTML, and taken out of the document for a cut.
+    // The selection on the clipboard as text and as HTML, and taken out of the document for a cut, once the clipboard
+    // has it: a cut it refused would lose the text.
     private static void CopyOrCut(DocumentState document, ITextInputHost? host, bool cut)
     {
         if (!document.HasSelection || host == null)
@@ -856,8 +857,8 @@ internal sealed class Documents(Nodes nodes, Sender sender, Marks marks, Scrolle
             return;
         }
 
-        host.SetClipboard(document.SelectedText(), document.SelectedHtml());
-        if (cut)
+        bool copied = host.SetClipboard(document.SelectedText(), document.SelectedHtml());
+        if (cut && copied)
         {
             document.DeleteBackward();
         }

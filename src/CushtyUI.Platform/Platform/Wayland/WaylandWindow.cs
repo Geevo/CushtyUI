@@ -949,9 +949,9 @@ internal sealed unsafe class WaylandWindow : IPlatformWindow
 
     public void SetTextInputArea(RectF area, float caretX) => WaylandConnection.SetTextInputArea(this, area);
 
-    public void SetClipboardText(ReadOnlySpan<char> text) => WaylandConnection.SetClipboard(text, []);
+    public bool SetClipboardText(ReadOnlySpan<char> text) => WaylandConnection.SetClipboard(text, []);
 
-    public void SetClipboard(ReadOnlySpan<char> text, ReadOnlySpan<char> html) =>
+    public bool SetClipboard(ReadOnlySpan<char> text, ReadOnlySpan<char> html) =>
         WaylandConnection.SetClipboard(text, html);
 
     public int GetClipboardText(ref char[] buffer) => WaylandConnection.GetClipboard(ref buffer, html: false);
@@ -963,7 +963,7 @@ internal sealed unsafe class WaylandWindow : IPlatformWindow
 
     public byte[]? GetClipboardImage() => WaylandConnection.GetClipboardData("image/png", "image/bmp", "image/jpeg");
 
-    public void SetClipboardImage(RgbaImage picture) => WaylandConnection.SetClipboard([], [], Png.Encode(picture));
+    public bool SetClipboardImage(RgbaImage picture) => WaylandConnection.SetClipboard([], [], Png.Encode(picture));
 
     public void SetPrimarySelection(ReadOnlySpan<char> text) => WaylandConnection.SetPrimarySelection(text);
 

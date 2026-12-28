@@ -141,13 +141,13 @@ public abstract partial class UiView<TMsg> : IUiHost<TMsg> where TMsg : struct
     /// </summary>
     protected bool IsHeadless => Running.IsHeadless;
 
-    /// <summary>Puts <paramref name="text"/> on the clipboard.</summary>
-    protected void SetClipboard(ReadOnlySpan<char> text) => Running.SetClipboardText(text);
+    /// <inheritdoc cref="UiContext.SetClipboardText"/>
+    protected bool SetClipboard(ReadOnlySpan<char> text) => Running.SetClipboardText(text);
 
     /// <summary>Puts <paramref name="text"/> on the clipboard with <paramref name="html"/> beside it, for an app
-    /// that pastes formatting.</summary>
-    protected void SetClipboard(ReadOnlySpan<char> text, ReadOnlySpan<char> html) =>
-        Running.TextInput?.SetClipboard(text, html);
+    /// that pastes formatting. False when the system didn't take the text.</summary>
+    protected bool SetClipboard(ReadOnlySpan<char> text, ReadOnlySpan<char> html) =>
+        Running.TextInput?.SetClipboard(text, html) ?? false;
 
     /// <inheritdoc cref="UiContext.SetClipboardImage"/>
     protected bool SetClipboard(ImageSource picture) => Running.SetClipboardImage(picture);

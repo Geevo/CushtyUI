@@ -130,9 +130,9 @@ internal sealed class AndroidWindow : IPlatformWindow
     {
     }
 
-    public void SetClipboardText(ReadOnlySpan<char> text) => AndroidSystem.SetClipboard(text, default);
+    public bool SetClipboardText(ReadOnlySpan<char> text) => AndroidSystem.SetClipboard(text, default);
 
-    public void SetClipboard(ReadOnlySpan<char> text, ReadOnlySpan<char> html) =>
+    public bool SetClipboard(ReadOnlySpan<char> text, ReadOnlySpan<char> html) =>
         AndroidSystem.SetClipboard(text, html);
 
     public int GetClipboardText(ref char[] buffer) => AndroidSystem.GetClipboardText(ref buffer);

@@ -136,12 +136,15 @@ internal static unsafe partial class WaylandConnection
         return [.. read];
     }
 
-    /// <summary>Puts text, and HTML beside it unless empty, on the clipboard, or a picture as a PNG.</summary>
-    public static void SetClipboard(ReadOnlySpan<char> text, ReadOnlySpan<char> html, byte[]? png = null)
+    /// <summary>
+    /// Puts text, and HTML beside it unless empty, on the clipboard, or a picture as a PNG. False without a clipboard
+    /// to put it on.
+    /// </summary>
+    public static bool SetClipboard(ReadOnlySpan<char> text, ReadOnlySpan<char> html, byte[]? png = null)
     {
         if (DataDeviceManager == 0 || DataDevice == 0)
         {
-            return;
+            return false;
         }
 
         s_copiedText = text.ToString();
@@ -172,6 +175,7 @@ internal static unsafe partial class WaylandConnection
 
         Wl.Request(DataDevice, 1, [WlArgument.Of(s_source), WlArgument.Of(InputSerial)]);
         Wl.wl_display_flush(Display);
+        return true;
     }
 
     private static void Offer(nint source, string type) => Wl.RequestText(source, 0, type);

@@ -392,19 +392,20 @@ internal static unsafe class CocoaApp
     private const string PlainText = "public.utf8-plain-text", Html = "public.html", FileUrl = "public.file-url";
     private const string PngImage = "public.png";
 
-    public static void SetClipboard(ReadOnlySpan<char> text, ReadOnlySpan<char> html)
+    public static bool SetClipboard(ReadOnlySpan<char> text, ReadOnlySpan<char> html)
     {
         nint pool = Objc.PoolPush();
         nint board = GeneralPasteboard();
         Objc.Send(board, Objc.Sel("clearContents"));
         nint setString = Objc.Sel("setString:forType:");
-        Objc.Send(board, setString, Objc.String(text), Objc.String(PlainText));
+        bool taken = Objc.SendBool(board, setString, Objc.String(text), Objc.String(PlainText));
         if (!html.IsEmpty)
         {
             Objc.Send(board, setString, Objc.String(html), Objc.String(Html));
         }
 
         Objc.PoolPop(pool);
+        return taken;
     }
 
     public static int GetClipboard(ref char[] buffer, bool html)
@@ -490,18 +491,20 @@ internal static unsafe class CocoaApp
 
     /// <summary>Puts a picture on the clipboard as a PNG, which the system makes a TIFF of for apps that want one.
     /// </summary>
-    public static void SetClipboardImage(byte[] png)
+    public static bool SetClipboardImage(byte[] png)
     {
         nint pool = Objc.PoolPush();
         nint board = GeneralPasteboard();
         Objc.Send(board, Objc.Sel("clearContents"));
+        bool taken;
         fixed (byte* bytes = png)
         {
             nint data = Objc.Send(Objc.Class("NSData"), Objc.Sel("dataWithBytes:length:"), (nint)bytes, png.Length);
-            Objc.Send(board, Objc.Sel("setData:forType:"), data, Objc.String(PngImage));
+            taken = Objc.SendBool(board, Objc.Sel("setData:forType:"), data, Objc.String(PngImage));
         }
 
         Objc.PoolPop(pool);
+        return taken;
     }
 
     /// <summary>Opens a web or mail link with the app the system has for it.</summary>
