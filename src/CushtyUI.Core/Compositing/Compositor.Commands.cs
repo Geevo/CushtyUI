@@ -259,6 +259,7 @@ internal sealed partial class Compositor
                     Channels carried = _tracks[_visuals[carriedIndex].TrackSlot];
                     carried[X].Shift(command.Value.X);
                     carried[Y].Shift(command.Value.Y);
+                    ShiftTrail(in _visuals[carriedIndex], command.Value.X, command.Value.Y);
                 }
 
                 break;
@@ -440,10 +441,40 @@ internal sealed partial class Compositor
             follower[X].Shift(command.Value.Y);
             follower[Y].Follow(led[Y]);
             follower[Y].Shift(command.Value.Z);
+            TrailFollows(in _visuals[followerIndex], led, command.Value.Y, command.Value.Z);
             if (follower[X].IsActive || follower[Y].IsActive)
             {
                 ActiveTrackCount++; // corrected on next Tick
             }
+        }
+    }
+
+    // The trailing edges of what stretches as it moves go where the rest of it is put.
+    private void ShiftTrail(ref readonly Visual visual, float dx, float dy)
+    {
+        if (visual.Extra != 0 && _extras[visual.Extra].Trail)
+        {
+            Channels trail = _extraTracks[_extras[visual.Extra].Tracks];
+            trail[TrailX0].Shift(dx);
+            trail[TrailX0 + 1].Shift(dy);
+            trail[TrailX0 + 2].Shift(dx);
+            trail[TrailX0 + 3].Shift(dy);
+        }
+    }
+
+    private void TrailFollows(ref readonly Visual visual, Channels led, float dx, float dy)
+    {
+        if (visual.Extra != 0 && _extras[visual.Extra].Trail)
+        {
+            Channels size = _tracks[visual.TrackSlot];
+            Channels trail = _extraTracks[_extras[visual.Extra].Tracks];
+            trail[TrailX0].Follow(led[X]);
+            trail[TrailX0 + 1].Follow(led[Y]);
+            trail[TrailX0 + 2].Follow(led[X]);
+            trail[TrailX0 + 2].Shift(size[Width].Target);
+            trail[TrailX0 + 3].Follow(led[Y]);
+            trail[TrailX0 + 3].Shift(size[Height].Target);
+            ShiftTrail(in visual, dx, dy);
         }
     }
 

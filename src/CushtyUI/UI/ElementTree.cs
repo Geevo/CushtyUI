@@ -2238,10 +2238,6 @@ internal sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree
         {
             RestartMorph(index, ref node, rect, bounds);
         }
-        else if (node.TabIndicator)
-        {
-            StretchTabIndicator(index, ref node, rect, bounds, animate);
-        }
         else
         {
             MoveWithContainer(index, ref node, rect, bounds, animate);
@@ -2320,19 +2316,15 @@ internal sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree
         node.SentRect = rect;
     }
 
-    // A tab's underline stretches: its leading edge goes on a quick spring, the trailing one catches up.
-    private void StretchTabIndicator(int index, ref Node node, RectF rect, Vector4 bounds, bool animate)
+    // What marks the selected tab or segment stretches: its leading edge goes on a quick spring, the trailing one
+    // catches up. Sends the trailing one, and gives the spring for the leading one.
+    private SpringSpec StretchTabIndicator(int index, ref Node node, Vector4 bounds, bool animate)
     {
-        SpringSpec lead = new(node.Spring.Duration * StretchLead, node.Spring.Bounce);
         SpringSpec trail = new(node.Spring.Duration * StretchTrail, node.Spring.Bounce);
         Send(animate
             ? CompositorCommand.Animate(index + 1, VisualProperty.BoundsTrail, bounds, trail, Now)
             : CompositorCommand.Set(index + 1, VisualProperty.BoundsTrail, bounds, Now));
-        Send(animate
-            ? CompositorCommand.Animate(index + 1, VisualProperty.Bounds, bounds, lead, Now)
-            : CompositorCommand.Set(index + 1, VisualProperty.Bounds, bounds, Now));
-        node.SentRect = rect;
-        node.HasSentRect = true;
+        return new SpringSpec(node.Spring.Duration * StretchLead, node.Spring.Bounce);
     }
 
     // An element moves with what it's in (a notice pushed it down), whatever it is set to do itself: placed at
@@ -2361,8 +2353,9 @@ internal sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree
             Send(CompositorCommand.BoundsShift(index + 1, carried.X, carried.Y, Now));
         }
 
+        SpringSpec spring = node.TabIndicator ? StretchTabIndicator(index, ref node, bounds, animate) : node.Spring;
         Send(animate
-            ? CompositorCommand.Animate(index + 1, VisualProperty.Bounds, bounds, node.Spring, Now)
+            ? CompositorCommand.Animate(index + 1, VisualProperty.Bounds, bounds, spring, Now)
             : CompositorCommand.Set(index + 1, VisualProperty.Bounds, bounds, Now));
         if (follows)
         {

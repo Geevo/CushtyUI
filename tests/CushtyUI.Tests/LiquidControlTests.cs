@@ -163,6 +163,79 @@ public class LiquidControlTests
         return host.Elements.InspectFirstChild(tabList) + 1;
     }
 
+    // What marks the choice goes with the control, whether that jumps or springs, and slides only to a new choice.
+    [Test]
+    [Arguments(false, false)]
+    [Arguments(false, true)]
+    [Arguments(true, false)]
+    [Arguments(true, true)]
+    public async Task TheMarkOfTheChoiceMovesWithItsControl(bool springs, bool tabs)
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        float before = 0;
+        int selected = 0;
+        var app = new SceneApp(ui =>
+        {
+            Element<Msg> row = ui.Row(id: 1).Absolute(20, 20);
+            using (ui.Open(springs ? row.Animate(Theme.Dark.Spring) : row.Snap()))
+            {
+                ui.Box(id: 1).Size(before, 10);
+                using (tabs ? ui.Tabs(TabLook.Underline, id: 2, label: "View") : ui.Segmented(id: 2, label: "View"))
+                {
+                    for (int choice = 0; choice < 2; choice++)
+                    {
+                        string name = choice == 0 ? "All" : "Loaded";
+                        if (tabs)
+                        {
+                            ui.Tab(name, choice == selected, Msg.None, id: choice + 1);
+                        }
+                        else
+                        {
+                            ui.Segment(name, choice == selected, Msg.None).Id(choice + 1);
+                        }
+                    }
+                }
+            }
+        });
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 600, Height = 80, Fonts = fonts });
+        host.Settle();
+        Role role = tabs ? Role.Tab : Role.RadioButton;
+        int first = host.Find("All", role).VisualId;
+        int second = host.Find("Loaded", role).VisualId;
+        int control = host.Elements.ElementOfVisual(host.Find("View", tabs ? Role.TabList : Role.RadioGroup).VisualId);
+        int mark = host.Elements.InspectFirstChild(control) + 1;
+
+        before = 200;
+        app.Rerender();
+        for (int frame = 0; frame < 12; frame++)
+        {
+            host.Advance(1 / 60f);
+            await Assert.That(OnScreen(host, mark).X).IsEqualTo(OnScreen(host, first).X).Within(0.6f);
+            await Assert.That(OnScreen(host, mark).Width).IsEqualTo(OnScreen(host, first).Width).Within(0.6f);
+        }
+
+        host.Settle();
+        // Moved and chosen again in one render: from under the old choice where that is now, not from where it was.
+        before = 0;
+        selected = 1;
+        app.Rerender();
+        host.Advance(1 / 60f);
+        await Assert.That(OnScreen(host, mark).Right).IsLessThan(OnScreen(host, second).Right - 2);
+        if (!springs)
+        {
+            await Assert.That(OnScreen(host, mark).X).IsEqualTo(OnScreen(host, first).X).Within(8f);
+        }
+
+        host.Settle();
+        await Assert.That(OnScreen(host, mark).X).IsEqualTo(OnScreen(host, second).X).Within(0.6f);
+    }
+
+    private static RectF OnScreen(HeadlessHost host, int visual)
+    {
+        host.Compositor.TryGetOnScreen(visual, host.Now, out RectF bounds, out _);
+        return bounds;
+    }
+
     [Test]
     [Arguments(TabLook.Underline)]
     [Arguments(TabLook.Droplet)]
