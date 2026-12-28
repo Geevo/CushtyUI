@@ -1,6 +1,3 @@
-// The folder groups the rasteriser; the namespace is the project's, as the other font code will share it.
-#pragma warning disable IDE0130
-
 namespace CushtyUI.Text.Fonts;
 
 // The cells: where a flattened outline's edges leave their area and cover (ftgrays.c's gray_set_cell,

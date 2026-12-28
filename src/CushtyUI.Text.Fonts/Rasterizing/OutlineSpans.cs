@@ -1,6 +1,3 @@
-// The folder groups the rasteriser; the namespace is the project's, as the other font code will share it.
-#pragma warning disable IDE0130
-
 namespace CushtyUI.Text.Fonts;
 
 /// <summary>A point of an outline in 26.6 fixed point: 64 units to a pixel, y up.</summary>

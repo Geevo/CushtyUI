@@ -1,6 +1,3 @@
-// The folder groups the COLR painter; the namespace is the project's, as the rasteriser does.
-#pragma warning disable IDE0130
-
 using CushtyUI.Text.Fonts.Tables;
 
 namespace CushtyUI.Text.Fonts;

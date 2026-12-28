@@ -1,6 +1,3 @@
-// The folder groups the rasteriser; the namespace is the project's, as the other font code will share it.
-#pragma warning disable IDE0130
-
 using System.Numerics;
 using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;

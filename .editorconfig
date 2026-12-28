@@ -157,10 +157,6 @@ dotnet_diagnostic.IDE2003.severity = warning
 dotnet_diagnostic.IDE0063.severity = none
 dotnet_diagnostic.IDE0161.severity = none
 
-# The spelling files keep the namespace of the text they check, CushtyUI.Text, rather than their folder's.
-[src/CushtyUI.Core/Text/Spelling/**.cs]
-dotnet_diagnostic.IDE0130.severity = none
-
 # The framework itself is the namespace CushtyUI, in two folders: the app and its windows, and the elements.
 [src/CushtyUI/**.cs]
 dotnet_diagnostic.IDE0130.severity = none
@@ -172,7 +168,7 @@ dotnet_diagnostic.IDE0130.severity = none
 [src/CushtyUI.Hosting/Platform/**.cs]
 dotnet_diagnostic.IDE0130.severity = none
 
-# The auto-hinter, instruction interpreter, rasteriser and shaper keep the namespace of the fonts they work on,
-# CushtyUI.Text.Fonts, not their folders'.
-[src/CushtyUI.Text.Fonts/{Hinting,Instructions,Rasterizing,Shaping}/**.cs]
+# The colour painter, auto-hinter, instruction interpreter, rasteriser and shaper keep the namespace of the fonts
+# they work on, CushtyUI.Text.Fonts, not their folders'.
+[src/CushtyUI.Text.Fonts/{Color,Hinting,Instructions,Rasterizing,Shaping}/**.cs]
 dotnet_diagnostic.IDE0130.severity = none

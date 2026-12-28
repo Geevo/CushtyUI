@@ -1,6 +1,3 @@
-// The folder groups the rasteriser; the namespace is the project's, as the other font code shares it.
-#pragma warning disable IDE0130
-
 // Follows FreeType 2.14.3's FT_Set_Char_Size and FT_Request_Metrics, and the path FT_Load_Glyph takes with
 // FT_LOAD_RENDER | FT_LOAD_TARGET_LIGHT under a transform set by FT_Set_Transform (src/base/ftobjs.c), FreeType
 // License; David Turner, Robert Wilhelm and Werner Lemberg.
