@@ -114,9 +114,9 @@ public sealed class UiContext : ICompositorSink
     public CushtyUI.SystemTheme SystemTheme { get; set; }
 
     /// <summary>
-    /// The accent colour the user picked for the whole system, where there is one (Windows, macOS), null elsewhere;
-    /// kept current by the host as <see cref="SystemTheme"/> is, a change heard as it is.
-    /// <c>Theme = Theme.System.WithAccent(colour)</c> takes it.
+    /// The accent colour the user picked for the whole system, where there is one (Windows, macOS and a Linux desktop
+    /// whose settings portal gives one), null elsewhere; kept current by the host as <see cref="SystemTheme"/> is, a
+    /// change heard as it is. <c>Theme = Theme.System.WithAccent(colour)</c> takes it.
     /// </summary>
     public ColorF? SystemAccent { get; set; }
 
@@ -127,9 +127,10 @@ public sealed class UiContext : ICompositorSink
     public static bool SystemMenuBar { get; set; }
 
     /// <summary>
-    /// Reduced-motion preference: when true, animated property changes snap instead. True while the OS asks for it
-    /// (<see cref="SystemReducedMotion"/>) or the window is drawn on the CPU (<see cref="SoftwareRendering"/>),
-    /// whatever the app set.
+    /// Reduced-motion preference: when true, animated property changes snap instead. What says something is loading (a
+    /// spinner, a skeleton, a progress bar with no value) keeps going, as a still one looks stuck. True while the OS
+    /// asks for it (<see cref="SystemReducedMotion"/>) or the window is drawn on the CPU
+    /// (<see cref="SoftwareRendering"/>), whatever the app set.
     /// </summary>
     public bool ReducedMotion
     {

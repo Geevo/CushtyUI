@@ -1,6 +1,6 @@
 #version 300 es
 // Made by eng/gles-shaders.cs from quad.hlsl; run it again after a change there, rather than edit this.
-// sha256 2ce81ee722fa3d1d8e9a90da7d8d6d7f2b23aac99d3c84d331919b42037355aa
+// sha256 fee1b506f478c3cd2409099bf4a29044bd76e7a27c6dd8dddf4b3c9699a9b5eb
 precision highp float;
 precision highp int;
 precision highp sampler2D;
@@ -659,6 +659,12 @@ vec4 shade_arc(Quad q, vec2 at, float aa, float s, vec2 pixel) {
     return c * (coverage * q.params.y);
 }
 
+// How many dashes or dots fit, as a whole number. GPUs divide to slightly different results, so a count on the half
+// could round up on one and down on another: a hair more takes it up on all of them.
+float dash_count(float fitted) {
+    return max(1.0, round(fitted + 0.001));
+}
+
 // How far along a dashed or dotted border round a box with even round corners a point is, and how much of its pattern
 // covers it: the pattern follows the line down the middle of the border, round each corner as along each side. Each
 // side runs from the middle of one corner to the middle of the next, its dashes fitted to its length with half a dash
@@ -703,7 +709,7 @@ float round_pattern(vec2 p, vec2 half_size, float r, float width, float line_kin
 
     float span = quarter + 2.0 * ((side == 0 || side == 2) ? straight.x : straight.y);
     float dash = (line_kind < 2.5) ? (3.0 * width) : width;
-    float n = max(1.0, round(span / (2.0 * dash)));
+    float n = dash_count(span / (2.0 * dash));
     float period = span / n;
     float f = fract(along / period) * period;
     float off_centre = min(f, period - f); // from the nearest dash's or dot's middle
@@ -757,7 +763,7 @@ float sided_border(Quad q, vec2 p, vec2 half_size, float r, float s, float aa) {
     float along = horizontal ? (p.x + half_size.x) : (p.y + half_size.y);
     float span = horizontal ? (2.0 * half_size.x) : (2.0 * half_size.y);
     float dash = (line_kind < 2.5) ? (3.0 * width) : width;
-    float n = max(1.0, round((span / dash + 1.0) * 0.5));
+    float n = dash_count((span / dash + 1.0) * 0.5);
     float period = 2.0 * span / (2.0 * n - 1.0);
     float f = fract(along / period) * period;
     float half_period = period * 0.5;

@@ -264,8 +264,9 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
     internal override bool? OwnThemeIsDark => _theme.FollowsSystem ? null : _theme.IsDark;
 
     /// <summary>
-    /// Reduced motion: animated changes snap to their end instead of springing. Like <see cref="Theme"/>, set it
-    /// here, before start or from <see cref="Update"/>; it is the window's <see cref="UiContext.ReducedMotion"/>.
+    /// Reduced motion: animated changes snap to their end instead of springing; a spinner and the like keep going, as
+    /// a still one looks stuck. Like <see cref="Theme"/>, set it here, before start or from <see cref="Update"/>; it is
+    /// the window's <see cref="UiContext.ReducedMotion"/>.
     /// </summary>
     public bool ReducedMotion
     {
@@ -284,7 +285,7 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
     /// How much moves on its own: <see cref="MotionMode.Full"/> (the default) springs every change to an element's
     /// bounds and paint and fades a theme change; <see cref="MotionMode.Off"/> moves only elements with
     /// <c>Animate</c>, popups, hover and the focus ring changing at once too. <see cref="ReducedMotion"/> snaps
-    /// everything either way.
+    /// either way.
     /// </summary>
     public MotionMode Motion
     {

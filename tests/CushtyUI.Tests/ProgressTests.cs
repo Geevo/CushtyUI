@@ -46,6 +46,27 @@ public class ProgressTests
         return (host, app);
     }
 
+    // Reduced motion holds what moves for show. A spinner standing still says the app is stuck, so it keeps turning
+    // unless the app holds it.
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task ASpinnerTurnsWithReducedMotionUnlessTheAppHoldsIt(bool held)
+    {
+        var app = new SceneApp(ui =>
+        {
+            Element<Msg> spinner = ui.Spinner().Label("Loading");
+            if (held)
+            {
+                spinner.Spin(0.9f, turning: false);
+            }
+        });
+        var options = new HeadlessOptions { Width = 100, Height = 100, SystemReducedMotion = true };
+        using var host = new HeadlessHost(app, options);
+        host.Advance(0.5);
+        await Assert.That(FramesOver(host, 0.5) > 0).IsEqualTo(!held);
+    }
+
     private static int FramesOver(HeadlessHost host, double seconds)
     {
         int before = host.FramesRendered;

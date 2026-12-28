@@ -172,6 +172,8 @@ the state changes, so none re-runs `Render`.
   page's times the system's (`TextScale`, 0.5 to 3), and the system asking for less motion holds
   `ReducedMotion` on whatever the app set. They're read off the app's thread and followed as they change; headless,
   `textscale 1.5` and `motion reduced` play the system (`HeadlessOptions.TextScale`, `host.SetSystemPreferences`).
+  The accent colour the user picked for the whole system is `Context.SystemAccent` (Linux's portal gives it as
+  `accent-color`), null where there is none: `Theme = Theme.System.WithAccent(accent)` takes it.
 - **Motion is on by default, one rule for every element.** What moves or changes size springs on the theme's
   spring, colours fade, what comes in fades in and what goes fades out where it was, rows of a virtual list
   included, and a theme change fades. What comes into a row or column with something after it grows into the
@@ -180,7 +182,9 @@ the state changes, so none re-runs `Render`.
   is inside it at once, and `.Animate(spring)` picks another spring or brings motion back inside a `Snap()`.
   `Motion = MotionMode.Off` on the app leaves only `.Animate` parts moving (popups, hover and the focus ring
   change at once too), and `ReducedMotion` snaps
-  everything. Placed at once whatever the page says: what follows the pointer (a drag preview, and all an
+  everything but what says something is loading: a `Spinner()`, a `Skeleton()` and a `Progress` with no value keep
+  going, as a still one looks stuck. `.Spin(0.9f, !ReducedMotion)` holds a spinner still too.
+  Placed at once whatever the page says: what follows the pointer (a drag preview, and all an
   `OnDrag`, slider or column edge changes while held), what typing reflows, a virtual list's rows as it
   scrolls or when an update also moves its window, an element's first frame and a window resize. A drag and drop is not a hold: the cards and
   buckets it opens room in spring.

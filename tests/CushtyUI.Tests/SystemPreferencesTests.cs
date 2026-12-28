@@ -115,6 +115,37 @@ public class SystemPreferencesTests
         await Assert.That(host.Ui.ReducedMotion).IsTrue();
     }
 
+    // The desktop's accent colour is three numbers together, and one outside 0 to 1 means it has none. A window has it
+    // from its start, and a change reaches it as the other values do.
+    [Test]
+    public async Task TheDesktopsAccentColourIsReadAndFollowed()
+    {
+        using FakePortal? portal = FakePortal.Start();
+        if (portal == null)
+        {
+            Skip.Test("needs dbus-daemon");
+            return;
+        }
+
+        portal.Set(Appearance, "accent-color", (0.25, 0.5, 1.0));
+        using var preferences = new SystemPreferences(null, portal.Address);
+        preferences.WaitForFirstRead();
+        await Assert.That(preferences.Accent).IsEqualTo(new ColorF(0.25f, 0.5f, 1));
+
+        using FontLibrary fonts = Headless.BundledFonts();
+        using var host = new HeadlessHost(TextApp(), new HeadlessOptions { Width = 400, Height = 200, Fonts = fonts });
+        preferences.ApplyTo(host.Ui);
+        await Assert.That(host.Ui.SystemAccent).IsEqualTo(new ColorF(0.25f, 0.5f, 1));
+
+        portal.Change(Appearance, "accent-color", (1.0, 0.5, 0.0));
+        await Assert.That(Until(() => preferences.Accent == new ColorF(1, 0.5f, 0))).IsTrue();
+        portal.Change(Appearance, "accent-color", (-1.0, -1.0, -1.0));
+        await Assert.That(Until(() => preferences.Accent == null)).IsTrue();
+
+        portal.Change(GnomeInterface, "text-scaling-factor", 1.5); // still listening
+        await Assert.That(Until(() => preferences.TextScale == 1.5f)).IsTrue();
+    }
+
     // GNOME's button layout comes with the other values off the app's thread, so the first window doesn't make a
     // portal call of its own for it, which waited up to 250 ms for an answer on the way to the window.
     [Test]
@@ -267,6 +298,15 @@ public class SystemPreferencesTests
                     break;
                 case double number:
                     writer.VariantDouble(number);
+                    break;
+                case (double red, double green, double blue):
+                    writer.Open(DBusType.Variant, "(ddd)");
+                    writer.Open(DBusType.Struct);
+                    writer.Double(red);
+                    writer.Double(green);
+                    writer.Double(blue);
+                    writer.Close();
+                    writer.Close();
                     break;
                 default:
                     writer.VariantString((string)value);
