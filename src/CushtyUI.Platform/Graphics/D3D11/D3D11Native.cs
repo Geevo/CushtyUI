@@ -9,6 +9,7 @@ namespace CushtyUI.Graphics.D3D11;
 /// </summary>
 internal static unsafe partial class Native
 {
+    public const int FeatureLevel11_0 = 0xB000;
     public const int FormatRgba16Float = 10;
     public const int FormatRgba8 = 28;
     public const int FormatR8 = 61;
@@ -230,7 +231,6 @@ internal static unsafe partial class Native
     // With no adapter, WARP's.
     private static Gpu? TryMakeDevice(nint factory, nint adapter, out int error)
     {
-        const int FeatureLevel11_0 = 0xB000;
         const uint BgraSupport = 0x20;
         const uint Debug = 0x2;
         const uint SdkVersion = 7;

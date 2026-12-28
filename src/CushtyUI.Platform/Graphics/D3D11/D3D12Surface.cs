@@ -8,12 +8,15 @@ namespace CushtyUI.Graphics.D3D11;
 // The two queues take turns on the texture. Odd values finish a write, even values finish all reads of it.
 internal sealed unsafe partial class D3D12Surface : IDisposable
 {
+    private const int FramesInFlight = 2;
+    private const int FrameWaitMilliseconds = 5000;
+
     private IGpuSurface? _drawing;
     private nint _device, _queue, _list, _heap, _resource, _fence;
     private nint _context11, _fence11;
     private nuint _target;
-    private readonly nint[] _allocators = new nint[2];
-    private ulong _written;
+    private readonly nint[] _allocators = new nint[FramesInFlight];
+    private ulong _draws;
     private readonly AutoResetEvent _complete = new(false);
     public nint Read;
 
@@ -66,19 +69,24 @@ internal sealed unsafe partial class D3D12Surface : IDisposable
         Guid context4Id = new("917600da-f58c-4c33-98d8-3e15b390fa24");
         Check(Marshal.QueryInterface(gpu.Context, in context4Id, out _context11), "ID3D11DeviceContext4");
         Check(Marshal.QueryInterface(gpu.Device, in device5Id, out nint device5), "ID3D11Device5");
-        nint dxgi = 0, adapter = 0, texture = 0;
+        nint dxgi = 0;
+        nint adapter = 0;
+        nint texture = 0;
         try
         {
             Check(Marshal.QueryInterface(gpu.Device, in dxgiId, out dxgi), "IDXGIDevice");
             var getAdapter = (delegate* unmanaged[Stdcall]<nint, nint*, int>)Table(dxgi)[7];
             Check(getAdapter(dxgi, &adapter), "GetAdapter");
             nint device;
-            Check(D3D12CreateDevice(adapter, 0xb000, &deviceId, &device), "D3D12CreateDevice");
+            Check(D3D12CreateDevice(adapter, FeatureLevel11_0, &deviceId, &device), "D3D12CreateDevice");
             _device = device;
             CreateCommands();
             CreateTarget(width, height);
-            _fence11 = Share(_fence, device5, 67, new Guid("affde9d1-1df7-4bb7-8a34-0f46251dab80"));
-            texture = Share(_resource, device5, 48, Texture2DId);
+            const int OpenSharedFence = 67;
+            const int OpenSharedResource1 = 48;
+            Guid fenceId = new("affde9d1-1df7-4bb7-8a34-0f46251dab80");
+            _fence11 = Share(_fence, device5, OpenSharedFence, fenceId);
+            texture = Share(_resource, device5, OpenSharedResource1, Texture2DId);
             nint read;
             var createView = (delegate* unmanaged[Stdcall]<nint, nint, nint, nint*, int>)Table(gpu.Device)[7];
             Check(createView(gpu.Device, texture, 0, &read), "CreateShaderResourceView");
@@ -101,22 +109,24 @@ internal sealed unsafe partial class D3D12Surface : IDisposable
         Guid listId = new("5b160d0f-ac1b-4185-8ba8-b3ae42a5a455");
         void** device = Table(_device);
         nint made;
-        int* direct = stackalloc int[4] { 0, 0, 0, 0 };
+        const int Direct = 0;
+        const uint SharedFence = 1;
+        int* direct = stackalloc int[4] { Direct, 0, 0, 0 };
         var createQueue = (delegate* unmanaged[Stdcall]<nint, int*, Guid*, nint*, int>)device[8];
         Check(createQueue(_device, direct, &queueId, &made), "CreateCommandQueue");
         _queue = made;
         var createFence = (delegate* unmanaged[Stdcall]<nint, ulong, uint, Guid*, nint*, int>)device[36];
-        Check(createFence(_device, 0, 1, &fenceId, &made), "CreateFence");
+        Check(createFence(_device, 0, SharedFence, &fenceId, &made), "CreateFence");
         _fence = made;
         var createAllocator = (delegate* unmanaged[Stdcall]<nint, int, Guid*, nint*, int>)device[9];
         for (int i = 0; i < _allocators.Length; i++)
         {
-            Check(createAllocator(_device, 0, &allocatorId, &made), "CreateCommandAllocator");
+            Check(createAllocator(_device, Direct, &allocatorId, &made), "CreateCommandAllocator");
             _allocators[i] = made;
         }
 
         var createList = (delegate* unmanaged[Stdcall]<nint, uint, int, nint, nint, Guid*, nint*, int>)device[12];
-        Check(createList(_device, 0, 0, _allocators[0], 0, &listId, &made), "CreateCommandList");
+        Check(createList(_device, 0, Direct, _allocators[0], 0, &listId, &made), "CreateCommandList");
         _list = made; // the first draw starts with this list already open
     }
 
@@ -135,11 +145,12 @@ internal sealed unsafe partial class D3D12Surface : IDisposable
             Samples = 1,
             Flags = 0x21, // ALLOW_RENDER_TARGET | ALLOW_SIMULTANEOUS_ACCESS
         };
+        const uint SharedHeap = 1;
         uint* properties = stackalloc uint[5] { 1, 0, 0, 1, 1 }; // default heap, node 0
         nint made;
         var create = (delegate* unmanaged[Stdcall]<nint, uint*, uint, ResourceDesc*, int, nint, Guid*, nint*, int>)
             Table(_device)[27];
-        Check(create(_device, properties, 1, &desc, 0, 0, &resourceId, &made), "CreateCommittedResource");
+        Check(create(_device, properties, SharedHeap, &desc, 0, 0, &resourceId, &made), "CreateCommittedResource");
         _resource = made;
         uint* descriptors = stackalloc uint[4] { 2, 1, 0, 0 }; // one CPU RTV
         var heap = (delegate* unmanaged[Stdcall]<nint, uint*, Guid*, nint*, int>)Table(_device)[14];
@@ -154,9 +165,10 @@ internal sealed unsafe partial class D3D12Surface : IDisposable
 
     private nint Share(nint child, nint device5, int slot, Guid id)
     {
+        const uint GenericAll = 0x10000000;
         nint handle;
         var share = (delegate* unmanaged[Stdcall]<nint, nint, nint, uint, nint, nint*, int>)Table(_device)[31];
-        Check(share(_device, child, 0, 0x10000000, 0, &handle), "CreateSharedHandle");
+        Check(share(_device, child, 0, GenericAll, 0, &handle), "CreateSharedHandle");
         try
         {
             nint opened;
@@ -170,6 +182,9 @@ internal sealed unsafe partial class D3D12Surface : IDisposable
         }
     }
 
+    // Draws start at zero. The next value after a write lets D3D11 finish sampling the same texture.
+    private static ulong WriteFence(ulong draw) => (2 * draw) + 1;
+
     private void WaitForWrite(ulong value)
     {
         var completed = (delegate* unmanaged[Stdcall]<nint, ulong>)Table(_fence)[8];
@@ -177,7 +192,7 @@ internal sealed unsafe partial class D3D12Surface : IDisposable
         {
             var notify = (delegate* unmanaged[Stdcall]<nint, ulong, nint, int>)Table(_fence)[9];
             Check(notify(_fence, value, _complete.SafeWaitHandle.DangerousGetHandle()), "SetEventOnCompletion");
-            if (!_complete.WaitOne(5000))
+            if (!_complete.WaitOne(FrameWaitMilliseconds))
             {
                 throw new InvalidOperationException("Timed out waiting for a D3D12 surface.");
             }
@@ -186,13 +201,14 @@ internal sealed unsafe partial class D3D12Surface : IDisposable
 
     public void Draw(in SurfaceDraw draw)
     {
-        int slot = (int)(((_written + 1) / 2) % 2);
+        int slot = (int)(_draws % FramesInFlight);
         void** list = Table(_list);
-        if (_written > 0)
+        if (_draws > 0)
         {
-            if (_written >= 3)
+            if (_draws >= FramesInFlight)
             {
-                WaitForWrite(_written - 2); // the allocator and the app's resources for this slot
+                // Wait before reusing the allocator and the app's resources from the last draw in this slot.
+                WaitForWrite(WriteFence(_draws - FramesInFlight));
             }
 
             nint allocator = _allocators[slot];
@@ -213,20 +229,22 @@ internal sealed unsafe partial class D3D12Surface : IDisposable
         transition(_list, 1, &barrier);
         Check(((delegate* unmanaged[Stdcall]<nint, int>)list[9])(_list), "Close command list");
 
-        if (_written > 0)
+        const int Signal11 = 147, Wait11 = 148, Signal12 = 14, Wait12 = 15;
+        ulong ready = WriteFence(_draws);
+        if (_draws > 0)
         {
             // Fence all previous samples, including frames where the cached surface wasn't redrawn.
-            Sync(_context11, 147, _fence11, _written + 1);
+            ulong read = ready - 1;
+            Sync(_context11, Signal11, _fence11, read);
             ((delegate* unmanaged[Stdcall]<nint, void>)Table(_context11)[111])(_context11); // Flush
-            Sync(_queue, 15, _fence, _written + 1);
+            Sync(_queue, Wait12, _fence, read);
         }
 
         nint commands = _list;
         ((delegate* unmanaged[Stdcall]<nint, uint, nint*, void>)Table(_queue)[10])(_queue, 1, &commands);
-        ulong ready = _written == 0 ? 1 : _written + 2;
-        Sync(_queue, 14, _fence, ready);
-        _written = ready;
-        Sync(_context11, 148, _fence11, ready);
+        Sync(_queue, Signal12, _fence, ready);
+        _draws++;
+        Sync(_context11, Wait11, _fence11, ready);
     }
 
     private static void Sync(nint queue, int slot, nint fence, ulong value)
@@ -239,9 +257,9 @@ internal sealed unsafe partial class D3D12Surface : IDisposable
     {
         try
         {
-            if (_written > 0)
+            if (_draws > 0)
             {
-                WaitForWrite(_written);
+                WaitForWrite(WriteFence(_draws - 1));
             }
 
             _drawing?.Dispose();

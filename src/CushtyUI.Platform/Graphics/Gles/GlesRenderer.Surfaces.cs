@@ -57,22 +57,22 @@ internal sealed unsafe partial class GlesRenderer
         Gl.Disable(Gl.Dither);
         Gl.Disable(Gl.DepthTest);
         Gl.Disable(Gl.CullFace);
-        Gl.Disable(0x0B90); // STENCIL_TEST
-        Gl.Disable(0x8C89); // RASTERIZER_DISCARD
-        Gl.Disable(0x809E); // SAMPLE_ALPHA_TO_COVERAGE
-        Gl.Disable(0x80A0); // SAMPLE_COVERAGE
+        Gl.Disable(Gl.StencilTest);
+        Gl.Disable(Gl.RasterizerDiscard);
+        Gl.Disable(Gl.SampleAlphaToCoverage);
+        Gl.Disable(Gl.SampleCoverage);
         Gl.ColorMask(1, 1, 1, 1);
-        Gl.BlendEquation(0x8006); // FUNC_ADD
+        Gl.BlendEquation(Gl.FuncAdd);
         Gl.BlendFunc(Gl.One, Gl.OneMinusSourceAlpha);
-        Gl.BindBuffer(0x88EB, 0); // PIXEL_PACK_BUFFER
-        Gl.BindBuffer(0x88EC, 0); // PIXEL_UNPACK_BUFFER
+        Gl.BindBuffer(Gl.PixelPackBuffer, 0);
+        Gl.BindBuffer(Gl.PixelUnpackBuffer, 0);
         Gl.PixelStorei(Gl.PackAlignment, 4);
         Gl.PixelStorei(Gl.UnpackAlignment, 4);
         Gl.PixelStorei(Gl.UnpackRowLength, 0);
-        Gl.PixelStorei(0x0CF3, 0); // UNPACK_SKIP_ROWS
-        Gl.PixelStorei(0x0CF4, 0); // UNPACK_SKIP_PIXELS
-        Gl.PixelStorei(0x0D02, 0); // PACK_ROW_LENGTH
-        Gl.PixelStorei(0x0D03, 0); // PACK_SKIP_ROWS
-        Gl.PixelStorei(0x0D04, 0); // PACK_SKIP_PIXELS
+        Gl.PixelStorei(Gl.UnpackSkipRows, 0);
+        Gl.PixelStorei(Gl.UnpackSkipPixels, 0);
+        Gl.PixelStorei(Gl.PackRowLength, 0);
+        Gl.PixelStorei(Gl.PackSkipRows, 0);
+        Gl.PixelStorei(Gl.PackSkipPixels, 0);
     }
 }

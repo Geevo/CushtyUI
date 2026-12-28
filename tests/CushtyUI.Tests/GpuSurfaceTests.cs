@@ -3,20 +3,23 @@ using CushtyUI.Graphics.Gles;
 using CushtyUI.Graphics.Vulkan;
 using CushtyUI.Hosting;
 using CushtyUI.Imaging;
-using Metal = CushtyUI.Graphics.Metal;
 using CushtyUI.Rendering;
+using Metal = CushtyUI.Graphics.Metal;
 
 namespace CushtyUI.Tests;
 
 public class GpuSurfaceTests
 {
+    // One surface can be recreated many times. Keep the observations outside its device resources.
     private sealed class Calls
     {
-        public int Opened, Drawn, Disposed, Width, Height;
+        public int Opened, Drawn, Disposed;
+        public int Width, Height, Slot;
         public double Time;
         public GpuSurfaceApi Api;
         public object? State;
-        public bool Prefer12 { get; init; }
+        public bool PreferD3D12 { get; init; }
+
         public IGpuSurface Open()
         {
             Opened++;
@@ -28,7 +31,7 @@ public class GpuSurfaceTests
     {
         private nint _device;
         private ulong _framebuffer, _pass;
-        public bool PreferD3D12 => calls.Prefer12;
+        public bool PreferD3D12 => calls.PreferD3D12;
 
         public unsafe void Dispose()
         {
@@ -46,6 +49,7 @@ public class GpuSurfaceTests
             calls.Api = frame.Api;
             calls.Width = frame.PixelWidth;
             calls.Height = frame.PixelHeight;
+            calls.Slot = frame.FrameSlot;
             calls.Time = frame.Time;
             calls.State = frame.State;
             calls.Drawn++;
@@ -53,16 +57,16 @@ public class GpuSurfaceTests
             float* colour = stackalloc float[4] { red, 0, 0, 1 };
             if (frame.Api == GpuSurfaceApi.D3D12)
             {
-                var (_, commands, _, view) = frame.D3D12;
+                (_, nint commands, _, nuint view) = frame.D3D12;
                 var clear = (delegate* unmanaged[Stdcall]<nint, nuint, float*, uint, nint, void>)
                     (*(void***)commands)[48];
                 clear(commands, view, colour, 0, 0);
             }
             else if (frame.Api == GpuSurfaceApi.D3D11)
             {
-                var target = frame.D3D11;
-                var clear = (delegate* unmanaged[Stdcall]<nint, nint, float*, void>)(*(void***)target.Context)[50];
-                clear(target.Context, target.RenderTarget, colour);
+                (_, nint context, _, nint view) = frame.D3D11;
+                var clear = (delegate* unmanaged[Stdcall]<nint, nint, float*, void>)(*(void***)context)[50];
+                clear(context, view, colour);
             }
             else if (frame.Api == GpuSurfaceApi.Vulkan)
             {
@@ -77,7 +81,7 @@ public class GpuSurfaceTests
             }
             else
             {
-                var (_, commands, texture) = frame.Metal;
+                (_, nint commands, nint texture) = frame.Metal;
                 nint pass = Metal.ObjC.Send(Metal.ObjC.PassDescriptorClass, Metal.Sel.PassDescriptor);
                 nint colours = Metal.ObjC.Send(pass, Metal.Sel.ColorAttachments);
                 nint attachment = Metal.ObjC.Send(colours, Metal.Sel.ObjectAtIndex, 0);
@@ -91,8 +95,8 @@ public class GpuSurfaceTests
 
         private unsafe void DrawVulkan(in GpuSurfaceFrame frame, float red)
         {
-            var (_, device, _, commands, _, view, format) = frame.Vulkan;
-            var area = new Graphics.Vulkan.Rect { Width = (uint)frame.PixelWidth, Height = (uint)frame.PixelHeight };
+            (_, nint device, _, nint commands, _, ulong view, int format) = frame.Vulkan;
+            var area = new Rect { Width = (uint)frame.PixelWidth, Height = (uint)frame.PixelHeight };
             if (_pass == 0)
             {
                 _device = device;
@@ -148,14 +152,14 @@ public class GpuSurfaceTests
         OwnRendererTests.SkipWithout(backend);
         var calls = new Calls();
         object state = new();
-        ImageSource swatch = ImageSource.FromPixels(1, 1, [0, 255, 0, 255]);
+        var swatch = ImageSource.FromPixels(1, 1, [0, 255, 0, 255]);
         var app = new SceneApp(ui =>
         {
             ui.Box().Absolute(0, 0).Size(80, 64).Fill(ColorF.Black);
             ui.GpuSurface(calls.Open, state, label: "Model").Absolute(8, 8).Size(64, 48).Radius(12);
             ui.Image(swatch, label: "Swatch").Absolute(32, 16).Size(8, 8);
         });
-        using var host = Open(app, backend);
+        using HeadlessHost host = Open(app, backend);
         host.Settle();
         RgbaImage image = host.Capture();
         await Assert.That((int)image.Pixel(8, 8)[0]).IsEqualTo(0);
@@ -185,10 +189,10 @@ public class GpuSurfaceTests
     public async Task ASharedSurfaceCanBeDrawnAgainAfterCachedReads()
     {
         OwnRendererTests.SkipWithout(RendererBackend.D3D11);
-        var calls = new Calls { Prefer12 = true };
+        var calls = new Calls { PreferD3D12 = true };
         object state = new();
         var app = new SceneApp(ui => ui.GpuSurface(calls.Open, state, label: "Model").Size(80, 64));
-        using var host = Open(app, RendererBackend.D3D11);
+        using HeadlessHost host = Open(app, RendererBackend.D3D11);
         host.Settle();
         if (calls.Api == GpuSurfaceApi.D3D11)
         {
@@ -196,11 +200,14 @@ public class GpuSurfaceTests
         }
 
         await Assert.That(calls.Api).IsEqualTo(GpuSurfaceApi.D3D12);
+        await Assert.That(calls.Slot).IsEqualTo(0);
+        int nextSlot = 1;
         for (int i = 0; i < 8; i++)
         {
             if (i == 4)
             {
                 host.Renderer!.RecreateDevice(AdapterUse.Software);
+                nextSlot = 0;
             }
 
             state = i % 2 == 0;
@@ -213,6 +220,8 @@ public class GpuSurfaceTests
             await Assert.That((int)image.Pixel(24, 24)[1]).IsEqualTo(0);
             await Assert.That(calls.State == state).IsTrue();
             await Assert.That(calls.Api).IsEqualTo(GpuSurfaceApi.D3D12);
+            await Assert.That(calls.Slot).IsEqualTo(nextSlot);
+            nextSlot = 1 - nextSlot;
         }
     }
 
@@ -237,7 +246,7 @@ public class GpuSurfaceTests
 
             ui.GpuSurface(right.Open, false, label: "Right").Absolute(40, 0).Size(40, 64);
         });
-        using (var host = Open(app, backend))
+        using (HeadlessHost host = Open(app, backend))
         {
             host.Advance(0.1);
             RgbaImage image = host.Capture();
@@ -272,7 +281,7 @@ public class GpuSurfaceTests
             ui.GpuSurface(calls.Open, snapshot, label: "Model").Absolute(0, 0).Size(80, 64);
             ui.Box().Absolute(12, 8).Size(56, 48).Glass();
         });
-        using var host = Open(app, backend);
+        using HeadlessHost host = Open(app, backend);
         host.Settle();
         host.Capture();
         await Assert.That(host.LastBackdropBlurs).IsEqualTo(0);
