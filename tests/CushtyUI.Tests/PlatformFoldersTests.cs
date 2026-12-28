@@ -30,6 +30,13 @@ public partial class PlatformFoldersTests
         ("CushtyUI.Hosting/Platform/Portal", "CushtyUI.Platform.Portal"),
     ];
 
+    // Linux's folder isn't a part: its web view is put together from Wayland's and Vulkan's. Its kinds of window share
+    // it, and no other system's part names it.
+    private const string Linux = "CushtyUI.Platform.Linux";
+
+    private static readonly string[] OnLinux =
+        ["CushtyUI.Platform.Wayland", "CushtyUI.Platform.X11", "CushtyUI.Platform.Sdl3"];
+
     [GeneratedRegex(@"//.*$", RegexOptions.Multiline)]
     private static partial Regex Comments();
 
@@ -41,6 +48,10 @@ public partial class PlatformFoldersTests
         foreach ((string folder, string own) in Parts)
         {
             var others = Parts.Select(part => part.Namespace).Where(name => name != own).ToList();
+            if (!OnLinux.Contains(own))
+            {
+                others.Add(Linux);
+            }
 
             // The bridges are in Hosting's project, and the host is what they mustn't reach for.
             if (folder.StartsWith("CushtyUI.Hosting/", StringComparison.Ordinal))
