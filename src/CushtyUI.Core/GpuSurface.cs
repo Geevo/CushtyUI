@@ -5,8 +5,6 @@ public enum GpuSurfaceApi
 {
     /// <summary>Direct3D 11 on Windows.</summary>
     D3D11,
-    /// <summary>Direct3D 12 on the Windows renderer's adapter, sharing its result with Direct3D 11.</summary>
-    D3D12,
     /// <summary>Vulkan on the renderer's graphics queue.</summary>
     Vulkan,
     /// <summary>Metal on the window's device.</summary>
@@ -23,15 +21,9 @@ public enum GpuSurfaceApi
 public interface IGpuSurface : IDisposable
 {
     /// <summary>
-    /// On a D3D11 window, try a D3D12 target on the same adapter. Check the actual API in each frame.
-    /// When sharing is unavailable the target remains D3D11. Other renderers keep their own API.
-    /// </summary>
-    bool PreferD3D12 => false;
-
-    /// <summary>
     /// Draw a complete picture into the cleared target. Use premultiplied, sRGB-encoded colour, row zero at
     /// the top. Finish any passes you start. CushtyUI submits and presents. Do not release its handles or close
-    /// the command buffer or list. A capture may replay a frame on another device.
+    /// the command buffer. A capture may replay a frame on another device.
     /// </summary>
     void Draw(in GpuSurfaceFrame frame);
 }
@@ -79,7 +71,7 @@ public readonly ref struct GpuSurfaceFrame
     /// <summary>Height of the complete texture in pixels.</summary>
     public int PixelHeight { get; }
     /// <summary>
-    /// On D3D12, Metal and Vulkan, a slot (0 or 1) whose earlier GPU work has finished. Keep one set of
+    /// On Metal and Vulkan, a slot (0 or 1) whose earlier GPU work has finished. Keep one set of
     /// mutable upload resources per slot. On the immediate APIs this is always zero.
     /// </summary>
     public int FrameSlot { get; }
@@ -87,13 +79,6 @@ public readonly ref struct GpuSurfaceFrame
     /// <summary>The D3D11 device, immediate context, RGBA8 texture and render-target view.</summary>
     public (nint Device, nint Context, nint Texture, nint RenderTarget) D3D11 => Api == GpuSurfaceApi.D3D11
         ? (_device, _commands, (nint)_texture, (nint)_target) : throw WrongApi();
-
-    /// <summary>
-    /// The D3D12 device, open direct graphics list, RGBA8 resource and CPU RTV descriptor address.
-    /// Leave the resource in D3D12_RESOURCE_STATE_RENDER_TARGET.
-    /// </summary>
-    public (nint Device, nint CommandList, nint Resource, nuint RenderTarget) D3D12 => Api == GpuSurfaceApi.D3D12
-        ? (_device, _commands, (nint)_texture, (nuint)_target) : throw WrongApi();
 
     /// <summary>
     /// The Vulkan device and recording primary buffer, outside a render pass. Use the supplied colour image

@@ -19,11 +19,9 @@ public class GpuSurfaceTests
     private sealed class Calls
     {
         public int Opened, Drawn, Disposed;
-        public int Width, Height, Slot;
+        public int Width, Height;
         public double Time;
-        public GpuSurfaceApi Api;
         public object? State;
-        public bool PreferD3D12 { get; init; }
 
         public IGpuSurface Open()
         {
@@ -36,7 +34,6 @@ public class GpuSurfaceTests
     {
         private nint _device;
         private ulong _framebuffer, _pass;
-        public bool PreferD3D12 => calls.PreferD3D12;
 
         public unsafe void Dispose()
         {
@@ -51,23 +48,14 @@ public class GpuSurfaceTests
 
         public unsafe void Draw(in GpuSurfaceFrame frame)
         {
-            calls.Api = frame.Api;
             calls.Width = frame.PixelWidth;
             calls.Height = frame.PixelHeight;
-            calls.Slot = frame.FrameSlot;
             calls.Time = frame.Time;
             calls.State = frame.State;
             calls.Drawn++;
             float red = frame.State is false ? 0 : 1;
             float* colour = stackalloc float[4] { red, 0, 0, 1 };
-            if (frame.Api == GpuSurfaceApi.D3D12)
-            {
-                (_, nint commands, _, nuint view) = frame.D3D12;
-                var clear = (delegate* unmanaged[Stdcall]<nint, nuint, float*, uint, nint, void>)
-                    (*(void***)commands)[48];
-                clear(commands, view, colour, 0, 0);
-            }
-            else if (frame.Api == GpuSurfaceApi.D3D11)
+            if (frame.Api == GpuSurfaceApi.D3D11)
             {
                 (_, nint context, _, nint view) = frame.D3D11;
                 var clear = (delegate* unmanaged[Stdcall]<nint, nint, float*, void>)(*(void***)context)[50];
@@ -215,6 +203,14 @@ public class GpuSurfaceTests
         host.Compositor.Invalidate();
         host.Settle();
         await Assert.That(calls.Drawn).IsEqualTo(before);
+        state = false;
+        app.Rerender();
+        host.Settle();
+        image = host.Capture();
+        await Assert.That(calls.Drawn).IsEqualTo(before + 1);
+        await Assert.That((int)image.Pixel(24, 24)[0]).IsEqualTo(0);
+        state = true;
+        app.Rerender();
         host.SetScale(2);
         host.Settle();
         await Assert.That(calls.Width).IsEqualTo(128);
@@ -226,46 +222,6 @@ public class GpuSurfaceTests
         await Assert.That(calls.Opened).IsGreaterThan(opened);
         await Assert.That(calls.Disposed).IsEqualTo(opened);
         await Assert.That((int)image.Pixel(48, 48)[0]).IsEqualTo(255);
-    }
-
-    [Test]
-    public async Task ASharedSurfaceCanBeDrawnAgainAfterCachedReads()
-    {
-        OwnRendererTests.SkipWithout(RendererBackend.D3D11);
-        var calls = new Calls { PreferD3D12 = true };
-        object state = new();
-        var app = new SceneApp(ui => ui.GpuSurface(calls.Open, state, label: "Model").Size(80, 64));
-        using HeadlessHost host = Open(app, RendererBackend.D3D11);
-        host.Settle();
-        if (calls.Api == GpuSurfaceApi.D3D11)
-        {
-            Skip.Test("D3D12 sharing unavailable on this adapter");
-        }
-
-        await Assert.That(calls.Api).IsEqualTo(GpuSurfaceApi.D3D12);
-        await Assert.That(calls.Slot).IsEqualTo(0);
-        int nextSlot = 1;
-        for (int i = 0; i < 8; i++)
-        {
-            if (i == 4)
-            {
-                host.Renderer!.RecreateDevice(AdapterUse.Software);
-                nextSlot = 0;
-            }
-
-            state = i % 2 == 0;
-            app.Rerender();
-            host.Settle();
-            host.Compositor.Invalidate();
-            host.Settle();
-            RgbaImage image = host.Capture();
-            await Assert.That((int)image.Pixel(24, 24)[0]).IsEqualTo((bool)state ? 255 : 0);
-            await Assert.That((int)image.Pixel(24, 24)[1]).IsEqualTo(0);
-            await Assert.That(calls.State == state).IsTrue();
-            await Assert.That(calls.Api).IsEqualTo(GpuSurfaceApi.D3D12);
-            await Assert.That(calls.Slot).IsEqualTo(nextSlot);
-            nextSlot = 1 - nextSlot;
-        }
     }
 
     [Test]
