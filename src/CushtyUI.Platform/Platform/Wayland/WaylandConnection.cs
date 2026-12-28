@@ -36,7 +36,7 @@ internal static unsafe partial class WaylandConnection
 
     private static readonly Dictionary<nint, OutputInfo> Outputs = [];
 
-    /// <summary>Connects once; false where there's no compositor (the caller falls back to SDL).</summary>
+    /// <summary>Connects once; false where there's no compositor (the caller tries X11).</summary>
     public static bool Connect()
     {
         if (s_tried)

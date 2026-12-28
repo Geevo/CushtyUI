@@ -2205,7 +2205,7 @@ tests/CushtyUI.Tests          TUnit tests (also run under NativeAOT)
 ```
 
 An app is built on five: `CushtyUI`, and its Core, Components, Platform and Hosting, with the analyzers.
-`CushtyUI.Core` has no dependencies; its text interfaces are implemented by `CushtyUI.Text.FreeType` (in CushtyUI.Platform) on desktop and Canvas2D in the browser. The portable app API (`AppBase`, `App`, `UiApp`, `UiContext`) exposes no SDL or OS types.
+`CushtyUI.Core` depends on the image decoders alone; its text interfaces are implemented by `CushtyUI.Text.FreeType` (in CushtyUI.Platform) on desktop and Canvas2D in the browser. The portable app API (`AppBase`, `App`, `UiApp`, `UiContext`) exposes no SDL or OS types.
 
 See [docs/architecture.md](architecture.md) for the design.
 

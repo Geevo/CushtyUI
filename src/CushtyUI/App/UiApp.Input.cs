@@ -333,7 +333,7 @@ public abstract partial class UiApp<TMsg>
         piece.CopyTo(_dropChars.AsSpan(_dropLength));
         _dropLength += piece.Length;
 
-        // SDL can hand over an empty item (seen from a GTK source offering a uri-list and text together).
+        // A platform can hand over an empty item (seen from a GTK source offering a uri-list and text together).
         if (platformEvent.Continued || _dropLength == 0)
         {
             return;

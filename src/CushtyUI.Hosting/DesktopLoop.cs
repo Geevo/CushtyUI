@@ -36,9 +36,8 @@ internal sealed class DesktopLoop : IDisposable
     private readonly ShutdownWatch? _shutdown;
     private LiveScript? _live; // a --live script, from the start of Run
 
-    // On Wayland a window is on no display until the compositor shows it, and SDL answers with the primary one until
-    // then: the display is reported once the window is on it (a DisplayChanged event, or shortly after the first frame
-    // if it landed on the primary display and SDL had nothing to change).
+    // On Wayland a window is on no display until the compositor shows it: the display is reported once the window is on
+    // it (a DisplayChanged event, or shortly after the first frame if none came).
     private bool _displayPending;
     private uint _displayShown;
     private bool _inSizeLoop; // inside Windows' size loop's pump (ModalPump)
@@ -201,7 +200,7 @@ internal sealed class DesktopLoop : IDisposable
         return Math.Min(timeout, other);
     }
 
-    // Prints the display line unless it was already printed for this display: the fallback can run before SDL's event.
+    // Prints the display line unless it was already printed for this display: the fallback can run before the event.
     private void PrintDisplay()
     {
         _displayPending = false;

@@ -8,10 +8,11 @@ namespace CushtyUI.Tests;
 // reason, so a boundary doesn't wear away one convenient reference at a time.
 public partial class ArchitectureTests
 {
-    // Each library and the ones it builds on. The text libraries, the decoders and D-Bus depend on nothing; Core on
-    // the decoders alone; Platform knows the system and the GPU, never the UI; CushtyUI, the UI's primitives, knows
-    // Core and nothing of a window; Components is built on its public calls, as an app's own controls are; Hosting is
-    // what joins the UI to a platform; Web hosts the same UI in a browser without the desktop's Platform.
+    // Each library and the ones it builds on. Unicode, the decoders and D-Bus depend on nothing; the fonts
+    // on Unicode and the decoders; Core on the decoders alone; Platform knows the system and the GPU, never the UI;
+    // CushtyUI, the UI's primitives, knows Core and nothing of a window; Components is built on its
+    // public calls, as an app's own controls are; Hosting is what joins the UI to a platform; Web hosts the same UI in
+    // a browser without the desktop's Platform.
     private static readonly Dictionary<string, string[]> References = new()
     {
         ["CushtyUI.Imaging.Codecs"] = [],

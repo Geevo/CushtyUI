@@ -47,7 +47,7 @@ internal sealed unsafe partial class MetalRenderer
         }
         else
         {
-            // The layer is SDL's, made for its window; the renderer sets what it draws with. A frame with glass is
+            // The window made the layer; the renderer sets what it draws with. A frame with glass is
             // copied into the drawable, so it can't be a target only.
             nint layer = _native.Window;
             ObjC.Call(layer, Sel.SetDevice, _gpu!.Device);

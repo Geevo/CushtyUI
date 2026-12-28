@@ -5,8 +5,8 @@
     project's targets over):
       <Import Project="path/to/cushtyui/build/CushtyUI.App.targets" />
     The CushtyUI package has this same file, imported by NuGet, with native/out beside its folder as here.
-    Without it an app still builds and runs, but on the system's SDL,
-    and -p:CushtyStaticNative=true links nothing in.
+    Without it a page's [Command] methods make no commands and Strings/en.txt no Strings class, and nothing checks
+    the app's code or patches it as it runs.
   -->
   <!-- NativeAOT executables on .NET 10: use the patched ILCompiler and NativeAOT runtime pack instead of the
        SDK-bundled 10.0.13 (CVE-2026-111497, GHSA-p3jp-9v83-76w9). An app on a later .NET keeps its own SDK's,
@@ -31,7 +31,7 @@
     <IlcFoldIdenticalMethodBodies>true</IlcFoldIdenticalMethodBodies>
   </PropertyGroup>
   <!-- Hot reload in a debug build that isn't being published, so dotnet watch, or an IDE's hot reload, patches a page
-       and its windows render again (CushtyUI' HotReload). .NET 10's trimming targets turn off the runtime's
+       and its windows render again (CushtyUI's HotReload). .NET 10's trimming targets turn off the runtime's
        update support and the startup hook dotnet watch connects with in any app that sets PublishAot, dotnet run
        included, so an edit was never applied. A published build stays as the SDK makes it. CushtyHotReload=false
        leaves them as the SDK sets them. -->

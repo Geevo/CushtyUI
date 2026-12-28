@@ -7,7 +7,7 @@ using CushtyUI.Text.FreeType;
 
 namespace CushtyUI.Hosting;
 
-/// <summary>One open desktop window: its SDL window, command queue, snapshot, context and render thread.</summary>
+/// <summary>One open desktop window: its platform window, command queue, snapshot, context and render thread.</summary>
 internal sealed class DesktopWindow
 {
     public required AppWindow Handle;

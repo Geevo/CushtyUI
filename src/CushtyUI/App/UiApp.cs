@@ -514,8 +514,8 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
         => _dragOutResult ?? throw new InvalidOperationException("No drag out's end is being delivered.");
 
     // A drag out began: the system has the pointer, so the press ends here as if it were given up. The element being
-    // dragged hears its release as cancelled, a box or a held thumb lets go, and the release the platform sends as it
-    // takes the pointer (SDL does on Wayland, as the pointer leaves the window) is not a click.
+    // dragged hears its release as cancelled, a box or a held thumb lets go, and a release the platform sends as it
+    // takes the pointer is not a click.
     private void HandOffPress(UiContext ui)
     {
         ui.DragOutBegun = false;

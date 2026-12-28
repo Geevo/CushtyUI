@@ -7,7 +7,7 @@ namespace CushtyUI.Tests;
 /// <summary>
 /// An image's size read from its header before it is decoded, so one that states a size past
 /// <see cref="ImageHeader.MaxPixels"/> is refused before a decoder asks for the memory: an SVG of
-/// 100,000 px a side would ask nanosvg for 40 GB.
+/// 100,000 px a side would ask for 40 GB.
 /// </summary>
 public class ImageHeaderTests
 {

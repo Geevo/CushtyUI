@@ -6,7 +6,7 @@ How CushtyUI is put together. [reference.md](reference.md) is the API; this is w
 
 | Project | What it is |
 |---|---|
-| `CushtyUI.Core` | The engine, with no dependencies: geometry, springs, the scene, the compositor and its command queue, the text interfaces and layout |
+| `CushtyUI.Core` | The engine, which depends on the image decoders alone: geometry, springs, the scene, the compositor and its command queue, the text interfaces and layout |
 | `CushtyUI` | The primitives: the element API, the element tree and its reconciliation, flex and grid layout, input, focus, semantics, and the app base classes |
 | `CushtyUI.Components` | The themed controls (buttons, fields, tables, trees, menus, rich text, ...), built only on the primitives' public calls |
 | `CushtyUI.Platform` | What's asked of the system and the GPU: windows and input (our own on user32, Wayland, X11 and AppKit), the renderers, and the system's fonts |

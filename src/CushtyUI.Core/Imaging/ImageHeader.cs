@@ -7,8 +7,8 @@ namespace CushtyUI.Imaging;
 /// <summary>
 /// An image's size read from its header, before anything decodes it, so a file that states a size past
 /// <see cref="MaxPixels"/> is refused before a decoder asks for the memory: a 20,000 px PNG square compresses to
-/// a few kB and would decode to 1.6 GB, and <c>&lt;svg width="100000" height="100000"&gt;</c> asks nanosvg for
-/// a 40 GB raster. Reads PNG, JPEG, GIF, WebP, BMP, QOI, DDS and SVG, the formats CushtyUI decodes but TGA.
+/// a few kB and would decode to 1.6 GB, and <c>&lt;svg width="100000" height="100000"&gt;</c> asks for a
+/// 40 GB raster. Reads PNG, JPEG, GIF, WebP, BMP, QOI, DDS and SVG, the formats CushtyUI decodes but TGA.
 /// </summary>
 public static class ImageHeader
 {
@@ -18,13 +18,13 @@ public static class ImageHeader
     /// </summary>
     public const long MaxPixels = 1L << 26;
 
-    // nanosvg's units at its 96 dpi, as SDL3_image asks for them.
+    // CSS's pixels an inch, which an SVG's units go by.
     private const double Dpi = 96;
 
     /// <summary>
     /// The width and height <paramref name="data"/>'s header states, an SVG's in px at 96 dpi rounded up.
     /// False when the format isn't one of those read or the header is cut short, and for an SVG that states
-    /// neither its size nor a viewBox, which nanosvg sizes by its drawing.
+    /// neither its size nor a viewBox, which <see cref="SvgDecoder"/> sizes by its drawing.
     /// </summary>
     public static bool TryReadSize(ReadOnlySpan<byte> data, out long width, out long height)
     {
@@ -245,7 +245,7 @@ public static class ImageHeader
         return false;
     }
 
-    // The root <svg>'s width and height as nanosvg takes them: each from its attribute in absolute units, else
+    // The root <svg>'s width and height as SvgDecoder takes them: each from its attribute in absolute units, else
     // from the viewBox.
     private static bool TryReadSvgSize(ReadOnlySpan<byte> data, out double width, out double height)
     {
@@ -319,8 +319,8 @@ public static class ImageHeader
         }
     }
 
-    // A length in px at 96 dpi; 0 for none, a percentage or a size by the font, which nanosvg takes from the
-    // viewBox or can't know here.
+    // A length in px at 96 dpi; 0 for none, a percentage or a size by the font, where the viewBox says
+    // instead.
     private static double Length(string? value)
     {
         if (value == null)

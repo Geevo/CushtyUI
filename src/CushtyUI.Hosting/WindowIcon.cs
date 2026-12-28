@@ -2,7 +2,7 @@ using CushtyUI.Imaging;
 
 namespace CushtyUI.Hosting;
 
-/// <summary>A window's icon as SDL takes it: straight-alpha RGBA, rows top to bottom.</summary>
+/// <summary>A window's icon as the platforms take it: straight-alpha RGBA, rows top to bottom.</summary>
 internal sealed record WindowIcon(int Width, int Height, byte[] Rgba)
 {
     /// <summary>

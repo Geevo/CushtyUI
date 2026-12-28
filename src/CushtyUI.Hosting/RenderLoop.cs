@@ -138,7 +138,7 @@ internal sealed class RenderLoop
 
     /// <summary>Called on the render thread just before each frame is presented, with its size in pixels (the
     /// window's, inset included). On Wayland the commit that carries the frame says where the window is in it and
-    /// shows it at the size it was drawn (<c>Sdl3Window.BeforePresent</c>).</summary>
+    /// shows it at the size it was drawn (<see cref="IPlatformWindow.BeforePresent"/>).</summary>
     public Action<int, int>? BeforePresent { get; set; }
 
     /// <summary>
@@ -149,13 +149,13 @@ internal sealed class RenderLoop
         => presentedSize != 0 && presentedSize != (((long)width << 32) | (uint)height);
 
     /// <summary>
-    /// Called on the render thread once each frame has been presented (<c>Sdl3Window.AfterPresent</c>).
+    /// Called on the render thread once each frame has been presented (<see cref="IPlatformWindow.AfterPresent"/>).
     /// </summary>
     public Action? AfterPresent { get; set; }
 
     /// <summary>
     /// Set before <see cref="Begin"/> for a window that may not be drawn to until it's shown
-    /// (<c>Sdl3Window.DrawsOnlyOnceShown</c>): the device is made meanwhile, and no frame is.
+    /// (<see cref="IPlatformWindow.DrawsOnlyOnceShown"/>): the device is made meanwhile, and no frame is.
     /// </summary>
     public bool WaitsUntilShown
     {
@@ -711,7 +711,7 @@ internal sealed class RenderLoop
         //    On Windows not a resize: the drawable was acquired at the size before it, and a frame laid out for the
         //    new size would be drawn into it cut off, and shown so if the window grows before the next. Not on
         //    Wayland: held, the frame of the new size came a frame later, the frame of the old size before it took
-        //    SDL's ack of the new size's configure, and with none left to ack KWin moved the window by its centre
+        //    the ack of the new size's configure, and with none left to ack KWin moved the window by its centre
         //    (a fast drag of the right edge left it at 3 positions, 145, 100 and 60 px; held only here, at one).
         //    Nor on a Mac, where Metal's drawable is taken at the size before, as on Windows.
         bool holdResize = OperatingSystem.IsWindows() || OperatingSystem.IsMacOS();
@@ -830,8 +830,7 @@ internal sealed class RenderLoop
         _lastPresent = frameEnd;
         if (_pendingInput != 0)
         {
-            // CUSHTY_LAT_TRACE=1: why an input took longer than half a refresh to present (allocates; diagnostics
-            // only).
+            // CUSHTY_LAT_TRACE=1: why an input took more than 9 ms to present (allocates; diagnostics only).
             if (LatencyTrace && (frameEnd - _pendingInput) * TickMs > 9)
             {
                 TraceLatency(in marks);

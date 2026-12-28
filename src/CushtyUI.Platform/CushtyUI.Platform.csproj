@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- What CushtyUI asks of the system and the GPU: a folder each for the renderers (Graphics/D3D11, Vulkan, Gles and
-       SdlGpu), the window and input (Platform/Sdl3) and the fonts (Text/FreeType). It knows Core only, never the UI
+  <!-- What CushtyUI asks of the system and the GPU: a folder each for the renderers (Graphics/D3D11, Vulkan, Gles
+       and Metal), the windows and input (Platform/Win32, Wayland, X11, Cocoa and Android) and the fonts
+       (Text/FreeType). SDL's (Platform/Sdl3, Graphics/SdlGpu) are for CushtyUI's own tests. It knows Core only, never the UI
        built on it, and no folder names another's namespace (PlatformFoldersTests). -->
   <PropertyGroup>
     <RootNamespace>CushtyUI</RootNamespace>

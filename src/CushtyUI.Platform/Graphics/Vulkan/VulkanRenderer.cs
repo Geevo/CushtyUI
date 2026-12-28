@@ -10,7 +10,7 @@ using CushtyUI.Text;
 namespace CushtyUI.Graphics.Vulkan;
 
 /// <summary>
-/// The renderer on Vulkan itself, for Linux: the same quads, shaders and passes as the SDL_GPU one, with nothing
+/// The renderer on Vulkan itself, for Linux: the same quads, shaders and passes as the others, with nothing
 /// between them and the driver. Thread-affine: create, render, and dispose on the same (render) thread.
 /// Steady-state frames perform zero managed allocations.
 /// </summary>

@@ -5,10 +5,9 @@ using System.Runtime.InteropServices;
 namespace CushtyUI;
 
 /// <summary>
-/// Finds the native libraries the platform calls: SDL for the window and SDL_GPU, fontconfig for fallback fonts. An
-/// assembly
-/// registers one resolver, and the platform's parts are one assembly, so they share this one: each part calls
-/// <see cref="Ensure"/> before its first call out.
+/// Finds the native libraries the platform calls: fontconfig for fallback fonts on Linux, and SDL in CushtyUI's own
+/// tests. An assembly registers one resolver, and the platform's parts are one assembly, so they share this one: each
+/// part calls <see cref="Ensure"/> before its first call out.
 /// </summary>
 internal static class PlatformLibraries
 {

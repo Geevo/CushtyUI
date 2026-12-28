@@ -10,7 +10,7 @@ namespace CushtyUI.Graphics.Metal;
 
 /// <summary>
 /// The renderer on Metal itself, for macOS: the same quads, shaders and passes as the others, its MSL compiled by the
-/// system. Draws off screen, or into the CAMetalLayer of SDL's window. Thread-affine: create, render, and dispose on
+/// system. Draws off screen, or into the window's CAMetalLayer. Thread-affine: create, render, and dispose on
 /// the same (render) thread. Steady-state frames perform zero managed allocations.
 /// </summary>
 internal sealed unsafe partial class MetalRenderer : IRenderer
