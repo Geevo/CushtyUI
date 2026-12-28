@@ -235,8 +235,7 @@ public sealed class FontLibrary : IDisposable
         }
 
         library.DiscoverFallbacks = Environment.GetEnvironmentVariable("CUSHTY_FONT_FALLBACK") != "0";
-        // A Mac's own text system says which of its fonts draws a character, so fontconfig isn't asked there.
-        if (library.DiscoverFallbacks && !OperatingSystem.IsMacOS() && NativeResolver.Has("fontconfig"))
+        if (library.DiscoverFallbacks && NativeResolver.Has("fontconfig"))
         {
             // Started now, fontconfig is ready by the time a page first shows a character the UI faces lack.
             library._fontConfig = FontConfig.SystemFonts;
@@ -448,7 +447,7 @@ public sealed class FontLibrary : IDisposable
             }
 
             int before = _count;
-            if (_fontConfig == null && !OperatingSystem.IsMacOS() && NativeResolver.Has("fontconfig"))
+            if (_fontConfig == null && NativeResolver.Has("fontconfig"))
             {
                 _fontConfig = FontConfig.SystemFonts;
                 _configGeneration = _fontConfig.Generation;

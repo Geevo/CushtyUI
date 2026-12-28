@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 
 namespace CushtyUI.Tests;
@@ -12,8 +13,44 @@ public partial class SystemLibraryTests
     // CushtyUI's own libraries, which ship beside the app and are found by full path; every other .dll is Windows'.
     private static readonly string[] Shipped =
     [
-        "SDL3.dll", "freetype.dll", "harfbuzz.dll", "fontconfig-1.dll", "fontconfig.dll",
+        "SDL3.dll", "freetype.dll", "harfbuzz.dll",
     ];
+
+    /// <summary>
+    /// Fontconfig is Linux's. An app on Windows takes no copy another program left on the PATH: the wrong one crashed
+    /// it as it started, and a planted one would have run inside it.
+    /// </summary>
+    [Test]
+    public async Task FontconfigOnThePathIsNotLoadedOnWindows()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            Skip.Test("Windows only");
+        }
+
+        string folder = Directory.CreateTempSubdirectory("cushty-path-").FullName;
+        string planted = Path.Combine(folder, "fontconfig-1.dll");
+        File.Copy(Path.Combine(Environment.SystemDirectory, "version.dll"), planted);
+        string? path = Environment.GetEnvironmentVariable("PATH");
+        nint taken;
+        try
+        {
+            Environment.SetEnvironmentVariable("PATH", folder + Path.PathSeparator + path);
+            taken = PlatformLibraries.Resolve("fontconfig", typeof(PlatformLibraries).Assembly, null);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("PATH", path);
+        }
+
+        if (taken != 0)
+        {
+            NativeLibrary.Free(taken);
+        }
+
+        Directory.Delete(folder, recursive: true);
+        await Assert.That(taken).IsEqualTo(0);
+    }
 
     private const string System32Only = "[assembly: DefaultDllImportSearchPaths(DllImportSearchPath.System32)]";
 

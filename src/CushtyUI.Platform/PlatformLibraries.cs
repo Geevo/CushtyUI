@@ -76,18 +76,17 @@ internal static class PlatformLibraries
         return 0;
     }
 
-    // The file names each library goes by, on each system.
+    // The file names each library goes by, on each system. Fontconfig has names on Linux only: Windows and macOS find
+    // fallback fonts themselves, and looking for it there would load whatever copy another program put on the PATH.
     private static string[] WindowsCandidates(string name) => name switch
     {
         "SDL3" => ["SDL3.dll"],
-        "fontconfig" => ["fontconfig-1.dll", "fontconfig.dll"],
         _ => [],
     };
 
     private static string[] MacCandidates(string name) => name switch
     {
         "SDL3" => ["libSDL3.dylib", "libSDL3.0.dylib"],
-        "fontconfig" => ["libfontconfig.1.dylib", "libfontconfig.dylib"],
         _ => [],
     };
 
