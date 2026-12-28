@@ -824,28 +824,6 @@ public sealed class ShapingBuffer
         Reverse();
     }
 
-    internal void ReverseClusters()
-    {
-        if (Length == 0)
-        {
-            return;
-        }
-
-        int start = 0;
-        int at;
-        for (at = 1; at < Length; at++)
-        {
-            if (Info[at - 1].Cluster != Info[at].Cluster)
-            {
-                ReverseRange(start, at);
-                start = at;
-            }
-        }
-
-        ReverseRange(start, at);
-        Reverse();
-    }
-
     internal void UnsafeToBreak(int start, int end)
     {
         SetGlyphFlags(GlyphFlags.UnsafeToBreak | GlyphFlags.UnsafeToConcat, start, end, true, false);
@@ -856,12 +834,7 @@ public sealed class ShapingBuffer
         SetGlyphFlags(GlyphFlags.UnsafeToBreak | GlyphFlags.UnsafeToConcat, start, end, true, true);
     }
 
-    internal void UnsafeToBreakAll()
-    {
-        SetGlyphFlagsUnbounded(GlyphFlags.UnsafeToBreak | GlyphFlags.UnsafeToConcat, 0);
-    }
-
-    // _set_glyph_flags with end given; the unbounded form, end = -1, is UnsafeToBreakAll.
+    // _set_glyph_flags with an end given: nothing here needs its unbounded form.
     private void SetGlyphFlags(uint mask, int start, int end, bool interior, bool fromOutBuffer)
     {
         if ((uint)(end - start) > 255)
@@ -876,17 +849,6 @@ public sealed class ShapingBuffer
         }
 
         SetGlyphFlagsImpl(mask, start, end, interior, fromOutBuffer);
-    }
-
-    private void SetGlyphFlagsUnbounded(uint mask, int start)
-    {
-        int end = Length;
-        if (end - start < 2)
-        {
-            return;
-        }
-
-        SetGlyphFlagsImpl(mask, start, end, true, false);
     }
 
     private void SetGlyphFlagsImpl(uint mask, int start, int end, bool interior, bool fromOutBuffer)

@@ -696,8 +696,6 @@ internal sealed class LayoutTable
     /// <summary>The table's bytes, which its positions are offsets into.</summary>
     public ReadOnlySpan<byte> Data => _table.Span;
 
-    public int ScriptCount(ReadOnlySpan<byte> data) => OpenType.U16(data, _scriptList);
-
     /// <summary>The index of script <paramref name="tag"/>, -1 where there is none.</summary>
     public int FindScript(ReadOnlySpan<byte> data, uint tag)
     {

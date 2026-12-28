@@ -26,12 +26,6 @@ internal sealed class AutoHinter(IHintingFont font)
             : WritingSystem.Dummy;
 
     /// <summary>
-    /// Whether FreeType auto-hints under this 16.16 transform: none but slants and turns by quarter turns, so
-    /// the hinted dimension stays vertical or horizontal.
-    /// </summary>
-    public static bool HintsUnder(long xx, long xy, long yx, long yy) => (yx == 0 && xx != 0) || (xx == 0 && yx != 0);
-
-    /// <summary>
     /// Loads glyph <paramref name="glyph"/> hinted at the size given by its 16.16 scales from font units to 26.6
     /// pixels (FT_Size_Metrics' x_scale and y_scale), into <paramref name="into"/>: the outline in 26.6, its
     /// metrics, advance, linear advances and side bearing deltas. False where FreeType's gives an error, and

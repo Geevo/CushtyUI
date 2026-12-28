@@ -180,11 +180,6 @@ public sealed class FontFace
             ? _variations.HarfBuzzCoordinates
             : default;
 
-    internal ReadOnlySpan<long> NormalizedVariationCoordinates =>
-        (FaceFlags & FontFaceFlags.Variation) != 0 && _variations is not null
-            ? _variations.Normalized
-            : default;
-
     /// <summary>
     /// What the face has, as FreeType's face flags say. <see cref="FontFaceFlags.Variation"/> comes and goes as
     /// design coordinates are set.

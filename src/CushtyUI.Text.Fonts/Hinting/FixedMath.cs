@@ -111,13 +111,6 @@ internal static class FixedMath
         int sign = value >> 31;
         return unchecked((value ^ sign) - sign);
     }
-
-    /// <summary>ft_corner_orientation: the sign of the cross product of the in and out vectors.</summary>
-    public static int CornerOrientation(long inX, long inY, long outX, long outY)
-    {
-        long delta = unchecked((inX * outY) - (inY * outX));
-        return (delta > 0 ? 1 : 0) - (delta < 0 ? 1 : 0);
-    }
 }
 
 /// <summary>
