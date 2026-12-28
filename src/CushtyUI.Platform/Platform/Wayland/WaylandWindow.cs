@@ -113,8 +113,7 @@ internal sealed unsafe class WaylandWindow : IPlatformWindow
         _width = Math.Max(1, placement.Width);
         _height = Math.Max(1, placement.Height);
         _maximizeAfterFirstFrame = maximized;
-        bool shadowOff = Environment.GetEnvironmentVariable("CUSHTY_NO_SHADOW") == "1";
-        _ownShadow = frame == WindowFrame.Custom && !shadowOff;
+        _ownShadow = frame == WindowFrame.Custom;
         _margin = _ownShadow ? Style.Margin : 0;
         _scale = WaylandConnection.ScaleOf(0);
 

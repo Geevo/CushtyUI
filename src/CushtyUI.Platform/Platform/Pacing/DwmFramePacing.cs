@@ -89,7 +89,6 @@ internal sealed unsafe partial class DwmFramePacing : IFramePacer, IDisposable
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool CloseHandle(nint handle);
 
-    private static int s_traced;
     private bool _global;               // DWM's timing for the compositor, not this window's
     private const uint CreateWaitableTimerHighResolution = 2;
     private const uint TimerAllAccess = 0x1F0003;
@@ -188,12 +187,6 @@ internal sealed unsafe partial class DwmFramePacing : IFramePacer, IDisposable
 
         if (result != 0 || info.QpcRefreshPeriod == 0)
         {
-            if (s_traced++ == 0 && Environment.GetEnvironmentVariable("CUSHTY_TRACE_PACING") == "1")
-            {
-                Console.Error.WriteLine(
-                    $"[cushtyui] DwmGetCompositionTimingInfo: 0x{result:X8}, period {info.QpcRefreshPeriod}");
-            }
-
             return false;
         }
 

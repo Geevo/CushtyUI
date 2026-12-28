@@ -447,11 +447,7 @@ internal sealed class DesktopLoop : IDisposable
     private void FollowSizeLoop()
     {
         WindowHooks.ModalPump = PumpInSizeLoop;
-        // CUSHTY_SIZING_AHEAD=0 lets the window lead (a diagnostic).
-        if (Environment.GetEnvironmentVariable("CUSHTY_SIZING_AHEAD") != "0")
-        {
-            WindowHooks.ModalSizing = DrawAheadOfSize;
-        }
+        WindowHooks.ModalSizing = DrawAheadOfSize;
     }
 
     private void PumpInSizeLoop(uint id)

@@ -82,8 +82,8 @@ internal sealed unsafe class X11Window : IPlatformWindow
     /// Whether a window has a margin for the app's shadow: its own frame, and both a visual with alpha and a
     /// compositor to blend it. Without them the window has no margin, and so square corners.
     /// </summary>
-    public static bool HasShadowMargin(WindowFrame frame, bool shadowOff, bool alphaVisual, bool compositing) =>
-        frame == WindowFrame.Custom && !shadowOff && alphaVisual && compositing;
+    public static bool HasShadowMargin(WindowFrame frame, bool alphaVisual, bool compositing) =>
+        frame == WindowFrame.Custom && alphaVisual && compositing;
 
     /// <summary>
     /// Opens a window, hidden until <see cref="Show"/>: where it was asked to be, else centred on the monitor the
@@ -103,8 +103,7 @@ internal sealed unsafe class X11Window : IPlatformWindow
         Frame = frame;
         _resizable = resizable;
         _scale = X11Connection.Scale;
-        bool shadowOff = Environment.GetEnvironmentVariable("CUSHTY_NO_SHADOW") == "1";
-        _ownShadow = HasShadowMargin(frame, shadowOff, X11Connection.ArgbVisual != 0, X11Connection.Compositing);
+        _ownShadow = HasShadowMargin(frame, X11Connection.ArgbVisual != 0, X11Connection.Compositing);
         _margin = _ownShadow && !maximized ? Style.Margin : 0;
         // The content and the margin rounded apart, so the content is the size asked for.
         _width = Physical(Math.Max(1, placement.Width)) + (2 * Inset);

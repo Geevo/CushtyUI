@@ -13,11 +13,10 @@ public class X11WindowTests
     [Test]
     public async Task WithoutACompositorAWindowOfItsOwnFrameHasNoMarginAndSoSquareCorners()
     {
-        await Assert.That(X11Window.HasShadowMargin(WindowFrame.Custom, false, true, compositing: true)).IsTrue();
-        await Assert.That(X11Window.HasShadowMargin(WindowFrame.Custom, false, true, compositing: false)).IsFalse();
-        await Assert.That(X11Window.HasShadowMargin(WindowFrame.Custom, false, alphaVisual: false, true)).IsFalse();
-        await Assert.That(X11Window.HasShadowMargin(WindowFrame.Custom, shadowOff: true, true, true)).IsFalse();
-        await Assert.That(X11Window.HasShadowMargin(WindowFrame.System, false, true, true)).IsFalse();
+        await Assert.That(X11Window.HasShadowMargin(WindowFrame.Custom, true, compositing: true)).IsTrue();
+        await Assert.That(X11Window.HasShadowMargin(WindowFrame.Custom, true, compositing: false)).IsFalse();
+        await Assert.That(X11Window.HasShadowMargin(WindowFrame.Custom, alphaVisual: false, true)).IsFalse();
+        await Assert.That(X11Window.HasShadowMargin(WindowFrame.System, true, true)).IsFalse();
     }
 
     // _MOTIF_WM_HINTS: flags (1 functions given, 2 decorations given), functions (2 resize, 4 move, 8 minimise,

@@ -117,8 +117,7 @@ internal sealed unsafe class Sdl3Window : IPlatformWindow, IWindowsFrameOwner
         }
 
         // Wayland: a frame of our own has a margin round it for its shadow, transparent, and part of the surface.
-        bool shadowOff = Environment.GetEnvironmentVariable("CUSHTY_NO_SHADOW") == "1";
-        if (frame == WindowFrame.Custom && VideoDriver == "wayland" && !shadowOff)
+        if (frame == WindowFrame.Custom && VideoDriver == "wayland")
         {
             flags |= Sdl.WindowTransparent;
             _ownShadow = true;
