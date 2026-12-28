@@ -19,9 +19,6 @@ public sealed partial class GlassPage(GalleryApp app) : GalleryView
     // The note each cluster button sends, an index in Notes.
     private static readonly int[] ClusterNote = [4, 1, 0];
     private static readonly VectorPath[] ClusterIcons = [Look.Heart, Look.Bubble, Look.List];
-    private static readonly VectorPath PlayIcon =
-        VectorPath.Parse("M8 5.5v13a1 1 0 0 0 1.5.86l10.6-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z");
-    private static readonly VectorPath PauseIcon = VectorPath.Parse("M7 5h3.5v14H7zM13.5 5H17v14h-3.5z");
     private static readonly string[] MenuNames = ["Love this song", "Show lyrics", "Add to queue"];
     // The glass's distance from the picture's edge, the tab bar's height, and where what hangs under the bar starts.
     private const float Edge = 20;
