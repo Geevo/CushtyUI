@@ -10,6 +10,7 @@ internal static unsafe class Gl
 {
     public const uint Texture2D = 0x0DE1, Texture2DArray = 0x8C1A, Texture0 = 0x84C0;
     public const uint R8 = 0x8229, Red = 0x1903, Rgba = 0x1908, Rgba8 = 0x8058, Rgba16Float = 0x881A;
+    public const uint Bc1 = 0x83F1, Bc3 = 0x83F3, Bc7 = 0x8E8C;
     public const uint Rgba32Float = 0x8814, Float = 0x1406, UnsignedByte = 0x1401, Blue = 0x1905;
     public const uint Framebuffer = 0x8D40, ReadFramebuffer = 0x8CA8, DrawFramebuffer = 0x8CA9;
     public const uint ColorAttachment0 = 0x8CE0, FramebufferComplete = 0x8CD5;
@@ -73,6 +74,10 @@ internal static unsafe class Gl
     public static delegate* unmanaged<uint, int, uint, int, int, void> TexStorage2D;
     public static delegate* unmanaged<uint, int, uint, int, int, int, void> TexStorage3D;
     public static delegate* unmanaged<uint, int, int, int, int, int, uint, uint, void*, void> TexSubImage2D;
+
+    public static delegate* unmanaged<uint, int, int, int, int, int, uint, int, void*, void>
+        CompressedTexSubImage2D;
+
     public static delegate* unmanaged<uint, uint, int, void> TexParameteri;
     public static delegate* unmanaged<uint, int, void> PixelStorei;
     public static delegate* unmanaged<int, uint*, void> GenSamplers;
@@ -158,6 +163,8 @@ internal static unsafe class Gl
         TexStorage3D = (delegate* unmanaged<uint, int, uint, int, int, int, void>)Find(library, "glTexStorage3D");
         TexSubImage2D = (delegate* unmanaged<uint, int, int, int, int, int, uint, uint, void*, void>)
             Find(library, "glTexSubImage2D");
+        CompressedTexSubImage2D = (delegate* unmanaged<uint, int, int, int, int, int, uint, int, void*, void>)
+            Find(library, "glCompressedTexSubImage2D");
         TexParameteri = (delegate* unmanaged<uint, uint, int, void>)Find(library, "glTexParameteri");
         PixelStorei = (delegate* unmanaged<uint, int, void>)Find(library, "glPixelStorei");
         GenSamplers = (delegate* unmanaged<int, uint*, void>)Find(library, "glGenSamplers");
