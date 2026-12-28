@@ -3,7 +3,7 @@
 
 export const GLES_QUAD_VERT = `#version 300 es
 // Made by eng/gles-shaders.cs from quad.hlsl; run it again after a change there, rather than edit this.
-// sha256 9c9480e3559a6de0a2727e8c7bcbb03e25a99ba57292ceb0f89c0c80ba9d971d
+// sha256 2ce81ee722fa3d1d8e9a90da7d8d6d7f2b23aac99d3c84d331919b42037355aa
 precision highp float;
 precision highp int;
 precision highp sampler2D;
@@ -229,7 +229,7 @@ void main() {
 
 export const GLES_QUAD_FRAG = `#version 300 es
 // Made by eng/gles-shaders.cs from quad.hlsl; run it again after a change there, rather than edit this.
-// sha256 9c9480e3559a6de0a2727e8c7bcbb03e25a99ba57292ceb0f89c0c80ba9d971d
+// sha256 2ce81ee722fa3d1d8e9a90da7d8d6d7f2b23aac99d3c84d331919b42037355aa
 precision highp float;
 precision highp int;
 precision highp sampler2D;
@@ -434,6 +434,38 @@ float corner_radius(Quad q, vec2 p, vec2 half_size, float s) {
     }
 
     return min(r * s, min(half_size.x, half_size.y));
+}
+
+// A compressed picture is a texture of its own, which hasn't been through the atlas: colour still to be multiplied by
+// alpha is multiplied before it's smoothed, or a transparent texel's colour bleeds into the edge beside it.
+vec4 block_pixel(ivec2 p, bool straight) {
+    vec4 c = texelFetch(image_atlas, p, 0);
+    return straight ? vec4(c.rgb * c.a, c.a) : c;
+}
+
+vec4 block_linear(vec4 src, vec2 uv, bool straight) {
+    vec2 lo = src.xy + vec2(0.5, 0.5);
+    vec2 hi = max(lo, src.xy + src.zw - vec2(0.5, 0.5));
+    vec2 p = clamp(uv, lo, hi) - vec2(0.5, 0.5);
+    ivec2 i = ivec2(floor(p));
+    vec2 f = p - floor(p);
+    ivec2 j = min(i + ivec2(1, 1), ivec2(floor(hi - vec2(0.5, 0.5))));
+    vec4 top = mix(block_pixel(i, straight), block_pixel(ivec2(j.x, i.y), straight), f.x);
+    vec4 bottom = mix(block_pixel(ivec2(i.x, j.y), straight), block_pixel(j, straight), f.x);
+    return mix(top, bottom, f.y);
+}
+
+// footprint is how many texels a device pixel covers. It has no smaller sizes, so past one and a half it's read in
+// four places, or fine lines would come out as stripes.
+vec4 block_sample(vec4 src, vec2 uv, vec2 footprint, bool straight) {
+    if (max(footprint.x, footprint.y) < 1.6) {
+        return block_linear(src, uv, straight);
+    }
+
+    vec2 d = max(vec2(0.0, 0.0), min(footprint * 0.25, (footprint - vec2(1.0, 1.0)) * 0.5));
+    vec2 e = vec2(d.x, -d.y);
+    return 0.25 * (block_linear(src, uv + d, straight) + block_linear(src, uv - d, straight)
+                   + block_linear(src, uv + e, straight) + block_linear(src, uv - e, straight));
 }
 
 vec4 image_sample(vec4 src, vec2 uv) {
@@ -1089,6 +1121,25 @@ vec4 shade(VsOut frag_in) {
 
         vec2 t = (at - q.bounds.xy * s) / (q.bounds.zw * s);
         vec2 uv = q.border_color.xy + t * q.border_color.zw;
+        if (q.background.x != 1.0) {
+            // A compressed picture, not the atlas: 0 where its colour is still to be multiplied by alpha, 2 where not.
+            vec2 footprint = q.border_color.zw / (q.bounds.zw * s);
+            vec4 src = q.border_color;
+            if (q.params.w > 0.0) {
+                // Pixelated, with the same one-device-pixel transition as image_sample_sharp.
+                vec2 texel = floor(uv - vec2(0.5, 0.5));
+                vec2 px = max(vec2(1.0, 1.0), q.params.w / footprint);
+                vec2 across = (uv - texel - vec2(1.0, 1.0)) * px + vec2(0.5, 0.5);
+                uv = texel + vec2(0.5, 0.5) + clamp(across, 0.0, 1.0);
+                vec2 origin = floor(src.xy + vec2(0.001, 0.001));
+                src = vec4(origin, ceil(src.xy + src.zw - vec2(0.001, 0.001)) - origin);
+                footprint = vec2(1.0, 1.0);
+            }
+
+            vec4 sampled = block_sample(src, uv, footprint, q.background.x == 0.0);
+            return sampled * (coverage * q.params.y * q.background.a);
+        }
+
         vec4 c;
         if (q.params.w > 0.0) {
             c = image_sample_sharp(q.border_color, uv, q.bounds.zw * s * q.params.w / q.border_color.zw);

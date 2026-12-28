@@ -810,7 +810,9 @@ internal sealed partial class Compositor
             scene.HasBlockImages = true;
             compressed.Drawn = true;
             quad.BlockImage = source.Id;
-            quad.Background.X = compressed.StraightAlpha ? 0 : 1;
+
+            // How the shader tells it from the atlas's 1. A number, as some GPUs round an id's bits to zero.
+            quad.Background.X = compressed.StraightAlpha ? 0 : 2;
         }
 
         quad.GlyphScale = visual.ImagePixelated ? worldScale : 0;

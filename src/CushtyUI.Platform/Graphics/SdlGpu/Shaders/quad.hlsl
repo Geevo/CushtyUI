@@ -215,38 +215,37 @@ float corner_radius(Quad q, float2 p, float2 half_size, float s) {
     return min(r * s, min(half_size.x, half_size.y));
 }
 
-#ifdef DDS_D3D11
-// Match the atlas blend contract even on the transparent edges of straight-alpha artwork.
-float4 dds_pixel(int2 p, bool straight) {
+// A compressed picture is a texture of its own, which hasn't been through the atlas: colour still to be multiplied by
+// alpha is multiplied before it's smoothed, or a transparent texel's colour bleeds into the edge beside it.
+float4 block_pixel(int2 p, bool straight) {
     float4 c = image_atlas.Load(int3(p, 0));
     return straight ? float4(c.rgb * c.a, c.a) : c;
 }
 
-float4 dds_linear(float4 src, float2 uv, bool straight) {
-    float2 lo = src.xy + 0.5;
-    float2 hi = max(lo, src.xy + src.zw - 0.5);
-    float2 p = clamp(uv, lo, hi) - 0.5;
+float4 block_linear(float4 src, float2 uv, bool straight) {
+    float2 lo = src.xy + float2(0.5, 0.5);
+    float2 hi = max(lo, src.xy + src.zw - float2(0.5, 0.5));
+    float2 p = clamp(uv, lo, hi) - float2(0.5, 0.5);
     int2 i = int2(floor(p));
-    int2 j = min(i + 1, int2(floor(hi - 0.5)));
-    float2 f = frac(p);
-    float4 top = lerp(dds_pixel(i, straight), dds_pixel(int2(j.x, i.y), straight), f.x);
-    float4 bottom = lerp(dds_pixel(int2(i.x, j.y), straight), dds_pixel(j, straight), f.x);
+    float2 f = p - floor(p);
+    int2 j = min(i + int2(1, 1), int2(floor(hi - float2(0.5, 0.5))));
+    float4 top = lerp(block_pixel(i, straight), block_pixel(int2(j.x, i.y), straight), f.x);
+    float4 bottom = lerp(block_pixel(int2(i.x, j.y), straight), block_pixel(j, straight), f.x);
     return lerp(top, bottom, f.y);
 }
 
-float4 dds_sample(float4 src, float2 uv, float2 footprint, bool straight) {
-    float4 result;
+// footprint is how many texels a device pixel covers. It has no smaller sizes, so past one and a half it's read in
+// four places, or fine lines would come out as stripes.
+float4 block_sample(float4 src, float2 uv, float2 footprint, bool straight) {
     if (max(footprint.x, footprint.y) < 1.6) {
-        result = dds_linear(src, uv, straight);
-    } else {
-        float2 d = max(0, min(footprint * 0.25, (footprint - 1) * 0.5));
-        float2 e = float2(d.x, -d.y);
-        result = 0.25 * (dds_linear(src, uv + d, straight) + dds_linear(src, uv - d, straight)
-                       + dds_linear(src, uv + e, straight) + dds_linear(src, uv - e, straight));
+        return block_linear(src, uv, straight);
     }
-    return result;
+
+    float2 d = max(float2(0.0, 0.0), min(footprint * 0.25, (footprint - float2(1.0, 1.0)) * 0.5));
+    float2 e = float2(d.x, -d.y);
+    return 0.25 * (block_linear(src, uv + d, straight) + block_linear(src, uv - d, straight)
+                   + block_linear(src, uv + e, straight) + block_linear(src, uv - e, straight));
 }
-#endif
 
 float4 image_sample(float4 src, float2 uv) {
     float2 lo = src.xy + float2(0.5, 0.5);
@@ -901,23 +900,25 @@ float4 shade(VsOut input) {
 
         float2 t = (at - q.bounds.xy * s) / (q.bounds.zw * s);
         float2 uv = q.border_color.xy + t * q.border_color.zw;
-#ifdef DDS_D3D11
-        if (asuint(q.params.x) != 0) {
+        if (q.background.x != 1.0) {
+            // A compressed picture, not the atlas: 0 where its colour is still to be multiplied by alpha, 2 where not.
             float2 footprint = q.border_color.zw / (q.bounds.zw * s);
             float4 src = q.border_color;
-            if (q.params.w > 0) {
-                // Pixelated magnification has the same one-device-pixel transition as image_sample_sharp.
-                float2 texel = floor(uv - 0.5);
-                float2 px = max(1, q.params.w / footprint);
-                uv = texel + 0.5 + saturate((uv - texel - 1) * px + 0.5);
-                float2 origin = floor(src.xy + 0.001);
-                src = float4(origin, ceil(src.xy + src.zw - 0.001) - origin);
-                footprint = 1;
+            if (q.params.w > 0.0) {
+                // Pixelated, with the same one-device-pixel transition as image_sample_sharp.
+                float2 texel = floor(uv - float2(0.5, 0.5));
+                float2 px = max(float2(1.0, 1.0), q.params.w / footprint);
+                float2 across = (uv - texel - float2(1.0, 1.0)) * px + float2(0.5, 0.5);
+                uv = texel + float2(0.5, 0.5) + clamp(across, 0.0, 1.0);
+                float2 origin = floor(src.xy + float2(0.001, 0.001));
+                src = float4(origin, ceil(src.xy + src.zw - float2(0.001, 0.001)) - origin);
+                footprint = float2(1.0, 1.0);
             }
-            float4 sampled = dds_sample(src, uv, footprint, q.background.x == 0);
+
+            float4 sampled = block_sample(src, uv, footprint, q.background.x == 0.0);
             return sampled * (coverage * q.params.y * q.background.a);
         }
-#endif
+
         float4 c;
         if (q.params.w > 0.0) {
             c = image_sample_sharp(q.border_color, uv, q.bounds.zw * s * q.params.w / q.border_color.zw);

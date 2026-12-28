@@ -47,8 +47,7 @@ void CompileDxbc()
                     fxc,
                     [
                         "/nologo", "/T", $"{stage.Profile}_5_0", "/E", stage.Entry, "/D", $"{stage.Define}=1",
-                        "/D", "DDS_D3D11=1", "/O3",
-                        "/Qstrip_debug", "/Qstrip_reflect", "/Fo", $"{Direct3D11}/{shader}.{stage.Name}.dxbc", source,
+                        "/O3", "/Qstrip_debug", "/Qstrip_reflect", "/Fo", $"{Direct3D11}/{shader}.{stage.Name}.dxbc", source,
                     ]);
             }
         }

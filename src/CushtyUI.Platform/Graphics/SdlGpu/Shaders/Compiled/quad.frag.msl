@@ -1,6 +1,6 @@
 // Ported by hand from quad.hlsl, which it follows function for function; after a change there, port it
 // here and give the HLSL's new digest (MslShaderTests).
-// sha256 9c9480e3559a6de0a2727e8c7bcbb03e25a99ba57292ceb0f89c0c80ba9d971d
+// sha256 2ce81ee722fa3d1d8e9a90da7d8d6d7f2b23aac99d3c84d331919b42037355aa
 #include <metal_stdlib>
 using namespace metal;
 
@@ -81,6 +81,38 @@ static float corner_radius(Quad q, float2 p, float2 half_size, float s) {
     }
 
     return min(r * s, min(half_size.x, half_size.y));
+}
+
+// A compressed picture is a texture of its own, which hasn't been through the atlas: colour still to be multiplied by
+// alpha is multiplied before it's smoothed, or a transparent texel's colour bleeds into the edge beside it.
+static float4 block_pixel(texture2d<float> image_atlas, int2 p, bool straight) {
+    float4 c = image_atlas.read(uint2(p), 0);
+    return straight ? float4(c.rgb * c.a, c.a) : c;
+}
+
+static float4 block_linear(texture2d<float> image_atlas, float4 src, float2 uv, bool straight) {
+    float2 lo = src.xy + float2(0.5, 0.5);
+    float2 hi = max(lo, src.xy + src.zw - float2(0.5, 0.5));
+    float2 p = clamp(uv, lo, hi) - float2(0.5, 0.5);
+    int2 i = int2(floor(p));
+    float2 f = p - floor(p);
+    int2 j = min(i + int2(1, 1), int2(floor(hi - float2(0.5, 0.5))));
+    float4 top = mix(block_pixel(image_atlas, i, straight), block_pixel(image_atlas, int2(j.x, i.y), straight), f.x);
+    float4 bottom = mix(block_pixel(image_atlas, int2(i.x, j.y), straight), block_pixel(image_atlas, j, straight), f.x);
+    return mix(top, bottom, f.y);
+}
+
+// footprint is how many texels a device pixel covers. It has no smaller sizes, so past one and a half it's read in
+// four places, or fine lines would come out as stripes.
+static float4 block_sample(texture2d<float> image_atlas, float4 src, float2 uv, float2 footprint, bool straight) {
+    if (max(footprint.x, footprint.y) < 1.6) {
+        return block_linear(image_atlas, src, uv, straight);
+    }
+
+    float2 d = max(float2(0.0, 0.0), min(footprint * 0.25, (footprint - float2(1.0, 1.0)) * 0.5));
+    float2 e = float2(d.x, -d.y);
+    return 0.25 * (block_linear(image_atlas, src, uv + d, straight) + block_linear(image_atlas, src, uv - d, straight)
+                   + block_linear(image_atlas, src, uv + e, straight) + block_linear(image_atlas, src, uv - e, straight));
 }
 
 static float4 image_sample(texture2d<float> image_atlas, float4 src, float2 uv) {
@@ -773,6 +805,25 @@ static float4 shade(
 
         float2 t = (at - q.bounds.xy * s) / (q.bounds.zw * s);
         float2 uv = q.border_color.xy + t * q.border_color.zw;
+        if (q.background.x != 1.0) {
+            // A compressed picture, not the atlas: 0 where its colour is still to be multiplied by alpha, 2 where not.
+            float2 footprint = q.border_color.zw / (q.bounds.zw * s);
+            float4 src = q.border_color;
+            if (q.params.w > 0.0) {
+                // Pixelated, with the same one-device-pixel transition as image_sample_sharp.
+                float2 texel = floor(uv - float2(0.5, 0.5));
+                float2 px = max(float2(1.0, 1.0), q.params.w / footprint);
+                float2 across = (uv - texel - float2(1.0, 1.0)) * px + float2(0.5, 0.5);
+                uv = texel + float2(0.5, 0.5) + clamp(across, 0.0, 1.0);
+                float2 origin = floor(src.xy + float2(0.001, 0.001));
+                src = float4(origin, ceil(src.xy + src.zw - float2(0.001, 0.001)) - origin);
+                footprint = float2(1.0, 1.0);
+            }
+
+            float4 sampled = block_sample(image_atlas, src, uv, footprint, q.background.x == 0.0);
+            return sampled * (coverage * q.params.y * q.background.a);
+        }
+
         float4 c;
         if (q.params.w > 0.0) {
             c = image_sample_sharp(
