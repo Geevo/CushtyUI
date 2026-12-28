@@ -8,12 +8,9 @@ internal readonly record struct SurfaceUpdate(Func<IGpuSurface>? Create, object?
 
 // One entry per SetSurface, in command order. Keep managed references out of the command ring. The consumer
 // takes them only when it reaches the matching command, even if the producer is already on a later update.
-internal sealed class SurfaceUpdates(uint maxTextureSide)
+internal sealed class SurfaceUpdates
 {
     private readonly Queue<SurfaceUpdate> _pending = new();
-
-    // A single RGBA8 colour attachment up to 64 MiB.
-    public int MaxSide { get; } = (int)Math.Min(maxTextureSide, 4096u);
 
     public void Add(in SurfaceUpdate update)
     {

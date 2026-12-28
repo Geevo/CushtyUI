@@ -294,8 +294,6 @@ internal sealed partial class Compositor(GlyphCache? glyphCache = null, ImageCac
         visual.Extra = visual.Xf = visual.Detail = 0;
     }
 
-    public SurfaceUpdates? SurfaceUpdates { get; set; }
-
     // What few visuals have: a scroller's offsets and extent, what follows a scroller, a text's rectangles, pinned
     // line numbers, a font size that changes. Of the 12,000 visuals of a 1,000-row table, one has any.
     private struct Detail
@@ -604,6 +602,10 @@ internal sealed partial class Compositor(GlyphCache? glyphCache = null, ImageCac
 
     /// <summary>Set by the host for this window. Other windows can draw the same source through the atlas.</summary>
     public bool SupportsBlockImages { get; set; }
+
+    // The app can commit a surface before the renderer tells us whether it can draw one.
+    public SurfaceUpdates SurfaceUpdates => field ??= new();
+    public uint MaxSurfaceSide { get; set; }
 
     /// <summary>Image quads emitted by the last <see cref="BuildScene"/>.</summary>
     public int LastImageCount { get; private set; }

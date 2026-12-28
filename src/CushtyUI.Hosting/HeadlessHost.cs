@@ -757,6 +757,7 @@ public sealed partial class HeadlessHost : IDisposable, IWindowSystem
 
         _glyphs ??= new GlyphCache(NoGlyphs.Instance); // vector paths need it without fonts too
         Compositor = new Compositor(_glyphs) { FrameStyle = Ui.FrameStyle };
+        _queue.SurfaceUpdates = Compositor.SurfaceUpdates;
         CushtyUI.Imaging.ImageSource.InstallDefaultDecoder();
         int pixelWidth = (int)MathF.Round(options.Width * options.Scale);
         int pixelHeight = (int)MathF.Round(options.Height * options.Scale);
@@ -764,11 +765,10 @@ public sealed partial class HeadlessHost : IDisposable, IWindowSystem
         {
             _renderer = RendererFactory.CreateOffscreen(options.Renderer, pixelWidth, pixelHeight);
             Compositor.SupportsBlockImages = _renderer.SupportsBlockImages;
-        }
-
-        if (_renderer is { SupportsSurfaces: true })
-        {
-            Compositor.SurfaceUpdates = _queue.SurfaceUpdates = new SurfaceUpdates(_renderer.MaxTextureSide);
+            if (_renderer.SupportsSurfaces)
+            {
+                Compositor.MaxSurfaceSide = _renderer.MaxTextureSide;
+            }
         }
 
         WindowEvents.Resize(Ui, pixelWidth, pixelHeight, options.Scale);

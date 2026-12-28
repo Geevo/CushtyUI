@@ -310,7 +310,7 @@ internal sealed partial class Compositor
         ref Detail detail = ref _details[visual.Detail];
         if (sized && detail.Surface is { } content)
         {
-            int limit = SurfaceUpdates!.MaxSide;
+            int limit = (int)Math.Min(MaxSurfaceSide, 4096u); // At most 64 MiB for one RGBA8 target.
             float density = Math.Min(scale, limit / Math.Max(frame.Rect.Width, frame.Rect.Height));
             int width = Math.Clamp((int)MathF.Round(frame.Rect.Width * density), 1, limit);
             int height = Math.Clamp((int)MathF.Round(frame.Rect.Height * density), 1, limit);

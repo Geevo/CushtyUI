@@ -1,8 +1,13 @@
+using System.Runtime.Versioning;
+using CushtyUI.Compositing;
 using CushtyUI.Diagnostics;
 using CushtyUI.Graphics.Gles;
 using CushtyUI.Graphics.Vulkan;
 using CushtyUI.Hosting;
 using CushtyUI.Imaging;
+using CushtyUI.Motion;
+using CushtyUI.Platform;
+using CushtyUI.Platform.Win32;
 using CushtyUI.Rendering;
 using Metal = CushtyUI.Graphics.Metal;
 
@@ -139,6 +144,44 @@ public class GpuSurfaceTests
             Vk.CmdBeginRenderPass(commands, &begin, 0);
             Vk.CmdEndRenderPass(commands);
         }
+    }
+
+    [Test]
+    [NotInParallel("windows")]
+    [SupportedOSPlatform("windows")]
+    public async Task AWindowDrawsASurfaceCommittedBeforeItsRendererStarts()
+    {
+        OwnRendererTests.SkipWithout(RendererBackend.D3D11);
+        var bounds = new WindowBounds(null, null, 400, 240);
+        using var window = new Win32Window("surface test", bounds, true, WindowFrame.System, false);
+        using var queue = new CommandQueue();
+        var snapshot = new PresentationSnapshot();
+        var clock = new SystemAnimationClock();
+        var ui = new UiContext(queue, snapshot, clock);
+        var options = new DesktopOptions { Renderer = RendererBackend.D3D11 };
+        using var presented = new ManualResetEventSlim();
+        var loop = new RenderLoop(queue, snapshot, clock, window.GetNativeSurface(), options, null)
+        {
+            AfterPresent = presented.Set,
+        };
+
+        // Make the app win the race with device creation. There is no second render to send the surface again.
+        var calls = new Calls();
+        object state = new();
+        var app = new SceneApp(page => page.GpuSurface(calls.Open, state, label: "Model").Size(80, 64));
+        (int width, int height) = window.PixelSize;
+        WindowEvents.Resize(ui, width, height, window.Scale, 0);
+        app.OnStart(ui);
+        ui.Commit();
+
+        var timeout = TimeSpan.FromSeconds(10);
+        loop.Begin(width, height);
+        bool drew = presented.Wait(timeout);
+        bool stopped = loop.Stop(timeout);
+        await Assert.That(loop.Error).IsNull();
+        await Assert.That(stopped && drew).IsTrue();
+        await Assert.That(calls.Drawn).IsEqualTo(1);
+        await Assert.That(calls.State == state).IsTrue();
     }
 
     [Test]

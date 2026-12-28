@@ -116,8 +116,8 @@ internal sealed partial class Compositor
 
                 break;
             case CommandKind.SetSurface:
-                SurfaceUpdate update = SurfaceUpdates!.Take();
-                if (_indexById.TryGetValue(command.VisualId, out int surfaceIndex))
+                SurfaceUpdate update = SurfaceUpdates.Take();
+                if (MaxSurfaceSide != 0 && _indexById.TryGetValue(command.VisualId, out int surfaceIndex))
                 {
                     ref SurfaceContent? content = ref DetailOf(ref _visuals[surfaceIndex]).Surface;
                     if (update.Create == null)
