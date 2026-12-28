@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Buffers.Binary;
 
 namespace CushtyUI.Diagnostics;
@@ -14,7 +15,8 @@ internal static class Deflate
     private const int ShortestMatch = 3;
     private const int LongestMatch = 258;
     private const int HashBits = 15;
-    private const int HashMask = (1 << HashBits) - 1;
+    private const int HashSize = 1 << HashBits;
+    private const int HashMask = HashSize - 1;
 
     // How many earlier places with the same three bytes are tried for each match: more finds longer ones, slower.
     private const int ChainTries = 32;
@@ -77,12 +79,33 @@ internal static class Deflate
         ReadOnlySpan<byte> data = whole.AsSpan(start, Math.Min(PieceSize, whole.Length - start));
         bool last = start + data.Length == whole.Length;
         var output = new BitWriter(data.Length / 4);
+        int[]? tables = null;
+        try
+        {
+            tables = ArrayPool<int>.Shared.Rent(HashSize + WindowSize);
+            WriteBlock(data, last, tables, ref output);
+            return output.ToArray();
+        }
+        finally
+        {
+            if (tables != null)
+            {
+                ArrayPool<int>.Shared.Return(tables);
+            }
+
+            output.Return();
+        }
+    }
+
+    private static void WriteBlock(ReadOnlySpan<byte> data, bool last, int[] tables, ref BitWriter output)
+    {
         output.Bits(last ? 1 : 0, 1);
         output.Bits(1, 2); // fixed Huffman codes
 
-        int[] head = new int[HashMask + 1];
-        Array.Fill(head, -1);
-        int[] previous = new int[WindowSize];
+        // Only the heads need resetting. Remember writes each link before making it reachable from a head.
+        Span<int> head = tables.AsSpan(0, HashSize);
+        Span<int> previous = tables.AsSpan(HashSize, WindowSize);
+        head.Fill(-1);
         int position = 0;
         while (position < data.Length)
         {
@@ -90,7 +113,8 @@ internal static class Deflate
             int distance = 0;
             if (position + ShortestMatch <= data.Length)
             {
-                (length, distance) = LongestEarlier(data, position, head, previous);
+                int candidate = head[Hash(data, position)];
+                (length, distance) = LongestEarlier(data, position, candidate, previous);
             }
 
             if (length >= ShortestMatch)
@@ -119,13 +143,12 @@ internal static class Deflate
         }
 
         output.Flush();
-        return output.ToArray();
     }
 
     private static int Hash(ReadOnlySpan<byte> data, int position) =>
         ((data[position] << 10) ^ (data[position + 1] << 5) ^ data[position + 2]) & HashMask;
 
-    private static void Remember(ReadOnlySpan<byte> data, int position, int[] head, int[] previous)
+    private static void Remember(ReadOnlySpan<byte> data, int position, Span<int> head, Span<int> previous)
     {
         if (position + ShortestMatch > data.Length)
         {
@@ -139,13 +162,12 @@ internal static class Deflate
 
     // The longest match for the bytes at position among the last ChainTries places their first three bytes were.
     private static (int Length, int Distance) LongestEarlier(
-        ReadOnlySpan<byte> data, int position, int[] head, int[] previous)
+        ReadOnlySpan<byte> data, int position, int candidate, ReadOnlySpan<int> previous)
     {
         int longest = Math.Min(LongestMatch, data.Length - position);
         ReadOnlySpan<byte> ahead = data.Slice(position, longest);
         int bestLength = 0;
         int bestDistance = 0;
-        int candidate = head[Hash(data, position)];
         for (int tries = 0; tries < ChainTries && candidate >= 0 && position - candidate <= WindowSize; tries++)
         {
             int length = ahead.CommonPrefixLength(data.Slice(candidate, longest));
@@ -228,7 +250,7 @@ internal static class Deflate
     // DEFLATE's bit order: values from their low bit, Huffman codes from their high bit.
     private struct BitWriter(int capacity)
     {
-        private byte[] _bytes = new byte[Math.Max(capacity, 64)];
+        private byte[] _bytes = ArrayPool<byte>.Shared.Rent(Math.Max(capacity, 64));
         private int _length;
         private ulong _pending;
         private int _pendingBits;
@@ -267,14 +289,24 @@ internal static class Deflate
 
         public readonly byte[] ToArray() => _bytes.AsSpan(0, _length).ToArray();
 
+        public readonly void Return() => ArrayPool<byte>.Shared.Return(_bytes);
+
         private void Put(byte value)
         {
             if (_length == _bytes.Length)
             {
-                Array.Resize(ref _bytes, _bytes.Length * 2);
+                Grow();
             }
 
             _bytes[_length++] = value;
+        }
+
+        private void Grow()
+        {
+            byte[] larger = ArrayPool<byte>.Shared.Rent(_bytes.Length * 2);
+            _bytes.AsSpan().CopyTo(larger);
+            ArrayPool<byte>.Shared.Return(_bytes);
+            _bytes = larger;
         }
     }
 }
