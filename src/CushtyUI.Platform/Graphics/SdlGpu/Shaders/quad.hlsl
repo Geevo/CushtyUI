@@ -399,8 +399,6 @@ float4 glass_body(
     float inside = max(-dist, 0.0);
     float x = clamp(1.0 - inside / max(g.lens.z * s, 1.0), 0.0, 1.0);
     float bend = g.lens.y * s * (1.0 - sqrt(max(1.0 - x * x, 0.0)));
-    float slope = x / sqrt(max(1.0 - x * x, 0.04));
-    float3 normal3 = normalize(float3(n * slope, 1.0));
     float2 off = n * bend - from_centre * g.look.w;
     if (ti != 0u) {
         Transform t = transforms[ti];
@@ -452,10 +450,7 @@ float4 glass_body(
 
     float facing = dot(n, float2(-0.70710678, -0.70710678));
     float corner = pow(abs(facing), 6.0);
-    float3 half_v = float3(-0.343, -0.343, 0.874);
-    float spec = pow(max(dot(normal3, half_v), 0.0), 24.0);
-    float back = pow(max(dot(normal3 * float3(-1.0, -1.0, 1.0), half_v), 0.0), 24.0) * 0.5;
-    float sheen = g.rim.a * (0.9 * (spec + back) * corner * x + 0.22 * x * x * x);
+    float sheen = g.rim.a * 0.22 * x * x * x;
     color = float4(lerp(color.rgb, g.rim.rgb * color.a, clamp(sheen, 0.0, 1.0)), color.a);
 
     float keep = (g.lens.y > 0.0) ? smoothstep(2.0 * s, 10.0 * s, inside) : 1.0;

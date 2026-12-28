@@ -304,6 +304,39 @@ public class GlassTests
     [Arguments(true, 2)]
     public async Task FrostedAndClearKeepTheContrastToo(bool dark, int look) => await CheckContrast(dark, 1, look);
 
+    // Lit from the upper left, only the rim of two corners is brighter than the other two's. A highlight on the bevel
+    // inside it fell on the corner's diagonal alone, and showed as a line or a spot on the glass.
+    [Test]
+    [Arguments(0f)]
+    [Arguments(14f)]
+    [Arguments(40f)]
+    public async Task InsideItsRimGlassIsAsBrightInEachCorner(float radius)
+    {
+        const int Size = 160;
+        const int Rim = 4;
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new SceneApp(ui =>
+        {
+            ui.Root.Fill(new ColorF(0.08f, 0.08f, 0.1f, 1));
+            ui.Box().Absolute(20, 20).Size(Size, Size).Glass().Radius(radius);
+        })
+        { Theme = Theme.Dark };
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 200, Height = 200, Fonts = fonts });
+        host.Settle();
+        RgbaImage image = host.Capture();
+        // On the diagonal, from where the rim ends to the middle.
+        int start = Rim + (int)MathF.Ceiling(radius * (1 - MathF.Sqrt(0.5f)));
+        int widest = 0;
+        for (int along = start; along < Size / 2; along++)
+        {
+            int lit = image.Pixel(20 + along, 20 + along)[0];
+            int unlit = image.Pixel(20 + Size - 1 - along, 20 + along)[0];
+            widest = Math.Max(widest, Math.Abs(lit - unlit));
+        }
+
+        await Assert.That(widest).IsLessThanOrEqualTo(3);
+    }
+
     [Test]
     public async Task EachLookChangesWhatTheGlassShows()
     {

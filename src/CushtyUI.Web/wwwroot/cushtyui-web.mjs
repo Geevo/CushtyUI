@@ -257,8 +257,6 @@ fn glass_body(g: Glass, tint: vec4<f32>, pixel: vec2<f32>, dist: f32, n: vec2<f3
     let inside = max(-dist, 0.0);
     let x = clamp(1.0 - inside / max(g.lens.z * s, 1.0), 0.0, 1.0);
     let bend = g.lens.y * s * (1.0 - sqrt(max(1.0 - x * x, 0.0)));
-    let slope = x / sqrt(max(1.0 - x * x, 0.04));
-    let normal3 = normalize(vec3<f32>(n * slope, 1.0));
     var off = n * bend - from_centre * g.look.w;
     if (ti != 0u) {
         let t = transforms[ti];
@@ -310,10 +308,7 @@ fn glass_body(g: Glass, tint: vec4<f32>, pixel: vec2<f32>, dist: f32, n: vec2<f3
 
     let facing = dot(n, vec2<f32>(-0.70710678, -0.70710678));
     let corner = pow(abs(facing), 6.0);
-    let half_v = vec3<f32>(-0.343, -0.343, 0.874);
-    let spec = pow(max(dot(normal3, half_v), 0.0), 24.0);
-    let back = pow(max(dot(normal3 * vec3<f32>(-1.0, -1.0, 1.0), half_v), 0.0), 24.0) * 0.5;
-    let sheen = g.rim.a * (0.9 * (spec + back) * corner * x + 0.22 * x * x * x);
+    let sheen = g.rim.a * 0.22 * x * x * x;
     color = vec4<f32>(mix(color.rgb, g.rim.rgb * color.a, clamp(sheen, 0.0, 1.0)), color.a);
 
     let keep = select(1.0, smoothstep(2.0 * s, 10.0 * s, inside), g.lens.y > 0.0);
