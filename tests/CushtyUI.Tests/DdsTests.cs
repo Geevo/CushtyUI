@@ -11,7 +11,7 @@ namespace CushtyUI.Tests;
 public class DdsTests
 {
     // Write the DXGI values from the file format independently of the reader.
-    private const int Bc1 = 71;
+    internal const int Bc1 = 71;
     private const int Bc3 = 77;
     private const int Bc7 = 98;
 
@@ -20,7 +20,7 @@ public class DdsTests
         BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(offset), value);
     }
 
-    private static byte[] FileWithBlocks(int width, int height, int length, int format = Bc7)
+    internal static byte[] FileWithBlocks(int width, int height, int length, int format = Bc7)
     {
         byte[] data = new byte[148 + length];
         "DDS "u8.CopyTo(data);
@@ -36,7 +36,7 @@ public class DdsTests
         return data;
     }
 
-    private static ImageSource Ready(ImageSource image)
+    internal static ImageSource Ready(ImageSource image)
     {
         if (!image.Wait(TimeSpan.FromSeconds(10)) || image.State != ImageState.Ready)
         {
@@ -46,7 +46,7 @@ public class DdsTests
         return image;
     }
 
-    private static void SkipWithoutBlocks(HeadlessHost host)
+    internal static void SkipWithoutBlocks(HeadlessHost host)
     {
         Skip.When(host.Compositor.LargestBlockImage == 0, "the GPU can't read BC textures");
     }
