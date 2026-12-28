@@ -11,8 +11,6 @@ internal static unsafe partial class AndroidNative
     private const string Lib = "libandroid.so";
 
     public const int LooperPrepareAllowNonCallbacks = 1;
-    public const int LooperPollWake = -1;
-    public const int LooperPollTimeout = -3;
     public const int InputEventKey = 1;
     public const int KeyActionDown = 0;
     public const int KeyActionUp = 1;

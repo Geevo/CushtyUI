@@ -101,9 +101,6 @@ internal static unsafe class CocoaMenus
         Objc.PoolPop(pool);
     }
 
-    /// <summary>The titles of the app's own menus in the menu bar.</summary>
-    public static IReadOnlyList<string> AppMenuTitles => s_titles;
-
     // One of the app's menus: empty until it opens, when the host fills it.
     private static void AppMenu(nint menu, int[] path)
     {

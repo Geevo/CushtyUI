@@ -1026,11 +1026,6 @@ internal sealed unsafe class WaylandWindow : IPlatformWindow
     private nint _exported;
     private string? _exportedHandle;
 
-    /// <summary>Opens a window if a Wayland compositor is there to show it; null if not.</summary>
-    public static WaylandWindow? TryOpen(
-        string title, WindowBounds placement, bool resizable, WindowFrame frame, bool maximized) =>
-        WaylandConnection.Connect() ? new WaylandWindow(title, placement, resizable, frame, maximized) : null;
-
     public static bool WaitAny(out PlatformEvent platformEvent, int timeoutMs) =>
         WaylandConnection.WaitAny(out platformEvent, timeoutMs);
 

@@ -47,9 +47,6 @@ internal static unsafe partial class Fc
     public static partial int FcPatternAddString(nint pattern, byte* property, byte* value);
 
     [LibraryImport(Lib)]
-    public static partial int FcPatternAddInteger(nint pattern, byte* property, int value);
-
-    [LibraryImport(Lib)]
     public static partial int FcPatternAddBool(nint pattern, byte* property, int value);
 
     [LibraryImport(Lib)]
@@ -93,20 +90,9 @@ internal static class NativeResolver
 
     private static readonly Dictionary<string, bool> Availability = [];
 
-    /// <summary>
-    /// Whether CushtyUI's own native build is linked into the executable (NativeAOT with
-    /// <c>CushtyStaticNative</c>): its libraries are then called directly and never loaded from the system.
-    /// </summary>
-    public static bool Linked => PlatformLibraries.Linked;
-
     /// <summary>Whether an optional native library (fontconfig) can be loaded.</summary>
     public static bool Has(string name)
     {
-        if (Linked && PlatformLibraries.Ours(name))
-        {
-            return true;
-        }
-
         lock (Availability)
         {
             if (!Availability.TryGetValue(name, out bool ok))
@@ -116,18 +102,6 @@ internal static class NativeResolver
 
             return ok;
         }
-    }
-
-    /// <summary>Whether a native library loads and exports <paramref name="symbol"/>.</summary>
-    public static bool HasExport(string name, string symbol)
-    {
-        if (Linked && PlatformLibraries.Ours(name))
-        {
-            return true; // linked in: the build has every symbol CushtyUI binds
-        }
-
-        nint handle = PlatformLibraries.Resolve(name, typeof(NativeResolver).Assembly, null);
-        return handle != 0 && NativeLibrary.TryGetExport(handle, symbol, out _);
     }
 }
 

@@ -258,9 +258,6 @@ internal static unsafe partial class Win32
     public static partial uint GetDpiForWindow(nint window);
 
     [LibraryImport(User)]
-    public static partial uint GetDpiForSystem();
-
-    [LibraryImport(User)]
     public static partial int SetProcessDpiAwarenessContext(nint context);
 
     [LibraryImport(User)]

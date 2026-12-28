@@ -24,23 +24,11 @@ internal static class PlatformLibraries
     }
 
     /// <summary>
-    /// Whether CushtyUI's own native build is linked into the executable (NativeAOT with <c>CushtyStaticNative</c>):
-    /// its libraries are then called directly and never loaded from the system.
-    /// </summary>
-    public static bool Linked => Interop.CushtyNative.Linked;
-
-    /// <summary>
-    /// The libraries CushtyUI's native build provides: linked in, or in gpucs-native next to the app.
-    /// </summary>
-    public static bool Ours(string name) =>
-        name is "SDL3";
-
-    /// <summary>
     /// The library of that name: CushtyUI's own build, then a copy next to the app, then the system's.
     /// </summary>
     public static nint Resolve(string name, Assembly assembly, DllImportSearchPath? path)
     {
-        if (Ours(name) && Interop.CushtyNative.TryLoad(out nint bundled))
+        if (name == "SDL3" && Interop.CushtyNative.TryLoad(out nint bundled))
         {
             return bundled;
         }

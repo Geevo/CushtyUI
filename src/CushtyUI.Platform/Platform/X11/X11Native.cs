@@ -44,9 +44,6 @@ internal static unsafe partial class Xcb
     public static partial byte* xcb_poll_for_event(nint connection);
 
     [LibraryImport(Library)]
-    public static partial byte* xcb_poll_for_queued_event(nint connection);
-
-    [LibraryImport(Library)]
     public static partial uint xcb_create_window(
         nint connection, byte depth, uint window, uint parent, short x, short y, ushort width, ushort height,
         ushort borderWidth, ushort windowClass, uint visual, uint valueMask, uint* values);
@@ -138,9 +135,6 @@ internal static unsafe partial class Xcb
 
     [LibraryImport(Library)]
     public static partial byte* xcb_get_extension_data(nint connection, nint extension);
-
-    [LibraryImport(Library)]
-    public static partial byte* xcb_wait_for_reply(nint connection, uint request, nint* error);
 
     [LibraryImport(XkbX11)]
     public static partial int xkb_x11_setup_xkb_extension(

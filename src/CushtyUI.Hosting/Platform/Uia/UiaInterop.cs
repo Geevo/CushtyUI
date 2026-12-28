@@ -95,7 +95,6 @@ internal partial interface IExpandCollapseProvider
 
 internal static partial class UiaNative
 {
-    public const int GetObjectMessage = 0x003D; // WM_GETOBJECT
     public const int UiaRootObjectId = -25;
     public const int ProviderOptionsServerSide = 0x2;
 
@@ -112,9 +111,6 @@ internal static partial class UiaNative
     [LibraryImport("uiautomationcore.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool UiaClientsAreListening();
-
-    [LibraryImport("uiautomationcore.dll")]
-    public static partial int UiaDisconnectProvider(IRawElementProviderSimple provider);
 
     // A language's Windows locale id from its BCP 47 tag ("ar", "fr-CA"); 0 for one it doesn't know.
     [LibraryImport("kernel32.dll", StringMarshalling = StringMarshalling.Utf16)]
@@ -142,7 +138,6 @@ internal static partial class UiaNative
 
     // UIA_ ids (UIAutomationClient.h).
     public const int EventFocusChanged = 20005;
-    public const int EventStructureChanged = 20002;
     public const int PatternInvoke = 10000;
     public const int PatternValue = 10002;
     public const int PatternRangeValue = 10003;

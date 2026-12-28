@@ -520,7 +520,4 @@ internal sealed unsafe partial class GlesRenderer
         _quadProgram = _blurProgram = _vertexArray = _nearestSampler = _linearSampler = 0;
         ReleaseContext();
     }
-
-    // A struct's size in texels, for the tests that check it matches the shaders' structs.
-    internal static int TexelsOf<T>() where T : unmanaged => Marshal.SizeOf<T>() / 16;
 }
