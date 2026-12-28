@@ -294,14 +294,7 @@ internal sealed unsafe partial class VulkanRenderer
             _fileDescriptorProperties = (delegate* unmanaged<nint, uint, int, FileDescriptorProperties*, int>)
                 Vk.DeviceFunction(gpu.Device, "vkGetMemoryFdPropertiesKHR"u8);
             Renew = _fileDescriptorProperties == null && !s_renewed && !renderer.IsOffscreen;
-            const uint Sets = FramesInFlight * MostHoles;
-            DescriptorPoolSize* sizes = stackalloc DescriptorPoolSize[2];
-            sizes[0] = new DescriptorPoolSize { Type = Vk.DescriptorStorage, Count = Sets * Programs.QuadBuffers };
-            sizes[1] = new DescriptorPoolSize { Type = Vk.DescriptorImage, Count = Sets * Programs.QuadTextures };
-            var poolInfo = new DescriptorPoolInfo { MaxSets = Sets, SizeCount = 2, Sizes = sizes };
-            ulong pool;
-            Vk.Check(Vk.CreateDescriptorPool(gpu.Device, &poolInfo, 0, &pool), "vkCreateDescriptorPool");
-            _pool = pool;
+            _pool = MakeQuadPool(gpu, FramesInFlight * MostHoles);
             _sets = new ulong[FramesInFlight][];
             _reading = new List<(IHolePicture, HoleFrame)>[FramesInFlight];
             ulong layout = renderer._programs!.QuadSetLayout;
@@ -311,10 +304,7 @@ internal sealed unsafe partial class VulkanRenderer
                 _sets[slot] = new ulong[MostHoles];
                 for (int hole = 0; hole < MostHoles; hole++)
                 {
-                    var info = new DescriptorSetInfo { Pool = pool, Count = 1, Layouts = &layout };
-                    ulong set;
-                    Vk.Check(Vk.AllocateDescriptorSets(gpu.Device, &info, &set), "vkAllocateDescriptorSets");
-                    _sets[slot][hole] = set;
+                    _sets[slot][hole] = renderer.MakeSet(_pool, layout);
                 }
             }
         }
@@ -392,7 +382,7 @@ internal sealed unsafe partial class VulkanRenderer
             uint index = (uint)(scene.Quads.Length + Count);
             WriteQuad(index, hole, frame, scale);
             ulong set = _sets[slot][Count];
-            Describe(set, texture);
+            _renderer.DescribeQuads(set, texture, _renderer.LayerSource(0));
             _draws[Count++] = new HoleDraw
             {
                 Quad = hole.Quad,
@@ -440,50 +430,8 @@ internal sealed unsafe partial class VulkanRenderer
             *(QuadPrimitive*)(slot.Data.Data + at) = quad;
         }
 
-        // The hole's quad set: the scene's, with the frame where the image atlas goes.
-        private void Describe(ulong set, Texture frame)
-        {
-            VulkanRenderer renderer = _renderer;
-            FrameSlot slot = renderer._slots[renderer._slotCursor];
-            ulong buffer = slot.Data.Buffer;
-            var quads = new DescriptorBuffer
-            {
-                Buffer = buffer,
-                Offset = renderer._quadOffset,
-                Range = renderer._quadCapacity * (ulong)QuadPrimitive.SizeInBytes,
-            };
-            var transforms = new DescriptorBuffer
-            {
-                Buffer = buffer,
-                Offset = renderer._transformOffset,
-                Range = renderer._transformCapacity * (ulong)TransformPrimitive.SizeInBytes,
-            };
-            var glasses = new DescriptorBuffer
-            {
-                Buffer = buffer,
-                Offset = renderer._glassOffset,
-                Range = renderer._glassCapacity * (ulong)GlassPrimitive.SizeInBytes,
-            };
-            var liquids = new DescriptorBuffer
-            {
-                Buffer = buffer,
-                Offset = renderer._liquidOffset,
-                Range = renderer._liquidCapacity * (ulong)LiquidShape.SizeInBytes,
-            };
-            Programs programs = renderer._programs!;
-            renderer.Describe(set, 0, renderer._atlasTexture!, programs.NearestSampler);
-            renderer.Describe(set, 1, renderer._colorAtlasTexture!, programs.NearestSampler);
-            renderer.Describe(set, 2, frame, programs.NearestSampler);
-            renderer.Describe(set, 3, renderer._backdropTexture!, programs.LinearSampler);
-            renderer.Describe(set, 4, renderer.LayerSource(0), programs.NearestSampler);
-            renderer.Describe(set, 5, Vk.DescriptorStorage, &quads);
-            renderer.Describe(set, 6, Vk.DescriptorStorage, &transforms);
-            renderer.Describe(set, 7, Vk.DescriptorStorage, &glasses);
-            renderer.Describe(set, 8, Vk.DescriptorStorage, &liquids);
-        }
-
         /// <summary>A pass's quads, with the holes' pictures drawn where their holes are among them.</summary>
-        public void DrawPass(in FramePlan.Pass pass, float scale)
+        public void DrawPass(in FramePlan.Pass pass, ReadOnlySpan<QuadPrimitive> quads, float scale)
         {
             FramePlan.Pass part = pass;
             for (int i = 0; i < Count; i++)
@@ -498,44 +446,18 @@ internal sealed unsafe partial class VulkanRenderer
                 if (draw.Quad > part.Start)
                 {
                     part.End = draw.Quad;
-                    _renderer.DrawQuads(part, scale);
+                    _renderer.DrawQuads(part, quads, scale);
                 }
 
-                DrawPicture(draw, pass.Target, scale);
+                _renderer.DrawQuads(draw.Set, draw.Index, count: 1, scale);
                 part.Start = draw.Quad;
             }
 
             part.End = pass.End;
             if (part.End > part.Start)
             {
-                _renderer.DrawQuads(part, scale);
+                _renderer.DrawQuads(part, quads, scale);
             }
-        }
-
-        private void DrawPicture(in HoleDraw draw, int target, float scale)
-        {
-            VulkanRenderer renderer = _renderer;
-            var globals = new Globals
-            {
-                ViewportWidth = renderer._width,
-                ViewportHeight = renderer._height,
-                Scale = scale,
-                FirstQuad = draw.Index,
-                OriginX = renderer.Origin,
-                OriginY = renderer.Origin,
-            };
-            const int Sets = 4;
-            const int ConstantSets = 2;
-            FrameSlot slot = renderer._slots[renderer._slotCursor];
-            uint constants = renderer.WriteConstants(&globals, (uint)sizeof(Globals));
-            uint* offsets = stackalloc uint[ConstantSets] { constants, constants };
-            ulong* sets = stackalloc ulong[Sets] { slot.VertexSet, slot.ConstantSet, draw.Set, slot.ConstantSet };
-            _ = target;
-            renderer.SetViewport(renderer._width, renderer._height);
-            Vk.CmdBindPipeline(renderer.Commands, 0, renderer._programs!.QuadPipeline);
-            Vk.CmdBindDescriptorSets(
-                renderer.Commands, 0, renderer._programs!.QuadLayout, 0, Sets, sets, ConstantSets, offsets);
-            Vk.CmdDraw(renderer.Commands, 4, 1, 0, 0);
         }
 
         /// <summary>The frame was presented: each picture drawn may draw its next.</summary>

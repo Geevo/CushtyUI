@@ -46,6 +46,11 @@ public class DdsTests
         return image;
     }
 
+    private static void SkipWithoutBlocks(HeadlessHost host)
+    {
+        Skip.When(host.Compositor.LargestBlockImage == 0, "the GPU can't read BC textures");
+    }
+
     [Test]
     public async Task EncodedBc1UsesTheUsualLoaderAndDensity()
     {
@@ -329,12 +334,14 @@ public class DdsTests
     }
 
     [Test]
-    [Arguments(Bc1)]
-    [Arguments(Bc3)]
-    [Arguments(Bc7)]
-    public async Task AtlasPixelsMatchDirectUpload(int format)
+    [Arguments(Bc1, RendererBackend.D3D11)]
+    [Arguments(Bc3, RendererBackend.D3D11)]
+    [Arguments(Bc7, RendererBackend.D3D11)]
+    [Arguments(Bc7, RendererBackend.Vulkan)]
+    [Arguments(Bc7, RendererBackend.Gles)]
+    public async Task AtlasPixelsMatchDirectUpload(int format, RendererBackend renderer)
     {
-        OwnRendererTests.SkipWithout(RendererBackend.D3D11);
+        OwnRendererTests.SkipWithout(renderer);
 
         // One block for every BC7 mode and partition, exercising both index streams and channel rotations.
         const int Width = 64 * 4;
@@ -363,8 +370,9 @@ public class DdsTests
         {
             Width = Width,
             Height = Height,
-            Renderer = RendererBackend.D3D11,
+            Renderer = renderer,
         });
+        SkipWithoutBlocks(host);
         host.Settle();
         // D3D11 section 19.5.2 allows hardware-dependent interpolation for BC1 and BC3. Use the
         // same reference device on every machine to check those formats to within two display bytes.
@@ -389,9 +397,12 @@ public class DdsTests
     }
 
     [Test]
-    public async Task TransparentBlueDoesNotBleedIntoRedWhenFiltering()
+    [Arguments(RendererBackend.D3D11)]
+    [Arguments(RendererBackend.Vulkan)]
+    [Arguments(RendererBackend.Gles)]
+    public async Task TransparentBlueDoesNotBleedIntoRedWhenFiltering(RendererBackend renderer)
     {
-        OwnRendererTests.SkipWithout(RendererBackend.D3D11);
+        OwnRendererTests.SkipWithout(renderer);
 
         // Two BC3 blocks represent the same edge. The left half has alpha 132 and the right is clear.
         // Straight RGB has hidden blue on the right. Premultiplied RGB must have black there.
@@ -419,7 +430,7 @@ public class DdsTests
         {
             Width = 64,
             Height = 32,
-            Renderer = RendererBackend.D3D11,
+            Renderer = renderer,
         });
         host.Settle();
         RgbaImage pixels = host.Capture();
@@ -450,6 +461,7 @@ public class DdsTests
     [Test]
     [Arguments(RendererBackend.D3D11)]
     [Arguments(RendererBackend.Vulkan)]
+    [Arguments(RendererBackend.Gles)]
     public async Task ALargePictureDrawnSmallHasNoStripes(RendererBackend renderer)
     {
         OwnRendererTests.SkipWithout(renderer);
@@ -472,14 +484,18 @@ public class DdsTests
     }
 
     [Test]
-    public async Task APictureThatShrinksIsNeverMissing()
+    [Arguments(RendererBackend.D3D11)]
+    [Arguments(RendererBackend.Vulkan)]
+    [Arguments(RendererBackend.Gles)]
+    public async Task APictureThatShrinksIsNeverMissing(RendererBackend renderer)
     {
-        OwnRendererTests.SkipWithout(RendererBackend.D3D11);
+        OwnRendererTests.SkipWithout(renderer);
         using ImageSource image = Ready(ImageSource.FromEncoded(FineLines(256)));
         int size = 200;
         var app = new SceneApp(ui => ui.Image(image, label: "Lines").Absolute(0, 0).Size(size, size));
-        var options = new HeadlessOptions { Width = 200, Height = 200, Renderer = RendererBackend.D3D11 };
+        var options = new HeadlessOptions { Width = 200, Height = 200, Renderer = renderer };
         using var host = new HeadlessHost(app, options);
+        SkipWithoutBlocks(host);
         host.Settle();
         await Assert.That(image.HasPixels).IsFalse(); // near its own size: the blocks alone, nothing decoded
         size = 40;
@@ -492,9 +508,12 @@ public class DdsTests
     }
 
     [Test]
-    public async Task ImagesAlternateWithTheAtlasAndSurviveDeviceReplacement()
+    [Arguments(RendererBackend.D3D11)]
+    [Arguments(RendererBackend.Vulkan)]
+    [Arguments(RendererBackend.Gles)]
+    public async Task ImagesAlternateWithTheAtlasAndSurviveDeviceReplacement(RendererBackend renderer)
     {
-        OwnRendererTests.SkipWithout(RendererBackend.D3D11);
+        OwnRendererTests.SkipWithout(renderer);
 
         byte[] red = FileWithBlocks(4, 4, 8, Bc1);
         red[149] = 0xf8; // BC1 RGB565 endpoint, all indices zero
@@ -522,8 +541,9 @@ public class DdsTests
         {
             Width = 160,
             Height = 32,
-            Renderer = RendererBackend.D3D11,
+            Renderer = renderer,
         });
+        SkipWithoutBlocks(host);
         host.Settle();
         RgbaImage before = host.Capture();
         await Assert.That((int)before.Pixel(16, 16)[0]).IsEqualTo(255);
@@ -535,10 +555,65 @@ public class DdsTests
         await Assert.That((int)before.Pixel(144, 16)[2]).IsEqualTo(255);
         await Assert.That(host.Compositor.Images.EntryCount).IsEqualTo(1);
 
-        IRenderer renderer = host.Renderer!;
-        renderer.ForceDeviceLoss();
-        await Assert.That(renderer.BeginFrame()).IsEqualTo(FrameStatus.DeviceLost);
-        renderer.RecreateDevice(AdapterUse.Software);
+        IRenderer drawing = host.Renderer!;
+        drawing.ForceDeviceLoss();
+        await Assert.That(drawing.BeginFrame()).IsEqualTo(FrameStatus.DeviceLost);
+        drawing.RecreateDevice(drawing.IsSoftware ? AdapterUse.Software : AdapterUse.GpuOnly);
         await Assert.That(OwnRendererTests.LargestDifference(before, host.Capture())).IsLessThanOrEqualTo(2);
+    }
+
+    // Each picture is a draw of its own with the atlas's between: more of both than a frame makes room for at first.
+    [Test]
+    [Arguments(RendererBackend.D3D11)]
+    [Arguments(RendererBackend.Vulkan)]
+    [Arguments(RendererBackend.Gles)]
+    public async Task ManyPicturesInAFrameEachKeepTheirOwn(RendererBackend renderer)
+    {
+        OwnRendererTests.SkipWithout(renderer);
+
+        const int Count = 40;
+        const int Side = 8;
+        var pictures = new ImageSource[Count];
+        for (int i = 0; i < Count; i++)
+        {
+            byte[] file = FileWithBlocks(4, 4, 8, Bc1);
+            file[149] = (byte)(i % 2 == 0 ? 0xf8 : 0x07); // the first colour's high byte: red, or most of green
+            pictures[i] = Ready(ImageSource.FromEncoded(file));
+        }
+
+        using var blue = ImageSource.FromPixels(1, 1, [0, 0, 255, 255]);
+        var app = new SceneApp(ui =>
+        {
+            for (int i = 0; i < Count; i++)
+            {
+                ui.Image(pictures[i], id: i, label: "Compressed").Absolute(2 * i * Side, 0).Size(Side, Side);
+                ui.Image(blue, id: Count + i, label: "Blue").Absolute(((2 * i) + 1) * Side, 0).Size(Side, Side);
+            }
+        });
+        var options = new HeadlessOptions { Width = 2 * Count * Side, Height = Side, Renderer = renderer };
+        using var host = new HeadlessHost(app, options);
+        SkipWithoutBlocks(host);
+        host.Settle();
+        for (int frame = 0; frame < 4; frame++) // past the frames the GPU works on at once, whose sets are used again
+        {
+            RgbaImage shown = host.Capture();
+            for (int i = 0; i < Count; i++)
+            {
+                int middle = (2 * i * Side) + (Side / 2);
+                await Assert.That((int)shown.Pixel(middle, 4)[i % 2]).IsGreaterThan(200);
+                await Assert.That((int)shown.Pixel(middle, 4)[1 - (i % 2)]).IsLessThan(40);
+                await Assert.That((int)shown.Pixel(middle + Side, 4)[2]).IsEqualTo(255);
+            }
+        }
+
+        // One let go of while it's on screen leaves its place empty, and the rest as they were.
+        pictures[0].Dispose();
+        RgbaImage without = host.Capture();
+        await Assert.That((int)without.Pixel(Side / 2, 4)[0]).IsLessThan(255);
+        await Assert.That((int)without.Pixel((2 * Side) + (Side / 2), 4)[1]).IsGreaterThan(200);
+        foreach (ImageSource picture in pictures)
+        {
+            picture.Dispose();
+        }
     }
 }

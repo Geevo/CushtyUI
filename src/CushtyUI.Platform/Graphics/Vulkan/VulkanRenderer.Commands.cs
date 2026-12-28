@@ -241,10 +241,11 @@ internal sealed unsafe partial class VulkanRenderer
     // The frame's buffers are one, in parts: its constants, quads, transforms, glass and liquid shapes.
     private void FillBuffers(Scene.Scene scene)
     {
-        int draws = _plan.PassCount + (_plan.SegmentCount * FramePlan.PassesPerSegment);
+        // A compressed picture is a draw of its own, and cuts the one it's in the middle of in two.
+        int draws = _plan.PassCount + (_plan.SegmentCount * FramePlan.PassesPerSegment) + (2 * _blockQuads);
         if (scene.HoleCount > 0)
         {
-            draws += 2 * MostHoles; // each picture can also split a draw in two
+            draws += 2 * MostHoles; // so does a hole's
         }
 
         EnsureCapacity(ref _quadCapacity, LeastQuads, scene.Quads.Length + scene.HoleCount);
@@ -266,6 +267,7 @@ internal sealed unsafe partial class VulkanRenderer
         }
 
         _constantsUsed = 0;
+        slot.PictureSetsUsed = 0;
         Fill(slot, _quadOffset, scene.Quads);
         Fill(slot, _transformOffset, scene.Transforms.Length > 1 ? scene.Transforms : default);
         Fill(slot, _glassOffset, _plan.Glasses);
@@ -327,6 +329,43 @@ internal sealed unsafe partial class VulkanRenderer
             Offset = _transformOffset,
             Range = _transformCapacity * (ulong)TransformPrimitive.SizeInBytes,
         };
+        Describe(slot.ConstantSet, 0, Vk.DescriptorUniformDynamic, &constants);
+        Describe(slot.VertexSet, 0, Vk.DescriptorStorage, &quads);
+        Describe(slot.VertexSet, 1, Vk.DescriptorStorage, &transforms);
+        for (int depth = 0; depth <= _plan.LayerDepths; depth++)
+        {
+            DescribeQuads(slot.QuadSets[depth], _imageAtlasTexture!, LayerSource(depth));
+        }
+
+        for (int surface = 1; surface <= (_surfaces?.Count ?? 0); surface++)
+        {
+            DescribeQuads(_surfaces![surface].Set, _surfaces[surface].Colour, _noLayerTexture!);
+        }
+
+        if (_plan.Blurs > 0)
+        {
+            Describe(slot.BlurSets[0], 0, mainTarget, _programs!.LinearSampler);
+            Describe(slot.BlurSets[1], 0, _halfTexture!, _programs.LinearSampler);
+            Describe(slot.BlurSets[2], 0, _blurredXTexture!, _programs.LinearSampler);
+        }
+    }
+
+    // What a pass's quads read: the glyphs, one texture of images, the blurred backdrop and the layer over them.
+    private void DescribeQuads(ulong set, Texture images, Texture layer)
+    {
+        ulong buffer = _slots[_slotCursor].Data.Buffer;
+        var quads = new DescriptorBuffer
+        {
+            Buffer = buffer,
+            Offset = _quadOffset,
+            Range = _quadCapacity * (ulong)QuadPrimitive.SizeInBytes,
+        };
+        var transforms = new DescriptorBuffer
+        {
+            Buffer = buffer,
+            Offset = _transformOffset,
+            Range = _transformCapacity * (ulong)TransformPrimitive.SizeInBytes,
+        };
         var glasses = new DescriptorBuffer
         {
             Buffer = buffer,
@@ -339,33 +378,15 @@ internal sealed unsafe partial class VulkanRenderer
             Offset = _liquidOffset,
             Range = _liquidCapacity * (ulong)LiquidShape.SizeInBytes,
         };
-        Describe(slot.ConstantSet, 0, Vk.DescriptorUniformDynamic, &constants);
-        Describe(slot.VertexSet, 0, Vk.DescriptorStorage, &quads);
-        Describe(slot.VertexSet, 1, Vk.DescriptorStorage, &transforms);
-        int surfaces = _surfaces?.Count ?? 0;
-        for (int index = 0; index <= _plan.LayerDepths + surfaces; index++)
-        {
-            int surface = index - _plan.LayerDepths;
-            ulong set = surface > 0 ? _surfaces![surface].Set : slot.QuadSets[index];
-            Texture image = surface > 0 ? _surfaces![surface].Colour : _imageAtlasTexture!;
-            Texture layer = surface > 0 ? _noLayerTexture! : LayerSource(index);
-            Describe(set, 0, _atlasTexture!, _programs!.NearestSampler);
-            Describe(set, 1, _colorAtlasTexture!, _programs.NearestSampler);
-            Describe(set, 2, image, _programs.NearestSampler);
-            Describe(set, 3, _backdropTexture!, _programs.LinearSampler);
-            Describe(set, 4, layer, _programs.NearestSampler);
-            Describe(set, 5, Vk.DescriptorStorage, &quads);
-            Describe(set, 6, Vk.DescriptorStorage, &transforms);
-            Describe(set, 7, Vk.DescriptorStorage, &glasses);
-            Describe(set, 8, Vk.DescriptorStorage, &liquids);
-        }
-
-        if (_plan.Blurs > 0)
-        {
-            Describe(slot.BlurSets[0], 0, mainTarget, _programs!.LinearSampler);
-            Describe(slot.BlurSets[1], 0, _halfTexture!, _programs.LinearSampler);
-            Describe(slot.BlurSets[2], 0, _blurredXTexture!, _programs.LinearSampler);
-        }
+        Describe(set, 0, _atlasTexture!, _programs!.NearestSampler);
+        Describe(set, 1, _colorAtlasTexture!, _programs.NearestSampler);
+        Describe(set, 2, images, _programs.NearestSampler);
+        Describe(set, 3, _backdropTexture!, _programs.LinearSampler);
+        Describe(set, 4, layer, _programs.NearestSampler);
+        Describe(set, 5, Vk.DescriptorStorage, &quads);
+        Describe(set, 6, Vk.DescriptorStorage, &transforms);
+        Describe(set, 7, Vk.DescriptorStorage, &glasses);
+        Describe(set, 8, Vk.DescriptorStorage, &liquids);
     }
 
     private void Describe(ulong set, uint binding, int type, DescriptorBuffer* buffer)

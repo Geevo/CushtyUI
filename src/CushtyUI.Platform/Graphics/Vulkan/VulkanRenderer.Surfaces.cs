@@ -19,21 +19,11 @@ internal sealed unsafe partial class VulkanRenderer
         protected override void Create(uint width, uint height)
         {
             renderer.MakeTexture(ref _colour, width, height, 1, renderer._format, target: true);
-            nint device = renderer._gpu!.Device;
-            DescriptorPoolSize* sizes = stackalloc DescriptorPoolSize[2];
-            sizes[0] = new() { Type = Vk.DescriptorStorage, Count = FramesInFlight * Programs.QuadBuffers };
-            sizes[1] = new() { Type = Vk.DescriptorImage, Count = FramesInFlight * Programs.QuadTextures };
-            var poolInfo = new DescriptorPoolInfo { MaxSets = FramesInFlight, SizeCount = 2, Sizes = sizes };
-            ulong pool;
-            Vk.Check(Vk.CreateDescriptorPool(device, &poolInfo, 0, &pool), "vkCreateDescriptorPool");
-            _pool = pool;
+            _pool = MakeQuadPool(renderer._gpu!, FramesInFlight);
             ulong layout = renderer._programs!.QuadSetLayout;
-            var info = new DescriptorSetInfo { Pool = pool, Count = 1, Layouts = &layout };
             for (int i = 0; i < _sets.Length; i++)
             {
-                ulong set;
-                Vk.Check(Vk.AllocateDescriptorSets(device, &info, &set), "vkAllocateDescriptorSets");
-                _sets[i] = set;
+                _sets[i] = renderer.MakeSet(_pool, layout);
             }
         }
 

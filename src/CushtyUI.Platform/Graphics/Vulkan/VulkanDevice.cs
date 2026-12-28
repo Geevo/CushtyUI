@@ -43,6 +43,9 @@ internal sealed unsafe class Gpu
     public bool IsSoftware { get; private init; }
     public uint MaxImageSide { get; private init; }
 
+    /// <summary>Whether shaders can read BC1, BC3 and BC7 textures. Phones' GPUs mostly can't.</summary>
+    public bool ReadsBlocks { get; private init; }
+
     /// <summary>The GPU the windows draw with now, or 0 before the first window's.</summary>
     public static nint WindowsPhysical
     {
@@ -334,6 +337,9 @@ internal sealed unsafe class Gpu
     {
         PhysicalDeviceProperties properties;
         Vk.GetPhysicalDeviceProperties(physical, &properties);
+        PhysicalDeviceFeatures has;
+        Vk.GetPhysicalDeviceFeatures(physical, &has);
+        var features = new PhysicalDeviceFeatures { TextureCompressionBc = has.TextureCompressionBc };
         uint family = (uint)GraphicsFamily(physical);
         float priority = 1;
         var queue = new DeviceQueueInfo { Family = family, Count = 1, Priorities = &priority };
@@ -354,6 +360,7 @@ internal sealed unsafe class Gpu
                 QueueInfos = &queue,
                 ExtensionCount = count,
                 Extensions = extensions,
+                Features = &features,
             };
             Vk.Check(Vk.CreateDevice(physical, &info, 0, &device), "vkCreateDevice");
         }
@@ -371,6 +378,7 @@ internal sealed unsafe class Gpu
             Name = Marshal.PtrToStringUTF8((nint)properties.Name) ?? "unknown",
             IsSoftware = properties.DeviceType == TypeCpu,
             MaxImageSide = properties.MaxImageSide,
+            ReadsBlocks = features.TextureCompressionBc != 0,
             _memory = memory,
         };
     }
