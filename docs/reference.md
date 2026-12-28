@@ -515,7 +515,8 @@ pixels at which you plan to draw it. Both loaders pick the smallest mip that cov
 size they use the full image. Other formats ignore the hint.
 
 These pictures stay compressed in the GPU's memory, where BC1 takes an eighth of the room and BC3 and BC7 a
-quarter. A GPU that can't read them, and a browser, gets them unpacked, which looks the same.
+quarter. A GPU that can't read them, and a browser, gets them unpacked, where several large ones at once can be
+drawn softer.
 
 ```csharp
 ImageSource portrait = ImageSource.FromEncoded(bytes, width: 160, height: 200);
