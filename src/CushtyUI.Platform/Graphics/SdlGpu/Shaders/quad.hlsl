@@ -668,6 +668,12 @@ float4 shade_arc(Quad q, float2 at, float aa, float s, float2 pixel) {
     return c * (coverage * q.params.y);
 }
 
+// How many dashes or dots fit, as a whole number. GPUs divide to slightly different results, so a count on the half
+// could round up on one and down on another: a hair more takes it up on all of them.
+float dash_count(float fitted) {
+    return max(1.0, round(fitted + 0.001));
+}
+
 // How far along a dashed or dotted border round a box with even round corners a point is, and how much of its pattern
 // covers it: the pattern follows the line down the middle of the border, round each corner as along each side. Each
 // side runs from the middle of one corner to the middle of the next, its dashes fitted to its length with half a dash
@@ -712,7 +718,7 @@ float round_pattern(float2 p, float2 half_size, float r, float width, float line
 
     float span = quarter + 2.0 * ((side == 0 || side == 2) ? straight.x : straight.y);
     float dash = (line_kind < 2.5) ? (3.0 * width) : width;
-    float n = max(1.0, round(span / (2.0 * dash)));
+    float n = dash_count(span / (2.0 * dash));
     float period = span / n;
     float f = frac(along / period) * period;
     float off_centre = min(f, period - f); // from the nearest dash's or dot's middle
@@ -766,7 +772,7 @@ float sided_border(Quad q, float2 p, float2 half_size, float r, float s, float a
     float along = horizontal ? (p.x + half_size.x) : (p.y + half_size.y);
     float span = horizontal ? (2.0 * half_size.x) : (2.0 * half_size.y);
     float dash = (line_kind < 2.5) ? (3.0 * width) : width;
-    float n = max(1.0, round((span / dash + 1.0) * 0.5));
+    float n = dash_count((span / dash + 1.0) * 0.5);
     float period = 2.0 * span / (2.0 * n - 1.0);
     float f = frac(along / period) * period;
     float half_period = period * 0.5;

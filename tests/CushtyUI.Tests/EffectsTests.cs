@@ -5,6 +5,7 @@ using CushtyUI.Hosting;
 using CushtyUI.Imaging;
 using CushtyUI.Motion;
 using CushtyUI.Platform;
+using CushtyUI.Rendering;
 using CushtyUI.Text;
 using CushtyUI.Text.FreeType;
 using SceneT = CushtyUI.Scene.Scene;
@@ -467,6 +468,33 @@ public class EffectsTests
         await Assert.That(Dark(dashed, 20, 20)).IsTrue();  // a dash at each corner
         await Assert.That(Dark(dashed, 119, 20)).IsTrue();
         await Assert.That(Inside(dashed)).IsEqualTo((byte)255);
+    }
+
+    [Test]
+    [NotInParallel("gles")]
+    [Arguments(RendererBackend.D3D11)]
+    [Arguments(RendererBackend.Vulkan)]
+    [Arguments(RendererBackend.Metal)]
+    [Arguments(RendererBackend.Gles)]
+    public async Task ADashIsNotLostWhereItsCountIsOnTheHalf(RendererBackend renderer)
+    {
+        OwnRendererTests.SkipWithout(renderer);
+
+        // Dashes 3 px long on 90 px come to 15.5. GPUs divide to slightly different results, and one a hair under drew
+        // 15 where the others drew 16. A line a hair thicker is that hair under on every GPU.
+        const float HairThicker = 1.000001f;
+        foreach (float thickness in (float[])[1, HairThicker])
+        {
+            var app = new SceneApp(ui =>
+            {
+                ui.Root.Fill(ColorF.White);
+                ui.Box().Absolute(20, 20).Size(90, 8).BorderTop(thickness, ColorF.Black).BorderLine(BorderLine.Dashed);
+            });
+            var options = new HeadlessOptions { Width = 160, Height = 40, Renderer = renderer };
+            using var host = new HeadlessHost(app, options);
+            host.Settle();
+            await Assert.That(Runs(host.Capture(), 20)).IsEqualTo(16).Because($"{thickness} px thick");
+        }
     }
 
     [Test]
