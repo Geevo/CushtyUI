@@ -152,8 +152,8 @@ internal enum CommandKind : byte
     /// </summary>
     ScrollShift,
     /// <summary>
-    /// What the visual is in jumped (moved at once, not on a spring): moves the visual by Value = (dx, dy) at once,
-    /// keeping any move of its own in progress, so it goes with what it's in.
+    /// What the visual is in or marks jumped (moved at once, not on a spring): moves the visual by Value = (dx, dy)
+    /// and resizes it by (dwidth, dheight) at once, keeping any move of its own in progress, so it goes with it.
     /// </summary>
     BoundsShift,
     /// <summary>
@@ -583,8 +583,8 @@ internal struct CompositorCommand
         };
 
     /// <summary>See <see cref="CommandKind.BoundsShift"/>.</summary>
-    public static CompositorCommand BoundsShift(int id, float dx, float dy, double time) =>
-        new() { Kind = CommandKind.BoundsShift, VisualId = id, Value = new(dx, dy, 0, 0), Time = time };
+    public static CompositorCommand BoundsShift(int id, Vector2 moved, Vector2 resized, double time) =>
+        new() { Kind = CommandKind.BoundsShift, VisualId = id, Value = new(moved, resized.X, resized.Y), Time = time };
 
     /// <summary>See <see cref="CommandKind.BoundsFollow"/>.</summary>
     public static CompositorCommand BoundsFollow(int id, int parent, float dx, float dy, double time) =>

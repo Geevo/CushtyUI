@@ -2316,6 +2316,13 @@ internal sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree
         node.SentRect = rect;
     }
 
+    // Whether this marks the tab or segment it marked before, one that doesn't spring on its own.
+    private bool StaysOnItsTab(ref readonly Node node)
+    {
+        int tab = node.TabIndicator && node.HasSentRect ? node.OptionIndex - 1 : -1;
+        return tab >= 0 && _nodes[tab].Parent == node.Parent && _nodes[tab].Checked && !_nodes[tab].Animated;
+    }
+
     // What marks the selected tab or segment stretches: its leading edge goes on a quick spring, the trailing one
     // catches up. Sends the trailing one, and gives the spring for the leading one.
     private SpringSpec StretchTabIndicator(int index, ref Node node, Vector4 bounds, bool animate)
@@ -2338,6 +2345,18 @@ internal sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree
         bool containerJumps = container >= 0 && _nodes[container].JumpGeneration == _generation;
         bool containerSprings = container >= 0 && _nodes[container].SpringGeneration == _generation;
         Vector2 carried = containerJumps ? _nodes[container].Jump : default;
+        Vector2 resized = node.TabIndicator && node.HasSentRect
+            ? new Vector2(rect.Width - node.SentRect.Width, rect.Height - node.SentRect.Height)
+            : default;
+        // Its tab was moved or resized at once, and it with it: it slides only to another tab.
+        bool stays = StaysOnItsTab(in node);
+        Vector2 widened = default;
+        if (stays)
+        {
+            carried = moved;
+            widened = resized;
+        }
+
         // Out of sight it is just put there: a row added at the top of a long page moves all below it, and a spring
         // each for the thousands past the window is more than the page itself takes.
         bool unseen = (animate || containerSprings) && _onScreen.MovesUnseen(index, in rect);
@@ -2347,10 +2366,10 @@ internal sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree
             && node.HasSentRect
             && _animateLayout
             && !node.Follow
-            && (!animate || moved == _nodes[container].Jump);
-        if (animate && !follows && carried != Vector2.Zero)
+            && (!animate || stays || (moved == _nodes[container].Jump && resized == Vector2.Zero));
+        if (animate && (stays || !follows) && (carried != Vector2.Zero || widened != Vector2.Zero))
         {
-            Send(CompositorCommand.BoundsShift(index + 1, carried.X, carried.Y, Now));
+            Send(CompositorCommand.BoundsShift(index + 1, carried, widened, Now));
         }
 
         SpringSpec spring = node.TabIndicator ? StretchTabIndicator(index, ref node, bounds, animate) : node.Spring;

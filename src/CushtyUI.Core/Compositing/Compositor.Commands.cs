@@ -259,7 +259,9 @@ internal sealed partial class Compositor
                     Channels carried = _tracks[_visuals[carriedIndex].TrackSlot];
                     carried[X].Shift(command.Value.X);
                     carried[Y].Shift(command.Value.Y);
-                    ShiftTrail(in _visuals[carriedIndex], command.Value.X, command.Value.Y);
+                    carried[Width].Shift(command.Value.Z);
+                    carried[Height].Shift(command.Value.W);
+                    ShiftTrail(in _visuals[carriedIndex], command.Value);
                 }
 
                 break;
@@ -450,15 +452,15 @@ internal sealed partial class Compositor
     }
 
     // The trailing edges of what stretches as it moves go where the rest of it is put.
-    private void ShiftTrail(ref readonly Visual visual, float dx, float dy)
+    private void ShiftTrail(ref readonly Visual visual, Vector4 shift)
     {
         if (visual.Extra != 0 && _extras[visual.Extra].Trail)
         {
             Channels trail = _extraTracks[_extras[visual.Extra].Tracks];
-            trail[TrailX0].Shift(dx);
-            trail[TrailX0 + 1].Shift(dy);
-            trail[TrailX0 + 2].Shift(dx);
-            trail[TrailX0 + 3].Shift(dy);
+            trail[TrailX0].Shift(shift.X);
+            trail[TrailX0 + 1].Shift(shift.Y);
+            trail[TrailX0 + 2].Shift(shift.X + shift.Z);
+            trail[TrailX0 + 3].Shift(shift.Y + shift.W);
         }
     }
 
@@ -474,7 +476,7 @@ internal sealed partial class Compositor
             trail[TrailX0 + 2].Shift(size[Width].Target);
             trail[TrailX0 + 3].Follow(led[Y]);
             trail[TrailX0 + 3].Shift(size[Height].Target);
-            ShiftTrail(in visual, dx, dy);
+            ShiftTrail(in visual, new Vector4(dx, dy, 0, 0));
         }
     }
 

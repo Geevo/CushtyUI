@@ -230,6 +230,108 @@ public class LiquidControlTests
         await Assert.That(OnScreen(host, mark).X).IsEqualTo(OnScreen(host, second).X).Within(0.6f);
     }
 
+    // A count in a label changes how wide its choice is: the mark is as wide at once, and one on its way to a new
+    // choice goes on from where it is.
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task TheMarkOfTheChoiceIsAsWideAsItAtOnce(bool inWhatSprings)
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        string firstName = "All", secondName = "Loaded";
+        int selected = 0;
+        float before = 0;
+        var app = new SceneApp(ui =>
+        {
+            Element<Msg> row = ui.Row(id: 1).Absolute(20, 20);
+            using (ui.Open(inWhatSprings ? row.Animate(Theme.Dark.Spring) : row))
+            {
+                ui.Box(id: 1).Size(before, 10);
+                using (ui.Segmented(id: 2, label: "View").Snap())
+                {
+                    ui.Segment(firstName, selected == 0, Msg.None).Id(1);
+                    ui.Segment(secondName, selected == 1, Msg.None).Id(2);
+                }
+            }
+        });
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 600, Height = 80, Fonts = fonts });
+        host.Settle();
+        int first = host.Find("All", Role.RadioButton).VisualId;
+        int second = host.Find("Loaded", Role.RadioButton).VisualId;
+        int control = host.Elements.ElementOfVisual(host.Find("View", Role.RadioGroup).VisualId);
+        int mark = host.Elements.InspectFirstChild(control) + 1;
+
+        firstName = "All of them, 1,024";
+        before = 100;
+        app.Rerender();
+        for (int frame = 0; frame < 6; frame++)
+        {
+            host.Advance(1 / 60f);
+            await Assert.That(OnScreen(host, mark).X).IsEqualTo(OnScreen(host, first).X).Within(0.6f);
+            await Assert.That(OnScreen(host, mark).Width).IsEqualTo(OnScreen(host, first).Width).Within(0.6f);
+        }
+
+        host.Settle();
+        selected = 1;
+        app.Rerender();
+        host.Advance(1 / 60f);
+        secondName = "Loaded, 12";
+        app.Rerender();
+        host.Advance(1 / 60f);
+        await Assert.That(OnScreen(host, mark).X).IsLessThan(OnScreen(host, second).X - 2);
+        host.Settle();
+
+        // The one before it widens and the control moves, both in one render.
+        firstName = "All";
+        before = 0;
+        app.Rerender();
+        for (int frame = 0; frame < 6; frame++)
+        {
+            host.Advance(1 / 60f);
+            await Assert.That(OnScreen(host, mark).X).IsEqualTo(OnScreen(host, second).X).Within(0.6f);
+        }
+
+        host.Settle();
+        await Assert.That(OnScreen(host, mark).X).IsEqualTo(OnScreen(host, second).X).Within(0.6f);
+        await Assert.That(OnScreen(host, mark).Width).IsEqualTo(OnScreen(host, second).Width).Within(0.6f);
+    }
+
+    // In what springs the choice widens on its spring, and the mark on it: neither jumps to its new width.
+    [Test]
+    public async Task TheMarkOfAChoiceThatWidensOnASpringDoesNotJump()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        string firstName = "All";
+        float before = 0;
+        var app = new SceneApp(ui =>
+        {
+            using (ui.Row(id: 1).Absolute(20, 20).Animate(Theme.Dark.Spring))
+            {
+                // The control moves by exactly what it is in, which alone would have the mark ride along.
+                ui.Box(id: 1).Size(before, 10);
+                using (ui.Segmented(id: 2, label: "View"))
+                {
+                    ui.Segment(firstName, true, Msg.None).Id(1);
+                    ui.Segment("Loaded", false, Msg.None).Id(2);
+                }
+            }
+        });
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 600, Height = 80, Fonts = fonts });
+        host.Settle();
+        int control = host.Elements.ElementOfVisual(host.Find("View", Role.RadioGroup).VisualId);
+        int mark = host.Elements.InspectFirstChild(control) + 1;
+        float narrow = OnScreen(host, mark).Width;
+
+        firstName = "All of them, 1,024";
+        before = 100;
+        app.Rerender();
+        host.Advance(1 / 60f);
+        float started = OnScreen(host, mark).Width;
+        host.Settle();
+        float wide = OnScreen(host, mark).Width;
+        await Assert.That(started).IsGreaterThan(narrow).And.IsLessThan((narrow + wide) / 2);
+    }
+
     private static RectF OnScreen(HeadlessHost host, int visual)
     {
         host.Compositor.TryGetOnScreen(visual, host.Now, out RectF bounds, out _);

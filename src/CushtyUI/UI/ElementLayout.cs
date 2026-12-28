@@ -766,8 +766,8 @@ internal sealed class ElementLayout
         }
 
         int changed = selected >= 0 && line.OptionIndex != selected + 1 ? selected : -1;
-        line.OptionIndex = selected + 1; // remembered: the tab it was last placed under
         Arrange(indicator, rect);
+        line.OptionIndex = selected + 1; // remembered: the tab it was last placed under
         return changed;
     }
 
