@@ -520,7 +520,8 @@ the selected mip's resolution.
 
 Direct3D 11 uploads the selected blocks directly and keeps them for device recovery. `BlockBytes` reports
 their size. Other renderers decode the same mip to RGBA on a worker. A mip over 8 MiB or over four times
-either requested dimension uses the regular RGBA atlas on every renderer.
+either requested dimension uses the regular RGBA atlas on every renderer, and so does a picture drawn at less
+than half its mip's size, which stays smooth that way. Give the size you draw it at to keep the saving.
 
 <a id="web-pages"></a>
 Web pages, drawn by the browser engine the system has (WebView2 on Windows, WKWebView on macOS, WebKitGTK

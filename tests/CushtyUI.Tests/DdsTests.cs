@@ -434,6 +434,63 @@ public class DdsTests
         }
     }
 
+    // White lines four texels wide on black, 32 apart: an even dark grey once they are too fine to see.
+    private static byte[] FineLines(int size)
+    {
+        int across = size / 4;
+        byte[] data = FileWithBlocks(size, size, across * across * 8, Bc1);
+        for (int block = 0; block < across * across; block += 8)
+        {
+            data.AsSpan(148 + (block * 8), 2).Fill(255);
+        }
+
+        return data;
+    }
+
+    [Test]
+    [Arguments(RendererBackend.D3D11)]
+    [Arguments(RendererBackend.Vulkan)]
+    public async Task ALargePictureDrawnSmallHasNoStripes(RendererBackend renderer)
+    {
+        OwnRendererTests.SkipWithout(renderer);
+        using ImageSource image = Ready(ImageSource.FromEncoded(FineLines(2048)));
+        var app = new SceneApp(ui => ui.Image(image, label: "Lines").Absolute(0, 0).Size(60, 60));
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 60, Height = 60, Renderer = renderer });
+        host.Settle();
+        RgbaImage picture = host.Capture();
+        int darkest = 255;
+        int brightest = 0;
+        for (int x = 2; x < 58; x++)
+        {
+            int red = picture.Pixel(x, 30)[0];
+            darkest = Math.Min(darkest, red);
+            brightest = Math.Max(brightest, red);
+        }
+
+        await Assert.That(darkest).IsGreaterThan(0);
+        await Assert.That(brightest - darkest).IsLessThanOrEqualTo(4);
+    }
+
+    [Test]
+    public async Task APictureThatShrinksIsNeverMissing()
+    {
+        OwnRendererTests.SkipWithout(RendererBackend.D3D11);
+        using ImageSource image = Ready(ImageSource.FromEncoded(FineLines(256)));
+        int size = 200;
+        var app = new SceneApp(ui => ui.Image(image, label: "Lines").Absolute(0, 0).Size(size, size));
+        var options = new HeadlessOptions { Width = 200, Height = 200, Renderer = RendererBackend.D3D11 };
+        using var host = new HeadlessHost(app, options);
+        host.Settle();
+        await Assert.That(image.HasPixels).IsFalse(); // near its own size: the blocks alone, nothing decoded
+        size = 40;
+        app.Rerender();
+        host.Pump();
+        await Assert.That(host.Compositor.LastImageCount).IsEqualTo(1);
+        host.Settle();
+        await Assert.That(image.HasPixels).IsTrue();
+        await Assert.That(host.Compositor.LastImageCount).IsEqualTo(1);
+    }
+
     [Test]
     public async Task ImagesAlternateWithTheAtlasAndSurviveDeviceReplacement()
     {

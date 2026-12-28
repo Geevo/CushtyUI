@@ -30,6 +30,9 @@ public sealed partial class ImageSource
         /// <summary>Owned copy of the selected mip for first upload and device recovery.</summary>
         public byte[] Blocks => blocks;
 
+        /// <summary>Whether a window has shown the blocks themselves, so taking them away would leave a gap.</summary>
+        public bool Drawn { get; set; }
+
         public void DecodeInto(Span<byte> pixels) => level.DecodeInto(blocks, pixels);
 
         private ImageLevel[] DecodeLevels() => DecodeForAtlas(level, blocks);
