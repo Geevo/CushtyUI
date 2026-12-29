@@ -21,15 +21,18 @@ internal sealed partial class Compositor
         // An atlas was full and got cleared mid-frame: earlier glyphs or images point at stale texels. Redo once.
         if ((Glyphs != null && Glyphs.Resets != resets) || Images.Resets != imageResets)
         {
-            imageResets = Images.Resets;
-            BuildSceneOnce(scene, time);
-
-            // Cleared again: the images on screen don't fit the atlas together.
-            while (Images.Resets != imageResets && Images.ReduceDetail())
+            bool again;
+            do
             {
+                resets = Glyphs?.Resets ?? 0;
                 imageResets = Images.Resets;
                 BuildSceneOnce(scene, time);
+
+                // Cleared again: the images, or the icons, on screen don't fit their atlas together.
+                again = Images.Resets != imageResets && Images.ReduceDetail();
+                again |= Glyphs != null && Glyphs.Resets != resets && Glyphs.ReduceDetail();
             }
+            while (again);
         }
 
         NeedsRedraw = false;
@@ -40,6 +43,7 @@ internal sealed partial class Compositor
         _sceneTime = time;
         scene.Clear();
         Images.BeginPass();
+        Glyphs?.BeginPass();
         for (int world = 1; world < _worldCount; world++)
         {
             scene.AddTransform(TransformPrimitive.From(_worlds[world].Matrix, _worlds[world].ScreenClip));

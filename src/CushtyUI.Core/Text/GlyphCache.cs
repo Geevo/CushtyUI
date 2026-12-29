@@ -251,10 +251,67 @@ internal sealed class GlyphCache(IGlyphRasterizer rasterizer, int initialSize = 
     public int GlyphCount => _entries.Count;
 
     private readonly Dictionary<(int Path, int ScaleQ), GlyphEntry> _paths = [];
+
+    // The longest side a path's raster may have, halved while one frame's paths don't fit the page together, and what
+    // the last pass asked for: the longest side, and the texels of all of them at full size.
+    private int _longestSide = int.MaxValue;
+    private float _longestWanted;
+    private float _texelsWanted;
+    private float _texelsTooMany;
+    private const int SmallestLimit = 64; // icons under this aren't what fills a page
     private CushtyUI.Imaging.PathRasterizer? _pathRasterizer;
 
     /// <summary>Vector paths rasterized and cached (one per path and size).</summary>
     public int PathCount => _paths.Count;
+
+    /// <summary>
+    /// Starts a pass over the frame's paths. Full detail comes back once the last pass wanted clearly less than what
+    /// didn't fit: at once, a window near the limit would clear the page each frame.
+    /// </summary>
+    public void BeginPass()
+    {
+        if (_longestSide != int.MaxValue && _texelsWanted < _texelsTooMany * 3 / 4)
+        {
+            _longestSide = int.MaxValue;
+            Clear(); // the paths in it are the small ones
+        }
+
+        _texelsWanted = 0;
+        _longestWanted = 0;
+    }
+
+    /// <summary>
+    /// After a pass from a cleared page that filled it again: halves the largest paths, which are then scaled up. False
+    /// when they are too small to be what fills it.
+    /// </summary>
+    public bool ReduceDetail()
+    {
+        int longest = (int)MathF.Min(_longestSide, _longestWanted) / 2;
+        if (longest < SmallestLimit)
+        {
+            return false;
+        }
+
+        _texelsTooMany = _texelsWanted;
+        _longestSide = longest;
+        Clear();
+        return true;
+    }
+
+    private GlyphEntry Wanted(in GlyphEntry entry)
+    {
+        float width = entry.Width * entry.Scale, height = entry.Height * entry.Scale;
+        _texelsWanted += width * height;
+        _longestWanted = MathF.Max(_longestWanted, MathF.Max(width, height));
+        return entry;
+    }
+
+    // Whether a path's raster is one the page can hold, and no longer than the frame's paths may be just now.
+    private bool Fits(AtlasPage page, int width, int height) =>
+        page.CanEverFit(width, height) && Math.Max(width, height) <= _longestSide;
+
+    // The side a path that doesn't is drawn from, less the rasterizer's pixel of antialiasing round it.
+    private float SmallerSide(AtlasPage page) => Math.Min(page.LargestScaled, _longestSide) - 2;
 
     /// <summary>
     /// Looks up or rasterizes a <see cref="CushtyUI.Imaging.VectorPath"/> at <paramref name="scale"/> physical px per
@@ -269,7 +326,7 @@ internal sealed class GlyphCache(IGlyphRasterizer rasterizer, int initialSize = 
         var key = (pathId, (int)MathF.Round(scale * steps));
         if (_paths.TryGetValue(key, out GlyphEntry entry))
         {
-            return entry;
+            return Wanted(entry);
         }
 
         entry = default;
@@ -283,12 +340,12 @@ internal sealed class GlyphCache(IGlyphRasterizer rasterizer, int initialSize = 
             CushtyUI.Imaging.PathRasterizer rasterizer = _pathRasterizer;
             float asked = key.Item2 / steps, drawn = asked;
             bool drawsSomething = rasterizer.Rasterize(path, drawn, out int left, out int top);
-            if (drawsSomething && !Gray.CanEverFit(rasterizer.Width, rasterizer.Height))
+            if (drawsSomething && !Fits(Gray, rasterizer.Width, rasterizer.Height))
             {
                 // As a glyph too big for the page is: from a smaller raster, scaled up. A path scales exactly, so
                 // once is enough; the margin is the rasterizer's pixel of antialiasing round it.
                 Oversized++;
-                drawn *= (Gray.LargestScaled - 2) / (float)Math.Max(rasterizer.Width, rasterizer.Height);
+                drawn *= SmallerSide(Gray) / Math.Max(rasterizer.Width, rasterizer.Height);
                 drawsSomething = rasterizer.Rasterize(path, drawn, out left, out top)
                     && Gray.CanEverFit(rasterizer.Width, rasterizer.Height);
             }
@@ -318,7 +375,7 @@ internal sealed class GlyphCache(IGlyphRasterizer rasterizer, int initialSize = 
             _lookupGrowths++;
         }
 
-        return entry;
+        return Wanted(entry);
     }
 
     // Steps a unit of scale is rounded to: rounding moves each side by up to extent / (2 · steps) px, so twice the
@@ -356,11 +413,11 @@ internal sealed class GlyphCache(IGlyphRasterizer rasterizer, int initialSize = 
         }
 
         AtlasPage page = Color ??= new AtlasPage(4, _colorInitialSize, _colorMaxSize);
-        if (!page.CanEverFit(width, height))
+        if (!Fits(page, width, height))
         {
             // From a smaller raster, scaled up, as a path alone is.
             Oversized++;
-            float smaller = scale * (page.LargestScaled - 2) / Math.Max(width, height);
+            float smaller = scale * SmallerSide(page) / Math.Max(width, height);
             GlyphEntry drawn = RasterizeLayers(icon, smaller);
             return drawn.Width == 0 ? default : drawn with { Scale = drawn.Scale * scale / smaller };
         }
