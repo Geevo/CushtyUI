@@ -56,7 +56,8 @@ internal sealed class NamedFonts(FontLibrary library)
         bool isFile = IsFile(name);
         string? file = isFile ? FontLibrary.Existing(name) ?? name : AndroidFonts.FileOf(name);
         FontLocation? found = file is null ? InSystem(name, bold: false, italic: false) : InFolder(file);
-        if (found is not { } regular || _faces.Length + Styles > MostFaces || !Opens(regular, out bool leans))
+        if (found is not { } regular || _faces.Length + Styles > MostFaces
+            || !Opens(regular, out bool leans, out bool emoji))
         {
             return NotFound;
         }
@@ -69,7 +70,7 @@ internal sealed class NamedFonts(FontLibrary library)
         float weight = isFile ? 0 : RegularWeight;
         bool leanItalic = !leans && italic == regular;
         bool leanBoldItalic = !leans && (boldItalic == regular || boldItalic == bold);
-        int first = library.AddNamed(regular, weight, oblique: false);
+        int first = library.AddNamed(regular, weight, oblique: false, emoji);
         int[] added =
         [
             first,
@@ -86,11 +87,11 @@ internal sealed class NamedFonts(FontLibrary library)
             FontLocation? style = file is null
                 ? InSystem(name, isBold, isItalic)
                 : InFolder(FontLibrary.StyleBeside(file, isBold, isItalic));
-            return style is { } there && Opens(there, out _) ? style : null;
+            return style is { } there && Opens(there, out _, out _) ? style : null;
         }
 
         int Face(FontLocation at, float faceWeight, bool oblique) =>
-            library.AddNamed(at, faceWeight, oblique) is var face and >= 0 ? face : first;
+            library.AddNamed(at, faceWeight, oblique, emoji) is var face and >= 0 ? face : first;
     }
 
     private static bool IsFile(string name)
@@ -120,17 +121,25 @@ internal sealed class NamedFonts(FontLibrary library)
         return library.Config?.Match(family, bold, italic);
     }
 
-    // Whether the font can be read, as a file of that name may be anything, and whether it leans already.
-    private static bool Opens(FontLocation font, out bool leans)
+    // Whether the font can be read, as a file of that name may be anything, whether it leans already, and whether it is
+    // an emoji font: one with faces that are in colour, or with no letters beside them.
+    private static bool Opens(FontLocation font, out bool leans, out bool emoji)
     {
-        leans = false;
+        leans = emoji = false;
         if (MappedFontFile.Open(font.Path) is not { } file)
         {
             return false;
         }
 
         FontFace? face = FontFace.Open(file.Memory, font.FaceIndex, out _);
-        leans = face is not null && (face.StyleFlags & FontStyleFlags.Italic) != 0;
+        if (face is not null)
+        {
+            const uint GrinningFace = 0x1F600;
+            leans = (face.StyleFlags & FontStyleFlags.Italic) != 0;
+            emoji = face.GlyphIndex(GrinningFace) != 0
+                && (face.HasColorGlyphs || face.HasColorBitmaps || face.GlyphIndex('a') == 0);
+        }
+
         file.Release();
         return face is not null;
     }

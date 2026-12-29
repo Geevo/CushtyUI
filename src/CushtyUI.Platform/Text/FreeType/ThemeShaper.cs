@@ -2,10 +2,10 @@ namespace CushtyUI.Text.FreeType;
 
 /// <summary>
 /// The shaper of a window whose theme chooses its own fonts: the app's one shaper, with the theme's faces in place of
-/// the UI's while it works for that window. Two windows with different fonts so share its buffers and the faces it has
-/// open.
+/// the UI's, and its fallbacks, while it works for that window. Two windows with different fonts so share its buffers
+/// and the faces it has open.
 /// </summary>
-internal sealed class ThemeShaper(FontShaper shaper, int[] faces) : ITextShaper
+internal sealed class ThemeShaper(FontShaper shaper, int[] faces, WindowFallbacks? fallbacks) : ITextShaper
 {
     ITextShaper ITextShaper.WithFonts(UiFontFiles? fonts) => shaper.WithFonts(fonts);
 
@@ -20,6 +20,7 @@ internal sealed class ThemeShaper(FontShaper shaper, int[] faces) : ITextShaper
     void ITextShaper.FindFonts(ReadOnlySpan<char> text, FontId font)
     {
         shaper.Faces = faces;
+        shaper.Fallbacks = fallbacks;
         try
         {
             ((ITextShaper)shaper).FindFonts(text, font);
@@ -34,6 +35,7 @@ internal sealed class ThemeShaper(FontShaper shaper, int[] faces) : ITextShaper
     ITextShaper? ITextShaper.ForAnotherThread()
     {
         shaper.Faces = faces;
+        shaper.Fallbacks = fallbacks;
         try
         {
             return ((ITextShaper)shaper).ForAnotherThread();
@@ -47,6 +49,7 @@ internal sealed class ThemeShaper(FontShaper shaper, int[] faces) : ITextShaper
     public FontMetrics GetMetrics(FontId font, float size)
     {
         shaper.Faces = faces;
+        shaper.Fallbacks = fallbacks;
         try
         {
             return shaper.GetMetrics(font, size);
@@ -60,6 +63,7 @@ internal sealed class ThemeShaper(FontShaper shaper, int[] faces) : ITextShaper
     public DecorationMetrics GetDecorationMetrics(FontId font, float size)
     {
         shaper.Faces = faces;
+        shaper.Fallbacks = fallbacks;
         try
         {
             return shaper.GetDecorationMetrics(font, size);
@@ -73,6 +77,7 @@ internal sealed class ThemeShaper(FontShaper shaper, int[] faces) : ITextShaper
     public int Shape(ReadOnlySpan<char> text, FontId font, float size, ref ShapedGlyph[] glyphs)
     {
         shaper.Faces = faces;
+        shaper.Fallbacks = fallbacks;
         try
         {
             return shaper.Shape(text, font, size, ref glyphs);
@@ -90,6 +95,7 @@ internal sealed class ThemeShaper(FontShaper shaper, int[] faces) : ITextShaper
         ReadOnlySpan<char> text, ReadOnlySpan<TextRun> runs, TextDirection direction, ref ShapedGlyph[] glyphs)
     {
         shaper.Faces = faces;
+        shaper.Fallbacks = fallbacks;
         try
         {
             return shaper.Shape(text, runs, direction, ref glyphs);

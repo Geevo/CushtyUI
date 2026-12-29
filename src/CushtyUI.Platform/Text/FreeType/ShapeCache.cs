@@ -27,6 +27,7 @@ internal sealed class ShapeCache
     {
         public int Hash;
         public int Font;
+        public int Fallbacks;
         public float Size;
         public TextDirection Direction;
         public uint Language;
@@ -52,12 +53,12 @@ internal sealed class ShapeCache
     public int Added { get; private set; }
 
     /// <summary>
-    /// Copies the glyphs kept for <paramref name="text"/> in <paramref name="run"/>'s font and size into
-    /// <paramref name="glyphs"/>, growing it if needed: false if there are none.
+    /// Copies the glyphs kept for <paramref name="text"/> in <paramref name="run"/>'s font and size, with those
+    /// fallbacks, into <paramref name="glyphs"/>, growing it if needed: false if there are none.
     /// </summary>
     public bool TryGet(
-        ReadOnlySpan<char> text, TextRun run, TextDirection direction, ref ShapedGlyph[] glyphs, out int count,
-        out bool rightToLeft)
+        ReadOnlySpan<char> text, TextRun run, int fallbacks, TextDirection direction, ref ShapedGlyph[] glyphs,
+        out int count, out bool rightToLeft)
     {
         int hash = Hash(text, run, direction);
         int mask = _slots.Length - 1;
@@ -65,7 +66,8 @@ internal sealed class ShapeCache
         {
             ref Entry entry = ref _entries[_slots[slot] - 1];
             bool same = entry.Hash == hash && entry.Font == run.Font.Value && entry.Size == run.Size
-                && entry.Direction == direction && entry.Language == LanguageOf(run)
+                && entry.Fallbacks == fallbacks && entry.Direction == direction
+                && entry.Language == LanguageOf(run)
                 && _chars.AsSpan(entry.CharStart, entry.CharLength).SequenceEqual(text);
             if (!same)
             {
@@ -93,8 +95,8 @@ internal sealed class ShapeCache
     /// Keeps the glyphs <paramref name="text"/> shaped to, unless it's longer than <see cref="MaxText"/>.
     /// </summary>
     public void Add(
-        ReadOnlySpan<char> text, TextRun run, TextDirection direction, ReadOnlySpan<ShapedGlyph> glyphs,
-        bool rightToLeft)
+        ReadOnlySpan<char> text, TextRun run, int fallbacks, TextDirection direction,
+        ReadOnlySpan<ShapedGlyph> glyphs, bool rightToLeft)
     {
         if (text.Length > MaxText || glyphs.Length > MaxText * 2)
         {
@@ -113,6 +115,7 @@ internal sealed class ShapeCache
         {
             Hash = hash,
             Font = run.Font.Value,
+            Fallbacks = fallbacks,
             Size = run.Size,
             Direction = direction,
             Language = LanguageOf(run),

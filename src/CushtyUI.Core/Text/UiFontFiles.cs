@@ -48,4 +48,65 @@ public sealed record UiFontFiles
 
     /// <summary>The monospace family's bold italic, id 7, as <see cref="MonospaceBold"/> is found.</summary>
     public string? MonospaceBoldItalic { get; init; }
+
+    /// <summary>
+    /// The fonts looked in, in this order, for the characters a text's own font lacks (Chinese, Japanese, emoji),
+    /// before any the system would choose: files or families, <c>["Noto Sans SC", "Fonts/Icons.ttf"]</c>. Bold and
+    /// italic text takes a family's own bold and italic. One that isn't there is passed over, and an empty list
+    /// leaves out the app's own.
+    /// </summary>
+    public IReadOnlyList<string>? Fallbacks
+    {
+        get => _fallbacks.Names;
+        init => _fallbacks = new FontNames(value);
+    }
+
+    /// <summary>
+    /// The same for monospace text, a code editor's say; left out, it looks in <see cref="Fallbacks"/>.
+    /// </summary>
+    public IReadOnlyList<string>? MonospaceFallbacks
+    {
+        get => _monospaceFallbacks.Names;
+        init => _monospaceFallbacks = new FontNames(value);
+    }
+
+    private readonly FontNames _fallbacks;
+    private readonly FontNames _monospaceFallbacks;
+
+    // Equal by the names in it: a theme made again with the same fonts then doesn't lay every text out again.
+    private readonly struct FontNames(IReadOnlyList<string>? names) : IEquatable<FontNames>
+    {
+        public IReadOnlyList<string>? Names { get; } = names;
+
+        public bool Equals(FontNames other)
+        {
+            if (Names is null || other.Names is null || Names.Count != other.Names.Count)
+            {
+                return Names is null && other.Names is null;
+            }
+
+            for (int i = 0; i < Names.Count; i++)
+            {
+                if (Names[i] != other.Names[i])
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        public override bool Equals(object? obj) => obj is FontNames other && Equals(other);
+
+        public override int GetHashCode()
+        {
+            var hash = new HashCode();
+            for (int i = 0; i < (Names?.Count ?? 0); i++)
+            {
+                hash.Add(Names![i]);
+            }
+
+            return hash.ToHashCode();
+        }
+    }
 }

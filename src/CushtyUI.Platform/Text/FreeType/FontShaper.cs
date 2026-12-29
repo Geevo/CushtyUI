@@ -29,15 +29,19 @@ internal sealed unsafe class FontShaper : ITextShaper, IDisposable
     private sbyte[] _levels = new sbyte[64];
     private int _codePointCount;
 
-    // Fallback font per codepoint the requested font lacks (-1: none found). Bounded by the characters used.
-    private readonly Dictionary<uint, int> _fallback = [];
+    // Where the characters the font being shaped lacks are looked for: the library's fallbacks alone, or a window's
+    // own list for that font first.
+    private FallbackFonts _libraryFallbacks = new([]);
+    private FallbackFonts _fallbacks;
 
-    // The library's generation the misses in _fallback were found in: a newer one looks for them again.
-    private int _fallbackGeneration;
+    // Every list a window asked for, so that changing back to one finds what it found before.
+    private readonly List<WindowFallbacks> _windowFallbacks = [];
 
     internal FontShaper(FontLibrary library)
     {
         _library = library;
+        _fallbacks = _libraryFallbacks;
+        _ownFallbacks = library.OwnFallbacks is { } listed ? Listing(listed) : null;
         UseOwnFaces();
         WordBoundaries.Breaker ??= new UnicodeWordBreaker();
     }
@@ -90,8 +94,37 @@ internal sealed unsafe class FontShaper : ITextShaper, IDisposable
     /// </summary>
     internal int[]? Faces { get; set; }
 
-    /// <summary>Has the UI's ids stand for the app's own fonts again.</summary>
-    internal void UseOwnFaces() => Faces = _library.OwnFaces;
+    /// <summary>
+    /// The fallbacks of the window being laid out, where its theme or the app lists any; null for the library's alone.
+    /// </summary>
+    internal WindowFallbacks? Fallbacks { get; set; }
+
+    private readonly WindowFallbacks? _ownFallbacks;
+
+    /// <summary>Has the UI's ids stand for the app's own fonts again, with the app's own fallbacks.</summary>
+    internal void UseOwnFaces()
+    {
+        Faces = _library.OwnFaces;
+        Fallbacks = _ownFallbacks;
+    }
+
+    private void UseFallbacksOf(FontId font) => _fallbacks = Fallbacks?.Of(font) ?? _libraryFallbacks;
+
+    private WindowFallbacks Listing(int[][] listed)
+    {
+        foreach (WindowFallbacks known in _windowFallbacks)
+        {
+            if (known.Lists(listed))
+            {
+                return known;
+            }
+        }
+
+        var added = new WindowFallbacks(
+            _windowFallbacks.Count + 1, Array.ConvertAll(listed, fonts => new FallbackFonts(fonts)));
+        _windowFallbacks.Add(added);
+        return added;
+    }
 
     private int Index(FontId id)
     {
@@ -133,7 +166,8 @@ internal sealed unsafe class FontShaper : ITextShaper, IDisposable
             any |= faces[id] != own;
         }
 
-        return any ? new ThemeShaper(this, faces) : this;
+        WindowFallbacks? fallbacks = _library.FallbacksOf(fonts) is { } listed ? Listing(listed) : null;
+        return any || fallbacks != _ownFallbacks ? new ThemeShaper(this, faces, fallbacks) : this;
     }
 
     // A font at a size: its scale is the size in 64ths of a pixel, as positions come back in.
@@ -185,17 +219,21 @@ internal sealed unsafe class FontShaper : ITextShaper, IDisposable
     /// <summary>
     /// Whether a registered font has a glyph for <paramref name="codepoint"/> (directly or by fallback).
     /// </summary>
-    public bool CanRender(uint codepoint, FontId font) => Covers(Index(font), codepoint) || FallbackFor(codepoint) >= 0;
+    public bool CanRender(uint codepoint, FontId font)
+    {
+        UseFallbacksOf(font);
+        return Covers(Index(font), codepoint) || FallbackFor(codepoint) >= 0;
+    }
 
     // The fallback font for a codepoint the requested font lacks, or -1.
     private int FallbackFor(uint codepoint)
     {
-        if (_fallbackGeneration != _library.Generation)
+        if (_fallbacks.Generation != _library.Generation)
         {
             ForgetMisses();
         }
 
-        if (_fallback.TryGetValue(codepoint, out int font))
+        if (_fallbacks.Found.TryGetValue(codepoint, out int font))
         {
             return font;
         }
@@ -211,7 +249,7 @@ internal sealed unsafe class FontShaper : ITextShaper, IDisposable
 
             if (font >= 0)
             {
-                _fallback[codepoint] = font;
+                _fallbacks.Found[codepoint] = font;
                 return font;
             }
         }
@@ -229,13 +267,14 @@ internal sealed unsafe class FontShaper : ITextShaper, IDisposable
             font = ScanFallbacks(codepoint, emojiFonts: true);
         }
 
-        _fallback[codepoint] = font;
+        _fallbacks.Found[codepoint] = font;
         return font;
     }
 
     void ITextShaper.FindFonts(ReadOnlySpan<char> text, FontId font)
     {
         int primary = Index(font);
+        UseFallbacksOf(font);
         var seen = new bool[char.MaxValue + 1];
         for (int i = 0; i < text.Length; i++)
         {
@@ -271,15 +310,11 @@ internal sealed unsafe class FontShaper : ITextShaper, IDisposable
     {
         var other = new FontShaper(_library)
         {
-            _fallbackGeneration = _fallbackGeneration,
             _emojiDiscovered = _emojiDiscovered,
+            _libraryFallbacks = _libraryFallbacks.Copy(),
             Faces = Faces,
+            Fallbacks = Fallbacks?.Copy(),
         };
-        foreach ((uint codepoint, int font) in _fallback)
-        {
-            other._fallback.Add(codepoint, font);
-        }
-
         return other;
     }
 
@@ -310,12 +345,12 @@ internal sealed unsafe class FontShaper : ITextShaper, IDisposable
     // The system's fonts changed (RefreshFallbacks): the characters no font had are looked for again.
     private void ForgetMisses()
     {
-        _fallbackGeneration = _library.Generation;
-        foreach ((uint codepoint, int font) in _fallback)
+        _fallbacks.Generation = _library.Generation;
+        foreach ((uint codepoint, int font) in _fallbacks.Found)
         {
             if (font < 0)
             {
-                _fallback.Remove(codepoint);
+                _fallbacks.Found.Remove(codepoint);
             }
         }
 
@@ -328,6 +363,15 @@ internal sealed unsafe class FontShaper : ITextShaper, IDisposable
     // emojiFonts: true = only emoji fonts, false = only other fonts, null = any.
     private int ScanFallbacks(uint codepoint, bool? emojiFonts)
     {
+        foreach (int font in _fallbacks.Listed)
+        {
+            bool isOfKind = emojiFonts is not bool wanted || _library[font].Emoji == wanted;
+            if (isOfKind && Covers(font, codepoint))
+            {
+                return font;
+            }
+        }
+
         for (int i = 0; i < _library.Count; i++)
         {
             bool kindMatches = emojiFonts is not bool emoji || _library[i].Emoji == emoji;
@@ -437,14 +481,15 @@ internal sealed unsafe class FontShaper : ITextShaper, IDisposable
         }
 
         TextRun run = Faces is null ? runs[0] : WithFace(runs[0]);
-        if (_cache.TryGet(text, run, direction, ref glyphs, out int kept, out bool rightToLeft))
+        int fallbacks = Fallbacks?.Number ?? 0;
+        if (_cache.TryGet(text, run, fallbacks, direction, ref glyphs, out int kept, out bool rightToLeft))
         {
             LastParagraphRtl = rightToLeft;
             return kept;
         }
 
         int count = ShapeText(text, runs, direction, ref glyphs);
-        _cache.Add(text, run, direction, glyphs.AsSpan(0, count), LastParagraphRtl);
+        _cache.Add(text, run, fallbacks, direction, glyphs.AsSpan(0, count), LastParagraphRtl);
         return count;
     }
 
@@ -492,6 +537,7 @@ internal sealed unsafe class FontShaper : ITextShaper, IDisposable
             }
 
             int primary = Index(runs[style].Font);
+            UseFallbacksOf(runs[style].Font);
             float size = runs[style].Size;
             _language = runs[style].Language != 0 ? runs[style].Language : TextLanguage.App;
             int styleEnd = style < runs.Length - 1 ? runs[style].End : int.MaxValue;

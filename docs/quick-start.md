@@ -424,6 +424,9 @@ means the dialog's element (`click "Refund" button`).
   Every text of the window takes them at once, and `Fonts = null` gives the app's own back. `Theme = Theme with { ... }`
   keeps the theme there is, following the OS or not.
   One installed on the system goes by its name, `new UiFontFiles { Regular = "Georgia" }`, its bold and italic with it.
+  Characters a font lacks, Chinese or Japanese say, come from the first of its `Fallbacks` that has them:
+  `new UiFontFiles { Regular = "Georgia", Fallbacks = ["Noto Sans SC", "Noto Sans JP"] }`, and `MonospaceFallbacks`
+  for code.
 - The desktop blurred behind a toolbar or side panel: `new WindowOptions { Title = "Notes", DesktopBlur = true }`, and it
   shows wherever nothing is filled. Solid where the system can't. `Theme = Theme with { DesktopTint = 0.7f }` shows more.
 - One text in a font of its own: `Text("Chapter one").Font("Georgia")`, a family installed on the system, or

@@ -174,6 +174,13 @@ the state changes, so none re-runs `Render`.
   beside its regular file. A theme carries its fonts itself, so give them to each one the app switches between; on one
   that follows the OS (`Theme.System`, a `Theme.Follow`) `with { Fonts = ... }` sets both. A font's files stay open
   once used, so changing back is quick. In a browser the text keeps the browser's fonts.
+- **Fallback fonts, in your order**: `Fallbacks = ["Noto Sans SC", "Fonts/Icons.ttf"]` in the same `UiFontFiles`, the
+  app's or a theme's, are looked in one after the other for the characters a text's font lacks, before any the system
+  would choose, and `MonospaceFallbacks` is a list of its own for monospace text, a code editor's say. Changed with
+  the theme, they change the text on show. Bold and italic text takes a family's own bold and italic; a font that
+  isn't there is passed over; an emoji font draws the emoji wherever it is in the list. A theme's list takes the place
+  of the app's, and an empty one leaves it out. `fonts.AddFallback(path)` in `DesktopOptions.AddFonts` adds one for
+  every text of the app, looked in after these.
 - **Any text can have a font of its own**: `Text("Chapter one").Font("Georgia")` names a family installed on the
   system, `.Font("Fonts/Lora.ttf")` a file of the app's own (`.ttf`, `.otf` or `.ttc`), and on a container either is
   the font of the text in it that names no other, a menu's and a dialog's opened inside it too. A file is looked for

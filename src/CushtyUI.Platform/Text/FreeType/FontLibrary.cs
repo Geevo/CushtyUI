@@ -103,7 +103,9 @@ public sealed class FontLibrary : IDisposable
 
     /// <summary>
     /// Registers a font used only for characters the requested font lacks. Returns false if it can't be read.
-    /// <paramref name="emoji"/> marks an emoji font: emoji (and characters followed by U+FE0F) prefer it.
+    /// <paramref name="emoji"/> marks an emoji font: emoji (and characters followed by U+FE0F) prefer it. Every text
+    /// of the app falls back to it, so call it as the app starts; <see cref="UiFontFiles.Fallbacks"/> lists fonts in
+    /// an order of their own, for a theme or for monospace text, and can be changed while the app runs.
     /// </summary>
     public bool AddFallback(string path, int faceIndex = 0, bool emoji = false)
         => AddCore(path, faceIndex, fallback: true, emoji) >= 0;
@@ -144,14 +146,18 @@ public sealed class FontLibrary : IDisposable
                     && _fonts[i].NoLigatures == noLigatures
                     && _fonts[i].Oblique == oblique
                     && _fonts[i].Weight == weight;
-                if (same)
+                // A glyph of ids 0 to 7 is drawn in the window's own face of that id, which a theme can change: one of
+                // those is a font of its own as a fallback.
+                bool isUiFace = i < UiFaces && !_fonts[i].Fallback;
+                if (same && !(fallback && isUiFace))
                 {
-                    // Only the shaper (the thread calling this) reads Emoji; the other fields are unchanged.
-                    if (emoji && !_fonts[i].Emoji)
+                    // Only the shaper (the thread calling this) reads these two; the other fields are unchanged.
+                    if ((emoji && !_fonts[i].Emoji) || (fallback && !_fonts[i].Fallback))
                     {
                         _fonts[i] = _fonts[i] with
                         {
-                            Emoji = true
+                            Emoji = emoji || _fonts[i].Emoji,
+                            Fallback = fallback || _fonts[i].Fallback,
                         };
                     }
 
@@ -248,6 +254,8 @@ public sealed class FontLibrary : IDisposable
         {
             library.OwnFaces = library.FacesOf(asked);
         }
+
+        library.UseFallbacks(asked);
 
         return library;
     }
@@ -347,6 +355,54 @@ public sealed class FontLibrary : IDisposable
         return faces;
     }
 
+    private UiFontFiles? _own;
+
+    /// <summary>The fallbacks the app lists for itself, as <see cref="FallbacksOf"/> gives them.</summary>
+    internal int[][]? OwnFallbacks { get; private set; }
+
+    /// <summary>Takes the fallbacks <paramref name="app"/> lists for the app's own.</summary>
+    internal void UseFallbacks(UiFontFiles? app)
+    {
+        _own = app;
+        OwnFallbacks = FallbacksOf(app ?? new UiFontFiles());
+    }
+
+    /// <summary>
+    /// The fonts a window looks in for the characters its text's font lacks, by that font's id (0 to 7): a theme's
+    /// lists, or the app's own where it leaves one out; null where neither has any. Each is in the text's own style.
+    /// </summary>
+    internal int[][]? FallbacksOf(UiFontFiles chosen)
+    {
+        IReadOnlyList<string>? text = chosen.Fallbacks ?? _own?.Fallbacks;
+        IReadOnlyList<string>? monospace = chosen.MonospaceFallbacks ?? _own?.MonospaceFallbacks ?? text;
+        if (text is not { Count: > 0 } && monospace is not { Count: > 0 })
+        {
+            return null;
+        }
+
+        var listed = new int[UiFaces][];
+        for (int id = 0; id < UiFaces; id++)
+        {
+            listed[id] = Listed(id < FontId.Monospace.Value ? text : monospace, style: id % FontId.Monospace.Value);
+        }
+
+        return listed;
+    }
+
+    private int[] Listed(IReadOnlyList<string>? names, int style)
+    {
+        var fonts = new List<int>();
+        foreach (string name in names ?? [])
+        {
+            if (Named.Find(name) is { } regular)
+            {
+                fonts.Add(Named.FaceOf(new FontId(regular.Value + style)));
+            }
+        }
+
+        return [.. fonts];
+    }
+
     // A glyph says which font it is drawn with by its id, and 0 to 7 there mean the window's own faces: any other has
     // to come after them. In a library of fewer an id past the last is the regular, as added here.
     private void FillUiFaces()
@@ -366,11 +422,11 @@ public sealed class FontLibrary : IDisposable
     internal NamedFonts Named => _named ?? Interlocked.CompareExchange(ref _named, new(this), null) ?? _named;
 
     /// <summary>A style of a family asked for by name: its index here, or -1 where its file can't be read.</summary>
-    internal int AddNamed(FontLocation font, float weight, bool oblique)
+    internal int AddNamed(FontLocation font, float weight, bool oblique, bool emoji)
     {
         FillUiFaces();
         return AddCore(
-            font.Path, font.FaceIndex, fallback: false, oblique: oblique, reuseFrom: UiFaces, weight: weight);
+            font.Path, font.FaceIndex, fallback: false, emoji, oblique: oblique, reuseFrom: UiFaces, weight: weight);
     }
 
     /// <summary>The file of a family's style beside its regular one, by the usual names; null without one.</summary>
