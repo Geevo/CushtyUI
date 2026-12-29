@@ -420,6 +420,9 @@ means the dialog's element (`click "Refund" button`).
   `Theme = Theme.Dark with { Fonts = new UiFontFiles { Regular = "Fonts/Lora.ttf", Bold = "Fonts/Lora-Bold.ttf" } };`.
   Every text of the window takes them at once, and `Fonts = null` gives the app's own back. Following the OS, both
   themes have them: `Theme.Follow(Theme.Light with { Fonts = fonts }, Theme.Dark with { Fonts = fonts })`.
+- One text in a font of its own: `Text("Chapter one").Font("Georgia")`, a family installed on the system, or
+  `.Font("Fonts/Lora.ttf")`, a file shipped with the app; `using (Column().Font("Georgia"))` for all the text in it.
+  `.Bold()` and `.Italic()` take that family's own faces. A font that isn't there leaves the app's.
 - Text with values in it, formatted into the render's own text with nothing allocated: `Text($"{n} items")`, and
   any control taking one text, `MenuItem($"Add {word}", AddCommand)`, `DialogTitle($"Save {name}?")`, and a name,
   `label: $"Remove {name}"` (one chosen between two, `.Label(busy ? "..." : Format($"..."))`); a format

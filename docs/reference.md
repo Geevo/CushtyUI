@@ -173,6 +173,14 @@ the state changes, so none re-runs `Render`.
   carries its fonts itself, so give them to each one the app switches between, both of a `Theme.Follow` included
   (`Theme.System with { ... }` is no longer the pair it follows). A font's files stay open once used, so changing
   back is quick. In a browser the text keeps the browser's fonts.
+- **Any text can have a font of its own**: `Text("Chapter one").Font("Georgia")` names a family installed on the
+  system, `.Font("Fonts/Lora.ttf")` a file of the app's own (`.ttf`, `.otf` or `.ttc`), and on a container either is
+  the font of the text in it that names no other. `.Bold()` and `.Italic()` take the family's own faces, a file's from
+  those beside it (`Lora-Bold.ttf`, `Lora-Italic.ttf`, `Lora-BoldItalic.ttf`); with no italic the letters lean, and
+  with no bold they stay as they are. A font that isn't there leaves the text in the app's, and only the fonts an app
+  ships are sure to be on every machine. A name is looked up once, the first time it's drawn, so one installed after
+  that is found when the app next starts. The theme's fonts don't change such a text. In a browser it keeps the
+  browser's font.
 - **The system's reduced motion and text size apply by themselves**: on Linux from the settings portal
   (`reduced-motion`, GNOME's `enable-animations` and `text-scaling-factor`, which KDE's portal answers too), on
   Windows from Animation effects and Text size, read again as a window is activated. Every text's size is the
