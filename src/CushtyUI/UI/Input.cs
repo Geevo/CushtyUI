@@ -32,7 +32,8 @@ public class PointerDrag
 
     /// <summary>
     /// Takes presses of the given buttons. A press it takes starts a drag in place of the button's usual action,
-    /// such as opening a context menu or scrolling with the middle button.
+    /// such as opening a context menu or scrolling with the middle button. A control inside keeps the presses it
+    /// answers itself: its click, its middle click, its context menu.
     /// </summary>
     public PointerDrag(params ReadOnlySpan<PointerButton> buttons)
     {

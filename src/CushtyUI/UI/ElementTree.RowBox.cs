@@ -67,7 +67,7 @@ internal sealed partial class ElementTree<TMsg>
 
             if (IsListRow(node))
             {
-                if (_nodes[node].Draggable || HandlerAbove(node, InputKind.Drag) == node)
+                if (_nodes[node].Draggable || DragAbove(node, PointerButton.Left) == node)
                 {
                     return false; // the row is dragged itself
                 }

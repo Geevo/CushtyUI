@@ -339,9 +339,11 @@ the state changes, so none re-runs `Render`.
     `Button` and `Modifiers` stay as they were at the press, even on a `Cancelled` Up (Escape, the window losing
     the pointer, or the element going, disabled or under a modal). `new PointerDrag()` takes the main button.
     To pan with the wheel pressed and draw with the main button, use
-    `new PointerDrag(PointerButton.Left, PointerButton.Middle)` and read `Button` in the command. A button the
-    drag takes starts it in place of its usual action, such as middle-click scrolling. Only that button's release
-    ends the hold. With an `.OnClick` too, a main-button press that moves 4 or more is no click;
+    `new PointerDrag(PointerButton.Left, PointerButton.Middle)` and read `Button` in the command. A button the drag
+    takes starts it in place of its usual action, such as middle-click scrolling. What lies on the element keeps the
+    presses it answers itself, so a board pans from on top of a button with the wheel pressed, and a card with its
+    own `.OnContextMenu` still opens it. Only the button that started the drag ends the hold. With an `.OnClick`
+    too, a main-button press that moves 4 or more is no click;
     `.OnPointerMove`, `.OnWheel`, `.OnDoubleClick`,
     `.Cursor(PointerCursor.Grab)`;
   - `.OnText(TextState, command)`: the characters typed, from the keyboard or an input method, while it or anything in

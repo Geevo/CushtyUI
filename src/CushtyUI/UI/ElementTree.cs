@@ -3078,7 +3078,7 @@ internal sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree
     {
         if (float.IsNaN(y))
         {
-            y = MiddleY(HandlerAbove(_nodes.OfVisual(hitVisualId), InputKind.Drag));
+            y = MiddleY(DragAbove(_nodes.OfVisual(hitVisualId), PointerButton.Left));
         }
 
         var press = new PlatformEvent { X = x, Y = y, Button = PointerButton.Left, Clicks = 1 };

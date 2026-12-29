@@ -48,22 +48,54 @@ internal sealed partial class ElementTree<TMsg>
             {
                 return node;
             }
+        }
 
-            if (kind == InputKind.Drag && (_nodes[node].HasClick || _nodes[node].Draggable || IsListRow(node)))
+        return -1;
+    }
+
+    // What a press of this button drags: the nearest that takes it, unless something nearer has its own use for that
+    // button. So a board can be panned with the middle button from on top of the buttons and cards on it.
+    private int DragAbove(int node, PointerButton button)
+    {
+        for (; node >= 0; node = _nodes[node].Parent)
+        {
+            if (_nodes[node].Disabled)
             {
-                return -1; // a button in what is dragged: the press is its own
+                if (button == PointerButton.Left)
+                {
+                    return -1;
+                }
+
+                continue; // it answers no button, so what it lies on does
+            }
+
+            if (_nodes[node].HasInput && _inputs[node].Drag?.Takes(button) == true)
+            {
+                return node;
+            }
+
+            if (KeepsPress(node, button))
+            {
+                return -1;
             }
         }
 
         return -1;
     }
 
+    private bool KeepsPress(int node, PointerButton button) => button switch
+    {
+        PointerButton.Left => _nodes[node].HasClick || _nodes[node].Draggable || IsListRow(node),
+        PointerButton.Middle => _nodes[node].HasMiddleClick,
+        PointerButton.Right => _nodes[node].HasContextMenu,
+        _ => false,
+    };
+
     private bool Hears(int node, InputKind kind)
     {
         ref readonly InputDesc<TMsg> input = ref _inputs[node];
         return kind switch
         {
-            InputKind.Drag => input.Drag != null,
             InputKind.Move => input.Move != null,
             InputKind.Wheel => input.Wheel != null,
             InputKind.DoubleClick => input.HasDoubleClick,
@@ -71,7 +103,7 @@ internal sealed partial class ElementTree<TMsg>
         };
     }
 
-    private enum InputKind : byte { Focus, Drag, Move, Wheel, DoubleClick }
+    private enum InputKind : byte { Focus, Move, Wheel, DoubleClick }
 
     // Inside an element made with KeepsFocus: a press there leaves the focus alone.
     private bool KeepsFocusAbove(int node)
@@ -103,8 +135,8 @@ internal sealed partial class ElementTree<TMsg>
     {
         deliver = false;
         message = default;
-        int node = HandlerAbove(_nodes.OfVisual(hitVisualId), InputKind.Drag);
-        if (node < 0 || !_inputs[node].Drag!.Takes(press.Button))
+        int node = DragAbove(_nodes.OfVisual(hitVisualId), press.Button);
+        if (node < 0)
         {
             return false;
         }
