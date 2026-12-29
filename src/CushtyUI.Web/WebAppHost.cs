@@ -354,9 +354,14 @@ public sealed class WebAppHost : IWebHost
             return;
         }
 
-        var ev = new PlatformEvent { Kind = PlatformEventKind.TextInput };
-        ev.SetText(text);
-        DispatchEvent(in ev);
+        // Dictation and an accepted suggestion can come in one piece longer than an event holds.
+        ReadOnlySpan<char> rest = text;
+        while (!rest.IsEmpty)
+        {
+            var ev = new PlatformEvent { Kind = PlatformEventKind.TextInput };
+            rest = rest[ev.SetText(rest)..];
+            DispatchEvent(in ev);
+        }
     }
 
     public void OnTextEditing(string text, int caret)

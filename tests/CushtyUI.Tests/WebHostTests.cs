@@ -177,6 +177,23 @@ public class WebHostTests
     }
 
     [Test]
+    public async Task TextLongerThanAnEventIsTypedWhole()
+    {
+        var bridge = new FakeWebBridge();
+        var app = new WritingWebApp();
+        using var host = new WebAppHost(app, bridge, 640, 480, scale: 1f, darkMode: true);
+        host.OnFrame(bridge.Clock);
+        host.OnPointerDown(60, 40, button: 0, clicks: 1, KeyModifiers.None);
+        host.OnPointerUp(60, 40, button: 0, KeyModifiers.None);
+
+        // An emoji lies across the end of the first piece, which must not cut it in half.
+        string dictated = new string('a', PlatformEvent.MaxText - 1) + "\U0001F600" + new string('b', 100);
+        host.OnTextInput(dictated);
+
+        await Assert.That(app.Editor.Value.ToString()).IsEqualTo(dictated);
+    }
+
+    [Test]
     public async Task RendersQuadsUploadsAtlasAndStopsSchedulingWhenIdle()
     {
         var bridge = new FakeWebBridge();
