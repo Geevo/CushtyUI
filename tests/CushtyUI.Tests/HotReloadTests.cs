@@ -242,9 +242,9 @@ public class HotReloadTests
         await Assert.That(System.IO.Path.GetFileName(edits.Latest)).IsEqualTo("Added.cs");
         await Assert.That(edits.HasNewFile).IsTrue();
 
-        edits.Patched(DateTime.UtcNow.AddSeconds(2), ["Page"]);
+        edits.Patched(page.Now.AddSeconds(2), ["Page"]);
         await Assert.That(edits.HasNewFile).IsTrue();
-        edits.Patched(DateTime.UtcNow.AddSeconds(3), ["Added"]);
+        edits.Patched(page.Now.AddSeconds(3), ["Added"]);
         await Assert.That(edits.Latest).IsNull();
     }
 
@@ -253,7 +253,7 @@ public class HotReloadTests
     {
         using var page = new EditedPage();
         SourceEdits edits = page.Edits("Second");
-        DateTime now = DateTime.UtcNow;
+        DateTime now = page.Now;
         page.Save("public partial class Page { After }", TimeSpan.FromSeconds(-10));
         page.SaveOther("Second", "After", TimeSpan.FromSeconds(-11));
         edits.Look();
@@ -271,7 +271,7 @@ public class HotReloadTests
     {
         using var page = new EditedPage();
         SourceEdits edits = page.Edits("Second");
-        DateTime now = DateTime.UtcNow;
+        DateTime now = page.Now;
         page.SaveOther("Second", "One", TimeSpan.FromSeconds(-10));
         edits.Look();
         edits.Patched(now.AddSeconds(11), ["Second"]);
@@ -291,7 +291,7 @@ public class HotReloadTests
     {
         using var page = new EditedPage();
         SourceEdits edits = page.Edits("Second");
-        DateTime now = DateTime.UtcNow;
+        DateTime now = page.Now;
         page.Save("partial class Second { After }", TimeSpan.FromSeconds(-10));
         page.SaveOther("Second", "After", TimeSpan.FromSeconds(-15));
         edits.Look();
@@ -310,7 +310,7 @@ public class HotReloadTests
         using var page = new EditedPage();
         using SourceEdits edits = page.Edits(log: page.Log);
 
-        DateTime now = DateTime.UtcNow;
+        DateTime now = page.Now;
         page.Save("class Page { broken", TimeSpan.FromSeconds(-1));
         edits.Look();
         page.Say("Unable to apply changes due to compilation errors.", "updated: ./Page.cs");
@@ -342,7 +342,7 @@ public class HotReloadTests
         using var page = new EditedPage();
         using SourceEdits edits = page.Edits(log: page.Log);
 
-        DateTime now = DateTime.UtcNow;
+        DateTime now = page.Now;
         page.Save("class Page { }", TimeSpan.FromSeconds(-1));
         edits.Look();
         edits.Patched(now.AddSeconds(2), ["Page"]);
@@ -373,7 +373,7 @@ public class HotReloadTests
         using var page = new EditedPage();
         using SourceEdits edits = page.Edits("Part", log: page.Log);
 
-        DateTime now = DateTime.UtcNow;
+        DateTime now = page.Now;
         page.SaveOther("Part", "", TimeSpan.FromSeconds(-1));
         edits.Look();
         page.Say("Hot reload succeeded.", "updated: ./Part.cs");
@@ -419,7 +419,7 @@ public class HotReloadTests
     {
         using var page = new EditedPage();
         SourceEdits edits = page.Edits();
-        DateTime now = DateTime.UtcNow;
+        DateTime now = page.Now;
         page.Save("class Page { One }", TimeSpan.FromSeconds(-10));
         edits.Look();
         page.Save("class Page { Two }", TimeSpan.FromSeconds(-11));
@@ -460,7 +460,7 @@ public class HotReloadTests
     {
         using var page = new EditedPage();
         page.Save("class Page { After }", TimeSpan.FromSeconds(10));
-        DateTime now = DateTime.UtcNow;
+        DateTime now = page.Now;
         await Assert.That(page.Edits(building: now.AddSeconds(-5)).Latest).IsNull();
         await Assert.That(page.Edits(building: now.AddSeconds(-15)).Latest).IsEqualTo(page.Path);
     }
@@ -555,7 +555,11 @@ public class HotReloadTests
     // A page's source file, as it was compiled and as it is saved over.
     private sealed class EditedPage : IDisposable
     {
-        private readonly DateTime _compiled = DateTime.UtcNow.AddMinutes(-2);
+        // The one time a test counts its saves and patches from: read afresh for each, a busy computer stalling in
+        // between put a save after the patch that should have had it.
+        public DateTime Now { get; } = DateTime.UtcNow;
+
+        private DateTime Compiled => Now.AddMinutes(-2);
         private readonly FontLibrary _fonts = Headless.BundledFonts();
 
         public EditedPage()
@@ -572,7 +576,7 @@ public class HotReloadTests
         public void Save(string text, TimeSpan ago = default)
         {
             File.WriteAllText(Path, text);
-            File.SetLastWriteTimeUtc(Path, DateTime.UtcNow - ago);
+            File.SetLastWriteTimeUtc(Path, Now - ago);
         }
 
         public string Picture => System.IO.Path.Combine(Folder, "changed.png");
@@ -597,21 +601,21 @@ public class HotReloadTests
                 if (!File.Exists(path))
                 {
                     File.WriteAllText(path, "Before");
-                    File.SetLastWriteTimeUtc(path, _compiled);
+                    File.SetLastWriteTimeUtc(path, Compiled);
                 }
 
                 sources.Add(new CompiledSource(path, hash));
             }
 
-            Directory.SetLastWriteTimeUtc(Folder, _compiled); // a file added this very moment changes it
-            return new SourceEdits(sources, _compiled, building, log);
+            Directory.SetLastWriteTimeUtc(Folder, Compiled); // a file added this very moment changes it
+            return new SourceEdits(sources, Compiled, building, log);
         }
 
         public void SaveOther(string type, string text, TimeSpan ago)
         {
             string path = System.IO.Path.Combine(Folder, type + ".cs");
             File.WriteAllText(path, $"[Test] internal partial class {type}<T> {{ {text} }}");
-            File.SetLastWriteTimeUtc(path, DateTime.UtcNow - ago);
+            File.SetLastWriteTimeUtc(path, Now - ago);
         }
 
         public HeadlessHost Open()
