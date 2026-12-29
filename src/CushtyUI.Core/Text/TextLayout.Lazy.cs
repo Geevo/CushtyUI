@@ -88,12 +88,12 @@ public sealed partial class TextLayout
     // Estimates every line of the text, newly given or in a new style.
     private void StartLazily(ITextShaper shaper, in TextStyle style, int fonts)
     {
-        _fontsGeneration = fonts;
-        if (Style.Font != style.Font || Style.Size != style.Size)
+        if (Style.Font != style.Font || Style.Size != style.Size || fonts != _fontsGeneration)
         {
             _hasEllipsis = false;
         }
 
+        _fontsGeneration = fonts;
         Style = style;
         _lazy = true;
         LazyLayout lazy = _lazyLayout ??= new LazyLayout();

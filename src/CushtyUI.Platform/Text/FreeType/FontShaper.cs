@@ -83,7 +83,46 @@ internal sealed unsafe class FontShaper : ITextShaper, IDisposable
         return font;
     }
 
-    private int Index(FontId id) => (uint)id.Value < (uint)_library.Count ? id.Value : 0;
+    /// <summary>
+    /// The library's fonts the UI's ids stand for in the window being laid out, where its theme chooses them
+    /// (<see cref="ThemeShaper"/>); null otherwise.
+    /// </summary>
+    internal int[]? Faces { get; set; }
+
+    private int Index(FontId id)
+    {
+        int index = id.Value;
+        if (Faces is { } faces && (uint)index < (uint)faces.Length)
+        {
+            index = faces[index];
+        }
+
+        return (uint)index < (uint)_library.Count ? index : 0;
+    }
+
+    /// <inheritdoc/>
+    public ITextShaper WithFonts(UiFontFiles? fonts)
+    {
+        if (fonts is null)
+        {
+            return this;
+        }
+
+        int[] faces = _library.FacesOf(fonts);
+        bool any = false;
+        for (int id = 0; id < faces.Length; id++)
+        {
+            // A file that isn't a font would draw nothing: the app's own face stays.
+            if (faces[id] != id && ShapingFont(faces[id]) is null)
+            {
+                faces[id] = id;
+            }
+
+            any |= faces[id] != id;
+        }
+
+        return any ? new ThemeShaper(this, faces) : this;
+    }
 
     // A font at a size: its scale is the size in 64ths of a pixel, as positions come back in.
     private ShapingFont? Font(int index, float size)
@@ -329,15 +368,24 @@ internal sealed unsafe class FontShaper : ITextShaper, IDisposable
             _cacheFonts = _library.Count;
         }
 
-        if (_cache.TryGet(text, runs[0], direction, ref glyphs, out int kept, out bool rightToLeft))
+        TextRun run = Faces is null ? runs[0] : WithFace(runs[0]);
+        if (_cache.TryGet(text, run, direction, ref glyphs, out int kept, out bool rightToLeft))
         {
             LastParagraphRtl = rightToLeft;
             return kept;
         }
 
         int count = ShapeText(text, runs, direction, ref glyphs);
-        _cache.Add(text, runs[0], direction, glyphs.AsSpan(0, count), LastParagraphRtl);
+        _cache.Add(text, run, direction, glyphs.AsSpan(0, count), LastParagraphRtl);
         return count;
+    }
+
+    // What a run is kept under in a window with fonts of its own: its id and the face that stands for, as another
+    // window's text of the same id may be in another face.
+    private TextRun WithFace(TextRun run)
+    {
+        int face = Index(run.Font);
+        return face == run.Font.Value ? run : run with { Font = new FontId(run.Font.Value | (face + 1) << 16) };
     }
 
     private int ShapeText(
@@ -383,7 +431,8 @@ internal sealed unsafe class FontShaper : ITextShaper, IDisposable
             sbyte level = _levels[position];
             (position, int runFont, uint runScript) = NextRun(position, count, styleEnd, primary);
             total = ShapeRun(
-                text, runStart, position, level, runFont, runScript, primary, size, ref glyphs, total, ref pen);
+                text, runStart, position, level, runFont, runScript, runs[style].Font, size,
+                ref glyphs, total, ref pen);
         }
 
         return total;
@@ -514,7 +563,7 @@ internal sealed unsafe class FontShaper : ITextShaper, IDisposable
 
     private int ShapeRun(
         ReadOnlySpan<char> text, int firstCodePoint, int endCodePoint, sbyte level, int font, uint script,
-        int primary, float size, ref ShapedGlyph[] glyphs, int total, ref float pen)
+        FontId styleFont, float size, ref ShapedGlyph[] glyphs, int total, ref float pen)
     {
         int start = _codePointOffset[firstCodePoint];
         int end = endCodePoint < _codePointCount ? _codePointOffset[endCodePoint] : text.Length;
@@ -547,7 +596,6 @@ internal sealed unsafe class FontShaper : ITextShaper, IDisposable
         }
 
         var runFont = new FontId(font);
-        var styleFont = new FontId(primary);
         for (int j = 0; j < glyphCount; j++)
         {
             // Right-to-left runs come back in visual order

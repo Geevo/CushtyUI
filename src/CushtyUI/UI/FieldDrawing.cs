@@ -65,6 +65,7 @@ internal sealed class FieldDrawing(
     private readonly uint[] _digitGlyphs = new uint[10];
     private readonly float[] _digitAdvances = new float[10];
     private ShapedGlyph[] _digitScratch = new ShapedGlyph[16];
+    private ITextShaper? _digitShaper; // another one has other fonts, where the theme's changed
     private FontId _digitFont;
     private float _digitSize;
 
@@ -401,11 +402,12 @@ internal sealed class FieldDrawing(
 
     private void EnsureDigits(ITextShaper? shaper, FontId font, float size)
     {
-        if (_digitFont == font && _digitSize == size)
+        if (_digitFont == font && _digitSize == size && _digitShaper == shaper)
         {
             return;
         }
 
+        _digitShaper = shaper;
         _digitFont = font;
         _digitSize = size;
         for (int digit = 0; digit < 10; digit++)

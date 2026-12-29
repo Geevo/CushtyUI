@@ -373,12 +373,12 @@ public sealed partial class TextLayout
         else if (textChanged || runsChanged || Style != style || _paragraphCount == 0 || fonts != _fontsGeneration
             || wasLazy)
         {
-            _fontsGeneration = fonts;
-            if (Style.Font != style.Font || Style.Size != style.Size)
+            if (Style.Font != style.Font || Style.Size != style.Size || fonts != _fontsGeneration)
             {
                 _hasEllipsis = false;
             }
 
+            _fontsGeneration = fonts;
             Style = style;
             Shape(shaper);
         }

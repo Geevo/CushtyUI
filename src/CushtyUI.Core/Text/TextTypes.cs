@@ -179,6 +179,12 @@ public interface ITextShaper
     bool RefreshFonts() => false;
 
     /// <summary>
+    /// A shaper for a window whose theme sets its text in <paramref name="fonts"/>, with null one for the app's own.
+    /// The default has no fonts but its own, as in a browser.
+    /// </summary>
+    internal ITextShaper WithFonts(UiFontFiles? fonts) => this;
+
+    /// <summary>
     /// Shapes <paramref name="text"/> as one line. Grows <paramref name="glyphs"/> if needed and returns
     /// the glyph count. Pen positions start at 0.
     /// </summary>

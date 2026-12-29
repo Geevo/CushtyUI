@@ -1,5 +1,6 @@
 using CushtyUI.Platform.Pacing;
 using CushtyUI.Rendering;
+using CushtyUI.Text;
 using CushtyUI.Text.FreeType;
 
 namespace CushtyUI.Hosting;
@@ -42,6 +43,7 @@ public sealed record DesktopOptions
     public Action<FontLibrary>? AddFonts { get; init; }
     /// <summary>
     /// The app's own UI faces (ids 0 to 3), in place of the system's; CUSHTY_FONT and the others still win.
+    /// <c>Theme.Fonts</c> changes them while the app runs.
     /// </summary>
     public UiFontFiles? Fonts { get; init; }
 

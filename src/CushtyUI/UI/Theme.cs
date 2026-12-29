@@ -1,4 +1,5 @@
 using CushtyUI.Motion;
+using CushtyUI.Text;
 
 namespace CushtyUI;
 
@@ -190,6 +191,20 @@ public sealed record Theme
 
     /// <summary>The shadow under a menu, a context menu among them: deeper than a card's, over the page.</summary>
     public BoxShadow PopupShadow { get; init; }
+
+    /// <summary>
+    /// The fonts the window's text is set in, the app's own (<c>DesktopOptions.Fonts</c>, else the system's) where
+    /// null. All of it changes with the theme: bold, italic and monospace text, fields and menus. A face left out, or
+    /// whose file is missing or no font, stays the app's own. A page in a browser keeps the browser's fonts.
+    /// <code>
+    /// Theme = Theme.Dark with
+    /// {
+    ///     Fonts = new UiFontFiles { Regular = "Fonts/Inter.ttf", Bold = "Fonts/Inter-Bold.ttf" },
+    /// };
+    /// </code>
+    /// A theme that follows the system's light or dark takes them on both: <c>Theme.Follow(light, dark)</c>.
+    /// </summary>
+    public UiFontFiles? Fonts { get; init; }
 
     /// <summary>
     /// Font size (logical px) of text that doesn't set <c>FontSize</c>, the body of the type scale that
