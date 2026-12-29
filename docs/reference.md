@@ -1010,7 +1010,9 @@ within a screen of what's shown, sending more as it's scrolled. A list of colour
 Glyphs are placed only for the lines read, as a field reads what it draws: `LineGlyphs(first, end)` gives a range of
 lines' glyphs, and `Glyphs`, all of them, lays out the whole text. A long text that isn't wrapped (64K characters or
 more, as a source file in an editor) is shaped lazily too: its lines are estimated from their characters and each is
-shaped when read, taking its real width and height then. `ScrollToRow("code", line - 1)` is an editor's Go to line: a field's rows are its text's lines.
+shaped when read, taking its real width and height then. A long wrapped text in a field is shaped once to find where
+its lines break, and keeps two bytes a character of that, its glyphs shaped again for the lines read: a 20 MB text
+takes about 140 MB with its editor's own copy. `ScrollToRow("code", line - 1)` is an editor's Go to line: a field's rows are its text's lines.
 It goes to the nearer edge, or the middle. For the top, as an outline jumping to a heading, scroll to where the line is:
 `if (LineTopOf("code", offset) is { } top) { ScrollTo("code", top); }`. It counts wrapped lines, and is null until the
 field's text, once changed, is laid out.

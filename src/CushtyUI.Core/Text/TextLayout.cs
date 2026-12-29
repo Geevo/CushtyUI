@@ -250,12 +250,13 @@ public sealed partial class TextLayout
     private float Effective(float wrap) => !Style.Wrap || wrap <= 0 || wrap >= MaxContentWidth - 0.01f ? 0 : wrap;
 
     /// <summary>The longest text (in UTF-16 units) this layout takes without growing a buffer.</summary>
-    internal int Capacity => _lazy ? _text.Length : Math.Min(_text.Length, _shaped.Length);
+    internal int Capacity =>
+        _lazy || _packed != null ? _text.Length : Math.Min(_text.Length, _shaped.Length);
 
     /// <summary>
-    /// Whether it holds its whole text shaped: not kept unshaped, nor a long one laid out as it's read.
+    /// Whether it holds its whole text shaped: not kept unshaped, nor a long one shaped as it's read.
     /// </summary>
-    internal bool IsShaped => _paragraphCount > 0 && !_lazy;
+    internal bool IsShaped => _paragraphCount > 0 && !_lazy && _packed == null;
 
     /// <summary>Records the text without shaping it (a tree with no shaper still reports its text).</summary>
     public void KeepText(ReadOnlySpan<char> text)
@@ -275,6 +276,7 @@ public sealed partial class TextLayout
         _paragraphCount = 0; // not shaped for this text
         _runCount = 0;
         _lazy = false;
+        _packed = null;
     }
 
     /// <summary>
@@ -291,7 +293,13 @@ public sealed partial class TextLayout
     /// ReadOnlySpan{char}, in TextStyle, float)"/>.
     /// </summary>
     public void Layout(ITextShaper shaper, ReadOnlySpan<char> text, in TextStyle style, float wrapWidth,
-        ReadOnlySpan<TextRun> runs)
+        ReadOnlySpan<TextRun> runs) =>
+        Layout(shaper, text, style, wrapWidth, runs, inEditor: false);
+
+    // A long text in an editor, which reads the lines it draws, is packed; elsewhere all of it is drawn, and packing it
+    // would only shape it twice.
+    private void Layout(ITextShaper shaper, ReadOnlySpan<char> text, in TextStyle style, float wrapWidth,
+        ReadOnlySpan<TextRun> runs, bool inEditor)
     {
         bool runsChanged = !Runs.SequenceEqual(runs);
         if (runsChanged)
@@ -309,10 +317,13 @@ public sealed partial class TextLayout
         int fonts = Volatile.Read(ref s_fontsGeneration);
         bool lazy = LaysOutLazily(text, style);
         bool wasLazy = _lazy;
+        bool packs = (inEditor || _packed != null) && PacksText(text, style);
+        // A text is packed, or no longer, by being shaped afresh; one that couldn't be when it got long stays as it is.
+        bool heldAlike = packs ? _packed != null || _textLength >= LazyFrom : _packed == null;
         // An edit to text shaped as it is now (a field typed in): only the paragraphs it touched are shaped again.
         bool edit = textChanged && !runsChanged && _runCount == 0 && Style == style && fonts == _fontsGeneration;
         bool editLazily = edit && lazy && wasLazy;
-        bool inPlace = edit && !lazy && !wasLazy && _paragraphCount > 0;
+        bool inPlace = edit && heldAlike && !lazy && !wasLazy && _paragraphCount > 0;
         int oldLength = _textLength;
         int same = inPlace || editLazily ? Text.CommonPrefixLength(text) : 0;
         int sameAtEnd = 0;
@@ -333,16 +344,11 @@ public sealed partial class TextLayout
         {
             if (_text.Length < text.Length)
             {
-                _text = new char[GrowTo(_text.Length, lazy ? WithRoom(text.Length) : text.Length)];
+                _text = new char[GrowTo(_text.Length, lazy || packs ? WithRoom(text.Length) : text.Length)];
             }
 
             text.CopyTo(_text);
             _textLength = text.Length;
-        }
-
-        if (!lazy && _breaks.Length < text.Length)
-        {
-            Array.Resize(ref _breaks, _text.Length); // what's kept of the text keeps its breaks
         }
 
         if (lazy)
@@ -364,14 +370,26 @@ public sealed partial class TextLayout
         }
 
         _lazy = false;
-        _lazyLayout = null;
+        _lazyLayout = packs ? _lazyLayout ?? new LazyLayout() : null;
+        if (_lazyLayout != null)
+        {
+            _lazyLayout.Shaper = shaper;
+            _lazyLayout.Editor = null; // as above
+        }
+
         float oldWrap = Effective(WrapWidth);
-        if (inPlace)
+        if (inPlace && _packed != null)
+        {
+            inPlace = PackEdit(shaper, same, oldLength - sameAtEnd, text.Length - oldLength);
+        }
+        else if (inPlace)
         {
             ReshapeEdit(shaper, same, oldLength - sameAtEnd, text.Length - oldLength);
         }
-        else if (textChanged || runsChanged || Style != style || _paragraphCount == 0 || fonts != _fontsGeneration
-            || wasLazy)
+
+        bool shapes = textChanged || runsChanged || Style != style || _paragraphCount == 0 || wasLazy
+            || fonts != _fontsGeneration;
+        if (shapes && !inPlace)
         {
             _fontsGeneration = fonts;
             if (Style.Font != style.Font || Style.Size != style.Size)
@@ -380,13 +398,21 @@ public sealed partial class TextLayout
             }
 
             Style = style;
-            Shape(shaper);
+            if (!packs || !Pack(shaper))
+            {
+                Shape(shaper);
+            }
         }
 
-        // An edit at the same wrap breaks again only its own paragraphs; else every line is broken again.
+        BreakAgain(inPlace, oldWrap, wrapWidth);
+    }
+
+    // An edit at the same wrap breaks again only its own paragraphs; else every line is broken again.
+    private void BreakAgain(bool edited, float oldWrap, float wrapWidth)
+    {
         bool sameWrap = Effective(wrapWidth) == oldWrap && wrapWidth == WrapWidth;
         WrapWidth = wrapWidth;
-        if (inPlace && sameWrap)
+        if (edited && sameWrap)
         {
             BreakEdit();
         }
@@ -421,9 +447,15 @@ public sealed partial class TextLayout
 
     private void Shape(ITextShaper shaper)
     {
+        _packed = null;
         _shapedCount = _paragraphCount = 0;
         _shapedAfter = _shapedShift = 0;
         ShapedLast = 0;
+        if (_breaks.Length < _textLength)
+        {
+            _breaks = new byte[_text.Length];
+        }
+
         // A glyph a character and a paragraph a line break, as most text shapes: a long document's buffers are made
         // once at about their size, not grown to it a step at a time, each step leaving the last behind.
         if (_shaped.Length < _textLength)
@@ -567,6 +599,11 @@ public sealed partial class TextLayout
         // out the CR of a CRLF, which an edit may have taken away or put back.
         int oldEnd = tailParagraphs > 0 ? _paragraphs[last + 1].CharStart - 1 : _textLength - delta;
         int tailChars = tailParagraphs > 0 ? _textLength - (_paragraphs[last + 1].CharStart + delta) : 0;
+        if (_breaks.Length < _textLength)
+        {
+            Array.Resize(ref _breaks, _text.Length); // what's kept of the text keeps its breaks
+        }
+
         if (tailChars > 0)
         {
             int tailFrom = _paragraphs[last + 1].CharStart;
@@ -623,20 +660,27 @@ public sealed partial class TextLayout
         _shapedCount = regionStart + regionGlyphs + tailGlyphs;
         _shapedShift += delta;
 
-        int tailParagraph = first + regionParagraphs;
+        Span<Paragraph> edited = editParagraphs.AsSpan(0, regionParagraphs);
+        for (int i = 0; i < edited.Length; i++)
+        {
+            edited[i].Start += regionStart;
+        }
+
+        ReplaceParagraphs(first, last, edited, glyphShift, delta);
+    }
+
+    // The edit's paragraphs take the place of first to last, those after moving along by its glyphs and characters.
+    private void ReplaceParagraphs(int first, int last, ReadOnlySpan<Paragraph> edited, int glyphShift, int delta)
+    {
+        int tailParagraphs = _paragraphCount - last - 1;
+        int tailParagraph = first + edited.Length;
         if (tailParagraph + tailParagraphs > _paragraphs.Length)
         {
             Array.Resize(ref _paragraphs, Math.Max(tailParagraph + tailParagraphs, _paragraphs.Length * 2));
         }
 
         Array.Copy(_paragraphs, last + 1, _paragraphs, tailParagraph, tailParagraphs);
-        for (int i = 0; i < regionParagraphs; i++)
-        {
-            Paragraph paragraph = editParagraphs[i];
-            paragraph.Start += regionStart;
-            _paragraphs[first + i] = paragraph;
-        }
-
+        edited.CopyTo(_paragraphs.AsSpan(first));
         _paragraphCount = tailParagraph + tailParagraphs;
         for (int i = tailParagraph; i < _paragraphCount; i++)
         {
@@ -716,6 +760,20 @@ public sealed partial class TextLayout
         }
 
         ShapedLast++;
+        // Break opportunities only matter when wrapping (Wrap is part of Style, so toggling it reshapes).
+        if (Style.Wrap && start < end)
+        {
+            shaper.LineBreaks(all[start..end], BreaksOf(start, end));
+        }
+
+        int first = _shapedCount;
+        bool rtl = ShapeCharacters(shaper, all, start, end);
+        AddParagraph(first, _shapedCount - first, start, end, rtl);
+    }
+
+    // Adds the glyphs of a paragraph's characters to the shaped ones. True when it runs right to left.
+    private bool ShapeCharacters(ITextShaper shaper, ReadOnlySpan<char> all, int start, int end)
+    {
         ref ShapedGlyph[]? scratch = ref s_scratch;
         scratch ??= new ShapedGlyph[64];
         int count = start == end ? 0 : ShapeGlyphs(shaper, all[start..end], start, end, ref scratch);
@@ -726,15 +784,8 @@ public sealed partial class TextLayout
             SlotFonts(scratch, start, count);
         }
 
-        // Break opportunities only matter when wrapping (Wrap is part of Style, so toggling it reshapes).
-        if (Style.Wrap && start < end)
-        {
-            shaper.LineBreaks(all[start..end], _breaks.AsSpan(start, end - start));
-        }
-
-        int first = _shapedCount;
         AppendGlyphs(shaper, all, start, end, scratch, count, rtl);
-        AddParagraph(first, count, start, end, rtl);
+        return rtl;
     }
 
     // The paragraph's glyphs, shaped in its style or its runs.
@@ -878,16 +929,21 @@ public sealed partial class TextLayout
             _tabSpace = space[0];
         }
 
-        int spaces = Style.TabSize > 0 ? Style.TabSize : DefaultTabSize;
-        float stop = spaces * _tabSpace.Advance;
         float pen = glyph.X - glyph.OffsetX;
-        float next = (MathF.Floor((pen + (_tabSpace.Advance * 0.5f)) / stop) + 1) * stop;
+        float next = NextTabStop(pen);
         float stretch = next - pen - glyph.Advance;
         glyph.Glyph = _tabSpace.Glyph;
         glyph.OffsetX = 0;
         glyph.X = pen;
         glyph.Advance = next - pen;
         return stretch;
+    }
+
+    private float NextTabStop(float pen)
+    {
+        int spaces = Style.TabSize > 0 ? Style.TabSize : DefaultTabSize;
+        float stop = spaces * _tabSpace.Advance;
+        return (MathF.Floor((pen + (_tabSpace.Advance * 0.5f)) / stop) + 1) * stop;
     }
 
     private const int DefaultTabSize = 8;
@@ -956,6 +1012,11 @@ public sealed partial class TextLayout
     // Breaks one paragraph into lines, added after the lines and glyphs there are. True if a line's range changed.
     private bool BreakParagraph(int paragraph, float wrap)
     {
+        if (_packed != null)
+        {
+            return BreakPacked(in _paragraphs[paragraph], wrap);
+        }
+
         bool changed = false;
         ReadOnlySpan<char> text = Text;
         ref Paragraph para = ref _paragraphs[paragraph];
@@ -1152,6 +1213,13 @@ public sealed partial class TextLayout
             _window = new LayoutGlyph[GrowTo(_window.Length, count)];
         }
 
+        if (_packed != null)
+        {
+            LayOutPacked(first, end);
+            (_windowFirst, _windowEnd, _windowBase) = (first, end, start);
+            return;
+        }
+
         if (!_lazy)
         {
             ShapedUpTo(start + count);
@@ -1216,9 +1284,7 @@ public sealed partial class TextLayout
     // they're read (LayOutLine). Returns true if the line's glyph range differs from the line stored at this index.
     private bool EmitLine(int start, int end, int paragraphCharStart, bool rtl)
     {
-        float top = _nextTop;
-        (float height, float y) = LineMetrics(start, end, paragraphCharStart, top);
-        _nextTop = top + height;
+        (float height, float baseline) = LineMetrics(start, end, paragraphCharStart, _nextTop);
         int visibleEnd = VisibleEnd(start, end);
         float width = 0;
         for (int i = start; i < visibleEnd; i++)
@@ -1226,25 +1292,34 @@ public sealed partial class TextLayout
             width += _shaped[i].Advance;
         }
 
+        int charStart = start < end ? _shaped[start].Cluster : paragraphCharStart;
+        return AddLine(end - start, width, charStart, rtl, height, baseline);
+    }
+
+    // Adds a line of the next count glyphs under the last one.
+    private bool AddLine(int count, float width, int charStart, bool rtl, float height, float baseline)
+    {
+        float top = _nextTop;
+        _nextTop = top + height;
         int first = GlyphCount;
-        GlyphCount += end - start;
+        GlyphCount += count;
         if (LineCount == _lines.Length)
         {
             Array.Resize(ref _lines, _lines.Length * 2);
         }
 
         ref TextLine line = ref _lines[LineCount++];
-        bool changed = line.Start != first || line.Count != end - start;
+        bool changed = line.Start != first || line.Count != count;
         line = new TextLine
         {
             Start = first,
-            Count = end - start,
+            Count = count,
             Width = width,
-            CharStart = start < end ? _shaped[start].Cluster : paragraphCharStart,
+            CharStart = charStart,
             Rtl = rtl,
             Top = top,
             Height = height,
-            Baseline = y
+            Baseline = baseline
         };
         Width = MathF.Max(Width, width);
         return changed;
@@ -1745,7 +1820,7 @@ public sealed partial class TextLayout
     public int Place(ITextShaper shaper, float contentWidth, float contentHeight, ref LayoutGlyph[] output,
         ref int[]? lineEnds, int firstLine, int endLine)
     {
-        if (firstLine >= endLine || _lazy || (firstLine >= _windowFirst && endLine <= _windowEnd)
+        if (firstLine >= endLine || _lazy || _packed != null || (firstLine >= _windowFirst && endLine <= _windowEnd)
             || GlyphsOf(firstLine, endLine) > HighWaterCap)
         {
             return PlaceLines(shaper, contentWidth, contentHeight, ref output, ref lineEnds, firstLine, endLine);
