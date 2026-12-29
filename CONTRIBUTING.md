@@ -9,8 +9,8 @@ script can show it without a screenshot: `--headless -c "...; check; tree"` with
 
 ## A Mac, or an AMD GPU
 
-Nobody working on CushtyUI has either: macOS has run only in CI, on Apple Silicon, and AMD not at all. Running
-`dotnet run --project samples/Gallery` there and saying what looks or feels wrong is a real help.
+Nobody working on CushtyUI has either: macOS has run only in CI, on Apple Silicon, and AMD only on users' own PCs.
+Running `dotnet run --project samples/Gallery` there and saying what looks or feels wrong is a real help.
 
 ## Changing the code
 

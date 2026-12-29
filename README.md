@@ -70,6 +70,18 @@ A web page is an element too. `WebView(_web).Grow()` shows one with the browser 
 ships none, and menus, dialogs, shadows and fades draw over it on Windows, macOS and Linux as over anything else
 ([how](docs/reference.md#web-pages)).
 
+So is a 3D view or a shader of your own: `GpuSurface` draws your Direct3D 11, Vulkan, Metal or OpenGL inside a page, on
+the device the app already uses ([how](docs/gpu-surfaces.md)).
+
+Change the font while the app runs, or put the blurred desktop behind a toolbar:
+
+```csharp
+Theme = Theme with { Fonts = new UiFontFiles { Regular = "Georgia" } };    // installed, or a file you ship
+var window = new WindowOptions { Title = "Notes", DesktopBlur = true };    // shows wherever nothing is filled
+```
+
+The blur is for Windows 11 and Wayland desktops that offer it, KDE Plasma for one. Elsewhere the window stays solid.
+
 ## Try it
 
 You need the .NET 10 or 11 SDK. An app can target `net10.0` or `net11.0`.
@@ -159,12 +171,12 @@ Published with NativeAOT, on Windows 11 with an RTX 5080 and a 240 Hz screen:
 
 | | |
 |---|---|
-| Executable | 10.3 MB, one file, nothing to install |
-| Memory (working set) | 61 MB at start, 70 MB scrolling the inbox |
-| First frame | about 240 ms after launch |
-| Frame CPU time | 0.3 ms typical, 0.5 ms at the 99th percentile |
+| Executable | 10.4 MB, one file, nothing to install |
+| Memory (working set) | 64 MB at start, 70 MB scrolling the inbox |
+| First frame | about 235 ms after launch |
+| Frame CPU time | 0.2 ms typical, 0.4 ms at the 99th percentile |
 | Allocations | 0 bytes in a steady frame |
-| Input to its frame presented | 1 to 4 ms typical scrolling, 8 ms at the 99th percentile |
+| Input to its frame presented | 4 ms typical scrolling, 5 ms at the 99th percentile |
 
 That's one machine, and yours will differ. The scripts that measured them ship with every app (`--live`), so you
 can measure them yourself.
@@ -182,7 +194,7 @@ it loads is the system's own.
 | macOS | Metal, in our own windows; tried on Apple Silicon in CI only |
 | Android TV | Vulkan, full screen, with a remote; early, tried on one 64-bit TV box, no typing in text fields yet |
 
-Tested on NVIDIA and Intel GPUs, not yet AMD.
+Tested on NVIDIA and Intel GPUs, and run on AMD by people using it.
 
 ## More
 
@@ -193,8 +205,8 @@ Tested on NVIDIA and Intel GPUs, not yet AMD.
 - [docs/architecture.md](docs/architecture.md): how it's built
 - [CONTRIBUTING.md](CONTRIBUTING.md): reporting bugs and changing the code
 
-This is version 0.1, and the API may change before 1.0. macOS needs you most: it has only run in CI, so a Mac owner's
-bug reports and fixes are very welcome ([CONTRIBUTING.md](CONTRIBUTING.md)).
+The API may change before 1.0. macOS needs you most: it has only run in CI, so a Mac owner's bug reports and fixes are
+very welcome ([CONTRIBUTING.md](CONTRIBUTING.md)).
 
 [MIT licensed](LICENSE), but for the spelling dictionary reader's two files, made from Hunspell and under its MPL 1.1.
 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) lists the libraries it builds on, and goes with an app you ship.
