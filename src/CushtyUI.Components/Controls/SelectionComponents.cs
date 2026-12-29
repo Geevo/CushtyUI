@@ -255,7 +255,8 @@ public static partial class UiComponents
     /// A segmented control: a row of <see cref="SegmentCore{TMsg}">Segment</see>s on a track, with a raised pill behind
     /// the selected one that slides and stretches to it. For picking one of a few views or modes. It is one Tab stop:
     /// Left and Right move and select, Home and End jump to the ends. Read as a radio group; name it with <c>Label</c>.
-    /// Give the segments <c>Grow(1)</c> and the control a width for equal segments.
+    /// In a control wider than its segments they grow to fill it: <c>Share()</c> on each makes them equal, and
+    /// <c>SelfStart()</c> on the control keeps it as narrow as they are in a column.
     /// Use <c>using (ui.Segmented().Label("View")) { ui.Segment(...); ... }</c>.
     /// </summary>
     private static Element<TMsg> SegmentedCore<TMsg>(
@@ -315,6 +316,7 @@ public static partial class UiComponents
 
         Element<TMsg> segment = ui.Box(callerFile: callerFile, callerLine: callerLine, callerMember: callerMember)
             .PadX(12).PadY(5)
+            .Grow()
             .Radius(theme.Radius)
             .HoverFill(theme.Hover)
             .OnClick(select)
