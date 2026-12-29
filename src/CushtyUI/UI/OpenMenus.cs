@@ -1,7 +1,11 @@
 namespace CushtyUI;
 
-/// <summary>What has the focus back when a popup closes, or -1 for nothing, and whether it showed no ring.</summary>
-internal readonly record struct FocusReturn(int Node, bool Quiet);
+/// <summary>
+/// What has the focus back when a popup closes, or -1 for nothing, and whether it showed no ring.
+/// <paramref name="OnlyFromDialog"/> is for a menu opened by a right press with nothing focused: closing the menu
+/// leaves nothing focused, and closing a dialog opened from it gives the focus to what was pressed.
+/// </summary>
+internal readonly record struct FocusReturn(int Node, bool Quiet, bool OnlyFromDialog = false);
 
 /// <summary>
 /// The popups that took the keyboard, outermost first, each with what had the focus when it opened, for the focus to
@@ -11,6 +15,22 @@ internal sealed class OpenMenus(Nodes nodes, Popups popups)
 {
     private readonly List<(int Popup, FocusReturn Back)> _opened = [];
     private readonly List<FocusPlace> _places = []; // where each one's opener is or was, kept for the next to open
+
+    private int _askedOn = -1; // what a right press asked a menu of, until the next update opens it
+
+    /// <summary>
+    /// A right press asked for a menu of <paramref name="node"/>. It takes no focus itself, so with nothing focused a
+    /// dialog opened from the menu would have nothing to give the focus back to.
+    /// </summary>
+    public void AskedOn(int node) => _askedOn = node;
+
+    /// <summary>Takes what a right press since the last update asked a menu of, or -1.</summary>
+    public int TakeAskedOn()
+    {
+        int asked = _askedOn;
+        _askedOn = -1;
+        return asked;
+    }
 
     /// <summary>The last that opened and is still open, or -1.</summary>
     public int Last => _opened.Count > 0 ? _opened[^1].Popup : -1;
@@ -26,6 +46,16 @@ internal sealed class OpenMenus(Nodes nodes, Popups popups)
 
         _places[_opened.Count - 1].Clear();
         NotePlaces();
+    }
+
+    /// <summary>The last menu, still open, was asked for again by a right press on <paramref name="node"/>.</summary>
+    public void MoveLastTo(int node)
+    {
+        (int popup, FocusReturn back) = _opened[^1];
+        if (back.OnlyFromDialog)
+        {
+            _opened[^1] = (popup, back with { Node = node });
+        }
     }
 
     /// <summary>
@@ -100,6 +130,11 @@ internal sealed class OpenMenus(Nodes nodes, Popups popups)
     /// </summary>
     public void Forget(int index, int list)
     {
+        if (_askedOn == index)
+        {
+            _askedOn = -1;
+        }
+
         for (int i = 0; i < _opened.Count; i++)
         {
             (int popup, FocusReturn back) = _opened[i];

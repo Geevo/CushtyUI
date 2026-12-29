@@ -258,6 +258,7 @@ public abstract partial class UiApp<TMsg>
         if (tree.TryContextMenu(hit, out TMsg menu))
         {
             _ui.ContextPoint = new Vector2(platformEvent.X, platformEvent.Y);
+            tree.MenuAskedOn(hit);
             Dispatch(ui, menu);
         }
     }

@@ -240,7 +240,14 @@ internal sealed partial class ElementTree<TMsg> : IFocusedCaret
     {
         // Closed ones (removed, or no longer dismissible popups) give the focus back.
         bool closed = _menus.TakeClosed(out FocusReturn back, out FocusPlace? place);
+        int askedOn = _menus.TakeAskedOn();
         int top = _popups.Top;
+        if (back.OnlyFromDialog && (top < 0 || askedOn >= 0))
+        {
+            // A right-click menu closed with no dialog opened from it, or for another row's.
+            closed = false;
+        }
+
         bool focusLost = _focus.Node < 0 || (top >= 0 && !_focus.IsIn(top));
         FocusReturn? inherited = null; // where it goes back to from the popup that opens now, if not where it is
         bool canGoBack = back.Node >= 0 && _nodes[back.Node].Alive && !_nodes[back.Node].Disabled;
@@ -255,7 +262,8 @@ internal sealed partial class ElementTree<TMsg> : IFocusedCaret
         {
             if (top >= 0 && !_nodes.IsInside(back.Node, top))
             {
-                inherited = back; // a menu's item opened a dialog: closing that goes back to what opened the menu
+                // A menu's item opened a dialog: closing that goes back to what opened the menu.
+                inherited = back with { OnlyFromDialog = back.OnlyFromDialog && !_nodes[top].Modal };
             }
             else if (back.Quiet && PointerLed)
             {
@@ -276,8 +284,15 @@ internal sealed partial class ElementTree<TMsg> : IFocusedCaret
 
         if (top >= 0 && _menus.Last != top)
         {
-            _menus.Open(top, inherited ?? new FocusReturn(_focus.Node, _focus.IsQuiet));
+            FocusReturn now = _focus.Node < 0 && askedOn >= 0
+                ? new FocusReturn(askedOn, Quiet: true, OnlyFromDialog: true)
+                : new FocusReturn(_focus.Node, _focus.IsQuiet);
+            _menus.Open(top, inherited ?? now);
             FocusInto(top);
+        }
+        else if (top >= 0 && askedOn >= 0)
+        {
+            _menus.MoveLastTo(askedOn); // a right press on another row, whose menu is the same one moved
         }
     }
 

@@ -2922,6 +2922,27 @@ internal sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree
     }
 
     /// <summary>
+    /// A right press asked for the menu of what it hit: the nearest focusable element, no further out than the one with
+    /// the menu, has the focus when a dialog opened from that closes, if nothing had it before.
+    /// </summary>
+    public void MenuAskedOn(int hitVisualId)
+    {
+        for (int node = _nodes.OfVisual(hitVisualId); node >= 0; node = _nodes[node].Parent)
+        {
+            if (IsFocusable(node))
+            {
+                _menus.AskedOn(node);
+                return;
+            }
+
+            if (_nodes[node].HasContextMenu)
+            {
+                return;
+            }
+        }
+    }
+
+    /// <summary>
     /// The Menu key or Shift+F10: the context-menu message of the focused element or the nearest element above it
     /// with one, and where to open it (the focused element's presented bottom-left corner, window px).
     /// </summary>
