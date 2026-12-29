@@ -361,6 +361,76 @@ public class MotionTests
         await Assert.That(host.Compositor.DescribeActive(host.Now)).IsEqualTo("");
     }
 
+    [Test]
+    public async Task NumbersThatChangeWhereTheyStandLeaveNothingMoving()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        bool changed = false;
+        var app = new SceneApp(
+            ui =>
+            {
+                using (ui.Column().Width(200))
+                {
+                    using (ui.Row().Gap(8))
+                    {
+                        ui.Text("Requests").Share();
+                        ui.Text(changed ? "12,345" : "7");
+                    }
+
+                    ui.Text(changed ? "100 %" : "9 %").SelfCenter();
+                    ui.Text(changed ? "down" : "up").TextColor(changed ? ColorF.Black : ColorF.White);
+                }
+            },
+            _ => { });
+        using HeadlessHost host = new(app, new HeadlessOptions { Width = 240, Height = 100, Fonts = fonts });
+        host.Settle();
+        changed = true;
+        app.Rerender();
+        host.Pump();
+        await Assert.That(host.Compositor.DescribeActive(host.Now)).IsEqualTo("");
+    }
+
+    [Test]
+    [Arguments("moved")]
+    [Arguments("filled")]
+    [Arguments("recoloured")]
+    [Arguments("asked")]
+    public async Task TextThatMovesOrShowsItsWidthStillGlides(string how)
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        bool changed = false;
+        var app = new SceneApp(
+            ui =>
+            {
+                using (ui.Column().Width(200))
+                {
+                    ui.Box().Height(changed && how == "moved" ? 30 : 10);
+                    var text = ui.Text(changed && how != "recoloured" ? "12,345" : "7").SelfStart();
+                    if (how == "filled")
+                    {
+                        text.Fill(ColorF.White);
+                    }
+                    else if (how == "recoloured")
+                    {
+                        text.TextColor(changed ? ColorF.Black : ColorF.White);
+                    }
+                    else if (how == "asked")
+                    {
+                        text.Animate(SpringSpec.Smooth);
+                    }
+                }
+            },
+            _ => { });
+        using HeadlessHost host = new(app, new HeadlessOptions { Width = 240, Height = 100, Fonts = fonts });
+        host.Settle();
+        int number = host.Find("7", Role.Text).VisualId;
+        changed = true;
+        app.Rerender();
+        host.Pump();
+        string moving = host.Compositor.DescribeActive(host.Now, id => id == number ? "the number" : "another");
+        await Assert.That(moving).Contains("the number");
+    }
+
     private sealed class NotesApp : App<SMsg>
     {
         public readonly TextEditor Notes = new(2048) { Multiline = true };

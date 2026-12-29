@@ -54,7 +54,7 @@ internal sealed class NamedFonts(FontLibrary library)
     private int Add(string name)
     {
         bool isFile = IsFile(name);
-        string? file = isFile ? name : AndroidFonts.FileOf(name);
+        string? file = isFile ? FontLibrary.Existing(name) ?? name : AndroidFonts.FileOf(name);
         FontLocation? found = file is null ? InSystem(name, bold: false, italic: false) : InFolder(file);
         if (found is not { } regular || _faces.Length + Styles > MostFaces || !Opens(regular, out bool leans))
         {

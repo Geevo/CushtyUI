@@ -175,8 +175,8 @@ means the dialog's element (`click "Refund" button`).
 - A line chart: `readonly PlotSeries _sales = new(30);` (room for 30 values) in a field, `_sales.Set(values)` or
   `_sales.Add(value)` in a command (when full the oldest goes, so it scrolls; fewer fill part of the width, or all of it with `_sales.Slots = _sales.Count`), then
   `Plot(_sales, area: 0.2f, label: "Sales this month").FillWidth().Height(120).TextColor(Colors.Accent)`: the line in
-  the text colour, `area` how strong the fill under it is. It fills its height from the lowest value to the highest;
-  `_sales.SetRange(0, 100)` fixes them. Axis labels and a crosshair are elements of yours, placed with `XOf(i)`,
+  the text colour, `area` how strong the fill under it is, `fade: false` to keep it even to the bottom. It fills its height from the lowest value to the highest;
+  `_sales.SetRange(0, 100)` fixes them. A value that's missing is `float.NaN`, which leaves a gap. Axis labels and a crosshair are elements of yours, placed with `XOf(i)`,
   `YOf(value)` and `IndexAt(x)`, each 0 to 1.
 - A web page: `readonly WebViewState _web = new(address);` then `WebView(_web, ChangedCommand).Grow()`; the page's
   `cushtyui.postMessage(text)` arrives as `_web.TryTakeMessage(out text)`, `_web.PostMessage(text)` answers.
@@ -418,8 +418,9 @@ means the dialog's element (`click "Refund" button`).
   `Colors.App<MyColors>().Faint`.
 - Fonts changed while the app runs, a font setting say: in a command,
   `Theme = Theme.Dark with { Fonts = new UiFontFiles { Regular = "Fonts/Lora.ttf", Bold = "Fonts/Lora-Bold.ttf" } };`.
-  Every text of the window takes them at once, and `Fonts = null` gives the app's own back. Following the OS, both
-  themes have them: `Theme.Follow(Theme.Light with { Fonts = fonts }, Theme.Dark with { Fonts = fonts })`.
+  Every text of the window takes them at once, and `Fonts = null` gives the app's own back. `Theme = Theme with { ... }`
+  keeps the theme there is, following the OS or not.
+  One installed on the system goes by its name, `new UiFontFiles { Regular = "Georgia" }`, its bold and italic with it.
 - One text in a font of its own: `Text("Chapter one").Font("Georgia")`, a family installed on the system, or
   `.Font("Fonts/Lora.ttf")`, a file shipped with the app; `using (Column().Font("Georgia"))` for all the text in it.
   `.Bold()` and `.Italic()` take that family's own faces. A font that isn't there leaves the app's.

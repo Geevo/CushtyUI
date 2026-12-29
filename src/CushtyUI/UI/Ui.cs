@@ -677,6 +677,20 @@ public sealed partial class Ui<TMsg> where TMsg : struct
             desc.Text.Direction = parentDesc.Text.Direction;
             desc.DirectionSet = parentDesc.DirectionSet;
         }
+        else
+        {
+            // A text's font is its own, but the menu of a button is in the container the button is in.
+            int around = _depth - 2;
+            while (around > 0 && Items[_stack[around]].HasText)
+            {
+                around--;
+            }
+
+            if (around >= 0)
+            {
+                desc.Text.Font = Items[_stack[around]].Text.Font;
+            }
+        }
 
         desc.SourceFile = _sourceFile;
         desc.SourceLine = _sourceLine;

@@ -17,6 +17,33 @@ internal sealed class ThemeShaper(FontShaper shaper, int[] faces) : ITextShaper
 
     public void LineBreaks(ReadOnlySpan<char> text, Span<byte> breaks) => shaper.LineBreaks(text, breaks);
 
+    void ITextShaper.FindFonts(ReadOnlySpan<char> text, FontId font)
+    {
+        shaper.Faces = faces;
+        try
+        {
+            ((ITextShaper)shaper).FindFonts(text, font);
+        }
+        finally
+        {
+            shaper.UseOwnFaces();
+        }
+    }
+
+    // One of the fonts' own, which nothing else uses, so it keeps the theme's faces.
+    ITextShaper? ITextShaper.ForAnotherThread()
+    {
+        shaper.Faces = faces;
+        try
+        {
+            return ((ITextShaper)shaper).ForAnotherThread();
+        }
+        finally
+        {
+            shaper.UseOwnFaces();
+        }
+    }
+
     public FontMetrics GetMetrics(FontId font, float size)
     {
         shaper.Faces = faces;
@@ -26,7 +53,7 @@ internal sealed class ThemeShaper(FontShaper shaper, int[] faces) : ITextShaper
         }
         finally
         {
-            shaper.Faces = null;
+            shaper.UseOwnFaces();
         }
     }
 
@@ -39,7 +66,7 @@ internal sealed class ThemeShaper(FontShaper shaper, int[] faces) : ITextShaper
         }
         finally
         {
-            shaper.Faces = null;
+            shaper.UseOwnFaces();
         }
     }
 
@@ -52,7 +79,7 @@ internal sealed class ThemeShaper(FontShaper shaper, int[] faces) : ITextShaper
         }
         finally
         {
-            shaper.Faces = null;
+            shaper.UseOwnFaces();
         }
     }
 
@@ -69,7 +96,7 @@ internal sealed class ThemeShaper(FontShaper shaper, int[] faces) : ITextShaper
         }
         finally
         {
-            shaper.Faces = null;
+            shaper.UseOwnFaces();
         }
     }
 }

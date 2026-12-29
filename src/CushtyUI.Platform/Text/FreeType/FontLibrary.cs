@@ -196,6 +196,7 @@ public sealed class FontLibrary : IDisposable
     /// </summary>
     public static FontLibrary? CreateDefault(UiFontFiles? app)
     {
+        UiFontFiles? asked = app; // with the names of families, which the system's faces take the place of below
         if (OperatingSystem.IsMacOS())
         {
             app = MacSystemFaces(app);
@@ -243,6 +244,11 @@ public sealed class FontLibrary : IDisposable
             library._fontConfig.Warm();
         }
 
+        if (asked is not null && NamesAFamily(asked))
+        {
+            library.OwnFaces = library.FacesOf(asked);
+        }
+
         return library;
     }
 
@@ -277,23 +283,40 @@ public sealed class FontLibrary : IDisposable
     private const int UiFaces = 8;
 
     /// <summary>
+    /// The app's own fonts by the ids they stand for (0 to 7), where it named a family for some; null where each is
+    /// the font of its number here.
+    /// </summary>
+    internal int[]? OwnFaces { get; private set; }
+
+    private static bool NamesAFamily(UiFontFiles app) =>
+        FamilyIn(app.Regular) != null || FamilyIn(app.Bold) != null || FamilyIn(app.Italic) != null
+        || FamilyIn(app.BoldItalic) != null || FamilyIn(app.Monospace) != null;
+
+    // What isn't a file that is there is a family's name, or nothing the system has either.
+    private static string? FamilyIn(string? font) =>
+        string.IsNullOrEmpty(font) || Existing(font) != null ? null : font;
+
+    /// <summary>
     /// The fonts a window's theme sets its text in, by the id each takes the place of (0 to 7): a face the theme leaves
-    /// out, one whose file is missing and one an environment variable names stay the app's own. Files asked for before
-    /// are not opened again, so changing back and forth adds nothing.
+    /// out, one that isn't there and one an environment variable names stay the app's own. A family named for the
+    /// regular or the monospace gives the styles left out too. Files asked for before are not opened again, so changing
+    /// back and forth adds nothing.
     /// </summary>
     internal int[] FacesOf(UiFontFiles chosen)
     {
         FillUiFaces();
-        int[] faces = [0, 1, 2, 3, 4, 5, 6, 7];
+        int[] faces = OwnFaces is { } own ? [.. own] : [0, 1, 2, 3, 4, 5, 6, 7];
         if (Count == 0)
         {
             return faces;
         }
 
+        string? family = FromEnvironment("CUSHTY_FONT") == null ? FamilyIn(chosen.Regular) : null;
         Choose(faces, FontId.Regular, "CUSHTY_FONT", chosen.Regular, chosen.Weight);
-        Choose(faces, FontId.Bold, "CUSHTY_FONT_BOLD", chosen.Bold, chosen.BoldWeight);
-        Choose(faces, FontId.Italic, "CUSHTY_FONT_ITALIC", chosen.Italic, chosen.Weight);
-        Choose(faces, FontId.BoldItalic, "CUSHTY_FONT_BOLD_ITALIC", chosen.BoldItalic, chosen.BoldWeight);
+        Choose(faces, FontId.Bold, "CUSHTY_FONT_BOLD", chosen.Bold ?? family, chosen.BoldWeight);
+        Choose(faces, FontId.Italic, "CUSHTY_FONT_ITALIC", chosen.Italic ?? family, chosen.Weight);
+        Choose(
+            faces, FontId.BoldItalic, "CUSHTY_FONT_BOLD_ITALIC", chosen.BoldItalic ?? family, chosen.BoldWeight);
 
         string? bold = Existing(chosen.MonospaceBold);
         string? italic = Existing(chosen.MonospaceItalic);
@@ -308,6 +331,14 @@ public sealed class FontLibrary : IDisposable
             leansBoldItalic = boldItalic == null;
             italic ??= monospace;
             boldItalic ??= bold;
+        }
+        else if (FromEnvironment("CUSHTY_FONT_MONO") == null)
+        {
+            string? monospaceFamily = FamilyIn(chosen.Monospace);
+            Choose(faces, FontId.Monospace, "CUSHTY_FONT_MONO", monospaceFamily);
+            bold ??= monospaceFamily;
+            italic ??= monospaceFamily;
+            boldItalic ??= monospaceFamily;
         }
 
         Choose(faces, FontId.MonospaceBold, "CUSHTY_FONT_MONO_BOLD", bold);
@@ -349,16 +380,27 @@ public sealed class FontLibrary : IDisposable
     private void Choose(
         int[] faces, FontId id, string variable, string? file, float weight = 0, bool oblique = false)
     {
-        bool named = !string.IsNullOrEmpty(file);
-        bool changes = named ? File.Exists(file) : weight > 0;
+        string? found = Existing(file);
+        if (FamilyIn(file) is { } family)
+        {
+            const int Styles = 4; // a family's, in the order of the ids
+            if (FromEnvironment(variable) == null && Named.Find(family) is { } regular)
+            {
+                faces[id.Value] = Named.FaceOf(new FontId(regular.Value + (id.Value % Styles)));
+            }
+
+            return;
+        }
+
+        bool changes = found != null || weight > 0;
         if (!changes || FromEnvironment(variable) != null)
         {
             return;
         }
 
-        FontData own = this[id.Value];
-        int face = named
-            ? AddCore(file!, faceIndex: 0, fallback: false, oblique: oblique, reuseFrom: UiFaces, weight: weight)
+        FontData own = this[faces[id.Value]];
+        int face = found != null
+            ? AddCore(found, faceIndex: 0, fallback: false, oblique: oblique, reuseFrom: UiFaces, weight: weight)
             : AddCore(
                 own.Path, own.FaceIndex, fallback: false, oblique: own.Oblique, reuseFrom: UiFaces, weight: weight);
         if (face >= 0)
@@ -452,7 +494,25 @@ public sealed class FontLibrary : IDisposable
 
     private static string? FromEnvironment(string variable) => Existing(Environment.GetEnvironmentVariable(variable));
 
-    private static string? Existing(string? file) => file is { Length: > 0 } && File.Exists(file) ? file : null;
+    /// <summary>
+    /// Where a file is, or null: where it says, else beside the app, as one shipped with it is ("Fonts/Lora.ttf")
+    /// whatever folder the app was started from, a shortcut's say.
+    /// </summary>
+    internal static string? Existing(string? file)
+    {
+        if (string.IsNullOrEmpty(file))
+        {
+            return null;
+        }
+
+        if (File.Exists(file))
+        {
+            return file;
+        }
+
+        string besideApp = Path.Combine(AppContext.BaseDirectory, file);
+        return File.Exists(besideApp) ? besideApp : null;
+    }
 
     /// <summary>
     /// Whether colour glyphs (COLR emoji) are painted in colour; <c>CUSHTY_COLOR_EMOJI=0</c> turns them off, and emoji

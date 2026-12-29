@@ -62,6 +62,7 @@ internal struct SentPicture
     public VectorPath? IconPath;    // the icon's path, held while shown: the registry holds paths only weakly
     public int PlotId, PlotVersion; // a Plot's series and its version when last sent
     public float PlotWidth, PlotArea;
+    public bool PlotEven;
     public Vector2 Size;            // a loaded image's natural size, or an icon's view box, in logical px
     // the width an image or icon with an auto height was last given: its height follows it
     public float AspectAt;

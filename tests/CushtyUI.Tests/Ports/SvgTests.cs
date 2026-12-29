@@ -261,6 +261,7 @@ public class SvgTests
     /// in the list the app's own icons are kept in.
     /// </summary>
     [Test]
+    [NotInParallel] // counts the paths made, by every test there is
     public async Task AHugeShapeIsCutToThePictureAndNoPathIsKept()
     {
         VectorPath before = new PathBuilder().MoveTo(0, 0).LineTo(1, 0).LineTo(1, 1).Close().Build();

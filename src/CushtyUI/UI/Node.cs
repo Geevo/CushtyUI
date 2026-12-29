@@ -61,6 +61,7 @@ internal struct Node
     public bool HasText;
     public int TextVersion;         // bumped whenever the shaped layout changes
     public bool HasSentText;
+    public bool NewWords;           // it shows other words than were last sent
     public int SentTextVersion;
     public Vector4 SentTextBox;     // content origin (relative to the visual) and size
     public int FirstSentLine;       // the lines sent, up to EndSentLine: all of them but for a long field

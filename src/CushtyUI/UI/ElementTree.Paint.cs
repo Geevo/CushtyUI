@@ -371,7 +371,12 @@ internal sealed partial class ElementTree<TMsg>
             : ownTextColor;
         if (!node.HasSentTextColor || node.SentTextColor != textColor)
         {
-            bool animate = motion.Animate && node.HasSentTextColor;
+            // With new words, drawn at once, their colour comes with them: "up" isn't "down" in green for a moment.
+            bool withItsWords = node.NewWords
+                && !_themeFade
+                && !node.OwnSpring
+                && paint.Feedback != FeedbackMotion.Spring;
+            bool animate = motion.Animate && node.HasSentTextColor && !withItsWords;
             SendPaint(index, VisualProperty.TextColor, textColor.ToVector4(), animate, motion.Spring);
             node.SentTextColor = textColor;
             node.HasSentTextColor = true;

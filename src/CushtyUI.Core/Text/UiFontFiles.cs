@@ -1,13 +1,17 @@
 namespace CushtyUI.Text;
 
 /// <summary>
-/// The files of the faces an app's text is set in: the app's own from the start (<c>DesktopOptions.Fonts</c>), or a
-/// theme's, changed while the app runs (<c>Theme.Fonts</c>). One left out, or whose file is missing, is the system's,
+/// The faces an app's text is set in: the app's own from the start (<c>DesktopOptions.Fonts</c>), or a theme's,
+/// changed while the app runs (<c>Theme.Fonts</c>). Each is a file the app ships (<c>"Fonts/Inter.ttf"</c>) or the
+/// name of a family installed on the system (<c>"Georgia"</c>). One left out, or that isn't there, is the system's,
 /// or for a theme the app's own.
 /// </summary>
 public sealed record UiFontFiles
 {
-    /// <summary>The upright face, <see cref="FontId.Regular"/>.</summary>
+    /// <summary>
+    /// The upright face, <see cref="FontId.Regular"/>. Where it names a family, the bold and italics left out are that
+    /// family's.
+    /// </summary>
     public string? Regular { get; init; }
 
     /// <summary>
@@ -30,7 +34,7 @@ public sealed record UiFontFiles
     /// <summary>The bold and bold italic faces' weight where they are a variable font; 0 is the font's own.</summary>
     public float BoldWeight { get; init; }
 
-    /// <summary>The monospace face, id 4 (<see cref="FontId.Monospace"/>).</summary>
+    /// <summary>The monospace face, id 4 (<see cref="FontId.Monospace"/>), or family, with all its styles.</summary>
     public string? Monospace { get; init; }
 
     /// <summary>

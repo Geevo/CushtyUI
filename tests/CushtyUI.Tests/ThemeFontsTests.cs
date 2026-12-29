@@ -236,6 +236,26 @@ public class ThemeFontsTests
 
         await Allocations.AssertNone(allocated);
     }
+
+    // An app's theme follows the OS until it says otherwise, and draws with one of a pair: fonts set on it went
+    // nowhere.
+    [Test]
+    public async Task AThemeThatFollowsTheSystemGivesItsFontsToBoth()
+    {
+        Theme[] following = [Theme.System, Theme.Follow(Theme.Light, Theme.Dark)];
+        foreach (Theme theme in following)
+        {
+            Theme with = theme with { Fonts = Others };
+            await Assert.That(with.FollowsSystem).IsTrue();
+            foreach (SystemTheme system in new[] { SystemTheme.Light, SystemTheme.Dark })
+            {
+                await Assert.That(with.Resolve(system).Fonts).IsEqualTo(Others);
+                await Assert.That(with.Resolve(system).IsDark).IsEqualTo(system == SystemTheme.Dark);
+                await Assert.That((with with { Fonts = null }).Resolve(system).Fonts).IsNull();
+                await Assert.That(theme.Resolve(system).Fonts).IsNull();
+            }
+        }
+    }
 }
 
 internal sealed partial class LettersApp : App

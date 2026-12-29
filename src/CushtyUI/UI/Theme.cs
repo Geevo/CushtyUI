@@ -195,16 +195,30 @@ public sealed record Theme
     /// <summary>
     /// The fonts the window's text is set in, the app's own (<c>DesktopOptions.Fonts</c>, else the system's) where
     /// null. All of it changes with the theme: bold, italic and monospace text, fields and menus. A face left out, or
-    /// whose file is missing or no font, stays the app's own. A page in a browser keeps the browser's fonts.
+    /// whose file is missing or no font, stays the app's own. A page in a browser keeps the browser's fonts. A family
+    /// installed on the system goes by its name, <c>Regular = "Georgia"</c>, which gives its bold and italics too.
     /// <code>
     /// Theme = Theme.Dark with
     /// {
     ///     Fonts = new UiFontFiles { Regular = "Fonts/Inter.ttf", Bold = "Fonts/Inter-Bold.ttf" },
     /// };
     /// </code>
-    /// A theme that follows the system's light or dark takes them on both: <c>Theme.Follow(light, dark)</c>.
+    /// A theme that follows the system's light or dark takes them on both: <c>Theme.System with { Fonts = ... }</c>.
     /// </summary>
-    public UiFontFiles? Fonts { get; init; }
+    public UiFontFiles? Fonts
+    {
+        get;
+        init
+        {
+            field = value;
+            // The window draws with one of the pair, never with this one, where it would do nothing.
+            if (FollowsSystem)
+            {
+                _light = (_light ?? Light) with { Fonts = value };
+                _dark = (_dark ?? Dark) with { Fonts = value };
+            }
+        }
+    }
 
     /// <summary>
     /// Font size (logical px) of text that doesn't set <c>FontSize</c>, the body of the type scale that

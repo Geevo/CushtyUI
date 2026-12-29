@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Runtime.InteropServices;
 
 namespace CushtyUI.Imaging;
 
@@ -58,7 +59,20 @@ internal sealed class PathRasterizer
     private bool _clipped;
     private RectF _clip;
 
-    private bool RasterizeLines(VectorPath path, float scale, out int left, out int top)
+    /// <summary>
+    /// Where <see cref="Rasterize(VectorPath, float, out int, out int)"/> would put the bitmap and, as
+    /// <see cref="Width"/> and <see cref="Height"/>, its size, without filling it in.
+    /// </summary>
+    public bool Measure(VectorPath path, float scale, out int left, out int top)
+    {
+        _clipped = false;
+        return LinesOf(path, scale, out left, out top);
+    }
+
+    /// <summary>How many bitmaps it has filled in (tests: a picture's shapes are filled once each).</summary>
+    public int Filled { get; private set; }
+
+    private bool LinesOf(VectorPath path, float scale, out int left, out int top)
     {
         left = top = 0;
         _width = _height = 0;
@@ -73,6 +87,18 @@ internal sealed class PathRasterizer
 
         _width = width;
         _height = height;
+        return true;
+    }
+
+    private bool RasterizeLines(VectorPath path, float scale, out int left, out int top)
+    {
+        if (!LinesOf(path, scale, out left, out top))
+        {
+            return false;
+        }
+
+        Filled++;
+        (int width, int height) = (_width, _height);
         int stride = width + 2;
         if (_acc.Length < stride * height + 2)
         {
@@ -93,7 +119,7 @@ internal sealed class PathRasterizer
             Growths++;
         }
 
-        bool evenOdd = stroke.IsFill && path.Fill == FillRule.EvenOdd;
+        bool evenOdd = path.Stroke.IsFill && path.Fill == FillRule.EvenOdd;
         return SumCoverage(width, height, stride, evenOdd);
     }
 
@@ -186,17 +212,30 @@ internal sealed class PathRasterizer
     }
 
     // Each row's running sum of the areas the lines added is the winding there, as coverage: non-zero clamped to
-    // one, even-odd folded. True if any pixel is covered.
+    // one, even-odd folded. Where no line crosses, the pixels are as covered as the one before: most of a large shape
+    // is, inside it or out, so those runs are found and filled together. True if any pixel is covered.
     private bool SumCoverage(int width, int height, int stride, bool evenOdd)
     {
         bool any = false;
         for (int y = 0; y < height; y++)
         {
             float sum = 0;
-            int row = y * stride;
+            byte alpha = 0;
+            ReadOnlySpan<float> areas = _acc.AsSpan(y * stride, width);
+            ReadOnlySpan<int> bits = MemoryMarshal.Cast<float, int>(areas); // compared many at a time, as floats aren't
+            Span<byte> covered = Coverage.AsSpan(y * width, width);
             for (int x = 0; x < width; x++)
             {
-                sum += _acc[row + x];
+                if (bits[x] == 0 && x + 1 < width && bits[x + 1] == 0)
+                {
+                    int run = bits[x..].IndexOfAnyExcept(0);
+                    int end = run < 0 ? width : x + run;
+                    covered[x..end].Fill(alpha);
+                    x = end - 1;
+                    continue;
+                }
+
+                sum += areas[x];
                 float cover = MathF.Abs(sum);
                 if (evenOdd)
                 {
@@ -211,8 +250,8 @@ internal sealed class PathRasterizer
                     cover = 1;
                 }
 
-                byte alpha = (byte)(cover * 255 + 0.5f);
-                Coverage[y * width + x] = alpha;
+                alpha = (byte)(cover * 255 + 0.5f);
+                covered[x] = alpha;
                 any |= alpha != 0;
             }
         }
@@ -534,6 +573,18 @@ internal sealed class PathRasterizer
         }
     }
 
+    // From 0 to farthest. It runs for each row of each line, so it leaves out the care Math.Clamp takes with what isn't
+    // a number.
+    private static float Within(float x, float farthest)
+    {
+        if (x < 0)
+        {
+            return 0;
+        }
+
+        return x > farthest ? farthest : x;
+    }
+
     /// <summary>Adds the signed area of one line to the accumulation buffer (font-rs <c>draw_line</c>).</summary>
     private void DrawLine(Vector2 p0, Vector2 p1, int stride)
     {
@@ -559,17 +610,18 @@ internal sealed class PathRasterizer
 
         int yEnd = Math.Min(_height, (int)MathF.Ceiling(p1.Y));
         float[] acc = _acc;
-        int maxIndex = stride - 1;
+        float farthest = stride - 2;
+        bool rightward = dxdy >= 0;
         for (int y = y0; y < yEnd; y++)
         {
             int line = y * stride;
             float dy = MathF.Min(y + 1, p1.Y) - MathF.Max(y, p0.Y);
             float xnext = x + dxdy * dy;
             float delta = dy * dir;
-            float x0 = Math.Clamp(MathF.Min(x, xnext), 0, maxIndex - 1);
-            float x1 = Math.Clamp(MathF.Max(x, xnext), 0, maxIndex - 1);
-            float x0floor = MathF.Floor(x0);
-            int x0i = (int)x0floor;
+            float x0 = Within(rightward ? x : xnext, farthest);
+            float x1 = Within(rightward ? xnext : x, farthest);
+            int x0i = (int)x0;
+            float x0floor = x0i;
             float x1ceil = MathF.Ceiling(x1);
             int x1i = (int)x1ceil;
             if (x1i <= x0i + 1)

@@ -62,6 +62,98 @@ public class NamedFontsTests
         await Assert.That(asking.Capture().Pixels.AsSpan().SequenceEqual(plain.Capture().Pixels)).IsTrue();
     }
 
+    // An app's "Fonts/Lora.ttf" is in the app's folder, which isn't the one a shortcut or a terminal started it from.
+    // By itself, as the folder is the whole process's.
+    [Test, NotInParallel]
+    public async Task AFileShippedWithTheAppIsFoundFromAnyFolder()
+    {
+        const string Shipped = "Fonts/NotoSansMono-Regular.ttf";
+        string started = Environment.CurrentDirectory;
+        FontId? named;
+        int[] themes;
+        using FontLibrary fonts = Headless.BundledFonts();
+        try
+        {
+            Environment.CurrentDirectory = Path.GetTempPath();
+            named = fonts.Named.Find(Shipped);
+            themes = fonts.FacesOf(new UiFontFiles { Regular = Shipped });
+        }
+        finally
+        {
+            Environment.CurrentDirectory = started;
+        }
+
+        await Assert.That(named).IsNotNull();
+        await Assert.That(FileOf(fonts, named!.Value)).IsEqualTo("notosansmono-regular.ttf");
+        string regular = Path.GetFileName(fonts[themes[FontId.Regular.Value]].Path);
+        await Assert.That(regular).IsEqualTo("NotoSansMono-Regular.ttf");
+    }
+
+    // A menu is inside the button that opens it, whose font is its own words'.
+    [Test]
+    public async Task AContainersFontIsItsMenusAndDialogsToo()
+    {
+        using var folder = new Family();
+        using FontLibrary own = Headless.BundledFonts();
+        using FontLibrary family = folder.Library();
+        var app = new WholeApp { Next = folder.Regular };
+        using HeadlessHost asking = Open(app, own);
+        using HeadlessHost expected = Open(new WholeApp(), family);
+        asking.Key(Keys.F2);
+        asking.Settle();
+        await Assert.That(Differs(asking, expected)).IsFalse();
+        foreach (HeadlessHost host in new[] { asking, expected })
+        {
+            host.Click("More", Role.Button);
+            host.Settle();
+        }
+
+        await Assert.That(Differs(asking, expected)).IsFalse();
+        foreach (HeadlessHost host in new[] { asking, expected })
+        {
+            host.Click("Ask", Role.MenuItem);
+            host.Settle();
+        }
+
+        await Assert.That(Differs(asking, expected)).IsFalse();
+    }
+
+    // A font setting lists the system's families by name. The theme's text has to look as the text that asks for the
+    // family itself, in every style, and the app may start in it as well.
+    [Test]
+    public async Task AThemeAndTheAppsStartCanNameAFamily()
+    {
+        string family = OperatingSystem.IsLinux() ? "" : "Georgia";
+        if (family.Length == 0)
+        {
+            Skip.Test("a family that is always there");
+        }
+
+        var named = new UiFontFiles { Regular = family, Monospace = "Courier New" };
+        using FontLibrary fonts = Headless.BundledFonts();
+        int[] faces = fonts.FacesOf(named);
+        FontId text = fonts.Named.Find(family)!.Value;
+        FontId code = fonts.Named.Find("Courier New")!.Value;
+        for (int style = 0; style < 4; style++)
+        {
+            await Assert.That(faces[style]).IsEqualTo(fonts.Named.FaceOf(new FontId(text.Value + style)));
+            await Assert.That(faces[4 + style]).IsEqualTo(fonts.Named.FaceOf(new FontId(code.Value + style)));
+        }
+
+        using HeadlessHost asking = Open(new NamesApp { Font = family }, fonts);
+        using HeadlessHost themed = Open(new NamesApp { Starts = named }, fonts);
+        await Assert.That(Differs(asking, themed)).IsFalse();
+
+        using FontLibrary started = FontLibrary.CreateDefault(named)!;
+        using HeadlessHost starting = Open(new NamesApp(), started);
+        using HeadlessHost asked = Open(new NamesApp { Font = family }, started);
+        await Assert.That(Differs(starting, asked)).IsFalse();
+        await Assert.That(started.FacesOf(new UiFontFiles()).AsSpan().SequenceEqual(started.OwnFaces)).IsTrue();
+    }
+
+    private static bool Differs(HeadlessHost one, HeadlessHost other) =>
+        !one.Capture().Pixels.AsSpan().SequenceEqual(other.Capture().Pixels);
+
     // The app's font may be the theme's: a text's own stays its own whatever the theme's is.
     [Test]
     public async Task ATextsFontStaysWhenTheThemesChanges()
@@ -253,14 +345,65 @@ public class NamedFontsTests
     }
 }
 
+internal sealed partial class WholeApp : App
+{
+    private readonly TextEditor _name = new("A field");
+    private readonly TextEditor _empty = new();
+    private string? _font;
+    private bool _asks;
+
+    public string? Next;
+
+    protected override void Render()
+    {
+        using (Content("Whole").Font(_font).Pad(16).Gap(8).ItemsStart().OnKey(Keys.F2, ChangeCommand))
+        {
+            Text("Heading").Heading();
+            Text("Plain words");
+            TextField(_name, label: "Name").Width(200);
+            TextField(_empty, label: "Empty", placeholder: "A placeholder").Width(200);
+            Checkbox("A checkbox", true, ChangeCommand);
+            using (Within(Button("More", ChangeCommand)))
+            {
+                using (Menu())
+                {
+                    MenuItem("Ask", AskCommand);
+                }
+            }
+
+            if (_asks)
+            {
+                using (Dialog().OnDismiss(AskCommand))
+                {
+                    DialogTitle("A dialog");
+                    Text("Its words").Bold();
+                }
+            }
+        }
+    }
+
+    [Command]
+    private void Change() => _font = Next;
+
+    [Command]
+    private void Ask() => _asks = !_asks;
+}
+
 internal sealed partial class NamesApp : App
 {
     public string? Font;
     public string? Around;
     public string? Theirs;
+    public UiFontFiles? Starts;
 
     protected override void Render()
     {
+        if (Starts is { } fonts)
+        {
+            Theme = Theme with { Fonts = fonts };
+            Starts = null;
+        }
+
         using (Content("Names").Pad(16).Gap(8).ItemsStart().OnKey(Keys.F2, ChangeCommand))
         {
             using (Column().Gap(8).ItemsStart().Font(Around))
