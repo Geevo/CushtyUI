@@ -21,7 +21,7 @@ inherits one of:
     <WarningsNotAsErrors>NU1901;NU1902;NU1903;NU1904</WarningsNotAsErrors>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="CushtyUI" Version="0.2.1" />
+    <PackageReference Include="CushtyUI" Version="0.2.2" />
   </ItemGroup>
 </Project>
 ```
