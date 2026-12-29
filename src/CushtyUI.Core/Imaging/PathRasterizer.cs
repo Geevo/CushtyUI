@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Runtime.InteropServices;
 
 namespace CushtyUI.Imaging;
 
@@ -58,7 +59,20 @@ internal sealed class PathRasterizer
     private bool _clipped;
     private RectF _clip;
 
-    private bool RasterizeLines(VectorPath path, float scale, out int left, out int top)
+    /// <summary>
+    /// Where <see cref="Rasterize(VectorPath, float, out int, out int)"/> would put the bitmap and, as
+    /// <see cref="Width"/> and <see cref="Height"/>, its size, without filling it in.
+    /// </summary>
+    public bool Measure(VectorPath path, float scale, out int left, out int top)
+    {
+        _clipped = false;
+        return LinesOf(path, scale, out left, out top);
+    }
+
+    /// <summary>How many bitmaps it has filled in (tests: a picture's shapes are filled once each).</summary>
+    public int Filled { get; private set; }
+
+    private bool LinesOf(VectorPath path, float scale, out int left, out int top)
     {
         left = top = 0;
         _width = _height = 0;
@@ -73,6 +87,18 @@ internal sealed class PathRasterizer
 
         _width = width;
         _height = height;
+        return true;
+    }
+
+    private bool RasterizeLines(VectorPath path, float scale, out int left, out int top)
+    {
+        if (!LinesOf(path, scale, out left, out top))
+        {
+            return false;
+        }
+
+        Filled++;
+        (int width, int height) = (_width, _height);
         int stride = width + 2;
         if (_acc.Length < stride * height + 2)
         {
@@ -93,7 +119,7 @@ internal sealed class PathRasterizer
             Growths++;
         }
 
-        bool evenOdd = stroke.IsFill && path.Fill == FillRule.EvenOdd;
+        bool evenOdd = path.Stroke.IsFill && path.Fill == FillRule.EvenOdd;
         return SumCoverage(width, height, stride, evenOdd);
     }
 
@@ -186,17 +212,30 @@ internal sealed class PathRasterizer
     }
 
     // Each row's running sum of the areas the lines added is the winding there, as coverage: non-zero clamped to
-    // one, even-odd folded. True if any pixel is covered.
+    // one, even-odd folded. Where no line crosses, the pixels are as covered as the one before: most of a large shape
+    // is, inside it or out, so those runs are found and filled together. True if any pixel is covered.
     private bool SumCoverage(int width, int height, int stride, bool evenOdd)
     {
         bool any = false;
         for (int y = 0; y < height; y++)
         {
             float sum = 0;
-            int row = y * stride;
+            byte alpha = 0;
+            ReadOnlySpan<float> areas = _acc.AsSpan(y * stride, width);
+            ReadOnlySpan<int> bits = MemoryMarshal.Cast<float, int>(areas); // compared many at a time, as floats aren't
+            Span<byte> covered = Coverage.AsSpan(y * width, width);
             for (int x = 0; x < width; x++)
             {
-                sum += _acc[row + x];
+                if (bits[x] == 0)
+                {
+                    int run = bits[x..].IndexOfAnyExcept(0);
+                    int end = run < 0 ? width : x + run;
+                    covered[x..end].Fill(alpha);
+                    x = end - 1;
+                    continue;
+                }
+
+                sum += areas[x];
                 float cover = MathF.Abs(sum);
                 if (evenOdd)
                 {
@@ -211,8 +250,8 @@ internal sealed class PathRasterizer
                     cover = 1;
                 }
 
-                byte alpha = (byte)(cover * 255 + 0.5f);
-                Coverage[y * width + x] = alpha;
+                alpha = (byte)(cover * 255 + 0.5f);
+                covered[x] = alpha;
                 any |= alpha != 0;
             }
         }

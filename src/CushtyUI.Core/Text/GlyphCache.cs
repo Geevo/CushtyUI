@@ -1,5 +1,6 @@
 using System.Numerics;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 
 namespace CushtyUI.Text;
 
@@ -323,11 +324,14 @@ internal sealed class GlyphCache(IGlyphRasterizer rasterizer, int initialSize = 
     // extent keeps that to a quarter of a pixel; never coarser than 1/64, which a 24-unit icon has always had.
     private static float ScaleSteps(float extent) => MathF.Max(64, MathF.Ceiling(extent * 2));
 
+    /// <summary>How many shapes were filled in for paths and icons (tests).</summary>
+    internal int ShapesFilled => _pathRasterizer?.Filled ?? 0;
+
     private byte[] _layered = [];
 
     // A layered icon into the colour page: each layer's coverage in its colour or gradient, premultiplied BGRA, drawn
-    // over the layers before it. Rasterized twice, once for the bounds of all and once to paint, as it happens once
-    // per icon and size.
+    // over the layers before it. A chart drawn as one is painted again each time it changes, so the layers are
+    // measured first, not filled in, for the bounds of all.
     private GlyphEntry RasterizeLayers(CushtyUI.Imaging.VectorPath icon, float scale)
     {
         _pathRasterizer ??= new CushtyUI.Imaging.PathRasterizer();
@@ -335,7 +339,7 @@ internal sealed class GlyphCache(IGlyphRasterizer rasterizer, int initialSize = 
         int left = int.MaxValue, top = int.MaxValue, right = int.MinValue, bottom = int.MinValue;
         foreach (CushtyUI.Imaging.IconLayer layer in icon.Layers)
         {
-            if (rasterizer.Rasterize(layer.Path, scale, out int layerLeft, out int layerTop))
+            if (rasterizer.Measure(layer.Path, scale, out int layerLeft, out int layerTop))
             {
                 left = Math.Min(left, layerLeft);
                 top = Math.Min(top, layerTop);
@@ -369,6 +373,7 @@ internal sealed class GlyphCache(IGlyphRasterizer rasterizer, int initialSize = 
         Span<byte> pixels = _layered.AsSpan(0, width * height * 4);
         pixels.Clear();
         Vector2 origin = new(icon.ViewBox.X, icon.ViewBox.Y);
+        bool painted = false;
         foreach (CushtyUI.Imaging.IconLayer layer in icon.Layers)
         {
             // The clip's coverage first, kept apart, as the rasterizer's buffer is the layer's next.
@@ -397,8 +402,15 @@ internal sealed class GlyphCache(IGlyphRasterizer rasterizer, int initialSize = 
                 continue;
             }
 
-            RectF bounds = layer.Gradient is { InShapeBounds: true } ? layer.Path.Bounds : default;
+            painted = true;
+            if (layer is { Gradient: null, Clip: null })
+            {
+                Span<byte> from = pixels[((((layerTop - top) * width) + (layerLeft - left)) * 4)..];
+                PaintSolid(rasterizer, layer.Color, MemoryMarshal.Cast<byte, uint>(from), width);
+                continue;
+            }
 
+            RectF bounds = layer.Gradient is { InShapeBounds: true } ? layer.Path.Bounds : default;
             for (int row = 0; row < rasterizer.Height; row++)
             {
                 for (int column = 0; column < rasterizer.Width; column++)
@@ -429,6 +441,11 @@ internal sealed class GlyphCache(IGlyphRasterizer rasterizer, int initialSize = 
             }
         }
 
+        if (!painted)
+        {
+            return default;
+        }
+
         if (!page.Allocate(width, height, out int x, out int y))
         {
             Clear();
@@ -440,10 +457,55 @@ internal sealed class GlyphCache(IGlyphRasterizer rasterizer, int initialSize = 
 
         page.Blit(pixels, width, height, x, y);
         return new GlyphEntry((ushort)x, (ushort)y, (ushort)width, (ushort)height, (short)left, (short)-top, true);
-
-        static byte Over(float source, byte below, float under) =>
-            (byte)Math.Clamp(MathF.Round((source * 255) + (below * under)), 0, 255);
     }
+
+    private static byte Over(float source, byte below, float under) =>
+        (byte)Math.Clamp(MathF.Round((source * 255) + (below * under)), 0, 255);
+
+    // The rasterized shape in one colour over pixels, whose rows are width apart. Pixels covered alike side by side,
+    // most of a large shape's, take one colour worked out once.
+    private static void PaintSolid(
+        CushtyUI.Imaging.PathRasterizer shape, ColorF color, Span<uint> pixels, int width)
+    {
+        for (int row = 0; row < shape.Height; row++)
+        {
+            ReadOnlySpan<byte> coverage = shape.Coverage.AsSpan(row * shape.Width, shape.Width);
+            Span<uint> into = pixels.Slice(row * width, shape.Width);
+            int run;
+            for (int column = 0; column < coverage.Length; column += run)
+            {
+                byte covered = coverage[column];
+                run = coverage[column..].IndexOfAnyExcept(covered);
+                run = run < 0 ? coverage.Length - column : run;
+                if (covered == 0)
+                {
+                    continue;
+                }
+
+                float alpha = color.A * (covered / 255f);
+                float under = 1 - alpha;
+                uint alone = Blend(color, alpha, 0, under);
+                Span<uint> alike = into.Slice(column, run);
+                if (under == 0)
+                {
+                    alike.Fill(alone);
+                    continue;
+                }
+
+                foreach (ref uint pixel in alike)
+                {
+                    pixel = pixel == 0 ? alone : Blend(color, alpha, pixel, under);
+                }
+            }
+        }
+    }
+
+    // A colour over a pixel, both premultiplied: blue in the lowest byte, then green, red and alpha.
+    private static uint Blend(ColorF color, float alpha, uint below, float under) =>
+        Over(color.B * alpha, (byte)below, under)
+            | ((uint)Over(color.G * alpha, (byte)(below >> 8), under) << 8)
+            | ((uint)Over(color.R * alpha, (byte)(below >> 16), under) << 16)
+            | ((uint)Over(alpha, (byte)(below >> 24), under) << 24);
 
     private byte[] _clip = [];
 

@@ -3,6 +3,7 @@ using CushtyUI.Diagnostics;
 using CushtyUI.Hosting;
 using CushtyUI.Imaging;
 using CushtyUI.Motion;
+using CushtyUI.Text;
 
 namespace CushtyUI.Tests;
 
@@ -198,6 +199,58 @@ public class VectorPathTests
     {
         VectorPath path = VectorPath.Parse("M3 3H13V13H3Z", 16).WithStroke(2, LineCap.Butt, join);
         await Assert.That(Math.Abs(Area(path, 4) - area) / area).IsLessThan(0.005);
+    }
+
+    // A chart drawn as one picture is painted again at each change of it: every shape of it is filled in once, and each
+    // pixel is still the layers' colours over one another in order, see-through ones, edges and holes included.
+    [Test]
+    public async Task APicturesShapesAreFilledOnceAndBlendedInOrder()
+    {
+        var view = new RectF(0, 0, 160, 90);
+        VectorPath area = VectorPath.Parse("M0 90L20 30L60 70L100 20L160 60V90z", view);
+        VectorPath ring = VectorPath.Parse("M30 10h60v60h-60zM45 25h30v30h-30z", view, FillRule.EvenOdd);
+        IconLayer[] layers =
+        [
+            new(VectorPath.Parse("M0 30.5h160M0 60.25h160", view).WithStroke(1), new ColorF(0.5f, 0.5f, 0.5f, 0.4f)),
+            new(area, new ColorF(0.1f, 0.6f, 1, 0.3f)),
+            new(ring, new ColorF(1, 0.2f, 0.1f)),
+            new(VectorPath.Parse("M0 0L160 90", view).WithStroke(3), new ColorF(0, 1, 0, 0.7f))
+        ];
+        var cache = new GlyphCache(NoGlyphs.Instance);
+        GlyphEntry picture = cache.GetPath(VectorPath.Layered(view, layers).Id, 1.5f, 160);
+        await Assert.That(cache.ShapesFilled).IsEqualTo(layers.Length);
+
+        var expected = new byte[picture.Width * picture.Height * 4];
+        var rasterizer = new PathRasterizer();
+        foreach (IconLayer layer in layers)
+        {
+            rasterizer.Rasterize(layer.Path, 1.5f, out int left, out int top);
+            for (int i = 0; i < rasterizer.Width * rasterizer.Height; i++)
+            {
+                int column = left - picture.Left + (i % rasterizer.Width);
+                int row = top + picture.Top + (i / rasterizer.Width);
+                Span<byte> pixel = expected.AsSpan(((row * picture.Width) + column) * 4, 4);
+                float alpha = layer.Color.A * (rasterizer.Coverage[i] / 255f);
+                pixel[0] = Over(layer.Color.B * alpha, pixel[0], alpha);
+                pixel[1] = Over(layer.Color.G * alpha, pixel[1], alpha);
+                pixel[2] = Over(layer.Color.R * alpha, pixel[2], alpha);
+                pixel[3] = Over(alpha, pixel[3], alpha);
+            }
+        }
+
+        int wrongRows = 0;
+        AtlasPage page = cache.Color!;
+        for (int row = 0; row < picture.Height; row++)
+        {
+            int at = (((picture.Y + row) * page.Size) + picture.X) * 4;
+            ReadOnlySpan<byte> drawn = page.Pixels.AsSpan(at, picture.Width * 4);
+            wrongRows += drawn.SequenceEqual(expected.AsSpan(row * picture.Width * 4, picture.Width * 4)) ? 0 : 1;
+        }
+
+        await Assert.That(wrongRows).IsEqualTo(0);
+
+        static byte Over(float source, byte below, float alpha) =>
+            (byte)Math.Clamp(MathF.Round((source * 255) + (below * (1 - alpha))), 0, 255);
     }
 
     // An icon of several shapes in colours of their own, as a file-kind icon or an SVG of filled shapes is: one
