@@ -823,8 +823,8 @@ public sealed partial class Ui<TMsg>
     /// A line chart of <paramref name="series"/> (app state: changed in place, the same instance every render), drawn
     /// on the GPU across the element's box: <paramref name="lineWidth"/> logical px wide in the text colour
     /// (<c>TextColor</c>, animated like text), and under it the same colour at <paramref name="area"/> opacity fading
-    /// to nothing at the bottom edge. The points are sent again only when the series changes. Give it a size, and a
-    /// <c>Label</c> that says what it shows.
+    /// to nothing at the bottom edge. A value of <see cref="float.NaN"/> leaves a gap in both. The points are sent
+    /// again only when the series changes. Give it a size, and a <c>Label</c> that says what it shows.
     /// </summary>
     public Element<TMsg> Plot(
         PlotSeries series,

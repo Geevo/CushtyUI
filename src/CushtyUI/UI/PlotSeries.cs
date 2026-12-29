@@ -3,8 +3,9 @@ namespace CushtyUI;
 /// <summary>
 /// Values for <c>ui.Plot(...)</c>: a line chart's points, owned by the app and changed in place, so a live chart
 /// allocates nothing as it ticks. Value <c>i</c> is drawn at <see cref="XOf"/>(i) across the plot and
-/// <see cref="YOf"/> up it. Each change bumps <see cref="Version"/>; the plot sends its points again on the next
-/// render only then. Make it once and keep it (a field of the app), not in <c>Render</c>.
+/// <see cref="YOf"/> up it; one that's missing is <see cref="float.NaN"/>, which leaves a gap in the line. Each change
+/// bumps <see cref="Version"/>; the plot sends its points again on the next render only then. Make it once and keep it
+/// (a field of the app), not in <c>Render</c>.
 /// </summary>
 public sealed class PlotSeries
 {
