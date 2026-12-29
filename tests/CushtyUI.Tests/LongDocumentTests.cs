@@ -303,13 +303,20 @@ public class LongDocumentTests
         var shared = new TextLayout();
         shared.Layout(shaper, editor, style, 300);
         await Assert.That(shared.IsPacked).IsTrue();
-        await Assert.That(shaper.Others).IsEqualTo(Environment.ProcessorCount < 2 ? 0 : 3)
-            .Or.IsEqualTo(Environment.ProcessorCount);
+        int cores = Math.Min(Environment.ProcessorCount / 2, 3);
+        await Assert.That(shaper.Others).IsEqualTo(cores < 2 ? 0 : cores);
 
         var whole = new TextLayout();
         whole.Layout(own, editor.Text, style, 300);
         await Assert.That(shared.ShapedLast).IsEqualTo(whole.ShapedLast);
         await Assert.That(Difference(shared, whole)).IsEqualTo("");
+
+        // Its lines are broken on several cores too, at each width it's given.
+        foreach (float width in new[] { 120f, 0f, 700f, 701f })
+        {
+            await Assert.That(shared.Rebreak(width)).IsEqualTo(whole.Rebreak(width));
+            await Assert.That(Difference(shared, whole)).IsEqualTo("");
+        }
     }
 
     // The fonts' own shaper, counting those it's asked for to use on other threads.

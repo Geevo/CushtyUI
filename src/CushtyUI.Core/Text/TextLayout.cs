@@ -1000,9 +1000,16 @@ public sealed partial class TextLayout
         _nextTop = 0;
         float wrap = Effective(WrapWidth);
         (_breaksFrom, _breaksTo) = wrap > 0 ? (0f, float.PositiveInfinity) : (float.PositiveInfinity, 0f);
-        for (int paragraph = 0; paragraph < _paragraphCount; paragraph++)
+        if (_packed != null && CoresToShare is > 1 and int cores)
         {
-            changed |= BreakParagraph(paragraph, wrap);
+            changed = BreakShared(cores, wrap);
+        }
+        else
+        {
+            for (int paragraph = 0; paragraph < _paragraphCount; paragraph++)
+            {
+                changed |= BreakParagraph(paragraph, wrap);
+            }
         }
 
         Height = _nextTop;
@@ -1300,7 +1307,7 @@ public sealed partial class TextLayout
     private bool AddLine(int count, float width, int charStart, bool rtl, float height, float baseline)
     {
         float top = _nextTop;
-        _nextTop = top + height;
+        _nextTop = _isPart ? 0 : top + height;
         int first = GlyphCount;
         GlyphCount += count;
         if (LineCount == _lines.Length)
