@@ -421,7 +421,8 @@ Large lists and text fields:
 ```csharp
 private readonly TextEditor _search = new(32);         // app state: text, caret, selection, undo
 
-TextField(_search, "Search senders…");       // re-shaped only when its text changes
+TextField(_search, "Search senders…")       // re-shaped only when its text changes
+    .OnKey(Keys.Enter, SearchCommand);      // Enter in the field submits it
 using (Container list = Column().Grow().Scrollbars().Virtualize(_matchCount, 40))
 {
     foreach (int r in list.RowsOnScreen)                 // only the visible rows plus overscan

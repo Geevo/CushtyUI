@@ -234,7 +234,8 @@ means the dialog's element (`click "Refund" button`).
   beforehand), and `DragOutAnswer` says Copied,
   Moved or Cancelled in that command. Headless: `dragout copied` ends the last one.
 - State and input: a control holds its state in an object you keep in a field. `TextField(editor, "hint")` with
-  `editor = new TextEditor()`, `.OnChange(EditedCommand)` after each edit, `editor.Value` to read or set; `Select(new
+  `editor = new TextEditor()`, `.OnChange(EditedCommand)` after each edit, `.OnKey(Keys.Enter, SearchCommand)` for
+  Enter to submit it, `editor.Value` to read or set; `Select(new
   SelectState(), SelectOption[] { "Admin", "Viewer" }, RoleChangedCommand)`, `.Selected`; keys one at a time,
   `.OnKey(Keys.Enter, OpenCommand).OnKey(Keys.Up, KeyModifiers.Alt, MoveUpCommand)`, a key not bound going on to the
   elements around and a null command binding nothing (`.OnKey(Keys.Escape, replying ? CancelCommand : null)`; on a
