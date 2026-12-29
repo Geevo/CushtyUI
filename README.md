@@ -80,6 +80,9 @@ Theme = Theme with { Fonts = new UiFontFiles { Regular = "Georgia" } };    // in
 var window = new WindowOptions { Title = "Notes", DesktopBlur = true };    // shows wherever nothing is filled
 ```
 
+`Fallbacks = ["Noto Sans SC", "Noto Sans JP"]` in the same place says which fonts to try, in order, for characters your
+font lacks.
+
 The blur is for Windows 11 and Wayland desktops that offer it, KDE Plasma for one. Elsewhere the window stays solid.
 
 ## Try it
@@ -173,10 +176,10 @@ Published with NativeAOT, on Windows 11 with an RTX 5080 and a 240 Hz screen:
 |---|---|
 | Executable | 10.4 MB, one file, nothing to install |
 | Memory (working set) | 64 MB at start, 70 MB scrolling the inbox |
-| First frame | about 235 ms after launch |
-| Frame CPU time | 0.2 ms typical, 0.4 ms at the 99th percentile |
+| First frame | about 240 ms after launch |
+| Frame CPU time | 0.2 ms typical, 0.3 ms at the 99th percentile |
 | Allocations | 0 bytes in a steady frame |
-| Input to its frame presented | 4 ms typical scrolling, 5 ms at the 99th percentile |
+| Input to its frame presented | 2 to 4 ms typical scrolling, 6 ms at the 99th percentile |
 
 That's one machine, and yours will differ. The scripts that measured them ship with every app (`--live`), so you
 can measure them yourself.
