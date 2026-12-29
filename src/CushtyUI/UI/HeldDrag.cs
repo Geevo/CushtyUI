@@ -18,17 +18,20 @@ internal sealed class HeldDrag(OnScreen onScreen)
     /// <summary>The element that holds the pointer, or -1.</summary>
     public int Node { get; private set; } = -1;
 
+    public PointerButton Button => _drag?.Button ?? PointerButton.None;
+
     /// <summary>
     /// The pointer has gone far enough from the press for it to be a drag and no click, even if it comes back.
     /// </summary>
     public bool HasTravelled { get; private set; }
 
     /// <summary>A press on <paramref name="node"/>, which holds the pointer from now on.</summary>
-    public DragReply Press(int node, PointerDrag drag, Vector2 point, int clicks, KeyModifiers modifiers)
+    public DragReply Press(int node, PointerDrag drag, in PlatformEvent press)
     {
         Node = node;
         HasTravelled = false;
         _drag = drag;
+        var point = new Vector2(press.X, press.Y);
         RectF bounds = onScreen.BoundsOf(node);
         drag.Phase = DragPhase.Down;
         drag.Bounds = bounds;
@@ -37,8 +40,9 @@ internal sealed class HeldDrag(OnScreen onScreen)
         drag.StartWindowPoint = point;
         MoveTo(point);
         drag.StartPoint = drag.Point;
-        drag.Clicks = Math.Max(1, clicks);
-        drag.Modifiers = modifiers;
+        drag.Clicks = Math.Max(1, (int)press.Clicks);
+        drag.Button = press.Button;
+        drag.Modifiers = press.Modifiers;
         drag.Cancelled = false;
         return Run(drag);
     }
@@ -70,7 +74,11 @@ internal sealed class HeldDrag(OnScreen onScreen)
     }
 
     /// <summary>The element has another <see cref="PointerDrag"/> since a render.</summary>
-    public void Take(PointerDrag drag) => _drag = drag;
+    public void Take(PointerDrag drag)
+    {
+        drag.Button = Button;
+        _drag = drag;
+    }
 
     private void MoveTo(Vector2 point)
     {

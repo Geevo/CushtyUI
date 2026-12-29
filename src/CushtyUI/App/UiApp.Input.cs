@@ -87,6 +87,13 @@ public abstract partial class UiApp<TMsg>
             case PlatformEventKind.PointerDown:
                 PointerPressed(ui, tree, in platformEvent);
                 break;
+            case PlatformEventKind.PointerUp when tree.DraggingElement && tree.DragButton != PointerButton.Left:
+                if (platformEvent.Button == tree.DragButton)
+                {
+                    ElementReleased(ui, tree, platformEvent.X, platformEvent.Y);
+                }
+
+                break;
             case PlatformEventKind.PointerUp when platformEvent.Button == PointerButton.Left:
                 LeftReleased(ui, tree, in platformEvent);
                 break;

@@ -3060,7 +3060,8 @@ internal sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree
             y = MiddleY(HandlerAbove(_nodes.OfVisual(hitVisualId), InputKind.Drag));
         }
 
-        return ElementPointerDown(hitVisualId, x, y, 1, KeyModifiers.None, now, out changed, out message);
+        var press = new PlatformEvent { X = x, Y = y, Button = PointerButton.Left, Clicks = 1 };
+        return ElementPointerDown(hitVisualId, in press, now, out changed, out message);
     }
 
     private float MiddleY(int node)

@@ -115,6 +115,11 @@ public abstract partial class UiApp<TMsg>
 
     private void PointerPressed(UiContext ui, ElementTree<TMsg> tree, in PlatformEvent platformEvent)
     {
+        if (tree.DraggingElement)
+        {
+            return; // the button that started the drag keeps the pointer
+        }
+
         HideTooltip(ui);
         if (tree.DragActive)
         {
@@ -147,6 +152,11 @@ public abstract partial class UiApp<TMsg>
 
         // On a dialog's scrim, or the title bar.
         if (tree.ModalBlocks(hit) || TitleBarPress(tree, ui, in platformEvent, hit))
+        {
+            return;
+        }
+
+        if (platformEvent.Button != PointerButton.Left && !_leftDown && TryElementDrag(ui, tree, in platformEvent, hit))
         {
             return;
         }
@@ -205,13 +215,8 @@ public abstract partial class UiApp<TMsg>
             return;
         }
 
-        if (tree.ElementPointerDown(hit, x, y, clicks, modifiers, ui.Now, out bool deliver, out TMsg message))
+        if (TryElementDrag(ui, tree, in platformEvent, hit))
         {
-            if (deliver)
-            {
-                Dispatch(ui, message);
-            }
-
             if (tree.HeldHasClick)
             {
                 tree.PointerDown(hit, ui.Now); // it can be clicked too
@@ -229,6 +234,21 @@ public abstract partial class UiApp<TMsg>
 
         tree.PointerDown(hit, ui.Now);
         tree.DragPress(hit, x, y);
+    }
+
+    private bool TryElementDrag(UiContext ui, ElementTree<TMsg> tree, in PlatformEvent press, int hit)
+    {
+        if (!tree.ElementPointerDown(hit, in press, ui.Now, out bool deliver, out TMsg message))
+        {
+            return false;
+        }
+
+        if (deliver)
+        {
+            Dispatch(ui, message);
+        }
+
+        return true;
     }
 
     private void RightPressed(UiContext ui, ElementTree<TMsg> tree, in PlatformEvent platformEvent, int hit)
@@ -349,7 +369,9 @@ public abstract partial class UiApp<TMsg>
             Dispatch(ui, _slideMessage);
         }
 
-        bool click = tree.PointerUp(ui.HitTest(x, y), ui.Now, out TMsg clickMessage);
+        TMsg clickMessage = default;
+        bool click = tree.DragButton == PointerButton.Left
+            && tree.PointerUp(ui.HitTest(x, y), ui.Now, out clickMessage);
         if (tree.ElementPointerUp(x, y, cancelled: false, out bool deliver, out TMsg message) && deliver)
         {
             Dispatch(ui, message);
