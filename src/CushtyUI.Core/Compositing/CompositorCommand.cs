@@ -243,6 +243,8 @@ internal enum ChromeColor : byte
     WindowText,
     /// <summary>A scrollbar thumb with the pointer over its bar, when the theme widens or lights it.</summary>
     ScrollbarHover,
+    /// <summary>What the window has over the blurred desktop, where the app draws nothing.</summary>
+    DesktopTint,
 }
 
 internal enum ScrollToMode : byte

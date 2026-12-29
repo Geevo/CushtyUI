@@ -162,14 +162,46 @@ public partial class DesktopBlurTests
     public async Task TextCanBeReadOverTheBrightestAndDarkestDesktop(bool dark)
     {
         Theme theme = dark ? Theme.Dark : Theme.Light;
-        Compositor compositor = Blurred(theme.Background);
-        ColorF tint = compositor.ClearColor;
+        using HeadlessHost host = OpenBlurred(new BlurApp { Theme = theme });
+        ColorF tint = host.Compositor.ClearColor;
         float behind = dark ? 1 : 0;
         ColorF seen = new(
             (tint.R * tint.A) + (behind * (1 - tint.A)),
             (tint.G * tint.A) + (behind * (1 - tint.A)),
             (tint.B * tint.A) + (behind * (1 - tint.A)));
         await Assert.That(Contrast(theme.Text, seen)).IsGreaterThan(4.5f);
+    }
+
+    [Test]
+    [Arguments(0f, 0f)]
+    [Arguments(0.4f, 0.4f)]
+    [Arguments(1f, 1f)]
+    [Arguments(-2f, 0f)]
+    [Arguments(3f, 1f)]
+    public async Task TheThemeSaysHowMuchOfTheDesktopIsSeen(float asked, float drawn)
+    {
+        Theme theme = Theme.Light with { DesktopTint = asked };
+        using HeadlessHost host = OpenBlurred(new BlurApp { Theme = theme });
+        await Assert.That(host.Compositor.ClearColor.A).IsEqualTo(drawn).Within(0.001f);
+        await Assert.That(host.Compositor.ClearColor.R).IsEqualTo(theme.Background.R).Within(0.001f);
+
+        host.WindowControls.CanBlurDesktop = false;
+        host.Settle();
+        await Assert.That(host.Compositor.ClearColor.A).IsEqualTo(1f);
+    }
+
+    // An app with a slider for it: the window follows the theme as any of its colours does.
+    [Test]
+    public async Task AnotherTintWhileTheAppRunsIsMovedTo()
+    {
+        var app = new BlurApp { Theme = Theme.Dark };
+        using HeadlessHost host = OpenBlurred(app);
+        app.Theme = Theme.Dark with { DesktopTint = 0.5f };
+        host.Pump();
+        host.Advance(0.05);
+        await Assert.That(host.Compositor.ClearColor.A).IsBetween(0.501f, 0.849f);
+        host.Settle();
+        await Assert.That(host.Compositor.ClearColor.A).IsEqualTo(0.5f).Within(0.001f);
     }
 
     // The outline is drawn as a filled shape under the background, which would show through one that is see-through.
@@ -293,13 +325,12 @@ public partial class DesktopBlurTests
         await Assert.That(WaylandWindow.CornerInset(5, 0)).IsLessThanOrEqualTo(5);
     }
 
-    private static Compositor Blurred(ColorF background)
+    private static HeadlessHost OpenBlurred(BlurApp app)
     {
-        var compositor = new Compositor();
-        compositor.Apply(CompositorCommand.Background(background, 0));
-        compositor.Apply(CompositorCommand.Viewport(300, 200, 1, 0));
-        compositor.Apply(CompositorCommand.Blurred(true, 0));
-        return compositor;
+        HeadlessHost host = Open(app);
+        host.WindowControls.CanBlurDesktop = true;
+        host.Settle();
+        return host;
     }
 
     private static float Contrast(ColorF one, ColorF other)

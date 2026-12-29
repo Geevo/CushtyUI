@@ -495,7 +495,7 @@ internal sealed partial class Compositor(GlyphCache? glyphCache = null, ImageCac
 
     // The window's own colours (background, selection, scrollbars), four channels each, on springs so a theme
     // change can fade them with everything else. Slot 0 is the background, then ChromeColor + 1.
-    private readonly SpringTrack[] _windowColors = new SpringTrack[4 * 8];
+    private readonly SpringTrack[] _windowColors = new SpringTrack[4 * 9];
     private bool _windowColorsSet;
     private int _windowColorsActive;
 
@@ -520,6 +520,7 @@ internal sealed partial class Compositor(GlyphCache? glyphCache = null, ImageCac
             SeedWindowColor(1 + (int)ChromeColor.Match, MatchColor);
             SeedWindowColor(1 + (int)ChromeColor.WindowText, WindowTextColor);
             SeedWindowColor(1 + (int)ChromeColor.ScrollbarHover, ScrollbarHoverColor);
+            SeedWindowColor(1 + (int)ChromeColor.DesktopTint, DesktopTintColor);
         }
 
         int start = slot * 4;
@@ -574,6 +575,7 @@ internal sealed partial class Compositor(GlyphCache? glyphCache = null, ImageCac
         MatchColor = WindowColor(1 + (int)ChromeColor.Match, time);
         WindowTextColor = WindowColor(1 + (int)ChromeColor.WindowText, time);
         ScrollbarHoverColor = WindowColor(1 + (int)ChromeColor.ScrollbarHover, time);
+        DesktopTintColor = WindowColor(1 + (int)ChromeColor.DesktopTint, time);
     }
 
     // Advances the window colours; returns how many channels still move.
@@ -708,12 +710,11 @@ internal sealed partial class Compositor(GlyphCache? glyphCache = null, ImageCac
     /// <summary>The system blurs the desktop behind the window, which shows through where nothing is drawn.</summary>
     public bool Blurred { get; private set; }
 
-    // How much of the background is left over the blurred desktop: enough that text on it can be read whatever is
-    // behind the window, a white page behind a dark one included, and little enough that the desktop still shows.
-    private const float BlurTint = 0.85f;
+    // The background as the theme has it over the blurred desktop, which shows through as far as its alpha lets it.
+    private ColorF DesktopTintColor { get; set; } = new(0.08f, 0.08f, 0.1f, 0.85f);
 
     // What the window has where the app draws nothing.
-    private ColorF WindowFill => Blurred ? Background with { A = BlurTint } : Background;
+    private ColorF WindowFill => Blurred ? DesktopTintColor : Background;
 
     /// <summary>
     /// What the surface is cleared to: the background, or nothing round a window that draws its own shadow.

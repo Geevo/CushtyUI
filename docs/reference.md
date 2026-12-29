@@ -1449,10 +1449,16 @@ using (Content("Notes").Pad(0))
 Where the system can't blur, the window has its solid background, so a page needs no second version. One that wants
 to differ asks `Window.IsBlurred`, which changes as the app runs: it goes solid when the user turns transparency off
 in the system's settings, when the app sets `ReducedTransparency`, and under software drawing. The page renders again
-each time. Body text can be read over any desktop; muted text there is fainter over a bright one behind a dark window,
-so put what matters on a fill. `.Glass()` blurs the page behind it, not the desktop, so over a part without a fill it
-shows the window's background. On macOS the window stays solid for now. Windows shows its blur as flat grey while the
-window isn't the active one, title bar included. A test sets `host.WindowControls.CanBlurDesktop`.
+each time.
+
+The theme says how strong the tint is, so a dark and a light theme can differ, and an app can change it as it runs:
+`Theme.Dark with { DesktopTint = 0.7f }`. 1 hides the desktop and 0 adds no tint. At the default, 0.85, body text
+can be read over any desktop, and muted text is fainter over a bright one behind a dark window. The lower the tint, the
+harder both are to read, so put what matters on a fill.
+
+`.Glass()` blurs the page behind it, not the desktop, so over a part without a fill it shows the window's background.
+On macOS the window stays solid for now. Windows shows its blur as flat grey while the window isn't the active one,
+title bar included. A test sets `host.WindowControls.CanBlurDesktop`.
 
 A request the platform can't honour does nothing: `Window.Can(WindowCapabilities.Position)` says before asking.
 

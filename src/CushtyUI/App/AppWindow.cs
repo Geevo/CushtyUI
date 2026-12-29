@@ -90,7 +90,8 @@ public sealed record WindowOptions
     /// The desktop shows through the window, blurred, wherever nothing is filled: leave a toolbar or a side panel
     /// without a fill to have it there, and fill what is read (<c>Colors.Surface</c>). Where the system can't, or
     /// transparency is reduced, the window has its solid background, so it needs no second look: a page that wants one
-    /// asks <see cref="AppWindow.IsBlurred"/>. Windows 11 and Wayland desktops that offer it (KDE Plasma does).
+    /// asks <see cref="AppWindow.IsBlurred"/>. <see cref="Theme.DesktopTint"/> says how much of the desktop is seen.
+    /// Windows 11 and Wayland desktops that offer it (KDE Plasma does).
     /// </summary>
     public bool DesktopBlur { get; init; }
 

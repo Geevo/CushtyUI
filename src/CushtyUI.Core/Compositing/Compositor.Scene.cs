@@ -1069,7 +1069,7 @@ internal sealed partial class Compositor
         ref QuadPrimitive background = ref scene.AddQuad();
         background.Bounds = new Vector4(0, 0, width, height);
         background.CornerRadii = radii;
-        background.Background = WindowFill.ToVector4() with { W = Blurred ? BlurTint : 1 };
+        background.Background = WindowFill.ToVector4() with { W = Blurred ? DesktopTintColor.A : 1 };
         background.Opacity = 1;
         background.Clip = surface;
         background.Kind = QuadPrimitive.KindRect;
