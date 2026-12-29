@@ -371,6 +371,9 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// </summary>
     public float TextScale { get; internal set; } = 1;
 
+    /// <summary>What finds a font by its name (<c>.Font("Georgia")</c>); set by the host before each pass.</summary>
+    internal ITextShaper? Shaper { get; set; }
+
     /// <summary>Viewport size in logical pixels for this pass.</summary>
     public float Width
     {

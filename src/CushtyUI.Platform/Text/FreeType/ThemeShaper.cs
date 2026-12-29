@@ -9,6 +9,8 @@ internal sealed class ThemeShaper(FontShaper shaper, int[] faces) : ITextShaper
 {
     ITextShaper ITextShaper.WithFonts(UiFontFiles? fonts) => shaper.WithFonts(fonts);
 
+    FontId? ITextShaper.FindFont(string name) => ((ITextShaper)shaper).FindFont(name);
+
     public bool LastParagraphRtl => shaper.LastParagraphRtl;
 
     public bool RefreshFonts() => shaper.RefreshFonts();

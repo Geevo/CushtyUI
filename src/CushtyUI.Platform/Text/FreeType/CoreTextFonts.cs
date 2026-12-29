@@ -21,6 +21,9 @@ internal static unsafe class CoreTextFonts
     private const int PathBytes = 1024;
     private const int NameBytes = 256;
 
+    // kCTFontTraitItalic and kCTFontTraitBold.
+    private const uint ItalicTrait = 1, BoldTrait = 2;
+
     private static readonly Lock Gate = new();
     private static bool s_loaded;
     private static nint s_systemFont, s_urlAttribute;
@@ -28,6 +31,9 @@ internal static unsafe class CoreTextFonts
     private static delegate* unmanaged<nint, nint, CFRange, nint> s_createForString;
     private static delegate* unmanaged<nint, nint, nint> s_copyAttribute;
     private static delegate* unmanaged<nint, nint> s_copyPostScriptName;
+    private static delegate* unmanaged<nint, nint> s_copyFamilyName;
+    private static delegate* unmanaged<nint, double, nint, nint> s_createWithName;
+    private static delegate* unmanaged<nint, double, nint, uint, uint, nint> s_createWithTraits;
     private static delegate* unmanaged<nint, char*, nint, nint> s_createString;
     private static delegate* unmanaged<nint, byte, byte*, nint, byte> s_urlPath;
     private static delegate* unmanaged<nint, byte*, nint, uint, byte> s_stringBytes;
@@ -90,6 +96,66 @@ internal static unsafe class CoreTextFonts
         }
     }
 
+    /// <summary>
+    /// The file and PostScript name of the font of <paramref name="family"/> with the style; false where no such family
+    /// is installed, or it has no font of that style.
+    /// </summary>
+    public static bool Match(string family, bool bold, bool italic, out string? path, out string? postScriptName)
+    {
+        path = null;
+        postScriptName = null;
+        lock (Gate)
+        {
+            if (!Load())
+            {
+                return false;
+            }
+
+            nint name;
+            fixed (char* first = family)
+            {
+                name = s_createString(0, first, family.Length);
+            }
+
+            if (name == 0)
+            {
+                return false;
+            }
+
+            nint font = s_createWithName(name, 0, 0);
+            s_release(name);
+            uint traits = (bold ? BoldTrait : 0) | (italic ? ItalicTrait : 0);
+            if (font != 0 && traits != 0)
+            {
+                nint styled = s_createWithTraits(font, 0, 0, traits, BoldTrait | ItalicTrait);
+                s_release(font);
+                font = styled;
+            }
+
+            if (font == 0)
+            {
+                return false;
+            }
+
+            try
+            {
+                // A name it doesn't know gives another font, never none.
+                if (!string.Equals(Text(s_copyFamilyName(font)), family, StringComparison.OrdinalIgnoreCase))
+                {
+                    return false;
+                }
+
+                path = FilePath(font);
+                postScriptName = PostScriptName(font);
+                return path is not null;
+            }
+            finally
+            {
+                s_release(font);
+            }
+        }
+    }
+
     private static string? FilePath(nint font)
     {
         nint url = s_copyAttribute(font, s_urlAttribute);
@@ -104,9 +170,11 @@ internal static unsafe class CoreTextFonts
         return read ? Marshal.PtrToStringUTF8((nint)bytes) : null;
     }
 
-    private static string? PostScriptName(nint font)
+    private static string? PostScriptName(nint font) => Text(s_copyPostScriptName(font));
+
+    // A string of the system's as one of .NET's, and lets go of it.
+    private static string? Text(nint name)
     {
-        nint name = s_copyPostScriptName(font);
         if (name == 0)
         {
             return null;
@@ -141,6 +209,12 @@ internal static unsafe class CoreTextFonts
             NativeLibrary.GetExport(coreText, "CTFontCopyAttribute");
         s_copyPostScriptName = (delegate* unmanaged<nint, nint>)
             NativeLibrary.GetExport(coreText, "CTFontCopyPostScriptName");
+        s_copyFamilyName = (delegate* unmanaged<nint, nint>)
+            NativeLibrary.GetExport(coreText, "CTFontCopyFamilyName");
+        s_createWithName = (delegate* unmanaged<nint, double, nint, nint>)
+            NativeLibrary.GetExport(coreText, "CTFontCreateWithName");
+        s_createWithTraits = (delegate* unmanaged<nint, double, nint, uint, uint, nint>)
+            NativeLibrary.GetExport(coreText, "CTFontCreateCopyWithSymbolicTraits");
         s_urlAttribute = *(nint*)NativeLibrary.GetExport(coreText, "kCTFontURLAttribute");
         s_createString = (delegate* unmanaged<nint, char*, nint, nint>)
             NativeLibrary.GetExport(foundation, "CFStringCreateWithCharacters");

@@ -1,3 +1,5 @@
+using System.Runtime.InteropServices;
+
 namespace CushtyUI.Text.FreeType;
 
 /// <summary>
@@ -88,6 +90,19 @@ internal sealed unsafe class FontConfig
     }
 
     /// <summary>
+    /// The font of <paramref name="family"/> nearest the style; null where none is installed. A family without
+    /// the style gives the file of the one it has.
+    /// </summary>
+    public FontLocation? Match(string family, bool bold, bool italic)
+    {
+        lock (_gate)
+        {
+            EnsureLoaded();
+            return _config == 0 ? null : MatchFamilyIn(_config, family, bold, italic);
+        }
+    }
+
+    /// <summary>
     /// Loads the configuration again if a font directory or a configuration file changed since it was loaded
     /// (fontconfig compares their times, to the second): true when it did. Nothing happens before the first load.
     /// </summary>
@@ -159,6 +174,68 @@ internal sealed unsafe class FontConfig
         }
 
         return config;
+    }
+
+    private static FontLocation? MatchFamilyIn(nint config, string family, bool bold, bool italic)
+    {
+        // fontconfig's own numbers for the two weights and slants.
+        const int Regular = 80, Bold = 200, Roman = 0, Italic = 100;
+        nint pattern = Fc.FcPatternCreate();
+        nint match = 0;
+        try
+        {
+            fixed (byte* name = FontLibrary.NullTerminated(family),
+                familyKey = "family\0"u8,
+                weight = "weight\0"u8,
+                slant = "slant\0"u8,
+                file = "file\0"u8,
+                index = "index\0"u8)
+            {
+                Fc.FcPatternAddString(pattern, familyKey, name);
+                Fc.FcPatternAddInteger(pattern, weight, bold ? Bold : Regular);
+                Fc.FcPatternAddInteger(pattern, slant, italic ? Italic : Roman);
+
+                // No FcConfigSubstitute: it puts the fonts that may stand in for the family beside it, and the family
+                // itself is what is asked for.
+                Fc.FcDefaultSubstitute(pattern);
+                int result;
+                match = Fc.FcFontMatch(config, pattern, &result);
+                byte* filePath;
+                int faceNumber = 0;
+                if (match == 0 || !IsOf(match, familyKey, family)
+                    || Fc.FcPatternGetString(match, file, 0, &filePath) != Fc.ResultMatch)
+                {
+                    return null;
+                }
+
+                Fc.FcPatternGetInteger(match, index, 0, &faceNumber);
+                return new FontLocation(Marshal.PtrToStringUTF8((nint)filePath)!, faceNumber & 0xFFFF);
+            }
+        }
+        finally
+        {
+            if (match != 0)
+            {
+                Fc.FcPatternDestroy(match);
+            }
+
+            Fc.FcPatternDestroy(pattern);
+        }
+    }
+
+    // Whether a font is of the family by one of its names: fontconfig always answers with the nearest it has.
+    private static bool IsOf(nint font, byte* familyKey, string family)
+    {
+        byte* name;
+        for (int i = 0; Fc.FcPatternGetString(font, familyKey, i, &name) == Fc.ResultMatch; i++)
+        {
+            if (string.Equals(Marshal.PtrToStringUTF8((nint)name), family, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static bool MatchIn(

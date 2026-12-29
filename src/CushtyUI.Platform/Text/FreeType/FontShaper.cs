@@ -92,6 +92,11 @@ internal sealed unsafe class FontShaper : ITextShaper, IDisposable
     private int Index(FontId id)
     {
         int index = id.Value;
+        if (index >= FontId.FirstNamed)
+        {
+            return _library.Named.FaceOf(id);
+        }
+
         if (Faces is { } faces && (uint)index < (uint)faces.Length)
         {
             index = faces[index];
@@ -99,6 +104,8 @@ internal sealed unsafe class FontShaper : ITextShaper, IDisposable
 
         return (uint)index < (uint)_library.Count ? index : 0;
     }
+
+    FontId? ITextShaper.FindFont(string name) => _library.Named.Find(name);
 
     /// <inheritdoc/>
     public ITextShaper WithFonts(UiFontFiles? fonts)

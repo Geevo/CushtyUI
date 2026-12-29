@@ -34,29 +34,33 @@ public readonly record struct FontId(int Value)
     public static FontId MonospaceBoldItalic => new(7);
 
     /// <summary>
-    /// The italic counterpart of the default fonts, keeping the family: the UI's or the monospace one (other fonts
-    /// are returned unchanged).
+    /// The italic of the same family: the UI's, the monospace one or one asked for by name (a font registered by
+    /// itself is returned unchanged).
     /// </summary>
-    public FontId WithItalic() => Value switch
-    {
-        0 => Italic,
-        1 => BoldItalic,
-        4 => MonospaceItalic,
-        5 => MonospaceBoldItalic,
-        _ => this,
-    };
+    public FontId WithItalic() => HasStyles ? new FontId(Value | ItalicBit) : this;
 
     /// <summary>
-    /// The bold counterpart of the default fonts, keeping the family: the UI's or the monospace one (other fonts become
-    /// <see cref="Bold"/>).
+    /// The bold of the same family: the UI's, the monospace one or one asked for by name (a font registered by itself
+    /// becomes <see cref="Bold"/>).
     /// </summary>
-    public FontId WithBold() => Value switch
-    {
-        2 or 3 => BoldItalic,
-        4 or 5 => MonospaceBold,
-        6 or 7 => MonospaceBoldItalic,
-        _ => Bold,
-    };
+    public FontId WithBold() => HasStyles ? new FontId(Value | BoldBit) : Bold;
+
+    /// <summary>Bold or italic as <paramref name="other"/> is, for a family put in the place of another.</summary>
+    internal FontId WithStyleOf(FontId other) =>
+        HasStyles && other.HasStyles ? new FontId(Value | (other.Value & (BoldBit | ItalicBit))) : this;
+
+    /// <summary>The first id of the families asked for by name, past any font registered one by one.</summary>
+    internal const int FirstNamed = 0x4000;
+
+    internal bool IsBold => HasStyles && (Value & BoldBit) != 0;
+
+    internal bool IsItalic => HasStyles && (Value & ItalicBit) != 0;
+
+    // The UI's family, the monospace one and each asked for by name take four ids together: regular, bold, italic and
+    // bold italic, so the lowest two bits are the style.
+    private const int BoldBit = 1, ItalicBit = 2;
+
+    private bool HasStyles => Value is >= 0 and <= 7 or >= FirstNamed;
 }
 
 /// <summary>
@@ -183,6 +187,12 @@ public interface ITextShaper
     /// The default has no fonts but its own, as in a browser.
     /// </summary>
     internal ITextShaper WithFonts(UiFontFiles? fonts) => this;
+
+    /// <summary>
+    /// The regular of a family installed on the system, by name, or of a font file; null where there is none, as in a
+    /// browser, whose text keeps its own fonts.
+    /// </summary>
+    internal FontId? FindFont(string name) => null;
 
     /// <summary>
     /// Shapes <paramref name="text"/> as one line. Grows <paramref name="glyphs"/> if needed and returns

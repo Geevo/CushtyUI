@@ -283,16 +283,7 @@ public sealed class FontLibrary : IDisposable
     /// </summary>
     internal int[] FacesOf(UiFontFiles chosen)
     {
-        // A glyph says which font it is drawn with by its id, and 0 to 7 there mean the window's own faces: a chosen
-        // one has to come after them. In a library of fewer an id past the last is the regular, as added here.
-        while (Count is > 0 and < UiFaces)
-        {
-            FontData regular = this[0];
-            AddCore(
-                regular.Path, regular.FaceIndex, fallback: false, noLigatures: regular.NoLigatures,
-                oblique: regular.Oblique, reuseFrom: int.MaxValue, weight: regular.Weight);
-        }
-
+        FillUiFaces();
         int[] faces = [0, 1, 2, 3, 4, 5, 6, 7];
         if (Count == 0)
         {
@@ -324,6 +315,36 @@ public sealed class FontLibrary : IDisposable
         Choose(faces, FontId.MonospaceBoldItalic, "CUSHTY_FONT_MONO_BOLD_ITALIC", boldItalic, oblique: leansBoldItalic);
         return faces;
     }
+
+    // A glyph says which font it is drawn with by its id, and 0 to 7 there mean the window's own faces: any other has
+    // to come after them. In a library of fewer an id past the last is the regular, as added here.
+    private void FillUiFaces()
+    {
+        while (Count is > 0 and < UiFaces)
+        {
+            FontData regular = this[0];
+            AddCore(
+                regular.Path, regular.FaceIndex, fallback: false, noLigatures: regular.NoLigatures,
+                oblique: regular.Oblique, reuseFrom: int.MaxValue, weight: regular.Weight);
+        }
+    }
+
+    private NamedFonts? _named;
+
+    /// <summary>The families asked for by name or file on an element.</summary>
+    internal NamedFonts Named => _named ?? Interlocked.CompareExchange(ref _named, new(this), null) ?? _named;
+
+    /// <summary>A style of a family asked for by name: its index here, or -1 where its file can't be read.</summary>
+    internal int AddNamed(FontLocation font, float weight, bool oblique)
+    {
+        FillUiFaces();
+        return AddCore(
+            font.Path, font.FaceIndex, fallback: false, oblique: oblique, reuseFrom: UiFaces, weight: weight);
+    }
+
+    /// <summary>The file of a family's style beside its regular one, by the usual names; null without one.</summary>
+    internal static string? StyleBeside(string regular, bool bold, bool italic) =>
+        FirstExisting(MonospaceStyle(regular, bold ? (italic ? "BoldItalic" : "Bold") : "Italic"));
 
     private void Choose(
         int[] faces, FontId id, string variable, string? file, float weight = 0, bool oblique = false)
@@ -464,7 +485,12 @@ public sealed class FontLibrary : IDisposable
     /// </summary>
     public int Generation { get; private set; }
 
-    /// <summary>Fallbacks are looked for in a fontconfig file of the test's own, with fonts of its own.</summary>
+    /// <summary>Where installed fonts are looked for on Linux; null where there is no fontconfig.</summary>
+    internal FontConfig? Config => _fontConfig ?? (NativeResolver.Has("fontconfig") ? FontConfig.SystemFonts : null);
+
+    /// <summary>
+    /// Fallbacks and families are looked for in a fontconfig file of the test's own, with fonts of its own.
+    /// </summary>
     internal void UseFontConfig(string file)
     {
         _fontConfig = FontConfig.FromFile(file);
