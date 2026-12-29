@@ -695,6 +695,20 @@ if (_asking)                                                          // modal: 
 }
 ```
 
+A command that asks and then goes on awaits `Ask`, which shows the same dialog with nothing for the page to describe
+or keep. Cancel and Escape are false; several asked at once show one after another:
+
+```csharp
+[Command]
+private async void Remove(Item item)
+{
+    if (await Ask($"Remove {item.Name}?", "It can't be undone.", "Remove", ButtonKind.Destructive))
+    {
+        _items.Remove(item);
+    }
+}
+```
+
 `Dialog()` is the general form: a card over a scrim, with `OnDismiss` for Escape and `.Default()` on the
 button Enter presses. A screen reader hears it named by its `label:`, or else by the `DialogTitle(...)` inside it.
 Opening it focuses its first line field, or else the default button, and closing it gives

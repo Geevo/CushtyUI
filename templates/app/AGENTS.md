@@ -70,7 +70,8 @@ public sealed partial class MainApp : App          // partial: [Command] methods
 - A form field with an error: `using (Field("Email", _emailError)) { TextField(_email); }`. A tick with its label,
   `Checkbox(name, done, ToggleCommand(id))`; a count in a pill, `Badge(text, NoticeKind.Success)`.
 - Enter in a text field submits it with `.OnKey(Keys.Enter, AddCommand)`.
-- A question: `Confirm("Remove Milk?", "It can't be undone.", "Remove", RemoveCommand, CancelCommand)`, whose other
+- A question: `if (await Ask("Remove Milk?", "It can't be undone.", "Remove")) { ... }` in an `async void` command, or
+  shown by the page `Confirm("Remove Milk?", "It can't be undone.", "Remove", RemoveCommand, CancelCommand)`, whose other
   button says Cancel; `cushtyui.md` has a dialog with buttons of your own (`grep -n "DialogTitle" cushtyui.md`).
 - A word that changes with a count: `Format($"{days} {(days == 1 ? "day" : "days")}")` where one text goes.
 - From a command: `Focus("id")`, `SetClipboard(text)`, `ShowFileDialog(...)`, `Now` for the time.

@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Runtime.CompilerServices;
 
 namespace CushtyUI;
@@ -32,6 +33,28 @@ public abstract partial class App<TMsg> : UiApp<TMsg> where TMsg : struct
 /// </summary>
 public abstract partial class App : UiApp
 {
+    private OpenQuestions? _questions;
+
+    /// <summary>
+    /// Asks before doing something, for an <c>async</c> command to await: a dialog with a button saying
+    /// <paramref name="confirmLabel"/> and a Cancel button, true if the user pressed the first,
+    /// <c>if (await Ask("Remove Milk?", "It can't be undone.", "Remove")) { ... }</c>. Cancel and Escape give false.
+    /// <see cref="ButtonKind.Destructive"/> as <paramref name="kind"/> is for what can't be undone: Enter then cancels.
+    /// Several asked at once show one after another. A window closed with it open never answers it.
+    /// </summary>
+    protected internal Task<bool> Ask(
+        string title, string text, string confirmLabel, ButtonKind kind = ButtonKind.Primary)
+    {
+        _questions ??= new OpenQuestions();
+        Task<bool> answer = _questions.Ask(title, text, confirmLabel, kind);
+        Invalidate();
+        return WaitingOnUser(answer);
+    }
+
+    /// <inheritdoc/>
+    [EditorBrowsable(EditorBrowsableState.Never)]
+    protected override void RenderOver() => _questions?.Render(CurrentUi);
+
     /// <inheritdoc cref="UiComponents.WindowButtons{TMsg}"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected void WindowButtons(

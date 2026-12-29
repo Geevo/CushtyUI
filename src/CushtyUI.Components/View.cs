@@ -32,6 +32,12 @@ public abstract partial class View<TMsg> : UiView<TMsg> where TMsg : struct
 /// </summary>
 public abstract partial class View : UiView
 {
+    /// <inheritdoc cref="App.Ask"/>
+    protected Task<bool> Ask(string title, string text, string confirmLabel, ButtonKind kind = ButtonKind.Primary) =>
+        RunningApp is App app
+            ? app.Ask(title, text, confirmLabel, kind)
+            : throw new InvalidOperationException("Ask needs the window's app to be an App.");
+
     /// <inheritdoc cref="UiComponents.WindowButtons{TMsg}"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected void WindowButtons(

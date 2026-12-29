@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using CushtyUI.Imaging;
@@ -100,7 +101,9 @@ public abstract partial class UiView<TMsg> : IUiHost<TMsg> where TMsg : struct
     private static UiContext Running => CommandScope.Context
         ?? throw new InvalidOperationException("A view reaches its window in a command, an Update or a render.");
 
-    private static UiApp<TMsg> RunningApp => CommandScope.App as UiApp<TMsg>
+    /// <summary>The app a command, an <c>Update</c> or a render of this view runs for.</summary>
+    [EditorBrowsable(EditorBrowsableState.Never)]
+    protected static UiApp<TMsg> RunningApp => CommandScope.App as UiApp<TMsg>
         ?? throw new InvalidOperationException("A view reaches its app in a command, an Update or a render.");
 
     // The app that last rendered this view: where a Post from another thread goes, which has no command running.

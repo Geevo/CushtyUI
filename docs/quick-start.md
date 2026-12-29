@@ -307,8 +307,9 @@ means the dialog's element (`click "Refund" button`).
   `using (Within(Button("Sort", ToggleSortCommand))) { if (_sorting) { using (Menu().OnDismiss(ToggleSortCommand)) { ... } } }`.
   Choosing a menu item closes the menu, by its `OnDismiss`; a `MenuCheck` leaves it open (`role: Role.RadioMenuItem` for one choice of several). An app styled like a web page sets
   `ClickCursor = PointerCursor.Pointer` for the hand over what can be clicked; a chromeless top bar takes
-  `.WindowDrag()`. A question is `Confirm("Remove Milk?", "It can't be undone.", "Remove", RemoveCommand, CancelCommand)`,
-  whose other button always says Cancel. A dialog with buttons of your own, shown while a field says so:
+  `.WindowDrag()`. A question in an `async void` command is `if (await Ask("Remove Milk?", "It can't be undone.", "Remove"))
+  { ... }`, false for Cancel and Escape; the same dialog shown by the page while a field says so is
+  `Confirm("Remove Milk?", "It can't be undone.", "Remove", RemoveCommand, CancelCommand)`. The other button always says Cancel. A dialog with buttons of your own, shown while a field says so:
   `if (_renaming) { using (Dialog().OnDismiss(CancelCommand)) { DialogTitle("Rename"); TextField(_name, label: "Name").FillWidth();
   using (Row().Gap(8).Justify(Justify.End)) { Button("Keep it", CancelCommand); Button("Rename", RenameCommand, ButtonKind.Primary).Default(); } } }`.
   A dialog that closes on a press outside it, as a picker does: `Dialog().OnDismiss(CloseCommand)

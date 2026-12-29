@@ -188,6 +188,15 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
     /// <summary>Describes the whole UI from current state. Called after state changes, never per frame.</summary>
     protected abstract void Render();
 
+    /// <summary>
+    /// Describes what goes over the page, called after each <see cref="Render"/>: the question a command waits on
+    /// (<c>await Ask(...)</c>) in an <c>App</c>.
+    /// </summary>
+    [EditorBrowsable(EditorBrowsableState.Never)]
+    protected virtual void RenderOver()
+    {
+    }
+
     /// <summary>Applies a message to app state. A re-render follows automatically.</summary>
     protected abstract void Update(UiContext ui, TMsg message);
 
@@ -710,6 +719,7 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
         try
         {
             Render();
+            RenderOver();
         }
         finally
         {
