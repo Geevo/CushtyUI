@@ -166,6 +166,13 @@ the state changes, so none re-runs `Render`.
   alpha on light and 1.75 times it on dark, and a faint neutral one `Colors.Well`. An app's own colours ride on each
   of its themes, `Theme.Follow(Theme.Light with { AppColors = MyColors.Light }, ...)`, read as
   `Colors.App<MyColors>()`. Counters for benches and tests are in `app.RenderStats`.
+- **A theme can choose the fonts**: `Theme.Fonts`, the same `UiFontFiles` as `DesktopOptions.Fonts` takes at the
+  start. Setting such a theme changes every text of the window at once, bold, italic and monospace, fields and menus
+  too, and each window has its own theme's. A face left out, or whose file is missing or no font, stays the app's own,
+  as does one a `CUSHTY_FONT` variable names; a monospace family's styles are found beside its regular file. A theme
+  carries its fonts itself, so give them to each one the app switches between, both of a `Theme.Follow` included
+  (`Theme.System with { ... }` is no longer the pair it follows). A font's files stay open once used, so changing
+  back is quick. In a browser the text keeps the browser's fonts.
 - **The system's reduced motion and text size apply by themselves**: on Linux from the settings portal
   (`reduced-motion`, GNOME's `enable-animations` and `text-scaling-factor`, which KDE's portal answers too), on
   Windows from Animation effects and Text size, read again as a window is activated. Every text's size is the

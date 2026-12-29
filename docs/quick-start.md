@@ -416,6 +416,10 @@ means the dialog's element (`click "Refund" button`).
   An app's own pair of themes, following the OS between them: `Theme = Theme.Follow(myLight, myDark)`. Colours of
   the app's own ride on each: `myLight = Theme.Light with { AppColors = MyColors.Light }`, read in a render as
   `Colors.App<MyColors>().Faint`.
+- Fonts changed while the app runs, a font setting say: in a command,
+  `Theme = Theme.Dark with { Fonts = new UiFontFiles { Regular = "Fonts/Lora.ttf", Bold = "Fonts/Lora-Bold.ttf" } };`.
+  Every text of the window takes them at once, and `Fonts = null` gives the app's own back. Following the OS, both
+  themes have them: `Theme.Follow(Theme.Light with { Fonts = fonts }, Theme.Dark with { Fonts = fonts })`.
 - Text with values in it, formatted into the render's own text with nothing allocated: `Text($"{n} items")`, and
   any control taking one text, `MenuItem($"Add {word}", AddCommand)`, `DialogTitle($"Save {name}?")`, and a name,
   `label: $"Remove {name}"` (one chosen between two, `.Label(busy ? "..." : Format($"..."))`); a format
