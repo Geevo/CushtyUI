@@ -1565,7 +1565,19 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
         Invalidate();
     }
 
+    /// <summary>
+    /// Takes the keyboard focus off whatever has it, once this update's render is laid out, as a press on an empty
+    /// part of the window does: a field's caret goes and typing goes nowhere until something is focused again. Tab
+    /// starts from the top. With a <see cref="Focus(ElementId)"/> in the same update, the later of the two counts.
+    /// </summary>
+    public void ClearFocus()
+    {
+        _requests.Add((ClearFocusRequest, default, 0));
+        Invalidate();
+    }
+
     private const byte FocusRowRequest = 6;
+    private const byte ClearFocusRequest = 7;
 
     /// <summary>Selects all the text in the text field, rich-text editor or <c>Selectable()</c> element with
     /// the id <paramref name="id"/>, after this update's render: a context menu's Select all.</summary>
@@ -1726,6 +1738,7 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
                 3 => Tree.SelectAllById(id),
                 5 => Tree.RevealRow(id, row, ui.Now, centred: true),
                 FocusRowRequest => Tree.FocusRow(id, row, ui.Now),
+                ClearFocusRequest => Tree.ClearFocus(),
                 _ => Tree.RevealRow(id, row, ui.Now),
             };
             if (!done && revealed && kind is 0)

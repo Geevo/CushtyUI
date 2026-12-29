@@ -252,7 +252,8 @@ means the dialog's element (`click "Refund" button`).
   clock, "3 s ago"); `RenderNextFrame()` renders at the next frame (a game, live data). A page not shown asks for none,
   so its timers wait while it's away. Something
   of your own that takes the focus: `.Focusable()`. From a command, in bare calls as in a
-  render: `Focus("id")`, `Focus("tableId", row)` (a table's or tree's row), `ScrollIntoView("id")` (an
+  render: `Focus("id")`, `Focus("tableId", row)` (a table's or tree's row), `ClearFocus()` (nothing has it, as after
+  a press on an empty part of the window), `ScrollIntoView("id")` (an
   error that appears under a field), `ScrollToRow("listId", row)` (a row of a Virtualize list that isn't realised
   yet, or a line of a text field), `LineTopOf("fieldId", offset)` (how far down a field's text a character's line is,
   for `ScrollTo` to put it at the top), `ScrollToBlock("documentId", block)` (a rich text's or Markdown's heading, from an

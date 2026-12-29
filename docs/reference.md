@@ -326,7 +326,8 @@ the state changes, so none re-runs `Render`.
   - `KeyHeld(Keys.Left)`: whether a key is down in the window now, for a game that moves while it is, in the command
     `At(_next, StepCommand)` runs each step or in `Render()`, which runs again as keys go down and up;
   - `.OnFocusChange(command)`: the focus came into it or anything inside from outside, or left for outside, as
-    `focusin` and `focusout`; `FocusIsIn("id")` in the command says which (a path field closing back to its crumbs);
+    `focusin` and `focusout`; `FocusIsIn("id")` in the command says which (a path field closing back to its crumbs).
+    `ClearFocus()` in a command takes the focus off whatever has it, as a press on an empty part of the window does;
   - `.OnDrag(PointerDrag, command)`: Down, Move (once a frame) and Up with the point, the travel and
     `Cancelled` (Escape, the window losing the pointer, or the element going, disabled or under a modal), the
     element holding the pointer meanwhile. With an `.OnClick` too, a press that moves 4 or more is no click;

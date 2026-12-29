@@ -92,6 +92,13 @@ internal sealed partial class ElementTree<TMsg>
         }
     }
 
+    /// <summary>Leaves nothing with the focus, as a press on an empty part does. Always done.</summary>
+    public bool ClearFocus()
+    {
+        SetFocus(-1);
+        return true;
+    }
+
     // A press on a part that drags focuses it, or the nearest thing round it that can be focused (a card, for its
     // edge): never through a popup's edge to the button that opened it. A list the focus is in keeps it.
     private void FocusForDrag(int node)
