@@ -8,6 +8,7 @@ namespace CushtyUI.Tests;
 internal sealed class FakeWebBridge : IWebBridge
 {
     public double Clock { get; set; } = 1.0;
+    public List<uint> Drawn { get; } = [];
     public int RafRequests { get; private set; }
     public int DrawCalls { get; private set; }
     public int LastQuadCount { get; private set; }
@@ -79,6 +80,7 @@ internal sealed class FakeWebBridge : IWebBridge
         Span<byte> destination,
         out WebGlyphMetrics metrics)
     {
+        Drawn.Add(codepoint);
         if (codepoint <= ' ')
         {
             metrics = default;
@@ -146,8 +148,34 @@ internal sealed class CounterWebApp : View<int>, IWebApp<int>
     }
 }
 
+internal sealed class WritingWebApp : App
+{
+    public TextEditor Editor { get; } = new();
+
+    protected override void Render()
+    {
+        using (Column())
+        {
+            Text("\U0001F600 \U0001F680");
+            TextField(Editor, "hint");
+        }
+    }
+}
+
 public class WebHostTests
 {
+    [Test]
+    public async Task EmojiAreDrawnAsThemselves()
+    {
+        var bridge = new FakeWebBridge();
+        using var host = new WebAppHost(new WritingWebApp(), bridge, 640, 480, scale: 1f, darkMode: true);
+        host.OnFrame(bridge.Clock);
+
+        await Assert.That(bridge.Drawn).Contains(0x1F600u);
+        await Assert.That(bridge.Drawn).Contains(0x1F680u);
+        await Assert.That(bridge.Drawn.Exists(character => character is >= 0xD800 and < 0xE000)).IsFalse();
+    }
+
     [Test]
     public async Task RendersQuadsUploadsAtlasAndStopsSchedulingWhenIdle()
     {

@@ -5,15 +5,23 @@ namespace CushtyUI.Web;
 
 /// <summary>
 /// Browser Canvas2D / OffscreenCanvas implementation of <see cref="ITextShaper"/> and <see cref="IGlyphRasterizer"/>
-/// over <see cref="IWebBridge"/>. Caches font metrics and per-codepoint advances in C# so warm frames allocate nothing
+/// over <see cref="IWebBridge"/>. Caches font metrics and per-character advances in C# so warm frames allocate nothing
 /// and avoid redundant JS interop calls.
 /// </summary>
 public sealed class WebTextEngine : ITextShaper, IGlyphRasterizer
 {
     private readonly IWebBridge _bridge;
     private readonly Dictionary<(FontId Font, int SizeTenths), FontMetrics> _metricsCache = new(32);
-    private readonly Dictionary<(FontId Font, int SizeTenths, uint Codepoint), float> _advanceCache = new(256);
+    private readonly Dictionary<(FontId Font, int SizeTenths, uint Glyph), float> _advanceCache = new(256);
     private byte[] _rasterBuffer = new byte[128 * 128 * 4];
+
+    // The characters past U+FFFF met so far (most emoji). A glyph's number has 16 bits (see GlyphIds), so each takes
+    // the next of the 2,048 numbers that no character has, the surrogates'.
+    private const uint FirstSurrogate = 0xD800;
+    private const int SurrogateCount = 0x800;
+    private const uint ReplacementCharacter = 0xFFFD;
+    private readonly List<uint> _pastSixteenBits = [];
+    private readonly Dictionary<uint, uint> _glyphPastSixteenBits = [];
 
     public WebTextEngine(IWebBridge bridge)
     {
@@ -60,11 +68,12 @@ public sealed class WebTextEngine : ITextShaper, IGlyphRasterizer
             }
             else
             {
-                codepoint = text[index];
+                codepoint = ReplacementCharacter; // half of a character
                 index++;
             }
 
-            float advance = GetAdvance(font, size, sizeKey, codepoint);
+            uint glyph = GlyphOf(codepoint);
+            float advance = GetAdvance(font, size, sizeKey, glyph);
             if (glyphs.Length <= count)
             {
                 Array.Resize(ref glyphs, Math.Max(count + 16, glyphs.Length * 2));
@@ -73,7 +82,7 @@ public sealed class WebTextEngine : ITextShaper, IGlyphRasterizer
 
             glyphs[count++] = new ShapedGlyph
             {
-                Glyph = codepoint,
+                Glyph = glyph,
                 X = penX,
                 Y = 0f,
                 Advance = advance,
@@ -95,7 +104,8 @@ public sealed class WebTextEngine : ITextShaper, IGlyphRasterizer
             Growths++;
         }
 
-        if (!_bridge.RasterizeCodepoint(font, glyph, pixelSize, subpixelX, _rasterBuffer, out WebGlyphMetrics metrics)
+        if (!_bridge.RasterizeCodepoint(
+                font, CodepointOf(glyph), pixelSize, subpixelX, _rasterBuffer, out WebGlyphMetrics metrics)
             || metrics.Width <= 0
             || metrics.Height <= 0)
         {
@@ -117,15 +127,44 @@ public sealed class WebTextEngine : ITextShaper, IGlyphRasterizer
         return true;
     }
 
-    private float GetAdvance(FontId font, float size, int sizeKey, uint codepoint)
+    // A character's number as a glyph: its own, or one lent to it past U+FFFF.
+    private uint GlyphOf(uint codepoint)
     {
-        (FontId, int, uint) key = (font, sizeKey, codepoint);
+        if (codepoint <= char.MaxValue)
+        {
+            return codepoint;
+        }
+
+        if (_glyphPastSixteenBits.TryGetValue(codepoint, out uint glyph))
+        {
+            return glyph;
+        }
+
+        if (_pastSixteenBits.Count == SurrogateCount)
+        {
+            return ReplacementCharacter;
+        }
+
+        glyph = FirstSurrogate + (uint)_pastSixteenBits.Count;
+        _pastSixteenBits.Add(codepoint);
+        _glyphPastSixteenBits.Add(codepoint, glyph);
+        return glyph;
+    }
+
+    private uint CodepointOf(uint glyph) =>
+        glyph - FirstSurrogate < (uint)_pastSixteenBits.Count
+            ? _pastSixteenBits[(int)(glyph - FirstSurrogate)]
+            : glyph;
+
+    private float GetAdvance(FontId font, float size, int sizeKey, uint glyph)
+    {
+        (FontId, int, uint) key = (font, sizeKey, glyph);
         if (_advanceCache.TryGetValue(key, out float cached))
         {
             return cached;
         }
 
-        float advance = _bridge.MeasureCodepoint(font, size, codepoint);
+        float advance = _bridge.MeasureCodepoint(font, size, CodepointOf(glyph));
         _advanceCache[key] = advance;
         return advance;
     }
