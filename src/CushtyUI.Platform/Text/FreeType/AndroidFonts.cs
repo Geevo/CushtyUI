@@ -48,7 +48,19 @@ internal static class AndroidFonts
     }
 
     // A face the app named, where its file is there: a missing one is Android's.
-    private static string? There(string? path) => path != null && File.Exists(path) ? path : null;
+    private static string? There(string? path) => FontLibrary.Existing(path);
+
+    /// <summary>The regular file of a family Android has, "Noto Serif" say; null where it has none.</summary>
+    public static string? FileOf(string family)
+    {
+        if (!OperatingSystem.IsLinux() || !File.Exists(Regular))
+        {
+            return null;
+        }
+
+        string file = Folder + family.Replace(" ", "", StringComparison.Ordinal);
+        return There(file + "-Regular.ttf") ?? There(file + ".ttf");
+    }
 
     /// <summary>Registers the emoji and script fonts that are there as fallbacks.</summary>
     public static void AddFallbacks(FontLibrary library)

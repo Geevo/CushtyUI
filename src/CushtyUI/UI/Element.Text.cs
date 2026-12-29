@@ -30,6 +30,24 @@ public readonly partial struct Element<TMsg> where TMsg : struct
         return this;
     }
 
+    /// <summary>
+    /// The font its text is in, by the name of a family installed on the system (<c>"Georgia"</c>) or by a file of the
+    /// app's own (<c>"Fonts/Lora.ttf"</c>), whatever the app's font is; on a container, that of the text in it that
+    /// names no other. Bold and italic text takes the family's own faces, a file's from those beside it
+    /// (<c>Lora-Bold.ttf</c>). A font that isn't there, or null, leaves the text as it is: only fonts the app ships are
+    /// sure to be on every machine.
+    /// </summary>
+    public Element<TMsg> Font(string? font)
+    {
+        if (!string.IsNullOrEmpty(font) && _ui.Shaper?.FindFont(font) is { } found)
+        {
+            ref ElementDesc<TMsg> desc = ref TextDesc;
+            desc.Text.Font = found.WithStyleOf(desc.Text.Font);
+        }
+
+        return this;
+    }
+
     // Where a text setting goes: the element, or the label of an icon button, a row with no text of its own.
     private ref ElementDesc<TMsg> TextDesc
     {

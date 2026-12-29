@@ -391,12 +391,12 @@ public sealed partial class TextLayout
             || fonts != _fontsGeneration;
         if (shapes && !inPlace)
         {
-            _fontsGeneration = fonts;
-            if (Style.Font != style.Font || Style.Size != style.Size)
+            if (Style.Font != style.Font || Style.Size != style.Size || fonts != _fontsGeneration)
             {
                 _hasEllipsis = false;
             }
 
+            _fontsGeneration = fonts;
             Style = style;
             if (!packs || !Pack(shaper))
             {

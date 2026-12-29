@@ -2320,6 +2320,7 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
         }
 
         _ui.TextScale = ui.TextScale;
+        _ui.Shaper = ui.Shaper;
 
         _ui.CustomFrame = ui.Frame != WindowFrame.System;
         _ui.WindowMaximized = ui.IsMaximized;

@@ -116,7 +116,7 @@ public class TextChangeTests
 
     // A long unwrapped text that follows its editor's edits has the lines, the sizes and the glyphs of the same text
     // laid out from nothing.
-    [Test]
+    [Test, NotInParallel("fonts")] // it asks what needs a new layout, as a font change does
     public async Task ALongTextFollowingItsEditorIsLaidOutAsTheWholeTextIs()
     {
         using FontLibrary fonts = Headless.BundledFonts();

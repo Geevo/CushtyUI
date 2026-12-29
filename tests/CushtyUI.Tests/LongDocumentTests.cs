@@ -278,10 +278,14 @@ public class LongDocumentTests
     // A text long enough is shaped on several cores, each taking a part, and is as it is laid out whole on this one:
     // fonts found for characters the text's own lacks, widths first met in a later part and paragraphs' ends included.
     [Test]
-    public async Task ATextSharedBetweenCoresIsTheTextLaidOutWhole()
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task ATextSharedBetweenCoresIsTheTextLaidOutWhole(bool inAThemesFonts)
     {
         using FontLibrary fonts = Headless.BundledFonts();
-        using FontShaper own = fonts.CreateShaper();
+        using FontShaper apps = fonts.CreateShaper();
+        var mono = new UiFontFiles { Regular = "Fonts/NotoSansMono-Regular.ttf" };
+        ITextShaper own = inAThemesFonts ? apps.WithFonts(mono) : apps;
         var shaper = new CountedShaper(own);
         var style = new TextStyle { Font = FontId.Regular, Size = 14, Wrap = true, LetterSpacing = 0.25f };
         string[] pieces =
