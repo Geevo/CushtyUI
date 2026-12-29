@@ -386,7 +386,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// </summary>
     public Element<TMsg> LinearGradient(ColorF from, ColorF to, float angleDegrees = 180)
     {
-        Desc.Paint.Fill = from;
+        FillFrom(from);
         SetGradient(GradientKind.Linear, to, angleDegrees);
         return this;
     }
@@ -394,10 +394,33 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// <summary>Fills with a gradient or stripes: <c>.Gradient(GradientFill.Linear(from, to, 90))</c>.</summary>
     public Element<TMsg> Gradient(GradientFill gradient)
     {
-        Desc.Paint.Fill = gradient.From;
+        FillFrom(gradient.From);
         SetGradient(gradient.Kind, gradient.To, gradient.Angle, gradient.Width);
         return this;
     }
+
+    // The gradient's start colour is the fill, which hover and press replace. A control's own hover is a wash over the
+    // fill it was made with, so it goes over the gradient's start instead: left as it was, one end of a button's
+    // gradient turned the grey of a plain one. A hover fill the app gave is the app's.
+    private void FillFrom(ColorF from)
+    {
+        ref PaintStyle paint = ref Desc.Paint;
+        Theme theme = _ui.Theme;
+        if (paint.HasHoverFill && IsWash(paint.HoverFill, paint.Fill, theme.Hover))
+        {
+            paint.HoverFill = ColorF.Over(from, theme.Hover);
+        }
+
+        if (paint.HasPressedFill && IsWash(paint.PressedFill, paint.Fill, theme.Pressed))
+        {
+            paint.PressedFill = ColorF.Over(from, theme.Pressed);
+        }
+
+        paint.Fill = from;
+    }
+
+    private static bool IsWash(ColorF fill, ColorF under, ColorF wash) =>
+        fill == wash || fill == ColorF.Over(under, wash);
 
     private void SetGradient(GradientKind kind, ColorF to, float angle, float stripeWidth = 0)
     {
@@ -420,7 +443,7 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     /// </summary>
     public Element<TMsg> RadialGradient(ColorF inner, ColorF outer, RadialExtent extent = RadialExtent.Corners)
     {
-        Desc.Paint.Fill = inner;
+        FillFrom(inner);
         SetGradient(extent == RadialExtent.Edges ? GradientKind.RadialToEdges : GradientKind.Radial, outer, 0);
         return this;
     }
