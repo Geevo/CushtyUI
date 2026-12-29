@@ -186,7 +186,8 @@ the state changes, so none re-runs `Render`.
   going, as a still one looks stuck. `.Spin(0.9f, !ReducedMotion)` holds a spinner still too.
   Placed at once whatever the page says: what follows the pointer (a drag preview, and all an
   `OnDrag`, slider or column edge changes while held), what typing reflows, a virtual list's rows as it
-  scrolls or when an update also moves its window, an element's first frame and a window resize. A drag and drop is not a hold: the cards and
+  scrolls or when an update also moves its window, an element's first frame, a window resize, and text with no fill
+  or border that only grows or shrinks where it stands (a number gaining a digit), its colour too when its words change. A drag and drop is not a hold: the cards and
   buckets it opens room in spring.
 - **An element can turn into another.** Give both the same key, `.Morph(card.Id)` on a card in a list and on the panel
   it opens as. When one render drops the first and adds the second, the second starts at the first's place, size,
