@@ -190,6 +190,17 @@ public partial class DesktopBlurTests
         await Assert.That(host.Compositor.ClearColor.A).IsEqualTo(1f);
     }
 
+    // An app's theme follows the OS until it says otherwise, and draws with one of a pair, which both take the tint.
+    [Test]
+    public async Task AThemeThatFollowsTheSystemGivesItsTintToBoth()
+    {
+        Theme theme = Theme.System with { DesktopTint = 0.6f };
+        await Assert.That(theme.FollowsSystem).IsTrue();
+        await Assert.That(theme.Resolve(SystemTheme.Light).DesktopTint).IsEqualTo(0.6f);
+        await Assert.That(theme.Resolve(SystemTheme.Dark).DesktopTint).IsEqualTo(0.6f);
+        await Assert.That(theme.Resolve(SystemTheme.Light).IsDark).IsFalse();
+    }
+
     // An app with a slider for it: the window follows the theme as any of its colours does.
     [Test]
     public async Task AnotherTintWhileTheAppRunsIsMovedTo()

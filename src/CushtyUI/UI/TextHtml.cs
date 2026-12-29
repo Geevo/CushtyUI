@@ -7,13 +7,13 @@ namespace CushtyUI;
 internal static class TextHtml
 {
     /// <summary>
-    /// Adds text in one look: bold and italic from the four default fonts, underline and strikethrough from
+    /// Adds text in one look: bold and italic from the font's style, underline and strikethrough from
     /// <paramref name="decoration"/>, and what HTML reads as its own escaped.
     /// </summary>
     public static void Append(StringBuilder html, ReadOnlySpan<char> text, FontId font, TextDecoration decoration)
     {
-        bool bold = font == FontId.Bold || font == FontId.BoldItalic;
-        bool italic = font == FontId.Italic || font == FontId.BoldItalic;
+        bool bold = font.IsBold;
+        bool italic = font.IsItalic;
         bool underlined = (decoration & TextDecoration.Underline) != 0;
         bool struck = (decoration & TextDecoration.Strikethrough) != 0;
         html.Append(bold ? "<b>" : "");

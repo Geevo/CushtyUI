@@ -1,4 +1,5 @@
 using CushtyUI.Motion;
+using CushtyUI.Text;
 
 namespace CushtyUI;
 
@@ -192,6 +193,34 @@ public sealed record Theme
     public BoxShadow PopupShadow { get; init; }
 
     /// <summary>
+    /// The fonts the window's text is set in, the app's own (<c>DesktopOptions.Fonts</c>, else the system's) where
+    /// null. All of it changes with the theme: bold, italic and monospace text, fields and menus. A face left out, or
+    /// whose file is missing or no font, stays the app's own. A page in a browser keeps the browser's fonts. A family
+    /// installed on the system goes by its name, <c>Regular = "Georgia"</c>, which gives its bold and italics too.
+    /// <code>
+    /// Theme = Theme.Dark with
+    /// {
+    ///     Fonts = new UiFontFiles { Regular = "Fonts/Inter.ttf", Bold = "Fonts/Inter-Bold.ttf" },
+    /// };
+    /// </code>
+    /// A theme that follows the system's light or dark takes them on both: <c>Theme.System with { Fonts = ... }</c>.
+    /// </summary>
+    public UiFontFiles? Fonts
+    {
+        get;
+        init
+        {
+            field = value;
+            // The window draws with one of the pair, never with this one, where it would do nothing.
+            if (FollowsSystem)
+            {
+                _light = (_light ?? Light) with { Fonts = value };
+                _dark = (_dark ?? Dark) with { Fonts = value };
+            }
+        }
+    }
+
+    /// <summary>
     /// Font size (logical px) of text that doesn't set <c>FontSize</c>, the body of the type scale that
     /// <c>.Caption()</c>, <c>.Small()</c>, <c>.Body()</c>, <c>.Lead()</c>, <c>.Heading()</c>, <c>.Title()</c> and
     /// <c>.Display()</c> set text to.
@@ -241,7 +270,19 @@ public sealed record Theme
     /// readable over any desktop. Below about 0.65 it can be lost over a bright desktop, and muted text sooner, so
     /// put text on a fill there.
     /// </summary>
-    public float DesktopTint { get; init; } = 0.85f;
+    public float DesktopTint
+    {
+        get;
+        init
+        {
+            field = value;
+            if (FollowsSystem)
+            {
+                _light = (_light ?? Light) with { DesktopTint = value };
+                _dark = (_dark ?? Dark) with { DesktopTint = value };
+            }
+        }
+    } = 0.85f;
 
     /// <summary>The dark theme: CushtyUI's look before themes existed.</summary>
     public static Theme Dark { get; } = new()

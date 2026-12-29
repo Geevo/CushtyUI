@@ -44,6 +44,13 @@ internal sealed partial class Compositor(GlyphCache? glyphCache = null, ImageCac
     /// <summary>Wheel scrolling: a short critically damped spring, retargeted by every wheel event.</summary>
     public static readonly SpringSpec ScrollSpring = new(0.18, 0);
 
+    /// <summary>
+    /// How far into its spring, in seconds, a scroll from rest begins. The frame that takes the wheel's event is drawn
+    /// for the same moment, when a spring from rest hasn't moved: begun there it would show nothing new, and the scroll
+    /// be seen a refresh late. This far in it has moved about as much as it does in the next frame of a fast display.
+    /// </summary>
+    private const double ScrollHeadStart = 0.008;
+
     /// <summary>Spring back from overscroll once input stops.</summary>
     public static readonly SpringSpec BounceBackSpring = new(0.4, 0);
 
@@ -408,6 +415,7 @@ internal sealed partial class Compositor(GlyphCache? glyphCache = null, ImageCac
         public bool Visible;        // intersects its clip (else culled from drawing and hit testing)
         // Its box is drawn by its liquid group this frame (set and cleared while building the scene).
         public bool InLiquid;
+        public bool HasClipChildren; // resolved with ClipIndex, including children that inherit only the offset
 
         // Its own opacity times the inherited group opacity, and what it passes to visuals placed under it.
         public float Opacity;

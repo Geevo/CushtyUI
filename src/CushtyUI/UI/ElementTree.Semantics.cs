@@ -316,7 +316,7 @@ internal sealed partial class ElementTree<TMsg>
         }
 
         FontId font = text.Style.Font;
-        if (font != FontId.Bold && font != FontId.BoldItalic)
+        if (!font.IsBold)
         {
             return -1;
         }

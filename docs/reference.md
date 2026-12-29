@@ -166,6 +166,23 @@ the state changes, so none re-runs `Render`.
   alpha on light and 1.75 times it on dark, and a faint neutral one `Colors.Well`. An app's own colours ride on each
   of its themes, `Theme.Follow(Theme.Light with { AppColors = MyColors.Light }, ...)`, read as
   `Colors.App<MyColors>()`. Counters for benches and tests are in `app.RenderStats`.
+- **A theme can choose the fonts**: `Theme.Fonts`, the same `UiFontFiles` as `DesktopOptions.Fonts` takes at the
+  start: files the app ships, or the names of families installed on the system (`Regular = "Georgia"`, whose own bold
+  and italics it then takes). Setting such a theme changes every text of the window at once, bold, italic and
+  monospace, fields and menus too, and each window has its own theme's. A face left out, or whose file is missing or
+  no font, stays the app's own, as does one a `CUSHTY_FONT` variable names; a monospace family's styles are found
+  beside its regular file. A theme carries its fonts itself, so give them to each one the app switches between; on one
+  that follows the OS (`Theme.System`, a `Theme.Follow`) `with { Fonts = ... }` sets both. A font's files stay open
+  once used, so changing back is quick. In a browser the text keeps the browser's fonts.
+- **Any text can have a font of its own**: `Text("Chapter one").Font("Georgia")` names a family installed on the
+  system, `.Font("Fonts/Lora.ttf")` a file of the app's own (`.ttf`, `.otf` or `.ttc`), and on a container either is
+  the font of the text in it that names no other, a menu's and a dialog's opened inside it too. A file is looked for
+  in the current folder, then beside the app. `.Bold()` and `.Italic()` take the family's own faces, a file's from
+  those beside it (`Lora-Bold.ttf`, `Lora-Italic.ttf`, `Lora-BoldItalic.ttf`); with no italic the letters lean, and
+  with no bold they stay as they are. A font that isn't there leaves the text in the app's, and only the fonts an app
+  ships are sure to be on every machine. A name is looked up once, the first time it's drawn, so one installed after
+  that is found when the app next starts. The theme's fonts don't change such a text. In a browser it keeps the
+  browser's font.
 - **The system's reduced motion and text size apply by themselves**: on Linux from the settings portal
   (`reduced-motion`, GNOME's `enable-animations` and `text-scaling-factor`, which KDE's portal answers too), on
   Windows from Animation effects and Text size, read again as a window is activated. Every text's size is the
@@ -186,7 +203,8 @@ the state changes, so none re-runs `Render`.
   going, as a still one looks stuck. `.Spin(0.9f, !ReducedMotion)` holds a spinner still too.
   Placed at once whatever the page says: what follows the pointer (a drag preview, and all an
   `OnDrag`, slider or column edge changes while held), what typing reflows, a virtual list's rows as it
-  scrolls or when an update also moves its window, an element's first frame and a window resize. A drag and drop is not a hold: the cards and
+  scrolls or when an update also moves its window, an element's first frame, a window resize, and text with no fill
+  or border that only grows or shrinks where it stands (a number gaining a digit), its colour too when its words change. A drag and drop is not a hold: the cards and
   buckets it opens room in spring.
 - **An element can turn into another.** Give both the same key, `.Morph(card.Id)` on a card in a list and on the panel
   it opens as. When one render drops the first and adds the second, the second starts at the first's place, size,
@@ -1010,7 +1028,9 @@ within a screen of what's shown, sending more as it's scrolled. A list of colour
 Glyphs are placed only for the lines read, as a field reads what it draws: `LineGlyphs(first, end)` gives a range of
 lines' glyphs, and `Glyphs`, all of them, lays out the whole text. A long text that isn't wrapped (64K characters or
 more, as a source file in an editor) is shaped lazily too: its lines are estimated from their characters and each is
-shaped when read, taking its real width and height then. `ScrollToRow("code", line - 1)` is an editor's Go to line: a field's rows are its text's lines.
+shaped when read, taking its real width and height then. A long wrapped text in a field is shaped once to find where
+its lines break, and keeps two bytes a character of that, its glyphs shaped again for the lines read: a 20 MB text
+takes about 140 MB with its editor's own copy. `ScrollToRow("code", line - 1)` is an editor's Go to line: a field's rows are its text's lines.
 It goes to the nearer edge, or the middle. For the top, as an outline jumping to a heading, scroll to where the line is:
 `if (LineTopOf("code", offset) is { } top) { ScrollTo("code", top); }`. It counts wrapped lines, and is null until the
 field's text, once changed, is laid out.

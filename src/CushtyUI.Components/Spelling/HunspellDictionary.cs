@@ -35,12 +35,12 @@ public sealed partial class HunspellDictionary
     private const ushort ForbiddenDefault = 65510, OnlyUpcase = 65511;
 
     // Stems: one character table, one entry per stem (homonyms are separate entries), chained in hash buckets.
-    private char[] _chars = new char[1 << 16];
+    private char[] _chars = [];
     private int _charCount;
-    private Stem[] _stems = new Stem[1 << 12];
+    private Stem[] _stems = [];
     private int _stemCount;
     private int[] _buckets = [];
-    private ushort[] _flagPool = new ushort[1 << 14];
+    private ushort[] _flagPool = [];
     private int _flagCount;
 
     private struct Stem
@@ -128,37 +128,34 @@ public sealed partial class HunspellDictionary
     public static HunspellDictionary Load(Stream aff, Stream dic)
     {
         var dictionary = new HunspellDictionary();
-        byte[] affBytes = ReadAll(aff);
-        string set = FindSet(affBytes);
+        ReadOnlyMemory<byte> affBytes = ReadAll(aff);
+        string set = FindSet(affBytes.Span);
         dictionary.Encoding = set;
-        Func<byte[], string> decode = Decoder(set);
+        Func<ReadOnlyMemory<byte>, string> decode = Decoder(set);
         dictionary.ReadAff(decode(affBytes));
         dictionary.ReadDic(decode(ReadAll(dic)));
         return dictionary;
     }
 
-    private static byte[] ReadAll(Stream stream)
+    private static ReadOnlyMemory<byte> ReadAll(Stream stream)
     {
         if (stream is MemoryStream memory && memory.TryGetBuffer(out ArraySegment<byte> segment))
         {
-            return [.. segment];
+            return segment;
         }
 
         using var copy = new MemoryStream();
         stream.CopyTo(copy);
-        return copy.ToArray();
+        return copy.GetBuffer().AsMemory(0, (int)copy.Length);
     }
 
-    private static string FindSet(byte[] aff)
+    private static string FindSet(ReadOnlySpan<byte> aff)
     {
         int position = 0;
         while (position < aff.Length)
         {
-            int end = Array.IndexOf(aff, (byte)'\n', position);
-            if (end < 0)
-            {
-                end = aff.Length;
-            }
+            int next = aff[position..].IndexOf((byte)'\n');
+            int end = next < 0 ? aff.Length : position + next;
 
             int lineStart = position;
             if (end - lineStart >= 3
@@ -175,7 +172,7 @@ public sealed partial class HunspellDictionary
                 && aff[lineStart + 2] == 'T'
                 && (aff[lineStart + 3] == ' ' || aff[lineStart + 3] == '\t'))
             {
-                return System.Text.Encoding.ASCII.GetString(aff, lineStart + 4, end - lineStart - 4).Trim();
+                return System.Text.Encoding.ASCII.GetString(aff[(lineStart + 4)..end]).Trim();
             }
 
             position = end + 1;
@@ -184,30 +181,28 @@ public sealed partial class HunspellDictionary
         return "ISO8859-1";
     }
 
-    private static Func<byte[], string> Decoder(string set)
+    private static Func<ReadOnlyMemory<byte>, string> Decoder(string set)
     {
         string name = set.ToUpperInvariant().Replace("ISO-8859", "ISO8859").Replace("ISO_8859", "ISO8859");
         if (name is "UTF-8" or "UTF8")
         {
-            return bytes => System.Text.Encoding.UTF8.GetString(bytes).TrimStart('﻿');
+            return bytes => System.Text.Encoding.UTF8.GetString(bytes.Span).TrimStart('﻿');
         }
 
         string? upper = name == "ISO8859-1" ? null : HunspellCodePages.UpperHalf(name);
         if (upper == null)
         {
-            return System.Text.Encoding.Latin1.GetString;
+            return bytes => System.Text.Encoding.Latin1.GetString(bytes.Span);
         }
 
-        return bytes =>
+        return bytes => string.Create(bytes.Length, bytes, (chars, source) =>
         {
-            var chars = new char[bytes.Length];
-            for (int i = 0; i < bytes.Length; i++)
+            ReadOnlySpan<byte> data = source.Span;
+            for (int i = 0; i < data.Length; i++)
             {
-                chars[i] = bytes[i] < 0x80 ? (char)bytes[i] : upper[bytes[i] - 0x80];
+                chars[i] = data[i] < 0x80 ? (char)data[i] : upper[data[i] - 0x80];
             }
-
-            return new string(chars);
-        };
+        });
     }
 
     // ---- .aff ----
@@ -451,6 +446,7 @@ public sealed partial class HunspellDictionary
         var byAppend = prefix ? _prefixByAppend : _suffixByAppend;
         List<Affix> list = prefix ? _prefixes : _suffixes;
         var pending = new Dictionary<string, List<int>>();
+        Span<ushort> flagBuffer = stackalloc ushort[CommonFlags];
         int read = 0;
         while (read < count && lineIndex + 1 < lines.Length)
         {
@@ -473,7 +469,7 @@ public sealed partial class HunspellDictionary
             int slash = add.IndexOf('/');
             if (slash >= 0)
             {
-                affix.Cont = Sorted(FlagsOrAlias(add[(slash + 1)..]));
+                affix.Cont = FlagsOrAlias(add.AsSpan(slash + 1), flagBuffer).ToArray();
                 add = add[..slash];
                 foreach (ushort contClass in affix.Cont)
                 {
@@ -617,59 +613,63 @@ public sealed partial class HunspellDictionary
 
     private ushort OneFlag(string text)
     {
-        ushort[] flags = ParseFlags(text);
+        ReadOnlySpan<ushort> flags = ParseFlags(text, stackalloc ushort[CommonFlags]);
         return flags.Length > 0 ? flags[0] : (ushort)0;
     }
 
-    private ushort[] FlagsOrAlias(string text)
+    private ReadOnlySpan<ushort> FlagsOrAlias(ReadOnlySpan<char> text, Span<ushort> buffer)
     {
         if (_aliases.Count > 0 && int.TryParse(text, out int alias))
         {
             return alias >= 1 && alias <= _aliases.Count ? _aliases[alias - 1] : [];
         }
 
-        return ParseFlags(text);
+        Span<ushort> flags = ParseFlags(text, buffer);
+        flags.Sort();
+        return flags;
     }
 
-    private ushort[] ParseFlags(string text)
+    private const int CommonFlags = 64;
+
+    private ushort[] ParseFlags(string text) => ParseFlags(text, stackalloc ushort[CommonFlags]).ToArray();
+
+    private Span<ushort> ParseFlags(ReadOnlySpan<char> text, Span<ushort> buffer)
     {
+        if (text.Length > buffer.Length)
+        {
+            buffer = new ushort[text.Length];
+        }
+
+        int count = 0;
         switch (_flagMode)
         {
             case FlagMode.Long:
+                for (int i = 0; i + 1 < text.Length; i += 2)
                 {
-                    var flags = new ushort[text.Length / 2];
-                    for (int i = 0; i < flags.Length; i++)
-                    {
-                        flags[i] = (ushort)((text[2 * i] << 8) | text[2 * i + 1]);
-                    }
-
-                    return flags;
+                    buffer[count++] = (ushort)((text[i] << 8) | text[i + 1]);
                 }
+
+                break;
             case FlagMode.Num:
+                foreach (Range part in text.Split(','))
                 {
-                    var parts = text.Split(',', StringSplitOptions.RemoveEmptyEntries);
-                    var flags = new List<ushort>(parts.Length);
-                    foreach (string part in parts)
+                    if (ushort.TryParse(text[part].Trim(), out ushort flag))
                     {
-                        if (ushort.TryParse(part.Trim(), out ushort flag))
-                        {
-                            flags.Add(flag);
-                        }
+                        buffer[count++] = flag;
                     }
-
-                    return [.. flags];
                 }
+
+                break;
             default:
+                foreach (char character in text)
                 {
-                    var flags = new ushort[text.Length];
-                    for (int i = 0; i < text.Length; i++)
-                    {
-                        flags[i] = text[i];
-                    }
-
-                    return flags;
+                    buffer[count++] = character;
                 }
+
+                break;
         }
+
+        return buffer[..count];
     }
 
     private static ushort[] Sorted(ushort[] flags)
@@ -683,7 +683,8 @@ public sealed partial class HunspellDictionary
     private void ReadDic(string text)
     {
         int pos = 0, lineNo = 0;
-        int count = 0;
+        Span<ushort> flagBuffer = stackalloc ushort[CommonFlags];
+        Span<char> converted = stackalloc char[MaxWordLength * 2];
         while (pos < text.Length)
         {
             int end = text.IndexOf('\n', pos);
@@ -696,13 +697,18 @@ public sealed partial class HunspellDictionary
             pos = end + 1;
             if (lineNo++ == 0)
             {
-                int.TryParse(line.Trim(), out count);
+                int.TryParse(line.Trim(), out int count);
                 // The count is the file's word, sizing the table: each entry takes two characters at least, and
                 // 800,000,000 doubled past int.MaxValue, where finding its power of two never ended.
                 count = Math.Clamp(count, 0, text.Length / 2);
                 _buckets = new int[NextPow2(Math.Max(1024, count * 2))];
                 Array.Fill(_buckets, -1);
                 _tails = new int[_buckets.Length];
+                // Allow a few hidden capitalised forms. Bound the initial reservation even for a bad count.
+                int stems = Math.Clamp(count + (count / 16), 16, 65536);
+                _stems = new Stem[stems];
+                _chars = new char[Math.Min(text.Length, stems * 12)];
+                _flagPool = new ushort[stems * 2];
                 continue;
             }
 
@@ -739,14 +745,16 @@ public sealed partial class HunspellDictionary
                 }
             }
 
-            ReadOnlySpan<char> word = slash >= 0 ? line[..slash] : line;
-            ushort[] flags = slash >= 0 ? Sorted(FlagsOrAlias(line[(slash + 1)..].Trim().ToString())) : [];
-            string stem = word.Contains("\\/", StringComparison.Ordinal)
-                ? word.ToString().Replace("\\/", "/")
-                : word.ToString();
-            if (_iconv.Count > 0 && stem.Length > 0)
+            scoped ReadOnlySpan<char> stem = slash >= 0 ? line[..slash] : line;
+            if (stem.Contains("\\/", StringComparison.Ordinal))
             {
-                stem = ApplyIconv(stem);
+                stem = stem.ToString().Replace("\\/", "/");
+            }
+
+            int length = Convert(stem, converted);
+            if (length >= 0)
+            {
+                stem = converted[..length];
             }
 
             if (stem.Length == 0 || stem.Length > MaxWordLength)
@@ -754,18 +762,12 @@ public sealed partial class HunspellDictionary
                 continue;
             }
 
+            ReadOnlySpan<ushort> flags = slash < 0 ? [] : FlagsOrAlias(line[(slash + 1)..].Trim(), flagBuffer);
             AddStem(stem, flags);
             AddHiddenCapitalised(stem, flags);
         }
 
         _tails = [];
-    }
-
-    private string ApplyIconv(string word)
-    {
-        Span<char> buffer = stackalloc char[MaxWordLength * 2];
-        int length = Convert(word, buffer);
-        return length < 0 ? word : new string(buffer[..length]);
     }
 
     private int[] _tails = [];
@@ -783,7 +785,7 @@ public sealed partial class HunspellDictionary
 
     // As libhunspell: a hidden capitalised form is dropped if the word is already there, and a real word
     // takes over a hidden form of the same spelling (so "CD/SM" and "Cd" make no "Cds").
-    private void AddStem(string word, ushort[] flags, bool hidden = false)
+    private void AddStem(ReadOnlySpan<char> word, ReadOnlySpan<ushort> flags, bool hidden = false)
     {
         for (int homonym = _buckets.Length == 0 ? -1 : Find(word); homonym >= 0; homonym = NextHomonym(homonym, word))
         {
@@ -878,7 +880,7 @@ public sealed partial class HunspellDictionary
 
     // Mixed case words (OpenOffice, McDonald) and capitals with affixes (CIA/M) also match in capitals:
     // a hidden Title Case form that only an all-capitals word may use, as libhunspell adds.
-    private void AddHiddenCapitalised(string word, ushort[] flags)
+    private void AddHiddenCapitalised(ReadOnlySpan<char> word, ReadOnlySpan<ushort> flags)
     {
         CapType capType = CapTypeOf(word);
         if (!(capType is CapType.Huh or CapType.HuhInit || (capType == CapType.All && flags.Length > 0)))
@@ -886,18 +888,21 @@ public sealed partial class HunspellDictionary
             return;
         }
 
-        if (Array.IndexOf(flags, _forbidden) >= 0)
+        if (flags.Contains(_forbidden))
         {
             return;
         }
 
-        var withUpcase = new ushort[flags.Length + 1];
-        flags.CopyTo(withUpcase, 0);
+        Span<ushort> withUpcase = flags.Length <= CommonFlags
+            ? stackalloc ushort[flags.Length + 1]
+            : new ushort[flags.Length + 1];
+        flags.CopyTo(withUpcase);
         withUpcase[^1] = OnlyUpcase;
-        Array.Sort(withUpcase);
-        var chars = word.ToLowerInvariant().ToCharArray();
+        withUpcase.Sort();
+        Span<char> chars = stackalloc char[word.Length];
+        word.ToLowerInvariant(chars);
         chars[0] = char.ToUpperInvariant(chars[0]);
-        AddStem(new string(chars), withUpcase, hidden: true);
+        AddStem(chars, withUpcase, hidden: true);
     }
 
     private static uint Hash(ReadOnlySpan<char> text)

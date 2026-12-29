@@ -87,7 +87,7 @@ public class LongDocumentTests
     {
         using FontLibrary fonts = Headless.BundledFonts();
         using FontShaper shaper = fonts.CreateShaper();
-        // Wrapped with no width to wrap at: laid out whole, not lazily as unwrapped code is.
+        // Wrapped with no width to wrap at and in no editor: laid out whole, not lazily as unwrapped code is.
         var style = new TextStyle { Font = FontId.Monospace, Size = 13, Wrap = true };
         IEnumerable<string> lines = Enumerable.Range(0, 20_000)
             .Select(line => $"    int value{line} = Compute({line});");
@@ -166,6 +166,223 @@ public class LongDocumentTests
         }
 
         await Assert.That(string.Join("\n", mismatches.Take(5))).IsEqualTo("");
+    }
+
+    // A long wrapped text in an editor keeps two bytes a character of its shaped glyphs, not the 28 of each glyph: a
+    // book opened in a field takes little more than its text, however far it's read.
+    [Test]
+    [NotInParallel] // allocation counters
+    public async Task ALongWrappedTextKeepsLittleMoreThanItsCharacters()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        using FontShaper shaper = fonts.CreateShaper();
+        var style = new TextStyle { Font = FontId.Regular, Size = 14, Wrap = true };
+        IEnumerable<string> paragraphs = Enumerable.Range(0, 5000)
+            .Select(paragraph => $"Paragraph {paragraph} runs on for long enough to wrap onto a second line.");
+        var editor = new TextEditor(string.Join("\n", paragraphs)) { Multiline = true };
+        var layout = new TextLayout();
+        new TextLayout().Layout(shaper, "warm", style, 300);
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        layout.Layout(shaper, editor, style, 300);
+        _ = layout.LineGlyphs(5000, 5040);
+        long perCharacter = (GC.GetAllocatedBytesForCurrentThread() - before) / editor.Text.Length;
+        await Assert.That(layout.IsPacked).IsTrue();
+        await Assert.That(layout.LineCount).IsGreaterThan(5000);
+        await Assert.That(perCharacter).IsLessThan(16);
+
+        // Broken at another width, nothing is shaped or made again; a letter typed shapes its paragraph.
+        before = GC.GetAllocatedBytesForCurrentThread();
+        layout.Rebreak(290);
+        await Assert.That(GC.GetAllocatedBytesForCurrentThread() - before).IsLessThan(1000);
+        editor.MoveTo(100_000);
+        editor.Insert("s");
+        layout.Layout(shaper, editor, style, 290);
+        await Assert.That(layout.ShapedLast).IsEqualTo(1);
+    }
+
+    // Packed, a long wrapped text has the lines and glyphs it has laid out whole, whatever edits, reads and widths come
+    // between: tabs, CRLFs, right-to-left words, emoji, CJK, combining marks and words too long for a line included.
+    [Test]
+    [Arguments(0f, 0f)]
+    [Arguments(1.4f, 0.5f)]
+    public async Task ALongWrappedTextIsTheTextLaidOutWhole(float lineHeight, float letterSpacing)
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        using FontShaper shaper = fonts.CreateShaper();
+        var style = new TextStyle
+        {
+            Font = FontId.Regular,
+            Size = 14,
+            Wrap = true,
+            LineHeight = lineHeight,
+            LetterSpacing = letterSpacing
+        };
+        string[] pieces =
+        [
+            "a", "word ", "\n", "\t", "שלום ", "\r\n", "😀", "中文字符", "\n\n", "   ", "x\ty", "e\u0301", "office ",
+            "unbreakablylongwordthatmustbecut", "zero\u200Bwidth", "\nשלום עולם\n"
+        ];
+        float[] widths = [160, 90, 320, 0, 24];
+        var random = new Random(5);
+        IEnumerable<string> paragraphs = Enumerable.Range(0, 1800)
+            .Select(paragraph => $"Paragraph {paragraph} of the text,\twhich wraps at most widths.");
+        var editor = new TextEditor(string.Join("\n", paragraphs)) { Multiline = true };
+        var layout = new TextLayout();
+        float width = widths[0];
+        layout.Layout(shaper, editor, style, width);
+        var mismatches = new List<string>();
+        for (int step = 0; step < 500; step++)
+        {
+            int at = random.Next(editor.Text.Length + 1);
+            int end = random.Next(3) == 0 ? Math.Min(editor.Text.Length, at + random.Next(1, 12)) : at;
+            editor.Select(at, end);
+            editor.Insert(pieces[random.Next(pieces.Length)]);
+            if (step % 20 == 19)
+            {
+                width = widths[random.Next(widths.Length)];
+            }
+
+            // An editor's edits are known to it; another text given is compared with the last.
+            if (random.Next(4) == 0)
+            {
+                layout.Layout(shaper, editor.Text, style, width);
+            }
+            else
+            {
+                layout.Layout(shaper, editor, style, width);
+            }
+
+            int line = random.Next(layout.LineCount);
+            layout.CaretX(layout.Lines[line].CharStart, line);
+            if (step % 25 != 24)
+            {
+                continue;
+            }
+
+            layout.Rebreak(width + 40);
+            var whole = new TextLayout();
+            whole.Layout(shaper, editor.Text, style, width + 40);
+            string difference = Difference(layout, whole);
+            if (difference.Length > 0)
+            {
+                mismatches.Add($"step {step}, width {width + 40}: {difference}");
+            }
+
+            layout.Rebreak(width);
+        }
+
+        await Assert.That(layout.IsPacked).IsTrue();
+        await Assert.That(string.Join("\n", mismatches.Take(5))).IsEqualTo("");
+    }
+
+    // A text long enough is shaped on several cores, each taking a part, and is as it is laid out whole on this one:
+    // fonts found for characters the text's own lacks, widths first met in a later part and paragraphs' ends included.
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task ATextSharedBetweenCoresIsTheTextLaidOutWhole(bool inAThemesFonts)
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        using FontShaper apps = fonts.CreateShaper();
+        var mono = new UiFontFiles { Regular = "Fonts/NotoSansMono-Regular.ttf" };
+        ITextShaper own = inAThemesFonts ? apps.WithFonts(mono) : apps;
+        var shaper = new CountedShaper(own);
+        var style = new TextStyle { Font = FontId.Regular, Size = 14, Wrap = true, LetterSpacing = 0.25f };
+        string[] pieces =
+        [
+            "word ", "office ", "\t", "שלום ", "\n", "\r\n", "\n\n", "😀 ", "👩‍💻", "❤\uFE0F", "中文 ", "e\u0301",
+            "→ ", "✔ "
+        ];
+        var random = new Random(3);
+        var text = new System.Text.StringBuilder();
+        while (text.Length < TextLayout.CharactersAPart * 3)
+        {
+            // The later the paragraph, the more kinds of character it can have.
+            int kinds = 2 + (text.Length * (pieces.Length - 2) / (TextLayout.CharactersAPart * 3));
+            text.Append($"Paragraph {text.Length} of the text ").Append(pieces[random.Next(kinds)]);
+            text.Append(pieces[random.Next(kinds)]).Append(random.Next(4) == 0 ? "\n" : "and on ");
+        }
+
+        var editor = new TextEditor(text.ToString()) { Multiline = true };
+        var shared = new TextLayout();
+        shared.Layout(shaper, editor, style, 300);
+        await Assert.That(shared.IsPacked).IsTrue();
+        int cores = Math.Min(Environment.ProcessorCount / 2, 3);
+        await Assert.That(shaper.Others).IsEqualTo(cores < 2 ? 0 : cores);
+
+        var whole = new TextLayout();
+        whole.Layout(own, editor.Text, style, 300);
+        await Assert.That(shared.ShapedLast).IsEqualTo(whole.ShapedLast);
+        await Assert.That(Difference(shared, whole)).IsEqualTo("");
+
+        // Its lines are broken on several cores too, at each width it's given.
+        foreach (float width in new[] { 120f, 0f, 700f, 701f })
+        {
+            await Assert.That(shared.Rebreak(width)).IsEqualTo(whole.Rebreak(width));
+            await Assert.That(Difference(shared, whole)).IsEqualTo("");
+        }
+    }
+
+    // The fonts' own shaper, counting those it's asked for to use on other threads.
+    private sealed class CountedShaper(ITextShaper shaper) : ITextShaper
+    {
+        public int Others { get; private set; }
+
+        public bool LastParagraphRtl => shaper.LastParagraphRtl;
+
+        ITextShaper? ITextShaper.ForAnotherThread()
+        {
+            Others++;
+            return shaper.ForAnotherThread();
+        }
+
+        void ITextShaper.FindFonts(ReadOnlySpan<char> text, FontId font) => shaper.FindFonts(text, font);
+
+        public FontMetrics GetMetrics(FontId font, float size) => shaper.GetMetrics(font, size);
+
+        public int Shape(ReadOnlySpan<char> text, FontId font, float size, ref ShapedGlyph[] glyphs) =>
+            shaper.Shape(text, font, size, ref glyphs);
+
+        public void LineBreaks(ReadOnlySpan<char> text, Span<byte> breaks) => shaper.LineBreaks(text, breaks);
+    }
+
+    // A text is packed once it's long, and not when one paragraph is most of it, as each line read shapes its whole
+    // paragraph: grown, shrunk, joined into one and parted again, it's laid out as the text it is.
+    [Test]
+    public async Task ATextIsPackedOnlyWhileItIsLongAndInParagraphs()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        using FontShaper shaper = fonts.CreateShaper();
+        var style = new TextStyle { Font = FontId.Regular, Size = 14, Wrap = true };
+        string half = string.Concat(Enumerable.Repeat("some words of it ", 2400));
+        var editor = new TextEditor(half) { Multiline = true };
+        var layout = new TextLayout();
+        await Assert.That(LaidOut()).IsEqualTo((false, ""));
+
+        editor.MoveTo(half.Length);
+        editor.Insert("\n" + half);
+        await Assert.That(LaidOut()).IsEqualTo((true, ""));
+
+        editor.Select(half.Length, half.Length + 1);
+        editor.Insert(" ");
+        await Assert.That(LaidOut()).IsEqualTo((false, ""));
+
+        editor.MoveTo(10);
+        editor.Insert("more ");
+        await Assert.That(LaidOut()).IsEqualTo((false, ""));
+
+        editor.SetText(half + "\n" + half);
+        await Assert.That(LaidOut().Difference).IsEqualTo("");
+        editor.SetText(half + "\n");
+        await Assert.That(LaidOut()).IsEqualTo((false, ""));
+
+        (bool Packed, string Difference) LaidOut()
+        {
+            layout.Layout(shaper, editor, style, 300);
+            var whole = new TextLayout();
+            whole.Layout(shaper, editor.Text, style, 300);
+            return (layout.IsPacked, Difference(layout, whole));
+        }
     }
 
     // Whatever an edit does (typing, deleting across lines, a line break added or taken away, right-to-left words,

@@ -1,4 +1,7 @@
 using System.Numerics;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics;
 
 namespace CushtyUI.Text;
 
@@ -322,11 +325,14 @@ internal sealed class GlyphCache(IGlyphRasterizer rasterizer, int initialSize = 
     // extent keeps that to a quarter of a pixel; never coarser than 1/64, which a 24-unit icon has always had.
     private static float ScaleSteps(float extent) => MathF.Max(64, MathF.Ceiling(extent * 2));
 
+    /// <summary>How many shapes were filled in for paths and icons (tests).</summary>
+    internal int ShapesFilled => _pathRasterizer?.Filled ?? 0;
+
     private byte[] _layered = [];
 
     // A layered icon into the colour page: each layer's coverage in its colour or gradient, premultiplied BGRA, drawn
-    // over the layers before it. Rasterized twice, once for the bounds of all and once to paint, as it happens once
-    // per icon and size.
+    // over the layers before it. A chart drawn as one is painted again each time it changes, so the layers are
+    // measured first, not filled in, for the bounds of all.
     private GlyphEntry RasterizeLayers(CushtyUI.Imaging.VectorPath icon, float scale)
     {
         _pathRasterizer ??= new CushtyUI.Imaging.PathRasterizer();
@@ -334,7 +340,7 @@ internal sealed class GlyphCache(IGlyphRasterizer rasterizer, int initialSize = 
         int left = int.MaxValue, top = int.MaxValue, right = int.MinValue, bottom = int.MinValue;
         foreach (CushtyUI.Imaging.IconLayer layer in icon.Layers)
         {
-            if (rasterizer.Rasterize(layer.Path, scale, out int layerLeft, out int layerTop))
+            if (rasterizer.Measure(layer.Path, scale, out int layerLeft, out int layerTop))
             {
                 left = Math.Min(left, layerLeft);
                 top = Math.Min(top, layerTop);
@@ -368,6 +374,7 @@ internal sealed class GlyphCache(IGlyphRasterizer rasterizer, int initialSize = 
         Span<byte> pixels = _layered.AsSpan(0, width * height * 4);
         pixels.Clear();
         Vector2 origin = new(icon.ViewBox.X, icon.ViewBox.Y);
+        bool painted = false;
         foreach (CushtyUI.Imaging.IconLayer layer in icon.Layers)
         {
             // The clip's coverage first, kept apart, as the rasterizer's buffer is the layer's next.
@@ -396,8 +403,15 @@ internal sealed class GlyphCache(IGlyphRasterizer rasterizer, int initialSize = 
                 continue;
             }
 
-            RectF bounds = layer.Gradient is { InShapeBounds: true } ? layer.Path.Bounds : default;
+            painted = true;
+            if (layer is { Gradient: null, Clip: null })
+            {
+                Span<byte> from = pixels[((((layerTop - top) * width) + (layerLeft - left)) * 4)..];
+                PaintSolid(rasterizer, layer.Color, MemoryMarshal.Cast<byte, uint>(from), width);
+                continue;
+            }
 
+            RectF bounds = layer.Gradient is { InShapeBounds: true } ? layer.Path.Bounds : default;
             for (int row = 0; row < rasterizer.Height; row++)
             {
                 for (int column = 0; column < rasterizer.Width; column++)
@@ -428,6 +442,11 @@ internal sealed class GlyphCache(IGlyphRasterizer rasterizer, int initialSize = 
             }
         }
 
+        if (!painted)
+        {
+            return default;
+        }
+
         if (!page.Allocate(width, height, out int x, out int y))
         {
             Clear();
@@ -439,10 +458,82 @@ internal sealed class GlyphCache(IGlyphRasterizer rasterizer, int initialSize = 
 
         page.Blit(pixels, width, height, x, y);
         return new GlyphEntry((ushort)x, (ushort)y, (ushort)width, (ushort)height, (short)left, (short)-top, true);
-
-        static byte Over(float source, byte below, float under) =>
-            (byte)Math.Clamp(MathF.Round((source * 255) + (below * under)), 0, 255);
     }
+
+    private static byte Over(float source, byte below, float under) =>
+        (byte)Math.Clamp(MathF.Round((source * 255) + (below * under)), 0, 255);
+
+    // The rasterized shape in one colour over pixels, whose rows are width apart. Pixels covered alike side by side,
+    // most of a large shape's, take one colour worked out once, and the four parts of any other are blended together.
+    private static void PaintSolid(
+        CushtyUI.Imaging.PathRasterizer shape, ColorF color, Span<uint> pixels, int width)
+    {
+        // At each coverage met so far: how opaque the colour is, what it adds to a pixel (blue, green, red and alpha)
+        // and the pixel it makes where nothing is below.
+        Span<float> alphas = stackalloc float[256];
+        Span<Vector128<float>> adds = stackalloc Vector128<float>[256];
+        Span<uint> alone = stackalloc uint[256];
+        Vector128<float> parts = Vector128.Create(color.B, color.G, color.R, 1);
+        for (int row = 0; row < shape.Height; row++)
+        {
+            ReadOnlySpan<byte> covered = shape.Coverage.AsSpan(row * shape.Width, shape.Width);
+            Span<uint> into = pixels.Slice(row * width, shape.Width);
+            int run;
+            for (int column = 0; column < covered.Length; column += run)
+            {
+                byte coverage = covered[column];
+                bool single = column + 1 == covered.Length || covered[column + 1] != coverage;
+                run = single ? 1 : RunOf(covered[column..]);
+                if (coverage == 0)
+                {
+                    continue;
+                }
+
+                float alpha = alphas[coverage];
+                if (alpha == 0)
+                {
+                    alpha = alphas[coverage] = color.A * (coverage / 255f);
+                    adds[coverage] = Vector128.Max(parts * alpha * 255, Vector128<float>.Zero);
+                    alone[coverage] = Blend(adds[coverage], 0, 0);
+                }
+
+                float leave = 1 - alpha;
+                if (leave <= 0)
+                {
+                    into.Slice(column, run).Fill(alone[coverage]);
+                    continue;
+                }
+
+                foreach (ref uint pixel in into.Slice(column, run))
+                {
+                    pixel = pixel == 0 ? alone[coverage] : Blend(adds[coverage], pixel, leave);
+                }
+            }
+        }
+    }
+
+    // How many bytes from the first are the same as it.
+    private static int RunOf(ReadOnlySpan<byte> coverage)
+    {
+        int run = coverage.IndexOfAnyExcept(coverage[0]);
+        return run < 0 ? coverage.Length : run;
+    }
+
+    // A colour's part added to what's left of the pixel below it, both premultiplied, as Over does each part of one.
+    private static uint Blend(Vector128<float> add, uint below, float leave)
+    {
+        Vector128<ushort> wide = Vector128.WidenLower(Vector128.CreateScalarUnsafe(below).AsByte());
+        Vector128<float> under = Vector128.ConvertToSingle(Vector128.WidenLower(wide).AsInt32());
+        Vector128<float> sum = Vector128.MinNative(add + (under * leave), Vector128.Create(255f));
+        // A number this large has no room for a fraction: adding it rounds the sum to a whole one, halves to even, in
+        // its lowest byte.
+        Vector128<byte> whole = (sum + Vector128.Create(RoundsToWhole)).AsByte();
+        return Vector128.Shuffle(whole, Vector128.Create((byte)0, 4, 8, 12, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0))
+            .AsUInt32()
+            .ToScalar();
+    }
+
+    private const float RoundsToWhole = 3 << 22;
 
     private byte[] _clip = [];
 
@@ -483,6 +574,68 @@ internal sealed class GlyphCache(IGlyphRasterizer rasterizer, int initialSize = 
             gradient.Start.G + ((gradient.End.G - gradient.Start.G) * position),
             gradient.Start.B + ((gradient.End.B - gradient.Start.B) * position),
             gradient.Start.A + ((gradient.End.A - gradient.Start.A) * position));
+    }
+
+    // The same letters at the same sizes recur across labels and frames. Keep their ready-to-draw geometry
+    // together, independent of the pen, ink, clip and motion of each occurrence.
+    private const int GlyphSlots = 1024;
+    private PreparedGlyph[]? _prepared;
+
+    /// <summary>How often ordinary text needed a fresh box and atlas coordinates (tests).</summary>
+    internal int GlyphPreparations { get; private set; }
+
+    internal struct PreparedGlyph
+    {
+        public uint Glyph;
+        public int Font;
+        public float PixelSize;
+        public int Bin;
+        public int Resets;
+        public bool Valid;
+        public bool Color;
+        public float Scale;
+        public Vector4 Box;
+        public Vector4 Texels;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal ref readonly PreparedGlyph Prepared(FontId font, uint packed, float size, int bin)
+    {
+        // Spread faces and sizes over the table, keeping adjacent letters and their bins together.
+        int seed = (int)(size * 31) + (font.Value * 101);
+        int index = (((seed + (int)packed) * SubpixelBins) + bin) & (GlyphSlots - 1);
+        PreparedGlyph[] slots = _prepared ??= AllocateSlots();
+        ref PreparedGlyph shape = ref slots[index];
+        if (shape.Glyph != packed || shape.Font != font.Value || shape.PixelSize != size
+            || shape.Bin != bin || shape.Resets != Resets || !shape.Valid)
+        {
+            Prepare(ref shape, font, packed, size, bin);
+        }
+
+        return ref shape;
+    }
+
+    private PreparedGlyph[] AllocateSlots()
+    {
+        _lookupGrowths++;
+        return new PreparedGlyph[GlyphSlots];
+    }
+
+    private void Prepare(ref PreparedGlyph shape, FontId font, uint packed, float size, int bin)
+    {
+        GlyphEntry entry = Get(GlyphIds.Font(packed, font), GlyphIds.Glyph(packed), size, bin);
+        GlyphPreparations++;
+        shape.Glyph = packed;
+        shape.Font = font.Value;
+        shape.PixelSize = size;
+        shape.Bin = bin;
+        // Get itself can fill and clear the atlas. Only a clear invalidates old coordinates.
+        shape.Resets = Resets;
+        shape.Valid = true;
+        shape.Color = entry.Color;
+        shape.Scale = entry.Scale == 1 ? 0 : entry.Scale;
+        shape.Box = new Vector4(entry.Left, -entry.Top, entry.Width, entry.Height) * entry.Scale;
+        shape.Texels = new Vector4(entry.X, entry.Y, entry.Width, entry.Height);
     }
 
     /// <summary>Looks up or rasterizes a glyph. <paramref name="pixelSize"/> is the physical font size.</summary>

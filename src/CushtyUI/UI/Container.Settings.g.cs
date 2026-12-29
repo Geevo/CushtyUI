@@ -684,6 +684,14 @@ public readonly partial struct Container<TMsg>
         return this;
     }
 
+    /// <inheritdoc cref="Element{TMsg}.Font(string?)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> Font(string? font)
+    {
+        _element.Font(font);
+        return this;
+    }
+
     /// <inheritdoc cref="Element{TMsg}.Bold(bool)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> Bold(bool on = true)

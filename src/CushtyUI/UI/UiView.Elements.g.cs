@@ -427,12 +427,13 @@ public abstract partial class UiView<TMsg>
         ElementId? id = null,
         Role? role = null,
         [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
+        bool fade = true,
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "")
         => CurrentUi.Plot(
-            series, lineWidth, area, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
-            callerMember: callerMember);
+            series, lineWidth, area, fade: fade, id: id, role: role, label: label, callerFile: callerFile,
+            callerLine: callerLine, callerMember: callerMember);
 
     /// <inheritdoc cref="Ui{TMsg}.Popup(PopupPlacement, ElementId?, Role?, UiLabel{TMsg}, string, int, string)"/>
     [Opens]

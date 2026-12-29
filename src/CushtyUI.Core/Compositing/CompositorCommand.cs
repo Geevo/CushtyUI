@@ -143,7 +143,7 @@ internal enum CommandKind : byte
     MatchRect,
     /// <summary>
     /// Starts a plot's points in the visual's rectangles (after <see cref="SetRects"/>): Value = (line width in logical
-    /// px, the area's opacity under the line, 0, 0). The line is drawn in the text colour.
+    /// px, the area's opacity under the line, 1 where the area is even, 0). The line is drawn in the text colour.
     /// </summary>
     PlotStyle,
     /// <summary>

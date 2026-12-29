@@ -20,6 +20,12 @@ internal sealed partial class Compositor
 
         _clipsDirty = false;
         _frameStale = true;
+        if (_frame.Length < _count)
+        {
+            _frame = new Frame[_visuals.Length];
+            _growths++;
+        }
+
         for (int i = 0; i < _count; i++)
         {
             ref Visual visual = ref _visuals[i];
@@ -29,6 +35,13 @@ internal sealed partial class Compositor
                 && clipIndex < i
                     ? clipIndex
                     : -1;
+            // Only a later visual can name this one as its parent, so a single pass suffices.
+            _frame[i].HasClipChildren = false;
+            if (visual.ClipIndex >= 0)
+            {
+                _frame[visual.ClipIndex].HasClipChildren = true;
+            }
+
             if (visual.Detail != 0)
             {
                 ref Detail detail = ref _details[visual.Detail];
@@ -91,7 +104,7 @@ internal sealed partial class Compositor
             return;
         }
 
-        if (!_frameStale && _frame.Length >= _count)
+        if (!_frameStale)
         {
             // Nothing placed has moved since the last frame: it stands, as a colour fades.
             _frameTime = time;
@@ -103,12 +116,6 @@ internal sealed partial class Compositor
             _xformMovedLastFrame = false;
             _xformMoved = false;
             return;
-        }
-
-        if (_frame.Length < _count)
-        {
-            _frame = new Frame[_visuals.Length];
-            _growths++;
         }
 
         FramesPlaced++;
@@ -343,7 +350,13 @@ internal sealed partial class Compositor
         RectF shown = detail.BoxRects > 0 ? PiecesOf(detail.BoxExtent, visual.FontSize, frame.Rect) : frame.Rect;
         frame.Visible = !singular && shown.Intersects(clip)
             && (world == 0 || Bounds(_worlds[world].Matrix, shown).Intersects(_worlds[world].ScreenClip));
-        PlaceChildren(ref visual, ref frame, in placement, singular, time);
+        frame.Carry = placement.Carry;
+        // A field uses its own child clip for its text, marks and caret, even when it has no children.
+        if (frame.HasClipChildren || visual.ClipText || visual.Id == _caretVisual || visual.Id == _decoVisual)
+        {
+            PlaceChildren(ref visual, ref frame, in placement, singular, time);
+        }
+
         return visual.Xf != 0 && _xforms[visual.Xf].Loop != LoopKind.None;
     }
 
@@ -352,7 +365,6 @@ internal sealed partial class Compositor
     {
         RectF clip = placement.Clip;
         ref Detail detail = ref _details[visual.Detail];
-        frame.Carry = placement.Carry;
         frame.ChildCarry = visual.Scrollable ? placement.Carry + detail.ScrollCarry : placement.Carry;
         frame.ChildOffsetX = placement.OffsetX - detail.BaseScrollX;
         if (detail.ScrollXIndex >= 0

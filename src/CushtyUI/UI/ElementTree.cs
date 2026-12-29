@@ -883,10 +883,27 @@ internal sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree
         Send(CompositorCommand.Animate(node + 1, property, value, MorphFade, Now));
     }
 
+    // The theme's fonts, or without them the app's: the window's text is laid out again in them by this update.
+    private void TakeFonts(UiFontFiles? fonts)
+    {
+        if (Shaper is not { } before || Equals(fonts, _theme.Fonts))
+        {
+            return;
+        }
+
+        Shaper = before.WithFonts(fonts);
+        // A window's first theme finds no text laid out, and other windows' text needn't be again for it.
+        if (_themeSent && Shaper != before)
+        {
+            TextLayout.FontsChanged();
+        }
+    }
+
     // The window's background, selection and scrollbar colours come from the theme, sent on the first update and
     // whenever it changes (an app that calls SetBackground itself should do so after that).
     private void SendTheme(Theme theme)
     {
+        TakeFonts(theme.Fonts);
         _theme = theme;
         _themeSent = true;
         SpringSpec fade = _themeFade ? ThemeFade : default;
@@ -1308,7 +1325,7 @@ internal sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree
 
         ref SentPicture sent = ref PictureOf(ref node, index);
         if (id == sent.PlotId && series!.Version == sent.PlotVersion && picture.PlotWidth == sent.PlotWidth
-            && picture.PlotArea == sent.PlotArea)
+            && picture.PlotArea == sent.PlotArea && picture.PlotEven == sent.PlotEven)
         {
             return false;
         }
@@ -1324,9 +1341,12 @@ internal sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree
         sent.PlotVersion = series.Version;
         sent.PlotWidth = picture.PlotWidth;
         sent.PlotArea = picture.PlotArea;
+        sent.PlotEven = picture.PlotEven;
         ReadOnlySpan<float> values = series.Values;
         Send(CompositorCommand.Rects(index + 1, values.Length + 1, Now));
-        Send(CompositorCommand.Rect(index + 1, CommandKind.PlotStyle, picture.PlotWidth, picture.PlotArea, 0, 0, Now));
+        float even = picture.PlotEven ? 1 : 0;
+        Send(CompositorCommand.Rect(
+            index + 1, CommandKind.PlotStyle, picture.PlotWidth, picture.PlotArea, even, 0, Now));
         for (int i = 0; i < values.Length; i++)
         {
             Send(CompositorCommand.Rect(
@@ -1720,6 +1740,7 @@ internal sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree
             wrap = arranged ? layout.WrapWidth : FirstWrap(in desc.Layout, same ? layout.WrapWidth : 0);
         }
 
+        node.NewWords = editor == null && node.HasSentText && !fresh && !same && !text.SequenceEqual(layout.Text);
         fresh |= TradeText(index, ref layout, text.Length);
         // Unchanged label: one span compare and a struct compare, no allocation.
         if (Shaper == null)
@@ -1898,6 +1919,7 @@ internal sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree
 
         node.HasSentText = true;
         node.SentTextVersion = node.TextVersion;
+        node.NewWords = false;
         node.SentTextBox = box;
         _marks.Send(index);
     }
@@ -2325,6 +2347,33 @@ internal sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree
         return tab >= 0 && _nodes[tab].Parent == node.Parent && _nodes[tab].Checked && !_nodes[tab].Animated;
     }
 
+    // Bare text that takes more or less room where it stands, a number gaining a digit or the label beside it. Its
+    // new words are drawn at once, so there is nothing to see in gliding to their width, and a page of numbers that
+    // change many times a second would never rest. What it pushes along still glides.
+    private static bool GrowsInPlace(ref readonly Node node, RectF rect)
+    {
+        RectF sent = node.SentRect;
+        if (!node.HasText || node.Field != null || node.OwnSpring || !node.HasSentRect || !IsBare(in node)
+            || rect.Y != sent.Y || rect.Height != sent.Height)
+        {
+            return false;
+        }
+
+        // Snapping to the pixel grid leaves the edge it keeps a rounding error away.
+        const float Rounding = 0.01f;
+        bool grew = rect.X <= sent.X + Rounding && rect.Right >= sent.Right - Rounding;
+        bool shrank = rect.X >= sent.X - Rounding && rect.Right <= sent.Right + Rounding;
+        return rect.X == sent.X || (node.NewWords && (grew || shrank));
+    }
+
+    // Nothing drawn round it, now or under the pointer, that would show its width.
+    private static bool IsBare(ref readonly Node node) =>
+        node.Paint.Fill.A == 0
+        && node.Paint.BorderWidth == 0
+        && !node.Paint.HasHoverFill
+        && !node.Paint.HasPressedFill
+        && !node.HasSentEffects;
+
     // What marks the selected tab or segment stretches: its leading edge goes on a quick spring, the trailing one
     // catches up. Sends the trailing one, and gives the spring for the leading one.
     private SpringSpec StretchTabIndicator(int index, ref Node node, Vector4 bounds, bool animate)
@@ -2357,6 +2406,12 @@ internal sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree
         {
             carried = moved;
             widened = resized;
+        }
+        else if (!containerSprings && GrowsInPlace(in node, rect))
+        {
+            stays = true;
+            carried = moved;
+            widened = new Vector2(rect.Width - node.SentRect.Width, 0);
         }
 
         // Out of sight it is just put there: a row added at the top of a long page moves all below it, and a spring

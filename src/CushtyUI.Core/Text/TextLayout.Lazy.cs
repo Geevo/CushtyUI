@@ -13,7 +13,7 @@ public sealed partial class TextLayout
     private bool _lazy;
     private LazyLayout? _lazyLayout;
 
-    // What laying out lazily needs that a label has no use for.
+    // What shaping lines as they're read needs that a label has no use for: laid out lazily, or packed.
     private sealed class LazyLayout
     {
         public ITextShaper? Shaper;
@@ -24,7 +24,9 @@ public sealed partial class TextLayout
 
     // Whether the text laid out is the editor's as it is now.
     private bool Follows(TextEditor editor) =>
-        _lazy && _lazyLayout!.Editor == editor && _lazyLayout.EditorVersion == editor.TextVersion;
+        (_lazy || _packed != null)
+            && _lazyLayout!.Editor == editor
+            && _lazyLayout.EditorVersion == editor.TextVersion;
 
     /// <summary>As <see cref="NeedsLayout(ReadOnlySpan{char}, in TextStyle, float)"/>, of an editor's text.</summary>
     internal bool NeedsLayout(TextEditor editor, in TextStyle style, float wrapWidth) =>
@@ -40,22 +42,32 @@ public sealed partial class TextLayout
     /// </summary>
     internal void Layout(ITextShaper shaper, TextEditor editor, in TextStyle style, float wrapWidth)
     {
-        bool same = _lazy
+        bool staysAsHeld = _lazy ? LaysOutLazily(editor.Text, style) : _packed != null && PacksText(editor.Text, style);
+        bool same = staysAsHeld
             && _lazyLayout!.Editor == editor
-            && LaysOutLazily(editor.Text, style)
             && Style == style
             && _fontsGeneration == Volatile.Read(ref s_fontsGeneration);
         if (same && editor.ChangeSince(_lazyLayout!.EditorVersion) is { } change)
         {
             _lazyLayout.Shaper = shaper;
             _lazyLayout.EditorVersion = editor.TextVersion;
-            WrapWidth = wrapWidth;
-            TakeChange(editor.Text, change);
-            return;
+            if (_lazy)
+            {
+                WrapWidth = wrapWidth;
+                TakeChange(editor.Text, change);
+                return;
+            }
+
+            if (TakePackedChange(shaper, editor.Text, change, wrapWidth))
+            {
+                return;
+            }
+
+            _paragraphCount = 0; // shaped afresh: it can't be packed as it is now
         }
 
-        Layout(shaper, editor.Text, style, wrapWidth);
-        if (_lazy)
+        Layout(shaper, editor.Text, style, wrapWidth, default, inEditor: true);
+        if (_lazy || _packed != null)
         {
             editor.ChangeSince(editor.TextVersion); // edits from here on are told apart from those before
             _lazyLayout!.Editor = editor;
@@ -66,11 +78,19 @@ public sealed partial class TextLayout
     // The text as it was with what changed put in, and the lines that changed estimated again.
     private void TakeChange(ReadOnlySpan<char> text, TextChange change)
     {
-        if (change is { Start: var start, Moved: 0 } && change.End == start)
+        if (ChangesNothing(change))
         {
             return;
         }
 
+        CopyChange(text, change);
+        EditLazily(change.Start, change.OldEnd, change.Moved);
+    }
+
+    private static bool ChangesNothing(TextChange change) => change.Moved == 0 && change.End == change.Start;
+
+    private void CopyChange(ReadOnlySpan<char> text, TextChange change)
+    {
         if (_text.Length < text.Length)
         {
             Array.Resize(ref _text, GrowTo(_text.Length, text.Length));
@@ -79,7 +99,6 @@ public sealed partial class TextLayout
         int end = change.Moved == 0 ? change.End : text.Length;
         text[change.Start..end].CopyTo(_text.AsSpan(change.Start));
         _textLength = text.Length;
-        EditLazily(change.Start, change.OldEnd, change.Moved);
     }
 
     private bool LaysOutLazily(ReadOnlySpan<char> text, in TextStyle style) =>
@@ -88,16 +107,17 @@ public sealed partial class TextLayout
     // Estimates every line of the text, newly given or in a new style.
     private void StartLazily(ITextShaper shaper, in TextStyle style, int fonts)
     {
-        _fontsGeneration = fonts;
-        if (Style.Font != style.Font || Style.Size != style.Size)
+        if (Style.Font != style.Font || Style.Size != style.Size || fonts != _fontsGeneration)
         {
             _hasEllipsis = false;
         }
 
+        _fontsGeneration = fonts;
         Style = style;
         _lazy = true;
         LazyLayout lazy = _lazyLayout ??= new LazyLayout();
         lazy.Shaper = shaper;
+        _packed = null;
         _breaks = []; // where a line may wrap: these don't
         _shapedCount = _paragraphCount = 0;
         _shapedAfter = _shapedShift = 0;

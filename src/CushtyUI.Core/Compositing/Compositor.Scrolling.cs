@@ -129,7 +129,7 @@ internal sealed partial class Compositor
             return false;
         }
 
-        track.AnimateTo(next, ScrollSpring, time);
+        track.AnimateTo(next, ScrollSpring, ScrollStart(track, time));
         if (track.IsActive)
         {
             ActiveTrackCount++;
@@ -143,6 +143,10 @@ internal sealed partial class Compositor
 
         return true;
     }
+
+    // One already moving goes on from where it is, at the speed it has.
+    private static double ScrollStart(in Channel track, double time) =>
+        track.IsActive ? time : time - ScrollHeadStart;
 
     private void ScrollBy(ref Visual visual, float dx, float dy, double time)
     {
@@ -182,7 +186,7 @@ internal sealed partial class Compositor
             }
 
             next = Math.Clamp(next, -MaxOverscroll, max + MaxOverscroll);
-            track.AnimateTo(next, ScrollSpring, time);
+            track.AnimateTo(next, ScrollSpring, ScrollStart(track, time));
             if (track.IsActive)
             {
                 ActiveTrackCount++;
@@ -340,7 +344,7 @@ internal sealed partial class Compositor
                 continue;
             }
 
-            track.AnimateTo(target, ScrollSpring, time);
+            track.AnimateTo(target, ScrollSpring, ScrollStart(track, time));
             if (track.IsActive)
             {
                 ActiveTrackCount++;

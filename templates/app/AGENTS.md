@@ -27,6 +27,8 @@ rather than reading it whole.
    follows the film when it is given the window's clock: `await Task.Delay(TimeSpan.FromSeconds(5), Context.Clock)`.
    Look at the result, up to 10 s of it in one picture:
    `ffmpeg -v error -y -i demo.mp4 -vf "fps=2,scale=426:-1,tile=4x5" -frames:v 1 sheet.png`.
+6. To benchmark the app, publish it and turn motion off, `Motion = MotionMode.Off` in its constructor: by default each
+   change glides for about 0.4 s, drawn at every refresh of the screen, so the gliding is what gets timed.
 
 ## A page
 

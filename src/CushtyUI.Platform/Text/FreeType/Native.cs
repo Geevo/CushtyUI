@@ -47,6 +47,9 @@ internal static unsafe partial class Fc
     public static partial int FcPatternAddString(nint pattern, byte* property, byte* value);
 
     [LibraryImport(Lib)]
+    public static partial int FcPatternAddInteger(nint pattern, byte* property, int value);
+
+    [LibraryImport(Lib)]
     public static partial int FcPatternAddBool(nint pattern, byte* property, int value);
 
     [LibraryImport(Lib)]

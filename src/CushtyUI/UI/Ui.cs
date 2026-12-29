@@ -371,6 +371,9 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// </summary>
     public float TextScale { get; internal set; } = 1;
 
+    /// <summary>What finds a font by its name (<c>.Font("Georgia")</c>); set by the host before each pass.</summary>
+    internal ITextShaper? Shaper { get; set; }
+
     /// <summary>Viewport size in logical pixels for this pass.</summary>
     public float Width
     {
@@ -673,6 +676,20 @@ public sealed partial class Ui<TMsg> where TMsg : struct
             desc.Text.Font = parentDesc.Text.Font;
             desc.Text.Direction = parentDesc.Text.Direction;
             desc.DirectionSet = parentDesc.DirectionSet;
+        }
+        else
+        {
+            // A text's font is its own, but the menu of a button is in the container the button is in.
+            int around = _depth - 2;
+            while (around > 0 && Items[_stack[around]].HasText)
+            {
+                around--;
+            }
+
+            if (around >= 0)
+            {
+                desc.Text.Font = Items[_stack[around]].Text.Font;
+            }
         }
 
         desc.SourceFile = _sourceFile;

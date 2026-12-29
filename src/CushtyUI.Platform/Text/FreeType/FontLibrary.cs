@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Runtime.InteropServices;
 using CushtyUI.Text.Fonts;
@@ -131,12 +132,12 @@ public sealed class FontLibrary : IDisposable
         bool emoji = false,
         bool noLigatures = false,
         bool oblique = false,
-        bool reuse = true,
+        int reuseFrom = 0,
         float weight = 0)
     {
         lock (_gate)
         {
-            for (int i = 0; reuse && i < _count; i++)
+            for (int i = reuseFrom; i < _count; i++)
             {
                 bool same = _fonts[i].Path == path
                     && _fonts[i].FaceIndex == faceIndex
@@ -195,6 +196,7 @@ public sealed class FontLibrary : IDisposable
     /// </summary>
     public static FontLibrary? CreateDefault(UiFontFiles? app)
     {
+        UiFontFiles? asked = app; // with the names of families, which the system's faces take the place of below
         if (OperatingSystem.IsMacOS())
         {
             app = MacSystemFaces(app);
@@ -242,6 +244,11 @@ public sealed class FontLibrary : IDisposable
             library._fontConfig.Warm();
         }
 
+        if (asked is not null && NamesAFamily(asked))
+        {
+            library.OwnFaces = library.FacesOf(asked);
+        }
+
         return library;
     }
 
@@ -255,9 +262,7 @@ public sealed class FontLibrary : IDisposable
     /// </summary>
     public void AddMonospace(string regular, string? bold = null, string? italic = null, string? boldItalic = null)
     {
-        bold ??= FirstExisting(MonospaceStyle(regular, "Bold")) ?? regular;
-        italic ??= FirstExisting(MonospaceStyle(regular, "Italic"));
-        boldItalic ??= FirstExisting(MonospaceStyle(regular, "BoldItalic"));
+        FindMonospaceStyles(regular, ref bold, ref italic, ref boldItalic);
         // Each face takes its own id, a file used twice too, so ids 4 to 7 are the family's whatever it has.
         AddFace(regular, oblique: false);
         AddFace(bold, oblique: false);
@@ -265,9 +270,148 @@ public sealed class FontLibrary : IDisposable
         AddFace(boldItalic ?? bold, oblique: boldItalic == null);
     }
 
+    // The styles of a monospace family not given, beside its regular file; a bold there isn't is the regular.
+    private static void FindMonospaceStyles(
+        string regular, [NotNull] ref string? bold, ref string? italic, ref string? boldItalic)
+    {
+        bold ??= FirstExisting(MonospaceStyle(regular, "Bold")) ?? regular;
+        italic ??= FirstExisting(MonospaceStyle(regular, "Italic"));
+        boldItalic ??= FirstExisting(MonospaceStyle(regular, "BoldItalic"));
+    }
+
+    // The UI's faces, ids 0 to 7 (FontId.Regular to FontId.MonospaceBoldItalic).
+    private const int UiFaces = 8;
+
+    /// <summary>
+    /// The app's own fonts by the ids they stand for (0 to 7), where it named a family for some; null where each is
+    /// the font of its number here.
+    /// </summary>
+    internal int[]? OwnFaces { get; private set; }
+
+    private static bool NamesAFamily(UiFontFiles app) =>
+        FamilyIn(app.Regular) != null || FamilyIn(app.Bold) != null || FamilyIn(app.Italic) != null
+        || FamilyIn(app.BoldItalic) != null || FamilyIn(app.Monospace) != null;
+
+    // What isn't a file that is there is a family's name, or nothing the system has either.
+    private static string? FamilyIn(string? font) =>
+        string.IsNullOrEmpty(font) || Existing(font) != null ? null : font;
+
+    /// <summary>
+    /// The fonts a window's theme sets its text in, by the id each takes the place of (0 to 7): a face the theme leaves
+    /// out, one that isn't there and one an environment variable names stay the app's own. A family named for the
+    /// regular or the monospace gives the styles left out too. Files asked for before are not opened again, so changing
+    /// back and forth adds nothing.
+    /// </summary>
+    internal int[] FacesOf(UiFontFiles chosen)
+    {
+        FillUiFaces();
+        int[] faces = OwnFaces is { } own ? [.. own] : [0, 1, 2, 3, 4, 5, 6, 7];
+        if (Count == 0)
+        {
+            return faces;
+        }
+
+        string? family = FromEnvironment("CUSHTY_FONT") == null ? FamilyIn(chosen.Regular) : null;
+        Choose(faces, FontId.Regular, "CUSHTY_FONT", chosen.Regular, chosen.Weight);
+        Choose(faces, FontId.Bold, "CUSHTY_FONT_BOLD", chosen.Bold ?? family, chosen.BoldWeight);
+        Choose(faces, FontId.Italic, "CUSHTY_FONT_ITALIC", chosen.Italic ?? family, chosen.Weight);
+        Choose(
+            faces, FontId.BoldItalic, "CUSHTY_FONT_BOLD_ITALIC", chosen.BoldItalic ?? family, chosen.BoldWeight);
+
+        string? bold = Existing(chosen.MonospaceBold);
+        string? italic = Existing(chosen.MonospaceItalic);
+        string? boldItalic = Existing(chosen.MonospaceBoldItalic);
+        bool leansItalic = false, leansBoldItalic = false;
+        if (Existing(chosen.Monospace) is { } monospace && FromEnvironment("CUSHTY_FONT_MONO") == null)
+        {
+            // A whole family: the styles it has no file for are made from those it has, as AddMonospace makes them.
+            Choose(faces, FontId.Monospace, "CUSHTY_FONT_MONO", monospace);
+            FindMonospaceStyles(monospace, ref bold, ref italic, ref boldItalic);
+            leansItalic = italic == null;
+            leansBoldItalic = boldItalic == null;
+            italic ??= monospace;
+            boldItalic ??= bold;
+        }
+        else if (FromEnvironment("CUSHTY_FONT_MONO") == null)
+        {
+            string? monospaceFamily = FamilyIn(chosen.Monospace);
+            Choose(faces, FontId.Monospace, "CUSHTY_FONT_MONO", monospaceFamily);
+            bold ??= monospaceFamily;
+            italic ??= monospaceFamily;
+            boldItalic ??= monospaceFamily;
+        }
+
+        Choose(faces, FontId.MonospaceBold, "CUSHTY_FONT_MONO_BOLD", bold);
+        Choose(faces, FontId.MonospaceItalic, "CUSHTY_FONT_MONO_ITALIC", italic, oblique: leansItalic);
+        Choose(faces, FontId.MonospaceBoldItalic, "CUSHTY_FONT_MONO_BOLD_ITALIC", boldItalic, oblique: leansBoldItalic);
+        return faces;
+    }
+
+    // A glyph says which font it is drawn with by its id, and 0 to 7 there mean the window's own faces: any other has
+    // to come after them. In a library of fewer an id past the last is the regular, as added here.
+    private void FillUiFaces()
+    {
+        while (Count is > 0 and < UiFaces)
+        {
+            FontData regular = this[0];
+            AddCore(
+                regular.Path, regular.FaceIndex, fallback: false, noLigatures: regular.NoLigatures,
+                oblique: regular.Oblique, reuseFrom: int.MaxValue, weight: regular.Weight);
+        }
+    }
+
+    private NamedFonts? _named;
+
+    /// <summary>The families asked for by name or file on an element.</summary>
+    internal NamedFonts Named => _named ?? Interlocked.CompareExchange(ref _named, new(this), null) ?? _named;
+
+    /// <summary>A style of a family asked for by name: its index here, or -1 where its file can't be read.</summary>
+    internal int AddNamed(FontLocation font, float weight, bool oblique)
+    {
+        FillUiFaces();
+        return AddCore(
+            font.Path, font.FaceIndex, fallback: false, oblique: oblique, reuseFrom: UiFaces, weight: weight);
+    }
+
+    /// <summary>The file of a family's style beside its regular one, by the usual names; null without one.</summary>
+    internal static string? StyleBeside(string regular, bool bold, bool italic) =>
+        FirstExisting(MonospaceStyle(regular, bold ? (italic ? "BoldItalic" : "Bold") : "Italic"));
+
+    private void Choose(
+        int[] faces, FontId id, string variable, string? file, float weight = 0, bool oblique = false)
+    {
+        string? found = Existing(file);
+        if (FamilyIn(file) is { } family)
+        {
+            const int Styles = 4; // a family's, in the order of the ids
+            if (FromEnvironment(variable) == null && Named.Find(family) is { } regular)
+            {
+                faces[id.Value] = Named.FaceOf(new FontId(regular.Value + (id.Value % Styles)));
+            }
+
+            return;
+        }
+
+        bool changes = found != null || weight > 0;
+        if (!changes || FromEnvironment(variable) != null)
+        {
+            return;
+        }
+
+        FontData own = this[faces[id.Value]];
+        int face = found != null
+            ? AddCore(found, faceIndex: 0, fallback: false, oblique: oblique, reuseFrom: UiFaces, weight: weight)
+            : AddCore(
+                own.Path, own.FaceIndex, fallback: false, oblique: own.Oblique, reuseFrom: UiFaces, weight: weight);
+        if (face >= 0)
+        {
+            faces[id.Value] = face;
+        }
+    }
+
     private void AddFace(string path, bool oblique, float weight = 0)
     {
-        if (AddCore(path, faceIndex: 0, fallback: false, oblique: oblique, reuse: false, weight: weight) < 0)
+        if (AddCore(path, faceIndex: 0, fallback: false, oblique: oblique, reuseFrom: int.MaxValue, weight: weight) < 0)
         {
             throw new FileNotFoundException("Font not found or empty.", path);
         }
@@ -339,16 +483,36 @@ public sealed class FontLibrary : IDisposable
 
         bool leans = File.Exists(Leaning);
         string italic = leans ? Leaning : Upright;
-        AddCore(Upright, faceIndex: 0, fallback: false, oblique: false, reuse: false, weight: Regular);
-        AddCore(Upright, faceIndex: 0, fallback: false, oblique: false, reuse: false, weight: Bold);
-        AddCore(italic, faceIndex: 0, fallback: false, oblique: !leans, reuse: false, weight: Regular);
-        AddCore(italic, faceIndex: 0, fallback: false, oblique: !leans, reuse: false, weight: Bold);
+        AddCore(Upright, faceIndex: 0, fallback: false, oblique: false, reuseFrom: int.MaxValue, weight: Regular);
+        AddCore(Upright, faceIndex: 0, fallback: false, oblique: false, reuseFrom: int.MaxValue, weight: Bold);
+        AddCore(italic, faceIndex: 0, fallback: false, oblique: !leans, reuseFrom: int.MaxValue, weight: Regular);
+        AddCore(italic, faceIndex: 0, fallback: false, oblique: !leans, reuseFrom: int.MaxValue, weight: Bold);
         return true;
     }
 
-    private static string? Pick(string variable, string? app) =>
-        Environment.GetEnvironmentVariable(variable) is { Length: > 0 } env && File.Exists(env) ? env
-        : app is { Length: > 0 } && File.Exists(app) ? app : null;
+    private static string? Pick(string variable, string? app) => FromEnvironment(variable) ?? Existing(app);
+
+    private static string? FromEnvironment(string variable) => Existing(Environment.GetEnvironmentVariable(variable));
+
+    /// <summary>
+    /// Where a file is, or null: where it says, else beside the app, as one shipped with it is ("Fonts/Lora.ttf")
+    /// whatever folder the app was started from, a shortcut's say.
+    /// </summary>
+    internal static string? Existing(string? file)
+    {
+        if (string.IsNullOrEmpty(file))
+        {
+            return null;
+        }
+
+        if (File.Exists(file))
+        {
+            return file;
+        }
+
+        string besideApp = Path.Combine(AppContext.BaseDirectory, file);
+        return File.Exists(besideApp) ? besideApp : null;
+    }
 
     /// <summary>
     /// Whether colour glyphs (COLR emoji) are painted in colour; <c>CUSHTY_COLOR_EMOJI=0</c> turns them off, and emoji
@@ -381,7 +545,12 @@ public sealed class FontLibrary : IDisposable
     /// </summary>
     public int Generation { get; private set; }
 
-    /// <summary>Fallbacks are looked for in a fontconfig file of the test's own, with fonts of its own.</summary>
+    /// <summary>Where installed fonts are looked for on Linux; null where there is no fontconfig.</summary>
+    internal FontConfig? Config => _fontConfig ?? (NativeResolver.Has("fontconfig") ? FontConfig.SystemFonts : null);
+
+    /// <summary>
+    /// Fallbacks and families are looked for in a fontconfig file of the test's own, with fonts of its own.
+    /// </summary>
     internal void UseFontConfig(string file)
     {
         _fontConfig = FontConfig.FromFile(file);
@@ -775,38 +944,4 @@ public sealed class FontLibrary : IDisposable
             _fontConfig?.Release();
         }
     }
-}
-
-/// <summary>The files of an app's own UI faces (<see cref="FontLibrary.CreateDefault(UiFontFiles?)"/>): ids 0 to 4.
-/// The bold may be any heavier weight (a semibold, say): it is what <c>Bold()</c> draws.</summary>
-public sealed record UiFontFiles
-{
-    public string? Regular { get; init; }
-    public string? Bold { get; init; }
-    public string? Italic { get; init; }
-    public string? BoldItalic { get; init; }
-
-    /// <summary>
-    /// The regular and italic faces' weight where they are a variable font (440 for Inter, say), held
-    /// within the font's range; 0 is the font's own. The bold may then be the same file at <see cref="BoldWeight"/>.
-    /// </summary>
-    public float Weight { get; init; }
-
-    /// <summary>The bold and bold italic faces' weight where they are a variable font; 0 is the font's own.</summary>
-    public float BoldWeight { get; init; }
-
-    /// <summary>The monospace face, id 4 (<see cref="FontId.Monospace"/>).</summary>
-    public string? Monospace { get; init; }
-
-    /// <summary>
-    /// The monospace family's bold, id 5 (<see cref="FontId.MonospaceBold"/>), where its file isn't named as the
-    /// regular's is (<c>-Bold</c> for <c>-Regular</c>), or is a medium or semibold; left out, it's found by that name.
-    /// </summary>
-    public string? MonospaceBold { get; init; }
-
-    /// <summary>The monospace family's italic, id 6, as <see cref="MonospaceBold"/> is found.</summary>
-    public string? MonospaceItalic { get; init; }
-
-    /// <summary>The monospace family's bold italic, id 7, as <see cref="MonospaceBold"/> is found.</summary>
-    public string? MonospaceBoldItalic { get; init; }
 }

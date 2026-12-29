@@ -76,6 +76,14 @@ The loop for a page you wrote:
 `help` in the script lists the commands on one screen, `help click` says all that one takes and `help all` everything. From C#, `HeadlessHost` does the same (`host.Check()`,
 `host.Click("Save", Role.Button)`, `host.Capture()`).
 
+## Benchmarking
+
+Turn motion off first, `Motion = MotionMode.Off` in the app's constructor, and say so beside the numbers. By default a
+change of place, size or colour glides for about 0.4 s, and the window draws at every refresh of the screen until it
+is done: a page whose data changes many times a second never rests, and what gets timed is the gliding, not the work.
+It's also the only fair way to compare with something that doesn't animate. Leave motion on to measure how an app runs
+as shipped. Time the published NativeAOT app, not a debug build.
+
 ## Filming an app
 
 A video of an app is a script it runs, kept in a file so it can be made again after a change:

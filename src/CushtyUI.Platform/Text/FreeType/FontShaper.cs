@@ -38,6 +38,7 @@ internal sealed unsafe class FontShaper : ITextShaper, IDisposable
     internal FontShaper(FontLibrary library)
     {
         _library = library;
+        UseOwnFaces();
         WordBoundaries.Breaker ??= new UnicodeWordBreaker();
     }
 
@@ -83,7 +84,57 @@ internal sealed unsafe class FontShaper : ITextShaper, IDisposable
         return font;
     }
 
-    private int Index(FontId id) => (uint)id.Value < (uint)_library.Count ? id.Value : 0;
+    /// <summary>
+    /// The library's fonts the UI's ids stand for in the window being laid out, where its theme chooses them
+    /// (<see cref="ThemeShaper"/>); the app's own otherwise, null where each is the font of its number.
+    /// </summary>
+    internal int[]? Faces { get; set; }
+
+    /// <summary>Has the UI's ids stand for the app's own fonts again.</summary>
+    internal void UseOwnFaces() => Faces = _library.OwnFaces;
+
+    private int Index(FontId id)
+    {
+        int index = id.Value;
+        if (index >= FontId.FirstNamed)
+        {
+            return _library.Named.FaceOf(id);
+        }
+
+        if (Faces is { } faces && (uint)index < (uint)faces.Length)
+        {
+            index = faces[index];
+        }
+
+        return (uint)index < (uint)_library.Count ? index : 0;
+    }
+
+    FontId? ITextShaper.FindFont(string name) => _library.Named.Find(name);
+
+    /// <inheritdoc/>
+    public ITextShaper WithFonts(UiFontFiles? fonts)
+    {
+        if (fonts is null)
+        {
+            return this;
+        }
+
+        int[] faces = _library.FacesOf(fonts);
+        bool any = false;
+        for (int id = 0; id < faces.Length; id++)
+        {
+            // A file that isn't a font would draw nothing: the app's own face stays.
+            int own = _library.OwnFaces is { } named ? named[id] : id;
+            if (faces[id] != own && ShapingFont(faces[id]) is null)
+            {
+                faces[id] = own;
+            }
+
+            any |= faces[id] != own;
+        }
+
+        return any ? new ThemeShaper(this, faces) : this;
+    }
 
     // A font at a size: its scale is the size in 64ths of a pixel, as positions come back in.
     private ShapingFont? Font(int index, float size)
@@ -181,6 +232,62 @@ internal sealed unsafe class FontShaper : ITextShaper, IDisposable
         _fallback[codepoint] = font;
         return font;
     }
+
+    void ITextShaper.FindFonts(ReadOnlySpan<char> text, FontId font)
+    {
+        int primary = Index(font);
+        var seen = new bool[char.MaxValue + 1];
+        for (int i = 0; i < text.Length; i++)
+        {
+            if (seen[text[i]])
+            {
+                continue;
+            }
+
+            uint codepoint = text[i];
+            if (char.IsHighSurrogate(text[i]) && i + 1 < text.Length && char.IsLowSurrogate(text[i + 1]))
+            {
+                codepoint = (uint)char.ConvertToUtf32(text[i], text[++i]);
+            }
+            else
+            {
+                seen[codepoint] = true;
+            }
+
+            if (codepoint is 0xFE0F or 0x20E3)
+            {
+                EmojiPresentationFont(codepoint);
+            }
+            else if (codepoint >= 0x20 && !Attaches(codepoint) && !Covers(primary, codepoint))
+            {
+                FallbackFor(codepoint);
+            }
+        }
+    }
+
+    // It has this one's answers for the characters a font was looked for: asked again, once more fonts have been
+    // found, the library could give another.
+    ITextShaper ITextShaper.ForAnotherThread()
+    {
+        var other = new FontShaper(_library)
+        {
+            _fallbackGeneration = _fallbackGeneration,
+            _emojiDiscovered = _emojiDiscovered,
+            Faces = Faces,
+        };
+        foreach ((uint codepoint, int font) in _fallback)
+        {
+            other._fallback.Add(codepoint, font);
+        }
+
+        return other;
+    }
+
+    // Drawn in the font of the character before it: a mark, a joiner or a formatting character.
+    private static bool Attaches(uint codepoint) =>
+        IsJoiner(codepoint) || UnicodeCharacter.Category(codepoint)
+            is UnicodeCategory.NonSpacingMark or UnicodeCategory.EnclosingMark or UnicodeCategory.SpacingCombiningMark
+                or UnicodeCategory.Format;
 
     // A character asked for in emoji presentation (followed by U+FE0F, or a keycap's U+20E3): an emoji
     // font that has it, or -1. Rare, so not cached.
@@ -329,15 +436,24 @@ internal sealed unsafe class FontShaper : ITextShaper, IDisposable
             _cacheFonts = _library.Count;
         }
 
-        if (_cache.TryGet(text, runs[0], direction, ref glyphs, out int kept, out bool rightToLeft))
+        TextRun run = Faces is null ? runs[0] : WithFace(runs[0]);
+        if (_cache.TryGet(text, run, direction, ref glyphs, out int kept, out bool rightToLeft))
         {
             LastParagraphRtl = rightToLeft;
             return kept;
         }
 
         int count = ShapeText(text, runs, direction, ref glyphs);
-        _cache.Add(text, runs[0], direction, glyphs.AsSpan(0, count), LastParagraphRtl);
+        _cache.Add(text, run, direction, glyphs.AsSpan(0, count), LastParagraphRtl);
         return count;
+    }
+
+    // What a run is kept under in a window with fonts of its own: its id and the face that stands for, as another
+    // window's text of the same id may be in another face.
+    private TextRun WithFace(TextRun run)
+    {
+        int face = Index(run.Font);
+        return face == run.Font.Value ? run : run with { Font = new FontId(run.Font.Value | (face + 1) << 16) };
     }
 
     private int ShapeText(
@@ -383,7 +499,8 @@ internal sealed unsafe class FontShaper : ITextShaper, IDisposable
             sbyte level = _levels[position];
             (position, int runFont, uint runScript) = NextRun(position, count, styleEnd, primary);
             total = ShapeRun(
-                text, runStart, position, level, runFont, runScript, primary, size, ref glyphs, total, ref pen);
+                text, runStart, position, level, runFont, runScript, runs[style].Font, size,
+                ref glyphs, total, ref pen);
         }
 
         return total;
@@ -514,7 +631,7 @@ internal sealed unsafe class FontShaper : ITextShaper, IDisposable
 
     private int ShapeRun(
         ReadOnlySpan<char> text, int firstCodePoint, int endCodePoint, sbyte level, int font, uint script,
-        int primary, float size, ref ShapedGlyph[] glyphs, int total, ref float pen)
+        FontId styleFont, float size, ref ShapedGlyph[] glyphs, int total, ref float pen)
     {
         int start = _codePointOffset[firstCodePoint];
         int end = endCodePoint < _codePointCount ? _codePointOffset[endCodePoint] : text.Length;
@@ -547,7 +664,6 @@ internal sealed unsafe class FontShaper : ITextShaper, IDisposable
         }
 
         var runFont = new FontId(font);
-        var styleFont = new FontId(primary);
         for (int j = 0; j < glyphCount; j++)
         {
             // Right-to-left runs come back in visual order

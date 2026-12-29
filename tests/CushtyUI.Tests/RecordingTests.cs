@@ -324,19 +324,42 @@ public class RecordingTests
     }
 
     [Test]
+    [Arguments(1)]
+    [Arguments(4)]
+    [Arguments(37)]
+    public async Task AWholeFrameMatchesTwoIdenticalBlurSamples(int width)
+    {
+        const int Height = 71;
+        var picture = new RgbaImage(width * 2, Height * 2);
+        new Random(31).NextBytes(picture.Pixels);
+        var mixer = new FrameMixer(width, Height);
+        var view = new RectF(0, 0, width, Height);
+        byte[] direct = [.. mixer.Add(picture, view, 2, last: true)!.Pixels];
+        await Assert.That(mixer.Add(picture, view, 2, last: false)).IsNull();
+        RgbaImage blurred = mixer.Add(picture, view, 2, last: true)!;
+        await Assert.That(direct.AsSpan().SequenceEqual(blurred.Pixels)).IsTrue();
+
+        // A zoomed picture has different row weights and needs a scratch row for each worker.
+        var zoom = new RectF(0.125f, 0.25f, width * 0.5f, Height * 0.5f);
+        var zoomed = new FrameMixer(width, Height);
+        byte[] single = [.. zoomed.Add(picture, zoom, 2, last: true)!.Pixels];
+        zoomed.Add(picture, zoom, 2, last: false);
+        RgbaImage pair = zoomed.Add(picture, zoom, 2, last: true)!;
+        await Assert.That(single.AsSpan().SequenceEqual(pair.Pixels)).IsTrue();
+    }
+
+    [Test]
     public async Task BlurIsTheMeanOfTheMomentsInAFrame()
     {
         var mixer = new FrameMixer(2, 1);
         var whole = new RectF(0, 0, 2, 1);
-        mixer.Add(Picture(0, 200), whole, scale: 1);
-        mixer.Add(Picture(100, 200), whole, scale: 1);
-        RgbaImage frame = mixer.Finish();
+        mixer.Add(Picture(0, 200), whole, scale: 1, last: false);
+        RgbaImage frame = mixer.Add(Picture(100, 200), whole, scale: 1, last: true)!;
         await Assert.That((int)frame.Pixels[0]).IsEqualTo(50);
         await Assert.That((int)frame.Pixels[4]).IsEqualTo(200);
 
         // The next frame starts afresh.
-        mixer.Add(Picture(10, 20), whole, scale: 1);
-        frame = mixer.Finish();
+        frame = mixer.Add(Picture(10, 20), whole, scale: 1, last: true)!;
         await Assert.That((int)frame.Pixels[0]).IsEqualTo(10);
 
         static RgbaImage Picture(byte left, byte right)

@@ -158,7 +158,8 @@ Call[] elementCalls =
     new("Spacer", "float weight = 1", "weight"),
     new("Image", "ImageSource source", "source"),
     new("GpuSurface", "Func<IGpuSurface> create, object? state = null, bool animate = false", "create, state, animate"),
-    new("Plot", "PlotSeries series, float lineWidth = 2, float area = 0", "series, lineWidth, area"),
+    new("Plot", "PlotSeries series, float lineWidth = 2, float area = 0", "series, lineWidth, area, fade",
+        Last: "bool fade = true"),
     new("Progress", "float fraction, ColorF? color = null", "fraction, color"),
     new("Progress", "ColorF? color = null", "color"),
     new("ProgressRing",
@@ -325,7 +326,12 @@ void WriteUi()
         Setting[] own = SettingsOf(call.Parameters);
         lines.Add($"    public {Kind(call.Opens)}<TMsg> {call.Name}(");
         lines.Add(OnePerLine(
-            [.. Split(call.Parameters), .. own.Select(setting => Parameter(setting, "TMsg", "")), .. callerParameters],
+            [
+                .. Split(call.Parameters),
+                .. own.Select(setting => Parameter(setting, "TMsg", "")),
+                .. Split(call.Last),
+                .. callerParameters,
+            ],
             "        ") + ")");
         AddBody(lines, call, own, call.Forward, setting => setting.Action, "Open(element)");
         lines.Add("");
@@ -382,6 +388,7 @@ void WriteHost(string path, string type, string message, Call[] hosted)
             [
                 .. Split(call.Parameters).Select(part => part.Replace("TMsg", message)),
                 .. own.Select(setting => Parameter(setting, message, "")),
+                .. Split(call.Last),
                 .. callerParameters,
             ],
             "        ") + ")");
@@ -389,6 +396,7 @@ void WriteHost(string path, string type, string message, Call[] hosted)
         [
             .. Split(call.Parameters).Select(Declared.Parse)
                 .Select(parameter => parameter.IsRef ? $"ref {parameter.Name}" : parameter.Name),
+            .. Split(call.Last).Select(Declared.Parse).Select(parameter => $"{parameter.Name}: {parameter.Name}"),
             .. NamedArguments(own),
         ];
         AddCall(lines, $"        => CurrentUi.{call.Name}(", arguments, ");");
@@ -711,7 +719,7 @@ static ILookup<string, MethodDeclarationSyntax> ReadCoreMethods() =>
 static string CoreTypes(Call call, string[] firstTypes)
 {
     Call documented = call.DocumentedBy ?? call;
-    var types = Split(documented.Parameters).Select(Declared.Parse)
+    var types = Split(documented.Parameters).Concat(Split(documented.Last)).Select(Declared.Parse)
         .ToDictionary(parameter => parameter.Name, parameter => parameter.CrefType);
     IEnumerable<string> passed = Split(documented.Forward).Select(argument => argument.Replace("ref ", ""))
         .Select(argument => argument == "default" ? "ReadOnlySpan{char}" : types[argument]);
@@ -728,6 +736,7 @@ static string HostCref(Call call, Setting[] own, bool isComponent, string messag
         .. Split((call.DocumentedBy ?? call).Parameters).Select(Declared.Parse)
             .Select(parameter => parameter.CrefType.Replace("CushtyUI.Imaging.", "")),
         .. own.Select(setting => Declared.InCref(setting.Type)),
+        .. Split((call.DocumentedBy ?? call).Last).Select(Declared.Parse).Select(parameter => parameter.CrefType),
         "string",
         "int",
         "string",
@@ -815,14 +824,16 @@ static void Write(string path, List<string> lines)
 }
 
 // An element call: its name, its own parameters, how they're passed on to its Core method, whether it opens, what it
-// returns where that isn't the element, and the call whose docs it shows where it is a twin of one.
+// returns where that isn't the element, and the call whose docs it shows where it is a twin of one. Last is a
+// parameter added since, after the settings: before them it would take the place of an id given by position.
 internal sealed record Call(
     string Name,
     string Parameters = "",
     string Forward = "",
     bool Opens = false,
     string? Returns = null,
-    Call? DocumentedBy = null);
+    Call? DocumentedBy = null,
+    string Last = "");
 
 // A control given no command: its parameters without one, and how they're passed on.
 // Forward goes before the command, Rest after it.

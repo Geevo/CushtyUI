@@ -196,12 +196,13 @@ public sealed class Recording : IDisposable
 
         _pointer.Follow(_host, Step);
         _pointer.DrawOn(_window);
-        _mixer.Add(_window, _camera.ViewAt(_host.Now), _host.Ui.Scale);
+        bool last = (_samples + 1) % _blur == 0;
+        RgbaImage? frame = _mixer.Add(_window, _camera.ViewAt(_host.Now), _host.Ui.Scale, last);
         _pointer.TakeOff(_window);
         _samples++;
-        if (_samples % _blur == 0)
+        if (frame != null)
         {
-            _writer.Write(_mixer.Finish());
+            _writer.Write(frame);
             Frames++;
         }
     }
