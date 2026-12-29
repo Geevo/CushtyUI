@@ -226,7 +226,7 @@ internal sealed class PathRasterizer
             Span<byte> covered = Coverage.AsSpan(y * width, width);
             for (int x = 0; x < width; x++)
             {
-                if (bits[x] == 0)
+                if (bits[x] == 0 && x + 1 < width && bits[x + 1] == 0)
                 {
                     int run = bits[x..].IndexOfAnyExcept(0);
                     int end = run < 0 ? width : x + run;
@@ -573,6 +573,18 @@ internal sealed class PathRasterizer
         }
     }
 
+    // From 0 to farthest. It runs for each row of each line, so it leaves out the care Math.Clamp takes with what isn't
+    // a number.
+    private static float Within(float x, float farthest)
+    {
+        if (x < 0)
+        {
+            return 0;
+        }
+
+        return x > farthest ? farthest : x;
+    }
+
     /// <summary>Adds the signed area of one line to the accumulation buffer (font-rs <c>draw_line</c>).</summary>
     private void DrawLine(Vector2 p0, Vector2 p1, int stride)
     {
@@ -598,17 +610,18 @@ internal sealed class PathRasterizer
 
         int yEnd = Math.Min(_height, (int)MathF.Ceiling(p1.Y));
         float[] acc = _acc;
-        int maxIndex = stride - 1;
+        float farthest = stride - 2;
+        bool rightward = dxdy >= 0;
         for (int y = y0; y < yEnd; y++)
         {
             int line = y * stride;
             float dy = MathF.Min(y + 1, p1.Y) - MathF.Max(y, p0.Y);
             float xnext = x + dxdy * dy;
             float delta = dy * dir;
-            float x0 = Math.Clamp(MathF.Min(x, xnext), 0, maxIndex - 1);
-            float x1 = Math.Clamp(MathF.Max(x, xnext), 0, maxIndex - 1);
-            float x0floor = MathF.Floor(x0);
-            int x0i = (int)x0floor;
+            float x0 = Within(rightward ? x : xnext, farthest);
+            float x1 = Within(rightward ? xnext : x, farthest);
+            int x0i = (int)x0;
+            float x0floor = x0i;
             float x1ceil = MathF.Ceiling(x1);
             int x1i = (int)x1ceil;
             if (x1i <= x0i + 1)

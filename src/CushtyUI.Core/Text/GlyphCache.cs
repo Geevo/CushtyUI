@@ -1,6 +1,7 @@
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics;
 
 namespace CushtyUI.Text;
 
@@ -463,49 +464,76 @@ internal sealed class GlyphCache(IGlyphRasterizer rasterizer, int initialSize = 
         (byte)Math.Clamp(MathF.Round((source * 255) + (below * under)), 0, 255);
 
     // The rasterized shape in one colour over pixels, whose rows are width apart. Pixels covered alike side by side,
-    // most of a large shape's, take one colour worked out once.
+    // most of a large shape's, take one colour worked out once, and the four parts of any other are blended together.
     private static void PaintSolid(
         CushtyUI.Imaging.PathRasterizer shape, ColorF color, Span<uint> pixels, int width)
     {
+        // At each coverage met so far: how opaque the colour is, what it adds to a pixel (blue, green, red and alpha)
+        // and the pixel it makes where nothing is below.
+        Span<float> alphas = stackalloc float[256];
+        Span<Vector128<float>> adds = stackalloc Vector128<float>[256];
+        Span<uint> alone = stackalloc uint[256];
+        Vector128<float> parts = Vector128.Create(color.B, color.G, color.R, 1);
         for (int row = 0; row < shape.Height; row++)
         {
-            ReadOnlySpan<byte> coverage = shape.Coverage.AsSpan(row * shape.Width, shape.Width);
+            ReadOnlySpan<byte> covered = shape.Coverage.AsSpan(row * shape.Width, shape.Width);
             Span<uint> into = pixels.Slice(row * width, shape.Width);
             int run;
-            for (int column = 0; column < coverage.Length; column += run)
+            for (int column = 0; column < covered.Length; column += run)
             {
-                byte covered = coverage[column];
-                run = coverage[column..].IndexOfAnyExcept(covered);
-                run = run < 0 ? coverage.Length - column : run;
-                if (covered == 0)
+                byte coverage = covered[column];
+                bool single = column + 1 == covered.Length || covered[column + 1] != coverage;
+                run = single ? 1 : RunOf(covered[column..]);
+                if (coverage == 0)
                 {
                     continue;
                 }
 
-                float alpha = color.A * (covered / 255f);
-                float under = 1 - alpha;
-                uint alone = Blend(color, alpha, 0, under);
-                Span<uint> alike = into.Slice(column, run);
-                if (under == 0)
+                float alpha = alphas[coverage];
+                if (alpha == 0)
                 {
-                    alike.Fill(alone);
+                    alpha = alphas[coverage] = color.A * (coverage / 255f);
+                    adds[coverage] = Vector128.Max(parts * alpha * 255, Vector128<float>.Zero);
+                    alone[coverage] = Blend(adds[coverage], 0, 0);
+                }
+
+                float leave = 1 - alpha;
+                if (leave <= 0)
+                {
+                    into.Slice(column, run).Fill(alone[coverage]);
                     continue;
                 }
 
-                foreach (ref uint pixel in alike)
+                foreach (ref uint pixel in into.Slice(column, run))
                 {
-                    pixel = pixel == 0 ? alone : Blend(color, alpha, pixel, under);
+                    pixel = pixel == 0 ? alone[coverage] : Blend(adds[coverage], pixel, leave);
                 }
             }
         }
     }
 
-    // A colour over a pixel, both premultiplied: blue in the lowest byte, then green, red and alpha.
-    private static uint Blend(ColorF color, float alpha, uint below, float under) =>
-        Over(color.B * alpha, (byte)below, under)
-            | ((uint)Over(color.G * alpha, (byte)(below >> 8), under) << 8)
-            | ((uint)Over(color.R * alpha, (byte)(below >> 16), under) << 16)
-            | ((uint)Over(alpha, (byte)(below >> 24), under) << 24);
+    // How many bytes from the first are the same as it.
+    private static int RunOf(ReadOnlySpan<byte> coverage)
+    {
+        int run = coverage.IndexOfAnyExcept(coverage[0]);
+        return run < 0 ? coverage.Length : run;
+    }
+
+    // A colour's part added to what's left of the pixel below it, both premultiplied, as Over does each part of one.
+    private static uint Blend(Vector128<float> add, uint below, float leave)
+    {
+        Vector128<ushort> wide = Vector128.WidenLower(Vector128.CreateScalarUnsafe(below).AsByte());
+        Vector128<float> under = Vector128.ConvertToSingle(Vector128.WidenLower(wide).AsInt32());
+        Vector128<float> sum = Vector128.MinNative(add + (under * leave), Vector128.Create(255f));
+        // A number this large has no room for a fraction: adding it rounds the sum to a whole one, halves to even, in
+        // its lowest byte.
+        Vector128<byte> whole = (sum + Vector128.Create(RoundsToWhole)).AsByte();
+        return Vector128.Shuffle(whole, Vector128.Create((byte)0, 4, 8, 12, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0))
+            .AsUInt32()
+            .ToScalar();
+    }
+
+    private const float RoundsToWhole = 3 << 22;
 
     private byte[] _clip = [];
 
