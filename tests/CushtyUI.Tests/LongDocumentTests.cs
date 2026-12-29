@@ -275,6 +275,66 @@ public class LongDocumentTests
         await Assert.That(string.Join("\n", mismatches.Take(5))).IsEqualTo("");
     }
 
+    // A text long enough is shaped on several cores, each taking a part, and is as it is laid out whole on this one:
+    // fonts found for characters the text's own lacks, widths first met in a later part and paragraphs' ends included.
+    [Test]
+    public async Task ATextSharedBetweenCoresIsTheTextLaidOutWhole()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        using FontShaper own = fonts.CreateShaper();
+        var shaper = new CountedShaper(own);
+        var style = new TextStyle { Font = FontId.Regular, Size = 14, Wrap = true, LetterSpacing = 0.25f };
+        string[] pieces =
+        [
+            "word ", "office ", "\t", "שלום ", "\n", "\r\n", "\n\n", "😀 ", "👩‍💻", "❤\uFE0F", "中文 ", "e\u0301",
+            "→ ", "✔ "
+        ];
+        var random = new Random(3);
+        var text = new System.Text.StringBuilder();
+        while (text.Length < TextLayout.CharactersAPart * 3)
+        {
+            // The later the paragraph, the more kinds of character it can have.
+            int kinds = 2 + (text.Length * (pieces.Length - 2) / (TextLayout.CharactersAPart * 3));
+            text.Append($"Paragraph {text.Length} of the text ").Append(pieces[random.Next(kinds)]);
+            text.Append(pieces[random.Next(kinds)]).Append(random.Next(4) == 0 ? "\n" : "and on ");
+        }
+
+        var editor = new TextEditor(text.ToString()) { Multiline = true };
+        var shared = new TextLayout();
+        shared.Layout(shaper, editor, style, 300);
+        await Assert.That(shared.IsPacked).IsTrue();
+        await Assert.That(shaper.Others).IsEqualTo(Environment.ProcessorCount < 2 ? 0 : 3)
+            .Or.IsEqualTo(Environment.ProcessorCount);
+
+        var whole = new TextLayout();
+        whole.Layout(own, editor.Text, style, 300);
+        await Assert.That(shared.ShapedLast).IsEqualTo(whole.ShapedLast);
+        await Assert.That(Difference(shared, whole)).IsEqualTo("");
+    }
+
+    // The fonts' own shaper, counting those it's asked for to use on other threads.
+    private sealed class CountedShaper(ITextShaper shaper) : ITextShaper
+    {
+        public int Others { get; private set; }
+
+        public bool LastParagraphRtl => shaper.LastParagraphRtl;
+
+        ITextShaper? ITextShaper.ForAnotherThread()
+        {
+            Others++;
+            return shaper.ForAnotherThread();
+        }
+
+        void ITextShaper.FindFonts(ReadOnlySpan<char> text, FontId font) => shaper.FindFonts(text, font);
+
+        public FontMetrics GetMetrics(FontId font, float size) => shaper.GetMetrics(font, size);
+
+        public int Shape(ReadOnlySpan<char> text, FontId font, float size, ref ShapedGlyph[] glyphs) =>
+            shaper.Shape(text, font, size, ref glyphs);
+
+        public void LineBreaks(ReadOnlySpan<char> text, Span<byte> breaks) => shaper.LineBreaks(text, breaks);
+    }
+
     // A text is packed once it's long, and not when one paragraph is most of it, as each line read shapes its whole
     // paragraph: grown, shrunk, joined into one and parted again, it's laid out as the text it is.
     [Test]

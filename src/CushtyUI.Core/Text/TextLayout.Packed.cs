@@ -49,7 +49,7 @@ public sealed partial class TextLayout
             return last;
         }
 
-        private int Find(in PackedGlyphs glyphs)
+        public int Find(in PackedGlyphs glyphs)
         {
             int place = PlaceOf(in glyphs);
             if (_places[place] != 0)
@@ -126,7 +126,7 @@ public sealed partial class TextLayout
 
         _packed = new PackedText { Characters = new ushort[WithRoom(_textLength)] };
         SetLineHeight(StartShaping(shaper));
-        bool packed = PackParagraphs(shaper, 0, _textLength, 0);
+        bool packed = PackAll(shaper);
         _shaper = null;
         _packed = packed ? _packed : null;
         return packed;
