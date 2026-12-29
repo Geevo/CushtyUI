@@ -1050,11 +1050,11 @@ internal static class Crc32
         return tables;
     }
 
-    public static uint Of(ReadOnlySpan<byte> data)
+    public static uint Of(ReadOnlySpan<byte> data, uint previous = 0)
     {
-        uint crc = 0xFFFFFFFF;
+        uint crc = ~previous;
         int index = 0;
-        if (data.Length >= 64)
+        if (BitConverter.IsLittleEndian && data.Length >= 64)
         {
             // Eight bytes a step as two 32-bit words, each byte through its own table of 256.
             uint[] tables = GetSliceTables();

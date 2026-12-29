@@ -8,6 +8,27 @@ namespace CushtyUI.Tests;
 
 public class CodeEditorTests
 {
+    [Test]
+    [NotInParallel]
+    public async Task ReloadingWindowsTextNeedsNoSecondCopy()
+    {
+        string source = string.Concat(Enumerable.Repeat("one\r\ntwo\rthree\n\r\r\n", 5000));
+        var code = new CodeEditorState(source);
+        code.Editor.Insert("discard");
+        long allocated;
+        using (NoGc.Region())
+        {
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            code.SetText(source);
+            allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        }
+
+        await Assert.That(allocated).IsLessThan(4096L);
+        await Assert.That(code.Text.ToString()).IsEqualTo(source.Replace("\r\n", "\n").Replace('\r', '\n'));
+        await Assert.That(code.Editor.CanUndo).IsFalse();
+        await Assert.That(code.Editor.Caret).IsEqualTo(0);
+    }
+
     // The editor alone in a window, with the focus. In a text, | is the caret, and with a second one the selection
     // goes from the first to it.
     private sealed class Bench : IDisposable

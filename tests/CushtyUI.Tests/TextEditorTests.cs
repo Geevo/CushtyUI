@@ -9,6 +9,35 @@ namespace CushtyUI.Tests;
 public class TextEditorTests
 {
     [Test]
+    [NotInParallel]
+    public async Task FilteredPasteReusesStorageAndRespectsTheSelection()
+    {
+        var editor = new TextEditor("before") { Filter = TextFilter.Number };
+        string paste = string.Concat(Enumerable.Repeat("1a2b", 4096));
+        editor.SelectAll();
+        editor.Insert(paste);
+        editor.Undo();
+        long allocated;
+        using (NoGc.Region())
+        {
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            editor.Insert(paste);
+            allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        }
+
+        await Assert.That(allocated).IsLessThan(4096L);
+        await Assert.That(editor.Value).IsEqualTo(string.Concat(Enumerable.Repeat("12", 4096)));
+        editor.Undo();
+        await Assert.That(editor.Value).IsEqualTo("before");
+        editor.MaxLength = 5;
+        editor.Select(1, 4);
+        editor.Insert(new string('x', 1000));
+        await Assert.That(editor.HasSelection).IsTrue();
+        editor.Insert(paste);
+        await Assert.That(editor.Value).IsEqualTo("b12re");
+    }
+
+    [Test]
     public async Task RandomEditsUndoAndRedoExactly()
     {
         // Seeded random typing, deletion, selection replacement and undo/redo: every state is recorded,

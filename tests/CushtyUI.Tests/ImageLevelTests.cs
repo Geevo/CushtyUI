@@ -1,9 +1,33 @@
 using CushtyUI.Imaging;
+using CushtyUI.Imaging.Codecs;
 
 namespace CushtyUI.Tests;
 
 public class ImageLevelTests
 {
+    [Test]
+    public async Task ConvertingBackToStraightAlphaMatchesIntegerDivision()
+    {
+        // All colour and alpha pairs, including malformed colours over alpha, then a short tail.
+        byte[] pixels = new byte[((256 * 256) + 3) * 4];
+        byte[] expected = new byte[pixels.Length];
+        for (int i = 0; i < pixels.Length / 4; i++)
+        {
+            int alpha = i % 256;
+            expected[(i * 4) + 3] = pixels[(i * 4) + 3] = (byte)alpha;
+            for (int channel = 0; channel < 3; channel++)
+            {
+                int offset = (i * 4) + channel;
+                byte colour = (byte)((i / 256) + (channel * 37));
+                pixels[offset] = colour;
+                expected[offset] = alpha == 0 ? colour : (byte)Math.Min(255, ((colour * 255) + (alpha / 2)) / alpha);
+            }
+        }
+
+        DecodedImage.Unpremultiply(pixels);
+        await Assert.That(pixels.AsSpan().SequenceEqual(expected)).IsTrue();
+    }
+
     [Test]
     public async Task EveryColourAndAlphaPairRoundsToTheNearestByte()
     {

@@ -1,5 +1,5 @@
 using CushtyUI.Diagnostics;
-using CushtyUI.Scene;
+using CushtyUI.Imaging;
 
 namespace CushtyUI.Hosting.Filming;
 
@@ -11,33 +11,67 @@ internal sealed class FrameMixer(int width, int height)
 {
     private const int Channels = 3;
     private const int RowsAPiece = 32; // what one thread mixes at a time
-    private readonly float[] _sum = new float[width * height * Channels];
+    private float[] _sum = [];
     private readonly Samples _across = new(width);
     private readonly Samples _down = new(height);
     private readonly RgbaImage _frame = new(width, height);
     private int _pictures;
 
     /// <summary>
-    /// Adds what a picture shows of <paramref name="view"/>, in units of <paramref name="scale"/> of its pixels.
+    /// Adds what a picture shows of <paramref name="view"/>, returning the opaque frame on its last sample.
     /// </summary>
-    public void Add(RgbaImage picture, RectF view, float scale)
+    public RgbaImage? Add(RgbaImage picture, RectF view, float scale, bool last)
     {
-        _across.Take(view.X * scale, view.Width * scale, picture.Width);
-        _down.Take(view.Y * scale, view.Height * scale, picture.Height);
-        SharedWork.Run((height + RowsAPiece - 1) / RowsAPiece, piece =>
+        // A whole window without blur is exactly a 2x2 box filter. Round only once, as in the general path.
+        bool single = last && _pictures == 0;
+        bool halve = single && picture.Width == width * 2 && picture.Height == height * 2
+            && view.X == 0 && view.Y == 0
+            && view.Width * scale == picture.Width && view.Height * scale == picture.Height;
+        int pieces = (height + RowsAPiece - 1) / RowsAPiece;
+        if (!halve)
+        {
+            // Only blur needs the sums to survive another sample. Otherwise reuse one row per piece.
+            int needed = (single ? pieces : height) * width * Channels;
+            if (_sum.Length < needed)
+            {
+                _sum = new float[needed];
+            }
+
+            _across.Take(view.X * scale, view.Width * scale, picture.Width);
+            _down.Take(view.Y * scale, view.Height * scale, picture.Height);
+        }
+
+        float share = 1f / (_pictures + 1);
+        SharedWork.Run(pieces, piece =>
         {
             int end = Math.Min(height, (piece + 1) * RowsAPiece);
             for (int y = piece * RowsAPiece; y < end; y++)
             {
-                AddRow(picture, y);
+                Span<byte> target = _frame.Pixels.AsSpan(y * width * 4, width * 4);
+                if (halve)
+                {
+                    int stride = picture.Width * 4;
+                    ReadOnlySpan<byte> rows = picture.Pixels.AsSpan(y * 2 * stride, stride * 2);
+                    ImageSource.HalveRow(rows[..stride], rows[stride..], target, opaque: true);
+                    continue;
+                }
+
+                int slot = single ? piece : y;
+                Span<float> row = _sum.AsSpan(slot * width * Channels, width * Channels);
+                AddRow(picture, y, row);
+                if (last)
+                {
+                    FinishRow(row, target, share);
+                    row.Clear();
+                }
             }
         });
-        _pictures++;
+        _pictures = last ? 0 : _pictures + 1;
+        return last ? _frame : null;
     }
 
-    private void AddRow(RgbaImage picture, int y)
+    private void AddRow(RgbaImage picture, int y, Span<float> row)
     {
-        Span<float> row = _sum.AsSpan(y * width * Channels, width * Channels);
         ReadOnlySpan<float> rowShares = _down.SharesOf(y);
         for (int line = 0; line < rowShares.Length; line++)
         {
@@ -78,23 +112,17 @@ internal sealed class FrameMixer(int width, int height)
         }
     }
 
-    /// <summary>The frame the pictures since the last one make, opaque. The next begins empty.</summary>
-    public RgbaImage Finish()
+    private static void FinishRow(ReadOnlySpan<float> row, Span<byte> target, float share)
     {
-        float share = 1f / _pictures;
-        for (int pixel = 0; pixel < width * height; pixel++)
+        for (int pixel = 0; pixel < target.Length / 4; pixel++)
         {
             for (int channel = 0; channel < Channels; channel++)
             {
-                _frame.Pixels[(pixel * 4) + channel] = (byte)((_sum[(pixel * Channels) + channel] * share) + 0.5f);
+                target[(pixel * 4) + channel] = (byte)((row[(pixel * Channels) + channel] * share) + 0.5f);
             }
 
-            _frame.Pixels[(pixel * 4) + 3] = byte.MaxValue;
+            target[(pixel * 4) + 3] = byte.MaxValue;
         }
-
-        Array.Clear(_sum);
-        _pictures = 0;
-        return _frame;
     }
 
     // Which of the picture's pixels each of the film's covers along one side, and how much of each it takes: their mean
@@ -114,7 +142,6 @@ internal sealed class FrameMixer(int width, int height)
             float step = length / count;
             float reach = Math.Max(step, 1);
             _used = Math.Min(Most, Math.Min(pixels, (int)MathF.Ceiling(reach) + 1));
-            Array.Clear(_shares);
             for (int i = 0; i < count; i++)
             {
                 float start = from + ((i + 0.5f) * step) - (reach / 2);

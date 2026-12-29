@@ -139,7 +139,7 @@ internal static class Headless
             var compressed = new MemoryStream();
             using (var zlib = new ZLibStream(compressed, CompressionLevel.SmallestSize))
             {
-                zlib.Write(rows);
+                zlib.Write(rows.Span);
             }
 
             return compressed.ToArray();
@@ -176,14 +176,15 @@ internal static class Headless
         }
 
         RgbaImage expected = Png.Load(path);
-        var diffImage = new RgbaImage(expected.Width, expected.Height);
-        ImageDiff diff = LessRounding(ImageDiff.Compare(expected, actual, tolerance, diffImage), renderer);
+        ImageDiff diff = LessRounding(ImageDiff.Compare(expected, actual, tolerance), renderer);
         if (!diff.Within)
         {
             Directory.CreateDirectory(FailureDir);
             Png.Save(actual, Path.Combine(FailureDir, name + ".actual.png"));
             if (diff.SameSize)
             {
+                var diffImage = new RgbaImage(expected.Width, expected.Height);
+                ImageDiff.Compare(expected, actual, tolerance, diffImage);
                 Png.Save(diffImage, Path.Combine(FailureDir, name + ".diff.png"));
             }
         }

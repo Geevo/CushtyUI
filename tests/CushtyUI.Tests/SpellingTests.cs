@@ -53,6 +53,47 @@ internal sealed class SpellApp : App<SpellMsg>
 
 public class SpellingTests
 {
+    [Test]
+    [NotInParallel]
+    public async Task LoadingManyStemsKeepsTheWordsAndFlagsInTables()
+    {
+        const int Count = 20000;
+        using var aff = new MemoryStream("SET UTF-8\n"u8.ToArray());
+        var lines = new StringBuilder("20000\n");
+        for (int i = 0; i < Count; i++)
+        {
+            lines.Append("example").Append(i).Append("/SDU\n");
+        }
+
+        using var dic = new MemoryStream(Encoding.UTF8.GetBytes(lines.ToString()));
+        HunspellDictionary dictionary;
+        long allocated;
+        using (NoGc.Region())
+        {
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            dictionary = HunspellDictionary.Load(aff, dic);
+            allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        }
+
+        await Assert.That(dictionary.StemCount).IsEqualTo(Count);
+        await Assert.That(dictionary.ContainsStem("example19999")).IsTrue();
+        await Assert.That(allocated).IsLessThan(4L * 1024 * 1024);
+    }
+
+    [Test]
+    [Arguments("FLAG num", "123", "77,,oops,123,1")]
+    [Arguments("FLAG long", "AB", "YZABCDX")]
+    [Arguments("FLAG UTF-8", "Ð", "ÞÐØ")]
+    [Arguments("AF 2\nAF Z\nAF SZ", "S", "2")]
+    public async Task StemFlagsSurviveConversionAndUnescaping(string mode, string suffix, string flags)
+    {
+        string aff = $"SET UTF-8\n{mode}\nICONV 1\nICONV 0 o\nSFX {suffix} Y 1\nSFX {suffix} 0 s .\n";
+        var dictionary = Dictionary(aff, $"3\nc0at/{flags}\na\\/b/{flags}\nplain\n");
+        await Assert.That(dictionary.Check("coats")).IsTrue();
+        await Assert.That(dictionary.Check("a/bs")).IsTrue();
+        await Assert.That(dictionary.Check("plains")).IsFalse();
+    }
+
     // Prefixes, suffixes, a forbidden form, KEEPCASE, COMPOUNDFLAG, REP. Every answer below is libhunspell 1.7's.
     private const string FeatureAff = """
         SET UTF-8

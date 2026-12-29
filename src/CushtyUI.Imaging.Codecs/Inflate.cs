@@ -214,7 +214,7 @@ internal static class Inflate
         public int Stored;
     }
 
-    private static uint Adler32(ReadOnlySpan<byte> data, uint start)
+    internal static uint Adler32(ReadOnlySpan<byte> data, uint start)
     {
         const uint Modulus = 65521;
         uint low = start & 0xFFFF;

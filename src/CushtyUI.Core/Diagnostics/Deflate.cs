@@ -1,5 +1,6 @@
 using System.Buffers;
 using System.Buffers.Binary;
+using CushtyUI.Imaging.Codecs;
 
 namespace CushtyUI.Diagnostics;
 
@@ -45,38 +46,49 @@ internal static class Deflate
 
     /// <summary>The zlib stream of <paramref name="data"/>: header, a fixed-code block for each piece, and its
     /// Adler-32.</summary>
-    public static byte[] Compress(byte[] data)
+    public static byte[] Compress(ReadOnlyMemory<byte> data)
     {
-        // 32 KB window, deflate (0x78); the check bits make the header a multiple of 31.
-        const byte Method = 0x78;
-        const byte Flags = 0x01;
-        byte[][] pieces = Blocks(data);
-        byte[] output = new byte[2 + pieces.Sum(piece => piece.Length) + 4];
-        output[0] = Method;
-        output[1] = Flags;
-        int written = 2;
-        foreach (byte[] piece in pieces)
+        // Keep the writers' buffers until their exact lengths are known. Only the finished stream needs a copy.
+        var pieces = new ArraySegment<byte>[1 + ((data.Length - 1) / PieceSize)];
+        try
         {
-            piece.CopyTo(output, written);
-            written += piece.Length;
+            SharedWork.Run(pieces.Length, piece => pieces[piece] = Block(data.Span, piece));
+            int size = 2 + 4; // zlib header and Adler-32
+            foreach (ArraySegment<byte> piece in pieces)
+            {
+                size = checked(size + piece.Count);
+            }
+
+            byte[] output = GC.AllocateUninitializedArray<byte>(size);
+            output[0] = 0x78; // 32 KB window, deflate
+            output[1] = 0x01; // the check bits make the header a multiple of 31
+            int written = 2;
+            foreach (ArraySegment<byte> piece in pieces)
+            {
+                piece.AsSpan().CopyTo(output.AsSpan(written));
+                written += piece.Count;
+            }
+
+            BinaryPrimitives.WriteUInt32BigEndian(output.AsSpan(written), Inflate.Adler32(data.Span, 1));
+            return output;
         }
-
-        BinaryPrimitives.WriteUInt32BigEndian(output.AsSpan(written), Adler32(data));
-        return output;
-    }
-
-    private static byte[][] Blocks(byte[] data)
-    {
-        var pieces = new byte[Math.Max(1, (data.Length + PieceSize - 1) / PieceSize)][];
-        SharedWork.Run(pieces.Length, piece => pieces[piece] = Block(data, piece));
-        return pieces;
+        finally
+        {
+            foreach (ArraySegment<byte> piece in pieces)
+            {
+                if (piece.Array != null)
+                {
+                    ArrayPool<byte>.Shared.Return(piece.Array);
+                }
+            }
+        }
     }
 
     // One piece as a block of its own, ended on a whole byte so the next can follow it.
-    private static byte[] Block(byte[] whole, int piece)
+    private static ArraySegment<byte> Block(ReadOnlySpan<byte> whole, int piece)
     {
         int start = piece * PieceSize;
-        ReadOnlySpan<byte> data = whole.AsSpan(start, Math.Min(PieceSize, whole.Length - start));
+        ReadOnlySpan<byte> data = whole.Slice(start, Math.Min(PieceSize, whole.Length - start));
         bool last = start + data.Length == whole.Length;
         var output = new BitWriter(data.Length / 4);
         int[]? tables = null;
@@ -84,7 +96,12 @@ internal static class Deflate
         {
             tables = ArrayPool<int>.Shared.Rent(HashSize + WindowSize);
             WriteBlock(data, last, tables, ref output);
-            return output.ToArray();
+            return output.Written;
+        }
+        catch
+        {
+            ArrayPool<byte>.Shared.Return(output.Written.Array!);
+            throw;
         }
         finally
         {
@@ -92,8 +109,6 @@ internal static class Deflate
             {
                 ArrayPool<int>.Shared.Return(tables);
             }
-
-            output.Return();
         }
     }
 
@@ -222,29 +237,19 @@ internal static class Deflate
         return index;
     }
 
-    private static uint Adler32(ReadOnlySpan<byte> data)
+    // Fixed Huffman codes have at most nine bits. Reverse them once for DEFLATE's bit order.
+    private const int CodeBits = 9;
+    private static readonly ushort[] Reversed = ReverseCodes();
+
+    private static ushort[] ReverseCodes()
     {
-        const uint Modulus = 65521;
-
-        // The most bytes summed before the sums must be reduced, so they stay in 32 bits.
-        const int Run = 5552;
-        uint low = 1;
-        uint high = 0;
-        while (!data.IsEmpty)
+        var codes = new ushort[1 << CodeBits];
+        for (int code = 1; code < codes.Length; code++)
         {
-            int count = Math.Min(Run, data.Length);
-            foreach (byte value in data[..count])
-            {
-                low += value;
-                high += low;
-            }
-
-            low %= Modulus;
-            high %= Modulus;
-            data = data[count..];
+            codes[code] = (ushort)((codes[code >> 1] >> 1) | ((code & 1) << (CodeBits - 1)));
         }
 
-        return (high << 16) | low;
+        return codes;
     }
 
     // DEFLATE's bit order: values from their low bit, Huffman codes from their high bit.
@@ -267,16 +272,7 @@ internal static class Deflate
             }
         }
 
-        public void Code(int code, int count)
-        {
-            int reversed = 0;
-            for (int bit = 0; bit < count; bit++)
-            {
-                reversed = (reversed << 1) | ((code >> bit) & 1);
-            }
-
-            Bits(reversed, count);
-        }
+        public void Code(int code, int count) => Bits(Reversed[code] >> (CodeBits - count), count);
 
         // Pads to a whole byte.
         public void Flush()
@@ -287,9 +283,7 @@ internal static class Deflate
             }
         }
 
-        public readonly byte[] ToArray() => _bytes.AsSpan(0, _length).ToArray();
-
-        public readonly void Return() => ArrayPool<byte>.Shared.Return(_bytes);
+        public readonly ArraySegment<byte> Written => new(_bytes, 0, _length);
 
         private void Put(byte value)
         {
