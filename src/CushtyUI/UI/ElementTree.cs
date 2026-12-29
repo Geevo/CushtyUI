@@ -1306,7 +1306,7 @@ internal sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree
 
         ref SentPicture sent = ref PictureOf(ref node, index);
         if (id == sent.PlotId && series!.Version == sent.PlotVersion && picture.PlotWidth == sent.PlotWidth
-            && picture.PlotArea == sent.PlotArea)
+            && picture.PlotArea == sent.PlotArea && picture.PlotEven == sent.PlotEven)
         {
             return false;
         }
@@ -1322,9 +1322,12 @@ internal sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree
         sent.PlotVersion = series.Version;
         sent.PlotWidth = picture.PlotWidth;
         sent.PlotArea = picture.PlotArea;
+        sent.PlotEven = picture.PlotEven;
         ReadOnlySpan<float> values = series.Values;
         Send(CompositorCommand.Rects(index + 1, values.Length + 1, Now));
-        Send(CompositorCommand.Rect(index + 1, CommandKind.PlotStyle, picture.PlotWidth, picture.PlotArea, 0, 0, Now));
+        float even = picture.PlotEven ? 1 : 0;
+        Send(CompositorCommand.Rect(
+            index + 1, CommandKind.PlotStyle, picture.PlotWidth, picture.PlotArea, even, 0, Now));
         for (int i = 0; i < values.Length; i++)
         {
             Send(CompositorCommand.Rect(
