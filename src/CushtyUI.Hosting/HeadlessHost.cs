@@ -187,6 +187,27 @@ public sealed class HeadlessWindowControls : IWindowControls
     /// </summary>
     public bool IsResizing { get; internal set; }
 
+    /// <summary>
+    /// The system would blur the desktop behind the window: false till a test sets it, as on a system that can't. A
+    /// window opened with <see cref="WindowOptions.DesktopBlur"/> follows it as a real one does, and its pictures are
+    /// see-through where nothing is filled.
+    /// </summary>
+    public bool CanBlurDesktop
+    {
+        get;
+        set
+        {
+            field = value;
+            StateChanged?.Invoke();
+        }
+    }
+
+    /// <summary>Whether the app has the desktop blurred behind the window now.</summary>
+    public bool DesktopBlurred { get; private set; }
+
+    /// <summary>Sets <see cref="DesktopBlurred"/>.</summary>
+    public void SetDesktopBlur(bool blurred) => DesktopBlurred = blurred;
+
     /// <summary>Counts a call for the user's attention, in <see cref="AttentionRequests"/>.</summary>
     public void RequestAttention() => AttentionRequests++;
 
@@ -1217,6 +1238,7 @@ public sealed partial class HeadlessHost : IDisposable, IWindowSystem
         }
 
         Ui.RestIfDue(_app);
+        WindowEvents.FollowBlur(_app, Ui);
         Ui.Commit();
         AccessibilityBridge?.AfterCommit();
         Frame();

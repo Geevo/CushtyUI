@@ -503,7 +503,7 @@ internal sealed partial class Compositor(GlyphCache? glyphCache = null, ImageCac
 
     // The window's own colours (background, selection, scrollbars), four channels each, on springs so a theme
     // change can fade them with everything else. Slot 0 is the background, then ChromeColor + 1.
-    private readonly SpringTrack[] _windowColors = new SpringTrack[4 * 8];
+    private readonly SpringTrack[] _windowColors = new SpringTrack[4 * 9];
     private bool _windowColorsSet;
     private int _windowColorsActive;
 
@@ -528,6 +528,7 @@ internal sealed partial class Compositor(GlyphCache? glyphCache = null, ImageCac
             SeedWindowColor(1 + (int)ChromeColor.Match, MatchColor);
             SeedWindowColor(1 + (int)ChromeColor.WindowText, WindowTextColor);
             SeedWindowColor(1 + (int)ChromeColor.ScrollbarHover, ScrollbarHoverColor);
+            SeedWindowColor(1 + (int)ChromeColor.DesktopTint, DesktopTintColor);
         }
 
         int start = slot * 4;
@@ -582,6 +583,7 @@ internal sealed partial class Compositor(GlyphCache? glyphCache = null, ImageCac
         MatchColor = WindowColor(1 + (int)ChromeColor.Match, time);
         WindowTextColor = WindowColor(1 + (int)ChromeColor.WindowText, time);
         ScrollbarHoverColor = WindowColor(1 + (int)ChromeColor.ScrollbarHover, time);
+        DesktopTintColor = WindowColor(1 + (int)ChromeColor.DesktopTint, time);
     }
 
     // Advances the window colours; returns how many channels still move.
@@ -713,10 +715,19 @@ internal sealed partial class Compositor(GlyphCache? glyphCache = null, ImageCac
     /// </summary>
     public int Inset { get; private set; }
 
+    /// <summary>The system blurs the desktop behind the window, which shows through where nothing is drawn.</summary>
+    public bool Blurred { get; private set; }
+
+    // The background as the theme has it over the blurred desktop, which shows through as far as its alpha lets it.
+    private ColorF DesktopTintColor { get; set; } = new(0.08f, 0.08f, 0.1f, 0.85f);
+
+    // What the window has where the app draws nothing.
+    private ColorF WindowFill => Blurred ? DesktopTintColor : Background;
+
     /// <summary>
     /// What the surface is cleared to: the background, or nothing round a window that draws its own shadow.
     /// </summary>
-    public ColorF ClearColor => Inset > 0 ? default : Background;
+    public ColorF ClearColor => Inset > 0 ? default : WindowFill;
 
     // The window within the surface, in logical px: what the app draws is cut to it when there is a margin.
     private RectF WindowClip => Inset > 0

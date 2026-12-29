@@ -918,6 +918,8 @@ internal sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree
         ColorF match = theme.Match.A > 0 ? theme.Match : theme.Warning with { A = 0.3f };
         Send(CompositorCommand.Chrome(ChromeColor.Match, match, Now, fade));
         Send(CompositorCommand.Chrome(ChromeColor.WindowText, theme.Text, Now, fade));
+        ColorF tint = theme.Background with { A = Math.Clamp(theme.DesktopTint, 0, 1) };
+        Send(CompositorCommand.Chrome(ChromeColor.DesktopTint, tint, Now, fade));
     }
 
     // After a theme switch: the focus ring and disabled opacity are the tree's, not the description's, so every

@@ -1,3 +1,4 @@
+using System.Numerics;
 using CushtyUI.Compositing;
 using CushtyUI.Diagnostics;
 using CushtyUI.Rendering;
@@ -69,7 +70,30 @@ internal static class ElementPictures
         renderer.EndFrame(scene, compositor.ClearColor, compositor.Scale, glyphs, compositor.Images);
         var frame = new RgbaImage(width, height);
         renderer.ReadPixels(frame.Pixels);
+        if (compositor.Blurred)
+        {
+            FillBehind(frame.Pixels, compositor.Background);
+        }
+
         return frame;
+    }
+
+    // A picture has no desktop behind it: where the window shows that, it has the window's own background, as it does
+    // on a system that can't blur.
+    private static void FillBehind(Span<byte> pixels, ColorF background)
+    {
+        Vector4 behind = background.ToVector4() * 255;
+        for (int at = 0; at < pixels.Length; at += 4)
+        {
+            float left = 1 - (pixels[at + 3] / 255f);
+            if (left > 0)
+            {
+                pixels[at] = (byte)MathF.Min(255, MathF.Round(pixels[at] + (behind.X * left)));
+                pixels[at + 1] = (byte)MathF.Min(255, MathF.Round(pixels[at + 1] + (behind.Y * left)));
+                pixels[at + 2] = (byte)MathF.Min(255, MathF.Round(pixels[at + 2] + (behind.Z * left)));
+                pixels[at + 3] = 255;
+            }
+        }
     }
 
     private static RgbaImage Cut(RgbaImage frame, int left, int top, int width, int height)

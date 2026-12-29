@@ -1039,7 +1039,8 @@ internal sealed partial class Compositor
 
         if (style.OutlineContrast > 0)
         {
-            // Outside the window, so under its background: a ring the outline's width round it.
+            // Outside the window, so under its background: a ring the outline's width round it. It's filled, which is
+            // cheaper, but where the background doesn't hide what is under it.
             float outline = FrameStyle.OutlineWidth(scale);
             var outlineBounds = new Vector4(-outline, -outline, width + (2 * outline), height + (2 * outline));
             var outlineRadii = new Vector4(radii.X + outline, radii.Y + outline, radii.Z + outline, radii.W + outline);
@@ -1049,7 +1050,16 @@ internal sealed partial class Compositor
                 ref QuadPrimitive quad = ref scene.AddQuad();
                 quad.Bounds = outlineBounds;
                 quad.CornerRadii = outlineRadii;
-                quad.Background = outlineColor;
+                if (Blurred)
+                {
+                    quad.BorderColor = outlineColor;
+                    quad.BorderWidth = outline;
+                }
+                else
+                {
+                    quad.Background = outlineColor;
+                }
+
                 quad.Opacity = 1;
                 quad.Clip = strips[strip];
                 quad.Kind = QuadPrimitive.KindRect;
@@ -1059,7 +1069,7 @@ internal sealed partial class Compositor
         ref QuadPrimitive background = ref scene.AddQuad();
         background.Bounds = new Vector4(0, 0, width, height);
         background.CornerRadii = radii;
-        background.Background = Background.ToVector4() with { W = 1 };
+        background.Background = WindowFill.ToVector4() with { W = Blurred ? DesktopTintColor.A : 1 };
         background.Opacity = 1;
         background.Clip = surface;
         background.Kind = QuadPrimitive.KindRect;

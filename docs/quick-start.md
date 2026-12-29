@@ -421,6 +421,8 @@ means the dialog's element (`click "Refund" button`).
   Every text of the window takes them at once, and `Fonts = null` gives the app's own back. `Theme = Theme with { ... }`
   keeps the theme there is, following the OS or not.
   One installed on the system goes by its name, `new UiFontFiles { Regular = "Georgia" }`, its bold and italic with it.
+- The desktop blurred behind a toolbar or side panel: `new WindowOptions { Title = "Notes", DesktopBlur = true }`, and it
+  shows wherever nothing is filled. Solid where the system can't. `Theme = Theme with { DesktopTint = 0.7f }` shows more.
 - One text in a font of its own: `Text("Chapter one").Font("Georgia")`, a family installed on the system, or
   `.Font("Fonts/Lora.ttf")`, a file shipped with the app; `using (Column().Font("Georgia"))` for all the text in it.
   `.Bold()` and `.Italic()` take that family's own faces. A font that isn't there leaves the app's.

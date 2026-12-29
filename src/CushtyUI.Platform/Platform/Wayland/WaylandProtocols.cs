@@ -13,6 +13,7 @@ internal static unsafe class WaylandProtocols
     public static readonly WlInterface* WmBase, XdgSurface, XdgToplevel;
     public static readonly WlInterface* DecorationManager, Decoration;
     public static readonly WlInterface* Viewporter, Viewport;
+    public static readonly WlInterface* BlurManager, Blur;
     public static readonly WlInterface* FractionalScaleManager, FractionalScale;
     public static readonly WlInterface* CursorShapeManager, CursorShapeDevice;
     public static readonly WlInterface* TextInputManager, TextInput;
@@ -57,6 +58,9 @@ internal static unsafe class WaylandProtocols
             ["destroy:", "get_toplevel_decoration:no"], []);
         Decoration = Wl.Interface("zxdg_toplevel_decoration_v1", 1,
             ["destroy:", "set_mode:u", "unset_mode:"], ["configure:u"]);
+        BlurManager = Wl.Interface("ext_background_effect_manager_v1", 1,
+            ["destroy:", "get_background_effect:no"], ["capabilities:u"]);
+        Blur = Wl.Interface("ext_background_effect_surface_v1", 1, ["destroy:", "set_blur_region:?o"], []);
         Viewporter = Wl.Interface("wp_viewporter", 1, ["destroy:", "get_viewport:no"], []);
         Viewport = Wl.Interface("wp_viewport", 1, ["destroy:", "set_source:ffff", "set_destination:ii"], []);
         FractionalScaleManager = Wl.Interface("wp_fractional_scale_manager_v1", 1,
@@ -128,4 +132,5 @@ internal enum WaylandObject
     PrimaryDevice,
     PrimaryOffer,
     PrimarySource,
+    BlurManager,
 }

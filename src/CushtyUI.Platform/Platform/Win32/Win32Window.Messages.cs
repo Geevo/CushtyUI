@@ -368,7 +368,20 @@ internal sealed unsafe partial class Win32Window
             return;
         }
 
-        // A change of accent comes as one of the colour set too.
+        // A change of accent, or of the transparency switch, comes as one of the colour set too.
+        bool transparency = ReadTransparency();
+        if (transparency != s_transparency)
+        {
+            s_transparency = transparency;
+            foreach (Win32Window open in OpenWindows.Values)
+            {
+                if (open._seeThrough)
+                {
+                    Enqueue(new PlatformEvent { Kind = PlatformEventKind.WindowStateChanged, WindowId = open.Id });
+                }
+            }
+        }
+
         SystemTheme theme = ReadSystemTheme();
         ColorF? accent = ReadAccent();
         if (theme == s_theme && accent == s_accent)

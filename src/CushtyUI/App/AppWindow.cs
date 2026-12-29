@@ -1,3 +1,4 @@
+using CushtyUI.Compositing;
 using CushtyUI.Platform;
 
 namespace CushtyUI;
@@ -84,6 +85,15 @@ public sealed record WindowOptions
 
     /// <summary>Kept above other apps' windows, where the platform can (not on Wayland).</summary>
     public bool TopMost { get; init; }
+
+    /// <summary>
+    /// The desktop shows through the window, blurred, wherever nothing is filled: leave a toolbar or a side panel
+    /// without a fill to have it there, and fill what is read (<c>Colors.Surface</c>). Where the system can't, or
+    /// transparency is reduced, the window has its solid background, so it needs no second look: a page that wants one
+    /// asks <see cref="AppWindow.IsBlurred"/>. <see cref="Theme.DesktopTint"/> says how much of the desktop is seen.
+    /// Windows 11 and Wayland desktops that offer it (KDE Plasma does).
+    /// </summary>
+    public bool DesktopBlur { get; init; }
 
     /// <summary>
     /// A dialog: the window that opened it takes no input (pointer, keys, drops, assistive actions) until it
@@ -272,6 +282,39 @@ public sealed class AppWindow
     /// </summary>
     public float Scale => Ui?.Scale ?? 1;
 
+    /// <summary>
+    /// Whether the blurred desktop shows through the window now: it was opened with
+    /// <see cref="WindowOptions.DesktopBlur"/>, the system blurs what's behind windows and transparency isn't reduced
+    /// (<see cref="UiContext.ReducedTransparency"/>). It can change while the app runs, as the user turns transparency
+    /// off in the system's settings: the views render again when it does.
+    /// </summary>
+    public bool IsBlurred => Options.DesktopBlur && CanDrawSeeThrough && Ui is { ReducedTransparency: false }
+        && Controls is { CanBlurDesktop: true };
+
+    /// <summary>The window's renderer can leave parts of it clear; kept current by the host.</summary>
+    internal bool CanDrawSeeThrough { get; set; } = true;
+
+    /// <summary>It is drawn as it was before <see cref="IsBlurred"/> changed.</summary>
+    internal bool BlurChanged => IsBlurred != _drawnBlurred;
+
+    private bool _drawnBlurred;
+
+    /// <summary>
+    /// Has the window drawn as <see cref="IsBlurred"/> says, if it isn't, in the frame of the next commit.
+    /// </summary>
+    internal void FollowBlur()
+    {
+        if (!BlurChanged || Ui is not { } ui)
+        {
+            return;
+        }
+
+        bool blurred = IsBlurred;
+        _drawnBlurred = blurred;
+        Controls?.SetDesktopBlur(blurred);
+        ui.Send(CompositorCommand.Blurred(blurred, ui.Now));
+    }
+
     /// <summary>Kept above other apps' windows: set to ask (nothing where it can't be, Wayland).</summary>
     public bool TopMost
     {
@@ -441,12 +484,14 @@ public sealed class AppWindow
         }
 
         var look = new WindowLook(
-            State, bounds, IsActive, _screenName, scale, TopMost, Capabilities, IsResizing, Known: true);
+            State, bounds, IsActive, _screenName, scale, TopMost, Capabilities, IsResizing, IsBlurred,
+            Known: true);
         WindowLook heard = _heard;
         _heard = look;
         if (!heard.Known)
         {
-            return WindowChanges.None;
+            // The first look tells of nothing but blur the app hasn't drawn with: a system can say it has it late.
+            return BlurChanged ? WindowChanges.Blurred : WindowChanges.None;
         }
 
         bool resized = (look.Bounds.Width, look.Bounds.Height) != (heard.Bounds.Width, heard.Bounds.Height);
@@ -461,6 +506,7 @@ public sealed class AppWindow
         changes |= look.TopMost != heard.TopMost ? WindowChanges.TopMost : WindowChanges.None;
         changes |= look.Capabilities != heard.Capabilities ? WindowChanges.Capabilities : WindowChanges.None;
         changes |= look.IsResizing != heard.IsResizing ? WindowChanges.Resizing : WindowChanges.None;
+        changes |= look.IsBlurred != heard.IsBlurred ? WindowChanges.Blurred : WindowChanges.None;
         return changes;
     }
 
@@ -473,5 +519,6 @@ public sealed class AppWindow
         bool TopMost,
         WindowCapabilities Capabilities,
         bool IsResizing,
+        bool IsBlurred,
         bool Known);
 }

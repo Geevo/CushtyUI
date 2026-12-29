@@ -1401,6 +1401,7 @@ DesktopHost.Run(new Viewer(), new WindowOptions
     SizeToContent = SizeToContent.None,              // or Width, Height, WidthAndHeight: as big as what it lays out
     MinimizeButton = true, MaximizeButton = true,    // false leaves a button out, and takes that state away
     TopMost = false,                                 // kept above other windows
+    DesktopBlur = false,                             // true: the blurred desktop shows where nothing is filled
     Frame = WindowFrame.System,                      // System, Custom (the page draws the title bar) or None
 });
 ```
@@ -1443,13 +1444,41 @@ system says), `Window.Scale` its pixels to a logical px, `Window.IsActive` wheth
 `CloseWindow()` closes it without asking.
 
 What changed is told once after each batch, to `OnWindowChanged(ui, changes)`, whose flags are `State`, `Size`,
-`Position`, `Active`, `Screen`, `Scale`, `TopMost`, `Capabilities` and `Resizing` (a resize by the frame began or
-ended: `Window.IsResizing`). The page renders again after any change but a move or a resize. A
+`Position`, `Active`, `Screen`, `Scale`, `TopMost`, `Capabilities`, `Blurred` (below) and `Resizing` (a resize by the
+frame began or ended: `Window.IsResizing`). The page renders again after any change but a move or a resize. A
 resize lays it out again, and renders it only if it read a size as it rendered (the window's, an element's bounds or
 scroll position) or crossed a width it asked `Below`; to fit content to an element read `LaidOutBoundsOf(id)`, its size
 in the new layout, where `BoundsOf(id)` is the frame still on screen: page state changed outside a command shows after `Invalidate()`,
 not at the next resize. A window moved to a screen of another scale renders at the new scale at the same logical size, its text and
 images sharp there; headless, `scale 2` plays it (`host.SetScale(2)`).
+
+With `DesktopBlur = true` the desktop shows through the window, blurred and tinted with the theme's background,
+wherever the page fills nothing: leave a toolbar or a side panel without a fill, and fill the part that is read.
+
+```csharp
+using (Content("Notes").Pad(0))
+{
+    Toolbar();                                       // no fill: over the desktop
+    using (Column().Grow().Fill(Colors.Surface))     // solid
+    {
+        Notes();
+    }
+}
+```
+
+Where the system can't blur, the window has its solid background, so a page needs no second version. One that wants
+to differ asks `Window.IsBlurred`, which changes as the app runs: it goes solid when the user turns transparency off
+in the system's settings, when the app sets `ReducedTransparency`, and under software drawing. The page renders again
+each time.
+
+The theme says how strong the tint is, so a dark and a light theme can differ, and an app can change it as it runs:
+`Theme.Dark with { DesktopTint = 0.7f }`. 1 hides the desktop and 0 adds no tint. At the default, 0.85, body text
+can be read over any desktop, and muted text is fainter over a bright one behind a dark window. The lower the tint, the
+harder both are to read, so put what matters on a fill.
+
+`.Glass()` blurs the page behind it, not the desktop, so over a part without a fill it shows the window's background.
+On macOS the window stays solid for now. Windows shows its blur as flat grey while the window isn't the active one,
+title bar included. A test sets `host.WindowControls.CanBlurDesktop`.
 
 A request the platform can't honour does nothing: `Window.Can(WindowCapabilities.Position)` says before asking.
 
@@ -1459,6 +1488,7 @@ A request the platform can't honour does nothing: `Window.Can(WindowCapabilities
 | `Bounds` position | yes | no, the compositor places | yes |
 | `Bounds` size, min and max size | yes | yes | yes |
 | `TopMost` | yes | no | yes (`_NET_WM_STATE_ABOVE`) |
+| `DesktopBlur` | Windows 11 22H2, on Direct3D 11 | where the desktop offers it (KDE Plasma does) | no |
 | `Start` centring | primary screen | the compositor places | screen with the pointer |
 | `SizeToContent` | yes | yes | yes |
 | `MinimizeButton`, `MaximizeButton` | style bits | custom frame only | `_MOTIF_WM_HINTS` |

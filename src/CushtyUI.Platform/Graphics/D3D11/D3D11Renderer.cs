@@ -28,6 +28,7 @@ internal sealed unsafe partial class D3D11Renderer : IRenderer
     private const int FramesInFlight = 2;
 
     private readonly NativeSurface _native;
+    private WindowComposition? _composition; // shows the frames of a window that is seen through
     private readonly PresentPacing _pacing;
     private readonly FramePlan _plan = new();
     private Gpu? _gpu;
@@ -90,7 +91,7 @@ internal sealed unsafe partial class D3D11Renderer : IRenderer
     public uint LargestBlockImage => LargestTextureSide;
 
     public bool IsOffscreen { get; }
-    public bool CanBeTransparent => false;
+    public bool CanBeTransparent => _native.SeeThrough;
     public bool Transparent { get; set; }
     public float Origin { get; set; }
     public int PixelWidth => (int)_width;

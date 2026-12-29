@@ -186,7 +186,8 @@ internal sealed unsafe partial class CompositionLayers : WindowLayers
     {
         under = over = 0;
         const int Opaque = 3, Premultiplied = 1; // DXGI_ALPHA_MODE_IGNORE, _PREMULTIPLIED
-        if (!MakeSwapChain(factory, device, width, height, format, flags, Opaque, out under)
+        int underAlpha = SeeThrough ? Premultiplied : Opaque;
+        if (!MakeSwapChain(factory, device, width, height, format, flags, underAlpha, out under)
             || !MakeSwapChain(factory, device, width, height, format, 0, Premultiplied, out over))
         {
             Release(under);

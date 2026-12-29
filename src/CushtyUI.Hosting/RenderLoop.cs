@@ -35,6 +35,11 @@ internal sealed class RenderLoop
     /// went after repeated device losses. Its app's thread reads it, and turns motion off there.
     /// </summary>
     public bool IsSoftware => _software;
+
+    /// <summary>Whether its frames can leave parts of the window clear; from any thread.</summary>
+    public bool CanBeTransparent => _canBeTransparent;
+
+    private volatile bool _canBeTransparent;
     private int _initialWidth;
     private int _initialHeight;
 
@@ -372,6 +377,7 @@ internal sealed class RenderLoop
         {
             renderer = CreateRenderer(_initialWidth, _initialHeight, dwmPaces);
             _software = renderer.IsSoftware;
+            _canBeTransparent = renderer.CanBeTransparent;
             _compositor.Software = _software;
             _compositor.LargestBlockImage = renderer.LargestBlockImage;
             if (renderer.SupportsSurfaces)
@@ -486,6 +492,7 @@ internal sealed class RenderLoop
                 }
 
                 renderer.RecreateDevice(use);
+                _canBeTransparent = renderer.CanBeTransparent;
                 if (renderer.IsSoftware != _software)
                 {
                     _software = renderer.IsSoftware;
@@ -970,7 +977,6 @@ internal sealed class RenderLoop
             {
                 renderer.Resize((int)command.Value.X, (int)command.Value.Y);
                 renderer.Origin = command.Value.W;
-                renderer.Transparent = command.Value.W > 0;
                 if (CushtyUI.Diagnostics.ResizeTrace.Enabled)
                 {
                     CushtyUI.Diagnostics.ResizeTrace.Log(
@@ -978,6 +984,12 @@ internal sealed class RenderLoop
                         $"viewport {(int)command.Value.X}x{(int)command.Value.Y} applied");
                 }
             }
+
+            if (command.Kind is CommandKind.SetViewport or CommandKind.SetWindowBlurred)
+            {
+                renderer.Transparent = _compositor.ClearColor.A < 1;
+            }
+
             // Keep the earliest unpresented input so latency covers the oldest waiting event.
             if (command.InputTimestamp != 0 && (pendingInput == 0 || command.InputTimestamp < pendingInput))
             {

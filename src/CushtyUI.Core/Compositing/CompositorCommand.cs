@@ -123,6 +123,10 @@ internal enum CommandKind : byte
     /// </summary>
     SetWindowHidden,
     /// <summary>
+    /// The desktop shows through the window, blurred by the system, where the app draws nothing (Value.X 1).
+    /// </summary>
+    SetWindowBlurred,
+    /// <summary>
     /// The visual and the sideways scroll of the scroller with visual id Value.X (0 stops it), as
     /// <see cref="ScrollFollowMode"/> Value.Y says: its children follow it (a table's header moving with its body),
     /// it stays put (a pinned column), or it is clipped to between x Value.Z and Value.W as laid out, the edges of
@@ -239,6 +243,8 @@ internal enum ChromeColor : byte
     WindowText,
     /// <summary>A scrollbar thumb with the pointer over its bar, when the theme widens or lights it.</summary>
     ScrollbarHover,
+    /// <summary>What the window has over the blurred desktop, where the app draws nothing.</summary>
+    DesktopTint,
 }
 
 internal enum ScrollToMode : byte
@@ -681,6 +687,10 @@ internal struct CompositorCommand
 
     public static CompositorCommand WindowHidden(bool hidden, double time) =>
         new() { Kind = CommandKind.SetWindowHidden, Value = new Vector4(hidden ? 1 : 0, 0, 0, 0), Time = time };
+
+    /// <summary>Whether the system blurs the desktop behind the window, which then shows through it.</summary>
+    public static CompositorCommand Blurred(bool blurred, double time) =>
+        new() { Kind = CommandKind.SetWindowBlurred, Value = new Vector4(blurred ? 1 : 0, 0, 0, 0), Time = time };
 
     public static CompositorCommand Chrome(
         ChromeColor which, ColorF color, double time, in SpringSpec spring = default) =>

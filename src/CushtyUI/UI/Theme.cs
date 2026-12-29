@@ -264,6 +264,26 @@ public sealed record Theme
     /// </summary>
     public GlassStyle Glass { get; init; }
 
+    /// <summary>
+    /// How much of <see cref="Background"/> is left over the blurred desktop in a window with
+    /// <see cref="WindowOptions.DesktopBlur"/>: 1 hides the desktop, 0 adds no tint. The default keeps body text
+    /// readable over any desktop. Below about 0.65 it can be lost over a bright desktop, and muted text sooner, so
+    /// put text on a fill there.
+    /// </summary>
+    public float DesktopTint
+    {
+        get;
+        init
+        {
+            field = value;
+            if (FollowsSystem)
+            {
+                _light = (_light ?? Light) with { DesktopTint = value };
+                _dark = (_dark ?? Dark) with { DesktopTint = value };
+            }
+        }
+    } = 0.85f;
+
     /// <summary>The dark theme: CushtyUI's look before themes existed.</summary>
     public static Theme Dark { get; } = new()
     {

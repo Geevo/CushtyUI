@@ -133,6 +133,18 @@ internal interface IWindowControls
     ScreenInfo Screen => default;
 
     /// <summary>
+    /// The system would blur the desktop behind the window now, were it asked to: false where it never does, and
+    /// while the user has transparency off.
+    /// </summary>
+    bool CanBlurDesktop => false;
+
+    /// <summary>
+    /// Has the system blur the desktop behind the window, where its frames leave it clear, or stop. Asked only of a
+    /// window opened to have it.
+    /// </summary>
+    void SetDesktopBlur(bool blurred) { }
+
+    /// <summary>
     /// Asks the user to look at the window without taking the keyboard from what they are doing: its task bar button
     /// flashes or its entry is marked, until it is activated. Nothing where it can't.
     /// </summary>
@@ -258,6 +270,8 @@ public enum WindowChanges : ushort
     /// off costly work until the size settles.
     /// </summary>
     Resizing = 256,
+    /// <summary>The blurred desktop shows through it, or no longer (<c>Window.IsBlurred</c>).</summary>
+    Blurred = 512,
 }
 
 /// <summary>Why a window is being asked to close (<c>OnCloseRequested</c>).</summary>

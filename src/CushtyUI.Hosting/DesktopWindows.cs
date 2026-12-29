@@ -183,7 +183,7 @@ internal sealed class DesktopWindows(
         bool systemPlaces = options.Start == WindowStart.System;
         IPlatformWindow window = DesktopPlatform.Open(
             options.Title, placement, options.Resizable, options.Frame, options.State == WindowState.Maximized,
-            systemPlaces);
+            systemPlaces, options.DesktopBlur);
         LaunchTimeline.Mark("os window");
         SetIcon(window);
         if (options.MinWidth > 0 || options.MinHeight > 0)
@@ -282,6 +282,7 @@ internal sealed class DesktopWindows(
         handle.App.OnStart(ui);
         LaunchTimeline.Mark("app start");
         FitToContent(handle, window, ui);
+        handle.FollowBlur();
         ui.Commit();
         try
         {
@@ -294,6 +295,13 @@ internal sealed class DesktopWindows(
             queue.Dispose();
             rasterizer?.Dispose();
             throw;
+        }
+
+        // The app started before the renderer was there to say so: it hears now, before the window is shown.
+        if (handle.IsBlurred && !render.CanBeTransparent)
+        {
+            handle.CanDrawSeeThrough = false;
+            WindowEvents.FollowBlur(handle.App, ui);
         }
 
         if (!handle.IsMain && _options.LiveStats)
