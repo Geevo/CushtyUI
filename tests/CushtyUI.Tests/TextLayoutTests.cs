@@ -162,7 +162,7 @@ public class TextLayoutTests
         await Assert.That(output[0].Y).IsEqualTo(18f);   // baseline 8 + (30 - 10) / 2
     }
 
-    [Test]
+    [Test, NotInParallel("fonts")] // it asks what needs a new layout, as a font change does
     public async Task UnchangedInputsNeedNoLayout()
     {
         var layout = new TextLayout();

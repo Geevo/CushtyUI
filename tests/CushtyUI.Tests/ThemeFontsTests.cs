@@ -7,6 +7,7 @@ using CushtyUI.Text.FreeType;
 namespace CushtyUI.Tests;
 
 /// <summary>Fonts a theme chooses, changed while the app runs.</summary>
+[NotInParallel("fonts")] // a font change has every text laid out again
 public class ThemeFontsTests
 {
     private static readonly string FontDir = Path.Combine(AppContext.BaseDirectory, "Fonts");

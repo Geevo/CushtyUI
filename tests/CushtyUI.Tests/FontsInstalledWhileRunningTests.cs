@@ -9,6 +9,7 @@ namespace CushtyUI.Tests;
 /// font when the window is next activated, or comes to rest. Fallbacks are matched in a fontconfig file of the test's
 /// own, whose font directory starts empty, so the system's fonts don't come into it.
 /// </summary>
+[NotInParallel("fonts")] // a font change has every text laid out again
 public class FontsInstalledWhileRunningTests
 {
     // fontconfig compares its directories' times with when it loaded, to the second: a font copied in within the
