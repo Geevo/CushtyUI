@@ -175,6 +175,47 @@ public class CompositorTests
         }
     }
 
+    // The frame that takes a notch of the wheel is drawn for the moment the notch came, so a scroll starting from
+    // nothing then showed first a refresh late. It starts without a jump all the same: the first step is no longer
+    // than the ones after it, and a notch while it moves takes it on from where it is.
+    [Test]
+    [Arguments(60)]
+    [Arguments(120)]
+    [Arguments(240)]
+    public async Task AWheelNotchMovesTheFirstFrameWithoutAJump(int rate)
+    {
+        var compositor = new Compositor();
+        var scene = new SceneT();
+        compositor.Apply(CompositorCommand.Viewport(800, 600, 1, 0));
+        compositor.Apply(CompositorCommand.Create(1, 0));
+        compositor.Apply(CompositorCommand.Set(1, VisualProperty.Bounds, new Vector4(0, 0, 100, 200), 0));
+        compositor.Apply(CompositorCommand.ScrollExtent(1, 100, 2000, 0));
+        compositor.Tick(1);
+        compositor.BuildScene(scene, 1);
+
+        compositor.Apply(CompositorCommand.Scroll(1, 0, 100, 1));
+        var steps = new List<float>();
+        float shown = 0;
+        for (int frame = 0; frame < 4; frame++)
+        {
+            double time = 1 + (frame / (double)rate);
+            compositor.Tick(time);
+            float now = compositor.GetScrollOffset(1, time).Y;
+            steps.Add(now - shown);
+            shown = now;
+        }
+
+        await Assert.That(steps[0]).IsGreaterThan(2);
+        await Assert.That(steps[0]).IsLessThan(steps[2]);
+
+        double again = 1 + (3 / (double)rate);
+        compositor.Apply(CompositorCommand.Scroll(1, 0, 100, again));
+        await Assert.That(compositor.GetScrollOffset(1, again).Y).IsEqualTo(shown).Within(0.01f);
+
+        compositor.Tick(3);
+        await Assert.That(compositor.GetScrollOffset(1, 3).Y).IsEqualTo(200).Within(0.01f);
+    }
+
     [Test]
     public async Task IdleCompositorRequestsNoFrames()
     {
