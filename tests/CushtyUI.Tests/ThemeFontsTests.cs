@@ -21,6 +21,9 @@ public class ThemeFontsTests
         Monospace = Font("NotoSans-SemiBoldItalic"),
     };
 
+    // A file that is there and is no font: the tests' own program.
+    private static readonly string NoFont = Environment.ProcessPath!;
+
     private static string Font(string name) => Path.Combine(FontDir, name + ".ttf");
 
     private static FontLibrary LibraryOf(UiFontFiles files)
@@ -91,17 +94,58 @@ public class ThemeFontsTests
         {
             Regular = Font("NotoSansMono-Regular"),
             Bold = Font("NotThere"),
-            Italic = Path.Combine(FontDir, "NotoSans-OFL.txt"),
+            Italic = NoFont,
         });
         await Assert.That(WidthOf(host, "Plain words")).IsNotEqualTo(plain);
         await Assert.That(WidthOf(host, "Bold words")).IsEqualTo(bold);
         await Assert.That(WidthOf(host, "Italic words")).IsEqualTo(italic);
     }
 
-    // The windows of an app shape their text with one shaper, which keeps short texts' shapes: the same words in two
-    // windows of different fonts have to come out in each one's own.
+    // The windows of a running app shape their text with one shaper, which keeps short texts' shapes: the same words in
+    // windows of different fonts have to come out in each one's own, whichever drew them first.
     [Test]
-    public async Task TwoWindowsKeepTheirOwnFonts()
+    public async Task WindowsSharingAShaperKeepTheirOwnFonts()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        using FontShaper shaper = fonts.CreateShaper();
+        ITextShaper themed = shaper.WithFonts(Others);
+        ITextShaper third = shaper.WithFonts(new UiFontFiles { Regular = Font("NotoSans-SemiBold") });
+        float own = Advance(shaper, "iW");
+        float other = Advance(themed, "iW");
+        float heavier = Advance(third, "iW");
+        await Assert.That(other).IsNotEqualTo(own);
+        await Assert.That(heavier).IsNotEqualTo(own);
+        await Assert.That(heavier).IsNotEqualTo(other);
+        await Assert.That(Advance(shaper, "iW")).IsEqualTo(own);
+        await Assert.That(Advance(themed, "iW")).IsEqualTo(other);
+        await Assert.That(Advance(third, "iW")).IsEqualTo(heavier);
+    }
+
+    // A file that opens but is no font would leave the letters to a fallback, or to nothing.
+    [Test]
+    public async Task AFileThatIsNoFontChangesNoFace()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        using FontShaper shaper = fonts.CreateShaper();
+        ITextShaper themed = shaper.WithFonts(new UiFontFiles { Italic = NoFont });
+        await Assert.That(ReferenceEquals(themed, shaper)).IsTrue();
+    }
+
+    private static float Advance(ITextShaper shaper, string text)
+    {
+        var glyphs = new ShapedGlyph[8];
+        int count = shaper.Shape(text, FontId.Regular, 16, ref glyphs);
+        float advance = 0;
+        for (int i = 0; i < count; i++)
+        {
+            advance += glyphs[i].Advance;
+        }
+
+        return advance;
+    }
+
+    [Test]
+    public async Task AWindowsFontsLeaveTheOtherWindowsAlone()
     {
         using FontLibrary fonts = Headless.BundledFonts();
         var app = new LettersApp();
