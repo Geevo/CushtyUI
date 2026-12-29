@@ -78,4 +78,32 @@ public class SearchFieldTests
         await Assert.That(app.Downs).IsEqualTo(2).Because("a page binding Escape on the box gets it");
         await Assert.That(app.Search.Text.ToString()).IsEqualTo("x");
     }
+
+    // Dictation and form fillers set a field through the screen reader's interface, with no key pressed: a search
+    // that filters as it's typed has to filter then too.
+    [Test]
+    public async Task TextAScreenReaderSetsIsHeardAsTypingIs()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new SearchFieldApp();
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 200, Fonts = fonts });
+        host.Settle();
+        var actions = (ISemanticActions)app;
+        int field = host.Find("Search mail", Role.TextField).VisualId;
+
+        await Assert.That(actions.SetText(field, "invoice")).IsTrue();
+        await Assert.That(app.Search.Value).IsEqualTo("invoice");
+        await Assert.That(app.Changes).IsEqualTo(1).Because("the whole text was set, with the focus elsewhere");
+
+        await Assert.That(actions.ReplaceText(field, 0, 2, "")).IsTrue();
+        await Assert.That(app.Search.Value).IsEqualTo("voice");
+        await Assert.That(app.Changes).IsEqualTo(2).Because("part of it was taken out");
+
+        await Assert.That(actions.ReplaceText(field, 1, 1, "")).IsTrue();
+        await Assert.That(app.Changes).IsEqualTo(2).Because("nothing changed");
+
+        await Assert.That(actions.SetText(field, "")).IsTrue();
+        await Assert.That(app.Search.Value).IsEqualTo("");
+        await Assert.That(app.Changes).IsEqualTo(3).Because("it was emptied");
+    }
 }

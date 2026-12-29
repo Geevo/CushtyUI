@@ -247,14 +247,21 @@ internal sealed partial class ElementTree<TMsg> : IControlHost<TMsg>, IControlEl
 
     /// <summary>
     /// A screen reader set the text of the field <paramref name="visualId"/> (see <see cref="EditorOf"/>): the control
-    /// round it hears of it, as of typing.
+    /// round it hears of it, and the app by the field's <c>OnChange</c>, as of typing. The field needn't have the
+    /// focus, so its message is queued here rather than read from the focused one.
     /// </summary>
     public void EditorTextSet(int visualId)
     {
         int node = _nodes.OfVisual(visualId);
-        if (node >= 0 && _nodes[node].Alive)
+        if (node < 0 || !_nodes[node].Alive)
         {
-            ControlEdited(node);
+            return;
+        }
+
+        ControlEdited(node);
+        if (_nodes[node].HasChange)
+        {
+            QueueMessage(_changes[node]);
         }
     }
 

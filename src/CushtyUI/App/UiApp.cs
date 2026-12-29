@@ -1909,9 +1909,14 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
             return false;
         }
 
+        int version = editor.TextVersion;
         editor.SelectAll();
         editor.Insert(text);
-        Tree.EditorTextSet(visualId);
+        if (editor.TextVersion != version)
+        {
+            Tree.EditorTextSet(visualId);
+        }
+
         _invalid = true;
         AfterAction(ui);
         return true;
@@ -1948,6 +1953,7 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
             return false;
         }
 
+        int textVersion = editor.TextVersion;
         editor.Select(Math.Clamp(start, 0, editor.Length), Math.Clamp(end, 0, editor.Length));
         if (text.Length > 0)
         {
@@ -1958,7 +1964,11 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
             editor.DeleteBackward();
         }
 
-        Tree.EditorTextSet(visualId);
+        if (editor.TextVersion != textVersion)
+        {
+            Tree.EditorTextSet(visualId);
+        }
+
         _invalid = true;
         AfterAction(ui);
         return true;
