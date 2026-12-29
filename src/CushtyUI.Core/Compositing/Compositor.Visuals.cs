@@ -185,7 +185,7 @@ internal sealed partial class Compositor
         if (_frame.Length > _visuals.Length)
         {
             _frame = new Frame[_visuals.Length];
-            _frameStale = true;
+            _clipsDirty = true;
         }
 
         if (_orderKeys.Length > _visuals.Length)

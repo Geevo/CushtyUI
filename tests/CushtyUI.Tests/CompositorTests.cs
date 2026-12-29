@@ -20,6 +20,129 @@ public class CompositorTests
         return compositor;
     }
 
+    private static Compositor WithText(GlyphCache cache)
+    {
+        var compositor = new Compositor(cache);
+        compositor.Apply(CompositorCommand.Viewport(800, 600, 1, 0));
+        compositor.Apply(CompositorCommand.Create(1, 0));
+        compositor.Apply(CompositorCommand.Set(1, VisualProperty.Bounds, new Vector4(0, 0, 100, 100), 0));
+        compositor.Apply(CompositorCommand.Set(1, VisualProperty.TextColor, Vector4.One, 0));
+        return compositor;
+    }
+
+    [Test]
+    public async Task RepeatedLettersReuseTheirGeometryButKeepTheirPositionAndInk()
+    {
+        var cache = new GlyphCache(new FakeRasterizer());
+        Compositor compositor = WithText(cache);
+        var scene = new SceneT();
+        compositor.Apply(CompositorCommand.Text(1, 4, 0, 12, 0));
+        compositor.Apply(CompositorCommand.Glyph(1, 'A', 0, 12, 0));
+        compositor.Apply(CompositorCommand.Glyph(1, 'A', 10, 12, 0, ink: 0xFF0000));
+        compositor.Apply(CompositorCommand.Glyph(1, ' ', 20, 12, 0));
+        compositor.Apply(CompositorCommand.Glyph(1, 'A', 30.25f, 12, 0));
+        compositor.BuildScene(scene, 0);
+        compositor.BuildScene(scene, 1);
+
+        await Assert.That(cache.GlyphPreparations).IsEqualTo(3); // two bins of A and the space
+        await Assert.That(scene.QuadCount).IsEqualTo(3);
+        await Assert.That(scene.Quads[1].Bounds.X).IsEqualTo(10f);
+        await Assert.That(scene.Quads[1].Background).IsEqualTo(new Vector4(1, 0, 0, 1));
+        await Assert.That(scene.Quads[0].CornerRadii).IsEqualTo(scene.Quads[1].CornerRadii);
+        await Assert.That(scene.Quads[0].CornerRadii).IsNotEqualTo(scene.Quads[2].CornerRadii);
+    }
+
+    [Test]
+    public async Task TheSameGlyphNumberInAFallbackFontHasItsOwnAtlasCoordinates()
+    {
+        var cache = new GlyphCache(new FakeRasterizer());
+        Compositor compositor = WithText(cache);
+        var scene = new SceneT();
+        uint fallback = GlyphIds.Pack('A', FontId.Bold, FontId.Regular);
+        compositor.Apply(CompositorCommand.Text(1, 3, 0, 12, 0));
+        compositor.Apply(CompositorCommand.Glyph(1, 'A', 0, 12, 0));
+        compositor.Apply(CompositorCommand.Glyph(1, fallback, 10, 12, 0));
+        compositor.Apply(CompositorCommand.Glyph(1, 'A', 20, 12, 0));
+        compositor.BuildScene(scene, 0);
+        await Assert.That(cache.GlyphCount).IsEqualTo(2);
+        await Assert.That(scene.Quads[0].CornerRadii).IsNotEqualTo(scene.Quads[1].CornerRadii);
+        await Assert.That(scene.Quads[0].CornerRadii).IsEqualTo(scene.Quads[2].CornerRadii);
+    }
+
+    [Test]
+    public async Task ARepackedAtlasReplacesTheCoordinatesOfAWarmGlyph()
+    {
+        var cache = new GlyphCache(new FakeRasterizer(), initialSize: 16, maxSize: 16);
+        Compositor compositor = WithText(cache);
+        var scene = new SceneT();
+        compositor.Apply(CompositorCommand.Text(1, 1, 0, 12, 0));
+        compositor.Apply(CompositorCommand.Glyph(1, 'A', 0, 12, 0));
+        compositor.BuildScene(scene, 0);
+        await Assert.That(scene.Quads[0].CornerRadii.X).IsEqualTo(0f);
+
+        // Three 4 x 8 letters fit. The fourth takes the first one's place on a fresh page.
+        cache.Get(FontId.Regular, 'B', 12, 0);
+        cache.Get(FontId.Regular, 'C', 12, 0);
+        cache.Get(FontId.Regular, 'D', 12, 0);
+        await Assert.That(cache.Resets).IsEqualTo(1);
+        compositor.BuildScene(scene, 1);
+        await Assert.That(scene.Quads[0].CornerRadii.X).IsEqualTo(5f);
+    }
+
+    [Test]
+    public async Task RoundedLeavesNeedNoRoomForChildClipsUntilSomethingUsesThem()
+    {
+        var compositor = new Compositor();
+        var scene = new SceneT();
+        compositor.Apply(CompositorCommand.Viewport(800, 600, 1, 0));
+        for (int id = 1; id <= 32; id++)
+        {
+            compositor.Apply(CompositorCommand.Create(id, 0));
+            compositor.Apply(CompositorCommand.Set(id, VisualProperty.Bounds, new Vector4(0, 0, 80, 80), 0));
+            compositor.Apply(CompositorCommand.Set(id, VisualProperty.Fill, Vector4.One, 0));
+        }
+
+        compositor.BuildScene(scene, 0);
+        int growths = compositor.CapacityGrowths;
+        for (int id = 1; id <= 32; id++)
+        {
+            compositor.Apply(CompositorCommand.Set(id, VisualProperty.CornerRadius, new Vector4(id), 1));
+        }
+
+        compositor.BuildScene(scene, 1);
+        await Assert.That(compositor.CapacityGrowths).IsEqualTo(growths);
+
+        // A leaf can become a clip parent without changing its own shape.
+        compositor.Apply(CompositorCommand.Clip(32, 12, 2));
+        compositor.BuildScene(scene, 2);
+        await Assert.That(scene.Quads[^1].ClipRadii).IsEqualTo(new Vector4(12));
+
+        compositor.Apply(CompositorCommand.Clip(32, 3, 3));
+        compositor.BuildScene(scene, 3);
+        await Assert.That(scene.Quads[^1].ClipRadii).IsEqualTo(new Vector4(3));
+    }
+
+    [Test]
+    public async Task ACaretOrHighlightAloneStillUsesTheRoundedBoxAsItsClip()
+    {
+        Compositor compositor = WithBox(out SceneT scene);
+        compositor.Apply(CompositorCommand.Set(1, VisualProperty.CornerRadius, new Vector4(8), 0));
+        compositor.BuildScene(scene, 0);
+
+        compositor.Apply(CompositorCommand.Caret(1, 3, 2, 16, 1));
+        compositor.BuildScene(scene, 1);
+        await Assert.That(scene.QuadCount).IsEqualTo(2);
+        await Assert.That(scene.Quads[^1].Clip).IsEqualTo(new Vector4(0, 0, 100, 100));
+        await Assert.That(scene.Quads[^1].ClipRadii).IsEqualTo(new Vector4(8));
+
+        compositor.Apply(CompositorCommand.Caret(1, 0, 0, 0, 2));
+        compositor.Apply(CompositorCommand.Set(1, VisualProperty.CornerRadius, new Vector4(5), 2));
+        compositor.Apply(CompositorCommand.Decoration(1, CommandKind.Highlight, new RectF(0, 0, 60, 20), 2));
+        compositor.BuildScene(scene, 2);
+        await Assert.That(scene.QuadCount).IsEqualTo(2);
+        await Assert.That(scene.Quads[^1].ClipRadii).IsEqualTo(new Vector4(5));
+    }
+
     [Test]
     public async Task RevealingARectTallerThanTheViewShowsItsStartAndStaysPut()
     {

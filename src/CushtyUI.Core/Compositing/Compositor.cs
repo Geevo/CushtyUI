@@ -408,6 +408,7 @@ internal sealed partial class Compositor(GlyphCache? glyphCache = null, ImageCac
         public bool Visible;        // intersects its clip (else culled from drawing and hit testing)
         // Its box is drawn by its liquid group this frame (set and cleared while building the scene).
         public bool InLiquid;
+        public bool HasClipChildren; // resolved with ClipIndex, including children that inherit only the offset
 
         // Its own opacity times the inherited group opacity, and what it passes to visuals placed under it.
         public float Opacity;

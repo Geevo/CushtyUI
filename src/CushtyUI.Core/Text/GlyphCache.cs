@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Runtime.CompilerServices;
 
 namespace CushtyUI.Text;
 
@@ -483,6 +484,68 @@ internal sealed class GlyphCache(IGlyphRasterizer rasterizer, int initialSize = 
             gradient.Start.G + ((gradient.End.G - gradient.Start.G) * position),
             gradient.Start.B + ((gradient.End.B - gradient.Start.B) * position),
             gradient.Start.A + ((gradient.End.A - gradient.Start.A) * position));
+    }
+
+    // The same letters at the same sizes recur across labels and frames. Keep their ready-to-draw geometry
+    // together, independent of the pen, ink, clip and motion of each occurrence.
+    private const int GlyphSlots = 1024;
+    private PreparedGlyph[]? _prepared;
+
+    /// <summary>How often ordinary text needed a fresh box and atlas coordinates (tests).</summary>
+    internal int GlyphPreparations { get; private set; }
+
+    internal struct PreparedGlyph
+    {
+        public uint Glyph;
+        public int Font;
+        public float PixelSize;
+        public int Bin;
+        public int Resets;
+        public bool Valid;
+        public bool Color;
+        public float Scale;
+        public Vector4 Box;
+        public Vector4 Texels;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal ref readonly PreparedGlyph Prepared(FontId font, uint packed, float size, int bin)
+    {
+        // Spread faces and sizes over the table, keeping adjacent letters and their bins together.
+        int seed = (int)(size * 31) + (font.Value * 101);
+        int index = (((seed + (int)packed) * SubpixelBins) + bin) & (GlyphSlots - 1);
+        PreparedGlyph[] slots = _prepared ??= AllocateSlots();
+        ref PreparedGlyph shape = ref slots[index];
+        if (shape.Glyph != packed || shape.Font != font.Value || shape.PixelSize != size
+            || shape.Bin != bin || shape.Resets != Resets || !shape.Valid)
+        {
+            Prepare(ref shape, font, packed, size, bin);
+        }
+
+        return ref shape;
+    }
+
+    private PreparedGlyph[] AllocateSlots()
+    {
+        _lookupGrowths++;
+        return new PreparedGlyph[GlyphSlots];
+    }
+
+    private void Prepare(ref PreparedGlyph shape, FontId font, uint packed, float size, int bin)
+    {
+        GlyphEntry entry = Get(GlyphIds.Font(packed, font), GlyphIds.Glyph(packed), size, bin);
+        GlyphPreparations++;
+        shape.Glyph = packed;
+        shape.Font = font.Value;
+        shape.PixelSize = size;
+        shape.Bin = bin;
+        // Get itself can fill and clear the atlas. Only a clear invalidates old coordinates.
+        shape.Resets = Resets;
+        shape.Valid = true;
+        shape.Color = entry.Color;
+        shape.Scale = entry.Scale == 1 ? 0 : entry.Scale;
+        shape.Box = new Vector4(entry.Left, -entry.Top, entry.Width, entry.Height) * entry.Scale;
+        shape.Texels = new Vector4(entry.X, entry.Y, entry.Width, entry.Height);
     }
 
     /// <summary>Looks up or rasterizes a glyph. <paramref name="pixelSize"/> is the physical font size.</summary>
