@@ -25,6 +25,25 @@ public enum DragPhase : byte
 /// </summary>
 public class PointerDrag
 {
+    private readonly int _buttons;
+
+    /// <summary>Takes presses of the main button, including a touch.</summary>
+    public PointerDrag() : this(PointerButton.Left) { }
+
+    /// <summary>
+    /// Takes presses of the given buttons. A press it takes starts a drag in place of the button's usual action,
+    /// such as opening a context menu or scrolling with the middle button.
+    /// </summary>
+    public PointerDrag(params ReadOnlySpan<PointerButton> buttons)
+    {
+        foreach (PointerButton button in buttons)
+        {
+            _buttons |= 1 << (int)button;
+        }
+    }
+
+    internal bool Takes(PointerButton button) => button != PointerButton.None && (_buttons & (1 << (int)button)) != 0;
+
     /// <summary>Down, Move or Up; Up until the first press, so a drag never pressed isn't held.</summary>
     public DragPhase Phase { get; internal set; } = DragPhase.Up;
 
@@ -64,6 +83,9 @@ public class PointerDrag
 
     /// <summary>1 for a single press, 2 for the second of a double click, and so on.</summary>
     public int Clicks { get; internal set; }
+
+    /// <summary>The button that started the drag, kept through Up or cancellation. None before a press.</summary>
+    public PointerButton Button { get; internal set; }
 
     /// <summary>Modifier keys held at the press.</summary>
     public KeyModifiers Modifiers { get; internal set; }

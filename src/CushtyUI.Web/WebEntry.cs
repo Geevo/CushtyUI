@@ -43,6 +43,26 @@ internal interface IWebHost : IDisposable
 /// </summary>
 public sealed class WebEntry
 {
+    internal static PointerButton Button(int button) => button switch
+    {
+        0 => PointerButton.Left,
+        1 => PointerButton.Middle,
+        2 => PointerButton.Right,
+        3 => PointerButton.Back,
+        4 => PointerButton.Forward,
+        _ => PointerButton.None,
+    };
+
+    internal static PlatformEvent Press(float x, float y, int button, int clicks, KeyModifiers modifiers) => new()
+    {
+        Kind = PlatformEventKind.PointerDown,
+        X = x,
+        Y = y,
+        Button = Button(button),
+        Clicks = (byte)Math.Clamp(clicks, 1, 255),
+        Modifiers = modifiers,
+    };
+
     private Func<IWebBridge, float, float, float, bool, IWebHost>? _open;
     private IWebHost? _host;
 

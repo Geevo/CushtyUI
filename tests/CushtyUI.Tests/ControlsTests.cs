@@ -151,9 +151,10 @@ public class ControlsTests : IControlElements, IControlHost, IFocusable
         int knob = _elements.Add(_elements.Window, new RectF(100, 50, 40, 20));
         _elements.Present();
         var held = new HeldDrag(_elements.OnScreen);
-        var drag = new PointerDrag();
+        var drag = new PointerDrag(PointerButton.Right);
 
-        held.Press(knob, drag, new Vector2(110, 55), clicks: 0, KeyModifiers.Shift);
+        var press = new PlatformEvent { X = 110, Y = 55, Button = PointerButton.Right, Modifiers = KeyModifiers.Shift };
+        held.Press(knob, drag, in press);
         await Assert.That(held.Node).IsEqualTo(knob);
         await Assert.That(drag.StartPoint).IsEqualTo(new Vector2(10, 5));
         await Assert.That(drag.Clicks).IsEqualTo(1);
@@ -164,6 +165,7 @@ public class ControlsTests : IControlElements, IControlHost, IFocusable
 
         held.Release(null);
         await Assert.That(drag.Cancelled).IsTrue();
+        await Assert.That(drag.Button).IsEqualTo(PointerButton.Right);
         await Assert.That(drag.Held).IsFalse();
         await Assert.That(held.Node).IsEqualTo(-1);
     }

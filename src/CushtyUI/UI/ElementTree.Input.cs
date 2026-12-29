@@ -30,6 +30,8 @@ internal sealed partial class ElementTree<TMsg>
     /// <summary>True while an element with <c>OnDrag</c> holds the pointer.</summary>
     public bool DraggingElement => _heldDrag.Node >= 0;
 
+    public PointerButton DragButton => _heldDrag.Button;
+
     /// <summary>The held element has <c>OnClick</c> as well: a release over it is a click.</summary>
     public bool HeldHasClick => _heldDrag.Node >= 0 && _nodes[_heldDrag.Node].HasClick;
 
@@ -94,10 +96,7 @@ internal sealed partial class ElementTree<TMsg>
     /// </summary>
     public bool ElementPointerDown(
         int hitVisualId,
-        float x,
-        float y,
-        int clicks,
-        KeyModifiers modifiers,
+        in PlatformEvent press,
         double now,
         out bool deliver,
         out TMsg message)
@@ -105,7 +104,7 @@ internal sealed partial class ElementTree<TMsg>
         deliver = false;
         message = default;
         int node = HandlerAbove(_nodes.OfVisual(hitVisualId), InputKind.Drag);
-        if (node < 0)
+        if (node < 0 || !_inputs[node].Drag!.Takes(press.Button))
         {
             return false;
         }
@@ -120,7 +119,7 @@ internal sealed partial class ElementTree<TMsg>
         }
 
         message = _heldMessage = _inputs[node].DragMessage;
-        deliver = Answer(_heldDrag.Press(node, _inputs[node].Drag!, new Vector2(x, y), clicks, modifiers));
+        deliver = Answer(_heldDrag.Press(node, _inputs[node].Drag!, in press));
         return true;
     }
 
@@ -170,8 +169,8 @@ internal sealed partial class ElementTree<TMsg>
             return true;
         }
 
-        // A clickable one is released by PointerUp, which clicks it.
-        if (_pointer.Pressed == node && !_nodes[node].HasClick)
+        // A main-button click has already released it in PointerUp.
+        if (_pointer.Pressed == node)
         {
             _pointer.Release();
             SyncPaint(node, interaction: true);

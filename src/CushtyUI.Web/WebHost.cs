@@ -54,7 +54,6 @@ public sealed class WebHost<TMsg> : IWebHost where TMsg : struct
     private bool _rafScheduled;
     private bool _closed;
     private int _imageCompletions;
-    private bool _pointerDown;
     private float _pointerX;
     private float _pointerY;
 
@@ -156,18 +155,15 @@ public sealed class WebHost<TMsg> : IWebHost where TMsg : struct
         double now = _bridge.NowSeconds();
         int hit = _snapshot.HitTest(x, y);
 
-        if (_pointerDown)
+        if (_tree.ElementPointerMove(x, y, out bool deliver, out TMsg dragMsg))
         {
-            if (_tree.ElementPointerMove(x, y, out bool deliver, out TMsg dragMsg))
+            if (deliver)
             {
-                if (deliver)
-                {
-                    Dispatch(dragMsg);
-                }
-
-                ScheduleFrame();
-                return;
+                Dispatch(dragMsg);
             }
+
+            ScheduleFrame();
+            return;
         }
 
         _tree.ElementHover(hit, x, y);
@@ -185,24 +181,24 @@ public sealed class WebHost<TMsg> : IWebHost where TMsg : struct
         double now = _bridge.NowSeconds();
         int hit = _snapshot.HitTest(x, y);
 
-        if (button == 0)
+        if (_tree.DraggingElement || _tree.PressedVisualId >= 0)
         {
-            _pointerDown = true;
-            if (_tree.ElementPointerDown(hit, x, y, clicks, modifiers, now, out bool deliver, out TMsg dragMsg))
-            {
-                if (deliver)
-                {
-                    Dispatch(dragMsg);
-                }
+            return;
+        }
 
-                ScheduleFrame();
-                return;
+        PlatformEvent press = WebEntry.Press(x, y, button, clicks, modifiers);
+        if (_tree.ElementPointerDown(hit, in press, now, out bool deliver, out TMsg dragMsg))
+        {
+            if (deliver)
+            {
+                Dispatch(dragMsg);
             }
 
-            if (_tree.PointerDown(hit, now))
-            {
-                ScheduleFrame();
-            }
+            ScheduleFrame();
+        }
+        else if (press.Button == PointerButton.Left && _tree.PointerDown(hit, now))
+        {
+            ScheduleFrame();
         }
     }
 
@@ -213,10 +209,9 @@ public sealed class WebHost<TMsg> : IWebHost where TMsg : struct
         double now = _bridge.NowSeconds();
         int hit = _snapshot.HitTest(x, y);
 
-        if (button == 0)
+        if (_tree.DraggingElement)
         {
-            _pointerDown = false;
-            if (_tree.DraggingElement
+            if (_tree.DragButton == WebEntry.Button(button)
                 && _tree.ElementPointerUp(x, y, cancelled: false, out bool deliver, out TMsg dragMsg))
             {
                 if (deliver)
@@ -225,9 +220,10 @@ public sealed class WebHost<TMsg> : IWebHost where TMsg : struct
                 }
 
                 ScheduleFrame();
-                return;
             }
-
+        }
+        else if (button == 0)
+        {
             if (_tree.PointerUp(hit, now, out TMsg clickMsg))
             {
                 Dispatch(clickMsg);

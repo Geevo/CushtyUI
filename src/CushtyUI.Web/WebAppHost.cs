@@ -273,21 +273,7 @@ public sealed class WebAppHost : IWebHost
 
     public void OnPointerDown(float x, float y, int button, int clicks, KeyModifiers modifiers)
     {
-        var ev = new PlatformEvent
-        {
-            Kind = PlatformEventKind.PointerDown,
-            X = x,
-            Y = y,
-            Button = button switch
-            {
-                0 => PointerButton.Left,
-                1 => PointerButton.Middle,
-                2 => PointerButton.Right,
-                _ => PointerButton.Left,
-            },
-            Clicks = (byte)Math.Clamp(clicks, 1, 255),
-            Modifiers = modifiers,
-        };
+        PlatformEvent ev = WebEntry.Press(x, y, button, clicks, modifiers);
         DispatchEvent(in ev);
     }
 
@@ -298,13 +284,7 @@ public sealed class WebAppHost : IWebHost
             Kind = PlatformEventKind.PointerUp,
             X = x,
             Y = y,
-            Button = button switch
-            {
-                0 => PointerButton.Left,
-                1 => PointerButton.Middle,
-                2 => PointerButton.Right,
-                _ => PointerButton.Left,
-            },
+            Button = WebEntry.Button(button),
             Modifiers = modifiers,
         };
         DispatchEvent(in ev);

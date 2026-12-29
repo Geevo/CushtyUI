@@ -335,9 +335,13 @@ the state changes, so none re-runs `Render`.
   - `.OnFocusChange(command)`: the focus came into it or anything inside from outside, or left for outside, as
     `focusin` and `focusout`; `FocusIsIn("id")` in the command says which (a path field closing back to its crumbs).
     `ClearFocus()` in a command takes the focus off whatever has it, as a press on an empty part of the window does;
-  - `.OnDrag(PointerDrag, command)`: Down, Move (once a frame) and Up with the point, the travel and
-    `Cancelled` (Escape, the window losing the pointer, or the element going, disabled or under a modal), the
-    element holding the pointer meanwhile. With an `.OnClick` too, a press that moves 4 or more is no click;
+  - `.OnDrag(PointerDrag, command)` delivers Down, Move (once a frame) and Up with the point and the travel.
+    `Button` and `Modifiers` stay as they were at the press, even on a `Cancelled` Up (Escape, the window losing
+    the pointer, or the element going, disabled or under a modal). `new PointerDrag()` takes the main button.
+    To pan with the wheel pressed and draw with the main button, use
+    `new PointerDrag(PointerButton.Left, PointerButton.Middle)` and read `Button` in the command. A button the
+    drag takes starts it in place of its usual action, such as middle-click scrolling. Only that button's release
+    ends the hold. With an `.OnClick` too, a main-button press that moves 4 or more is no click;
     `.OnPointerMove`, `.OnWheel`, `.OnDoubleClick`,
     `.Cursor(PointerCursor.Grab)`;
   - `.OnText(TextState, command)`: the characters typed, from the keyboard or an input method, while it or anything in

@@ -1,4 +1,5 @@
 using CushtyUI.Hosting;
+using CushtyUI.Platform;
 using CushtyUI.Text.FreeType;
 
 namespace CushtyUI.Tests;
@@ -11,7 +12,7 @@ public class DragHandleTests
     private sealed class CardApp : App<Act>
     {
         public readonly PointerDrag Edge = new();
-        public readonly PointerDrag Block = new();
+        public PointerDrag Block { get; init; } = new();
         public int Clicks;
 
         protected override void Render()
@@ -23,7 +24,9 @@ public class DragHandleTests
                 Text("Meeting");
             }
 
-            Box(id: 2, label: "Block", role: Role.Button).Size(80).OnDrag(Block, Act.Drag).OnClick(Act.Click);
+            Box(id: 2, label: "Block", role: Role.Button).Size(80)
+                .OnDrag(Block, Act.Drag).OnClick(Act.Click)
+                .OnMiddleClick(Act.Click).OnContextMenu(Act.Click);
         }
 
         protected override void Update(UiContext ui, Act message)
@@ -71,6 +74,65 @@ public class DragHandleTests
         host.Settle();
         await Assert.That(app.Clicks).IsEqualTo(clicks);
         await Assert.That(app.Block.Phase).IsEqualTo(DragPhase.Up);
+    }
+
+    [Test]
+    public async Task ByDefaultOnlyTheMainButtonDrags()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new CardApp();
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 300, Height = 300, Fonts = fonts });
+        host.Settle();
+        host.ContextClick("Block");
+        host.MiddleClick("Block");
+        await Assert.That(app.Clicks).IsEqualTo(2);
+        await Assert.That(app.Block.Button).IsEqualTo(PointerButton.None);
+        host.PointerDown(60, 160);
+        await Assert.That(app.Block.Button).IsEqualTo(PointerButton.Left);
+        host.PointerUp(60, 160);
+    }
+
+    [Test]
+    [Arguments(PointerButton.Middle)]
+    [Arguments(PointerButton.Right)]
+    [Arguments(PointerButton.Back)]
+    [Arguments(PointerButton.Forward)]
+    public async Task OnlyTheButtonThatStartedTheDragCanEndIt(PointerButton button)
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new CardApp { Block = new PointerDrag(PointerButton.Left, button) };
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 300, Height = 300, Fonts = fonts });
+        host.Settle();
+        await Assert.That(app.Block.Button).IsEqualTo(PointerButton.None);
+        var press = new PlatformEvent
+        {
+            Kind = PlatformEventKind.PointerDown,
+            Button = button,
+            X = 60,
+            Y = 160,
+            Modifiers = KeyModifiers.Shift,
+        };
+        host.Post(press);
+        host.Pump();
+        await Assert.That(app.Block.Phase).IsEqualTo(DragPhase.Down);
+        await Assert.That(app.Block.Button).IsEqualTo(button);
+
+        host.Click(60, 160);
+        host.PointerMove(61, 160);
+        await Assert.That(app.Block.Phase).IsEqualTo(DragPhase.Move);
+        await Assert.That(app.Block.Button).IsEqualTo(button);
+        await Assert.That(app.Block.Modifiers).IsEqualTo(KeyModifiers.Shift);
+
+        host.Post(press with { Kind = PlatformEventKind.PointerUp, Modifiers = KeyModifiers.None });
+        host.Pump();
+        await Assert.That(app.Block.Phase).IsEqualTo(DragPhase.Up);
+        await Assert.That(app.Block.Button).IsEqualTo(button);
+        await Assert.That(app.Clicks).IsEqualTo(0);
+
+        host.PointerDown(60, 160);
+        host.Key(Keys.Escape);
+        await Assert.That(app.Block.Cancelled).IsTrue();
+        await Assert.That(app.Block.Button).IsEqualTo(PointerButton.Left);
     }
 
     private sealed class BandApp : App<Act>

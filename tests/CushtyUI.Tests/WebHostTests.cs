@@ -164,6 +164,35 @@ internal sealed class WritingWebApp : App
 
 public class WebHostTests
 {
+    private sealed class DragApp : View<int>, IWebApp<int>
+    {
+        public readonly PointerDrag DragState = new(PointerButton.Right);
+
+        protected override void Render() => Box().Size(100).OnDrag(DragState, 1);
+
+        public void Update(int message) { }
+    }
+
+    [Test]
+    public async Task WebDragKeepsTheBrowserButtonThatPressedIt()
+    {
+        var bridge = new FakeWebBridge();
+        var app = new DragApp();
+        using var host = new WebHost<int>(app, bridge, 640, 480);
+        host.OnFrame(bridge.Clock);
+        host.OnPointerDown(40, 40, button: 0, clicks: 1, KeyModifiers.None);
+        host.OnPointerUp(40, 40, button: 0, KeyModifiers.None);
+        await Assert.That(app.DragState.Button).IsEqualTo(PointerButton.None);
+
+        host.OnPointerDown(40, 40, button: 2, clicks: 1, KeyModifiers.None);
+        host.OnPointerUp(40, 40, button: 0, KeyModifiers.None);
+        host.OnPointerMove(80, 80);
+        await Assert.That(app.DragState.Phase).IsEqualTo(DragPhase.Move);
+        host.OnPointerUp(80, 80, button: 2, KeyModifiers.None);
+        await Assert.That(app.DragState.Phase).IsEqualTo(DragPhase.Up);
+        await Assert.That(app.DragState.Button).IsEqualTo(PointerButton.Right);
+    }
+
     [Test]
     public async Task EmojiAreDrawnAsThemselves()
     {
