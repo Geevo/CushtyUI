@@ -194,13 +194,14 @@ public class NamedFontsTests
         using FontShaper shaper = fonts.CreateShaper();
         ITextShaper finder = shaper;
         var glyphs = new ShapedGlyph[64];
+        string file = folder.Regular; // it makes a string each time it's read
         long allocated = 0;
         using (NoGc.Region())
         {
             for (int i = 0; i < 20; i++)
             {
                 long before = GC.GetAllocatedBytesForCurrentThread();
-                FontId font = finder.FindFont(folder.Regular)!.Value.WithBold();
+                FontId font = finder.FindFont(file)!.Value.WithBold();
                 shaper.Shape("Plain words", font, 14, ref glyphs);
                 shaper.GetMetrics(font, 14);
                 allocated = GC.GetAllocatedBytesForCurrentThread() - before;
