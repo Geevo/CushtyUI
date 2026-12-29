@@ -216,11 +216,12 @@ public class HotReloadTests
     public async Task AFileSavedWithTheSameTextIsNoEdit()
     {
         using var page = new EditedPage();
-        page.Save("Before");
+        // Give each save its own write time so even a settled file is read again.
+        page.Save("Before", TimeSpan.FromSeconds(2));
         SourceEdits edits = page.Edits();
         await Assert.That(edits.Latest).IsNull();
 
-        page.Save("After");
+        page.Save("After", TimeSpan.FromSeconds(1));
         edits.Look();
         await Assert.That(edits.Latest).IsEqualTo(page.Path);
 
