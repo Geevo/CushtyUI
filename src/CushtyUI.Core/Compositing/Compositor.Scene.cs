@@ -1272,7 +1272,7 @@ internal sealed partial class Compositor
     /// <summary>
     /// Draws the visual's plot (see <see cref="CommandKind.PlotStyle"/>): one quad per segment, the line in the text
     /// colour with round ends and joins, and under it the same colour at the style's opacity fading to nothing at
-    /// the visual's bottom edge. A NaN point leaves a gap.
+    /// the visual's bottom edge, or even all the way down. A NaN point leaves a gap.
     /// </summary>
     private void EmitPlot(Scene.Scene scene, ref Visual visual, ref Frame frame, float opacity, double time)
     {
@@ -1287,6 +1287,7 @@ internal sealed partial class Compositor
         float width = MathF.Max(0, rects[0].Rect.X), area = Math.Clamp(rects[0].Rect.Y, 0, 1);
         Vector4 fill = area > 0 ? color with { W = color.W * area } : default;
         RectF rect = frame.Rect;
+        float fadesFrom = rects[0].Rect.Z > 0 ? rect.Bottom : rect.Y; // from the bottom, none of it has faded
         Vector4 clip = ToVector(frame.Clip);
         float reach = width + 1;
         for (int i = 2; i < rects.Length; i++)
@@ -1316,7 +1317,7 @@ internal sealed partial class Compositor
             quad.Background = color;
             quad.BorderColor = fill;
             quad.BorderWidth = width;
-            quad.GlyphScale = rect.Y;
+            quad.GlyphScale = fadesFrom;
             quad.Glass = rect.Bottom;
             quad.LiquidStart = quad.LiquidCount = 0;
             quad.Opacity = opacity;

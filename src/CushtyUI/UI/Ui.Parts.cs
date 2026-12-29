@@ -318,6 +318,7 @@ internal struct PictureDesc
     public VectorPath? IconPath; // drawn in the text colour, fitted into the element's box
     public PlotSeries? Plot;     // its line drawn in the text colour
     public float PlotWidth, PlotArea;
+    public bool PlotEven;        // its area as strong at the bottom as at the top
 }
 
 /// <summary>How an element moves: Animate(), Snap(), a transition or a loop.</summary>

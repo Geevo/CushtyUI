@@ -292,12 +292,14 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     /// A line chart of <paramref name="series"/> (app state: changed in place, the same instance every render), drawn
     /// on the GPU across the element's box: <paramref name="lineWidth"/> logical px wide in the text colour
     /// (<c>TextColor</c>, animated like text), and under it the same colour at <paramref name="area"/> opacity fading
-    /// to nothing at the bottom edge. The points are sent again only when the series changes. Give it a size, and a
-    /// <c>Label</c> that says what it shows.
+    /// to nothing at the bottom edge, or as strong all the way down where <paramref name="fade"/> is false. A value of
+    /// <see cref="float.NaN"/> leaves a gap in both. The points are sent again only when the series changes. Give it a
+    /// size, and a <c>Label</c> that says what it shows.
     /// </summary>
     private Element<TMsg> PlotCore(
-        PlotSeries series, float lineWidth = 2, float area = 0, [CallerFilePath] string callerFile = "",
-        [CallerLineNumber] int callerLine = 0, [CallerMemberName] string callerMember = "")
+        PlotSeries series, float lineWidth = 2, float area = 0, bool fade = true,
+        [CallerFilePath] string callerFile = "", [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
     {
         Source(callerFile, callerLine, callerMember);
         ArgumentNullException.ThrowIfNull(series);
@@ -307,6 +309,7 @@ public sealed partial class Ui<TMsg> where TMsg : struct
         picture.Plot = series;
         picture.PlotWidth = lineWidth;
         picture.PlotArea = area;
+        picture.PlotEven = !fade;
         Semantics.Of(ref desc.Semantics, ref desc.Parts).Role = Role.Image;
         return element;
     }

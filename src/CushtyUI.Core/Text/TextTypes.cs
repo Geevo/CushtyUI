@@ -237,6 +237,19 @@ public interface ITextShaper
     int Shape(ReadOnlySpan<char> text, ReadOnlySpan<TextRun> runs, TextDirection direction, ref ShapedGlyph[] glyphs) =>
         Shape(text, runs, ref glyphs);
 
+    /// <summary>
+    /// Finds the fonts that <paramref name="text"/> needs where <paramref name="font"/> lacks a character, so that the
+    /// shapers <see cref="ForAnotherThread"/> gives from then on shape it as this one does.
+    /// </summary>
+    internal void FindFonts(ReadOnlySpan<char> text, FontId font)
+    {
+    }
+
+    /// <summary>
+    /// A shaper of the same fonts for another thread, disposed of by the caller; null where there is only this one.
+    /// </summary>
+    internal ITextShaper? ForAnotherThread() => null;
+
     /// <summary>Underline and strikethrough metrics of <paramref name="font"/> at <paramref name="size"/>.</summary>
     DecorationMetrics GetDecorationMetrics(FontId font, float size) => DecorationMetrics.Approximate(size);
 

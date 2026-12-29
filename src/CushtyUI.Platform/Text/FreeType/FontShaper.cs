@@ -182,6 +182,61 @@ internal sealed unsafe class FontShaper : ITextShaper, IDisposable
         return font;
     }
 
+    void ITextShaper.FindFonts(ReadOnlySpan<char> text, FontId font)
+    {
+        int primary = Index(font);
+        var seen = new bool[char.MaxValue + 1];
+        for (int i = 0; i < text.Length; i++)
+        {
+            if (seen[text[i]])
+            {
+                continue;
+            }
+
+            uint codepoint = text[i];
+            if (char.IsHighSurrogate(text[i]) && i + 1 < text.Length && char.IsLowSurrogate(text[i + 1]))
+            {
+                codepoint = (uint)char.ConvertToUtf32(text[i], text[++i]);
+            }
+            else
+            {
+                seen[codepoint] = true;
+            }
+
+            if (codepoint is 0xFE0F or 0x20E3)
+            {
+                EmojiPresentationFont(codepoint);
+            }
+            else if (codepoint >= 0x20 && !Attaches(codepoint) && !Covers(primary, codepoint))
+            {
+                FallbackFor(codepoint);
+            }
+        }
+    }
+
+    // It has this one's answers for the characters a font was looked for: asked again, once more fonts have been
+    // found, the library could give another.
+    ITextShaper ITextShaper.ForAnotherThread()
+    {
+        var other = new FontShaper(_library)
+        {
+            _fallbackGeneration = _fallbackGeneration,
+            _emojiDiscovered = _emojiDiscovered,
+        };
+        foreach ((uint codepoint, int font) in _fallback)
+        {
+            other._fallback.Add(codepoint, font);
+        }
+
+        return other;
+    }
+
+    // Drawn in the font of the character before it: a mark, a joiner or a formatting character.
+    private static bool Attaches(uint codepoint) =>
+        IsJoiner(codepoint) || UnicodeCharacter.Category(codepoint)
+            is UnicodeCategory.NonSpacingMark or UnicodeCategory.EnclosingMark or UnicodeCategory.SpacingCombiningMark
+                or UnicodeCategory.Format;
+
     // A character asked for in emoji presentation (followed by U+FE0F, or a keycap's U+20E3): an emoji
     // font that has it, or -1. Rare, so not cached.
     private int EmojiPresentationFont(uint codepoint)
