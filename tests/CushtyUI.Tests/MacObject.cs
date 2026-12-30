@@ -28,15 +28,17 @@ internal sealed unsafe partial class MacObject
         }
     }
 
+    /// <summary>The object at an address the app has.</summary>
+    public static MacObject At(nint address) => new(address);
+
     /// <summary>
-    /// The first view of the class in the window (the app's first where none is given), or what it has under
-    /// <paramref name="property"/>.
+    /// The first view of the class in the app's first window, or what it has under <paramref name="property"/>.
     /// </summary>
-    public static MacObject Of(string type, string? property = null, nint window = 0)
+    public static MacObject Of(string type, string? property = null)
     {
         nint pool = Objc.PoolPush();
         nint main = Objc.Send(Objc.Send(CocoaApp.App, Objc.Sel("windows")), Objc.Sel("firstObject"));
-        nint content = Objc.Send(window != 0 ? window : main, Objc.Sel("contentView"));
+        nint content = Objc.Send(main, Objc.Sel("contentView"));
         nint view = Find(content, Objc.Class(type));
         nint found = view == 0 || property == null ? view : Objc.Send(view, Objc.Sel(property));
         if (found == 0)

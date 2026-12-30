@@ -98,7 +98,7 @@ internal static partial class MacCases
             var second = new SecondApp();
             AppWindow window = OpenWindow(second, new WindowOptions { Title = "Second", Width = 300, Height = 200 });
             await Task.Delay(1000);
-            MacObject layer = MacObject.Of("CushtyView", "layer", window: window.Native.Window);
+            MacObject layer = MacObject.At(window.Native.Window);
             window.Close();
             await Task.Delay(1000);
             _state = layer.State;
