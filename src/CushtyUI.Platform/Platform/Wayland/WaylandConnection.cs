@@ -13,7 +13,7 @@ internal static unsafe partial class WaylandConnection
 {
     public static nint Display { get; private set; }
     public static nint Compositor, WmBase, Seat, DataDeviceManager, DecorationManager, Viewporter, Exporter;
-    public static nint BlurManager;
+    public static nint BlurManager, LayerShell;
     public static nint Shm, IconManager, Activation, WmDialog, PrimaryManager;
     public static nint FractionalScaleManager, CursorShapeManager, TextInputManager, OutputManager;
     private static uint s_seatVersion;
@@ -33,6 +33,8 @@ internal static unsafe partial class WaylandConnection
         public float RefreshRate;
         public int Scale = 1;
         public int ModeWidth, LogicalWidth;
+        public uint Global; // its name in the registry
+        public bool Unplugged;
     }
 
     private static readonly Dictionary<nint, OutputInfo> Outputs = [];
@@ -124,6 +126,7 @@ internal static unsafe partial class WaylandConnection
                     break;
                 case WaylandObject.XdgSurface:
                 case WaylandObject.XdgToplevel:
+                case WaylandObject.LayerSurface:
                 case WaylandObject.Surface:
                 case WaylandObject.FractionalScale:
                 case WaylandObject.Exported:
@@ -194,12 +197,13 @@ internal static unsafe partial class WaylandConnection
 
     private static void OnRegistry(uint opcode, WlArgument* args)
     {
+        uint name = args[0].Unsigned;
         if (opcode != 0)
         {
-            return; // global_remove: an output unplugged keeps its last name
+            OnGlobalRemoved(name);
+            return;
         }
 
-        uint name = args[0].Unsigned;
         var interfaceName = (byte*)args[1].Pointer;
         uint version = args[2].Unsigned;
         if (Wl.Is(interfaceName, "wl_compositor"u8))
@@ -221,13 +225,18 @@ internal static unsafe partial class WaylandConnection
         else if (Wl.Is(interfaceName, "wl_output"u8))
         {
             nint output = Bind(name, WaylandProtocols.Output, version, 4);
-            Outputs[output] = new OutputInfo();
+            Outputs[output] = new OutputInfo { Global = name };
             Listen(output, WaylandObject.Output);
             WatchLogicalSize(output);
+            WakeLayers();
         }
         else if (Wl.Is(interfaceName, "wl_data_device_manager"u8))
         {
             DataDeviceManager = Bind(name, WaylandProtocols.DataDeviceManager, version, 3);
+        }
+        else if (Wl.Is(interfaceName, "zwlr_layer_shell_v1"u8))
+        {
+            LayerShell = Bind(name, WaylandProtocols.LayerShell, version, 4);
         }
         else if (Wl.Is(interfaceName, "zxdg_decoration_manager_v1"u8))
         {
@@ -289,6 +298,44 @@ internal static unsafe partial class WaylandConnection
         else if (Wl.Is(interfaceName, "org_kde_kwin_server_decoration_manager"u8))
         {
             IsKWin = true;
+        }
+    }
+
+    // An output unplugged keeps its last name, for the windows that were on it.
+    private static void OnGlobalRemoved(uint name)
+    {
+        foreach (OutputInfo output in Outputs.Values)
+        {
+            output.Unplugged |= output.Global == name;
+        }
+    }
+
+    /// <summary>A screen is plugged in.</summary>
+    public static bool HasOutput
+    {
+        get
+        {
+            foreach (OutputInfo output in Outputs.Values)
+            {
+                if (!output.Unplugged)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+    }
+
+    // A screen was plugged in: a layer that had none is shown on it, after the batch.
+    private static void WakeLayers()
+    {
+        foreach (WaylandWindow window in Windows.Values)
+        {
+            if (window.IsLayer)
+            {
+                Enqueue(new PlatformEvent { Kind = PlatformEventKind.Wake, WindowId = window.Id });
+            }
         }
     }
 

@@ -85,6 +85,11 @@ public class WaylandWindowTests
     [Arguments("zwp_primary_selection_device_v1", 0, "set_selection")]
     [Arguments("zwp_primary_selection_offer_v1", 0, "receive")]
     [Arguments("zwp_primary_selection_source_v1", 1, "destroy")]
+    [Arguments("zwlr_layer_shell_v1", 0, "get_layer_surface")]
+    [Arguments("zwlr_layer_surface_v1", 0, "set_size"), Arguments("zwlr_layer_surface_v1", 1, "set_anchor")]
+    [Arguments("zwlr_layer_surface_v1", 2, "set_exclusive_zone"), Arguments("zwlr_layer_surface_v1", 3, "set_margin")]
+    [Arguments("zwlr_layer_surface_v1", 4, "set_keyboard_interactivity")]
+    [Arguments("zwlr_layer_surface_v1", 6, "ack_configure"), Arguments("zwlr_layer_surface_v1", 7, "destroy")]
     public async Task ARequestSentByNumberIsTheOneMeant(string protocol, int opcode, string request)
     {
         if (!OperatingSystem.IsLinux())
@@ -107,6 +112,8 @@ public class WaylandWindowTests
             "xdg_dialog_v1" => WaylandProtocols.Dialog,
             "zwp_primary_selection_device_manager_v1" => WaylandProtocols.PrimaryManager,
             "zwp_primary_selection_device_v1" => WaylandProtocols.PrimaryDevice,
+            "zwlr_layer_shell_v1" => WaylandProtocols.LayerShell,
+            "zwlr_layer_surface_v1" => WaylandProtocols.LayerSurface,
             "zwp_primary_selection_offer_v1" => WaylandProtocols.PrimaryOffer,
             _ => WaylandProtocols.PrimarySource,
         };

@@ -4,13 +4,14 @@ namespace CushtyUI.Platform.Wayland;
 
 /// <summary>
 /// The interfaces the Wayland backend speaks: the core ones from libwayland, the rest (xdg-shell, xdg-decoration,
-/// viewporter, fractional-scale, cursor-shape, text-input-v3) written out from their protocols' XML.
+/// viewporter, fractional-scale, cursor-shape, text-input-v3, wlr-layer-shell) written out from their protocols' XML.
 /// </summary>
 internal static unsafe class WaylandProtocols
 {
     public static readonly WlInterface* Registry, Compositor, Surface, Seat, Pointer, Keyboard, Touch, Output;
     public static readonly WlInterface* DataDeviceManager, DataDevice, DataSource, Region;
     public static readonly WlInterface* WmBase, XdgSurface, XdgToplevel;
+    public static readonly WlInterface* LayerShell, LayerSurface;
     public static readonly WlInterface* DecorationManager, Decoration;
     public static readonly WlInterface* Viewporter, Viewport;
     public static readonly WlInterface* BlurManager, Blur;
@@ -54,6 +55,13 @@ internal static unsafe class WaylandProtocols
                 "set_fullscreen:?o", "unset_fullscreen:", "set_minimized:",
             ],
             ["configure:iia", "close:", "configure_bounds:4ii", "wm_capabilities:5a"]);
+        LayerShell = Wl.Interface("zwlr_layer_shell_v1", 4, ["get_layer_surface:no?ous", "destroy:3"], []);
+        LayerSurface = Wl.Interface("zwlr_layer_surface_v1", 4,
+            [
+                "set_size:uu", "set_anchor:u", "set_exclusive_zone:i", "set_margin:iiii",
+                "set_keyboard_interactivity:u", "get_popup:o", "ack_configure:u", "destroy:", "set_layer:2u",
+            ],
+            ["configure:uuu", "closed:"]);
         DecorationManager = Wl.Interface("zxdg_decoration_manager_v1", 1,
             ["destroy:", "get_toplevel_decoration:no"], []);
         Decoration = Wl.Interface("zxdg_toplevel_decoration_v1", 1,
@@ -133,4 +141,5 @@ internal enum WaylandObject
     PrimaryOffer,
     PrimarySource,
     BlurManager,
+    LayerSurface,
 }

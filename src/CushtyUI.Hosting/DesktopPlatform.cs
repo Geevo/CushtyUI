@@ -140,6 +140,7 @@ internal static class DesktopPlatform
     /// Opens a window, hidden (<see cref="IPlatformWindow.Show"/>): maximised as it's shown if asked, and where the
     /// system puts a new window rather than centred, with <paramref name="systemPlaces"/>, when no position is given.
     /// Made to be seen through where it has to be from the start, with <paramref name="desktopBlur"/> (Windows).
+    /// Part of the desktop with <paramref name="layer"/>, where the system has layers (Wayland).
     /// </summary>
     /// <exception cref="DisplayUnavailableException">On Linux, no display server answers.</exception>
     public static IPlatformWindow Open(
@@ -149,11 +150,12 @@ internal static class DesktopPlatform
         WindowFrame frame,
         bool maximized,
         bool systemPlaces,
-        bool desktopBlur)
+        bool desktopBlur,
+        LayerRequest? layer)
     {
         try
         {
-            return OpenOn(title, placement, resizable, frame, maximized, systemPlaces, desktopBlur);
+            return OpenOn(title, placement, resizable, frame, maximized, systemPlaces, desktopBlur, layer);
         }
         catch (Exception error) when (OperatingSystem.IsLinux() && NoDisplay())
         {
@@ -186,7 +188,8 @@ internal static class DesktopPlatform
         WindowFrame frame,
         bool maximized,
         bool systemPlaces,
-        bool desktopBlur)
+        bool desktopBlur,
+        LayerRequest? layer)
     {
         if (UsesWin32)
         {
@@ -205,7 +208,7 @@ internal static class DesktopPlatform
 
         if (UsesWayland)
         {
-            var wayland = new WaylandWindow(title, placement, resizable, frame, maximized);
+            var wayland = new WaylandWindow(title, placement, resizable, frame, maximized, layer);
             // The desktop's file dialog, from its portal, over this window where the compositor lets it be named.
             wayland.FileDialogs = new PortalFileDialogs(wayland.PortalParent);
             return wayland;

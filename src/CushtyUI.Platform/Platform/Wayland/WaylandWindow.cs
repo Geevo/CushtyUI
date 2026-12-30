@@ -13,7 +13,7 @@ namespace CushtyUI.Platform.Wayland;
 /// in the commit that carries the frame, the window's geometry and the viewport with it, so the compositor never
 /// shows a frame at a size it wasn't drawn for, and moves the window by the edge being dragged.</para>
 /// </summary>
-internal sealed unsafe class WaylandWindow : IPlatformWindow
+internal sealed unsafe partial class WaylandWindow : IPlatformWindow
 {
     private LinuxWebViews? _webViews;
 
@@ -89,6 +89,11 @@ internal sealed unsafe class WaylandWindow : IPlatformWindow
     {
         get
         {
+            if (IsLayer)
+            {
+                return WindowCapabilities.Hide; // the rest is for the windows it's part of the desktop of
+            }
+
             WindowCapabilities capabilities = _compositorCapabilities;
             capabilities |= WindowCapabilities.Hide;
             capabilities |= WaylandConnection.Seat != 0 ? WindowCapabilities.Resize : WindowCapabilities.None;
@@ -103,7 +108,9 @@ internal sealed unsafe class WaylandWindow : IPlatformWindow
 
     /// <summary>Opens a window, hidden until <see cref="Show"/>; needs <see cref="WaylandConnection.Connect"/>.
     /// </summary>
-    public WaylandWindow(string title, WindowBounds placement, bool resizable, WindowFrame frame, bool maximized)
+    public WaylandWindow(
+        string title, WindowBounds placement, bool resizable, WindowFrame frame, bool maximized,
+        LayerRequest? layer = null)
     {
         if (!WaylandConnection.Connect())
         {
@@ -111,12 +118,13 @@ internal sealed unsafe class WaylandWindow : IPlatformWindow
         }
 
         Id = s_nextId++;
-        Frame = frame;
-        _resizable = resizable;
+        _layer = WaylandConnection.LayerShell != 0 ? layer : null;
+        Frame = IsLayer ? WindowFrame.None : frame;
+        _resizable = resizable && !IsLayer;
         _width = Math.Max(1, placement.Width);
         _height = Math.Max(1, placement.Height);
-        _maximizeAfterFirstFrame = maximized;
-        _ownShadow = frame == WindowFrame.Custom;
+        _maximizeAfterFirstFrame = maximized && !IsLayer;
+        _ownShadow = Frame == WindowFrame.Custom;
         _margin = _ownShadow ? Style.Margin : 0;
         _scale = WaylandConnection.ScaleOf(0);
 
@@ -124,7 +132,7 @@ internal sealed unsafe class WaylandWindow : IPlatformWindow
         WaylandConnection.Listen(_surface, WaylandObject.Surface, Id);
         WaylandConnection.AddWindow(this, _surface);
         _title = title;
-        MakeToplevel();
+        MakeRole();
         if (WaylandConnection.Viewporter != 0)
         {
             _viewport = Wl.Create(
@@ -142,6 +150,18 @@ internal sealed unsafe class WaylandWindow : IPlatformWindow
         {
             _scale = MathF.Max(1, MathF.Round(_scale)); // whole buffer scales only, without a viewport
             Wl.Request(_surface, 8, [WlArgument.Of((int)_scale)]);
+        }
+    }
+
+    private void MakeRole()
+    {
+        if (_layer != null)
+        {
+            MakeLayerSurface(_layer);
+        }
+        else
+        {
+            MakeToplevel();
         }
     }
 
@@ -175,8 +195,9 @@ internal sealed unsafe class WaylandWindow : IPlatformWindow
         }
     }
 
-    private void DestroyToplevel()
+    private void DestroyRole()
     {
+        DestroyLayerSurface();
         Wl.Destroy(_exported);
         Wl.Destroy(_dialog);
         Wl.Destroy(_decoration);
@@ -194,6 +215,9 @@ internal sealed unsafe class WaylandWindow : IPlatformWindow
         {
             case WaylandObject.XdgToplevel:
                 OnToplevel(opcode, args);
+                break;
+            case WaylandObject.LayerSurface:
+                OnLayer(opcode, args);
                 break;
             case WaylandObject.XdgSurface when opcode == 0:
                 OnSurfaceConfigure(args[0].Unsigned);
@@ -532,6 +556,13 @@ internal sealed unsafe class WaylandWindow : IPlatformWindow
             return;
         }
 
+        if (_layerClosed)
+        {
+            // Made while there was no screen, or its screen went while it was hidden: a new one goes to another.
+            DestroyRole();
+            MakeRole();
+        }
+
         Wl.Request(_surface, 6); // commit, with no buffer: asks for the first configure
         for (int round = 0; round < 50 && !_configured; round++)
         {
@@ -584,11 +615,11 @@ internal sealed unsafe class WaylandWindow : IPlatformWindow
             const uint Attach = 1, Commit = 6;
             Wl.Request(_surface, Attach, [WlArgument.Of((nint)0), WlArgument.Of(0), WlArgument.Of(0)]);
             Wl.Request(_surface, Commit);
-            DestroyToplevel();
+            DestroyRole();
             _serialCount = 0;
             _ackedSerial = 0;
             (_sentWidth, _sentHeight, _sentMargin) = (0, 0, -1);
-            MakeToplevel();
+            MakeRole();
             SendIcon();
         }
 
@@ -603,7 +634,7 @@ internal sealed unsafe class WaylandWindow : IPlatformWindow
     /// </summary>
     public void Raise()
     {
-        if (ActivationToken(withInput: true) is { } token)
+        if (!IsLayer && ActivationToken(withInput: true) is { } token)
         {
             Activate(token);
         }
@@ -668,6 +699,11 @@ internal sealed unsafe class WaylandWindow : IPlatformWindow
     /// </summary>
     public void SetParent(IPlatformWindow? parent, bool modal)
     {
+        if (IsLayer)
+        {
+            return; // it stays in its layer, over what the layer is over
+        }
+
         const uint SetParentRequest = 1, GetDialog = 1, SetModal = 1, UnsetModal = 2;
         nint parentToplevel = parent is WaylandWindow window ? window._toplevel : 0;
         Wl.Request(_toplevel, SetParentRequest, [WlArgument.Of(parentToplevel)]);
@@ -730,7 +766,7 @@ internal sealed unsafe class WaylandWindow : IPlatformWindow
     /// </summary>
     public bool SetIcon(int width, int height, ReadOnlySpan<byte> rgba)
     {
-        if (WaylandConnection.IconManager == 0 || WaylandConnection.Shm == 0 || _closed || width <= 0
+        if (IsLayer || WaylandConnection.IconManager == 0 || WaylandConnection.Shm == 0 || _closed || width <= 0
             || height <= 0 || rgba.Length < width * height * 4)
         {
             return false;
@@ -774,7 +810,10 @@ internal sealed unsafe class WaylandWindow : IPlatformWindow
     public void SetTitle(string title)
     {
         _title = title;
-        Wl.RequestText(_toplevel, 2, title);
+        if (!IsLayer)
+        {
+            Wl.RequestText(_toplevel, 2, title);
+        }
     }
 
     public void Wake()
@@ -829,7 +868,9 @@ internal sealed unsafe class WaylandWindow : IPlatformWindow
             if (serial != 0)
             {
                 _ackedSerial = serial;
-                Wl.Request(_xdgSurface, 4, [WlArgument.Of(serial)]); // ack_configure
+                const uint AckConfigure = 4, AckLayerConfigure = 6;
+                (nint role, uint ack) = IsLayer ? (_layerSurface, AckLayerConfigure) : (_xdgSurface, AckConfigure);
+                Wl.Request(role, ack, [WlArgument.Of(serial)]);
             }
 
             if (_viewport != 0)
@@ -851,10 +892,14 @@ internal sealed unsafe class WaylandWindow : IPlatformWindow
     {
         int width = Math.Max(1, surfaceWidth - (2 * margin));
         int height = Math.Max(1, surfaceHeight - (2 * margin));
-        Wl.Request(_xdgSurface, 3,
-        [
-            WlArgument.Of(margin), WlArgument.Of(margin), WlArgument.Of(width), WlArgument.Of(height),
-        ]);
+        if (!IsLayer)
+        {
+            Wl.Request(_xdgSurface, 3,
+            [
+                WlArgument.Of(margin), WlArgument.Of(margin), WlArgument.Of(width), WlArgument.Of(height),
+            ]);
+        }
+
         nint region = 0;
         if (margin > 0)
         {
@@ -996,6 +1041,11 @@ internal sealed unsafe class WaylandWindow : IPlatformWindow
 
     public void SetState(WindowState state)
     {
+        if (IsLayer)
+        {
+            return;
+        }
+
         const uint SetMaximized = 9, UnsetMaximized = 10, SetFullscreen = 11, UnsetFullscreen = 12;
         switch (state)
         {
@@ -1037,6 +1087,12 @@ internal sealed unsafe class WaylandWindow : IPlatformWindow
     public void SetBounds(WindowBounds bounds)
     {
         int width = Math.Max(1, bounds.Width), height = Math.Max(1, bounds.Height);
+        if (IsLayer)
+        {
+            SetLayerSize(width, height);
+            return;
+        }
+
         if (_maximized || _fullscreen)
         {
             _floating = new WindowBounds(null, null, width, height);
@@ -1060,7 +1116,7 @@ internal sealed unsafe class WaylandWindow : IPlatformWindow
     /// </summary>
     public void RequestAttention()
     {
-        if (ActivationToken(withInput: false) is { } token)
+        if (!IsLayer && ActivationToken(withInput: false) is { } token)
         {
             Activate(token);
         }
@@ -1068,6 +1124,11 @@ internal sealed unsafe class WaylandWindow : IPlatformWindow
 
     public void Minimize()
     {
+        if (IsLayer)
+        {
+            return;
+        }
+
         Wl.Request(_toplevel, 13);
         if ((_compositorCapabilities & WindowCapabilities.Minimize) != 0)
         {
@@ -1088,11 +1149,17 @@ internal sealed unsafe class WaylandWindow : IPlatformWindow
         _hidden = hidden;
     }
 
-    public void ToggleMaximize() => Wl.Request(_toplevel, _maximized ? 10u : 9u);
+    public void ToggleMaximize()
+    {
+        if (!IsLayer)
+        {
+            Wl.Request(_toplevel, _maximized ? 10u : 9u);
+        }
+    }
 
     public bool BeginMove()
     {
-        if (WaylandConnection.Seat == 0 || !WaylandConnection.LeftHeld)
+        if (IsLayer || WaylandConnection.Seat == 0 || !WaylandConnection.LeftHeld)
         {
             return false;
         }
@@ -1162,7 +1229,7 @@ internal sealed unsafe class WaylandWindow : IPlatformWindow
             Wl.Destroy(_fractionalScale);
             Wl.Destroy(_blur);
             Wl.Destroy(_viewport);
-            DestroyToplevel();
+            DestroyRole();
             Wl.Destroy(_surface);
             Wl.wl_display_flush(WaylandConnection.Display);
         }
@@ -1175,7 +1242,7 @@ internal sealed unsafe class WaylandWindow : IPlatformWindow
     /// </summary>
     public string PortalParent()
     {
-        if (WaylandConnection.Exporter == 0 || _closed)
+        if (IsLayer || WaylandConnection.Exporter == 0 || _closed)
         {
             return "";
         }

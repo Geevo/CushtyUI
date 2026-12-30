@@ -25,6 +25,8 @@ internal sealed class DesktopWindow
     public bool Concealed;
     /// <summary>Concealed because its owner is: shown again with it.</summary>
     public bool HiddenWithOwner;
+    /// <summary>Concealed because there is no screen for it: shown once there is.</summary>
+    public bool WaitsForScreen;
     /// <summary>To leave the screen once the frame on its way is done.</summary>
     public bool Leaving;
     /// <summary>It has been on screen: it comes back as it was, not as it was asked to open.</summary>
@@ -198,8 +200,14 @@ internal sealed class DesktopWindows(
         bool systemPlaces = options.Start == WindowStart.System;
         IPlatformWindow window = DesktopPlatform.Open(
             options.Title, placement, options.Resizable, options.Frame, options.State == WindowState.Maximized,
-            systemPlaces, options.DesktopBlur);
+            systemPlaces, options.DesktopBlur, options.LayerRequest);
         LaunchTimeline.Mark("os window");
+        if (options.Layer != null && !window.IsLayer)
+        {
+            Console.Error.WriteLine(
+                "[cushtyui] warning: this desktop has no layer-shell, so the window opens as an ordinary one");
+        }
+
         SetIcon(window);
         if (options.MinWidth > 0 || options.MinHeight > 0)
         {
@@ -231,7 +239,7 @@ internal sealed class DesktopWindows(
             UrlOpener = DesktopPlatform.UrlOpener,
             ThreadWake = window.WakePlain, // thread-safe
             WindowControls = window,
-            Frame = options.Frame,
+            Frame = handle.Frame,
             AppIcon = _iconImage,
         };
         ui.DeliverFileDialog = (target, result) =>
