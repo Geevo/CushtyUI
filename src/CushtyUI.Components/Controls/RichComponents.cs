@@ -144,12 +144,14 @@ public static partial class UiComponents
         [CallerFilePath] string callerFile = "",
         [CallerLineNumber] int callerLine = 0,
         [CallerMemberName] string callerMember = "") where TMsg : struct =>
-        DrawCodeBlock(ui, code, language, style, selectable: true, callerFile, callerLine, callerMember);
+        DrawCodeBlock(ui, code, language, null, style, selectable: true, callerFile, callerLine, callerMember);
 
+    // text: the code already read, of a document that keeps it from render to render; null to read it here.
     private static Element<TMsg> DrawCodeBlock<TMsg>(
         Ui<TMsg> ui,
         string code,
         string language,
+        CodeText? text,
         RichTextStyle style,
         bool selectable,
         string callerFile,
@@ -191,6 +193,12 @@ public static partial class UiComponents
 
         using (ui.Open(root))
         {
+            if (text != null)
+            {
+                CodePieces(ui, text, in style, size, in colors);
+                return root;
+            }
+
             using (ui.Paragraph()
                 .Wrap(style.WrapCode)
                 .Font(style.Code ?? style.Regular)
@@ -214,6 +222,31 @@ public static partial class UiComponents
         }
 
         return root;
+    }
+
+    // The code's pieces, a paragraph each that keeps its spans while its piece is the same one. A new one is there at
+    // once, as a line added to a piece is, rather than fading in.
+    private static void CodePieces<TMsg>(
+        Ui<TMsg> ui, CodeText text, in RichTextStyle style, float size, in CodeColors colors) where TMsg : struct
+    {
+        Span<SpanLook> looks = stackalloc SpanLook[(int)CodeToken.Constant + 1];
+        for (int token = 0; token < looks.Length; token++)
+        {
+            looks[token] = new SpanLook(colors.Of((CodeToken)token));
+        }
+
+        IReadOnlyList<StyledText> pieces = text.Pieces;
+        for (int piece = 0; piece < pieces.Count; piece++)
+        {
+            ui.Paragraph(pieces[piece], looks, id: piece)
+                .Wrap(style.WrapCode)
+                .Font(style.Code ?? style.Regular)
+                .FontSize(size)
+                .LineHeight(style.CodeLineHeight > 0 ? style.CodeLineHeight : Ui<TMsg>.CodeLineHeight)
+                .TextDirection(TextDirection.LeftToRight)
+                .TextColor(colors.Plain)
+                .Transition(Transition.None);
+        }
     }
 
     /// <summary>A table read from Markdown with header row and proportional column widths.</summary>
@@ -429,8 +462,8 @@ public static partial class UiComponents
                             break;
                         case MarkdownPartKind.Code:
                             DrawCodeBlock(
-                                ui, part.Code, part.Language, style, selectable: false, callerFile, callerLine,
-                                callerMember);
+                                ui, part.Code, part.Language, part.CodeText, style, selectable: false, callerFile,
+                                callerLine, callerMember);
                             break;
                         case MarkdownPartKind.Table:
                             DrawMarkdownTable(
