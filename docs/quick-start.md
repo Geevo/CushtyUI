@@ -287,7 +287,8 @@ means the dialog's element (`click "Refund" button`).
   OpenLinkCommand)` makes its links clickable, `_reply.LinkClicked` saying which in the command. A reply arriving
   in pieces: `_reply = MarkdownDocument.Parse(text, previous: _reply, streaming: true)` each piece reads only what
   changed and shows half-made `**bold` or a fence as made; parse the finished text once more without `streaming`.
-  A long document in a scroller draws only the parts near what it shows. `Markdown(_reply, codeBlocks: DrawBlock)`
+  A long code block stays quick as it grows, with nothing more to call. A long document in a scroller draws only the
+  parts near what it shows. `Markdown(_reply, codeBlocks: DrawBlock)`
   lets the page draw fenced blocks itself (`bool DrawBlock(MarkdownPart part)`: `part.Language`, `part.Code`;
   true if it drew, false to show the code), a `mermaid` diagram from a library the app adds, say.
   `CodeBlock(code, "cs")` is one highlighted block. Their look: `new RichTextStyle { Code = FontId.Monospace,

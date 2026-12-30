@@ -52,7 +52,9 @@ internal sealed class PageSelection(Nodes nodes, Marks marks)
     // leaves lies on while the other stays, as a jump of a screen leaves no row in between to say.
     private bool _anchorFirst = true;
     private By _by;
-    private (int Node, int Start, int End) _clicked = (-1, 0, 0); // what a double or triple click selected
+
+    // What a double or triple click selected: a word, or a text from its first piece to its last. -1 for nothing.
+    private ((int Node, int Index) Start, (int Node, int Index) End) _clicked = ((-1, 0), (-1, 0));
     private float _stickyX = float.NaN; // Up and Down keep the caret's first x across short lines
     private HashSet<int> _marked = [];  // the texts that have a part of it
     private HashSet<int> _covered = [];
@@ -270,8 +272,9 @@ internal sealed class PageSelection(Nodes nodes, Marks marks)
     }
 
     /// <summary>
-    /// What is selected as HTML: a paragraph for each label or paragraph, with bold and italic from the four default
-    /// fonts, and underline and strikethrough from spans' decorations. "" when nothing is selected.
+    /// What is selected as HTML: a paragraph for each label or paragraph, or for all the pieces of one text, with bold
+    /// and italic from the four default fonts, and underline and strikethrough from spans' decorations. "" when nothing
+    /// is selected.
     /// </summary>
     public string Html()
     {
@@ -280,16 +283,21 @@ internal sealed class PageSelection(Nodes nodes, Marks marks)
             return "";
         }
 
-        var html = new StringBuilder();
-        for (int text = start.Node; text >= 0; text = text == end.Node ? -1 : NextText(text, Root))
+        var html = new StringBuilder("<p>");
+        for (int text = start.Node; text >= 0;)
         {
             (int from, int to) = PartOf(text, start, end);
-            html.Append("<p>");
             AppendRuns(html, text, from, to);
-            html.Append("</p>");
+            int next = text == end.Node ? -1 : NextText(text, Root);
+            if (next >= 0)
+            {
+                html.Append(nodes.NextPiece(text) == next ? "<br>" : "</p><p>");
+            }
+
+            text = next;
         }
 
-        return html.ToString();
+        return html.Append("</p>").ToString();
     }
 
     private void AppendRuns(StringBuilder html, int text, int from, int to)
@@ -335,7 +343,7 @@ internal sealed class PageSelection(Nodes nodes, Marks marks)
             return;
         }
 
-        Root = _anchor.Node = _focus.Node = _clicked.Node = -1;
+        Root = _anchor.Node = _focus.Node = _clicked.Start.Node = -1;
         Dragging = false;
         Show();
     }
@@ -356,9 +364,9 @@ internal sealed class PageSelection(Nodes nodes, Marks marks)
             return;
         }
 
-        if (node == _clicked.Node)
+        if (node == _clicked.Start.Node || node == _clicked.End.Node)
         {
-            _clicked.Node = -1;
+            _clicked.Start.Node = -1;
         }
 
         if (node == _anchor.Node)
@@ -527,9 +535,8 @@ internal sealed class PageSelection(Nodes nodes, Marks marks)
                 2 => By.Word,
                 _ => By.Character,
             };
-            (int start, int end) = Around(hit);
-            _clicked = (hit.Node, start, end);
-            Select((hit.Node, start), (hit.Node, end));
+            _clicked = Around(hit);
+            Select(_clicked.Start, _clicked.End);
         }
 
         Show();
@@ -557,22 +564,22 @@ internal sealed class PageSelection(Nodes nodes, Marks marks)
             return true;
         }
 
-        if (_by == By.Character || _clicked.Node < 0 || !IsText(_clicked.Node))
+        if (_by == By.Character || _clicked.Start.Node < 0 || !IsText(_clicked.Start.Node))
         {
             (_focus.Node, _focus.Index) = hit;
         }
         else
         {
             // Extends by whole words (or paragraphs) from the one first clicked, keeping it selected.
-            (int start, int end) = Around(hit);
-            if (Before((_clicked.Node, _clicked.Start), (hit.Node, start)))
+            ((int Node, int Index) start, (int Node, int Index) end) = Around(hit);
+            if (Before(_clicked.Start, start))
             {
-                end = hit.Node == _clicked.Node ? Math.Max(end, _clicked.End) : end;
-                Select((_clicked.Node, _clicked.Start), (hit.Node, end));
+                end.Index = end.Node == _clicked.End.Node ? Math.Max(end.Index, _clicked.End.Index) : end.Index;
+                Select(_clicked.Start, end);
             }
             else
             {
-                Select((_clicked.Node, _clicked.End), (hit.Node, start));
+                Select(_clicked.End, start);
             }
         }
 
@@ -624,12 +631,33 @@ internal sealed class PageSelection(Nodes nodes, Marks marks)
     }
 
     // What a click at a place selects: a word, a paragraph, or nothing yet.
-    private (int Start, int End) Around((int Node, int Index) place) => _by switch
+    private ((int Node, int Index) Start, (int Node, int Index) End) Around((int Node, int Index) place)
     {
-        By.Word => TextEditor.WordAt(TextOf(place.Node), place.Index),
-        By.Paragraph => (0, TextOf(place.Node).Length),
-        _ => (place.Index, place.Index),
-    };
+        switch (_by)
+        {
+            case By.Word:
+                (int start, int end) = TextEditor.WordAt(TextOf(place.Node), place.Index);
+                return ((place.Node, start), (place.Node, end));
+            case By.Paragraph:
+                return WholeText(place.Node);
+            default:
+                return (place, place);
+        }
+    }
+
+    // The text a node is a piece of, from the start of its first piece to the end of its last. A paragraph that is
+    // the root itself has the pieces beside it outside the selection.
+    private ((int Node, int Index) Start, (int Node, int Index) End) WholeText(int node)
+    {
+        int first = node == Root ? node : nodes.FirstPiece(node);
+        int last = node;
+        while (node != Root && nodes.NextPiece(last) is >= 0 and int next)
+        {
+            last = next;
+        }
+
+        return ((first, 0), (last, TextOf(last).Length));
+    }
 
     // The text nearest the point in root, rows first, and the grapheme boundary there.
     private (int Node, int Index) TextAt(int root, float x, float y, PresentationSnapshot? snapshot)

@@ -179,6 +179,7 @@ internal struct Node
     public float WidthAnswered;
     public bool HasFileDrop;
     public bool IsParagraph;        // its children are spans: their text is laid out as its own
+    public bool ContinuesText;      // asked to be one text with the paragraph before it: Nodes.NextPiece says if it is
     public long KeptSpansVersion;   // a StyledText paragraph's text and looks when it last took its spans
     public int KeptChildClip;       // and the clip its spans had then
     // a run of its parent paragraph: gets that paragraph's glyphs for its characters

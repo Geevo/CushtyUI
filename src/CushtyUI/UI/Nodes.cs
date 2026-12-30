@@ -179,6 +179,47 @@ internal sealed class Nodes
         return -1;
     }
 
+    /// <summary>
+    /// The paragraph straight after <paramref name="node"/> that is one text with it (<c>ContinuesText()</c>), or -1.
+    /// </summary>
+    public int NextPiece(int node)
+    {
+        int next = _nodes[node].NextSibling;
+        bool continues = next >= 0 && _nodes[next].ContinuesText && IsPiece(node) && IsPiece(next);
+        return continues ? next : -1;
+    }
+
+    /// <summary>
+    /// The first piece of the text <paramref name="node"/> is a piece of: itself, unless it continues one.
+    /// </summary>
+    public int FirstPiece(int node)
+    {
+        if (!_nodes[node].ContinuesText || _nodes[node].Parent < 0)
+        {
+            return node;
+        }
+
+        int child = _nodes[_nodes[node].Parent].FirstChild;
+        int first = child;
+        while (child >= 0 && child != node)
+        {
+            int next = NextPiece(child);
+            child = _nodes[child].NextSibling;
+            first = next >= 0 ? first : child;
+        }
+
+        return child == node ? first : node;
+    }
+
+    // One that is a control, a heading, a popup or shut away is met by itself, not as a part of a text.
+    private bool IsPiece(int node)
+    {
+        ref Node piece = ref _nodes[node];
+        return piece.IsParagraph
+            && piece.Role is Role.None or Role.Text
+            && !piece.HasClick && !piece.HasInput && !piece.Overlay && !piece.Inert;
+    }
+
     /// <summary>The last element in one, in the order of the page: itself if nothing is in it.</summary>
     public int LastInSubtree(int node)
     {

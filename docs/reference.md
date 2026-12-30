@@ -1368,6 +1368,61 @@ each render. Make the `StyledText` when the text or its highlighting changes and
 the paragraph keeps the spans it made from it, so a render costs nothing for them, and a new text, a look changed
 or a theme switch makes them again.
 
+**A long text that keeps growing.** A build log, or code as it's written, is laid out again from its first line each
+time a line is added, so it gets slower the longer it is. Draw it as several paragraphs and only the last one is laid
+out again. `ContinuesText()` on them keeps it one text to the user, who can't tell where one ends and the next starts:
+
+```csharp
+private const int LinesInPiece = 64;
+private readonly List<StyledText> _pieces = [];          // the last one grows, those before it are finished
+private string _last = "";
+private int _lines;
+
+private void AddLine(string line)
+{
+    bool starts = _pieces.Count == 0 || _lines == LinesInPiece;
+    _last = starts ? line : $"{_last}\n{line}";
+    _lines = starts ? 1 : _lines + 1;
+    var piece = new StyledText(_last, []);
+    if (starts)
+    {
+        _pieces.Add(piece);
+    }
+    else
+    {
+        _pieces[^1] = piece;
+    }
+}
+
+protected override void Render()
+{
+    using (Column().Selectable())
+    {
+        for (int piece = 0; piece < _pieces.Count; piece++)
+        {
+            Paragraph(_pieces[piece], [], id: piece).ContinuesText();   // the first has none to continue: no effect
+        }
+    }
+}
+```
+
+| | With `ContinuesText()` | Without |
+|---|---|---|
+| Triple click | selects the whole text | selects one piece |
+| Pasted as rich text | one paragraph | a paragraph for each piece |
+| Screen reader | reads one text, its blank lines and indents kept | reads each piece as a text of its own |
+
+Most text needs none of this: `Markdown` does it for its own code blocks, a reply that streams in included, and a short
+text or one that doesn't change is one paragraph. Paragraphs that are texts of their own, such as an article's or a
+chat's messages, don't take it.
+
+- Split at a line break and leave that break out of both pieces, as above.
+- Leave no gap between the pieces, and put `Selectable()` on what holds them and a label on the first.
+- It joins paragraphs that stand straight after one another. A heading, or a paragraph that takes clicks or keys, stays
+  a text of its own.
+- In a virtual list only the rows near the view exist, so only those are joined. A `SearchIndex` finds what's in a
+  piece, not a match that runs on into the next.
+
 Glyphs are fitted to the pixel grid before they're drawn. On Windows a TrueType font's own instructions do it, at
 whole-pixel sizes, run as a grayscale renderer runs them (mostly up and down, so text still sits on subpixel
 positions): Segoe UI, Arial or Calibri at 9 to 12 px come out darker and crisper than by light hinting. Elsewhere,

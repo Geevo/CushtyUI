@@ -56,23 +56,57 @@ internal sealed partial class ElementTree<TMsg>
         for (int i = 0; i < visualIds.Length; i++)
         {
             int node = _nodes.OfVisual(visualIds[i]);
-            if (node < 0)
+            if (node >= 0)
             {
-                continue;
-            }
-
-            int entry = _entryOf[node + 1];
-            if (entry >= 0)
-            {
-                Presented(in _presented[entry], out bounds[i], out _);
-            }
-            else
-            {
-                bounds[i] = _onScreen.NotDrawnBoundsOf(node);
+                bounds[i] = PlaceOfText(node, copied: true).Bounds;
             }
         }
 
         return true;
+    }
+
+    // Where a text in several pieces is, as its semantic node says: round those that show, or round them all while
+    // none does, and how opaque. Any other element is its own one piece. With copied, by the entries TryGetBounds
+    // copied, found at once.
+    private (RectF Bounds, bool Shown, float Opacity) PlaceOfText(int first, bool copied = false)
+    {
+        (RectF Bounds, bool Shown, float Opacity) text = PlaceOf(first, copied);
+        for (int piece = _nodes.NextPiece(first); piece >= 0; piece = _nodes.NextPiece(piece))
+        {
+            (RectF Bounds, bool Shown, float Opacity) place = PlaceOf(piece, copied);
+            if (place.Shown && !text.Shown)
+            {
+                text = place;
+            }
+            else if (place.Shown == text.Shown)
+            {
+                text.Bounds = text.Bounds.Union(place.Bounds);
+            }
+        }
+
+        return text;
+    }
+
+    // Where one element is: the presented entry (after scrolling, motion and clipping) if it was drawn.
+    private (RectF Bounds, bool Shown, float Opacity) PlaceOf(int index, bool copied)
+    {
+        PresentationSnapshot.Entry entry = default;
+        bool drawn = copied
+            ? _entryOf[index + 1] >= 0
+            : Snapshot != null && Snapshot.TryGetEntry(index + 1, out entry);
+        if (!drawn)
+        {
+            return (_onScreen.NotDrawnBoundsOf(index), false, 0);
+        }
+
+        if (copied)
+        {
+            entry = _presented[_entryOf[index + 1]];
+        }
+
+        Presented(in entry, out RectF bounds, out RectF visible);
+        bool shown = entry.Opacity > 0.01f && visible.Width > 0 && visible.Height > 0;
+        return (bounds, shown, entry.Opacity);
     }
 
     // Where a drawn element is, as its semantic node says (after scrolling, motion and clipping): the bounds, and the
@@ -380,9 +414,9 @@ internal sealed partial class ElementTree<TMsg>
         {
             // A leaf's descendants make up its name; only popups opened from it, controls of their own inside it (a
             // tab's close button) and a paragraph's links appear under it.
-            if (_nodes[node].IsParagraph)
+            for (int piece = node; piece >= 0 && _nodes[piece].IsParagraph; piece = _nodes.NextPiece(piece))
             {
-                for (int child = _nodes[node].FirstChild; child >= 0; child = _nodes[child].NextSibling)
+                for (int child = _nodes[piece].FirstChild; child >= 0; child = _nodes[child].NextSibling)
                 {
                     if (_nodes[child].IsSpan && _nodes[child].HasClick)
                     {
@@ -396,14 +430,29 @@ internal sealed partial class ElementTree<TMsg>
                 DescribeDocumentLinks(node, self, depth, list, name);
             }
 
-            DescribeNestedUnder(node, self, depth, inMenu, list, name);
+            for (int piece = node; piece >= 0; piece = _nodes.NextPiece(piece))
+            {
+                DescribeNestedUnder(piece, self, depth, inMenu, list, name);
+            }
+
             return;
         }
 
-        for (int child = _nodes[node].FirstChild; child >= 0; child = _nodes[child].NextSibling)
+        for (int child = _nodes[node].FirstChild; child >= 0; child = AfterText(child))
         {
             Describe(child, self, depth, childMenu, list, name);
         }
+    }
+
+    // The element beside one, past the paragraphs that are one text with it: that text is read once, at its first.
+    private int AfterText(int node)
+    {
+        while (_nodes.NextPiece(node) is >= 0 and int next)
+        {
+            node = next;
+        }
+
+        return _nodes[node].NextSibling;
     }
 
     // Under a leaf: the popups opened from it and the controls of their own inside it.
@@ -471,17 +520,10 @@ internal sealed partial class ElementTree<TMsg>
         string label = NameOf(index, named, labelledBy, role, parent >= 0 ? list[parent].Name : null, name);
         string description = DescriptionOf(index, a11y.Description, describedBy, label, name);
 
-        // Where it is: the presented entry (after scrolling, motion and clipping) if it was drawn.
-        RectF bounds = _onScreen.NotDrawnBoundsOf(index);
-        float opacity = 0;
-        if (Snapshot != null && Snapshot.TryGetEntry(index + 1, out PresentationSnapshot.Entry entry))
+        (RectF bounds, bool shown, float opacity) = PlaceOfText(index);
+        if (shown)
         {
-            opacity = entry.Opacity;
-            Presented(in entry, out bounds, out RectF visible);
-            if (opacity > 0.01f && visible.Width > 0 && visible.Height > 0)
-            {
-                state |= SemanticState.Visible;
-            }
+            state |= SemanticState.Visible;
         }
 
         // A control's part numbers itself: its id isn't one a page gave, so it isn't shown or read as one.
@@ -741,17 +783,43 @@ internal sealed partial class ElementTree<TMsg>
         {
             value.Text = words; // words alone, with no number behind them
         }
-        else if (_marks.SelectionOf(index) is var (from, to) && to > from && node.TextLayout is { } selected)
+        else if (node.TextLayout != null)
         {
-            // Selected text, in the trimmed text the name gives; the caret is where the selection's focus is.
-            ReadOnlySpan<char> text = selected.Text;
-            int selectionFrom = TrimmedOffset(text, from);
-            int selectionTo = TrimmedOffset(text, to);
-            bool backwards = _pageSelection.FocusIsFirstIn(index, from);
-            (value.Anchor, value.Caret) = backwards ? (selectionTo, selectionFrom) : (selectionFrom, selectionTo);
+            (value.Anchor, value.Caret) = SelectedIn(index);
         }
 
         return value;
+    }
+
+    // Selected text, in the trimmed text the name gives; the caret is where the selection's focus is. -1s for none.
+    private (int Anchor, int Caret) SelectedIn(int text)
+    {
+        int start = -1;
+        int end = -1;
+        int at = 0;
+        bool backwards = false;
+        for (int piece = text; piece >= 0; piece = _nodes.NextPiece(piece))
+        {
+            (int from, int to) = _marks.SelectionOf(piece);
+            if (to > from && start < 0)
+            {
+                start = at + from;
+                backwards = _pageSelection.FocusIsFirstIn(piece, from);
+            }
+
+            end = to > from ? at + to : end;
+            at += TextOf(piece).Length + 1;
+        }
+
+        if (start < 0)
+        {
+            return (-1, -1);
+        }
+
+        (int first, int last) = WordsIn(text);
+        start = Math.Clamp(start - first, 0, last - first);
+        end = Math.Clamp(end - first, 0, last - first);
+        return backwards ? (end, start) : (start, end);
     }
 
     // Whether the element was given a name, kept or formatted.
@@ -883,13 +951,45 @@ internal sealed partial class ElementTree<TMsg>
     private int LinkOffset(int node, int offset)
     {
         int parent = _nodes[node].Parent;
-        return parent < 0 || _nodes[parent].TextLayout is not { } layout ? offset : TrimmedOffset(layout.Text, offset);
+        return parent < 0 || _nodes[parent].TextLayout == null ? offset : OffsetInName(parent, offset);
     }
 
-    private static int TrimmedOffset(ReadOnlySpan<char> text, int offset)
+    // An offset in a piece of a text as an offset in the whole of it, trimmed as its name is.
+    private int OffsetInName(int piece, int offset)
     {
-        int lead = text.Length - text.TrimStart().Length;
-        return Math.Clamp(offset - lead, 0, text.Trim().Length);
+        int first = _nodes.FirstPiece(piece);
+        (int start, int end) = WordsIn(first);
+        for (int before = first; before != piece; before = _nodes.NextPiece(before))
+        {
+            offset += TextOf(before).Length + 1;
+        }
+
+        return Math.Clamp(offset - start, 0, end - start);
+    }
+
+    private ReadOnlySpan<char> TextOf(int node) =>
+        _nodes[node].TextLayout is { } layout ? layout.Text : default;
+
+    // From the first character of a text that isn't blank to past the last, in its pieces with a line break between.
+    private (int Start, int End) WordsIn(int first)
+    {
+        int start = 0;
+        int end = 0;
+        int at = 0;
+        for (int piece = first; piece >= 0; piece = _nodes.NextPiece(piece))
+        {
+            ReadOnlySpan<char> text = TextOf(piece);
+            ReadOnlySpan<char> words = text.TrimEnd();
+            if (words.Length > 0)
+            {
+                start = end > 0 ? start : at + text.Length - text.TrimStart().Length;
+                end = at + words.Length;
+            }
+
+            at += text.Length + 1;
+        }
+
+        return (start, end);
     }
 
     // The element a relation names, the nearest with that id: inside the element, then among its parent's other
@@ -974,7 +1074,11 @@ internal sealed partial class ElementTree<TMsg>
         if (_nodes[node].HasText && _nodes[node].TextLayout is { } layout && !_nodes[node].ShowsPlaceholder)
         {
             ReadOnlySpan<char> text = layout.Text.Trim();
-            if (!text.IsEmpty)
+            if (_nodes.NextPiece(node) >= 0)
+            {
+                AppendPieces(node, builder);
+            }
+            else if (!text.IsEmpty)
             {
                 if (builder.Length > 0)
                 {
@@ -985,12 +1089,37 @@ internal sealed partial class ElementTree<TMsg>
             }
         }
 
-        for (int child = _nodes[node].FirstChild; child >= 0; child = _nodes[child].NextSibling)
+        for (int child = _nodes[node].FirstChild; child >= 0; child = AfterText(child))
         {
             if (!_nodes[child].Overlay && !IsOwnControl(child))
             {
                 AppendText(child, builder);
             }
+        }
+    }
+
+    // A text in several pieces, a line break between two, trimmed as one: the blank lines and indents inside stay.
+    private void AppendPieces(int first, StringBuilder builder)
+    {
+        (int start, int end) = WordsIn(first);
+        if (end > start && builder.Length > 0)
+        {
+            builder.Append(' ');
+        }
+
+        int at = 0;
+        for (int piece = first; piece >= 0; piece = _nodes.NextPiece(piece))
+        {
+            if (at > start && at <= end)
+            {
+                builder.Append('\n');
+            }
+
+            ReadOnlySpan<char> text = TextOf(piece);
+            int from = Math.Clamp(start - at, 0, text.Length);
+            int to = Math.Clamp(end - at, from, text.Length);
+            builder.Append(text[from..to]);
+            at += text.Length + 1;
         }
     }
 

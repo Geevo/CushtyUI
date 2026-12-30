@@ -130,6 +130,29 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     }
 
     /// <summary>
+    /// Makes this paragraph one text with the paragraph straight before it. For a long log or code of the app's own
+    /// that keeps growing, drawn as several paragraphs so that only the last is laid out again: a triple click selects
+    /// the whole text, it's copied as one paragraph and a screen reader reads it as one. Markdown does this for its
+    /// own code blocks, and paragraphs that are texts of their own don't take it. Leave the line break between two
+    /// pieces out of both. Put <see cref="Selectable"/> on what holds them, and a label on the first. It does nothing
+    /// where the element before it isn't a paragraph, or where either takes clicks or keys or has a role of its own.
+    /// </summary>
+    /// <example>
+    /// <code>
+    /// using (ui.Column().Selectable())
+    /// {
+    ///     ui.Paragraph(firstLines, looks, id: 0);
+    ///     ui.Paragraph(moreLines, looks, id: 1).ContinuesText();
+    /// }
+    /// </code>
+    /// </example>
+    public Element<TMsg> ContinuesText(bool on = true)
+    {
+        SpanPart.ContinuesText = on;
+        return this;
+    }
+
+    /// <summary>
     /// Sends <paramref name="message"/> for Ctrl+A (Cmd+A) in this <see cref="Selectable"/> element's text, in place
     /// of selecting all the text it shows: for a document that shows only the part on screen (a virtual list of
     /// lines), whose all is more than the tree has. The selection is left as it was.

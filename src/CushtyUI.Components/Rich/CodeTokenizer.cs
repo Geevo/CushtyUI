@@ -41,18 +41,6 @@ public enum CodeToken : byte
 /// </summary>
 public static class CodeTokenizer
 {
-    private static readonly string[] Keywords =
-    [
-        "abstract", "and", "as", "async", "await", "break", "case", "catch", "class", "const", "continue", "def",
-        "default", "defer", "delete", "do", "elif", "else", "enum", "export", "extends", "false", "final", "finally",
-        "fn", "for", "from", "func", "function", "go", "if", "impl", "implements", "import", "in", "instanceof",
-        "interface", "is", "let", "match", "mod", "module", "mut", "namespace", "new", "nil", "None", "not", "null",
-        "or", "override", "package", "private", "protected", "pub", "public", "readonly", "return", "self",
-        "static", "struct", "super", "switch", "this", "throw", "trait", "True", "False", "true", "try", "type",
-        "typeof", "undefined", "use", "using", "var", "virtual", "void", "while", "with", "yield", "fi", "then",
-        "done", "esac", "echo", "local",
-    ];
-
     /// <summary>
     /// The run of <paramref name="code"/> starting at <paramref name="at"/>: its kind and how many characters it
     /// takes. A run never crosses a line break, which is a <see cref="CodeToken.Plain"/> run of its own.
@@ -240,18 +228,19 @@ public static class CodeTokenizer
         language is "py" or "python" or "sh" or "bash" or "shell" or "zsh" or "rb" or "ruby" or "yaml" or "yml"
             or "toml" or "dockerfile" or "make" or "makefile" or "r" or "perl" or "pl" or "ps1" or "powershell";
 
-    private static bool IsKeyword(ReadOnlySpan<char> word)
-    {
-        foreach (string keyword in Keywords)
-        {
-            if (word.SequenceEqual(keyword))
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
+    // The words of all those languages together. A pattern and not a list gone through, as it goes by the word's length
+    // and letters: every word of a file is asked about as it opens, and most are none of these.
+    private static bool IsKeyword(ReadOnlySpan<char> word) =>
+        word is "abstract" or "and" or "as" or "async" or "await" or "break" or "case" or "catch" or "class"
+            or "const" or "continue" or "def" or "default" or "defer" or "delete" or "do" or "elif" or "else"
+            or "enum" or "export" or "extends" or "false" or "final" or "finally" or "fn" or "for" or "from" or "func"
+            or "function" or "go" or "if" or "impl" or "implements" or "import" or "in" or "instanceof" or "interface"
+            or "is" or "let" or "match" or "mod" or "module" or "mut" or "namespace" or "new" or "nil" or "None"
+            or "not" or "null" or "or" or "override" or "package" or "private" or "protected" or "pub" or "public"
+            or "readonly" or "return" or "self" or "static" or "struct" or "super" or "switch" or "this" or "throw"
+            or "trait" or "True" or "False" or "true" or "try" or "type" or "typeof" or "undefined" or "use"
+            or "using" or "var" or "virtual" or "void" or "while" or "with" or "yield" or "fi" or "then" or "done"
+            or "esac" or "echo" or "local";
 
     private static int LineLength(ReadOnlySpan<char> rest)
     {

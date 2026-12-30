@@ -281,6 +281,7 @@ internal struct SpanDesc
     public bool IsParagraph;  // Paragraph(): its text is its spans' text, shaped and broken as one
     public long SpansVersion; // Paragraph(StyledText, looks): the same text and looks as last render, which
     public bool SpansKept;    // the paragraph keeps the spans of, so none were given
+    public bool ContinuesText; // ContinuesText(): one text with the paragraph before it
     public bool IsSpan;       // Span(): a styled run of the enclosing paragraph
     public sbyte Script;      // Superscript() 1, Subscript() -1: a span lifted or lowered, and smaller
 }

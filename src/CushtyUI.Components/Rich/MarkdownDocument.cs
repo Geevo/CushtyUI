@@ -65,6 +65,30 @@ public sealed class MarkdownPart
     /// <summary>A code block's language, the first word of its info string ("ts"), or "".</summary>
     public string Language { get; private init; } = "";
 
+    // The code as it's drawn: read as it first is, from what the block read before it in its place had.
+    internal CodeText CodeText
+    {
+        get
+        {
+            _codeText ??= CodeText.Read(Code, Language, _codeBefore);
+            _codeBefore = null;
+            return _codeText;
+        }
+    }
+
+    private CodeText? _codeText;
+    private CodeText? _codeBefore;
+
+    // This part stands where before stood: the same element, its code's lines kept.
+    internal void TakePlaceOf(MarkdownPart before)
+    {
+        Key = before.Key;
+        if (Kind == MarkdownPartKind.Code && before.Kind == Kind && before.Language == Language && before != this)
+        {
+            _codeBefore = before._codeText ?? before._codeBefore;
+        }
+    }
+
     /// <summary>The table of a <see cref="MarkdownPartKind.Table"/> part.</summary>
     public MarkdownTable? Table { get; private init; }
 
@@ -207,7 +231,7 @@ public sealed class MarkdownDocument
             int same = Math.Min(document._parts.Count, previous._parts.Count);
             for (int index = 0; index < same; index++)
             {
-                document._parts[index].Key = previous._parts[index].Key;
+                document._parts[index].TakePlaceOf(previous._parts[index]);
             }
         }
 
