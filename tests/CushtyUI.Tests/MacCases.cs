@@ -17,6 +17,8 @@ internal static partial class MacCases
             nameof(TerminatedApp) => new TerminatedApp(),
             nameof(MinimizedApp) => new MinimizedApp(),
             nameof(LockedApp) => new LockedApp(),
+            nameof(HiddenApp) => new HiddenApp(),
+            nameof(HiddenFullScreenApp) => new HiddenFullScreenApp(),
             _ => throw new ArgumentException($"no case {name}"),
         };
         int exit = DesktopHost.Run(
@@ -156,6 +158,8 @@ internal static partial class MacCases
 
         protected sealed override void Render() => Spinner(label: "Working");
 
+        protected void Note(string seen) => _drawn.Add(seen);
+
         protected async Task Count()
         {
             long before = Context.PresentedFrame;
@@ -180,6 +184,57 @@ internal static partial class MacCases
             MacObject.TellLocked(false);
             await Task.Delay(1000);
             await Count();
+            Quit();
+        }
+    }
+
+    // On screen with a dialog over it, hidden, and brought back by a click on the Dock's icon.
+    private sealed partial class HiddenApp : SpinnerApp
+    {
+        public HiddenApp() => Post(HideCommand);
+
+        [Command]
+        private async void Hide()
+        {
+            var over = new WindowOptions { Title = "Second", Width = 300, Height = 200 };
+            AppWindow dialog = OpenWindow(new SecondApp(), over);
+            await Task.Delay(1500);
+            await Count();
+            long held = MacObject.GpuBytes();
+            Window.Hide();
+            await Task.Delay(1500);
+            await Count();
+            Note(MacObject.GpuBytes() < held * 3 / 4 ? "given back" : $"{MacObject.GpuBytes()} of {held} kept");
+            Note(Window.IsVisible || dialog.IsVisible ? "seen" : "unseen");
+            MacObject.ClickDockIcon();
+            await Task.Delay(1500);
+            await Count();
+            Note(Window.IsVisible && dialog.IsVisible ? "seen" : "unseen");
+            Quit();
+        }
+    }
+
+    // Hidden while full screen: out of the space it had, and back in one as it's shown.
+    private sealed partial class HiddenFullScreenApp : SpinnerApp
+    {
+        public HiddenFullScreenApp() => Post(HideCommand);
+
+        [Command]
+        private async void Hide()
+        {
+            const int Animation = 3000;
+            await Task.Delay(1000);
+            Window.State = WindowState.FullScreen;
+            await Task.Delay(Animation);
+            Note($"{Window.State}");
+            Window.Hide();
+            await Task.Delay(Animation);
+            await Count();
+            Note(Window.IsVisible ? "seen" : "unseen");
+            Window.Show();
+            await Task.Delay(Animation);
+            await Count();
+            Note($"{Window.State}");
             Quit();
         }
     }

@@ -439,6 +439,11 @@ internal sealed class DesktopLoop : IDisposable
             if (window.Window.IsShown)
             {
                 window.Render.Shown();
+                if (window.DrawsAfterBatch)
+                {
+                    window.DrawsAfterBatch = false;
+                    window.Render.ResumeDrawing();
+                }
             }
 
             window.HadEvents = false;

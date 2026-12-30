@@ -264,6 +264,12 @@ internal sealed unsafe partial class CocoaWindow : IPlatformWindow
     {
         if (Of(self) is { } window)
         {
+            if (window._hidesOutOfFullScreen)
+            {
+                window._hidesOutOfFullScreen = false;
+                window.Hide();
+            }
+
             window.Enqueue(PlatformEventKind.WindowStateChanged);
         }
     }
@@ -579,6 +585,7 @@ internal sealed unsafe partial class CocoaWindow : IPlatformWindow
     {
         if (IsShown)
         {
+            _hidesOutOfFullScreen = _fullScreenAsShown = false; // on its way out of full screen, and wanted after all
             return;
         }
 
@@ -595,6 +602,34 @@ internal sealed unsafe partial class CocoaWindow : IPlatformWindow
 
         IsShown = true;
         QueueSizeChange(force: true);
+        if (_fullScreenAsShown)
+        {
+            _fullScreenAsShown = false;
+            SetState(WindowState.FullScreen);
+        }
+    }
+
+    // Hidden while full screen: off the screen once it has left full screen, which it is shown in again.
+    private bool _hidesOutOfFullScreen, _fullScreenAsShown;
+
+    public void Hide()
+    {
+        if (!IsShown)
+        {
+            return;
+        }
+
+        if (IsFullScreen)
+        {
+            // Ordered out while full screen, AppKit leaves the space it had, all black.
+            _hidesOutOfFullScreen = _fullScreenAsShown = true;
+            SetState(WindowState.Normal);
+            return;
+        }
+
+        IsShown = false;
+        Objc.Call(_window, Objc.Sel("orderOut:"), 0);
+        Enqueue(PlatformEventKind.WindowStateChanged);
     }
 
     public void Raise()

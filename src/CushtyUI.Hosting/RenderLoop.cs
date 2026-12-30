@@ -183,6 +183,76 @@ internal sealed class RenderLoop
         }
     }
 
+    // A hidden window: the app asks for the loop to stop drawing, then, once the window is off the screen, for what is
+    // as large as it to go, and the loop follows between frames.
+    private const int Drawing = 0, Stopped = 1, Released = 2;
+    private volatile int _restAsked;
+    private volatile int _rest;
+
+    /// <summary>Set before <see cref="Begin"/> for a window that opens hidden: nothing is drawn until
+    /// <see cref="ResumeDrawing"/>.</summary>
+    public bool StartsHidden
+    {
+        init => _rest = _restAsked = value ? Stopped : Drawing;
+    }
+
+    /// <summary>Nothing is drawn into the window, nor will be until <see cref="ResumeDrawing"/>.</summary>
+    public bool HasStoppedDrawing => _ended || _rest != Drawing;
+
+    /// <summary>
+    /// The window is about to be hidden: no frame after the one being drawn. The loop goes on taking what the app
+    /// commits, and wakes the app once it has stopped (<see cref="HasStoppedDrawing"/>).
+    /// </summary>
+    public void StopDrawing() => AskToRest(Stopped);
+
+    /// <summary>The window is off the screen: lets go of what is as large as it.</summary>
+    public void ReleaseWindowSized() => AskToRest(Released);
+
+    /// <summary>
+    /// Draws again, the whole window at once. <see cref="PresentedPixelSize"/> is nothing until that frame is done.
+    /// </summary>
+    public void ResumeDrawing()
+    {
+        if (HasStoppedDrawing)
+        {
+            Volatile.Write(ref _presentedSize, 0);
+        }
+
+        AskToRest(Drawing);
+    }
+
+    private void AskToRest(int rest)
+    {
+        // Woken inside the gate: the queue goes with the window, once the loop is over.
+        lock (_surfaceGate)
+        {
+            if (!_ended)
+            {
+                _restAsked = rest;
+                _queue.Wake();
+            }
+        }
+    }
+
+    private void FollowRest(IRenderer renderer)
+    {
+        int asked = _restAsked;
+        if (asked == Released)
+        {
+            renderer.ReleaseWindowSized();
+        }
+        else if (asked == Drawing)
+        {
+            _compositor.Invalidate();
+        }
+
+        _rest = asked;
+        if (asked == Stopped)
+        {
+            NotifyPresentation();
+        }
+    }
+
     // The window's surface, taken from the loop and given back by another thread (TakeSurface, GiveSurface).
     private readonly Lock _surfaceGate = new();
     private readonly ManualResetEventSlim _surfaceChanged = new(true);
@@ -569,6 +639,11 @@ internal sealed class RenderLoop
                 ChangeSurface(renderer);
             }
 
+            if (_rest != _restAsked)
+            {
+                FollowRest(renderer);
+            }
+
             // 1. Apply pending commands (cheap; no app code runs here).
             _pendingInput = Drain(renderer, _pendingInput);
 
@@ -578,6 +653,12 @@ internal sealed class RenderLoop
             {
                 Stats.DeferredForBatch++;
                 _queue.WaitForWork();
+                continue;
+            }
+
+            if (_rest != Drawing)
+            {
+                Idle();
                 continue;
             }
 
@@ -658,7 +739,9 @@ internal sealed class RenderLoop
         }
 
         double idleNow = _clock.Now;
-        double deadline = Math.Min(_compositor.NextDeadline(idleNow), idleNow + frameWakeIn);
+        // A hidden window's caret doesn't blink, so nothing wakes it but the app.
+        double nextTimer = _rest == Drawing ? _compositor.NextDeadline(idleNow) : double.PositiveInfinity;
+        double deadline = Math.Min(nextTimer, idleNow + frameWakeIn);
         if (double.IsPositiveInfinity(deadline))
         {
             _queue.WaitForWork();
@@ -1013,7 +1096,7 @@ internal sealed class RenderLoop
     private double FrameWakeIn()
     {
         // Minimised, a page rendering every frame waits to be shown, as a browser's requestAnimationFrame does.
-        if (_compositor.IsHidden || !_snapshot.FrameWakeDue(_queue.Taken))
+        if (_rest != Drawing || _compositor.IsHidden || !_snapshot.FrameWakeDue(_queue.Taken))
         {
             return double.PositiveInfinity;
         }

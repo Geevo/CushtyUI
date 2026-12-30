@@ -31,6 +31,15 @@ public sealed class MacWindowTests
         await Assert.That(await Run("MinimizedApp")).IsEqualTo("drawn, still, drawn");
 
     [Test]
+    public async Task AHiddenWindowGivesItsMemoryBackAndTheDocksIconShowsIt() =>
+        await Assert.That(await Run("HiddenApp")).IsEqualTo("drawn, still, given back, unseen, drawn, seen");
+
+    [Test]
+    public async Task AFullScreenWindowIsHiddenOutOfItsSpaceAndShownInOne() =>
+        await Assert.That(await Run("HiddenFullScreenApp"))
+            .IsEqualTo("FullScreen, still, unseen, drawn, FullScreen");
+
+    [Test]
     public async Task ALockedScreenDrawsNothing() =>
         await Assert.That(await Run("LockedApp")).IsEqualTo("drawn, still, drawn");
 }

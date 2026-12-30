@@ -520,7 +520,7 @@ internal static unsafe class WindowMove
         }
 
         uint caps = *(uint*)(data + DataCaps);
-        return caps > (uint)WindowCapabilities.All ? null : (WindowCapabilities)caps;
+        return caps > byte.MaxValue ? null : (WindowCapabilities)caps;
     }
 
     /// <summary>

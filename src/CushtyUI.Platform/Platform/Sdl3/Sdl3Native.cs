@@ -285,6 +285,9 @@ internal static unsafe partial class Sdl
     public static partial byte SDL_ShowWindow(nint window);
 
     [LibraryImport(Lib)]
+    public static partial byte SDL_HideWindow(nint window);
+
+    [LibraryImport(Lib)]
     public static partial byte SDL_SetWindowTitle(nint window, byte* title);
 
     [LibraryImport(Lib)]

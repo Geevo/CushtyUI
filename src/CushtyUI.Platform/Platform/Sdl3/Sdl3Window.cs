@@ -1128,6 +1128,12 @@ internal sealed unsafe class Sdl3Window : IPlatformWindow, IWindowsFrameOwner
         NoteShown();
     }
 
+    public void Hide()
+    {
+        Sdl.SDL_HideWindow(Handle);
+        IsShown = false;
+    }
+
     // SDL says a window is shown when it has only put it off until its parent is, so on Wayland this asks for the
     // surface SDL makes as it shows one. SDL has taken that surface's first configure whenever it returns to us.
     private void NoteShown()

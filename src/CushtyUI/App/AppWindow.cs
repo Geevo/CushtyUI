@@ -54,6 +54,13 @@ public sealed record WindowOptions
     /// </summary>
     public WindowState State { get; init; }
 
+    /// <summary>
+    /// Whether it's on screen as it opens. False makes it and starts its app, timers and background work included, and
+    /// leaves it out of sight, without taking the keyboard, until <see cref="AppWindow.Show"/>: an app started at
+    /// login, say, that waits in the background. Always on screen on Android and in a browser.
+    /// </summary>
+    public bool Visible { get; init; } = true;
+
     /// <summary>Whether the person can resize it.</summary>
     public bool Resizable { get; init; } = true;
 
@@ -138,6 +145,8 @@ internal interface IWindowSystem
     void Raise(AppWindow window);
     /// <summary>Carries out the window's requests (state, bounds, on top) after the current batch of events.</summary>
     void Apply(AppWindow window);
+    /// <summary>Hides the window and those it owns, or shows them again. Between batches.</summary>
+    void SetVisible(AppWindow window, bool visible);
 }
 
 
@@ -159,6 +168,7 @@ public sealed class AppWindow
     private WindowState? _wantState;
     private WindowBounds? _wantBounds;
     private bool? _wantTopMost;
+    private bool? _wantVisible;
 
     // What the app last heard of the window: a change is told to OnWindowChanged and renders the views again.
     private WindowLook _heard;
@@ -412,12 +422,42 @@ public sealed class AppWindow
     }
 
     /// <summary>
+    /// On screen, minimised included: false from <see cref="Hide"/>, or opening with
+    /// <see cref="WindowOptions.Visible"/> false, until <see cref="Show"/>.
+    /// </summary>
+    public bool IsVisible => IsOpen && (Controls?.IsVisible ?? true);
+
+    /// <summary>
+    /// Takes the window off the screen and the task bar or Dock and keeps it open: the app, its timers and background
+    /// work go on, and its page keeps its state. It draws nothing meanwhile and gives back the memory it was drawn
+    /// with. The windows it owns are hidden with it. A modal window can't be hidden by itself: close it.
+    /// </summary>
+    /// <remarks>
+    /// The app needs a way to <see cref="Show"/> it again, such as an icon by the clock. On macOS a click on the app's
+    /// Dock icon shows it.
+    /// </remarks>
+    public void Hide()
+    {
+        if (!Options.Modal)
+        {
+            Request(ref _wantVisible, false);
+        }
+    }
+
+    /// <summary>
+    /// Puts a hidden window back on screen, at the size and in the state it had (and the place, but on Wayland, where
+    /// the desktop places windows), in front and with the keyboard, with the windows hidden with it. One that is on
+    /// screen comes to the front, as with <see cref="Raise"/>.
+    /// </summary>
+    public void Show() => Request(ref _wantVisible, true);
+
+    /// <summary>
     /// Brings the window to the front and asks for the keyboard. The system may only flash it: Windows lets an app
-    /// take the foreground only while it has it or just had input.
+    /// take the foreground only while it has it or just had input. A hidden window stays hidden: <see cref="Show"/>.
     /// </summary>
     public void Raise()
     {
-        if (IsOpen)
+        if (IsVisible)
         {
             _system?.Raise(this);
         }
@@ -463,12 +503,22 @@ public sealed class AppWindow
             controls.SetTopMost(topMost);
         }
 
-        if (_wantState is { } state && state != controls.State)
+        (_wantBounds, _wantTopMost) = (null, null);
+        if (_wantVisible is { } visible)
         {
-            controls.SetState(state);
+            _wantVisible = null;
+            _system?.SetVisible(this, visible);
         }
 
-        (_wantState, _wantBounds, _wantTopMost) = (null, null, null);
+        // Asking the system for a state shows the window: a hidden one takes it as it's shown.
+        if (_wantState is { } state && controls.IsVisible)
+        {
+            _wantState = null;
+            if (state != controls.State)
+            {
+                controls.SetState(state);
+            }
+        }
     }
 
     /// <summary>What changed since the app last heard (nothing the first time: that is how it opened).</summary>
@@ -484,7 +534,7 @@ public sealed class AppWindow
         }
 
         var look = new WindowLook(
-            State, bounds, IsActive, _screenName, scale, TopMost, Capabilities, IsResizing, IsBlurred,
+            State, bounds, IsActive, _screenName, scale, TopMost, Capabilities, IsResizing, IsBlurred, IsVisible,
             Known: true);
         WindowLook heard = _heard;
         _heard = look;
@@ -507,6 +557,7 @@ public sealed class AppWindow
         changes |= look.Capabilities != heard.Capabilities ? WindowChanges.Capabilities : WindowChanges.None;
         changes |= look.IsResizing != heard.IsResizing ? WindowChanges.Resizing : WindowChanges.None;
         changes |= look.IsBlurred != heard.IsBlurred ? WindowChanges.Blurred : WindowChanges.None;
+        changes |= look.IsVisible != heard.IsVisible ? WindowChanges.Visible : WindowChanges.None;
         return changes;
     }
 
@@ -520,5 +571,6 @@ public sealed class AppWindow
         WindowCapabilities Capabilities,
         bool IsResizing,
         bool IsBlurred,
+        bool IsVisible,
         bool Known);
 }

@@ -77,6 +77,9 @@ internal interface IWindowControls
     /// </summary>
     WindowBounds RestoredBounds => default;
 
+    /// <summary>Whether the window is on screen, minimised included, and not hidden by the app.</summary>
+    bool IsVisible => true;
+
     void Minimize();
     /// <summary>Maximises the window, or restores it when it is maximised.</summary>
     void ToggleMaximize();
@@ -216,7 +219,7 @@ internal interface IWindowControls
 /// offers a control only where its flag is set: a request without one does nothing.
 /// </summary>
 [Flags]
-public enum WindowCapabilities : byte
+public enum WindowCapabilities : ushort
 {
     /// <summary>Nothing.</summary>
     None = 0,
@@ -236,8 +239,10 @@ public enum WindowCapabilities : byte
     Resize = 64,
     /// <summary>The window can ask for the user's attention (<c>RequestAttention</c>).</summary>
     Attention = 128,
+    /// <summary>The window can be hidden and shown again (not on Android, nor in a browser).</summary>
+    Hide = 256,
     /// <summary>Everything.</summary>
-    All = WindowMenu | Maximize | FullScreen | Minimize | Position | TopMost | Resize | Attention,
+    All = WindowMenu | Maximize | FullScreen | Minimize | Position | TopMost | Resize | Attention | Hide,
 }
 
 /// <summary>What changed about a window since the app last heard (<c>OnWindowChanged</c>).</summary>
@@ -272,6 +277,8 @@ public enum WindowChanges : ushort
     Resizing = 256,
     /// <summary>The blurred desktop shows through it, or no longer (<c>Window.IsBlurred</c>).</summary>
     Blurred = 512,
+    /// <summary>It was hidden or shown (<c>Window.IsVisible</c>).</summary>
+    Visible = 1024,
 }
 
 /// <summary>Why a window is being asked to close (<c>OnCloseRequested</c>).</summary>

@@ -395,6 +395,11 @@ internal sealed unsafe class X11Window : IPlatformWindow
     // _NET_WM_STATE changed: maximized and full screen windows have no shadow's margin.
     private void ReadState()
     {
+        if (_withdrawn)
+        {
+            return;
+        }
+
         uint[] states = X11Connection.ReadAtoms(Handle, X11Atoms.NetWmState);
         bool maximized = states.Contains(X11Atoms.NetWmStateMaximizedVert)
             && states.Contains(X11Atoms.NetWmStateMaximizedHorz);
@@ -624,6 +629,7 @@ internal sealed unsafe class X11Window : IPlatformWindow
         }
 
         SetInitialState();
+        _withdrawn = false;
         Xcb.xcb_map_window(X11Connection.Connection, Handle);
         Xcb.xcb_flush(X11Connection.Connection);
         long deadline = Stopwatch.GetTimestamp() + Stopwatch.Frequency;
@@ -634,6 +640,44 @@ internal sealed unsafe class X11Window : IPlatformWindow
 
         IsShown = true;
         QueueSizeChange(force: true);
+    }
+
+    // Hidden by the app: the window manager has taken its state off it, which is put back as it's shown.
+    private bool _withdrawn;
+
+    public void Hide()
+    {
+        if (!IsShown)
+        {
+            return;
+        }
+
+        WindowBounds bounds = Bounds;
+        bool floating = !_maximized && !_fullscreen;
+        (IsShown, _mapped, _withdrawn) = (false, false, true);
+        Xcb.xcb_unmap_window(X11Connection.Connection, Handle);
+        TellWithdrawn();
+        if (floating)
+        {
+            // It comes back where it was, not where the window manager would put a new window.
+            SetBounds(bounds);
+        }
+
+        Xcb.xcb_flush(X11Connection.Connection);
+    }
+
+    // ICCCM 4.1.4: a window is withdrawn, not minimised, by unmapping it and saying so to the root as well, which
+    // reaches a window manager that had it unmapped already.
+    private void TellWithdrawn()
+    {
+        const byte UnmapNotify = 18;
+        const uint SubstructureNotifyRedirect = 0x80000 | 0x100000;
+        byte* notice = stackalloc byte[32];
+        new Span<byte>(notice, 32).Clear();
+        notice[0] = UnmapNotify;
+        *(uint*)(notice + 4) = X11Connection.Root;
+        *(uint*)(notice + 8) = Handle;
+        Xcb.xcb_send_event(X11Connection.Connection, 0, X11Connection.Root, SubstructureNotifyRedirect, notice);
     }
 
     // _NET_WM_STATE before the window is mapped: the window manager reads it as the window's first state.
@@ -656,6 +700,12 @@ internal sealed unsafe class X11Window : IPlatformWindow
         {
             states.Add(X11Atoms.NetWmStateAbove);
             _above = false; // known once the window manager says so
+        }
+
+        if (_fullscreen)
+        {
+            states.Add(X11Atoms.NetWmStateFullscreen);
+            _fullscreen = false; // known once the window manager says so
         }
 
         if (states.Count > 0)

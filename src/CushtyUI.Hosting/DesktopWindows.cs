@@ -21,6 +21,16 @@ internal sealed class DesktopWindow
     public FontRasterizer? Rasterizer;
     /// <summary>Events for it arrived in this batch (it publishes even if it sent nothing).</summary>
     public bool HadEvents;
+    /// <summary>Kept off the screen, by the app or because its owner is (<see cref="WindowVisibility"/>).</summary>
+    public bool Concealed;
+    /// <summary>Concealed because its owner is: shown again with it.</summary>
+    public bool HiddenWithOwner;
+    /// <summary>To leave the screen once the frame on its way is done.</summary>
+    public bool Leaving;
+    /// <summary>It has been on screen: it comes back as it was, not as it was asked to open.</summary>
+    public bool WasShown;
+    /// <summary>On screen again, to be drawn once the batch that has its size is over (Wayland).</summary>
+    public bool DrawsAfterBatch;
     public AppBase App => Handle.App;
 }
 
@@ -53,6 +63,9 @@ internal sealed class DesktopWindows(
 
     /// <summary>Every window's semantic tree as one, for the accessibility bridge.</summary>
     public WindowSemantics Semantics { get; } = new();
+
+    /// <summary>Shows and hides them.</summary>
+    public WindowVisibility Visibility => field ??= new WindowVisibility(Open);
 
     /// <summary>What closed windows' apps still run.</summary>
     public UnfinishedWork Unfinished { get; } = new();
@@ -175,7 +188,7 @@ internal sealed class DesktopWindows(
         }
     }
 
-    public DesktopWindow Create(AppWindow handle, bool show)
+    public DesktopWindow Create(AppWindow handle)
     {
         using CocoaPool pool = DesktopPlatform.OpenPool(); // a first render can be before the loop's batches
         WindowOptions options = handle.Options;
@@ -243,9 +256,12 @@ internal sealed class DesktopWindows(
         FontRasterizer? rasterizer = _fonts?.CreateRasterizer(); // render-thread only
         NativeSurface surface = window.GetNativeSurface();
         DesktopOptions renderOptions = handle.IsMain ? _options : _options with { LiveStats = false };
+        bool ownerConcealed = handle.IsOwned && Find(handle.Parent!) is { Concealed: true };
+        bool concealed = (!options.Visible || ownerConcealed) && handle.Can(WindowCapabilities.Hide);
         var render = new RenderLoop(queue, snapshot, _clock, surface, renderOptions, rasterizer)
         {
             WaitsUntilShown = window.DrawsOnlyOnceShown,
+            StartsHidden = concealed,
         };
         render.PresentationChanged = window.Wake; // one delegate, created once
         render.BeforePresent = window.BeforePresent;
@@ -322,15 +338,12 @@ internal sealed class DesktopWindows(
             Render = render,
             Surface = surface,
             Rasterizer = rasterizer,
+            Concealed = concealed,
+            HiddenWithOwner = ownerConcealed && options.Visible,
         };
         Open.Add(made);
         FollowWaker();
         Semantics.Add(handle);
-        if (show)
-        {
-            ShowAsAsked(made);
-        }
-
         return made;
     }
 
@@ -364,20 +377,6 @@ internal sealed class DesktopWindows(
 
         window.SetBounds(new WindowBounds(x, y, width, height));
         LayOut(width, height);
-    }
-
-    /// <summary>
-    /// Shows a window made hidden, in the state it was asked to open in: maximised as it's shown, minimised or full
-    /// screen asked for once it is.
-    /// </summary>
-    public static void ShowAsAsked(DesktopWindow made)
-    {
-        made.Window.Show();
-        WindowState state = made.Handle.Options.State;
-        if (state is WindowState.Minimized or WindowState.FullScreen)
-        {
-            made.Window.SetState(state);
-        }
     }
 
     // Where a window opens: where it was asked to, else centred over its opener where that says where it is (the
@@ -433,6 +432,14 @@ internal sealed class DesktopWindows(
 
     void IWindowSystem.Raise(AppWindow window) => Find(window)?.Window.Raise();
 
+    void IWindowSystem.SetVisible(AppWindow window, bool visible)
+    {
+        if (Find(window) is { } found)
+        {
+            Visibility.Set(found, visible);
+        }
+    }
+
     void IWindowSystem.Apply(AppWindow window)
     {
         if (!_toApply.Contains(window))
@@ -450,6 +457,7 @@ internal sealed class DesktopWindows(
         }
 
         _toApply.Clear();
+        Visibility.Follow();
         for (int i = 0; i < _toClose.Count; i++)
         {
             CloseTree(_toClose[i]);
@@ -472,7 +480,7 @@ internal sealed class DesktopWindows(
 
             try
             {
-                Create(handle, show: true);
+                Visibility.Open(Create(handle));
             }
             catch (Exception error)
             {

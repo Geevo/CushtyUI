@@ -56,8 +56,12 @@ internal static unsafe class CocoaApp
 
         nint pool = Objc.PoolPush();
         App = Objc.Send(Objc.Class("NSApplication"), Objc.Sel("sharedApplication"));
-        const nint Regular = 0; // NSApplicationActivationPolicyRegular: a Dock icon and a menu bar
-        Objc.Send(App, Objc.Sel("setActivationPolicy:"), Regular);
+        if (!IsAgent())
+        {
+            const nint Regular = 0; // NSApplicationActivationPolicyRegular: a Dock icon and a menu bar
+            Objc.Send(App, Objc.Sel("setActivationPolicy:"), Regular);
+        }
+
         // No tabs of windows, and no View menu items AppKit would add for them.
         Objc.Call(Objc.Class("NSWindow"), Objc.Sel("setAllowsAutomaticWindowTabbing:"), 0);
         s_delegate = Objc.Send(Objc.Send(AppDelegateClass(), Sels.Alloc), Sels.Init);
@@ -139,7 +143,24 @@ internal static unsafe class CocoaApp
     }
 
     [UnmanagedCallersOnly]
-    private static byte Reopen(nint self, nint selector, nint sender, byte visible) => 1;
+    private static byte Reopen(nint self, nint selector, nint sender, byte visible)
+    {
+        // The Dock icon was clicked, or the app opened again: a window the app hid is wanted back.
+        foreach (CocoaWindow window in Windows)
+        {
+            window.Enqueue(PlatformEventKind.Reopened);
+        }
+
+        return 1;
+    }
+
+    // An app whose bundle says it lives without a Dock icon (LSUIElement), as one that waits by the clock does.
+    private static bool IsAgent()
+    {
+        nint bundle = Objc.Send(Objc.Class("NSBundle"), Objc.Sel("mainBundle"));
+        nint value = Objc.Send(bundle, Objc.Sel("objectForInfoDictionaryKey:"), Objc.String("LSUIElement"));
+        return value != 0 && Objc.SendBool(value, Objc.Sel("boolValue"));
+    }
 
     // Light or dark, as the system says it now: AppleInterfaceStyle is "Dark" while dark, unset while light.
     private static void WatchTheme()

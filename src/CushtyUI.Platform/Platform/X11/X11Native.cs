@@ -59,6 +59,9 @@ internal static unsafe partial class Xcb
     public static partial uint xcb_map_window(nint connection, uint window);
 
     [LibraryImport(Library)]
+    public static partial uint xcb_unmap_window(nint connection, uint window);
+
+    [LibraryImport(Library)]
     public static partial uint xcb_destroy_window(nint connection, uint window);
 
     [LibraryImport(Library)]

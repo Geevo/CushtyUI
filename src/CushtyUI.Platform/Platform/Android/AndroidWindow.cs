@@ -64,6 +64,11 @@ internal sealed class AndroidWindow : IPlatformWindow
 
     public static bool PollAny(out PlatformEvent platformEvent) => AndroidActivity.PollAny(out platformEvent);
 
+    /// <summary>Nothing: Android shows an app's one window, and takes it away itself.</summary>
+    public void Hide()
+    {
+    }
+
     public void Show()
     {
         IsShown = true;
