@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using CushtyUI.Rendering;
 using CushtyUI.Scene;
 
@@ -266,6 +267,41 @@ internal sealed unsafe partial class D3D11Renderer
         _sceneWidth = width;
         _sceneHeight = height;
         MakeTexture(ref _sceneTexture, width, height, 1, _format, target: true);
+    }
+
+    public void ReleaseWindowSized()
+    {
+        if (_gpu == null)
+        {
+            return;
+        }
+
+        ClearState();
+        _targetTexture?.Release();
+        _sceneTexture?.Release();
+        _sceneWidth = _sceneHeight = 0;
+        ReleaseBackdropTextures();
+        _backdropTexture?.Release();
+        ReleaseLayerTextures();
+        LayerHook.Drawing?.Released(this);
+        ReleaseSwapChain();
+        Flush(); // the driver keeps them until it gets to it, and nothing else will be drawn to make it
+        TrimDriver();
+        _needsReconfigure = true;
+    }
+
+    // The driver keeps memory of its own to draw the next frame sooner: with none coming, it lets that go too.
+    private void TrimDriver()
+    {
+        Guid id = new(0x6007896c, 0x3244, 0x4afd, 0xbf, 0x18, 0xa6, 0xd3, 0xbe, 0xda, 0x50, 0x23); // IDXGIDevice3
+        if (Marshal.QueryInterface(_gpu!.Device, in id, out nint dxgi) < 0)
+        {
+            return;
+        }
+
+        const int Trim = 17;
+        ((delegate* unmanaged[Stdcall]<nint, void>)Native.Table(dxgi)[Trim])(dxgi);
+        Native.Release(ref dxgi);
     }
 
     private void ReleaseDeviceResources()

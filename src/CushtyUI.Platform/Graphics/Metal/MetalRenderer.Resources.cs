@@ -242,6 +242,38 @@ internal sealed unsafe partial class MetalRenderer
         MakeTexture(ref _sceneTexture, width, height, 1, _format, target: true);
     }
 
+    public void ReleaseWindowSized()
+    {
+        if (_gpu == null)
+        {
+            return;
+        }
+
+        nint pool = ObjC.PoolPush();
+        Commit();
+        for (int slot = 0; slot < FramesInFlight; slot++)
+        {
+            WaitForSlot(slot);
+        }
+
+        ReleaseDrawable();
+        LeaveLayers();
+        if (!IsOffscreen)
+        {
+            // The layer keeps its drawables for as long as it has a device; the next frame gives it one again.
+            ObjC.Call(_native.Window, Sel.SetDevice, 0);
+        }
+
+        ObjC.Release(ref _targetTexture);
+        ObjC.Release(ref _sceneTexture);
+        _sceneWidth = _sceneHeight = 0;
+        ReleaseBackdropTextures();
+        ObjC.Release(ref _backdropTexture);
+        ReleaseLayerTextures();
+        _needsReconfigure = true;
+        ObjC.PoolPop(pool);
+    }
+
     private void ReleaseDeviceResources()
     {
         if (_gpu == null)

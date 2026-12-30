@@ -139,4 +139,13 @@ internal interface IRenderer : IDisposable
     /// lose theirs: Vulkan's, on Android.
     /// </summary>
     void ChangeSurface(NativeSurface? surface) => throw new NotSupportedException();
+
+    /// <summary>
+    /// Lets go of what is as large as the window (its frames on the way to the screen, and the textures glass and
+    /// faded groups are drawn in) while the window is hidden, for days perhaps. The next frame makes them again. The
+    /// device and all else that's on it stay. Between frames; a renderer that isn't used for apps' windows keeps them.
+    /// </summary>
+    void ReleaseWindowSized()
+    {
+    }
 }

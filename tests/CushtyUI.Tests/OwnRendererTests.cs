@@ -221,6 +221,26 @@ public class OwnRendererTests
         await Assert.That(LargestDifference(before, host.Capture())).IsEqualTo(0);
     }
 
+    // What a hidden window gives back is made again, all of it, by the first frame after.
+    [Test]
+    [NotInParallel("gles")]
+    [Arguments(RendererBackend.D3D11)]
+    [Arguments(RendererBackend.Vulkan)]
+    [Arguments(RendererBackend.Gles)]
+    [Arguments(RendererBackend.Metal)]
+    public async Task ItDrawsTheSameAfterLettingGoOfWhatIsAsLargeAsTheWindow(RendererBackend backend)
+    {
+        SkipWithout(backend);
+        using FontLibrary fonts = Headless.BundledFonts();
+        using HeadlessHost host = Open(Scene(), fonts, backend);
+        RgbaImage before = host.Capture();
+        for (int i = 0; i < 2; i++)
+        {
+            host.Renderer!.ReleaseWindowSized();
+            await Assert.That(LargestDifference(before, host.Capture())).IsEqualTo(0);
+        }
+    }
+
     [Test]
     [NotInParallel]
     [Arguments(RendererBackend.D3D11)]
