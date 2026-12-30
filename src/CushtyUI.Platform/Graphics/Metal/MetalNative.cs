@@ -193,7 +193,8 @@ internal static class Sel
     public static nint Name, NewCommandQueue, NewLibrary, NewFunction, NewPipeline, NewBuffer, NewBufferWithBytes;
     public static nint NewTexture, NewSampler, Contents, Count, ObjectAtIndex, IsLowPower, IsRemovable;
     public static nint CommandBuffer, RenderEncoder, BlitEncoder, Commit, WaitUntilCompleted, Status, Error, Code;
-    public static nint PresentDrawable, EndEncoding, SetPipeline, SetVertexBytes, SetVertexBuffer, SetFragmentBytes;
+    public static nint PresentDrawable, Present, EndEncoding, SetPipeline, SetVertexBytes, SetVertexBuffer;
+    public static nint SetFragmentBytes;
     public static nint SetFragmentBuffer, SetFragmentTexture, SetFragmentSampler, SetViewport, SetScissor, Draw;
     public static nint CopyBufferToTexture, CopyTextureToBuffer, CopyTextureToTexture;
     public static nint TextureDescriptor, SetTextureType, SetArrayLength, SetUsage, SetStorageMode;
@@ -237,6 +238,7 @@ internal static class Sel
         Error = ObjC.Selector("error");
         Code = ObjC.Selector("code");
         PresentDrawable = ObjC.Selector("presentDrawable:");
+        Present = ObjC.Selector("present");
         EndEncoding = ObjC.Selector("endEncoding");
         SetPipeline = ObjC.Selector("setRenderPipelineState:");
         SetVertexBytes = ObjC.Selector("setVertexBytes:length:atIndex:");

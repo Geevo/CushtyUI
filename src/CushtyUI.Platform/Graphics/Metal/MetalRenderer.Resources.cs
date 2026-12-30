@@ -257,13 +257,17 @@ internal sealed unsafe partial class MetalRenderer
         }
 
         ReleaseDrawable();
-        LeaveLayers();
         if (!IsOffscreen)
         {
-            // The layer keeps its drawables for as long as it has a device; the next frame gives it one again.
-            ObjC.Call(_native.Window, Sel.SetDevice, 0);
+            ReleaseDrawables(_native.Window);
         }
 
+        if (_overLayer != 0)
+        {
+            ReleaseDrawables(_overLayer);
+        }
+
+        LeaveLayers();
         ObjC.Release(ref _targetTexture);
         ObjC.Release(ref _sceneTexture);
         _sceneWidth = _sceneHeight = 0;
@@ -272,6 +276,18 @@ internal sealed unsafe partial class MetalRenderer
         ReleaseLayerTextures();
         _needsReconfigure = true;
         ObjC.PoolPop(pool);
+    }
+
+    // A layer keeps its drawables, its device taken away or not, until it is asked for one of another size, and what it
+    // shows until something else is presented. So it is given a pixel; the next frame sets its size again.
+    private static void ReleaseDrawables(nint layer)
+    {
+        ObjC.Call(layer, Sel.SetDrawableSize, width: 1, height: 1);
+        nint pixel = ObjC.Send(layer, Sel.NextDrawable);
+        if (pixel != 0)
+        {
+            ObjC.Call(pixel, Sel.Present);
+        }
     }
 
     private void ReleaseDeviceResources()
