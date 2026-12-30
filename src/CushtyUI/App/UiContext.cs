@@ -67,7 +67,10 @@ public sealed class UiContext : ICompositorSink
     /// <summary>Platform text input (IME, clipboard) for text fields; null when the host has none.</summary>
     public ITextInputHost? TextInput { get; internal set; }
 
-    /// <summary>App-thread text shaper; null when no font could be found.</summary>
+    /// <summary>
+    /// App-thread text shaper, in the fonts the window's text is drawn in: its theme's from the start of the render
+    /// that changes to them, so ask for it each time rather than keep it. Null when no font could be found.
+    /// </summary>
     public ITextShaper? Shaper { get; internal set; }
 
     /// <summary>The time on the window's clock, in seconds.</summary>

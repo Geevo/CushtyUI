@@ -44,6 +44,13 @@ public class FallbackFontsTests
         return fonts[GlyphIds.Font(glyphs[0].Glyph, font).Value].Path;
     }
 
+    private static float WeightOf(FontLibrary fonts, ITextShaper shaper, string text, FontId font)
+    {
+        var glyphs = new ShapedGlyph[8];
+        shaper.Shape(text, font, 16, ref glyphs);
+        return fonts[GlyphIds.Font(glyphs[0].Glyph, font).Value].Weight;
+    }
+
     [Test]
     public async Task TheFirstFontListedThatHasACharacterDrawsIt()
     {
@@ -69,6 +76,26 @@ public class FallbackFontsTests
 
         ITextShaper one = shaper.WithFonts(new UiFontFiles { Fallbacks = [Sans] });
         await Assert.That(FileOf(fonts, one, Cyrillic, FontId.Monospace)).IsEqualTo(Sans);
+    }
+
+    // A terminal's font, added by the app or asked for by name, fell back as text does, and an added bold one to the
+    // regular of the fonts listed (#29).
+    [Test]
+    public async Task AFontOfTheAppsOwnFallsBackAsTheUisOfItsKind()
+    {
+        string emoji = Font("NotoEmoji-Regular");
+        using FontLibrary fonts = Library(new UiFontFiles { Fallbacks = [Sans], MonospaceFallbacks = [emoji] });
+        FontId mono = fonts.Add(Mono);
+        FontId bold = fonts.Add(Hebrew, weight: 650);
+        FontId leaning = fonts.Add(Hebrew, oblique: true, weight: 500);
+        using FontShaper shaper = fonts.CreateShaper();
+        FontId named = ((ITextShaper)shaper).FindFont(Mono)!.Value;
+
+        await Assert.That(FileOf(fonts, shaper, Emoji, mono)).IsEqualTo(emoji);
+        await Assert.That(FileOf(fonts, shaper, Emoji, named)).IsEqualTo(emoji);
+        await Assert.That(FileOf(fonts, shaper, Cyrillic, leaning)).IsEqualTo(Font("NotoSans-Italic"));
+        await Assert.That(FileOf(fonts, shaper, Cyrillic, bold)).IsEqualTo(Sans);
+        await Assert.That(WeightOf(fonts, shaper, Cyrillic, bold)).IsEqualTo(700); // the family's bold
     }
 
     [Test]

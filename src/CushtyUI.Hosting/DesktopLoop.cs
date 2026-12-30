@@ -392,12 +392,13 @@ internal sealed class DesktopLoop : IDisposable
     }
 
     // Every window's timers, its render if it needs one, and what it drew sent to its render thread. A command that
-    // changed the app's language as a window's work ran (one posted, or awaited) is shown by the windows before it too.
+    // changed the app's language or fonts as a window's work ran (one posted, or awaited) is shown by the windows
+    // before it too.
     private void Publish()
     {
-        int language = AppLanguage.Version;
+        (int language, int fonts) = (AppLanguage.Version, AppFonts.Version);
         PublishEach();
-        if (language != AppLanguage.Version)
+        if (language != AppLanguage.Version || fonts != AppFonts.Version)
         {
             PublishEach();
         }

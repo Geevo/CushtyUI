@@ -36,16 +36,10 @@ internal sealed class FallbackFonts(int[] listed)
 /// </summary>
 internal sealed class WindowFallbacks(int number, FallbackFonts[] byFont)
 {
-    private const int Styles = 4;
-
     public int Number { get; } = number;
 
-    /// <summary>A family asked for by name falls back as the UI's own text of its style does.</summary>
-    public FallbackFonts Of(FontId font)
-    {
-        int id = font.Value >= FontId.FirstNamed ? (font.Value - FontId.FirstNamed) % Styles : font.Value;
-        return byFont[(uint)id < (uint)byFont.Length ? id : 0];
-    }
+    /// <summary>The fallbacks of the UI's font of that id, or of one like it.</summary>
+    public FallbackFonts Of(int uiFont) => byFont[uiFont];
 
     public bool Lists(int[][] listed)
     {

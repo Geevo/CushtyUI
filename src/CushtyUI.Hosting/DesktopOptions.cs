@@ -43,7 +43,7 @@ public sealed record DesktopOptions
     public Action<FontLibrary>? AddFonts { get; init; }
     /// <summary>
     /// The app's own UI faces (ids 0 to 3), in place of the system's; CUSHTY_FONT and the others still win.
-    /// <c>Theme.Fonts</c> changes them while the app runs.
+    /// While the app runs, <see cref="AppFonts.Set"/> changes them in every window and <c>Theme.Fonts</c> in one.
     /// </summary>
     public UiFontFiles? Fonts { get; init; }
 

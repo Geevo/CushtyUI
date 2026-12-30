@@ -1,13 +1,13 @@
 namespace CushtyUI.Text.FreeType;
 
 /// <summary>
-/// The shaper of a window whose theme chooses its own fonts: the app's one shaper, with the theme's faces in place of
-/// the UI's, and its fallbacks, while it works for that window. Two windows with different fonts so share its buffers
-/// and the faces it has open.
+/// The shaper of a window in other fonts than the app started with, its theme's or those set for every window: the
+/// app's one shaper, with those faces in place of the UI's, and their fallbacks, while it works for that window. Two
+/// windows with different fonts so share its buffers and the faces it has open.
 /// </summary>
 internal sealed class ThemeShaper(FontShaper shaper, int[] faces, WindowFallbacks? fallbacks) : ITextShaper
 {
-    ITextShaper ITextShaper.WithFonts(UiFontFiles? fonts) => shaper.WithFonts(fonts);
+    ITextShaper ITextShaper.WithFonts(UiFontFiles? theme, UiFontFiles? app) => shaper.WithFonts(theme, app);
 
     FontId? ITextShaper.FindFont(string name) => ((ITextShaper)shaper).FindFont(name);
 

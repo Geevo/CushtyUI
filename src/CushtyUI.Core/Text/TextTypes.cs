@@ -183,10 +183,11 @@ public interface ITextShaper
     bool RefreshFonts() => false;
 
     /// <summary>
-    /// A shaper for a window whose theme sets its text in <paramref name="fonts"/>, with null one for the app's own.
-    /// The default has no fonts but its own, as in a browser.
+    /// A shaper for a window whose theme sets its text in <paramref name="theme"/>, and what that leaves out in
+    /// <paramref name="app"/>, the fonts of every window; with neither, one for those the app started with. The default
+    /// has no fonts but its own, as in a browser.
     /// </summary>
-    internal ITextShaper WithFonts(UiFontFiles? fonts) => this;
+    internal ITextShaper WithFonts(UiFontFiles? theme, UiFontFiles? app = null) => this;
 
     /// <summary>
     /// The regular of a family installed on the system, by name, or of a font file; null where there is none, as in a

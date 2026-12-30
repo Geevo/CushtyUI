@@ -267,6 +267,19 @@ public sealed partial class ShapingFont
     public bool HasNominalGlyph(uint unicode) => TryGetNominalGlyph(Face.FileSpan, unicode, out _);
 
     /// <summary>
+    /// Whether every letter is as wide as the next, going by a narrow and a wide one: not every font that is says so.
+    /// </summary>
+    public bool IsMonospace
+    {
+        get
+        {
+            ReadOnlySpan<byte> data = Face.FileSpan;
+            return TryGetNominalGlyph(data, 'i', out uint narrow) && TryGetNominalGlyph(data, 'W', out uint wide)
+                && HorizontalAdvance(data, narrow) == HorizontalAdvance(data, wide);
+        }
+    }
+
+    /// <summary>
     /// The advances across of the first <paramref name="count"/> glyphs, hb_ot_get_glyph_h_advances over a run: one
     /// pass, the long metrics read in place where the font has no variations to apply.
     /// </summary>
