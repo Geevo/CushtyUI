@@ -278,15 +278,22 @@ internal sealed unsafe partial class MetalRenderer
         ObjC.PoolPop(pool);
     }
 
-    // A layer keeps its drawables, its device taken away or not, until it is asked for one of another size, and what it
-    // shows until something else is presented. So it is given a pixel; the next frame sets its size again.
+    // A layer keeps its drawables, its device taken away or not, and drops one of another size only as that one's turn
+    // comes. So each is given a pixel to show in its place; the next frame sets the layer's size again.
     private static void ReleaseDrawables(nint layer)
     {
+        const int MostDrawables = 3; // a CAMetalLayer's maximumDrawableCount, unless told
         ObjC.Call(layer, Sel.SetDrawableSize, width: 1, height: 1);
-        nint pixel = ObjC.Send(layer, Sel.NextDrawable);
-        if (pixel != 0)
+        for (int turn = 0; turn < MostDrawables; turn++)
         {
-            ObjC.Call(pixel, Sel.Present);
+            nint pool = ObjC.PoolPush();
+            nint pixel = ObjC.Send(layer, Sel.NextDrawable);
+            if (pixel != 0)
+            {
+                ObjC.Call(pixel, Sel.Present);
+            }
+
+            ObjC.PoolPop(pool);
         }
     }
 
