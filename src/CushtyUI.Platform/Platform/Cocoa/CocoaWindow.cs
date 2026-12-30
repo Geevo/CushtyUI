@@ -391,6 +391,16 @@ internal sealed unsafe partial class CocoaWindow : IPlatformWindow
 
     private void QueueSizeChange(bool force)
     {
+        QueueSize(force);
+        if (_hidden)
+        {
+            // The app takes a size as the window in sight, and AppKit tells of a screen as a window goes in the Dock.
+            Enqueue(PlatformEventKind.Hidden);
+        }
+    }
+
+    private void QueueSize(bool force)
+    {
         (int width, int height) = PixelSize;
         bool unchanged = width == _lastWidth && height == _lastHeight && _scale == _lastScale;
         var platformEvent = new PlatformEvent { Width = width, Height = height, Scale = _scale };

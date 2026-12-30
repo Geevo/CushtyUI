@@ -58,6 +58,17 @@ internal sealed unsafe partial class MacObject
         perform(CocoaApp.App, Objc.Sel("performSelector:withObject:afterDelay:"), Objc.Sel("terminate:"), 0, after);
     }
 
+    /// <summary>Tells the app's first window that it's on another screen, in AppKit's own notification.</summary>
+    public static void TellScreenChanged()
+    {
+        nint pool = Objc.PoolPush();
+        nint main = Objc.Send(Objc.Send(CocoaApp.App, Objc.Sel("windows")), Objc.Sel("firstObject"));
+        nint center = Objc.Send(Objc.Class("NSNotificationCenter"), Objc.Sel("defaultCenter"));
+        nint name = Objc.String("NSWindowDidChangeScreenNotification");
+        Objc.Call(center, Objc.Sel("postNotificationName:object:"), name, main);
+        Objc.PoolPop(pool);
+    }
+
     private static nint Find(nint view, nint type)
     {
         if (Objc.Send(view, Objc.Sel("class")) == type)

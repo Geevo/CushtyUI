@@ -164,6 +164,7 @@ internal static partial class MacCases
             await Count();
             Window.Minimize();
             await Task.Delay(2000);
+            MacObject.TellScreenChanged(); // as AppKit does on some Macs as a window goes in the Dock
             await Count();
             Window.State = WindowState.Normal;
             await Task.Delay(1500);
