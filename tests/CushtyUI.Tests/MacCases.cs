@@ -15,6 +15,7 @@ internal static partial class MacCases
             nameof(PagesApp) => new PagesApp(),
             nameof(SecondWindowApp) => new SecondWindowApp(),
             nameof(TerminatedApp) => new TerminatedApp(),
+            nameof(MinimizedApp) => new MinimizedApp(),
             _ => throw new ArgumentException($"no case {name}"),
         };
         int exit = DesktopHost.Run(
@@ -143,5 +144,38 @@ internal static partial class MacCases
     private sealed class SecondApp : App
     {
         protected override void Render() => Text("Second");
+    }
+
+    // A spinner on screen, in the Dock and on screen again.
+    private sealed partial class MinimizedApp : CaseApp
+    {
+        private readonly List<string> _drawn = [];
+
+        public MinimizedApp() => Post(MinimizeCommand);
+
+        public override string Answer() => string.Join(", ", _drawn);
+
+        protected override void Render() => Spinner(label: "Working");
+
+        [Command]
+        private async void Minimize()
+        {
+            await Task.Delay(1500);
+            await Count();
+            Window.Minimize();
+            await Task.Delay(2000);
+            await Count();
+            Window.State = WindowState.Normal;
+            await Task.Delay(1500);
+            await Count();
+            Quit();
+        }
+
+        private async Task Count()
+        {
+            long before = Context.PresentedFrame;
+            await Task.Delay(1000);
+            _drawn.Add(Context.PresentedFrame - before > 10 ? "drawn" : "still");
+        }
     }
 }

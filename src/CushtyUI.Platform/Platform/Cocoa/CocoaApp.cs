@@ -88,8 +88,24 @@ internal static unsafe class CocoaApp
         Objc.AddMethod(
             type, "applicationShouldHandleReopen:hasVisibleWindows:",
             (delegate* unmanaged<nint, nint, nint, byte, byte>)&Reopen, "c@:@c");
+        Objc.AddMethod(type, "applicationDidHide:", (delegate* unmanaged<nint, nint, nint, void>)&DidHide, "v@:@");
+        Objc.AddMethod(type, "applicationDidUnhide:", (delegate* unmanaged<nint, nint, nint, void>)&DidUnhide, "v@:@");
         Objc.Register(type);
         return type;
+    }
+
+    [UnmanagedCallersOnly]
+    private static void DidHide(nint self, nint selector, nint notification) => TellHidden(true);
+
+    [UnmanagedCallersOnly]
+    private static void DidUnhide(nint self, nint selector, nint notification) => TellHidden(false);
+
+    private static void TellHidden(bool hidden)
+    {
+        foreach (CocoaWindow window in Windows)
+        {
+            window.TellHidden(hidden);
+        }
     }
 
     [UnmanagedCallersOnly]

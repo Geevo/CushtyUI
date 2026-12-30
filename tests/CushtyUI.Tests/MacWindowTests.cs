@@ -25,4 +25,8 @@ public sealed class MacWindowTests
     [Test]
     public async Task AnAppAtRestIsAskedToQuitAtOnce() =>
         await Assert.That(await Run("TerminatedApp")).IsEqualTo("at once");
+
+    [Test]
+    public async Task AMinimizedWindowDrawsNothing() =>
+        await Assert.That(await Run("MinimizedApp")).IsEqualTo("drawn, still, drawn");
 }

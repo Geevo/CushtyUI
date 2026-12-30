@@ -27,6 +27,7 @@ internal sealed unsafe partial class CocoaWindow : IPlatformWindow
     private readonly nint _window, _delegate;
     private readonly bool _resizable;
     private nint _layer;
+    private bool _hidden; // as last told
     private float _scale;
     private bool _closed, _maximized, _resizing, _topMost;
     private WindowBounds _restored;
@@ -176,8 +177,8 @@ internal sealed unsafe partial class CocoaWindow : IPlatformWindow
         AddNotification(type, "windowDidMove:", &DidMove);
         AddNotification(type, "windowDidBecomeKey:", &DidBecomeKey);
         AddNotification(type, "windowDidResignKey:", &DidResignKey);
-        AddNotification(type, "windowDidMiniaturize:", &StateChanged);
-        AddNotification(type, "windowDidDeminiaturize:", &StateChanged);
+        AddNotification(type, "windowDidMiniaturize:", &MinimizedChanged);
+        AddNotification(type, "windowDidDeminiaturize:", &MinimizedChanged);
         AddNotification(type, "windowDidEnterFullScreen:", &DidEnterFullScreen);
         AddNotification(type, "windowDidExitFullScreen:", &DidExitFullScreen);
         AddNotification(type, "windowDidChangeScreen:", &DidChangeScreen);
@@ -240,8 +241,14 @@ internal sealed unsafe partial class CocoaWindow : IPlatformWindow
     }
 
     [System.Runtime.InteropServices.UnmanagedCallersOnly]
-    private static void StateChanged(nint self, nint selector, nint notification) =>
-        Of(self)?.Enqueue(PlatformEventKind.WindowStateChanged);
+    private static void MinimizedChanged(nint self, nint selector, nint notification)
+    {
+        if (Of(self) is { } window)
+        {
+            window.Enqueue(PlatformEventKind.WindowStateChanged);
+            window.TellHidden(appHidden: false);
+        }
+    }
 
     [System.Runtime.InteropServices.UnmanagedCallersOnly]
     private static void DidEnterFullScreen(nint self, nint selector, nint notification)
@@ -306,6 +313,20 @@ internal sealed unsafe partial class CocoaWindow : IPlatformWindow
         }
 
         CocoaApp.Enqueue(platformEvent);
+    }
+
+    /// <summary>
+    /// Whether the window is out of sight changed: minimised, or the whole app hidden (⌘H). Nothing of it is drawn
+    /// meanwhile, a spinner's turning included.
+    /// </summary>
+    internal void TellHidden(bool appHidden)
+    {
+        bool hidden = appHidden || IsMiniaturized;
+        if (hidden != _hidden)
+        {
+            _hidden = hidden;
+            Enqueue(hidden ? PlatformEventKind.Hidden : PlatformEventKind.Shown);
+        }
     }
 
     private void OnResized()
