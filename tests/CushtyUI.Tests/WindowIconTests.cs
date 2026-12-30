@@ -45,6 +45,18 @@ public class WindowIconTests
         await Assert.That(error).IsNotNull();
     }
 
+    // Giving an app an icon is what brings in the code that reads one, in either kind of options.
+    [Test]
+    public async Task OptionsWithAnIconCanReadIt()
+    {
+        byte[]? given = new DesktopOptions { Icon = Disc }.Icon;
+        await Assert.That(given).IsSameReferenceAs(Disc);
+        (WindowIcon? icon, string? error) = WindowIcon.Reader!(given!, 32);
+        await Assert.That(icon).IsNotNull().Because(error ?? "");
+        await Assert.That((icon!.Width, icon.Height)).IsEqualTo((32, 32));
+        await Assert.That(new HeadlessOptions { Icon = Disc }.Icon).IsSameReferenceAs(Disc);
+    }
+
     // The app id goes to SDL's app metadata, which its Wayland and X11 backends read as each window opens.
     [Test]
     [NotInParallel("SdlAppId")]

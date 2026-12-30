@@ -111,7 +111,20 @@ public sealed record HeadlessOptions
     /// The app's icon, as <see cref="DesktopOptions.Icon"/>: what a custom frame's title bar shows. An SVG is drawn
     /// <see cref="IconSize"/> px square.
     /// </summary>
-    public byte[]? Icon { get; init; }
+    public byte[]? Icon
+    {
+        get => IconRead;
+        init
+        {
+            IconRead = value;
+            WindowIcon.UseDecoder();
+        }
+    }
+
+    // Icon without its setter's call to UseDecoder: for an app's DesktopOptions.Icon, which has made it. A script's
+    // host is in every app, and Icon set there would keep the decoders in all of them.
+    internal byte[]? IconRead { get; init; }
+
     /// <summary>The px an SVG <see cref="Icon"/> is drawn at, square.</summary>
     public int IconSize { get; init; } = 128;
 
@@ -683,8 +696,7 @@ public sealed partial class HeadlessHost : IDisposable, IWindowSystem
         }
 
         CushtyUI.Imaging.ImageSource.InstallDefaultDecoder();
-        WindowIcon? icon = WindowIcon.Decode(
-            options.Icon, options.IconSize, CushtyUI.Imaging.ImageSource.Decoder, out string? error);
+        (WindowIcon? icon, string? error) = WindowIcon.Reader!(options.Icon, options.IconSize);
         if (icon == null)
         {
             Console.Error.WriteLine("[cushtyui] warning: the app's icon can't be read: " + error);

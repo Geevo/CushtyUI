@@ -652,15 +652,22 @@ internal sealed unsafe partial class CocoaWindow : IPlatformWindow
         {
             ShowPixels(layers.OverLayer);
         }
+
+        // A window that leaves before its last pixel is on the screen keeps the picture that was there. Nothing says
+        // when it is on every Mac (a drawable's presentedTime stays 0 on some), so it's given a few refreshes' time.
+        const int Shown = 50;
+        Thread.Sleep(Shown);
     }
 
     private static void ShowPixels(nint layer)
     {
-        const int MostDrawables = 3; // a CAMetalLayer's maximumDrawableCount, unless told
+        // Twice round the three drawables a CAMetalLayer has unless told: a window hidden again soon after it was
+        // shown can still have one on its way to the screen the first time round.
+        const int Turns = 3 * 2;
         NSSize size = Objc.SendSize(layer, Objc.Sel("drawableSize"));
         Objc.Call(layer, Objc.Sel("setDrawableSize:"), new NSSize(1, 1));
         bool shown = true;
-        for (int turn = 0; turn < MostDrawables && shown; turn++) // one that doesn't come was waited for a second
+        for (int turn = 0; turn < Turns && shown; turn++) // one that doesn't come was waited for a second
         {
             nint pool = Objc.PoolPush();
             nint drawable = Objc.Send(layer, Objc.Sel("nextDrawable"));

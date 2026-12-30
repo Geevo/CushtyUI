@@ -24,7 +24,16 @@ public sealed record DesktopOptions
     /// size, and the desktop scales them. Null for the system's default. On Wayland it needs a compositor with
     /// xdg-toplevel-icon (KWin has it); elsewhere the icon of the .desktop file <see cref="AppId"/> names is shown.
     /// </summary>
-    public byte[]? Icon { get; init; }
+    public byte[]? Icon
+    {
+        get;
+        init
+        {
+            field = value;
+            WindowIcon.UseDecoder(); // here, so an app that sets no icon has no decoder in its executable
+        }
+    }
+
     /// <summary>The px an SVG <see cref="Icon"/> is drawn at, square.</summary>
     public int IconSize { get; init; } = 128;
     /// <summary>

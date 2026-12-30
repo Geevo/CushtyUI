@@ -173,7 +173,7 @@ internal sealed class DesktopWindows(
         if (!_iconRead && _options.Icon != null)
         {
             _iconRead = true;
-            _icon = WindowIcon.Decode(_options.Icon, _options.IconSize, Imaging.ImageSource.Decoder, out string? error);
+            (_icon, string? error) = WindowIcon.Reader!(_options.Icon, _options.IconSize);
             if (_icon == null)
             {
                 Console.Error.WriteLine("[cushtyui] warning: the app's icon can't be read: " + error);

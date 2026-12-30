@@ -39,6 +39,10 @@ public sealed class MacWindowTests
         await Assert.That(await Run("HiddenApp")).IsEqualTo("drawn, still, given back, unseen, drawn, seen");
 
     [Test]
+    public async Task AWindowGivesEveryDrawableBackEachTimeItIsHidden() =>
+        await Assert.That(await Run("HiddenAgainApp")).IsEqualTo("given back, given back, given back");
+
+    [Test]
     public async Task AFullScreenWindowIsHiddenOutOfItsSpaceAndShownInOne() =>
         await Assert.That(await Run("HiddenFullScreenApp"))
             .IsEqualTo("FullScreen, still, unseen, drawn, FullScreen");
