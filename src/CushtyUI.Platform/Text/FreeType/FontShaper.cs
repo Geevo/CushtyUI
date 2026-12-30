@@ -17,6 +17,7 @@ internal sealed unsafe class FontShaper : ITextShaper, IDisposable
     private ShapingFont?[] _fonts = [];
     private int[] _scales = [];
     private bool[] _unreadable = [];
+    private byte[] _likeUiFont = []; // UiFontLike's answer for each font, and one: 0 until it's asked
     private readonly ShapingBuffer _buffer = new();
     private readonly BidiResolver _bidi = new();
     private readonly LineBreaker _lineBreaker = new();
@@ -65,6 +66,7 @@ internal sealed unsafe class FontShaper : ITextShaper, IDisposable
             Array.Resize(ref _fonts, length);
             Array.Resize(ref _scales, length);
             Array.Resize(ref _unreadable, length);
+            Array.Resize(ref _likeUiFont, length);
         }
 
         if (_fonts[index] is { } font || _unreadable[index])
@@ -108,7 +110,45 @@ internal sealed unsafe class FontShaper : ITextShaper, IDisposable
         Fallbacks = _ownFallbacks;
     }
 
-    private void UseFallbacksOf(FontId font) => _fallbacks = Fallbacks?.Of(font) ?? _libraryFallbacks;
+    private void UseFallbacksOf(FontId font) => _fallbacks = Fallbacks?.Of(UiFontLike(font)) ?? _libraryFallbacks;
+
+    // The UI's font (0 to 7) that a text's font falls back as. One the app added, or asked for by name, falls back as
+    // the UI's of its style, monospace if it is: a terminal's font takes the fonts listed for code.
+    private int UiFontLike(FontId font)
+    {
+        const int Styles = 4;
+        int id = font.Value;
+        if (id < FontLibrary.UiFaces)
+        {
+            return id;
+        }
+
+        int index = Index(font);
+        if (ShapingFont(index) is not { } face)
+        {
+            return 0;
+        }
+
+        if (_likeUiFont[index] == 0)
+        {
+            _likeUiFont[index] = (byte)(1 + Likeness(face, _library[index]));
+        }
+
+        int like = _likeUiFont[index] - 1;
+        // A named family's id says which style was asked for, which it may have no face of.
+        return id >= FontId.FirstNamed ? like - (like % Styles) + ((id - FontId.FirstNamed) % Styles) : like;
+    }
+
+    private static int Likeness(ShapingFont font, in FontLibrary.FontData data)
+    {
+        const float SemiBold = 600;
+        FontStyleFlags style = font.Face.StyleFlags;
+        bool bold = data.Weight > 0 ? data.Weight >= SemiBold : (style & FontStyleFlags.Bold) != 0;
+        bool italic = data.Oblique || (style & FontStyleFlags.Italic) != 0;
+        int like = font.IsMonospace ? FontId.Monospace.Value : FontId.Regular.Value;
+        like += bold ? FontId.Bold.Value : 0;
+        return like + (italic ? FontId.Italic.Value : 0);
+    }
 
     private WindowFallbacks Listing(int[][] listed)
     {

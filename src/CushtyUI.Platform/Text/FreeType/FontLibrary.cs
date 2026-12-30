@@ -288,7 +288,7 @@ public sealed class FontLibrary : IDisposable
     }
 
     // The UI's faces, ids 0 to 7 (FontId.Regular to FontId.MonospaceBoldItalic).
-    private const int UiFaces = 8;
+    internal const int UiFaces = 8;
 
     /// <summary>
     /// The app's own fonts by the ids they stand for (0 to 7), where it named a family for some; null where each is
