@@ -148,6 +148,35 @@ public class ProgressTests
         await Assert.That(RedRun(picture, host.Find("Working", Role.ProgressBar).Bounds)).IsGreaterThan(20);
     }
 
+    // Nobody sees a window behind the lock screen, even one that's restored or resized there as the displays go off.
+    [Test]
+    public async Task ASpinnerDrawsNothingWhileTheScreenIsLocked()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new SceneApp(ui => ui.Spinner().Id(1).Size(24).Label("Loading"));
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 320, Height = 100, Fonts = fonts });
+        host.Settle();
+        await Assert.That(FramesOver(host, 1)).IsGreaterThanOrEqualTo(59);
+
+        host.Post(new PlatformEvent { Kind = PlatformEventKind.ScreenLocked });
+        host.Pump();
+        await Assert.That(FramesOver(host, 1)).IsEqualTo(0);
+        host.Post(new PlatformEvent { Kind = PlatformEventKind.Shown });
+        host.Pump();
+        await Assert.That(FramesOver(host, 1)).IsEqualTo(0);
+
+        host.Post(new PlatformEvent { Kind = PlatformEventKind.ScreenUnlocked });
+        host.Pump();
+        await Assert.That(FramesOver(host, 1)).IsGreaterThanOrEqualTo(59);
+
+        // Unlocked, a window that was minimised all along still has nobody to draw for.
+        host.Post(new PlatformEvent { Kind = PlatformEventKind.Hidden });
+        host.Post(new PlatformEvent { Kind = PlatformEventKind.ScreenLocked });
+        host.Post(new PlatformEvent { Kind = PlatformEventKind.ScreenUnlocked });
+        host.Pump();
+        await Assert.That(FramesOver(host, 1)).IsEqualTo(0);
+    }
+
     // Red pixels along the middle of a bar.
     private static int RedRun(RgbaImage image, RectF bar)
     {

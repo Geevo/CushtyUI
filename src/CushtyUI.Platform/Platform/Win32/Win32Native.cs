@@ -178,6 +178,12 @@ internal static unsafe partial class Win32
     [LibraryImport("kernel32.dll")]
     public static partial uint GetTickCount();
 
+    [LibraryImport("wtsapi32.dll")]
+    public static partial int WTSRegisterSessionNotification(nint hwnd, uint flags);
+
+    [LibraryImport("wtsapi32.dll")]
+    public static partial int WTSUnRegisterSessionNotification(nint hwnd);
+
     [LibraryImport("winmm.dll")]
     public static partial uint timeBeginPeriod(uint milliseconds);
 

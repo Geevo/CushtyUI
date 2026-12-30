@@ -115,6 +115,22 @@ public partial class Win32WindowTests
     }
 
     [Test]
+    public async Task ALockedScreenIsTold()
+    {
+        const uint SessionChangeMessage = 0x02B1;
+        const nint Lock = 7;
+        const nint Unlock = 8;
+        using Win32Window window = Open();
+        SendMessage(window.NativeHandle, SessionChangeMessage, Lock, 0);
+        SendMessage(window.NativeHandle, SessionChangeMessage, Unlock, 0);
+
+        List<PlatformEvent> told = Drain();
+        string kinds = string.Join(" ", told.Select(raised => raised.Kind));
+        await Assert.That(kinds).IsEqualTo("ScreenLocked ScreenUnlocked");
+        await Assert.That(told.All(raised => raised.WindowId == window.Id)).IsTrue();
+    }
+
+    [Test]
     public async Task AKeyIsItsUnshiftedKeycodeAndTextComesOnlyWhileAFieldTakesIt()
     {
         using Win32Window window = Open();

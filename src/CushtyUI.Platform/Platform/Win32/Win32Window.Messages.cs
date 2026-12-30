@@ -50,12 +50,15 @@ internal sealed unsafe partial class Win32Window
     private const uint MessageTouch = 0x0240;
     private const uint MessageImeSetContext = 0x0281;
     private const uint MessageMouseLeave = 0x02A3;
+    private const uint MessageSessionChange = 0x02B1;
     private const uint MessageDpiChanged = 0x02E0;
     private const nint HitClient = 1;
     private const nint HitTop = 12;
     private const nint HitTopLeft = 13;
     private const nint HitTopRight = 14;
     private const int SizeMinimized = 1;
+    private const nint SessionLock = 7;
+    private const nint SessionUnlock = 8;
     private const uint KeyMenu = 0xF100; // SC_KEYMENU
 
     /// <summary>How far in from the top of a window without a system frame a press resizes it, logical px.</summary>
@@ -180,6 +183,12 @@ internal sealed unsafe partial class Win32Window
             case MessageSettingChange:
                 OnSettingChange(lParam);
                 break;
+            case MessageSessionChange when wParam == SessionLock:
+                Enqueue(new PlatformEvent { Kind = PlatformEventKind.ScreenLocked, WindowId = Id });
+                return 0;
+            case MessageSessionChange when wParam == SessionUnlock:
+                Enqueue(new PlatformEvent { Kind = PlatformEventKind.ScreenUnlocked, WindowId = Id });
+                return 0;
             case MessageSetCursor when (lParam & 0xFFFF) == HitClient:
                 Win32.SetCursor(CursorHandle(s_cursor));
                 return 1;

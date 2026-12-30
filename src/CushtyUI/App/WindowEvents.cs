@@ -74,6 +74,12 @@ internal static class WindowEvents
             case PlatformEventKind.Shown:
                 ui.Send(CompositorCommand.WindowHidden(false, ui.Now));
                 return;
+            case PlatformEventKind.ScreenLocked:
+                ui.Send(CompositorCommand.ScreenLocked(true, ui.Now));
+                return;
+            case PlatformEventKind.ScreenUnlocked:
+                ui.Send(CompositorCommand.ScreenLocked(false, ui.Now));
+                return;
             case PlatformEventKind.Exposed:
                 Exposed(ui, in platformEvent);
                 return;

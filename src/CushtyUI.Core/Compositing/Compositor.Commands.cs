@@ -78,6 +78,14 @@ internal sealed partial class Compositor
                 }
 
                 break;
+            case CommandKind.SetScreenLocked:
+                _screenLocked = command.Value.X != 0;
+                if (!_screenLocked)
+                {
+                    NeedsRedraw = true;
+                }
+
+                break;
             case CommandKind.SetChromeColor:
                 {
                     SetWindowColor(1 + command.VisualId, command);

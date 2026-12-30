@@ -153,6 +153,7 @@ internal sealed unsafe partial class Win32Window : IPlatformWindow, IWindowsFram
         Win32DarkMenus.Allow(_hwnd);
         UseDarkTitleBar();
         Win32.RegisterTouchWindow(_hwnd, 0);
+        Win32.WTSRegisterSessionNotification(_hwnd, 0); // the screen locked and unlocked, this session's only
         Win32.ImmAssociateContextEx(_hwnd, 0, 0); // no IME until a field takes text (StartTextInput)
         if (frame == WindowFrame.Custom)
         {
@@ -757,6 +758,7 @@ internal sealed unsafe partial class Win32Window : IPlatformWindow, IWindowsFram
             _modalParent = null;
         }
 
+        Win32.WTSUnRegisterSessionNotification(_hwnd);
         Win32.DestroyWindow(_hwnd);
         OpenWindows.Remove(_hwnd);
         if (_icon != 0)

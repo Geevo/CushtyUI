@@ -38,6 +38,10 @@ public enum PlatformEventKind : byte
     Hidden,
     /// <summary>The window can be seen again.</summary>
     Shown,
+    /// <summary>The person locked the screen: no window can be seen, whatever its own state.</summary>
+    ScreenLocked,
+    /// <summary>The screen was unlocked: a window that isn't minimised can be seen again.</summary>
+    ScreenUnlocked,
     /// <summary>
     /// Wheel or trackpad scroll at (X, Y); <see cref="PlatformEvent.DeltaX"/>/<see cref="PlatformEvent.DeltaY"/> are
     /// logical px (positive = content moves up/left).

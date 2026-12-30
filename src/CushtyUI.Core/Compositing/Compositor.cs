@@ -820,14 +820,14 @@ internal sealed partial class Compositor(GlyphCache? glyphCache = null, ImageCac
     /// A looping visual (a spinner) was drawn in the last frame and the window isn't hidden: the next frame is due
     /// at the display's pace. Removed, scrolled out, transparent or in a hidden window, a loop draws nothing.
     /// </summary>
-    public bool IsLooping => _loopsDrawn && !_hidden;
+    public bool IsLooping => _loopsDrawn && !IsHidden;
 
     /// <summary>
-    /// The window is minimised or hidden: nothing drawn would be seen, so no frame is drawn until it is shown again,
-    /// which redraws it.
+    /// The window is minimised or hidden, or the screen is locked: nothing drawn would be seen, so no frame is drawn
+    /// until it is shown again, which redraws it.
     /// </summary>
-    public bool IsHidden => _hidden;
-    private bool _loopsDrawn, _hidden;
+    public bool IsHidden => _hidden || _screenLocked;
+    private bool _loopsDrawn, _hidden, _screenLocked;
 
     /// <summary>
     /// Advances all springs to <paramref name="time"/> and retires settled ones.

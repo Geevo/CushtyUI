@@ -123,6 +123,11 @@ internal enum CommandKind : byte
     /// </summary>
     SetWindowHidden,
     /// <summary>
+    /// The screen is locked (Value.X = 1) or unlocked (0). Apart from <see cref="SetWindowHidden"/>, as a window can be
+    /// resized or restored behind the lock screen, which shows it but not to anyone.
+    /// </summary>
+    SetScreenLocked,
+    /// <summary>
     /// The desktop shows through the window, blurred by the system, where the app draws nothing (Value.X 1).
     /// </summary>
     SetWindowBlurred,
@@ -687,6 +692,9 @@ internal struct CompositorCommand
 
     public static CompositorCommand WindowHidden(bool hidden, double time) =>
         new() { Kind = CommandKind.SetWindowHidden, Value = new Vector4(hidden ? 1 : 0, 0, 0, 0), Time = time };
+
+    public static CompositorCommand ScreenLocked(bool locked, double time) =>
+        new() { Kind = CommandKind.SetScreenLocked, Value = new Vector4(locked ? 1 : 0, 0, 0, 0), Time = time };
 
     /// <summary>Whether the system blurs the desktop behind the window, which then shows through it.</summary>
     public static CompositorCommand Blurred(bool blurred, double time) =>
