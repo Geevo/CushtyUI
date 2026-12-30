@@ -294,7 +294,7 @@ internal sealed unsafe partial class CocoaWindow : IPlatformWindow
     internal void Enqueue(PlatformEventKind kind)
     {
         long now = Stopwatch.GetTimestamp();
-        CocoaApp.Pending.Enqueue(new PlatformEvent { Kind = kind, WindowId = Id, Timestamp = now });
+        CocoaApp.Enqueue(new PlatformEvent { Kind = kind, WindowId = Id, Timestamp = now });
     }
 
     internal void Enqueue(PlatformEvent platformEvent)
@@ -305,7 +305,7 @@ internal sealed unsafe partial class CocoaWindow : IPlatformWindow
             platformEvent.Timestamp = Stopwatch.GetTimestamp();
         }
 
-        CocoaApp.Pending.Enqueue(platformEvent);
+        CocoaApp.Enqueue(platformEvent);
     }
 
     private void OnResized()

@@ -16,11 +16,12 @@ internal static unsafe class CocoaApp
     private const nint ApplicationDefined = 15; // NSEventTypeApplicationDefined
     private const short WakeSubtype = 0x6763; // "gc"
 
-    public static readonly Queue<PlatformEvent> Pending = new();
+    private static readonly Queue<PlatformEvent> Pending = new();
     private static readonly List<CocoaWindow> Windows = [];
     private static readonly Queue<Action> MainThreadWork = new();
     private static readonly Lock WorkLock = new();
     private static int s_wakePosted;
+    private static bool s_waiting; // in AppKit's wait for its next event
     private static bool s_started, s_failed;
 
     /// <summary>NSApp.</summary>
@@ -96,7 +97,7 @@ internal static unsafe class CocoaApp
     {
         foreach (CocoaWindow window in Windows)
         {
-            Pending.Enqueue(new PlatformEvent { Kind = PlatformEventKind.CloseRequested, WindowId = window.Id });
+            Enqueue(new PlatformEvent { Kind = PlatformEventKind.CloseRequested, WindowId = window.Id });
         }
 
         const nint Cancel = 0; // NSTerminateCancel: the app closes its windows and returns from Main itself
@@ -153,9 +154,7 @@ internal static unsafe class CocoaApp
     [UnmanagedCallersOnly]
     private static void ThemeChanged(nint self, nint selector, nint notification)
     {
-        Pending.Enqueue(new PlatformEvent { Kind = PlatformEventKind.SystemThemeChanged, SystemTheme = Theme });
-        // Heard inside the wait, which goes on waiting for an event: one of the app's own ends it.
-        WakeFromAnyThread();
+        Enqueue(new PlatformEvent { Kind = PlatformEventKind.SystemThemeChanged, SystemTheme = Theme });
     }
 
     /// <summary>The system's light or dark appearance.</summary>
@@ -222,6 +221,19 @@ internal static unsafe class CocoaApp
     }
 
     // ---- The wait --------------------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// The main thread's: an event for the app. AppKit calls some of the app inside its wait (Quit in the Dock's menu,
+    /// a notification) and goes on waiting for an event of its own, so there one of the app's ends it.
+    /// </summary>
+    public static void Enqueue(in PlatformEvent platformEvent)
+    {
+        Pending.Enqueue(platformEvent);
+        if (s_waiting)
+        {
+            WakeFromAnyThread();
+        }
+    }
 
     /// <summary>
     /// Thread-safe: wakes the main thread's wait with an event of the app's own, posted once until the wait takes it
@@ -322,7 +334,9 @@ internal static unsafe class CocoaApp
             0 => s_distantPast,
             _ => Objc.Send(s_dateClass, Objc.Sel("dateWithTimeIntervalSinceNow:"), seconds),
         };
+        s_waiting = seconds != 0;
         nint next = Objc.Send(App, Sels.NextEvent, (nint)AnyEvent, until, s_defaultMode, 1);
+        s_waiting = false;
         if (next != 0)
         {
             bool wake = Objc.Send(next, Sels.Type) == ApplicationDefined

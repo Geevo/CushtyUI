@@ -18,6 +18,7 @@ internal static class MainThreadVideo
             return;
         }
 
+        OnMainThread.RunIfAsked();
         try
         {
             SdlGpuRenderer.StartVideo();

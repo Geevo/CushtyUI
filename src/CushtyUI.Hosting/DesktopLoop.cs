@@ -146,7 +146,10 @@ internal sealed class DesktopLoop : IDisposable
                 processBase = GC.GetTotalAllocatedBytes(precise: true);
             }
 
-            bool got = DesktopPlatform.WaitAny(out PlatformEvent platformEvent, NextTimeoutMs());
+            int timeout = NextTimeoutMs();
+            _windows.IsWaiting = true;
+            bool got = DesktopPlatform.WaitAny(out PlatformEvent platformEvent, timeout);
+            _windows.IsWaiting = false;
             if (ResizeTrace.Enabled && got && platformEvent.Kind == PlatformEventKind.Resized)
             {
                 ResizeTrace.Log("main", "woke with a resize");
@@ -459,7 +462,10 @@ internal sealed class DesktopLoop : IDisposable
         }
 
         _inSizeLoop = true;
+        bool waiting = _windows.IsWaiting; // the wait this is called from goes on after the batch
+        _windows.IsWaiting = false;
         Batch(true, pending);
+        _windows.IsWaiting = waiting;
         _inSizeLoop = false;
         DesktopWindow target = _windows.Find(id) ?? _main;
         (int width, int height) = target.Window.PixelSize;

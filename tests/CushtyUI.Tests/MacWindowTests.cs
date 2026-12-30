@@ -1,0 +1,20 @@
+namespace CushtyUI.Tests;
+
+/// <summary>What only a real window of AppKit's shows: what's let go of, and what ends the wait for an event.</summary>
+[NotInParallel]
+public sealed class MacWindowTests
+{
+    private static async Task<string> Run(string name)
+    {
+        if (!OperatingSystem.IsMacOS())
+        {
+            Skip.Test("the Mac's own");
+        }
+
+        return await OnMainThread.Run(name);
+    }
+
+    [Test]
+    public async Task AnAppAtRestIsAskedToQuitAtOnce() =>
+        await Assert.That(await Run("TerminatedApp")).IsEqualTo("at once");
+}

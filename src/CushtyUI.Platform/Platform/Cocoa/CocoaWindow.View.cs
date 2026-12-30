@@ -496,7 +496,7 @@ internal sealed unsafe partial class CocoaWindow
             }
             else
             {
-                CocoaApp.Pending.Enqueue(typed);
+                CocoaApp.Enqueue(typed);
             }
         }
         while (at < text.Length);
