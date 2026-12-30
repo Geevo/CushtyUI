@@ -271,7 +271,7 @@ public static partial class HeadlessScript
             Window = window,
             Scale = scale,
             Fonts = fonts,
-            Icon = options.Icon,
+            IconRead = options.Icon,
             IconSize = options.IconSize,
             QuitWhenLastWindowCloses = options.QuitWhenLastWindowCloses,
         });

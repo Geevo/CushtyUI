@@ -55,9 +55,9 @@ public sealed partial class ImageSource : IDisposable
     private static int s_nextId;
     private static int s_pending;
     private static int s_completions;
-    private static IImageDecoder s_decoder = BuiltInDecoder.Instance;
+    private static IImageDecoder? s_decoder; // null for the built-in one, which an app loading no image leaves out
     private static bool s_decoderChosen;
-    private static List<(ImageSource, Func<byte[]>)>? s_held = [];
+    private static List<Action>? s_held = []; // starts each load: nothing here names the loading, so it can trim
 
     private volatile ImageState _state;
     private volatile ImageLevel[] _levels = [];
@@ -90,7 +90,7 @@ public sealed partial class ImageSource : IDisposable
     /// </summary>
     public static IImageDecoder Decoder
     {
-        get => Volatile.Read(ref s_decoder);
+        get => Volatile.Read(ref s_decoder) ?? BuiltInDecoder.Instance;
         set
         {
             ArgumentNullException.ThrowIfNull(value);
@@ -103,6 +103,9 @@ public sealed partial class ImageSource : IDisposable
             ReleaseHeld();
         }
     }
+
+    /// <summary>The app's own decoder's name; null for the built-in one, which asking doesn't bring in.</summary>
+    internal static string? AppDecoderName => Volatile.Read(ref s_decoder)?.Name;
 
     /// <summary>
     /// Hosts call this once the app has had its chance to set <see cref="Decoder"/>: loads started before then (an
@@ -121,7 +124,7 @@ public sealed partial class ImageSource : IDisposable
 
     private static void ReleaseHeld()
     {
-        List<(ImageSource, Func<byte[]>)>? held;
+        List<Action>? held;
         lock (RegistryLock)
         {
             (held, s_held) = (s_held, null);
@@ -132,9 +135,9 @@ public sealed partial class ImageSource : IDisposable
             return;
         }
 
-        foreach (var (source, read) in held)
+        foreach (Action start in held)
         {
-            source.Queue(read);
+            start();
         }
     }
 
@@ -359,7 +362,7 @@ public sealed partial class ImageSource : IDisposable
         {
             if (s_held != null && !s_decoderChosen)
             {
-                s_held.Add((this, read));
+                s_held.Add(() => Queue(read));
                 return;
             }
         }

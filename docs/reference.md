@@ -548,8 +548,8 @@ Checkbox("Reviewed", task.Done, ToggleCommand(task.Id)).ReadOnly();             
 
 An image measures as an empty box until it has decoded, then the window lays out again by itself. A file
 that is missing or isn't an image draws nothing; `_photo.Error` says why and the dump shows `failed`.
-An app decodes every format by default. Set `<CushtyImageFormats>png;jpeg</CushtyImageFormats>` to leave
-unused decoders out of a trimmed executable. The other choices are `webp`, `gif`, `bmp`, `qoi`, `tga` and
+An app that loads an image or sets an icon decodes every format by default; one that does neither has no decoder in
+its published executable. Set `<CushtyImageFormats>png;jpeg</CushtyImageFormats>` to leave out those yours doesn't use. The other choices are `webp`, `gif`, `bmp`, `qoi`, `tga` and
 `dds`. PNG and SVG are always included. Save SVG text as paths. A format left out fails with an `Error`
 that says how to add it.
 

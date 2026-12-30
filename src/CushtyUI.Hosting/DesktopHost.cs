@@ -251,7 +251,11 @@ public static class DesktopHost
         (int pixelWidth, int pixelHeight) = window.PixelSize;
         Console.WriteLine(
             $"[cushtyui] {DesktopPlatform.Describe(window, main.Surface.Kind)} | {main.Render.RendererDescription}");
-        Console.WriteLine($"[cushtyui] images: {ImageSource.Decoder.Name}");
+        if (ImageSource.AppDecoderName is { } decoder)
+        {
+            Console.WriteLine($"[cushtyui] images: {decoder}");
+        }
+
         string drawable = $"scale {window.Scale:F2}, drawable {pixelWidth}x{pixelHeight} px";
         Console.WriteLine(displayPending
             ? $"[cushtyui] {drawable}"
