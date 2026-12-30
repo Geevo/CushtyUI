@@ -186,6 +186,27 @@ public class ThemeFontsTests
         await Assert.That(WidthOf(other, "Plain words")).IsEqualTo(changed);
     }
 
+    // An app's own editor measured its text in the fonts the window had at the start, and drew it in the theme's (#29).
+    [Test]
+    public async Task AControlMeasuresItsTextInTheFontsItIsDrawnIn()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new MeasuringApp();
+        using var host = new HeadlessHost(
+            app, new HeadlessOptions { Width = 420, Height = 200, Fonts = fonts, Render = false });
+        host.Settle();
+        float own = WidthOf(host, MeasuringApp.Words);
+        await Assert.That(app.Measured[^1]).IsEqualTo(own).Within(1);
+
+        app.Measured.Clear();
+        host.Key(Keys.F2);
+        host.Settle();
+        float changed = WidthOf(host, MeasuringApp.Words);
+        await Assert.That(changed).IsGreaterThan(own + 5); // a box is laid out to whole pixels
+        await Assert.That(app.Measured[0]).IsEqualTo(changed).Within(1); // the first render in them already
+        await Assert.That(app.Measured[^1]).IsEqualTo(changed).Within(1);
+    }
+
     [Test]
     public async Task ChangingBackAndForthOpensNoFileTwice()
     {
@@ -255,6 +276,38 @@ public class ThemeFontsTests
                 await Assert.That(theme.Resolve(system).Fonts).IsNull();
             }
         }
+    }
+}
+
+/// <summary>Measures its text as it renders, as a control that lays out its own does.</summary>
+internal sealed partial class MeasuringApp : App
+{
+    public const string Words = "Words to measure";
+
+    public readonly List<float> Measured = [];
+
+    protected override void Render()
+    {
+        var glyphs = new ShapedGlyph[Words.Length];
+        int count = Context.Shaper!.Shape(Words, FontId.Regular, Theme.FontSize, ref glyphs);
+        float width = 0;
+        for (int i = 0; i < count; i++)
+        {
+            width += glyphs[i].Advance;
+        }
+
+        Measured.Add(width);
+        using (Content("Measured").ItemsStart().OnKey(Keys.F2, ChangeCommand))
+        {
+            Text(Words);
+        }
+    }
+
+    [Command]
+    private void Change()
+    {
+        string mono = Path.Combine(AppContext.BaseDirectory, "Fonts", "NotoSansMono-Regular.ttf");
+        Theme = Theme.Dark with { Fonts = new UiFontFiles { Regular = mono } };
     }
 }
 

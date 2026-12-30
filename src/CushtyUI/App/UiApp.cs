@@ -4,6 +4,7 @@ using System.Numerics;
 using CushtyUI.Compositing;
 using CushtyUI.Imaging;
 using CushtyUI.Platform;
+using CushtyUI.Text;
 
 namespace CushtyUI;
 
@@ -2352,6 +2353,7 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
             _ui.ReducedTransparency = ui.ReducedTransparency; // the tree fades the colours (MotionMode.Off: one frame)
         }
 
+        TakeFonts(ui, theme.Fonts);
         _ui.TextScale = ui.TextScale;
         _ui.Shaper = ui.Shaper;
 
@@ -2362,6 +2364,27 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
         _ui.WindowCapabilities = ui.WindowCapabilities;
         _ui.FrameStyle = ui.FrameStyle;
         _ui.AppIcon = ui.AppIcon;
+    }
+
+    private UiFontFiles? _fonts;
+    private bool _fontsTaken;
+
+    // The theme's fonts, or without them the app's, before the page is described: what measures text with the
+    // context's shaper as it renders then measures it as it's drawn. The window's text is laid out again in them.
+    private void TakeFonts(UiContext ui, UiFontFiles? fonts)
+    {
+        if (ui.Shaper is { } before && !Equals(fonts, _fonts))
+        {
+            ui.Shaper = Tree.Shaper = before.WithFonts(fonts);
+            // A window's first fonts find no text laid out, and other windows' text needn't be again for them.
+            if (_fontsTaken && ui.Shaper != before)
+            {
+                TextLayout.FontsChanged();
+            }
+        }
+
+        _fonts = fonts;
+        _fontsTaken = true;
     }
 
     // Whether what TakeWindowState takes is as it was.

@@ -883,27 +883,10 @@ internal sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree
         Send(CompositorCommand.Animate(node + 1, property, value, MorphFade, Now));
     }
 
-    // The theme's fonts, or without them the app's: the window's text is laid out again in them by this update.
-    private void TakeFonts(UiFontFiles? fonts)
-    {
-        if (Shaper is not { } before || Equals(fonts, _theme.Fonts))
-        {
-            return;
-        }
-
-        Shaper = before.WithFonts(fonts);
-        // A window's first theme finds no text laid out, and other windows' text needn't be again for it.
-        if (_themeSent && Shaper != before)
-        {
-            TextLayout.FontsChanged();
-        }
-    }
-
     // The window's background, selection and scrollbar colours come from the theme, sent on the first update and
     // whenever it changes (an app that calls SetBackground itself should do so after that).
     private void SendTheme(Theme theme)
     {
-        TakeFonts(theme.Fonts);
         _theme = theme;
         _themeSent = true;
         SpringSpec fade = _themeFade ? ThemeFade : default;
