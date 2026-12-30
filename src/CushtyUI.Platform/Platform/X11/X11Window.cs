@@ -219,9 +219,14 @@ internal sealed unsafe class X11Window : IPlatformWindow
     public static uint[] SizeHints(bool positionGiven, int minWidth, int minHeight, int maxWidth, int maxHeight)
     {
         const uint UserPosition = 1, ProgramPosition = 4, MinSize = 16, MaxSize = 32;
-        const int FlagsAt = 0, MinAt = 5, MaxAt = 7;
+        const uint WindowGravity = 512, StaticGravity = 10;
+        const int FlagsAt = 0, MinAt = 5, MaxAt = 7, GravityAt = 17;
         uint[] hints = new uint[18];
-        uint flags = positionGiven ? UserPosition | ProgramPosition : 0;
+
+        // The position asked for is the window's own, as the one read back is. Without this a window manager puts its
+        // title bar there, and a window given its own position again moves down by one each time.
+        hints[GravityAt] = StaticGravity;
+        uint flags = WindowGravity | (positionGiven ? UserPosition | ProgramPosition : 0);
         if (minWidth > 0 && minHeight > 0)
         {
             flags |= MinSize;

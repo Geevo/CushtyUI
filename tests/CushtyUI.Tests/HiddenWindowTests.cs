@@ -183,6 +183,12 @@ public partial class HiddenWindowTests
 
             await Task.Delay(Settle);
             await Note("shown");
+            if (Takes == WindowState.Normal)
+            {
+                Window.Bounds = Window.Bounds; // given its own place again, it stays there
+                await Task.Delay(Settle);
+            }
+
             for (int i = 0; i < 2; i++)
             {
                 Window.Hide();

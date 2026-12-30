@@ -58,11 +58,13 @@ public class X11WindowTests
     public async Task AFixedSizeIsTheLeastAndTheMostAndAGivenPositionIsTheUsers()
     {
         uint[] hints = X11Window.SizeHints(positionGiven: true, 300, 200, 300, 200);
-        const uint UserPosition = 1, ProgramPosition = 4, MinSize = 16, MaxSize = 32;
+        const uint UserPosition = 1, ProgramPosition = 4, MinSize = 16, MaxSize = 32, WindowGravity = 512;
         await Assert.That(hints.Length).IsEqualTo(18);
-        await Assert.That(hints[0]).IsEqualTo(UserPosition | ProgramPosition | MinSize | MaxSize);
+        await Assert.That(hints[0]).IsEqualTo(UserPosition | ProgramPosition | MinSize | MaxSize | WindowGravity);
         await Assert.That(string.Join(",", hints[5..9])).IsEqualTo("300,200,300,200");
-        await Assert.That(X11Window.SizeHints(false, 0, 0, 0, 0)[0]).IsEqualTo(0u);
+        const uint StaticGravity = 10; // the position is the window's, not its title bar's
+        await Assert.That(hints[17]).IsEqualTo(StaticGravity);
+        await Assert.That(X11Window.SizeHints(false, 0, 0, 0, 0)[0]).IsEqualTo(WindowGravity);
     }
 
     [Test]
