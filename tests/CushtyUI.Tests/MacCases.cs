@@ -19,6 +19,7 @@ internal static partial class MacCases
             nameof(MinimizedApp) => new MinimizedApp(),
             nameof(LockedApp) => new LockedApp(),
             nameof(HiddenApp) => new HiddenApp(),
+            nameof(HiddenAgainApp) => new HiddenAgainApp(),
             nameof(HiddenFullScreenApp) => new HiddenFullScreenApp(),
             _ => throw new ArgumentException($"no case {name}"),
         };
@@ -267,11 +268,11 @@ internal static partial class MacCases
             await Task.Delay(1500);
             await Count();
 
-            // The page's own texture, and the layer's drawables, of which it has two at least.
+            // The page's own texture, and every one of the layer's drawables, of which it has two at least.
             float page = Width * Height * Window.Scale * Window.Scale * 4;
             long texturesGone = textures - MacObject.GpuBytes();
             (long drawablesLeft, string left) = await MacMemory.DrawableBytes();
-            bool givenBack = texturesGone > page && drawables - drawablesLeft >= page * 2;
+            bool givenBack = texturesGone > page && drawables >= page * 2 && drawablesLeft < page;
             string kept = $"textures {textures} less {texturesGone}, drawables {drawables} then {drawablesLeft}: "
                 + $"{held} then {left}";
             Note(givenBack ? "given back" : kept);
@@ -280,6 +281,32 @@ internal static partial class MacCases
             await Task.Delay(1500);
             await Count();
             Note(Window.IsVisible && dialog.IsVisible ? "seen" : "unseen");
+            Quit();
+        }
+    }
+
+    // Hidden three times over, and what its layer's drawables hold each time.
+    private sealed partial class HiddenAgainApp : SpinnerApp
+    {
+        private const int Width = 900, Height = 600;
+
+        public HiddenAgainApp() => Post(HideCommand);
+
+        [Command]
+        private async void Hide()
+        {
+            Window.Bounds = new WindowBounds(null, null, Width, Height);
+            float page = Width * Height * Window.Scale * Window.Scale * 4;
+            for (int time = 0; time < 3; time++)
+            {
+                await Task.Delay(1200);
+                Window.Hide();
+                await Task.Delay(500);
+                (long left, string held) = await MacMemory.DrawableBytes();
+                Note(left < page ? "given back" : held);
+                Window.Show();
+            }
+
             Quit();
         }
     }
