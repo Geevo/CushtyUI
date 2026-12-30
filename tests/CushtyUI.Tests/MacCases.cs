@@ -16,6 +16,7 @@ internal static partial class MacCases
             nameof(SecondWindowApp) => new SecondWindowApp(),
             nameof(TerminatedApp) => new TerminatedApp(),
             nameof(MinimizedApp) => new MinimizedApp(),
+            nameof(LockedApp) => new LockedApp(),
             _ => throw new ArgumentException($"no case {name}"),
         };
         int exit = DesktopHost.Run(
@@ -146,16 +147,47 @@ internal static partial class MacCases
         protected override void Render() => Text("Second");
     }
 
-    // A spinner on screen, in the Dock and on screen again.
-    private sealed partial class MinimizedApp : CaseApp
+    // A spinner, and whether it's drawn each time it's counted.
+    private abstract class SpinnerApp : CaseApp
     {
         private readonly List<string> _drawn = [];
 
+        public sealed override string Answer() => string.Join(", ", _drawn);
+
+        protected sealed override void Render() => Spinner(label: "Working");
+
+        protected async Task Count()
+        {
+            long before = Context.PresentedFrame;
+            await Task.Delay(1000);
+            _drawn.Add(Context.PresentedFrame - before > 10 ? "drawn" : "still");
+        }
+    }
+
+    // On screen, behind the lock screen and on screen again.
+    private sealed partial class LockedApp : SpinnerApp
+    {
+        public LockedApp() => Post(LockCommand);
+
+        [Command]
+        private async void Lock()
+        {
+            await Task.Delay(1500);
+            await Count();
+            MacObject.TellLocked(true);
+            await Task.Delay(1000);
+            await Count();
+            MacObject.TellLocked(false);
+            await Task.Delay(1000);
+            await Count();
+            Quit();
+        }
+    }
+
+    // On screen, in the Dock and on screen again.
+    private sealed partial class MinimizedApp : SpinnerApp
+    {
         public MinimizedApp() => Post(MinimizeCommand);
-
-        public override string Answer() => string.Join(", ", _drawn);
-
-        protected override void Render() => Spinner(label: "Working");
 
         [Command]
         private async void Minimize()
@@ -170,13 +202,6 @@ internal static partial class MacCases
             await Task.Delay(1500);
             await Count();
             Quit();
-        }
-
-        private async Task Count()
-        {
-            long before = Context.PresentedFrame;
-            await Task.Delay(1000);
-            _drawn.Add(Context.PresentedFrame - before > 10 ? "drawn" : "still");
         }
     }
 }

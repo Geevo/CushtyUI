@@ -69,6 +69,30 @@ internal sealed unsafe partial class MacObject
         Objc.PoolPop(pool);
     }
 
+    /// <summary>
+    /// Tells the app that the screen was locked or unlocked. On a build machine it's told as macOS tells it, by a
+    /// notification every app on the Mac hears; on a person's Mac that would lock their password manager too, so there
+    /// only the app's own delegate is told.
+    /// </summary>
+    public static void TellLocked(bool locked)
+    {
+        nint pool = Objc.PoolPush();
+        if (Environment.GetEnvironmentVariable("CI") == "true")
+        {
+            nint center = Objc.Send(Objc.Class("NSDistributedNotificationCenter"), Objc.Sel("defaultCenter"));
+            nint name = Objc.String(locked ? "com.apple.screenIsLocked" : "com.apple.screenIsUnlocked");
+            var post = (delegate* unmanaged<nint, nint, nint, nint, nint, byte, void>)Objc.SendAddress;
+            post(center, Objc.Sel("postNotificationName:object:userInfo:deliverImmediately:"), name, 0, 0, 1);
+        }
+        else
+        {
+            nint app = Objc.Send(CocoaApp.App, Objc.Sel("delegate"));
+            Objc.Call(app, Objc.Sel(locked ? "screenLocked:" : "screenUnlocked:"), 0);
+        }
+
+        Objc.PoolPop(pool);
+    }
+
     private static nint Find(nint view, nint type)
     {
         if (Objc.Send(view, Objc.Sel("class")) == type)

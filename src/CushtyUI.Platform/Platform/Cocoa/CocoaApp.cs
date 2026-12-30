@@ -71,6 +71,7 @@ internal static unsafe class CocoaApp
         s_distantPast = Objc.Retain(Objc.Send(s_dateClass, Objc.Sel("distantPast")));
         Objc.Call(App, Objc.Sel("finishLaunching"));
         WatchTheme();
+        WatchLock();
         Objc.PoolPop(pool);
         s_started = true;
         return true;
@@ -90,8 +91,25 @@ internal static unsafe class CocoaApp
             (delegate* unmanaged<nint, nint, nint, byte, byte>)&Reopen, "c@:@c");
         Objc.AddMethod(type, "applicationDidHide:", (delegate* unmanaged<nint, nint, nint, void>)&DidHide, "v@:@");
         Objc.AddMethod(type, "applicationDidUnhide:", (delegate* unmanaged<nint, nint, nint, void>)&DidUnhide, "v@:@");
+        Objc.AddMethod(type, "screenLocked:", (delegate* unmanaged<nint, nint, nint, void>)&Locked, "v@:@");
+        Objc.AddMethod(type, "screenUnlocked:", (delegate* unmanaged<nint, nint, nint, void>)&Unlocked, "v@:@");
         Objc.Register(type);
         return type;
+    }
+
+    [UnmanagedCallersOnly]
+    private static void Locked(nint self, nint selector, nint notification) => Tell(PlatformEventKind.ScreenLocked);
+
+    [UnmanagedCallersOnly]
+    private static void Unlocked(nint self, nint selector, nint notification) =>
+        Tell(PlatformEventKind.ScreenUnlocked);
+
+    private static void Tell(PlatformEventKind kind)
+    {
+        foreach (CocoaWindow window in Windows)
+        {
+            window.Enqueue(kind);
+        }
     }
 
     [UnmanagedCallersOnly]
@@ -136,6 +154,22 @@ internal static unsafe class CocoaApp
         Objc.Send(
             local, Objc.Sel("addObserver:selector:name:object:"), s_delegate, Objc.Sel("themeChanged:"),
             Objc.String("NSSystemColorsDidChangeNotification"), 0);
+    }
+
+    // The screen locked and unlocked. AppKit has no call for it: the login window tells every app by these names.
+    private static void WatchLock()
+    {
+        // Told at once: by default an app that isn't in front, as none is once locked, hears only when it's back.
+        const nint DeliverImmediately = 4;
+        nint center = Objc.Send(Objc.Class("NSDistributedNotificationCenter"), Objc.Sel("defaultCenter"));
+        nint add = Objc.Sel("addObserver:selector:name:object:suspensionBehavior:");
+        var observe = (delegate* unmanaged<nint, nint, nint, nint, nint, nint, nint, void>)Objc.SendAddress;
+        observe(
+            center, add, s_delegate, Objc.Sel("screenLocked:"), Objc.String("com.apple.screenIsLocked"), 0,
+            DeliverImmediately);
+        observe(
+            center, add, s_delegate, Objc.Sel("screenUnlocked:"), Objc.String("com.apple.screenIsUnlocked"), 0,
+            DeliverImmediately);
     }
 
     /// <summary>The accent colour the user picked (System Settings, Appearance), in sRGB; null off a Mac.</summary>

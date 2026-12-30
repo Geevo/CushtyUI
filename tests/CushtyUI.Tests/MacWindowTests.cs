@@ -29,4 +29,8 @@ public sealed class MacWindowTests
     [Test]
     public async Task AMinimizedWindowDrawsNothing() =>
         await Assert.That(await Run("MinimizedApp")).IsEqualTo("drawn, still, drawn");
+
+    [Test]
+    public async Task ALockedScreenDrawsNothing() =>
+        await Assert.That(await Run("LockedApp")).IsEqualTo("drawn, still, drawn");
 }
