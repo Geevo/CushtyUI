@@ -97,6 +97,27 @@ public class CodeTokenizerTests
         }
     }
 
+    [Test]
+    public async Task EveryWordOfTheLanguagesIsAKeywordAndNoneLikeItIs()
+    {
+        const string Words =
+            "abstract and as async await break case catch class const continue def default defer delete do elif else "
+            + "enum export extends false final finally fn for from func function go if impl implements import in "
+            + "instanceof interface is let match mod module mut namespace new nil None not null or override package "
+            + "private protected pub public readonly return self static struct super switch this throw trait True "
+            + "False true try type typeof undefined use using var virtual void while with yield fi then done "
+            + "esac echo local";
+        string[] words = Words.Split(' ');
+        foreach (string word in words)
+        {
+            await Assert.That(Runs(word, "csharp")[0]).IsEqualTo((CodeToken.Keyword, word));
+            foreach (string like in (string[])[word + "_", "_" + word, word[..^1] + "9", word.ToUpperInvariant()])
+            {
+                await Assert.That(Runs(like, "csharp")[0].Kind).IsNotEqualTo(CodeToken.Keyword);
+            }
+        }
+    }
+
     // Each run of code in a language (TypeScript unless named) the tokenizer finds, with its kind.
     private static List<(CodeToken Kind, string Text)> Runs(string code, string language = "ts")
     {
