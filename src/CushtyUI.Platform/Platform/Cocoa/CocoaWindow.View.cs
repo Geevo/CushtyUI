@@ -106,8 +106,7 @@ internal sealed unsafe partial class CocoaWindow
     [UnmanagedCallersOnly]
     private static nint MakeBackingLayer(nint self, nint selector)
     {
-        nint layer = Objc.Send(Objc.Class("CAMetalLayer"), Objc.Sel("layer"));
-        return Objc.Retain(layer);
+        return Objc.Send(Objc.Class("CAMetalLayer"), Objc.Sel("layer")); // the view retains it
     }
 
     [UnmanagedCallersOnly]

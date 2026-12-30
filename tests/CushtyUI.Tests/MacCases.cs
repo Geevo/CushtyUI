@@ -13,6 +13,7 @@ internal static partial class MacCases
         CaseApp app = name switch
         {
             nameof(PagesApp) => new PagesApp(),
+            nameof(SecondWindowApp) => new SecondWindowApp(),
             nameof(TerminatedApp) => new TerminatedApp(),
             _ => throw new ArgumentException($"no case {name}"),
         };
@@ -75,6 +76,31 @@ internal static partial class MacCases
                 Invalidate();
             }
 
+            Quit();
+        }
+    }
+
+    // A window opened over the main one and closed again.
+    private sealed partial class SecondWindowApp : CaseApp
+    {
+        private string _state = "";
+
+        public SecondWindowApp() => Post(OpenAndCloseCommand);
+
+        public override string Answer() => _state;
+
+        protected override void Render() => Text("Main");
+
+        [Command]
+        private async void OpenAndClose()
+        {
+            var second = new SecondApp();
+            AppWindow window = OpenWindow(second, new WindowOptions { Title = "Second", Width = 300, Height = 200 });
+            await Task.Delay(1000);
+            MacObject layer = MacObject.Of("CushtyView", "layer", window: window.Native.Window);
+            window.Close();
+            await Task.Delay(1000);
+            _state = layer.State;
             Quit();
         }
     }

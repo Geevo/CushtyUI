@@ -27,6 +27,7 @@ internal sealed unsafe partial class MetalRenderer : IRenderer
     private const int FramesInFlight = 2;
 
     private readonly NativeSurface _native;
+    private nint _layer; // its own hold on the window's layer: a window can close before a slow frame is done
     private readonly PresentPacing _pacing;
     private readonly FramePlan _plan = new();
     private Gpu? _gpu;
@@ -111,6 +112,7 @@ internal sealed unsafe partial class MetalRenderer : IRenderer
         _native = native;
         _pacing = pacing;
         Start(pixelWidth, pixelHeight);
+        _layer = ObjC.Retain(native.Window);
     }
 
     private MetalRenderer(int pixelWidth, int pixelHeight)
@@ -447,5 +449,9 @@ internal sealed unsafe partial class MetalRenderer : IRenderer
         _needsReconfigure = true;
     }
 
-    public void Dispose() => ReleaseDeviceResources();
+    public void Dispose()
+    {
+        ReleaseDeviceResources();
+        ObjC.Release(ref _layer);
+    }
 }
