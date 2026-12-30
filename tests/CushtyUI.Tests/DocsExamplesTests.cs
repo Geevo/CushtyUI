@@ -60,8 +60,67 @@ internal sealed partial class DocsApp : App
     private void Pick() => Held = Modifiers;
 }
 
+// The log that keeps growing in docs/reference.md, written as it writes it.
+internal sealed partial class DocsLogApp : App
+{
+    private const int LinesInPiece = 64;
+    private readonly List<StyledText> _pieces = [];
+    private string _last = "";
+    private int _lines;
+
+    public int Pieces => _pieces.Count;
+
+    public void AddLine(string line)
+    {
+        bool starts = _pieces.Count == 0 || _lines == LinesInPiece;
+        _last = starts ? line : $"{_last}\n{line}";
+        _lines = starts ? 1 : _lines + 1;
+        var piece = new StyledText(_last, []);
+        if (starts)
+        {
+            _pieces.Add(piece);
+        }
+        else
+        {
+            _pieces[^1] = piece;
+        }
+    }
+
+    protected override void Render()
+    {
+        using (Column().Selectable())
+        {
+            for (int piece = 0; piece < _pieces.Count; piece++)
+            {
+                Paragraph(_pieces[piece], [], id: piece).ContinuesText();
+            }
+        }
+    }
+}
+
 public class DocsExamplesTests
 {
+    [Test]
+    public async Task ALogDrawnInPiecesIsOneTextToItsReader()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new DocsLogApp();
+        string[] lines = [.. Enumerable.Range(1, 200).Select(line => $"line {line}")];
+        foreach (string line in lines)
+        {
+            app.AddLine(line);
+        }
+
+        using HeadlessHost host = CommandTests.Open(app, fonts);
+        string whole = string.Join('\n', lines);
+        await Assert.That(app.Pieces).IsEqualTo(4);
+        await Assert.That(host.Semantics().Count(node => node.Name == whole)).IsEqualTo(1);
+
+        host.Click(20, 10, clicks: 3);
+        host.Key('c', KeyModifiers.Ctrl);
+        await Assert.That(host.TextInput.Clipboard).IsEqualTo(whole);
+    }
+
     [Test]
     public async Task UnsavedWorkIsAskedAboutBeforeTheWindowCloses()
     {

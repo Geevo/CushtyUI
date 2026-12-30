@@ -1368,22 +1368,60 @@ each render. Make the `StyledText` when the text or its highlighting changes and
 the paragraph keeps the spans it made from it, so a render costs nothing for them, and a new text, a look changed
 or a theme switch makes them again.
 
-A long text that grows at its end, such as code or a log as it streams in, is quicker as several paragraphs than as
-one: only the piece that changed is laid out again. `ContinuesText()` keeps them one text to whoever reads it:
+**A long text that keeps growing.** A build log, or code as it's written, is laid out again from its first line each
+time a line is added, so it gets slower the longer it is. Draw it as several paragraphs and only the last one is laid
+out again. `ContinuesText()` on them keeps it one text to the user, who can't tell where one ends and the next starts:
 
 ```csharp
-using (Column().Selectable())
+private const int LinesInPiece = 64;
+private readonly List<StyledText> _pieces = [];          // the last one grows, those before it are finished
+private string _last = "";
+private int _lines;
+
+private void AddLine(string line)
 {
-    Paragraph(_firstLines, looks, id: 0);
-    Paragraph(_moreLines, looks, id: 1).ContinuesText();   // one text with the paragraph above
+    bool starts = _pieces.Count == 0 || _lines == LinesInPiece;
+    _last = starts ? line : $"{_last}\n{line}";
+    _lines = starts ? 1 : _lines + 1;
+    var piece = new StyledText(_last, []);
+    if (starts)
+    {
+        _pieces.Add(piece);
+    }
+    else
+    {
+        _pieces[^1] = piece;
+    }
+}
+
+protected override void Render()
+{
+    using (Column().Selectable())
+    {
+        for (int piece = 0; piece < _pieces.Count; piece++)
+        {
+            Paragraph(_pieces[piece], [], id: piece).ContinuesText();   // the first has none to continue: no effect
+        }
+    }
 }
 ```
 
-A triple click in either selects both, they are copied as one paragraph with a line break where they meet, and a
-screen reader has one text, any blank lines and indents between them kept. Split it at a line break and leave that break
-out of both pieces, keep them with no gap between, and put `Selectable()` on what holds them. It goes on for as many
-pieces as follow one another; a paragraph with none straight before it, or a heading or one that takes clicks or keys
-on either side, is a text of its own. A `SearchIndex` finds what's in a piece, not a match that runs on into the next.
+| | With `ContinuesText()` | Without |
+|---|---|---|
+| Triple click | selects the whole text | selects one piece |
+| Pasted as rich text | one paragraph | a paragraph for each piece |
+| Screen reader | reads one text, its blank lines and indents kept | reads each piece as a text of its own |
+
+Most text needs none of this: `Markdown` does it for its own code blocks, a reply that streams in included, and a short
+text or one that doesn't change is one paragraph. Paragraphs that are texts of their own, such as an article's or a
+chat's messages, don't take it.
+
+- Split at a line break and leave that break out of both pieces, as above.
+- Leave no gap between the pieces, and put `Selectable()` on what holds them and a label on the first.
+- It joins paragraphs that stand straight after one another. A heading, or a paragraph that takes clicks or keys, stays
+  a text of its own.
+- In a virtual list only the rows near the view exist, so only those are joined. A `SearchIndex` finds what's in a
+  piece, not a match that runs on into the next.
 
 Glyphs are fitted to the pixel grid before they're drawn. On Windows a TrueType font's own instructions do it, at
 whole-pixel sizes, run as a grayscale renderer runs them (mostly up and down, so text still sits on subpixel

@@ -130,12 +130,12 @@ public readonly partial struct Element<TMsg> where TMsg : struct
     }
 
     /// <summary>
-    /// Makes this paragraph one text with the paragraph straight before it: a triple click selects both, they are
-    /// copied as one paragraph with a line break where they meet, and a screen reader reads them as one. For a long
-    /// text drawn in pieces so that only the piece that changed is laid out again: code or a log that grows at its
-    /// end. Leave the line break between two pieces out of both. Put <see cref="Selectable"/> on what holds them, and
-    /// a label on the first. It does nothing where the element before it isn't a paragraph, or where either takes
-    /// clicks or keys or has a role of its own.
+    /// Makes this paragraph one text with the paragraph straight before it. For a long log or code of the app's own
+    /// that keeps growing, drawn as several paragraphs so that only the last is laid out again: a triple click selects
+    /// the whole text, it's copied as one paragraph and a screen reader reads it as one. Markdown does this for its
+    /// own code blocks, and paragraphs that are texts of their own don't take it. Leave the line break between two
+    /// pieces out of both. Put <see cref="Selectable"/> on what holds them, and a label on the first. It does nothing
+    /// where the element before it isn't a paragraph, or where either takes clicks or keys or has a role of its own.
     /// </summary>
     /// <example>
     /// <code>
