@@ -304,16 +304,22 @@ public sealed class FontLibrary : IDisposable
     private static string? FamilyIn(string? font) =>
         string.IsNullOrEmpty(font) || Existing(font) != null ? null : font;
 
-    /// <summary>
-    /// The fonts a window's theme sets its text in, by the id each takes the place of (0 to 7): a face the theme leaves
-    /// out, one that isn't there and one an environment variable names stay the app's own. A family named for the
-    /// regular or the monospace gives the styles left out too. Files asked for before are not opened again, so changing
-    /// back and forth adds nothing.
-    /// </summary>
-    internal int[] FacesOf(UiFontFiles chosen)
+    /// <summary>The fonts the app started with, by the ids they stand for (0 to 7).</summary>
+    internal int[] StartFaces()
     {
         FillUiFaces();
-        int[] faces = OwnFaces is { } own ? [.. own] : [0, 1, 2, 3, 4, 5, 6, 7];
+        return OwnFaces is { } own ? [.. own] : [0, 1, 2, 3, 4, 5, 6, 7];
+    }
+
+    /// <summary>
+    /// The fonts chosen for a window, by the id each takes the place of (0 to 7): a face they leave out, one that isn't
+    /// there and one an environment variable names stay as in <paramref name="under"/>, the start's where not given. A
+    /// family named for the regular or the monospace gives the styles left out too. Files asked for before are not
+    /// opened again, so changing back and forth adds nothing.
+    /// </summary>
+    internal int[] FacesOf(UiFontFiles chosen, int[]? under = null)
+    {
+        int[] faces = under is null ? StartFaces() : [.. under];
         if (Count == 0)
         {
             return faces;
@@ -364,17 +370,19 @@ public sealed class FontLibrary : IDisposable
     internal void UseFallbacks(UiFontFiles? app)
     {
         _own = app;
-        OwnFallbacks = FallbacksOf(app ?? new UiFontFiles());
+        OwnFallbacks = FallbacksOf(theme: null, app: null);
     }
 
     /// <summary>
-    /// The fonts a window looks in for the characters its text's font lacks, by that font's id (0 to 7): a theme's
-    /// lists, or the app's own where it leaves one out; null where neither has any. Each is in the text's own style.
+    /// The fonts a window looks in for the characters its text's font lacks, by that font's id (0 to 7): its theme's
+    /// lists, or where that leaves one out those set for every window, then those the app started with; null where none
+    /// has any. Each is in the text's own style.
     /// </summary>
-    internal int[][]? FallbacksOf(UiFontFiles chosen)
+    internal int[][]? FallbacksOf(UiFontFiles? theme, UiFontFiles? app)
     {
-        IReadOnlyList<string>? text = chosen.Fallbacks ?? _own?.Fallbacks;
-        IReadOnlyList<string>? monospace = chosen.MonospaceFallbacks ?? _own?.MonospaceFallbacks ?? text;
+        IReadOnlyList<string>? text = theme?.Fallbacks ?? app?.Fallbacks ?? _own?.Fallbacks;
+        IReadOnlyList<string>? monospace =
+            theme?.MonospaceFallbacks ?? app?.MonospaceFallbacks ?? _own?.MonospaceFallbacks ?? text;
         if (text is not { Count: > 0 } && monospace is not { Count: > 0 })
         {
             return null;

@@ -27,6 +27,7 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
     private ElementTree<TMsg>? _tree;
     private bool _invalid = true;
     private int _language = AppLanguage.Version; // AppLanguage.Version when last checked
+    private int _fontsVersion = AppFonts.Version; // and AppFonts.Version
     // Windows: where the snap layouts show (IWindowControls.SetMaximizeButton), at _maximizeScale
     private RectF _maximizeButton;
     private float _maximizeScale;
@@ -1118,6 +1119,7 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
         && _pictures.Count == 0
         && _retries.Count == 0
         && _language == AppLanguage.Version
+        && _fontsVersion == AppFonts.Version
         && !Tree.MiddleScroll.Active
         && !Tree.DragActive
         && HasWindowState(ui);
@@ -1167,6 +1169,12 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
         if (_language != AppLanguage.Version)
         {
             _language = AppLanguage.Version;
+            _invalid = true;
+        }
+
+        if (_fontsVersion != AppFonts.Version)
+        {
+            _fontsVersion = AppFonts.Version;
             _invalid = true;
         }
 
@@ -2366,16 +2374,17 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
         _ui.AppIcon = ui.AppIcon;
     }
 
-    private UiFontFiles? _fonts;
+    private UiFontFiles? _themeFonts, _appFonts;
     private bool _fontsTaken;
 
     // The theme's fonts, or without them the app's, before the page is described: what measures text with the
     // context's shaper as it renders then measures it as it's drawn. The window's text is laid out again in them.
     private void TakeFonts(UiContext ui, UiFontFiles? fonts)
     {
-        if (ui.Shaper is { } before && !Equals(fonts, _fonts))
+        UiFontFiles? appFonts = AppFonts.Chosen;
+        if (ui.Shaper is { } before && !(Equals(fonts, _themeFonts) && Equals(appFonts, _appFonts)))
         {
-            ui.Shaper = Tree.Shaper = before.WithFonts(fonts);
+            ui.Shaper = Tree.Shaper = before.WithFonts(fonts, appFonts);
             // A window's first fonts find no text laid out, and other windows' text needn't be again for them.
             if (_fontsTaken && ui.Shaper != before)
             {
@@ -2383,7 +2392,7 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
             }
         }
 
-        _fonts = fonts;
+        (_themeFonts, _appFonts) = (fonts, appFonts);
         _fontsTaken = true;
     }
 

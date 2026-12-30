@@ -185,29 +185,39 @@ internal sealed unsafe class FontShaper : ITextShaper, IDisposable
     FontId? ITextShaper.FindFont(string name) => _library.Named.Find(name);
 
     /// <inheritdoc/>
-    public ITextShaper WithFonts(UiFontFiles? fonts)
+    public ITextShaper WithFonts(UiFontFiles? theme, UiFontFiles? app = null)
     {
-        if (fonts is null)
+        if (theme is null && app is null)
         {
             return this;
         }
 
-        int[] faces = _library.FacesOf(fonts);
-        bool any = false;
-        for (int id = 0; id < faces.Length; id++)
-        {
-            // A file that isn't a font would draw nothing: the app's own face stays.
-            int own = _library.OwnFaces is { } named ? named[id] : id;
-            if (faces[id] != own && ShapingFont(faces[id]) is null)
-            {
-                faces[id] = own;
-            }
+        int[] own = _library.StartFaces();
+        int[] faces = Over(Over(own, app), theme);
+        WindowFallbacks? fallbacks = _library.FallbacksOf(theme, app) is { } listed ? Listing(listed) : null;
+        bool changed = !faces.AsSpan().SequenceEqual(own) || fallbacks != _ownFallbacks;
+        return changed ? new ThemeShaper(this, faces, fallbacks) : this;
+    }
 
-            any |= faces[id] != own;
+    // The fonts chosen in place of those under them.
+    private int[] Over(int[] under, UiFontFiles? chosen)
+    {
+        if (chosen is null)
+        {
+            return under;
         }
 
-        WindowFallbacks? fallbacks = _library.FallbacksOf(fonts) is { } listed ? Listing(listed) : null;
-        return any || fallbacks != _ownFallbacks ? new ThemeShaper(this, faces, fallbacks) : this;
+        int[] faces = _library.FacesOf(chosen, under);
+        for (int id = 0; id < faces.Length; id++)
+        {
+            // A file that isn't a font would draw nothing: the face under it stays.
+            if (faces[id] != under[id] && ShapingFont(faces[id]) is null)
+            {
+                faces[id] = under[id];
+            }
+        }
+
+        return faces;
     }
 
     // A font at a size: its scale is the size in 64ths of a pixel, as positions come back in.
