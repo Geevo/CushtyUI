@@ -8,8 +8,9 @@ namespace CushtyUI.Tests;
 // it. What needs a compositor was tried in a headless Sway by hand.
 public class LayerWindowTests
 {
-    private const LayerEdges Along = LayerEdges.Top | LayerEdges.Left | LayerEdges.Right;
-    private const LayerEdges Down = LayerEdges.Left | LayerEdges.Top | LayerEdges.Bottom;
+    // Public for the code TUnit writes from [Arguments].
+    public const LayerEdges Along = LayerEdges.Top | LayerEdges.Left | LayerEdges.Right;
+    public const LayerEdges Down = LayerEdges.Left | LayerEdges.Top | LayerEdges.Bottom;
 
     private sealed class EmptyApp : App<SubMsg>
     {
@@ -79,12 +80,19 @@ public class LayerWindowTests
 
     // The numbers go to the compositor as they are.
     [Test]
-    public async Task LayersAndEdgesHaveTheProtocolsNumbers()
+    [Arguments(DesktopLayer.Background, 0), Arguments(DesktopLayer.Bottom, 1)]
+    [Arguments(DesktopLayer.Top, 2), Arguments(DesktopLayer.Overlay, 3)]
+    public async Task ALayerHasTheProtocolsNumber(DesktopLayer layer, int number)
     {
-        await Assert.That((int)DesktopLayer.Background).IsEqualTo(0);
-        await Assert.That((int)DesktopLayer.Overlay).IsEqualTo(3);
-        await Assert.That((int)LayerEdges.Bottom).IsEqualTo(2);
-        await Assert.That((int)LayerEdges.Right).IsEqualTo(8);
+        await Assert.That((int)layer).IsEqualTo(number);
+    }
+
+    [Test]
+    [Arguments(LayerEdges.Top, 1), Arguments(LayerEdges.Bottom, 2)]
+    [Arguments(LayerEdges.Left, 4), Arguments(LayerEdges.Right, 8)]
+    public async Task AnEdgeHasTheProtocolsNumber(LayerEdges edge, int number)
+    {
+        await Assert.That((int)edge).IsEqualTo(number);
     }
 
     [Test]
