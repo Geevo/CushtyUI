@@ -1533,9 +1533,37 @@ system says), `Window.Scale` its pixels to a logical px, `Window.IsActive` wheth
 `Window.RequestClose()` asks the app (`OnCloseRequested(ui, CloseReason.App)`), as the close button would, where
 `CloseWindow()` closes it without asking.
 
+**Hiding a window.** `Window.Hide()` takes it off the screen and the task bar or Dock, with the windows it owns, and
+keeps it open; `Window.Show()` puts it back as it was, in front and with the keyboard. An app that goes on in the
+background when its window is closed:
+
+```csharp
+public override bool OnCloseRequested(UiContext ui, CloseReason reason)
+{
+    if (reason != CloseReason.User)                      // the computer is shutting down, or the user quits the app
+    {
+        return true;
+    }
+
+    Window.Hide();
+    return false;
+}
+```
+
+While hidden (`Window.IsVisible` is false) it draws nothing and gives back the memory it was drawn with. Its timers,
+its background work and what the page holds carry on. `new WindowOptions { Visible = false }` opens it hidden, for an
+app started at login: it takes no keyboard and no memory for its window until the first `Show()`.
+
+On macOS, Quit in the Dock's or the app's menu asks each window with `CloseReason.Quit`, hidden ones too, so the app
+above ends. One that asks about unsaved changes for `CloseReason.User` alone asks for `Quit` as well.
+
+The app needs a way back: a hidden window has none of its own. On macOS a click on the Dock icon shows the main window,
+and an app whose `Info.plist` sets `LSUIElement` has no Dock icon. On Wayland the desktop decides where the window
+reappears. A modal window can't be hidden by itself, and on Android and in a browser both calls do nothing.
+
 What changed is told once after each batch, to `OnWindowChanged(ui, changes)`, whose flags are `State`, `Size`,
-`Position`, `Active`, `Screen`, `Scale`, `TopMost`, `Capabilities`, `Blurred` (below) and `Resizing` (a resize by the
-frame began or ended: `Window.IsResizing`). The page renders again after any change but a move or a resize. A
+`Position`, `Active`, `Screen`, `Scale`, `TopMost`, `Visible`, `Capabilities`, `Blurred` (below) and `Resizing` (a resize
+by the frame began or ended: `Window.IsResizing`). The page renders again after any change but a move or a resize. A
 resize lays it out again, and renders it only if it read a size as it rendered (the window's, an element's bounds or
 scroll position) or crossed a width it asked `Below`; to fit content to an element read `LaidOutBoundsOf(id)`, its size
 in the new layout, where `BoundsOf(id)` is the frame still on screen: page state changed outside a command shows after `Invalidate()`,
@@ -1575,6 +1603,7 @@ A request the platform can't honour does nothing: `Window.Can(WindowCapabilities
 | | Windows | Wayland | X11 |
 |---|---|---|---|
 | `State` (min, max, full screen) | yes | yes (minimised can't be read back) | yes |
+| `Hide`, `Show` | yes | yes (the desktop places it again) | yes |
 | `Bounds` position | yes | no, the compositor places | yes |
 | `Bounds` size, min and max size | yes | yes | yes |
 | `TopMost` | yes | no | yes (`_NET_WM_STATE_ABOVE`) |
@@ -1584,6 +1613,7 @@ A request the platform can't honour does nothing: `Window.Can(WindowCapabilities
 | `MinimizeButton`, `MaximizeButton` | style bits | custom frame only | `_MOTIF_WM_HINTS` |
 | `RequestAttention` | flashes the task bar | xdg-activation | `_NET_WM_STATE_DEMANDS_ATTENTION` |
 | `CloseReason.Shutdown`, `LogOff` | `WM_QUERYENDSESSION` | logind (delay inhibitor) | logind (delay inhibitor) |
+| `CloseReason.Quit` | no: a window is closed | no | no |
 | `Resizing` | `WM_ENTERSIZEMOVE` | the resizing state | no |
 | `.WindowResize(edge)`, `BeginWindowResize` | yes | yes | with `_NET_WM_MOVERESIZE` |
 | `WindowFrame.None` | yes | yes | yes |

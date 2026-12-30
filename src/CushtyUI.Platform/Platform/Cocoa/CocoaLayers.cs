@@ -46,6 +46,9 @@ internal sealed unsafe class CocoaLayers : WindowLayers
     /// <summary>The window's layers, made the first time.</summary>
     public static CocoaLayers For(CocoaWindow window) => window.Layers ??= new CocoaLayers(window);
 
+    /// <summary>The layer over the pages, which the renderer draws into while there is one.</summary>
+    public nint OverLayer => _overLayer;
+
     /// <summary>The view the pages go under: each page's view is added below it.</summary>
     public nint Over => _over;
 

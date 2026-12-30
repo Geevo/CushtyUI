@@ -93,6 +93,28 @@ internal sealed unsafe partial class MacObject
         Objc.PoolPop(pool);
     }
 
+    /// <summary>Tells the app its Dock icon was clicked, as AppKit does.</summary>
+    public static void ClickDockIcon()
+    {
+        nint pool = Objc.PoolPush();
+        nint app = Objc.Send(CocoaApp.App, Objc.Sel("delegate"));
+        var reopen = (delegate* unmanaged<nint, nint, nint, byte, byte>)Objc.SendAddress;
+        reopen(app, Objc.Sel("applicationShouldHandleReopen:hasVisibleWindows:"), CocoaApp.App, 0);
+        Objc.PoolPop(pool);
+    }
+
+    /// <summary>What the process has on the GPU: its textures, buffers and windows' drawables.</summary>
+    public static long GpuBytes()
+    {
+        nint device = CreateDevice(); // one object for the whole process
+        long bytes = Objc.Send(device, Objc.Sel("currentAllocatedSize"));
+        Objc.Release(ref device);
+        return bytes;
+    }
+
+    [LibraryImport("/System/Library/Frameworks/Metal.framework/Metal", EntryPoint = "MTLCreateSystemDefaultDevice")]
+    private static partial nint CreateDevice();
+
     private static nint Find(nint view, nint type)
     {
         if (Objc.Send(view, Objc.Sel("class")) == type)

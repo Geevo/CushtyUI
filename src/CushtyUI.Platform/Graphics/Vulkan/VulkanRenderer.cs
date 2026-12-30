@@ -508,6 +508,14 @@ internal sealed unsafe partial class VulkanRenderer : IRenderer
         }
 
         RetireSwapchain();
+        ReleaseRetiredNow();
+        Vk.DestroySurface(Gpu.Instance, _surface, 0);
+        _surface = 0;
+    }
+
+    // What was retired goes now, every frame waited for, rather than as later frames come round.
+    private void ReleaseRetiredNow()
+    {
         if (_recording)
         {
             Submit(wait: 0, signal: 0); // what a skipped frame had uploaded, kept
@@ -518,9 +526,6 @@ internal sealed unsafe partial class VulkanRenderer : IRenderer
         {
             ReleaseRetired(slot);
         }
-
-        Vk.DestroySurface(Gpu.Instance, _surface, 0);
-        _surface = 0;
     }
 
     public void Dispose() => ReleaseDeviceResources();

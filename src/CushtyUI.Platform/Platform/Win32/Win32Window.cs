@@ -28,6 +28,7 @@ internal sealed unsafe partial class Win32Window : IPlatformWindow, IWindowsFram
     private const uint StyleClipSiblings = 0x04000000;
     private const uint ExtendedAppWindow = 0x00040000;
     private const uint ExtendedNoRedirectionBitmap = 0x00200000; // no surface of its own behind the frames
+    private const int HideWindow = 0;
     private const int ShowNormal = 5;
     private const int ShowMaximized = 3;
     private const int ShowMinimize = 6;
@@ -320,8 +321,20 @@ internal sealed unsafe partial class Win32Window : IPlatformWindow, IWindowsFram
     /// <inheritdoc/>
     public void Show()
     {
-        Win32.ShowWindow(_hwnd, _maximized ? ShowMaximized : ShowNormal);
-        IsShown = true;
+        // Hidden, it keeps its state: only one that was minimised has to be told to come back.
+        int asOpened = _maximized ? ShowMaximized : ShowNormal;
+        int asItWas = Win32.IsIconic(_hwnd) != 0 ? ShowRestore : ShowNormal;
+        Win32.ShowWindow(_hwnd, _wasShown ? asItWas : asOpened);
+        (IsShown, _wasShown) = (true, true);
+    }
+
+    private bool _wasShown;
+
+    /// <inheritdoc/>
+    public void Hide()
+    {
+        Win32.ShowWindow(_hwnd, HideWindow);
+        IsShown = false;
     }
 
     /// <inheritdoc/>

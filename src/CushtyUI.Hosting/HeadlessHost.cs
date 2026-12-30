@@ -150,6 +150,12 @@ public sealed class HeadlessWindowControls : IWindowControls
     /// <summary>Whether the window is maximized.</summary>
     public bool IsMaximized => State == WindowState.Maximized;
 
+    /// <summary>On screen: false while the app has the window hidden, or its owner.</summary>
+    public bool IsVisible { get; internal set; } = true;
+
+    // Hidden because its owner is: shown again with it.
+    internal bool HiddenWithOwner;
+
     /// <summary>Times the app minimised the window.</summary>
     public int Minimized { get; private set; }
 
@@ -781,6 +787,13 @@ public sealed partial class HeadlessHost : IDisposable, IWindowSystem
         handle.Ui = Ui;
         _root._windows.Add(this);
         _root._semantics.Add(handle);
+        bool ownerHidden = _root._windows.Exists(other => IsOwnedBy(other) && !other.WindowControls.IsVisible);
+        if (!handle.Options.Visible || ownerHidden)
+        {
+            WindowControls.HiddenWithOwner = handle.Options.Visible;
+            TellVisible(false);
+        }
+
         if (root != null)
         {
             root.Active = this;
@@ -1531,6 +1544,76 @@ public sealed partial class HeadlessHost : IDisposable, IWindowSystem
         {
             _root._toApply.Add(window);
         }
+    }
+
+    void IWindowSystem.SetVisible(AppWindow window, bool visible)
+    {
+        if (HostOf(window) is not { } host)
+        {
+            return;
+        }
+
+        if (visible)
+        {
+            _root.ShowWindow(host);
+        }
+        else
+        {
+            host.WindowControls.HiddenWithOwner = false;
+            _root.HideWindow(host);
+        }
+    }
+
+    private void HideWindow(HeadlessHost host)
+    {
+        if (!host.WindowControls.IsVisible)
+        {
+            return;
+        }
+
+        foreach (HeadlessHost owned in _windows)
+        {
+            if (owned.IsOwnedBy(host) && owned.WindowControls.IsVisible)
+            {
+                HideWindow(owned);
+                owned.WindowControls.HiddenWithOwner = true;
+            }
+        }
+
+        host.TellVisible(false);
+    }
+
+    private void ShowWindow(HeadlessHost host)
+    {
+        if (_windows.Exists(other => host.IsOwnedBy(other) && !other.WindowControls.IsVisible))
+        {
+            host.WindowControls.HiddenWithOwner = true;
+            return;
+        }
+
+        host.WindowControls.HiddenWithOwner = false;
+        if (!host.WindowControls.IsVisible)
+        {
+            host.TellVisible(true);
+        }
+
+        Active = host;
+        foreach (HeadlessHost owned in _windows)
+        {
+            if (owned.WindowControls.HiddenWithOwner && owned.IsOwnedBy(host))
+            {
+                ShowWindow(owned);
+            }
+        }
+    }
+
+    private bool IsOwnedBy(HeadlessHost owner) => Window.IsOwned && Window.Parent == owner.Window;
+
+    private void TellVisible(bool visible)
+    {
+        WindowControls.IsVisible = visible;
+        Ui.PostEvent(new PlatformEvent { Kind = visible ? PlatformEventKind.Shown : PlatformEventKind.Hidden });
+        Ui.PostEvent(new PlatformEvent { Kind = PlatformEventKind.WindowStateChanged });
     }
 
     void IWindowSystem.Raise(AppWindow window)

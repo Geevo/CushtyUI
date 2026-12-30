@@ -43,6 +43,10 @@ public enum PlatformEventKind : byte
     /// <summary>The screen was unlocked: a window that isn't minimised can be seen again.</summary>
     ScreenUnlocked,
     /// <summary>
+    /// The app was opened again while it runs, by its Dock icon (macOS): its main window is shown, if it's hidden.
+    /// </summary>
+    Reopened,
+    /// <summary>
     /// Wheel or trackpad scroll at (X, Y); <see cref="PlatformEvent.DeltaX"/>/<see cref="PlatformEvent.DeltaY"/> are
     /// logical px (positive = content moves up/left).
     /// </summary>

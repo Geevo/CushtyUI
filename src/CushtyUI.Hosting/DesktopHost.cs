@@ -136,7 +136,7 @@ public static class DesktopHost
         DesktopWindow main;
         try
         {
-            main = windows.Create(mainHandle, show: false);
+            main = windows.Create(mainHandle);
         }
         catch (Exception error) when (error is RendererUnavailableException or DisplayUnavailableException)
         {
@@ -166,7 +166,7 @@ public static class DesktopHost
         using (DesktopPlatform.OpenPool())
         {
             windows.ApplyPending(); // windows opened from OnStart
-            DesktopWindows.ShowAsAsked(main);
+            windows.Visibility.Open(main);
         }
 
         LaunchTimeline.Mark("shown");

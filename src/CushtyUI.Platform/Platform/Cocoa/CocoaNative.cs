@@ -253,6 +253,9 @@ internal static unsafe class Objc
     public static NSPoint SendPoint(nint target, nint selector) =>
         ((delegate* unmanaged<nint, nint, NSPoint>)s_send)(target, selector);
 
+    public static NSSize SendSize(nint target, nint selector) =>
+        ((delegate* unmanaged<nint, nint, NSSize>)s_send)(target, selector);
+
     public static NSPoint SendPoint(nint target, nint selector, NSPoint point) =>
         ((delegate* unmanaged<nint, nint, NSPoint, NSPoint>)s_send)(target, selector, point);
 

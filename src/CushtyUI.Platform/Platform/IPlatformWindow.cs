@@ -53,7 +53,16 @@ internal interface IPlatformWindow : IDisposable, ITextInputHost, IWindowControl
     /// <summary>Native file dialogs over this window.</summary>
     IFileDialogHost FileDialogs { get; }
 
+    /// <summary>Shows the window: the first time as it was asked to open, later as it was when hidden.</summary>
     void Show();
+
+    /// <summary>
+    /// Takes the window off the screen, to be shown again. Only while nothing draws into it: a frame that lands on a
+    /// hidden window ends the app's connection on Wayland.
+    /// </summary>
+    void Hide();
+
+    bool IWindowControls.IsVisible => IsShown;
 
     /// <summary>Asks the window manager to raise the window and give it focus.</summary>
     void Raise();

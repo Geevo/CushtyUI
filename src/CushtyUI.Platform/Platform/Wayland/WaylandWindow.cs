@@ -33,7 +33,9 @@ internal sealed unsafe class WaylandWindow : IPlatformWindow
     // file, and a script or rule that picks windows by it finds none.
     private static string DesktopAppId => AppId is { Length: > 0 } id ? id : Process.GetCurrentProcess().ProcessName;
 
-    private readonly nint _surface, _xdgSurface, _toplevel, _decoration, _viewport, _fractionalScale;
+    private readonly nint _surface, _viewport, _fractionalScale;
+    private nint _xdgSurface, _toplevel, _decoration; // made again when the window is hidden
+    private string _title;
     private readonly bool _ownShadow, _resizable;
     private int _width, _height; // the window, logical px, from the last configure
     private float _margin; // the shadow's margin round it, logical px; 0 while maximized, tiled or full screen
@@ -88,6 +90,7 @@ internal sealed unsafe class WaylandWindow : IPlatformWindow
         get
         {
             WindowCapabilities capabilities = _compositorCapabilities;
+            capabilities |= WindowCapabilities.Hide;
             capabilities |= WaylandConnection.Seat != 0 ? WindowCapabilities.Resize : WindowCapabilities.None;
             capabilities |= WaylandConnection.Activation != 0 ? WindowCapabilities.Attention : WindowCapabilities.None;
             return capabilities;
@@ -120,23 +123,8 @@ internal sealed unsafe class WaylandWindow : IPlatformWindow
         _surface = Wl.Create(WaylandConnection.Compositor, 0, WaylandProtocols.Surface, [default]);
         WaylandConnection.Listen(_surface, WaylandObject.Surface, Id);
         WaylandConnection.AddWindow(this, _surface);
-        _xdgSurface = Wl.Create(
-            WaylandConnection.WmBase, 2, WaylandProtocols.XdgSurface, [default, WlArgument.Of(_surface)]);
-        WaylandConnection.Listen(_xdgSurface, WaylandObject.XdgSurface, Id);
-        _toplevel = Wl.Create(_xdgSurface, 1, WaylandProtocols.XdgToplevel, [default]);
-        WaylandConnection.Listen(_toplevel, WaylandObject.XdgToplevel, Id);
-        SetTitle(title);
-        Wl.RequestText(_toplevel, 3, DesktopAppId);
-
-        if (WaylandConnection.DecorationManager != 0)
-        {
-            _decoration = Wl.Create(
-                WaylandConnection.DecorationManager, 1, WaylandProtocols.Decoration,
-                [default, WlArgument.Of(_toplevel)]);
-            const uint ClientSide = 1, ServerSide = 2;
-            Wl.Request(_decoration, 1, [WlArgument.Of(frame == WindowFrame.System ? ServerSide : ClientSide)]);
-        }
-
+        _title = title;
+        MakeToplevel();
         if (WaylandConnection.Viewporter != 0)
         {
             _viewport = Wl.Create(
@@ -155,12 +143,47 @@ internal sealed unsafe class WaylandWindow : IPlatformWindow
             _scale = MathF.Max(1, MathF.Round(_scale)); // whole buffer scales only, without a viewport
             Wl.Request(_surface, 8, [WlArgument.Of((int)_scale)]);
         }
+    }
 
-        if (!resizable)
+    // What makes the surface a window of the desktop's, with all the desktop is told of it before it's shown.
+    private void MakeToplevel()
+    {
+        _xdgSurface = Wl.Create(
+            WaylandConnection.WmBase, 2, WaylandProtocols.XdgSurface, [default, WlArgument.Of(_surface)]);
+        WaylandConnection.Listen(_xdgSurface, WaylandObject.XdgSurface, Id);
+        _toplevel = Wl.Create(_xdgSurface, 1, WaylandProtocols.XdgToplevel, [default]);
+        WaylandConnection.Listen(_toplevel, WaylandObject.XdgToplevel, Id);
+        SetTitle(_title);
+        Wl.RequestText(_toplevel, 3, DesktopAppId);
+
+        if (WaylandConnection.DecorationManager != 0)
+        {
+            _decoration = Wl.Create(
+                WaylandConnection.DecorationManager, 1, WaylandProtocols.Decoration,
+                [default, WlArgument.Of(_toplevel)]);
+            const uint ClientSide = 1, ServerSide = 2;
+            Wl.Request(_decoration, 1, [WlArgument.Of(Frame == WindowFrame.System ? ServerSide : ClientSide)]);
+        }
+
+        if (!_resizable)
         {
             SetSizeLimits(_width, _height, _width, _height);
         }
+        else if (_minWidth > 0 || _minHeight > 0 || _maxWidth > 0 || _maxHeight > 0)
+        {
+            SetSizeLimits(_minWidth, _minHeight, _maxWidth, _maxHeight);
+        }
+    }
 
+    private void DestroyToplevel()
+    {
+        Wl.Destroy(_exported);
+        Wl.Destroy(_dialog);
+        Wl.Destroy(_decoration);
+        Wl.Destroy(_toplevel);
+        Wl.Destroy(_xdgSurface);
+        _exported = _dialog = _decoration = _toplevel = _xdgSurface = 0;
+        _exportedHandle = null;
     }
 
     // Main thread ---------------------------------------------------------------------------------------------------
@@ -524,6 +547,52 @@ internal sealed unsafe class WaylandWindow : IPlatformWindow
             Environment.SetEnvironmentVariable(StartupToken, null);
             Activate(token);
         }
+
+        if (_fullscreenAsShown)
+        {
+            _fullscreenAsShown = false;
+            SetState(WindowState.FullScreen);
+        }
+    }
+
+    private bool _fullscreenAsShown;
+
+    /// <summary>
+    /// Unmaps the window: its surface is left with nothing in it. The desktop forgets all it was told of the window
+    /// with that, so it is made anew, ready to be shown, on the same surface, which is what the renderer has.
+    /// </summary>
+    public void Hide()
+    {
+        if (!IsShown)
+        {
+            return;
+        }
+
+        IsShown = false;
+        _maximizeAfterFirstFrame = IsMaximized;
+        _fullscreenAsShown = _fullscreen;
+        if ((_maximized || _fullscreen) && _floating.Width > 0)
+        {
+            (_width, _height) = (_floating.Width, _floating.Height);
+        }
+
+        _margin = _ownShadow ? Style.Margin : 0;
+        _maximized = _fullscreen = _resizing = _hidden = _minimised = _configured = false;
+        (_configureWidth, _configureHeight) = (0, 0);
+        lock (_frameLock)
+        {
+            const uint Attach = 1, Commit = 6;
+            Wl.Request(_surface, Attach, [WlArgument.Of((nint)0), WlArgument.Of(0), WlArgument.Of(0)]);
+            Wl.Request(_surface, Commit);
+            DestroyToplevel();
+            _serialCount = 0;
+            _ackedSerial = 0;
+            (_sentWidth, _sentHeight, _sentMargin) = (0, 0, -1);
+            MakeToplevel();
+            SendIcon();
+        }
+
+        Wl.wl_display_flush(WaylandConnection.Display);
     }
 
     private const string StartupToken = "XDG_ACTIVATION_TOKEN";
@@ -675,15 +744,26 @@ internal sealed unsafe class WaylandWindow : IPlatformWindow
             return false;
         }
 
-        const uint CreateIcon = 1, SetIconRequest = 2, AddBuffer = 2, DestroyIcon = 0, DestroyBuffer = 0;
-        nint icon = Wl.Create(WaylandConnection.IconManager, CreateIcon, WaylandProtocols.Icon, [default]);
-        Wl.Request(icon, AddBuffer, [WlArgument.Of(buffer), WlArgument.Of(1)]);
-        Wl.Request(WaylandConnection.IconManager, SetIconRequest, [WlArgument.Of(_toplevel), WlArgument.Of(icon)]);
-        Wl.Destroy(icon, DestroyIcon);
-        Wl.Destroy(_iconBuffer, DestroyBuffer); // the one before, replaced
+        nint before = _iconBuffer;
         _iconBuffer = buffer;
+        SendIcon();
+        Wl.Destroy(before);
         Wl.wl_display_flush(WaylandConnection.Display);
         return true;
+    }
+
+    private void SendIcon()
+    {
+        if (_iconBuffer == 0)
+        {
+            return;
+        }
+
+        const uint CreateIcon = 1, SetIconRequest = 2, AddBuffer = 2;
+        nint icon = Wl.Create(WaylandConnection.IconManager, CreateIcon, WaylandProtocols.Icon, [default]);
+        Wl.Request(icon, AddBuffer, [WlArgument.Of(_iconBuffer), WlArgument.Of(1)]);
+        Wl.Request(WaylandConnection.IconManager, SetIconRequest, [WlArgument.Of(_toplevel), WlArgument.Of(icon)]);
+        Wl.Destroy(icon);
     }
 
     private nint _iconBuffer;
@@ -691,7 +771,11 @@ internal sealed unsafe class WaylandWindow : IPlatformWindow
     /// <summary>The window's wl_surface.</summary>
     internal nint Surface => _surface;
 
-    public void SetTitle(string title) => Wl.RequestText(_toplevel, 2, title);
+    public void SetTitle(string title)
+    {
+        _title = title;
+        Wl.RequestText(_toplevel, 2, title);
+    }
 
     public void Wake()
     {
@@ -1074,15 +1158,11 @@ internal sealed unsafe class WaylandWindow : IPlatformWindow
         lock (_frameLock)
         {
             WaylandConnection.RemoveWindow(this, _surface);
-            Wl.Destroy(_exported);
-            Wl.Destroy(_dialog);
             Wl.Destroy(_iconBuffer);
             Wl.Destroy(_fractionalScale);
             Wl.Destroy(_blur);
             Wl.Destroy(_viewport);
-            Wl.Destroy(_decoration);
-            Wl.Destroy(_toplevel);
-            Wl.Destroy(_xdgSurface);
+            DestroyToplevel();
             Wl.Destroy(_surface);
             Wl.wl_display_flush(WaylandConnection.Display);
         }

@@ -15,8 +15,11 @@ internal static partial class MacCases
             nameof(PagesApp) => new PagesApp(),
             nameof(SecondWindowApp) => new SecondWindowApp(),
             nameof(TerminatedApp) => new TerminatedApp(),
+            nameof(BackgroundApp) => new BackgroundApp(),
             nameof(MinimizedApp) => new MinimizedApp(),
             nameof(LockedApp) => new LockedApp(),
+            nameof(HiddenApp) => new HiddenApp(),
+            nameof(HiddenFullScreenApp) => new HiddenFullScreenApp(),
             _ => throw new ArgumentException($"no case {name}"),
         };
         int exit = DesktopHost.Run(
@@ -142,6 +145,47 @@ internal static partial class MacCases
         }
     }
 
+    // Goes on in the background when its window is closed, as the reference says how, and is then asked to quit.
+    private sealed partial class BackgroundApp : CaseApp
+    {
+        private readonly List<string> _seen = [];
+
+        public BackgroundApp() => Post(CloseCommand);
+
+        public override string Answer() => string.Join(", ", _seen);
+
+        protected override void Render() => Text("In the background");
+
+        public override bool OnCloseRequested(UiContext ui, CloseReason reason)
+        {
+            bool ends = reason is not (CloseReason.User or CloseReason.App);
+            _seen.Add($"{reason} {(ends ? "ends" : "hides")}");
+            if (!ends)
+            {
+                Window.Hide();
+            }
+
+            return ends;
+        }
+
+        [Command]
+        private async void Close()
+        {
+            await Task.Delay(1000);
+            Window.RequestClose();
+            await Task.Delay(1000);
+            MacObject.AskToQuit(0.1);
+            _ = Task.Delay(TimeSpan.FromSeconds(5)).ContinueWith(_ => Post(GiveUpCommand), TaskScheduler.Default);
+        }
+
+        [Command]
+        private void GiveUp()
+        {
+            _seen.Add("still running");
+            Quit();
+        }
+    }
+
     private sealed class SecondApp : App
     {
         protected override void Render() => Text("Second");
@@ -154,7 +198,9 @@ internal static partial class MacCases
 
         public sealed override string Answer() => string.Join(", ", _drawn);
 
-        protected sealed override void Render() => Spinner(label: "Working");
+        protected override void Render() => Spinner(label: "Working");
+
+        protected void Note(string seen) => _drawn.Add(seen);
 
         protected async Task Count()
         {
@@ -180,6 +226,85 @@ internal static partial class MacCases
             MacObject.TellLocked(false);
             await Task.Delay(1000);
             await Count();
+            Quit();
+        }
+    }
+
+    // On screen with a dialog over it, hidden, and brought back by a click on the Dock's icon. Glass and a faded group
+    // each need textures as large as the window.
+    private sealed partial class HiddenApp : SpinnerApp
+    {
+        private const int Width = 900, Height = 600;
+
+        public HiddenApp() => Post(HideCommand);
+
+        protected override void Render()
+        {
+            base.Render();
+            using (Row().Gap(12).Opacity(0.6f))
+            {
+                Box().Width(200).Height(200).Fill(Colors.Accent);
+                Box().Width(200).Height(200).Fill(Colors.Accent);
+            }
+
+            using (Card().Glass())
+            {
+                Text("Over it");
+            }
+        }
+
+        [Command]
+        private async void Hide()
+        {
+            var over = new WindowOptions { Title = "Second", Width = 300, Height = 200 };
+            AppWindow dialog = OpenWindow(new SecondApp(), over);
+            Window.Bounds = new WindowBounds(null, null, Width, Height);
+            await Task.Delay(1500);
+            await Count();
+            long textures = MacObject.GpuBytes();
+            (long drawables, string held) = await MacMemory.DrawableBytes();
+            Window.Hide();
+            await Task.Delay(1500);
+            await Count();
+
+            // The page's own texture, and the layer's drawables, of which it has two at least.
+            float page = Width * Height * Window.Scale * Window.Scale * 4;
+            long texturesGone = textures - MacObject.GpuBytes();
+            (long drawablesLeft, string left) = await MacMemory.DrawableBytes();
+            bool givenBack = texturesGone > page && drawables - drawablesLeft >= page * 2;
+            string kept = $"textures {textures} less {texturesGone}, drawables {drawables} then {drawablesLeft}: "
+                + $"{held} then {left}";
+            Note(givenBack ? "given back" : kept);
+            Note(Window.IsVisible || dialog.IsVisible ? "seen" : "unseen");
+            MacObject.ClickDockIcon();
+            await Task.Delay(1500);
+            await Count();
+            Note(Window.IsVisible && dialog.IsVisible ? "seen" : "unseen");
+            Quit();
+        }
+    }
+
+    // Hidden while full screen: out of the space it had, and back in one as it's shown.
+    private sealed partial class HiddenFullScreenApp : SpinnerApp
+    {
+        public HiddenFullScreenApp() => Post(HideCommand);
+
+        [Command]
+        private async void Hide()
+        {
+            const int Animation = 3000;
+            await Task.Delay(1000);
+            Window.State = WindowState.FullScreen;
+            await Task.Delay(Animation);
+            Note($"{Window.State}");
+            Window.Hide();
+            await Task.Delay(Animation);
+            await Count();
+            Note(Window.IsVisible ? "seen" : "unseen");
+            Window.Show();
+            await Task.Delay(Animation);
+            await Count();
+            Note($"{Window.State}");
             Quit();
         }
     }

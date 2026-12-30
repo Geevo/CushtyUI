@@ -187,6 +187,23 @@ internal sealed unsafe partial class VulkanRenderer
         }
     }
 
+    public void ReleaseWindowSized()
+    {
+        if (_gpu == null)
+        {
+            return;
+        }
+
+        RetireSwapchain();
+        Retire(_targetTexture);
+        Retire(_sceneTexture);
+        ReleaseBackdropTextures();
+        Retire(_backdropTexture);
+        ReleaseLayerTextures();
+        ReleaseRetiredNow();
+        _needsReconfigure = true;
+    }
+
     private void ReleaseDeviceResources()
     {
         if (_gpu == null)
