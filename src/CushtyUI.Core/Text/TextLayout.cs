@@ -141,6 +141,7 @@ public sealed partial class TextLayout
     // PlaceInPassing.
     private LayoutGlyph[] _window = [];
     private int _windowFirst, _windowEnd, _windowBase;
+    private int _windowRead; // the most of its lines read at once
     private TextLine[] _lines = new TextLine[1]; // a text not laid out yet reads as one empty line
     private uint _ellipsisGlyph;
     private float _ellipsisAdvance;
@@ -1190,8 +1191,13 @@ public sealed partial class TextLayout
         _shaped = grown;
     }
 
-    // Lays out the glyphs of lines first up to end, unless the window has them: the window grows to take them when
-    // they're near it (a caret's line beside the lines drawn), and is made again of just them when they're not.
+    // Reads of up to this many lines join the window when they're no further from it.
+    private const int NearLines = 64;
+
+    // Lays out the glyphs of lines first up to end, unless the window has them: the window grows to take a few near it
+    // (a caret's line beside the lines drawn), and is made again of just them when they're far from it or many. It
+    // never grows by more than that few past the most read at once: each read as a long text scrolls is near the last,
+    // and all of them joined would be everything scrolled past, laid out again at each.
     private void CoverLines(int first, int end)
     {
         if (first >= _windowFirst && end <= _windowEnd)
@@ -1199,13 +1205,17 @@ public sealed partial class TextLayout
             return;
         }
 
-        // Near enough to join: no more than a few dozen lines between them.
+        int read = end - first;
         int joined = Math.Max(end, _windowEnd) - Math.Min(first, _windowFirst);
-        bool near = _windowEnd > _windowFirst && joined <= (end - first) + (_windowEnd - _windowFirst) + 64;
-        if (near)
+        bool joins = _windowEnd > _windowFirst
+            && read <= NearLines
+            && joined <= Math.Max(read, _windowRead) + NearLines;
+        if (joins)
         {
             (first, end) = (Math.Min(first, _windowFirst), Math.Max(end, _windowEnd));
         }
+
+        _windowRead = joins ? Math.Max(read, _windowRead) : read;
 
         // A lazily laid out text shapes the lines first, which settles where their glyphs start.
         if (_lazy)
@@ -1847,10 +1857,12 @@ public sealed partial class TextLayout
         ref int[]? lineEnds, int firstLine, int endLine)
     {
         (LayoutGlyph[] window, int first, int end, int start) = (_window, _windowFirst, _windowEnd, _windowBase);
+        int read = _windowRead;
         _window = s_window ??= new LayoutGlyph[HighWaterCap];
         _windowFirst = _windowEnd = 0;
         int written = PlaceLines(shaper, contentWidth, contentHeight, ref output, ref lineEnds, firstLine, endLine);
         (_window, _windowFirst, _windowEnd, _windowBase) = (window, first, end, start);
+        _windowRead = read;
         return written;
     }
 

@@ -200,6 +200,66 @@ public class LongDocumentTests
         await Assert.That(layout.ShapedLast).IsEqualTo(1);
     }
 
+    // Scrolled through, a long text lays out the lines read and lets go of those left behind, though each read is next
+    // to the last: kept, they'd be laid out again at every read, which took longer and more memory the further it went.
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    [NotInParallel] // allocation counters
+    public async Task ScrollingALongTextLaysOutOnlyTheLinesRead(bool wrap)
+    {
+        const int Shown = 150;
+        const int Step = 50;
+        const int Reads = 80;
+        using FontLibrary fonts = Headless.BundledFonts();
+        using FontShaper shaper = fonts.CreateShaper();
+        var style = new TextStyle { Font = FontId.Monospace, Size = 13, Wrap = wrap };
+        // Of one length, so no read needs more room than the last, and too long for the shaper's cache of short texts,
+        // which grows to its limits.
+        IEnumerable<string> lines = Enumerable.Range(0, 5000)
+            .Select(line => $"    int value{line:0000} = Compute({line:0000}, flag);");
+        var editor = new TextEditor(string.Join("\n", lines)) { Multiline = true };
+        var layout = new TextLayout();
+        layout.Layout(shaper, editor, style, 2000);
+        _ = layout.LineGlyphs(0, Shown);
+        _ = layout.LineGlyphs(Step, Step + Shown);
+
+        int shaped = layout.ShapedLast;
+        long allocated;
+        using (NoGc.Region())
+        {
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            for (int read = 2; read < Reads + 2; read++)
+            {
+                _ = layout.LineGlyphs(read * Step, (read * Step) + Shown);
+            }
+
+            allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        }
+
+        await Assert.That(layout.IsPacked).IsEqualTo(wrap);
+        await Assert.That(layout.ShapedLast - shaped).IsEqualTo(wrap ? 0 : Reads * Shown); // packed, it isn't counted
+        await Allocations.AssertNone(allocated);
+    }
+
+    // A caret's line just past the lines drawn is laid out beside them, so drawing them again lays out nothing.
+    [Test]
+    public async Task ALineReadBesideTheLinesDrawnKeepsThem()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        using FontShaper shaper = fonts.CreateShaper();
+        var style = new TextStyle { Font = FontId.Monospace, Size = 13, Wrap = false };
+        string text = string.Join("\n", Enumerable.Range(0, 5000).Select(line => $"    line {line} of the file;"));
+        var layout = new TextLayout();
+        layout.Layout(shaper, text, style, 0);
+        _ = layout.LineGlyphs(1000, 1150);
+        layout.CaretX(layout.Lines[1170].CharStart, 1170);
+        int shaped = layout.ShapedLast;
+        _ = layout.LineGlyphs(1000, 1150);
+        layout.CaretX(layout.Lines[1170].CharStart, 1170);
+        await Assert.That(layout.ShapedLast).IsEqualTo(shaped);
+    }
+
     // Packed, a long wrapped text has the lines and glyphs it has laid out whole, whatever edits, reads and widths come
     // between: tabs, CRLFs, right-to-left words, emoji, CJK, combining marks and words too long for a line included.
     [Test]

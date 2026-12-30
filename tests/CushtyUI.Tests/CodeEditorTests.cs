@@ -29,6 +29,33 @@ public class CodeEditorTests
         await Assert.That(code.Editor.Caret).IsEqualTo(0);
     }
 
+    [Test]
+    [NotInParallel] // allocation counters
+    public async Task ScrollingALongFileAllocatesNothing()
+    {
+        IEnumerable<string> lines = Enumerable.Range(0, 5000)
+            .Select(line => $"    int value{line:0000} = Compute({line:0000}); // the \"value\"");
+        using var bench = new Bench("|" + string.Join("\n", lines));
+        Scroll(turns: 100);
+        long before = bench.Host.AllocatedBytes;
+        int frames = bench.Host.FramesRendered;
+        Scroll(turns: 200);
+        long allocated = bench.Host.AllocatedBytes - before;
+        await Assert.That(bench.Host.FramesRendered).IsGreaterThan(frames);
+        await Assert.That(bench.Host.Snapshot.TryGetScrollOffset(bench.Visual, out Vector2 offset)).IsTrue();
+        await Assert.That(offset.Y).IsGreaterThan(10_000f);
+        await Allocations.AssertNone(allocated);
+
+        void Scroll(int turns)
+        {
+            for (int turn = 0; turn < turns; turn++)
+            {
+                bench.Host.Wheel(200, 120, 0, 120);
+                bench.Host.Advance(1.0 / 60);
+            }
+        }
+    }
+
     // The editor alone in a window, with the focus. In a text, | is the caret, and with a second one the selection
     // goes from the first to it.
     private sealed class Bench : IDisposable
