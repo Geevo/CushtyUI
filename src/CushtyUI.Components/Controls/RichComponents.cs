@@ -224,8 +224,8 @@ public static partial class UiComponents
         return root;
     }
 
-    // The code's pieces, a paragraph each that keeps its spans while its piece is the same one. A new one is there at
-    // once, as a line added to a piece is, rather than fading in.
+    // The code's pieces, a paragraph each that keeps its spans while its piece is the same one, and one text to select,
+    // copy and read. A new one is there at once, as a line added to a piece is, rather than fading in.
     private static void CodePieces<TMsg>(
         Ui<TMsg> ui, CodeText text, in RichTextStyle style, float size, in CodeColors colors) where TMsg : struct
     {
@@ -239,6 +239,7 @@ public static partial class UiComponents
         for (int piece = 0; piece < pieces.Count; piece++)
         {
             ui.Paragraph(pieces[piece], looks, id: piece)
+                .ContinuesText()
                 .Wrap(style.WrapCode)
                 .Font(style.Code ?? style.Regular)
                 .FontSize(size)

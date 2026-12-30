@@ -117,16 +117,36 @@ public partial class MarkdownLongCodeTests
         return host;
     }
 
-    private static SemanticNode TextWith(HeadlessHost host, string words) =>
-        host.Semantics().First(node => node.Name?.Contains(words, StringComparison.Ordinal) == true
-            && node.Role == Role.Text);
+    // The visual of the piece with these words: a screen reader has one text for all of them.
+    private static int PieceWith(HeadlessHost host, string words) => PieceIn(host.Elements, 0, words);
 
-    // Where the whole of the text is, off screen too.
+    private static int PieceIn(IElementInspector elements, int element, string words)
+    {
+        elements.TryInspect(element, out ElementInfo info);
+        if (info.Kind == "Paragraph" && info.Text?.Contains(words, StringComparison.Ordinal) == true)
+        {
+            return element + 1;
+        }
+
+        int found = -1;
+        for (int child = elements.InspectFirstChild(element); child >= 0 && found < 0;)
+        {
+            found = PieceIn(elements, child, words);
+            child = elements.InspectNextSibling(child);
+        }
+
+        return found;
+    }
+
+    // Where the whole of the piece is, off screen too.
     private static RectF PlaceOf(HeadlessHost host, string words)
     {
-        host.Compositor.TryGetPresented(TextWith(host, words).VisualId, host.Now, out RectF bounds, out _);
+        host.Compositor.TryGetPresented(PieceWith(host, words), host.Now, out RectF bounds, out _);
         return bounds;
     }
+
+    private static SemanticNode TextOf(HeadlessHost host) =>
+        host.Semantics().Single(node => node.Role == Role.Text && node.Name.Contains("line 0 "));
 
     // Every line was described, shaped and sent again for each piece that came: a block of 1,000 lines missed frames.
     [Test]
@@ -141,7 +161,7 @@ public partial class MarkdownLongCodeTests
         int step = app.Builder.Count;
         await Assert.That(whole).IsGreaterThan(1500);
         await Assert.That(step).IsLessThan(whole / 2);
-        await Assert.That(TextWith(host, "const added = 1;")).IsNotNull();
+        await Assert.That(PieceWith(host, "const added = 1;")).IsGreaterThan(0);
     }
 
     // Read as it streams in, a character at a time, the code is in the same pieces and colours as read whole, and
@@ -317,7 +337,7 @@ public partial class MarkdownLongCodeTests
         host.Settle();
         app.Arrive("\nconst first = 1;");
         host.Advance(1.0 / 60);
-        int text = TextWith(host, "const first = 1;").VisualId;
+        int text = PieceWith(host, "const first = 1;");
         host.Compositor.TryGetOnScreen(text, host.Now, out _, out float opacity);
         await Assert.That(opacity).IsEqualTo(1);
     }
@@ -355,21 +375,42 @@ public partial class MarkdownLongCodeTests
         await Assert.That(PlaceOf(host, "line187(").Y).IsLessThan(before);
     }
 
-    // A screen reader has every line, in order, and the page's checks find nothing in it.
+    // A triple click anywhere in it selects all of it, and it is copied as the one paragraph it was: a piece was
+    // selected alone, and what was pasted had a gap between two.
     [Test]
-    public async Task ItsLinesAreReadInOrderAndItPassesTheChecks()
+    [Arguments("line 0 ")]
+    [Arguments("line 100 ")]
+    [Arguments("line 195 ")]
+    public async Task ATripleClickSelectsAllOfItAndItIsCopiedAsOneParagraph(string clicked)
     {
         using FontLibrary fonts = Headless.BundledFonts();
         string code = Code(Lines);
         using HeadlessHost host = Open(new CodeApp(Fenced(code)), fonts);
-        IEnumerable<string> read = host.Semantics()
-            .Where(node => node.Role == Role.Text)
-            .SelectMany(node => node.Name.Split('\n'));
-        await Assert.That(Words(read)).IsEqualTo(Words(code.Split('\n')));
-        await Assert.That(host.Check()).IsEmpty();
+        using HeadlessHost whole = Open(new CodeApp(Fenced(code)) { Alone = true }, fonts);
+        host.Wheel(250, 200, 0, PlaceOf(host, clicked).Y - 100);
+        host.Settle();
+        RectF piece = PlaceOf(host, clicked);
+        host.Click(piece.X + 20, Math.Max(piece.Y, 0) + 20, clicks: 3);
+        whole.Click(100, 200, clicks: 3);
+        host.Key(Keys.C, KeyModifiers.Ctrl);
+        whole.Key(Keys.C, KeyModifiers.Ctrl);
+        await Assert.That(host.TextInput.Clipboard).IsEqualTo(code);
+        await Assert.That(host.TextInput.ClipboardHtml).IsEqualTo(whole.TextInput.ClipboardHtml);
+    }
 
-        // A name has no blank at its ends, so a piece's first indent and its blank last line aren't in it.
-        static string Words(IEnumerable<string> lines) =>
-            string.Join("\n", lines.Select(line => line.Trim()).Where(line => line != ""));
+    // A screen reader has it as the one text it was, in the same place, its blank lines and indents where two pieces
+    // meet still there, and the page's checks find nothing in it.
+    [Test]
+    public async Task ItIsReadAsOneTextAndPassesTheChecks()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        string code = Code(Lines);
+        using HeadlessHost host = Open(new CodeApp(Fenced(code)), fonts);
+        using HeadlessHost whole = Open(new CodeApp(Fenced(code)) { Alone = true }, fonts);
+        SemanticNode text = TextOf(host);
+        await Assert.That(text.Name).IsEqualTo(code.Trim());
+        await Assert.That(text.Name).IsEqualTo(TextOf(whole).Name);
+        await Assert.That(text.Bounds).IsEqualTo(TextOf(whole).Bounds);
+        await Assert.That(host.Check()).IsEmpty();
     }
 }
