@@ -156,7 +156,7 @@ internal static partial class MacCases
 
         public sealed override string Answer() => string.Join(", ", _drawn);
 
-        protected sealed override void Render() => Spinner(label: "Working");
+        protected override void Render() => Spinner(label: "Working");
 
         protected void Note(string seen) => _drawn.Add(seen);
 
@@ -188,23 +188,51 @@ internal static partial class MacCases
         }
     }
 
-    // On screen with a dialog over it, hidden, and brought back by a click on the Dock's icon.
+    // On screen with a dialog over it, hidden, and brought back by a click on the Dock's icon. Glass and a faded group
+    // each need textures as large as the window.
     private sealed partial class HiddenApp : SpinnerApp
     {
+        private const int Width = 900, Height = 600;
+
         public HiddenApp() => Post(HideCommand);
+
+        protected override void Render()
+        {
+            base.Render();
+            using (Row().Gap(12).Opacity(0.6f))
+            {
+                Box().Width(200).Height(200).Fill(Colors.Accent);
+                Box().Width(200).Height(200).Fill(Colors.Accent);
+            }
+
+            using (Card().Glass())
+            {
+                Text("Over it");
+            }
+        }
 
         [Command]
         private async void Hide()
         {
             var over = new WindowOptions { Title = "Second", Width = 300, Height = 200 };
             AppWindow dialog = OpenWindow(new SecondApp(), over);
+            Window.Bounds = new WindowBounds(null, null, Width, Height);
             await Task.Delay(1500);
             await Count();
-            long held = MacObject.GpuBytes();
+            (long textures, long memory) = (MacObject.GpuBytes(), MacObject.MemoryBytes());
             Window.Hide();
             await Task.Delay(1500);
             await Count();
-            Note(MacObject.GpuBytes() < held * 3 / 4 ? "given back" : $"{MacObject.GpuBytes()} of {held} kept");
+
+            // The page's own texture and the drawables behind it, which only the app's memory counts.
+            float pixels = Width * Height * Window.Scale * Window.Scale;
+            const int BytesAPixel = 4, Drawables = 2;
+            long texturesGone = textures - MacObject.GpuBytes();
+            long memoryGone = memory - MacObject.MemoryBytes();
+            bool givenBack = texturesGone > pixels * BytesAPixel
+                && memoryGone > texturesGone + (pixels * BytesAPixel * Drawables);
+            string kept = $"textures {textures} less {texturesGone}, memory {memory} less {memoryGone}";
+            Note(givenBack ? "given back" : kept);
             Note(Window.IsVisible || dialog.IsVisible ? "seen" : "unseen");
             MacObject.ClickDockIcon();
             await Task.Delay(1500);

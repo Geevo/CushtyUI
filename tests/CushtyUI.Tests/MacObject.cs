@@ -112,6 +112,18 @@ internal sealed unsafe partial class MacObject
         return bytes;
     }
 
+    /// <summary>What Activity Monitor calls the process's memory: its drawables are in it too.</summary>
+    public static long MemoryBytes()
+    {
+        const int Usage = 0, FootprintAt = 72, Room = 512; // RUSAGE_INFO_V0's ri_phys_footprint
+        byte* usage = stackalloc byte[Room];
+        int failed = GetUsage(Environment.ProcessId, Usage, usage);
+        return failed == 0 ? *(long*)(usage + FootprintAt) : throw new InvalidOperationException("no usage");
+    }
+
+    [LibraryImport("/usr/lib/libSystem.dylib", EntryPoint = "proc_pid_rusage")]
+    private static partial int GetUsage(int process, int flavor, byte* usage);
+
     [LibraryImport("/System/Library/Frameworks/Metal.framework/Metal", EntryPoint = "MTLCreateSystemDefaultDevice")]
     private static partial nint CreateDevice();
 
