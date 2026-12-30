@@ -50,9 +50,12 @@ internal sealed class WindowVisibility(List<DesktopWindow> open)
     /// <summary>Takes the windows that have stopped drawing off the screen, after each batch.</summary>
     public void Follow()
     {
-        foreach (DesktopWindow window in _open)
+        // Those it owns before it, which are the later ones: taken off the screen with it, macOS would leave them what
+        // they are drawn into.
+        for (int i = _open.Count - 1; i >= 0; i--)
         {
-            if (!window.Leaving || !window.Render.HasStoppedDrawing)
+            DesktopWindow window = _open[i];
+            if (!window.Leaving || !window.Render.HasStoppedDrawing || WaitsForOwned(window))
             {
                 continue;
             }
@@ -62,6 +65,19 @@ internal sealed class WindowVisibility(List<DesktopWindow> open)
             window.Render.ReleaseWindowSized();
             window.Window.WakePlain(); // the app hears in the next batch that it's hidden
         }
+    }
+
+    private bool WaitsForOwned(DesktopWindow window)
+    {
+        foreach (DesktopWindow other in _open)
+        {
+            if (other.Leaving && IsOwnedBy(other, window))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private void Hide(DesktopWindow window)

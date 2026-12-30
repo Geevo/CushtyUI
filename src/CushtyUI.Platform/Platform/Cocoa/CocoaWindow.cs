@@ -589,6 +589,7 @@ internal sealed unsafe partial class CocoaWindow : IPlatformWindow
             return;
         }
 
+        Objc.Call(_window, Objc.Sel("setAlphaValue:"), 1.0); // seen through since it was hidden
         Objc.Call(_window, Objc.Sel("makeKeyAndOrderFront:"), 0);
         CocoaApp.Activate();
         if (_maximized)
@@ -628,8 +629,51 @@ internal sealed unsafe partial class CocoaWindow : IPlatformWindow
         }
 
         IsShown = false;
+        LetGoOfDrawables();
         Objc.Call(_window, Objc.Sel("orderOut:"), 0);
         Enqueue(PlatformEventKind.WindowStateChanged);
+    }
+
+    // The layers' drawables, each as large as the window, would stay for as long as it's hidden: a layer drops one of
+    // another size only as its turn to be shown comes, and off the screen none does. So each is given a pixel to show
+    // in its place, with the window seen through until it's shown again. The renderer has stopped by now.
+    private void LetGoOfDrawables()
+    {
+        const nint Visible = 1 << 1; // NSWindowOcclusionStateVisible
+        if ((Objc.Send(_window, Objc.Sel("occlusionState")) & Visible) == 0)
+        {
+            return; // minimised or covered, its turns don't come either, and each would be waited for
+        }
+
+        Objc.Call(_window, Objc.Sel("setAlphaValue:"), 0.0);
+        Objc.Call(Objc.Class("CATransaction"), Objc.Sel("flush"));
+        ShowPixels(_layer);
+        if (Layers is { } layers)
+        {
+            ShowPixels(layers.OverLayer);
+        }
+    }
+
+    private static void ShowPixels(nint layer)
+    {
+        const int MostDrawables = 3; // a CAMetalLayer's maximumDrawableCount, unless told
+        NSSize size = Objc.SendSize(layer, Objc.Sel("drawableSize"));
+        Objc.Call(layer, Objc.Sel("setDrawableSize:"), new NSSize(1, 1));
+        bool shown = true;
+        for (int turn = 0; turn < MostDrawables && shown; turn++) // one that doesn't come was waited for a second
+        {
+            nint pool = Objc.PoolPush();
+            nint drawable = Objc.Send(layer, Objc.Sel("nextDrawable"));
+            shown = drawable != 0;
+            if (shown)
+            {
+                Objc.Call(drawable, Objc.Sel("present"));
+            }
+
+            Objc.PoolPop(pool);
+        }
+
+        Objc.Call(layer, Objc.Sel("setDrawableSize:"), size); // for the next frame, whenever it's asked for
     }
 
     public void Raise()

@@ -256,18 +256,9 @@ internal sealed unsafe partial class MetalRenderer
             WaitForSlot(slot);
         }
 
-        ReleaseDrawable();
-        if (!IsOffscreen)
-        {
-            ReleaseDrawables(_native.Window);
-        }
-
-        if (_overLayer != 0)
-        {
-            ReleaseDrawables(_overLayer);
-        }
-
+        ReleaseDrawable(); // the layer's own are let go of by the window, while it's still on screen
         LeaveLayers();
+        ObjC.Call(_colour, Sel.SetTexture, 0); // it holds what was drawn into last
         ObjC.Release(ref _targetTexture);
         ObjC.Release(ref _sceneTexture);
         _sceneWidth = _sceneHeight = 0;
@@ -276,25 +267,6 @@ internal sealed unsafe partial class MetalRenderer
         ReleaseLayerTextures();
         _needsReconfigure = true;
         ObjC.PoolPop(pool);
-    }
-
-    // A layer keeps its drawables, its device taken away or not, and drops one of another size only as that one's turn
-    // comes. So each is given a pixel to show in its place; the next frame sets the layer's size again.
-    private static void ReleaseDrawables(nint layer)
-    {
-        const int MostDrawables = 3; // a CAMetalLayer's maximumDrawableCount, unless told
-        ObjC.Call(layer, Sel.SetDrawableSize, width: 1, height: 1);
-        for (int turn = 0; turn < MostDrawables; turn++)
-        {
-            nint pool = ObjC.PoolPush();
-            nint pixel = ObjC.Send(layer, Sel.NextDrawable);
-            if (pixel != 0)
-            {
-                ObjC.Call(pixel, Sel.Present);
-            }
-
-            ObjC.PoolPop(pool);
-        }
     }
 
     private void ReleaseDeviceResources()
