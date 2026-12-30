@@ -748,6 +748,14 @@ public readonly partial struct Container<TMsg>
         return this;
     }
 
+    /// <inheritdoc cref="Element{TMsg}.ContinuesText(bool)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public Container<TMsg> ContinuesText(bool on = true)
+    {
+        _element.ContinuesText(on);
+        return this;
+    }
+
     /// <inheritdoc cref="Element{TMsg}.OnSelectAll(TMsg)"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Container<TMsg> OnSelectAll(TMsg message)

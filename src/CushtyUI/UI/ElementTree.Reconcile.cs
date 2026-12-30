@@ -324,7 +324,9 @@ internal sealed partial class ElementTree<TMsg>
         node.Inert = state.Inert;
         node.ReadOnly = state.ReadOnly;
         node.Selectable = desc.Selectable;
-        if (_render.Spans[desc.Span].IsParagraph)
+        ref readonly SpanDesc span = ref _render.Spans[desc.Span];
+        node.ContinuesText = span.ContinuesText;
+        if (span.IsParagraph)
         {
             node.Decoration = desc.Decoration;
         }

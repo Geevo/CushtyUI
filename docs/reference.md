@@ -1368,6 +1368,23 @@ each render. Make the `StyledText` when the text or its highlighting changes and
 the paragraph keeps the spans it made from it, so a render costs nothing for them, and a new text, a look changed
 or a theme switch makes them again.
 
+A long text that grows at its end, such as code or a log as it streams in, is quicker as several paragraphs than as
+one: only the piece that changed is laid out again. `ContinuesText()` keeps them one text to whoever reads it:
+
+```csharp
+using (Column().Selectable())
+{
+    Paragraph(_firstLines, looks, id: 0);
+    Paragraph(_moreLines, looks, id: 1).ContinuesText();   // one text with the paragraph above
+}
+```
+
+A triple click in either selects both, they are copied as one paragraph with a line break where they meet, and a
+screen reader has one text, any blank lines and indents between them kept. Split it at a line break and leave that break
+out of both pieces, keep them with no gap between, and put `Selectable()` on what holds them. It goes on for as many
+pieces as follow one another; a paragraph with none straight before it, or a heading or one that takes clicks or keys
+on either side, is a text of its own. A `SearchIndex` finds what's in a piece, not a match that runs on into the next.
+
 Glyphs are fitted to the pixel grid before they're drawn. On Windows a TrueType font's own instructions do it, at
 whole-pixel sizes, run as a grayscale renderer runs them (mostly up and down, so text still sits on subpixel
 positions): Segoe UI, Arial or Calibri at 9 to 12 px come out darker and crisper than by light hinting. Elsewhere,
