@@ -15,8 +15,8 @@ public sealed class MacWindowTests
     }
 
     [Test]
-    public async Task AClosedPageIsLetGoOf() =>
-        await Assert.That(await Run("PagesApp")).IsEqualTo("gone; gone");
+    public async Task AClosedPageAndTheLayerOverItAreLetGoOf() =>
+        await Assert.That(await Run("PagesApp")).IsEqualTo("gone, gone, gone; gone, gone, gone");
 
     [Test]
     public async Task AnAppAtRestIsAskedToQuitAtOnce() =>

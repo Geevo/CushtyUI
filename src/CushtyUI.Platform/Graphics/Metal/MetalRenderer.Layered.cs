@@ -56,9 +56,7 @@ internal sealed unsafe partial class MetalRenderer
         {
             if (renderer._windowLayers is { IsOpen: false })
             {
-                renderer._windowLayers = null; // its last view went, and the layer over the views is hidden with it
-                renderer._overLayer = 0;
-                renderer._overShown = false;
+                renderer.LeaveLayers(); // its last view went, and the layer over the views with it
             }
 
             if (renderer._windowLayers == null)
@@ -136,6 +134,16 @@ internal sealed unsafe partial class MetalRenderer
 
             renderer._overTexture = 0;
         }
+    }
+
+    // Lets go of the layer over the views; the next frame with a view attaches again.
+    private void LeaveLayers()
+    {
+        _windowLayers?.Detach();
+        _windowLayers = null;
+        ObjC.Release(ref _overDrawable);
+        _overLayer = _overTexture = 0;
+        _overShown = false;
     }
 
     // The passes of a frame split at the first view: what comes after it drawn into the layer over the views.

@@ -63,6 +63,8 @@ internal static partial class MacCases
                 MacObject[] watched =
                 [
                     MacObject.Of("CushtyWebView"),
+                    MacObject.Of("CushtyOverPages"),
+                    MacObject.Of("CushtyOverPages", "layer"),
                 ];
                 _page!.Dispose();
                 _page = null;
