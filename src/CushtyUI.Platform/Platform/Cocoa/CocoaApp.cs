@@ -135,7 +135,12 @@ internal static unsafe class CocoaApp
     {
         foreach (CocoaWindow window in Windows)
         {
-            Enqueue(new PlatformEvent { Kind = PlatformEventKind.CloseRequested, WindowId = window.Id });
+            Enqueue(new PlatformEvent
+            {
+                Kind = PlatformEventKind.CloseRequested,
+                WindowId = window.Id,
+                CloseReason = CloseReason.Quit,
+            });
         }
 
         const nint Cancel = 0; // NSTerminateCancel: the app closes its windows and returns from Main itself

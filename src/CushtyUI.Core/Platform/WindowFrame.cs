@@ -292,4 +292,10 @@ public enum CloseReason : byte
     Shutdown,
     /// <summary>The user is signing out (Windows).</summary>
     LogOff,
+    /// <summary>
+    /// The user quits the whole app and not only this window (macOS: Quit in the Dock's or the app's menu, ⌘Q). An app
+    /// that hides its window when it's closed ends on this one, and one with unsaved changes asks as for
+    /// <see cref="User"/>.
+    /// </summary>
+    Quit,
 }

@@ -15,6 +15,7 @@ internal static partial class MacCases
             nameof(PagesApp) => new PagesApp(),
             nameof(SecondWindowApp) => new SecondWindowApp(),
             nameof(TerminatedApp) => new TerminatedApp(),
+            nameof(BackgroundApp) => new BackgroundApp(),
             nameof(MinimizedApp) => new MinimizedApp(),
             nameof(LockedApp) => new LockedApp(),
             nameof(HiddenApp) => new HiddenApp(),
@@ -140,6 +141,47 @@ internal static partial class MacCases
         private void GiveUp()
         {
             _heard = double.PositiveInfinity;
+            Quit();
+        }
+    }
+
+    // Goes on in the background when its window is closed, as the reference says how, and is then asked to quit.
+    private sealed partial class BackgroundApp : CaseApp
+    {
+        private readonly List<string> _seen = [];
+
+        public BackgroundApp() => Post(CloseCommand);
+
+        public override string Answer() => string.Join(", ", _seen);
+
+        protected override void Render() => Text("In the background");
+
+        public override bool OnCloseRequested(UiContext ui, CloseReason reason)
+        {
+            bool ends = reason is not (CloseReason.User or CloseReason.App);
+            _seen.Add($"{reason} {(ends ? "ends" : "hides")}");
+            if (!ends)
+            {
+                Window.Hide();
+            }
+
+            return ends;
+        }
+
+        [Command]
+        private async void Close()
+        {
+            await Task.Delay(1000);
+            Window.RequestClose();
+            await Task.Delay(1000);
+            MacObject.AskToQuit(0.1);
+            _ = Task.Delay(TimeSpan.FromSeconds(5)).ContinueWith(_ => Post(GiveUpCommand), TaskScheduler.Default);
+        }
+
+        [Command]
+        private void GiveUp()
+        {
+            _seen.Add("still running");
             Quit();
         }
     }

@@ -1485,7 +1485,7 @@ background when its window is closed:
 ```csharp
 public override bool OnCloseRequested(UiContext ui, CloseReason reason)
 {
-    if (reason != CloseReason.User)                      // the system is shutting down, or the app is quitting
+    if (reason != CloseReason.User)                      // the computer is shutting down, or the user quits the app
     {
         return true;
     }
@@ -1498,6 +1498,9 @@ public override bool OnCloseRequested(UiContext ui, CloseReason reason)
 While hidden (`Window.IsVisible` is false) it draws nothing and gives back the memory it was drawn with. Its timers,
 its background work and what the page holds carry on. `new WindowOptions { Visible = false }` opens it hidden, for an
 app started at login: it takes no keyboard and no memory for its window until the first `Show()`.
+
+On macOS, Quit in the Dock's or the app's menu asks each window with `CloseReason.Quit`, hidden ones too, so the app
+above ends. One that asks about unsaved changes for `CloseReason.User` alone asks for `Quit` as well.
 
 The app needs a way back: a hidden window has none of its own. On macOS a click on the Dock icon shows the main window,
 and an app whose `Info.plist` sets `LSUIElement` has no Dock icon. On Wayland the desktop decides where the window
@@ -1555,6 +1558,7 @@ A request the platform can't honour does nothing: `Window.Can(WindowCapabilities
 | `MinimizeButton`, `MaximizeButton` | style bits | custom frame only | `_MOTIF_WM_HINTS` |
 | `RequestAttention` | flashes the task bar | xdg-activation | `_NET_WM_STATE_DEMANDS_ATTENTION` |
 | `CloseReason.Shutdown`, `LogOff` | `WM_QUERYENDSESSION` | logind (delay inhibitor) | logind (delay inhibitor) |
+| `CloseReason.Quit` | no: a window is closed | no | no |
 | `Resizing` | `WM_ENTERSIZEMOVE` | the resizing state | no |
 | `.WindowResize(edge)`, `BeginWindowResize` | yes | yes | with `_NET_WM_MOVERESIZE` |
 | `WindowFrame.None` | yes | yes | yes |
