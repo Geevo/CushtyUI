@@ -223,6 +223,7 @@ internal sealed class DesktopLoop : IDisposable
     // handles just the one event, leaving the queue, whose events may describe a size the window no longer has.
     private void Batch(bool got, PlatformEvent platformEvent, bool poll = true)
     {
+        using CocoaPool pool = DesktopPlatform.OpenPool(); // a web page the batch closes goes at its end
         while (got)
         {
             Handle(in platformEvent);

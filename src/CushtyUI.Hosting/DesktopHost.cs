@@ -163,8 +163,12 @@ public static class DesktopHost
 
         using var loop = new DesktopLoop(app, options, mainOptions.Title, windows, main, preferences);
         PrintStart(main, loop.DisplayPending);
-        windows.ApplyPending(); // windows opened from OnStart
-        DesktopWindows.ShowAsAsked(main);
+        using (DesktopPlatform.OpenPool())
+        {
+            windows.ApplyPending(); // windows opened from OnStart
+            DesktopWindows.ShowAsAsked(main);
+        }
+
         LaunchTimeline.Mark("shown");
         LaunchTimeline.Close();
         loop.Run();

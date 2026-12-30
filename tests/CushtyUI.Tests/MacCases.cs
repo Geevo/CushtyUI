@@ -12,6 +12,7 @@ internal static partial class MacCases
     {
         CaseApp app = name switch
         {
+            nameof(PagesApp) => new PagesApp(),
             nameof(TerminatedApp) => new TerminatedApp(),
             _ => throw new ArgumentException($"no case {name}"),
         };
@@ -24,6 +25,56 @@ internal static partial class MacCases
     internal abstract class CaseApp : App
     {
         public abstract string Answer();
+    }
+
+    // Two pages one after the other, the first shown by the app's first render.
+    private sealed partial class PagesApp : CaseApp
+    {
+        private readonly List<string> _seen = [];
+        private WebViewState? _page = Page();
+
+        public PagesApp() => Post(OpenAndCloseCommand);
+
+        public override string Answer() => string.Join("; ", _seen);
+
+        protected override void Render()
+        {
+            if (_page != null)
+            {
+                WebView(_page).Width(300).Height(200);
+            }
+
+            Text("Over the page");
+        }
+
+        private static WebViewState Page()
+        {
+            var page = new WebViewState();
+            page.ShowHtml("<p>A page</p>");
+            return page;
+        }
+
+        [Command]
+        private async void OpenAndClose()
+        {
+            for (int i = 0; i < 2; i++)
+            {
+                await Task.Delay(1500);
+                MacObject[] watched =
+                [
+                    MacObject.Of("CushtyWebView"),
+                ];
+                _page!.Dispose();
+                _page = null;
+                Invalidate();
+                await Task.Delay(1000);
+                _seen.Add(string.Join(", ", watched.Select(static each => each.State)));
+                _page = i == 0 ? Page() : null;
+                Invalidate();
+            }
+
+            Quit();
+        }
     }
 
     // Asked to quit while at rest, by the run loop inside AppKit's wait, as the Dock's menu asks.

@@ -387,7 +387,8 @@ internal static unsafe class CocoaApp
             selector = Objc.Sel("arrowCursor");
         }
 
-        s_cursor = Objc.Send(type, selector);
+        Objc.Release(ref s_cursor);
+        s_cursor = Objc.Retain(Objc.Send(type, selector));
         ApplyCursor();
     }
 

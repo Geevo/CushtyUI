@@ -72,6 +72,12 @@ internal static class DesktopPlatform
     private static bool CocoaAsked => Asked is null or "" or "cocoa" or "macos";
 
     /// <summary>
+    /// A pool for what AppKit's calls leave behind, let go of as it's disposed; nothing on other systems. Round what
+    /// the app does outside AppKit's own events.
+    /// </summary>
+    public static CocoaPool OpenPool() => UsesCocoa ? CocoaPool.Open() : default;
+
+    /// <summary>
     /// Whether the app is an Android activity's (NativeAOT on Android runs as Linux), whose one window is the
     /// activity's.
     /// </summary>

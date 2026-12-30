@@ -3,6 +3,7 @@ using CushtyUI.Compositing;
 using CushtyUI.Motion;
 using CushtyUI.Platform;
 using CushtyUI.Platform.Android;
+using CushtyUI.Platform.Cocoa;
 using CushtyUI.Text.FreeType;
 
 namespace CushtyUI.Hosting;
@@ -176,6 +177,7 @@ internal sealed class DesktopWindows(
 
     public DesktopWindow Create(AppWindow handle, bool show)
     {
+        using CocoaPool pool = DesktopPlatform.OpenPool(); // a first render can be before the loop's batches
         WindowOptions options = handle.Options;
         const int OtherWidth = 480, OtherHeight = 360;
         (int width, int height) = options.SizeOr(OtherWidth, OtherHeight);
