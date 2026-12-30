@@ -219,19 +219,19 @@ internal static partial class MacCases
             Window.Bounds = new WindowBounds(null, null, Width, Height);
             await Task.Delay(1500);
             await Count();
-            (long textures, long memory) = (MacObject.GpuBytes(), MacObject.MemoryBytes());
+            long textures = MacObject.GpuBytes();
+            (long drawables, string held) = await MacMemory.DrawableBytes();
             Window.Hide();
             await Task.Delay(1500);
             await Count();
 
-            // The page's own texture and the drawables behind it, which only the app's memory counts.
-            float pixels = Width * Height * Window.Scale * Window.Scale;
-            const int BytesAPixel = 4, Drawables = 2;
+            // The page's own texture, and the layer's drawables, of which it has two at least.
+            float page = Width * Height * Window.Scale * Window.Scale * 4;
             long texturesGone = textures - MacObject.GpuBytes();
-            long memoryGone = memory - MacObject.MemoryBytes();
-            bool givenBack = texturesGone > pixels * BytesAPixel
-                && memoryGone > texturesGone + (pixels * BytesAPixel * Drawables);
-            string kept = $"textures {textures} less {texturesGone}, memory {memory} less {memoryGone}";
+            (long drawablesLeft, string left) = await MacMemory.DrawableBytes();
+            bool givenBack = texturesGone > page && drawables - drawablesLeft >= page * 2;
+            string kept = $"textures {textures} less {texturesGone}, drawables {drawables} then {drawablesLeft}: "
+                + $"{held} then {left}";
             Note(givenBack ? "given back" : kept);
             Note(Window.IsVisible || dialog.IsVisible ? "seen" : "unseen");
             MacObject.ClickDockIcon();
