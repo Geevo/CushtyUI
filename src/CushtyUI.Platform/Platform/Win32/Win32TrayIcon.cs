@@ -36,6 +36,7 @@ internal sealed unsafe class Win32TrayIcon : IDisposable
     private nint _icon;
     private bool _added, _disposed;
     private uint _lastKeyTime;
+    private uint? _lastClickTime; // of the last click that ran the command
 
     // While the menu is open: each popup's path, those filled as they open, and what each command's number stands for.
     private readonly Dictionary<nint, int[]> _paths = [];
@@ -297,12 +298,28 @@ internal sealed unsafe class Win32TrayIcon : IDisposable
         bool selected = happened is Select or KeySelect;
         if (selected && _look is { Clicks: true })
         {
-            _click();
+            if (happened == KeySelect || !IsSecondOfTwo())
+            {
+                _click();
+            }
         }
         else if (selected || happened == ContextMenu)
         {
             OpenMenu(x, y);
         }
+    }
+
+    // Many double click these icons, and the second click would undo the first where a click shows and hides a window.
+    private bool IsSecondOfTwo()
+    {
+        uint now = Win32.GetTickCount();
+        if (now - _lastClickTime < Win32.GetDoubleClickTime())
+        {
+            return true;
+        }
+
+        _lastClickTime = now;
+        return false;
     }
 
     private void OpenMenu(int x, int y)

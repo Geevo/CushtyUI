@@ -28,6 +28,9 @@ public sealed partial class Win32TrayIconTests
     [LibraryImport("user32")]
     private static partial nint GetSubMenu(nint menu, int position);
 
+    [LibraryImport("user32")]
+    private static partial uint GetDoubleClickTime();
+
     private sealed class ListedMenu : ISystemMenu
     {
         public List<string> Asked { get; } = [];
@@ -121,6 +124,21 @@ public sealed partial class Win32TrayIconTests
         await Assert.That(clicks).IsEqualTo(1);
         SendMessageW(icon.Window, FromIcon, 0, (nint)KeySelect);
         SendMessageW(icon.Window, FromIcon, 0, (nint)KeySelect); // Windows says Enter twice
+        await Assert.That(clicks).IsEqualTo(2);
+    }
+
+    // A double click, a habit with icons there, showed the app's window and hid it again.
+    [Test]
+    public async Task ADoubleClickRunsTheCommandOnce()
+    {
+        int clicks = 0;
+        using Win32TrayIcon icon = Shown(new ListedMenu(), () => clicks++);
+        SendMessageW(icon.Window, FromIcon, 0, (nint)Select);
+        SendMessageW(icon.Window, FromIcon, 0, (nint)Select);
+        await Assert.That(clicks).IsEqualTo(1);
+
+        Thread.Sleep((int)GetDoubleClickTime() + 100); // not awaited: the icon's window is this thread's
+        SendMessageW(icon.Window, FromIcon, 0, (nint)Select);
         await Assert.That(clicks).IsEqualTo(2);
     }
 
