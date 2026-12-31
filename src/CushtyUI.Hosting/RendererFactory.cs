@@ -316,6 +316,22 @@ internal static class RendererFactory
         }
     }
 
+    /// <summary>
+    /// Lets go of the devices kept to draw the next picture off screen sooner. That one then makes its own.
+    /// </summary>
+    public static void ReleaseSpareDevices(RendererBackend requested)
+    {
+        switch (Choose(requested, out _))
+        {
+            case RendererBackend.D3D11:
+                D3D11Renderer.ReleaseSpareDevices();
+                break;
+            case RendererBackend.Vulkan:
+                VulkanRenderer.ReleaseSpareDevices();
+                break;
+        }
+    }
+
     private static IRenderer MakeOffscreen(RendererBackend backend, int pixelWidth, int pixelHeight)
     {
         if (backend == RendererBackend.D3D11)

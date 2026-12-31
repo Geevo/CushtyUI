@@ -195,6 +195,15 @@ internal sealed unsafe partial class VulkanRenderer : IRenderer
         }
     }
 
+    /// <summary>Lets go of the devices kept for the next picture drawn off screen, which then makes its own.</summary>
+    public static void ReleaseSpareDevices()
+    {
+        while (TryTakePooled(out Gpu? spare))
+        {
+            spare.Release();
+        }
+    }
+
     // ---- Glyphs and images -------------------------
 
     private void SyncAtlases(GlyphCache? cache, ImageCache? images)
