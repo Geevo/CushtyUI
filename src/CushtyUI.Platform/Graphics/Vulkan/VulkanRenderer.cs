@@ -226,8 +226,18 @@ internal sealed unsafe partial class VulkanRenderer : IRenderer
 
     private void SyncAtlas(ref Texture? texture, AtlasPage page, bool isNew, int format)
     {
+        Texture? smaller = isNew && texture?.Page == page && texture.Taken == page.Taken ? texture : null;
         bool dirty = page.TryTakeDirty(out int x, out int y, out int width, out int height);
-        if (isNew)
+        if (smaller != null)
+        {
+            // The page grew: what this texture has is copied on the GPU, and only what changed is sent.
+            texture = null;
+            MakeTexture(ref texture, (uint)page.Size, (uint)page.Size, 1, format, target: false);
+            CopyCorner(smaller, texture!);
+            LayOut(texture!, Vk.LayoutRead);
+            Retire(smaller);
+        }
+        else if (isNew)
         {
             MakeTexture(ref texture, (uint)page.Size, (uint)page.Size, 1, format, target: false);
             LayOut(texture!, Vk.LayoutRead);
@@ -238,6 +248,7 @@ internal sealed unsafe partial class VulkanRenderer : IRenderer
             return;
         }
 
+        (texture!.Page, texture.Taken) = (page, page.Taken);
         if (width <= 0 || height <= 0)
         {
             return;
@@ -260,10 +271,20 @@ internal sealed unsafe partial class VulkanRenderer : IRenderer
             Width = (uint)width,
             Height = (uint)height,
         };
-        LayOut(texture!, Vk.LayoutCopyTarget);
-        Vk.CmdCopyBufferToImage(Commands, buffer, texture!.Image, Vk.LayoutCopyTarget, 1, &copy);
+        LayOut(texture, Vk.LayoutCopyTarget);
+        Vk.CmdCopyBufferToImage(Commands, buffer, texture.Image, Vk.LayoutCopyTarget, 1, &copy);
         LayOut(texture, Vk.LayoutRead);
         AtlasUploadBytes += (long)width * height * page.BytesPerPixel;
+    }
+
+    // All of a texture, into the top left of a bigger one.
+    private void CopyCorner(Texture source, Texture target)
+    {
+        LayOut(source, Vk.LayoutCopySource);
+        LayOut(target, Vk.LayoutCopyTarget);
+        var copy = new ImageCopy { Width = source.Width, Height = source.Height };
+        Vk.CmdCopyImage(
+            Commands, source.Image, Vk.LayoutCopySource, target.Image, Vk.LayoutCopyTarget, 1, &copy);
     }
 
     public void Prepare(int quadCapacity, GlyphCache? glyphs, ImageCache? images = null)

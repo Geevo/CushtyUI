@@ -142,6 +142,7 @@ internal sealed unsafe partial class VulkanRenderer
 
         texture.Read = texture.Image = texture.Memory = 0;
         texture.Width = texture.Height = 0;
+        texture.Page = null;
     }
 
     // ---- Images' layouts ---------------------------
