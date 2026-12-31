@@ -603,11 +603,19 @@ internal sealed unsafe class WaylandWindow : IPlatformWindow
     /// </summary>
     public void Raise()
     {
-        if (ActivationToken(withInput: true) is { } token)
+        string? given = GivenToken;
+        GivenToken = null;
+        if ((given ?? ActivationToken(withInput: true)) is { } token)
         {
             Activate(token);
         }
     }
+
+    /// <summary>
+    /// A token the desktop gave the app with a click outside its windows, on its icon in the tray: the next
+    /// <see cref="Raise"/> uses it, as the app has had no input of its own to show for it.
+    /// </summary>
+    public static string? GivenToken { get; set; }
 
     // A token for the app's last input (its serial on the seat) in the window that has the keyboard, or this one;
     // without the input, a token that can only ask for attention.

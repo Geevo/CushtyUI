@@ -33,7 +33,7 @@ internal abstract class SystemTray(Action wake) : IDisposable
             return DesktopPlatform.UsesCocoa ? new MacTray(wake) : null;
         }
 
-        return null;
+        return OperatingSystem.IsLinux() ? new LinuxTray(wake) : null;
     }
 
     /// <summary>Whether the desktop shows such icons just now.</summary>
