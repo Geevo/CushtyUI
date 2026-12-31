@@ -27,6 +27,10 @@ public sealed class MacWindowTests
         await Assert.That(await Run("TerminatedApp")).IsEqualTo("at once");
 
     [Test]
+    public async Task LoggingOutWaitsForAnAppThatKeepsItsWindowOpenAndEndsOneThatDoesNot() =>
+        await Assert.That(await Run("SessionEndApp")).IsEqualTo("LogOff, called off, LogOff");
+
+    [Test]
     public async Task QuitEndsAnAppThatHidesItsWindowWhenItIsClosed() =>
         await Assert.That(await Run("BackgroundApp")).IsEqualTo("App hides, Quit ends");
 

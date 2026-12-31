@@ -9,13 +9,22 @@ namespace CushtyUI.Tests;
 [SupportedOSPlatform("macos")]
 internal static partial class MacCases
 {
+    // Not an app, but the process that asks one to quit: macOS calls the app's delegate for another's event alone.
+    private const string LogOutAsker = "LogOut ";
+
     public static string Run(string name)
     {
+        if (name.StartsWith(LogOutAsker, StringComparison.Ordinal))
+        {
+            return $"{MacObject.AskToLogOut(name[LogOutAsker.Length..])}";
+        }
+
         CaseApp app = name switch
         {
             nameof(PagesApp) => new PagesApp(),
             nameof(SecondWindowApp) => new SecondWindowApp(),
             nameof(TerminatedApp) => new TerminatedApp(),
+            nameof(SessionEndApp) => new SessionEndApp(),
             nameof(BackgroundApp) => new BackgroundApp(),
             nameof(MinimizedApp) => new MinimizedApp(),
             nameof(FileDialogApp) => new FileDialogApp(),
@@ -146,6 +155,36 @@ internal static partial class MacCases
         {
             _heard = double.PositiveInfinity;
             Quit();
+        }
+    }
+
+    // Asked to end as macOS asks when the user logs out: kept open the first time, ended the second.
+    private sealed partial class SessionEndApp : CaseApp
+    {
+        private readonly List<string> _seen = [];
+        private int _asked;
+
+        public SessionEndApp() => Post(LogOutCommand);
+
+        public override string Answer() => string.Join(", ", _seen);
+
+        protected override void Render() => Text("Unsaved changes");
+
+        public override bool OnCloseRequested(UiContext ui, CloseReason reason)
+        {
+            _seen.Add($"{reason}");
+            return ++_asked > 1;
+        }
+
+        [Command]
+        private async void LogOut()
+        {
+            await Task.Delay(1000);
+            string ask = $"{LogOutAsker}{Environment.ProcessId}";
+            string answer = await OnMainThread.Run(ask);
+            _seen.Add(answer == "-128" ? "called off" : $"answered {answer}");
+            MacObject.AskToQuit(5); // heard as one more request where the app doesn't end
+            _ = OnMainThread.Run(ask); // not awaited: the app ends once its commands have
         }
     }
 
