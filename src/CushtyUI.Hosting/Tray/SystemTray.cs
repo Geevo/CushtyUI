@@ -1,4 +1,5 @@
 using CushtyUI.Platform;
+using CushtyUI.Platform.Win32;
 
 namespace CushtyUI.Hosting.Tray;
 
@@ -11,6 +12,23 @@ internal abstract class SystemTray(Action wake) : IDisposable
 {
     private readonly List<TrayEntry> _entries = [];
     private readonly Queue<Action> _chosen = new();
+
+    /// <summary>This system's tray, which wakes the app's loop with <paramref name="wake"/>; null where none can be.
+    /// </summary>
+    public static SystemTray? Open(Action wake)
+    {
+        if (DesktopPlatform.UsesAndroid)
+        {
+            return null;
+        }
+
+        if (OperatingSystem.IsWindows())
+        {
+            return new WindowsTray(wake);
+        }
+
+        return null;
+    }
 
     /// <summary>Whether the desktop shows such icons just now.</summary>
     public abstract bool HasTray { get; }
