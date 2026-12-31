@@ -2308,6 +2308,7 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
         long allocBefore = GC.GetAllocatedBytesForCurrentThread();
         RenderStats.RenderCount++;
         _invalid = false;
+        ui.MarkRendered();
         TakeWindowState(ui);
         long elementsBefore = Tree.ElementsMadeOrRemoved;
         (int windowReads, int elementReads, int layoutReads) = (ui.SizeReads, Tree.SizeReads, Tree.LayoutReads);

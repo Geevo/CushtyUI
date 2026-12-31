@@ -34,6 +34,7 @@ public sealed class UiContext : ICompositorSink
 
     private double _activeAt;
     private bool _rested;
+    private bool _onlyChanged; // since the last rest the page rendered again, with no event for it
 
     /// <summary>When the window is next at rest, or infinity once it has rested with nothing since.</summary>
     internal double RestDue => _rested ? double.PositiveInfinity : _activeAt + RestSeconds;
@@ -43,6 +44,24 @@ public sealed class UiContext : ICompositorSink
     {
         _activeAt = Now;
         _rested = false;
+        _onlyChanged = false;
+    }
+
+    /// <summary>
+    /// The page rendered again. After a rest, that alone asks for the next one, counted from the last such render:
+    /// code that changes the page with no event (an awaiting command, a timer) grows it as input does. A rest that
+    /// input asked for isn't put off, so a clock that ticks each second still has it.
+    /// </summary>
+    internal void MarkRendered()
+    {
+        if (!_rested && !_onlyChanged)
+        {
+            return;
+        }
+
+        _activeAt = Now;
+        _rested = false;
+        _onlyChanged = true;
     }
 
     /// <summary>Calls <see cref="AppBase.OnRest"/> once the window has rested <see cref="RestSeconds"/>.</summary>
@@ -53,8 +72,9 @@ public sealed class UiContext : ICompositorSink
             return;
         }
 
-        _rested = true;
         app.OnRest(this);
+        _rested = true; // after: a render of the rest's own asks for no other
+        _onlyChanged = false;
     }
 
     /// <summary>

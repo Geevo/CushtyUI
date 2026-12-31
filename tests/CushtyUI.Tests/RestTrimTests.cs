@@ -145,6 +145,48 @@ public class RestTrimTests
         await Assert.That(page.Tree.NodeCapacity).IsLessThan(ManyRows);
     }
 
+    // The rest of an awaiting command, a timer or a field set from code changes the page with no event at all.
+    [Test]
+    public async Task AChangeFromCodeIsFollowedByARest()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var page = new RestTrimPage();
+        using var host = new HeadlessHost(page, new HeadlessOptions { Width = 400, Height = 300, Fonts = fonts });
+        host.Settle();
+        host.Advance(UiContext.RestSeconds + 1);
+        await Assert.That(host.Compositor.Trims).IsEqualTo(1);
+
+        Show(host, page, ManyRows);
+        host.Advance(UiContext.RestSeconds - 1);
+        Show(host, page, RestTrimPage.FewRows);
+        host.Advance(UiContext.RestSeconds - 1);
+        await Assert.That(host.Compositor.Trims).IsEqualTo(1); // counted from the last change
+        host.Advance(2);
+        host.Settle();
+        await Assert.That(host.Compositor.Trims).IsEqualTo(2);
+        await Assert.That(page.Tree.NodeCapacity).IsLessThan(ManyRows);
+
+        host.Advance(UiContext.RestSeconds * 3);
+        await Assert.That(host.Compositor.Trims).IsEqualTo(2);
+    }
+
+    [Test]
+    public async Task ATickingPageRestsOnceAfterInputAndNotAtEachTick()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var page = new RestTrimPage();
+        using var host = new HeadlessHost(page, new HeadlessOptions { Width = 400, Height = 300, Fonts = fonts });
+        host.Settle();
+        host.PointerMove(20, 20);
+        for (int second = 0; second < 4 * UiContext.RestSeconds; second++)
+        {
+            host.Advance(1);
+            Show(host, page, RestTrimPage.FewRows + (second % 2));
+        }
+
+        await Assert.That(host.Compositor.Trims).IsEqualTo(1);
+    }
+
     private static void Show(HeadlessHost host, RestTrimPage page, int rows)
     {
         page.Rows = rows;
