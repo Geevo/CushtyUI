@@ -46,6 +46,7 @@ public class PicturePageGrowsTests
     [Test]
     [NotInParallel]
     [Arguments(RendererBackend.D3D11)]
+    [Arguments(RendererBackend.Vulkan)]
     public async Task OnlyThePicturesAddedAreSentWhenThePageGrows(RendererBackend backend)
     {
         OwnRendererTests.SkipWithout(backend);

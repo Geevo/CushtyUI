@@ -111,7 +111,7 @@ internal sealed unsafe partial class VulkanRenderer
             Width = Math.Max(1u, width),
             Height = Math.Max(1u, height),
             Layers = (uint)layers,
-            Usage = Vk.ImageSampled | (target ? Vk.ImageTarget | Vk.ImageCopySource : Vk.ImageCopyTarget),
+            Usage = Vk.ImageSampled | Vk.ImageCopySource | (target ? Vk.ImageTarget : Vk.ImageCopyTarget),
         };
         ulong image;
         Vk.Check(Vk.CreateImage(device, &info, 0, &image), "vkCreateImage");

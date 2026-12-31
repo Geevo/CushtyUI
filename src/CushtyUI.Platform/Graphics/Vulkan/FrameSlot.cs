@@ -1,4 +1,5 @@
 using CushtyUI.Rendering;
+using CushtyUI.Text;
 
 namespace CushtyUI.Graphics.Vulkan;
 
@@ -19,6 +20,10 @@ internal sealed class Texture
     public ulong[] Framebuffers = [];
     public int[] Layouts = []; // one a layer
     public uint Width, Height;
+
+    // For an atlas: the page it's of, and that page's Taken when it last had all of it.
+    public AtlasPage? Page;
+    public int Taken;
 }
 
 internal enum RetiredKind : byte
