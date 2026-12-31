@@ -727,7 +727,14 @@ internal sealed class RenderLoop
         bool woken = _snapshot.TakeWakeRequest();
         if (frameWakeIn <= 0 && _snapshot.TakeFrameWake(_queue.Taken))
         {
-            _lastFrameWake = Stopwatch.GetTimestamp();
+            // Counted from when it was due, as the wait before it ends up to a millisecond late: each a refresh after
+            // the one before was, they fell behind the display.
+            long wakeTime = Stopwatch.GetTimestamp();
+            double refresh = RefreshSeconds;
+            _lastFrameWake = -frameWakeIn < refresh
+                ? _lastFrameWake + (long)(refresh * Stopwatch.Frequency)
+                : wakeTime;
+            _pacer?.PassFrame(wakeTime);
             frameWakeIn = double.PositiveInfinity;
             woken = true;
         }
@@ -1101,10 +1108,12 @@ internal sealed class RenderLoop
             return double.PositiveInfinity;
         }
 
-        double refreshMs = _pacer?.RefreshMs ?? 0;
-        double period = refreshMs > 0 ? refreshMs / 1000 : 1 / 60.0;
-        return period - Stopwatch.GetElapsedTime(_lastFrameWake).TotalSeconds;
+        return RefreshSeconds - Stopwatch.GetElapsedTime(_lastFrameWake).TotalSeconds;
     }
+
+    // The display's refresh, or 60 a second until it's known.
+    private double RefreshSeconds => _pacer is { RefreshMs: > 0 } pacer ? pacer.RefreshMs / 1000 : 1 / 60.0;
+
     private static readonly bool LatencyTrace = Environment.GetEnvironmentVariable("CUSHTY_LAT_TRACE") == "1";
     private long _previousPresent;
 

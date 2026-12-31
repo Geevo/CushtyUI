@@ -416,6 +416,27 @@ internal sealed unsafe partial class DwmFramePacing : IFramePacer, IDisposable
         _sampled = 0;
     }
 
+    /// <summary>
+    /// The refresh the frame would have been for passes without one, and the next is for the one after, still one of
+    /// the run. Taken for the first after a rest it started at once, so the page rendered twice together and then
+    /// waited nearly two refreshes.
+    /// </summary>
+    public void PassFrame(long time)
+    {
+        if (_period > 0)
+        {
+            _lastSubmit = time;
+            _lastShown = Math.Max(_lastShown, Passed(time, _work + _margin, _vblank, _period));
+        }
+    }
+
+    /// <summary>
+    /// The refresh a page told to render at <paramref name="time"/> passes: the one nearest what a frame started then
+    /// could make, as the page is told when a frame would start.
+    /// </summary>
+    internal static long Passed(long time, long lead, long vblank, long period) =>
+        NextRefresh(time + lead - (period / 2), vblank, period);
+
     public void Dispose()
     {
         if (_timer != 0)

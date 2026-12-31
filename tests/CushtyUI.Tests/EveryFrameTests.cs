@@ -62,6 +62,31 @@ public partial class EveryFrameTests
         }
     }
 
+    // Renders every frame and changes in one of three, as a slow move rounded to whole pixels does.
+    private sealed class SlowMoveApp : App
+    {
+        public readonly List<long> Times = new(2000);
+        private int _renders;
+
+        protected override void Render()
+        {
+            _renders++;
+            if (_renders > 60)
+            {
+                // after the window has shown and settled
+                Times.Add(System.Diagnostics.Stopwatch.GetTimestamp());
+            }
+
+            if (_renders == 360)
+            {
+                Context.Quit();
+            }
+
+            Text($"{_renders / 3}");
+            RenderNextFrame();
+        }
+    }
+
     // Minimises itself once shown, then counts its renders for a second.
     private sealed partial class MinimisedApp : App
     {
@@ -162,6 +187,26 @@ public partial class EveryFrameTests
         double perSecond = app.Renders / (app.To - app.From);
         await Assert.That(perSecond).IsLessThan(500);
         await Assert.That(perSecond).IsGreaterThan(20);
+    }
+
+    // A render that changes nothing doesn't end the run: the next that does was made at once, two renders together, and
+    // the one after nearly two refreshes later.
+    [Test]
+    public async Task APageThatChangesNowAndThenRendersEvenly()
+    {
+        // Windows' pacer alone: on Wayland a frame with none before it starts at once by design.
+        var app = new SlowMoveApp();
+        if (!OperatingSystem.IsWindows() || !Run(app))
+        {
+            Skip.Test("not Windows, or no window");
+            return;
+        }
+
+        int together = app.Times
+            .Zip(app.Times.Skip(1), System.Diagnostics.Stopwatch.GetElapsedTime)
+            .Count(apart => apart.TotalMilliseconds < 1);
+        await Assert.That(app.Times.Count).IsGreaterThan(290);
+        await Assert.That(together).IsLessThan(app.Times.Count / 20);
     }
 
     // Minimised, nothing it draws is seen: it renders no more until shown, as a browser's requestAnimationFrame waits.

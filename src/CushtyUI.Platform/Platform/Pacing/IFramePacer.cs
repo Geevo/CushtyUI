@@ -35,6 +35,14 @@ internal interface IFramePacer
     /// <summary>Right after the present: the submit time.</summary>
     void AfterPresent(long submit);
 
+    /// <summary>
+    /// A page rendering every frame changed nothing, and is told at <paramref name="time"/> to render the next, as if
+    /// there had been a frame.
+    /// </summary>
+    void PassFrame(long time)
+    {
+    }
+
     /// <summary>The display's refresh period in milliseconds, or 0 until it is known.</summary>
     double RefreshMs { get; }
 }
