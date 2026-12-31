@@ -23,6 +23,10 @@ public sealed class MacWindowTests
         await Assert.That(await Run("SecondWindowApp")).IsEqualTo("gone");
 
     [Test]
+    public async Task AWindowOfAFixedSizeIsNotMaximized() =>
+        await Assert.That(await Run("FixedWindowApp")).IsEqualTo("Normal, 360 by 240");
+
+    [Test]
     public async Task AnAppAtRestIsAskedToQuitAtOnce() =>
         await Assert.That(await Run("TerminatedApp")).IsEqualTo("at once");
 
