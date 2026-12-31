@@ -133,18 +133,75 @@ internal static unsafe class CocoaApp
     [UnmanagedCallersOnly]
     private static nint ShouldTerminate(nint self, nint selector, nint sender)
     {
+        CloseReason reason = HoldSessionEnd();
         foreach (CocoaWindow window in Windows)
         {
             Enqueue(new PlatformEvent
             {
                 Kind = PlatformEventKind.CloseRequested,
                 WindowId = window.Id,
-                CloseReason = CloseReason.Quit,
+                CloseReason = reason,
             });
         }
 
         const nint Cancel = 0; // NSTerminateCancel: the app closes its windows and returns from Main itself
         return Cancel;
+    }
+
+    private static nint s_sessionEnd; // the event macOS asks with as the session ends, while its answer waits
+
+    // Logging out, restarting and shutting down ask with an Apple event that says why, and are called off by the
+    // Cancel this app answers AppKit with. So the event is held: the app ending is its yes, and its no is said as a
+    // window is kept open (RefuseSessionEnd).
+    private static CloseReason HoldSessionEnd()
+    {
+        const nint Why = 0x7768793F; // kAEQuitReason, 'why?'
+        nint events = Objc.Send(Objc.Class("NSAppleEventManager"), Objc.Sel("sharedAppleEventManager"));
+        nint asked = Objc.Send(events, Objc.Sel("currentAppleEvent"));
+        nint why = asked == 0 ? 0 : Objc.Send(asked, Objc.Sel("attributeDescriptorForKeyword:"), Why);
+        CloseReason reason = why == 0 ? CloseReason.Quit : ReasonOf(CodeOf(why));
+        if (reason != CloseReason.Quit)
+        {
+            nint held = Objc.Send(events, Objc.Sel("suspendCurrentAppleEvent"));
+            RefuseSessionEnd(); // one asked before that the app never ended for
+            s_sessionEnd = held;
+        }
+
+        return reason;
+    }
+
+    // A code comes as a type or as an enumerated value, and each is read by its own name.
+    private static uint CodeOf(nint descriptor)
+    {
+        uint code = (uint)Objc.Send(descriptor, Objc.Sel("enumCodeValue"));
+        return code != 0 ? code : (uint)Objc.Send(descriptor, Objc.Sel("typeCodeValue"));
+    }
+
+    private static CloseReason ReasonOf(uint why) => why switch
+    {
+        0x6C6F676F or 0x726C676F => CloseReason.LogOff, // kAELogOut, kAEReallyLogOut: 'logo', 'rlgo'
+        0x72657374 or 0x72727374 => CloseReason.Shutdown, // kAERestart, kAEShowRestartDialog: 'rest', 'rrst'
+        0x73687574 or 0x7273646E => CloseReason.Shutdown, // kAEShutDown, kAEShowShutdownDialog: 'shut', 'rsdn'
+        _ => CloseReason.Quit,
+    };
+
+    /// <summary>The app keeps a window open: a session that was ending is told to wait.</summary>
+    public static void RefuseSessionEnd()
+    {
+        if (s_sessionEnd == 0)
+        {
+            return;
+        }
+
+        const nint ErrorNumber = 0x6572726E, UserCanceled = -128; // keyErrorNumber, 'errn'
+        nint pool = Objc.PoolPush();
+        nint events = Objc.Send(Objc.Class("NSAppleEventManager"), Objc.Sel("sharedAppleEventManager"));
+        nint answer = Objc.Send(events, Objc.Sel("replyAppleEventForSuspensionID:"), s_sessionEnd);
+        nint no = Objc.Send(Objc.Class("NSAppleEventDescriptor"), Objc.Sel("descriptorWithInt32:"), UserCanceled);
+        Objc.Call(answer, Objc.Sel("setParamDescriptor:forKeyword:"), no, ErrorNumber);
+        Objc.Call(events, Objc.Sel("resumeWithSuspensionID:"), s_sessionEnd);
+        s_sessionEnd = 0;
+        Objc.PoolPop(pool);
     }
 
     [UnmanagedCallersOnly]

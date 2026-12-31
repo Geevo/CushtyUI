@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using CushtyUI.Platform.Cocoa;
@@ -49,6 +50,36 @@ internal sealed unsafe partial class MacObject
         var watched = new MacObject(found);
         Objc.PoolPop(pool);
         return watched;
+    }
+
+    /// <summary>
+    /// Asks another process to quit as macOS does when the user logs out, by an Apple event that says why, and waits
+    /// for its answer: the error number in it, 0 for none, -1 for no answer.
+    /// </summary>
+    public static int AskToLogOut(string processId)
+    {
+        const nint Core = 0x61657674, Quit = 0x71756974; // kCoreEventClass, kAEQuitApplication: 'aevt', 'quit'
+        const nint Why = 0x7768793F, ReallyLogOut = 0x726C676F; // kAEQuitReason, kAEReallyLogOut: 'why?', 'rlgo'
+        const nint ErrorNumber = 0x6572726E; // keyErrorNumber, 'errn'
+        const nint WaitForReply = 3;
+        Objc.Load();
+        nint pool = Objc.PoolPush();
+        nint descriptors = Objc.Class("NSAppleEventDescriptor");
+        int process = int.Parse(processId, CultureInfo.InvariantCulture);
+        nint target = Objc.Send(descriptors, Objc.Sel("descriptorWithProcessIdentifier:"), process);
+        var make = (delegate* unmanaged<nint, nint, nint, nint, nint, short, int, nint>)Objc.SendAddress;
+        nint ask = make(
+            descriptors,
+            Objc.Sel("appleEventWithEventClass:eventID:targetDescriptor:returnID:transactionID:"),
+            Core, Quit, target, -1, 0);
+        nint why = Objc.Send(descriptors, Objc.Sel("descriptorWithTypeCode:"), ReallyLogOut);
+        Objc.Call(ask, Objc.Sel("setAttributeDescriptor:forKeyword:"), why, Why);
+        var send = (delegate* unmanaged<nint, nint, nint, double, nint, nint>)Objc.SendAddress;
+        nint reply = send(ask, Objc.Sel("sendEventWithOptions:timeout:error:"), WaitForReply, 10, 0);
+        nint error = Objc.Send(reply, Objc.Sel("paramDescriptorForKeyword:"), ErrorNumber);
+        int answer = reply == 0 ? -1 : (int)Objc.Send(error, Objc.Sel("int32Value"));
+        Objc.PoolPop(pool);
+        return answer;
     }
 
     /// <summary>Has the app asked to quit in so many seconds, from the run loop, as the Dock's menu asks.</summary>

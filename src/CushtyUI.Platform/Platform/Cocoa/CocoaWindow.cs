@@ -826,6 +826,14 @@ internal sealed unsafe partial class CocoaWindow : IPlatformWindow
 
     public void RequestAttention() => CocoaApp.RequestAttention();
 
+    public void AnswerClose(bool closing)
+    {
+        if (!closing)
+        {
+            CocoaApp.RefuseSessionEnd();
+        }
+    }
+
     public void SetButtons(bool minimize, bool maximize)
     {
         nint button = Objc.Sel("standardWindowButton:");
