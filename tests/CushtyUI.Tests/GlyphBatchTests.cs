@@ -29,7 +29,7 @@ public class GlyphBatchTests
     {
         uint[] ids = [7, 0xFFFF_FFFF, 0x7FA0_0001]; // the last two would be NaNs, read as numbers
         LayoutGlyph[] glyphs =
-            [.. ids.Take(count).Select((id, i) => new LayoutGlyph { Glyph = id, X = i * 10, Y = 8 })];
+            [.. ids.Take(count).Select((id, place) => new LayoutGlyph { Glyph = id, X = place * 10, Y = 8 })];
         CompositorCommand command = CompositorCommand.Glyphs(5, glyphs, x: 100, y: 4.5f);
 
         await Assert.That((int)command.GlyphCount).IsEqualTo(count);
