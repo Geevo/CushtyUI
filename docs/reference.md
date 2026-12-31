@@ -2098,7 +2098,8 @@ Web view), in a window drawing its own frame. Ctrl+K searches the pages. `GALLER
 `--live "<script>"` (or `CUSHTY_LIVE=<file>`) runs a script against the real window at real speed, through the
 same input path as a person's mouse and keyboard, for frame times and allocations under real input. It finds
 elements as the headless script does, by name and an optional role, scrolling one into view first. `--live help`
-lists the commands. The benchmarks are scripts against the Gallery's pages:
+lists the commands. A published app has it only when published with `-p:CushtyDevTools=true`. The benchmarks are
+scripts against the Gallery's pages, published that way:
 
 ```bash
 Gallery --live 'click "Lists and data" tab; wait 1; wheel "People" 3; measure; wheel "People" 10; quit'
@@ -2253,11 +2254,22 @@ using (Recording film = host.Record("demo.mp4", blur: 4))
   `TimeProvider`, so code that knows nothing of CushtyUI can take one. A plain `Task.Delay` runs on real time and comes
   in at the wrong moment. A test's `Settle` moves the clock for such a wait, so it takes no real time.
 
-Published builds keep the script, `check` and the inspector, so an agent can drive the binary that ships.
-They stay off until asked for: `--headless` asks, and Ctrl+Shift+I opens the inspector only with
-`CUSHTY_DEVTOOLS=1` set, so a person using the app doesn't open it by accident. `-p:CushtyDevTools=false`
-leaves them out of the build (about 450 KB of the Gallery), and `-p:CushtyDevTools=true` makes a published
-build behave as `dotnet run` does.
+### Developer tools in a published app
+
+**`dotnet publish` leaves the developer tools out.** They are the headless script (`--headless`, with `check`, `sweep`,
+`shot`, `record` and the rest), the script for the real window (`--live`) and the inspector (Ctrl+Shift+I). The app
+people get is smaller for it, and nobody can drive it from a script.
+
+| How it's built | Developer tools |
+|---|---|
+| `dotnet run`, `dotnet build`, with `-c Release` too | in |
+| `dotnet publish` | **left out** |
+| `dotnet publish -p:CushtyDevTools=true` | in, to debug the published app |
+| `<CushtyDevTools>false</CushtyDevTools>` in the project | left out of every build |
+
+Asked for a tool it doesn't have, a published app says so, with the setting to publish with, and exits with code 2.
+Use a build with the tools for testing, and ship one published without them. `--ask` is in no published app: it runs
+the app from its source. In code, `DevTools.IsEnabled` says whether a build has them.
 
 The inspector (Ctrl+Shift+I) is the same tree for a person.
 

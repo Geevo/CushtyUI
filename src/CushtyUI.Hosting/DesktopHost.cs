@@ -202,7 +202,9 @@ public static class DesktopHost
         string[] args = Environment.GetCommandLineArgs();
         if (Array.IndexOf(args, "--headless") > 0
             || Array.IndexOf(args, "--ask") > 0
-            || Environment.GetEnvironmentVariable("CUSHTY_HEADLESS") is { Length: > 0 })
+            || Array.IndexOf(args, "--live") > 0
+            || Environment.GetEnvironmentVariable("CUSHTY_HEADLESS") is { Length: > 0 }
+            || Environment.GetEnvironmentVariable("CUSHTY_LIVE") is { Length: > 0 })
         {
             Console.Error.WriteLine("[cushtyui] " + DevTools.NotInThisBuild);
             return 2;

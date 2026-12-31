@@ -10,7 +10,9 @@ controls and theme colours. Start from it rather than from the reference or a sa
 
 ## You can't see the window, so ask the app
 
-Every app built on `DesktopHost` runs headless from a script, NativeAOT and published builds included:
+Every app built on `DesktopHost` runs headless from a script when it's made by `dotnet run` or `dotnet build`, a release
+build too. `dotnet publish` leaves these tools out (`--headless`, `--live`, the inspector): to drive or measure a
+published build, publish it with `-p:CushtyDevTools=true`.
 
 ```bash
 dotnet run --project samples/Gallery -- --headless -c "size 1000 640; check; shot /tmp/page.png"
@@ -83,7 +85,8 @@ Turn motion off first, `Motion = MotionMode.Off` in the app's constructor, and s
 change of place, size or colour glides for about 0.4 s, and the window draws at every refresh of the screen until it
 is done: a page whose data changes many times a second never rests, and what gets timed is the gliding, not the work.
 It's also the only fair way to compare with something that doesn't animate. Leave motion on to measure how an app runs
-as shipped. Time the published NativeAOT app, not a debug build.
+as shipped. Time the NativeAOT app, published with `-p:CushtyDevTools=true` so `--live` is in it,
+not a debug build. Take its size from one published without.
 
 ## Filming an app
 
