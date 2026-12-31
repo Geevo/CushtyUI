@@ -2035,6 +2035,23 @@ about 1 s an ask; the built app asked directly (`bin/Debug/net10.0/Gallery --ask
 edit keeps the data a page holds: `restart` starts the app again with what it starts with. `quit` ends the session, and
 so does half an hour with nothing asked. A published build has no source beside it to run, so it has no `--ask`.
 
+`save` turns the session into a test:
+
+```bash
+dotnet run -- --ask 'typeinto "New item" "Milk"; click "Add"; expect "Remove Milk" present; save tests/add-milk.txt'
+dotnet run -- --headless tests/add-milk.txt
+```
+
+It writes a script of what the session did since the app started: each click, key, wait and `expect` that worked, after
+the size, theme and tabs a restart put back. Commands that only look (`check`, `find`, `tree`, `shot`) or that failed
+are left out, and `save` says when one failed. The app starts again and runs it first, and the file is written only when every command works; otherwise
+`save` says which one failed, and the session stays there to look at. A script with no `expect` fails only where a
+command can't be done, and `save` says so. It writes over a script it wrote, and over no other file. What was typed is
+in it as it was typed, so type no real password.
+
+An app that keeps its data between runs starts each one with what the last left: point it at a folder of its own for
+tests, or have the script clear up after itself.
+
 ```bash
 dotnet watch --project samples/Gallery
 ```
