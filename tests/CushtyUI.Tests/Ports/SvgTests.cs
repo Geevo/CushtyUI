@@ -204,10 +204,31 @@ public class SvgTests
     [Arguments("<g fill=\"currentColor\"><rect class=\"text\" width=\"40\" height=\"40\"/></g>")]
     [Arguments("<rect class=\"text\" fill=\"url(#none) currentColor\" width=\"40\" height=\"40\"/>")]
     [Arguments("<path class=\"text\" stroke=\"currentColor\" stroke-width=\"40\" d=\"M0 20h40\"/>")]
+    [Arguments("<rect class=\"text\" fill=\"currentcolor\" width=\"40\" height=\"40\"/>")]
     public async Task CurrentColorIsTheElementsOwn(string element)
     {
         byte[] rgba = Draw(
             Open + $"viewBox=\"0 0 40 40\"><style>.text{{color:#fcfcfc}}</style>{element}</svg>", out int width, out _);
+        await Assert.That(Shown(rgba, width, 20, 20)).IsEqualTo((0xfc, 0xfc, 0xfc, 255));
+    }
+
+    /// <summary>
+    /// A gradient's stop takes its colour as any element does, from the style sheet's rules too, and its
+    /// <c>currentColor</c> is what's set on it or round it in the file.
+    /// </summary>
+    [Test]
+    [Arguments("<linearGradient id=\"g\"><stop class=\"text\" stop-color=\"currentColor\"/></linearGradient>")]
+    [Arguments("<linearGradient id=\"g\"><stop stop-color=\"currentColor\" style=\"color:#fcfcfc\"/></linearGradient>")]
+    [Arguments("<linearGradient id=\"g\" class=\"text\"><stop stop-color=\"currentColor\"/></linearGradient>")]
+    [Arguments("<g class=\"text\"><linearGradient id=\"g\"><stop stop-color=\"currentcolor\"/></linearGradient></g>")]
+    [Arguments("<linearGradient id=\"g\"><stop class=\"stop\" stop-color=\"red\"/></linearGradient>")]
+    public async Task AStopsColourIsSetAsAnyElementsIs(string gradient)
+    {
+        const string Rules = ".text{color:#fcfcfc} .stop{stop-color:#fcfcfc}";
+        byte[] rgba = Draw(
+            Open + $"viewBox=\"0 0 40 40\"><style>{Rules}</style>{gradient}"
+            + "<rect fill=\"url(#g)\" width=\"40\" height=\"40\"/></svg>",
+            out int width, out _);
         await Assert.That(Shown(rgba, width, 20, 20)).IsEqualTo((0xfc, 0xfc, 0xfc, 255));
     }
 

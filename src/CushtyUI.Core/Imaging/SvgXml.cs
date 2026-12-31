@@ -10,7 +10,17 @@ internal sealed class SvgElement(string name)
     public string Name { get; } = name;
     public Dictionary<string, string> Attributes { get; } = new(StringComparer.Ordinal);
     public List<SvgElement> Children { get; } = [];
+
+    /// <summary>What it's in, or null for the root.</summary>
+    public SvgElement? Parent { get; private set; }
+
     public StringBuilder Text { get; } = new();
+
+    public void Add(SvgElement child)
+    {
+        child.Parent = this;
+        Children.Add(child);
+    }
 
     public string? Get(string attribute)
     {
@@ -101,7 +111,7 @@ internal static class SvgXml
 
             if (open.Count > 0)
             {
-                open[^1].Children.Add(element);
+                open[^1].Add(element);
             }
             else
             {

@@ -20,7 +20,6 @@ public static class SvgDecoder
     private const float FontSize = 16;
     private const int DeepestUse = 16;
     private const int GradientSteps = 256;
-    private const string CurrentColour = "currentColor";
 
     /// <summary>
     /// Draws <paramref name="data"/> at the size its header states (<see cref="ImageHeader.TryReadSize"/>), or
@@ -187,6 +186,7 @@ public static class SvgDecoder
     {
         private readonly Dictionary<string, SvgElement> _byId = new(StringComparer.Ordinal);
         private readonly List<(string Selector, string Declarations)> _rules = [];
+        private readonly Dictionary<SvgElement, uint[]?> _stopColours = [];
         private readonly PathBuilder _builder = new();
         private readonly PathRasterizer _rasterizer = new();
         private RectF _view;
@@ -470,35 +470,16 @@ public static class SvgDecoder
 
         // Style ------------------------------------------------------------------------------------
 
-        // An element's style: what it inherits, then its attributes, then the style sheets' rules for it, then
-        // its own style attribute, each over the one before.
+        // An element's style: what it inherits, then what it's given, each over the one before.
         private Style StyleOf(SvgElement element, Style inherited)
         {
             Style style = inherited;
 
             // Opacity is not inherited: it is this element's own, multiplied into everything inside it.
             float opacity = 1;
-            foreach ((string name, string value) in element.Attributes)
+            foreach ((string name, string value) in DeclarationsOf(element))
             {
                 Apply(ref style, ref opacity, name, value);
-            }
-
-            if (_rules.Count > 0)
-            {
-                string? classes = element.Get("class");
-                string? id = element.Get("id");
-                foreach ((string selector, string declarations) in _rules)
-                {
-                    if (Matches(selector, element.Name, classes, id))
-                    {
-                        ApplyDeclarations(ref style, ref opacity, declarations);
-                    }
-                }
-            }
-
-            if (element.Get("style") is { } own)
-            {
-                ApplyDeclarations(ref style, ref opacity, own);
             }
 
             // Only now is the element's own colour known: a rule may set it after an attribute has used it.
@@ -512,6 +493,42 @@ public static class SvgDecoder
 
             style.Opacity = inherited.Opacity * Math.Clamp(opacity, 0, 1);
             return style;
+        }
+
+        // The style of an element where it stands in the file, not where it's used: a gradient's stops take theirs so.
+        private Style StyleWhereItIs(SvgElement element)
+        {
+            return StyleOf(element, element.Parent == null ? Style.Initial : StyleWhereItIs(element.Parent));
+        }
+
+        // What an element is given, later over earlier: its attributes, then the style sheets' rules for it, then its
+        // own style attribute.
+        private IEnumerable<(string Name, string Value)> DeclarationsOf(SvgElement element)
+        {
+            foreach ((string name, string value) in element.Attributes)
+            {
+                yield return (name, value);
+            }
+
+            string? classes = element.Get("class");
+            string? id = element.Get("id");
+            foreach ((string selector, string declarations) in _rules)
+            {
+                if (!Matches(selector, element.Name, classes, id))
+                {
+                    continue;
+                }
+
+                foreach ((string Name, string Value) declaration in Split(declarations))
+                {
+                    yield return declaration;
+                }
+            }
+
+            foreach ((string Name, string Value) declaration in Split(element.Get("style") ?? ""))
+            {
+                yield return declaration;
+            }
         }
 
         private static bool Matches(string selector, string name, string? classes, string? id)
@@ -546,14 +563,14 @@ public static class SvgDecoder
             return false;
         }
 
-        private void ApplyDeclarations(ref Style style, ref float opacity, string declarations)
+        private static IEnumerable<(string Name, string Value)> Split(string declarations)
         {
             foreach (string declaration in declarations.Split(';'))
             {
                 int colon = declaration.IndexOf(':');
                 if (colon > 0)
                 {
-                    Apply(ref style, ref opacity, declaration[..colon].Trim(), declaration[(colon + 1)..].Trim());
+                    yield return (declaration[..colon].Trim(), declaration[(colon + 1)..].Trim());
                 }
             }
         }
@@ -687,7 +704,7 @@ public static class SvgDecoder
                     bool hasFallback = fallback.Length > 0 && TryParseColour(fallback, current, out colour);
                     return new Paint(PaintKind.Gradient, hasFallback ? colour : default, id)
                     {
-                        IsCurrent = fallback == CurrentColour,
+                        IsCurrent = IsCurrentColour(fallback),
                     };
                 }
 
@@ -695,7 +712,7 @@ public static class SvgDecoder
             }
 
             return TryParseColour(value, current, out ColorF parsed)
-                ? Paint.Of(parsed) with { IsCurrent = value == CurrentColour }
+                ? Paint.Of(parsed) with { IsCurrent = IsCurrentColour(value) }
                 : before;
         }
 
@@ -1154,7 +1171,7 @@ public static class SvgDecoder
             }
 
             SvgElement? withStops = chain.Find(link => link.Children.Exists(child => child.Name == "stop"));
-            uint[]? colours = withStops == null ? null : StopColours(withStops);
+            uint[]? colours = withStops == null ? null : StopColoursOnce(withStops);
             if (colours == null)
             {
                 return null;
@@ -1217,12 +1234,25 @@ public static class SvgDecoder
             return new Gradient(colours, fromPixels, radial, spread);
         }
 
+        // They're the same whatever is painted with them, and a file may paint thousands of shapes with one gradient.
+        private uint[]? StopColoursOnce(SvgElement gradient)
+        {
+            if (!_stopColours.TryGetValue(gradient, out uint[]? colours))
+            {
+                colours = StopColours(gradient);
+                _stopColours.Add(gradient, colours);
+            }
+
+            return colours;
+        }
+
         // The gradient's colours at GradientSteps places, from its stops. A stop's offset is never before the
         // one before it.
         private uint[]? StopColours(SvgElement gradient)
         {
             var offsets = new List<float>();
             var stops = new List<ColorF>();
+            Style around = StyleWhereItIs(gradient);
             foreach (SvgElement child in gradient.Children)
             {
                 if (child.Name != "stop")
@@ -1230,40 +1260,27 @@ public static class SvgDecoder
                     continue;
                 }
 
-                Style style = Style.Initial;
+                Style style = around;
                 float unused = 1;
-                ColorF colour = new(0, 0, 0);
+                var paint = Paint.Of(new ColorF(0, 0, 0));
                 float stopOpacity = 1;
-                void Read(string name, string value)
+                foreach ((string name, string value) in DeclarationsOf(child))
                 {
-                    if (name == "stop-color")
+                    switch (name)
                     {
-                        _ = TryParseColour(value.Trim(), style.Colour, out colour);
-                    }
-                    else if (name == "stop-opacity")
-                    {
-                        stopOpacity = Fraction(value.Trim(), stopOpacity);
-                    }
-                    else
-                    {
-                        Apply(ref style, ref unused, name, value);
+                        case "stop-color":
+                            paint = ParsePaint(value.Trim(), style.Colour, paint);
+                            break;
+                        case "stop-opacity":
+                            stopOpacity = Fraction(value.Trim(), stopOpacity);
+                            break;
+                        default:
+                            Apply(ref style, ref unused, name, value);
+                            break;
                     }
                 }
 
-                foreach ((string name, string value) in child.Attributes)
-                {
-                    Read(name, value);
-                }
-
-                foreach (string declaration in (child.Get("style") ?? "").Split(';'))
-                {
-                    int colon = declaration.IndexOf(':');
-                    if (colon > 0)
-                    {
-                        Read(declaration[..colon].Trim(), declaration[(colon + 1)..]);
-                    }
-                }
-
+                ColorF colour = paint.For(style.Colour).Colour;
                 float offset = Fraction(child.Get("offset") ?? "0", 0);
                 offsets.Add(offsets.Count > 0 ? MathF.Max(offset, offsets[^1]) : offset);
                 stops.Add(colour with { A = colour.A * stopOpacity });
@@ -1462,6 +1479,12 @@ public static class SvgDecoder
 
     // Colours ----------------------------------------------------------------------------------------
 
+    // In any case, as CSS's words are: many files have it as currentcolor.
+    private static bool IsCurrentColour(string text)
+    {
+        return text.Equals("currentColor", StringComparison.OrdinalIgnoreCase);
+    }
+
     // #rgb, #rrggbb and with alpha, rgb() and rgba() in numbers or percentages, a colour by name, or
     // currentColor.
     private static bool TryParseColour(string text, ColorF current, out ColorF colour)
@@ -1472,7 +1495,7 @@ public static class SvgDecoder
             return false;
         }
 
-        if (text == CurrentColour)
+        if (IsCurrentColour(text))
         {
             colour = current;
             return true;
