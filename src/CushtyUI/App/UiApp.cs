@@ -129,6 +129,13 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
     /// <summary>Whether dragging files out to other applications is supported on this platform.</summary>
     protected bool CanDragOut => CommandScope.InCommand && _context != null ? _context.CanDragOut : _ui.CanDragOut;
 
+    /// <summary>
+    /// Whether this desktop has a tray for a <c>TrayIcon</c> to show in: true on Windows and macOS, on Linux where the
+    /// desktop shows such icons (KDE and most others do, GNOME only with an extension), false on a phone and in a
+    /// browser. Ask before hiding a window whose way back is the icon; the window renders again when it changes.
+    /// </summary>
+    protected bool HasTray => _ui.HasTray;
+
     /// <summary>Where the last context menu was requested, in logical pixels.</summary>
     protected Vector2 ContextPoint => _ui.ContextPoint;
 
@@ -2330,6 +2337,7 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
         }
 
         Tree.NativeViews?.Place(ui); // the web views where their elements are now
+        Tree.Trays?.Tell(Tree, ui);
 
         // The render may have changed the cursor under the pointer (a knob pressed shows Grabbing): the pointer
         // event's own sync ran before it, so another move would be needed to show it. An element it put under the

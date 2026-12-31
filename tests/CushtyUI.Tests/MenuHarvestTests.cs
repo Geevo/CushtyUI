@@ -27,22 +27,22 @@ public class MenuHarvestTests
 
         await Assert.That(string.Join(",", harvest.Titles(root))).IsEqualTo("File,Edit,View");
 
-        List<HarvestedItem> file = harvest.Items(root, [0]);
+        List<SystemMenuItem> file = harvest.Items(root, [0]);
         await Assert.That(string.Join(",", file.Select(item => item.Name))).IsEqualTo("New,Save,Quit");
         await Assert.That(file[1].Shortcut).IsEqualTo(new KeyChord(Keys.S, KeyModifiers.Ctrl));
         await Assert.That(app.OpenMenu).IsEqualTo(-1);
 
-        List<HarvestedItem> edit = harvest.Items(root, [1]);
+        List<SystemMenuItem> edit = harvest.Items(root, [1]);
         await Assert.That(edit[0].Enabled).IsFalse();
         await Assert.That(edit[1].Enabled).IsTrue();
 
-        List<HarvestedItem> view = harvest.Items(root, [2]);
+        List<SystemMenuItem> view = harvest.Items(root, [2]);
         await Assert.That(string.Join(",", view.Select(item => item.Name))).IsEqualTo("Wrap,Theme,About");
         await Assert.That(view[0].Checked).IsTrue();
         await Assert.That(view[1].HasMenu).IsTrue();
         await Assert.That(view[2].HasMenu).IsFalse();
 
-        List<HarvestedItem> themes = harvest.Items(root, [2, 1]);
+        List<SystemMenuItem> themes = harvest.Items(root, [2, 1]);
         await Assert.That(string.Join(",", themes.Select(item => item.Name))).IsEqualTo("System,Light,Dark");
         await Assert.That(themes[0].Checked).IsTrue();
         await Assert.That(app.OpenMenu).IsEqualTo(-1);
@@ -137,7 +137,7 @@ public class MenuHarvestTests
 
             (MenuHarvest harvest, int root) = Harvest(host);
             await Assert.That(string.Join(",", harvest.Titles(root))).IsEqualTo("File,Edit,View");
-            List<HarvestedItem> file = harvest.Items(root, [0]);
+            List<SystemMenuItem> file = harvest.Items(root, [0]);
             await Assert.That(string.Join(",", file.Select(item => item.Name))).IsEqualTo("New,Save,Quit");
             await Assert.That(harvest.Choose(root, [0], 1, "Save")).IsTrue();
             await Assert.That(app.Saves).IsEqualTo(1);

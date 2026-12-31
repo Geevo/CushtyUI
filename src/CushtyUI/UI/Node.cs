@@ -144,6 +144,8 @@ internal struct Node
     public bool Disabled;           // effective: its own or an ancestor's
     // inside a shut expander (or another Inert element): no input, not in the semantic tree
     public bool Inert;
+    // a tray icon or something in one: inert in the window, but in the semantic tree and clicked through it
+    public bool Tray;
     // ReadOnly(), its own or an ancestor's, and not turned off otherwise: no input, as Disabled, but read as
     // read-only
     public bool ReadOnly;

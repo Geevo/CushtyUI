@@ -32,6 +32,7 @@ internal struct ElementDesc<TMsg> where TMsg : struct
     public long Path;               // identity path (set when a query asks, OpenPath)
     public bool Disabled;           // Disabled(): this element and its subtree take no input and are dimmed
     public bool Inert;              // a shut expander's body: no input, not dimmed, left out of the semantic tree
+    public bool Tray;               // TrayIcon(): it and its subtree are in the system's tray, not in the window
     public bool ReadOnly;           // ReadOnly(): no input, not dimmed, read as read-only
     public bool NoHit;              // HitTest(false): the pointer goes through it and its subtree to what's under
     public bool DirectionSet;       // TextDirection() on it or what it's in: its text doesn't take the theme's

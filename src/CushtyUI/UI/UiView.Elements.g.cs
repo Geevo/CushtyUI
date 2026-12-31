@@ -490,4 +490,160 @@ public abstract partial class UiView<TMsg>
         => CurrentUi.DropGap(
             id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
             callerMember: callerMember);
+
+    /// <inheritdoc cref="Ui{TMsg}.TrayIcon(
+    ///     VectorPath,
+    ///     ReadOnlySpan{char},
+    ///     TMsg?,
+    ///     ElementId?,
+    ///     Role?,
+    ///     UiLabel{TMsg},
+    ///     string,
+    ///     int,
+    ///     string)"/>
+    [Opens]
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected Container<TMsg> TrayIcon(
+        CushtyUI.Imaging.VectorPath icon,
+        ReadOnlySpan<char> name,
+        TMsg? click = null,
+        ElementId? id = null,
+        Role? role = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+        => CurrentUi.TrayIcon(
+            icon, name, click, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
+            callerMember: callerMember);
+
+    /// <inheritdoc cref="Ui{TMsg}.TrayIcon(
+    ///     VectorPath,
+    ///     ReadOnlySpan{char},
+    ///     TMsg?,
+    ///     ElementId?,
+    ///     Role?,
+    ///     UiLabel{TMsg},
+    ///     string,
+    ///     int,
+    ///     string)"/>
+    [Opens]
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected Container<TMsg> TrayIcon(
+        CushtyUI.Imaging.VectorPath icon,
+        [InterpolatedStringHandlerArgument("")] ref UiTextHandler<TMsg> name,
+        TMsg? click = null,
+        ElementId? id = null,
+        Role? role = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+        => CurrentUi.TrayIcon(
+            icon, ref name, click, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
+            callerMember: callerMember);
+
+    /// <inheritdoc cref="Ui{TMsg}.TrayIcon(
+    ///     VectorPath,
+    ///     ReadOnlySpan{char},
+    ///     TMsg?,
+    ///     ElementId?,
+    ///     Role?,
+    ///     UiLabel{TMsg},
+    ///     string,
+    ///     int,
+    ///     string)"/>
+    [Opens]
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected Container<TMsg> TrayIcon(
+        CushtyUI.Imaging.VectorPath icon,
+        Phrase name,
+        TMsg? click = null,
+        ElementId? id = null,
+        Role? role = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+        => CurrentUi.TrayIcon(
+            icon, name, click, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
+            callerMember: callerMember);
+
+    /// <inheritdoc cref="Ui{TMsg}.TrayIcon(
+    ///     ImageSource,
+    ///     ReadOnlySpan{char},
+    ///     TMsg?,
+    ///     ElementId?,
+    ///     Role?,
+    ///     UiLabel{TMsg},
+    ///     string,
+    ///     int,
+    ///     string)"/>
+    [Opens]
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected Container<TMsg> TrayIcon(
+        ImageSource icon,
+        ReadOnlySpan<char> name,
+        TMsg? click = null,
+        ElementId? id = null,
+        Role? role = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+        => CurrentUi.TrayIcon(
+            icon, name, click, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
+            callerMember: callerMember);
+
+    /// <inheritdoc cref="Ui{TMsg}.TrayIcon(
+    ///     ImageSource,
+    ///     ReadOnlySpan{char},
+    ///     TMsg?,
+    ///     ElementId?,
+    ///     Role?,
+    ///     UiLabel{TMsg},
+    ///     string,
+    ///     int,
+    ///     string)"/>
+    [Opens]
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected Container<TMsg> TrayIcon(
+        ImageSource icon,
+        [InterpolatedStringHandlerArgument("")] ref UiTextHandler<TMsg> name,
+        TMsg? click = null,
+        ElementId? id = null,
+        Role? role = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+        => CurrentUi.TrayIcon(
+            icon, ref name, click, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
+            callerMember: callerMember);
+
+    /// <inheritdoc cref="Ui{TMsg}.TrayIcon(
+    ///     ImageSource,
+    ///     ReadOnlySpan{char},
+    ///     TMsg?,
+    ///     ElementId?,
+    ///     Role?,
+    ///     UiLabel{TMsg},
+    ///     string,
+    ///     int,
+    ///     string)"/>
+    [Opens]
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected Container<TMsg> TrayIcon(
+        ImageSource icon,
+        Phrase name,
+        TMsg? click = null,
+        ElementId? id = null,
+        Role? role = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+        => CurrentUi.TrayIcon(
+            icon, name, click, id: id, role: role, label: label, callerFile: callerFile, callerLine: callerLine,
+            callerMember: callerMember);
 }

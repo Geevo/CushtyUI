@@ -147,8 +147,23 @@ internal interface IWindowSystem
     void Apply(AppWindow window);
     /// <summary>Hides the window and those it owns, or shows them again. Between batches.</summary>
     void SetVisible(AppWindow window, bool visible);
-}
 
+    /// <summary>Whether the desktop has a tray to show icons in. Each window renders again when it changes.</summary>
+    bool HasTray => false;
+
+    /// <summary>
+    /// The element at <paramref name="visualId"/> of the window is an icon in the tray, looking like
+    /// <paramref name="look"/>: a new one, or one that changed or whose menu did.
+    /// </summary>
+    void ShowTray(AppWindow window, int visualId, TrayLook look)
+    {
+    }
+
+    /// <summary>That icon is described no more.</summary>
+    void HideTray(AppWindow window, int visualId)
+    {
+    }
+}
 
 /// <summary>
 /// A window of the app: what it is (its state, bounds, screen) and what it can be asked to do. A view or an app

@@ -1001,4 +1001,220 @@ public sealed partial class Ui<TMsg>
         return element;
     }
 
+    /// <summary>
+    /// An icon in the system's tray (a Mac's menu bar) for as long as it is described, the window hidden or not:
+    /// <paramref name="icon"/> in one colour, which the tray picks to suit it, <paramref name="name"/> for the pointer
+    /// over it and for screen readers, and <paramref name="click"/> for what a click does. Its menu is what's in its
+    /// <c>using</c>, <c>MenuItem</c>, <c>MenuCheck</c>, <c>MenuHeading</c>, <c>MenuSeparator</c> and <c>SubMenu</c>,
+    /// drawn by the system: a right click opens it, and a click too where there is no <paramref name="click"/>. It
+    /// takes no room on the page. See <c>HasTray</c> for where there is one.
+    /// </summary>
+    /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
+    [Opens]
+    public Container<TMsg> TrayIcon(
+        CushtyUI.Imaging.VectorPath icon,
+        ReadOnlySpan<char> name,
+        TMsg? click = null,
+        ElementId? id = null,
+        Role? role = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+    {
+        Element<TMsg> element = TrayIconCore(icon, name, click, callerFile, callerLine, callerMember);
+
+        if (id.HasValue)
+        {
+            element.SetId(id.Value.Value);
+        }
+
+        if (role.HasValue)
+        {
+            element.Role(role.Value);
+        }
+
+        label.ApplyTo(element);
+
+        return Open(element);
+    }
+
+    /// <summary>
+    /// An icon in the system's tray (a Mac's menu bar) for as long as it is described, the window hidden or not:
+    /// <paramref name="icon"/> in one colour, which the tray picks to suit it, <paramref name="name"/> for the pointer
+    /// over it and for screen readers, and <paramref name="click"/> for what a click does. Its menu is what's in its
+    /// <c>using</c>, <c>MenuItem</c>, <c>MenuCheck</c>, <c>MenuHeading</c>, <c>MenuSeparator</c> and <c>SubMenu</c>,
+    /// drawn by the system: a right click opens it, and a click too where there is no <paramref name="click"/>. It
+    /// takes no room on the page. See <c>HasTray</c> for where there is one.
+    /// </summary>
+    /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
+    [Opens]
+    public Container<TMsg> TrayIcon(
+        CushtyUI.Imaging.VectorPath icon,
+        [InterpolatedStringHandlerArgument("")] ref UiTextHandler<TMsg> name,
+        TMsg? click = null,
+        ElementId? id = null,
+        Role? role = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+    {
+        Element<TMsg> element = TrayIconCore(icon, Format(ref name), click, callerFile, callerLine, callerMember);
+
+        if (id.HasValue)
+        {
+            element.SetId(id.Value.Value);
+        }
+
+        if (role.HasValue)
+        {
+            element.Role(role.Value);
+        }
+
+        label.ApplyTo(element);
+
+        return Open(element);
+    }
+
+    /// <summary>
+    /// An icon in the system's tray (a Mac's menu bar) for as long as it is described, the window hidden or not:
+    /// <paramref name="icon"/> in one colour, which the tray picks to suit it, <paramref name="name"/> for the pointer
+    /// over it and for screen readers, and <paramref name="click"/> for what a click does. Its menu is what's in its
+    /// <c>using</c>, <c>MenuItem</c>, <c>MenuCheck</c>, <c>MenuHeading</c>, <c>MenuSeparator</c> and <c>SubMenu</c>,
+    /// drawn by the system: a right click opens it, and a click too where there is no <paramref name="click"/>. It
+    /// takes no room on the page. See <c>HasTray</c> for where there is one.
+    /// </summary>
+    /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
+    [Opens]
+    public Container<TMsg> TrayIcon(
+        CushtyUI.Imaging.VectorPath icon,
+        Phrase name,
+        TMsg? click = null,
+        ElementId? id = null,
+        Role? role = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+    {
+        Element<TMsg> element = TrayIconCore(icon, Format(name), click, callerFile, callerLine, callerMember);
+
+        if (id.HasValue)
+        {
+            element.SetId(id.Value.Value);
+        }
+
+        if (role.HasValue)
+        {
+            element.Role(role.Value);
+        }
+
+        label.ApplyTo(element);
+
+        return Open(element);
+    }
+
+    /// <summary>
+    /// As the other <c>TrayIcon</c>, with an icon in colours of its own: a picture of the app's, square and at least
+    /// 64 pixels a side to be sharp on every screen.
+    /// </summary>
+    /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
+    [Opens]
+    public Container<TMsg> TrayIcon(
+        ImageSource icon,
+        ReadOnlySpan<char> name,
+        TMsg? click = null,
+        ElementId? id = null,
+        Role? role = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+    {
+        Element<TMsg> element = TrayIconCore(icon, name, click, callerFile, callerLine, callerMember);
+
+        if (id.HasValue)
+        {
+            element.SetId(id.Value.Value);
+        }
+
+        if (role.HasValue)
+        {
+            element.Role(role.Value);
+        }
+
+        label.ApplyTo(element);
+
+        return Open(element);
+    }
+
+    /// <summary>
+    /// As the other <c>TrayIcon</c>, with an icon in colours of its own: a picture of the app's, square and at least
+    /// 64 pixels a side to be sharp on every screen.
+    /// </summary>
+    /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
+    [Opens]
+    public Container<TMsg> TrayIcon(
+        ImageSource icon,
+        [InterpolatedStringHandlerArgument("")] ref UiTextHandler<TMsg> name,
+        TMsg? click = null,
+        ElementId? id = null,
+        Role? role = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+    {
+        Element<TMsg> element = TrayIconCore(icon, Format(ref name), click, callerFile, callerLine, callerMember);
+
+        if (id.HasValue)
+        {
+            element.SetId(id.Value.Value);
+        }
+
+        if (role.HasValue)
+        {
+            element.Role(role.Value);
+        }
+
+        label.ApplyTo(element);
+
+        return Open(element);
+    }
+
+    /// <summary>
+    /// As the other <c>TrayIcon</c>, with an icon in colours of its own: a picture of the app's, square and at least
+    /// 64 pixels a side to be sharp on every screen.
+    /// </summary>
+    /// <remarks>Opens a child scope. Put its children in a <c>using</c> block.</remarks>
+    [Opens]
+    public Container<TMsg> TrayIcon(
+        ImageSource icon,
+        Phrase name,
+        TMsg? click = null,
+        ElementId? id = null,
+        Role? role = null,
+        [InterpolatedStringHandlerArgument("")] UiLabel<TMsg> label = default,
+        [CallerFilePath] string callerFile = "",
+        [CallerLineNumber] int callerLine = 0,
+        [CallerMemberName] string callerMember = "")
+    {
+        Element<TMsg> element = TrayIconCore(icon, Format(name), click, callerFile, callerLine, callerMember);
+
+        if (id.HasValue)
+        {
+            element.SetId(id.Value.Value);
+        }
+
+        if (role.HasValue)
+        {
+            element.Role(role.Value);
+        }
+
+        label.ApplyTo(element);
+
+        return Open(element);
+    }
+
 }

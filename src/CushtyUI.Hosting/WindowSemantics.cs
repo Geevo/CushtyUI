@@ -109,13 +109,20 @@ internal sealed class WindowSemantics : ISemanticTree, ISemanticActions, IWindow
             IReadOnlyList<SemanticNode> nodes = tree.GetSemantics();
             int at = all.Count;
             bool focusHere = active == null || active == window; // only the active window's focus is the focus
+            int[]? moved = PlacesPastTrays(nodes);
             foreach (SemanticNode node in nodes)
             {
+                if (node.InTray)
+                {
+                    continue; // the system's own menu, which it reads out itself
+                }
+
                 bool root = node.Parent < 0;
+                int parent = moved == null || root ? node.Parent : moved[node.Parent];
                 all.Add(node with
                 {
                     VisualId = Combined(window, tree, node.VisualId),
-                    Parent = root ? -1 : node.Parent + at,
+                    Parent = root ? -1 : parent + at,
                     Name = root && node.Name.Length == 0 ? window.Title : node.Name,
                     State = focusHere ? node.State : node.State & ~SemanticState.Focused,
                     LabelledBy = node.LabelledBy == 0 ? 0 : Combined(window, tree, node.LabelledBy),
@@ -130,6 +137,25 @@ internal sealed class WindowSemantics : ISemanticTree, ISemanticActions, IWindow
         }
 
         return all;
+    }
+
+    // Where each of a window's elements comes once those in the tray are left out; null with none there.
+    private static int[]? PlacesPastTrays(IReadOnlyList<SemanticNode> nodes)
+    {
+        if (!nodes.Any(node => node.InTray))
+        {
+            return null;
+        }
+
+        int[] places = new int[nodes.Count];
+        int place = 0;
+        for (int index = 0; index < nodes.Count; index++)
+        {
+            places[index] = place;
+            place += nodes[index].InTray ? 0 : 1;
+        }
+
+        return places;
     }
 
     public int FocusedVisualId
