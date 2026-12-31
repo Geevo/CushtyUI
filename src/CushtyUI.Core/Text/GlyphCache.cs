@@ -50,8 +50,8 @@ internal sealed class AtlasPage
     public int Version { get; private set; }
 
     /// <summary>
-    /// Rows from the top that hold glyphs; everything below is still zero. A fresh texture needs only
-    /// these rows (GPU textures start zeroed), not the whole page.
+    /// Rows from the top that hold glyphs or pictures, all a fresh texture needs. What it holds elsewhere is never
+    /// read: the shader takes each glyph and picture from its own texels alone, at its edges too.
     /// </summary>
     public int UsedHeight => Math.Min(Size, _shelfY + _shelfHeight);
 

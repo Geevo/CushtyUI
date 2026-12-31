@@ -90,6 +90,86 @@ public class PicturePageGrowsTests
         await Assert.That(page.Wrong()).IsEmpty();
     }
 
+    // A texture made bigger holds whatever its memory did where no picture was copied or sent. So every texel that's no
+    // picture's is made red here, and none of it may show, at any size and in each way a picture is read.
+    [Test]
+    [NotInParallel("gles")]
+    [Arguments(RendererBackend.D3D11, 1f)]
+    [Arguments(RendererBackend.D3D11, 1.25f)]
+    [Arguments(RendererBackend.Vulkan, 1f)]
+    [Arguments(RendererBackend.Vulkan, 1.25f)]
+    [Arguments(RendererBackend.Gles, 1.25f)]
+    [Arguments(RendererBackend.Metal, 1.25f)]
+    public async Task NothingBesideAPictureShowsAtItsEdges(RendererBackend backend, float scale)
+    {
+        OwnRendererTests.SkipWithout(backend);
+        const int Side = 50;
+        const int Cell = 120;
+        byte[] blue = [0, 60, 200, 255];
+        byte[] pixels = new byte[Side * Side * 4];
+        for (int at = 0; at < pixels.Length; at += 4)
+        {
+            blue.CopyTo(pixels, at);
+        }
+
+        float[] sizes = [17.3f, 41.7f, 50.4f, 77.7f, 110.9f];
+        ImageSource[] pictures = [.. sizes.Select(_ => ImageSource.FromPixels(Side, Side, pixels))];
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new SceneApp(ui =>
+        {
+            for (int i = 0; i < sizes.Length; i++)
+            {
+                float size = sizes[i];
+                float left = (i * Cell) + 0.3f;
+                ui.Image(pictures[i], id: $"whole {i}", label: "Picture").Absolute(left, 0.6f).Size(size, size);
+                ui.Image(pictures[i], id: $"cut {i}", label: "Picture").Absolute(left, Cell + 0.4f)
+                    .Size(size, size * 0.63f).Fit(ImageFit.Cover);
+                ui.Image(pictures[i], id: $"inside {i}", label: "Picture").Absolute(left, (2 * Cell) + 0.7f)
+                    .Size(size, size * 0.63f).Fit(ImageFit.None);
+                ui.Image(pictures[i], id: $"sharp {i}", label: "Picture").Absolute(left, (3 * Cell) + 0.2f)
+                    .Size(size, size * 0.63f).Fit(ImageFit.Cover).Pixelated();
+            }
+        });
+        var options = new HeadlessOptions
+        {
+            Width = Cell * 5,
+            Height = Cell * 4,
+            Scale = scale,
+            Fonts = fonts,
+            Renderer = backend,
+        };
+        using var host = new HeadlessHost(app, options);
+        host.Settle();
+        RgbaImage before = host.Capture();
+
+        AtlasPage page = host.Compositor.Images.Page;
+        page.Allocate(page.Size - 1, 1, out _, out _); // a row under the last pictures, sent with them
+        for (int at = 0; at < page.Pixels.Length; at += 4)
+        {
+            if (page.Pixels[at + 3] == 0)
+            {
+                (page.Pixels[at], page.Pixels[at + 3]) = (255, 255);
+            }
+        }
+
+        host.Renderer!.ForceDeviceLoss();
+        host.Renderer.BeginFrame();
+        host.Renderer.RecreateDevice(AdapterUse.Display);
+        long sent = host.Renderer.AtlasUploadBytes;
+        host.Compositor.Invalidate();
+        host.Settle();
+        RgbaImage after = host.Capture();
+
+        await Assert.That(host.Renderer.AtlasUploadBytes - sent)
+            .IsGreaterThanOrEqualTo((long)page.Size * page.UsedHeight * 4);
+        await Assert.That(before.Pixel(8, 8).SequenceEqual(blue)).IsTrue().Because("the first picture is drawn there");
+        await Assert.That(after.Pixels.SequenceEqual(before.Pixels)).IsTrue().Because("no red may show");
+        foreach (ImageSource picture in pictures)
+        {
+            picture.Dispose();
+        }
+    }
+
     [Test]
     public async Task APageKeepsWhatWasntTakenAsItGrows()
     {
