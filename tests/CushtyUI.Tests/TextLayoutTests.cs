@@ -103,6 +103,52 @@ public class TextLayoutTests
         await Assert.That(read.Glyphs[0].Glyph).IsEqualTo('a');
     }
 
+    // A long text wrapped again at each width of a window being resized kept a copy of every glyph it had placed, 24
+    // bytes each, which nothing read: they're laid out where the caller wants them.
+    [Test, NotInParallel] // allocation counters
+    public async Task PlacingALongTextKeepsNoCopyOfItsGlyphs()
+    {
+        var layout = new TextLayout();
+        string text = string.Join(' ', Enumerable.Repeat("words enough to wrap", 500));
+        layout.Layout(Shaper, text, Style(wrap: true), 200);
+        var output = new LayoutGlyph[text.Length * 2];
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        int count = layout.Place(Shaper, contentWidth: 200, contentHeight: 0, ref output);
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        await Assert.That(count).IsEqualTo(text.Length);
+        await Allocations.AssertNone(allocated);
+    }
+
+    // Where a line goes in its box is the same whether its glyphs are laid out there or were read before.
+    [Test]
+    [Arguments(TextAlign.Start, 0f, 0f)]
+    [Arguments(TextAlign.Center, 40f, 10f)]
+    [Arguments(TextAlign.End, 0f, 10f)]
+    public async Task GlyphsArePlacedAsTheyWouldBeRead(TextAlign align, float wider, float taller)
+    {
+        var layout = new TextLayout();
+        layout.Layout(Shaper, "aaaa bbbb cc\nd  ee", Style(wrap: true, align: align), 50);
+        float width = 50 + wider;
+        float height = layout.Height + taller;
+        var output = new LayoutGlyph[4];
+        int[]? lineEnds = [];
+        int count = layout.Place(Shaper, width, height, ref output, ref lineEnds);
+        LayoutGlyph[] read = [.. layout.Glyphs];
+        await Assert.That(count).IsEqualTo(read.Length);
+        for (int line = 0; line < layout.LineCount; line++)
+        {
+            TextLine textLine = layout.Lines[line];
+            await Assert.That(lineEnds![line]).IsEqualTo(textLine.Start + textLine.Count);
+            for (int i = textLine.Start; i < lineEnds[line]; i++)
+            {
+                LayoutGlyph expected = read[i];
+                expected.X += layout.AlignOffset(line, width);
+                expected.Y += layout.PlaceOffsetY(height);
+                await Assert.That(output[i]).IsEqualTo(expected);
+            }
+        }
+    }
+
     [Test]
     public async Task RichTextWithNoCharactersIsAsTallAsItsFirstRun()
     {

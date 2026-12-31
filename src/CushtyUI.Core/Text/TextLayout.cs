@@ -137,8 +137,8 @@ public sealed partial class TextLayout
     private TextRun[] _paraRuns = [];
 
     // The placed glyphs of lines _windowFirst up to _windowEnd, the first of them glyph _windowBase: what was last
-    // read (a long document's lines drawn), laid out from the shaped glyphs then. A label only placed has none: see
-    // PlaceInPassing.
+    // read (a long document's lines drawn), laid out from the shaped glyphs then. A text only placed has none: see
+    // PlaceWhole and PlaceInPassing.
     private LayoutGlyph[] _window = [];
     private int _windowFirst, _windowEnd, _windowBase;
     private int _windowRead; // the most of its lines read at once
@@ -1366,7 +1366,7 @@ public sealed partial class TextLayout
 
             for (int i = end - 1; i >= visibleEnd; i--)
             {
-                into[at++] = Placed(in _shaped[i], x, y, paraLevel);
+                LayOut(ref into[at++], in _shaped[i], x, y, paraLevel);
                 x += _shaped[i].Advance;
             }
         }
@@ -1375,7 +1375,7 @@ public sealed partial class TextLayout
         for (int j = 0; j < visible; j++)
         {
             ref ShapedGlyph glyph = ref _shaped[order[j]];
-            into[at++] = Placed(in glyph, pen + glyph.OffsetX, y, glyph.Level);
+            LayOut(ref into[at++], in glyph, pen + glyph.OffsetX, y, glyph.Level);
             pen += glyph.Advance;
         }
 
@@ -1383,7 +1383,7 @@ public sealed partial class TextLayout
         {
             for (int i = visibleEnd; i < end; i++)
             {
-                into[at++] = Placed(in _shaped[i], pen, y, paraLevel);
+                LayOut(ref into[at++], in _shaped[i], pen, y, paraLevel);
                 pen += _shaped[i].Advance;
             }
         }
@@ -1511,17 +1511,17 @@ public sealed partial class TextLayout
         return order;
     }
 
-    // A shaped glyph laid out at x on the line whose baseline is at y, raised as its text's rise says.
-    private LayoutGlyph Placed(in ShapedGlyph glyph, float x, float y, byte level) =>
-        new()
-        {
-            Glyph = glyph.Glyph,
-            X = x,
-            Y = y + glyph.Y - RiseAt(glyph.Cluster),
-            Advance = glyph.Advance,
-            Cluster = glyph.Cluster,
-            Level = level
-        };
+    // Lays a shaped glyph out at x on the line whose baseline is at y, raised as its text's rise says. Written a field
+    // at a time where it goes: making one and then copying it there took three times as long, over a long text.
+    private void LayOut(ref LayoutGlyph into, in ShapedGlyph glyph, float x, float y, byte level)
+    {
+        into.Glyph = glyph.Glyph;
+        into.X = x;
+        into.Y = y + glyph.Y - RiseAt(glyph.Cluster);
+        into.Advance = glyph.Advance;
+        into.Cluster = glyph.Cluster;
+        into.Level = level;
+    }
 
     // The run whose font a line with no glyphs is as tall as: a text with no characters has its first.
     private int RunOfEmptyLine(int charStart) =>
@@ -1837,13 +1837,69 @@ public sealed partial class TextLayout
     public int Place(ITextShaper shaper, float contentWidth, float contentHeight, ref LayoutGlyph[] output,
         ref int[]? lineEnds, int firstLine, int endLine)
     {
-        if (firstLine >= endLine || _lazy || _packed != null || (firstLine >= _windowFirst && endLine <= _windowEnd)
-            || GlyphsOf(firstLine, endLine) > HighWaterCap)
+        if (firstLine >= endLine || _lazy || _packed != null || (firstLine >= _windowFirst && endLine <= _windowEnd))
         {
             return PlaceLines(shaper, contentWidth, contentHeight, ref output, ref lineEnds, firstLine, endLine);
         }
 
-        return PlaceInPassing(shaper, contentWidth, contentHeight, ref output, ref lineEnds, firstLine, endLine);
+        bool cut = Style.Ellipsis && Width > contentWidth + 0.5f;
+        if (!cut)
+        {
+            return PlaceWhole(contentWidth, contentHeight, ref output, ref lineEnds, firstLine, endLine);
+        }
+
+        return GlyphsOf(firstLine, endLine) > HighWaterCap
+            ? PlaceLines(shaper, contentWidth, contentHeight, ref output, ref lineEnds, firstLine, endLine)
+            : PlaceInPassing(shaper, contentWidth, contentHeight, ref output, ref lineEnds, firstLine, endLine);
+    }
+
+    // Lines with none to cut are laid out where they're wanted, not in the window first and copied from it: a long
+    // text placed again at each width of a window being resized would keep all its glyphs there, for nobody to read.
+    private int PlaceWhole(float contentWidth, float contentHeight, ref LayoutGlyph[] output, ref int[]? lineEnds,
+        int firstLine, int endLine)
+    {
+        int glyphs = GlyphsOf(firstLine, endLine);
+        MakeRoom(ref output, ref lineEnds, glyphs, endLine - firstLine);
+        ShapedUpTo(_lines[firstLine].Start + glyphs);
+        float dy = PlaceOffsetY(contentHeight);
+        int written = 0;
+        for (int lineIndex = firstLine; lineIndex < endLine; lineIndex++)
+        {
+            ref readonly TextLine line = ref _lines[lineIndex];
+            Span<LayoutGlyph> placed = output.AsSpan(written, line.Count);
+            LayOutLine(in line, placed);
+            float dx = AlignOffset(in line, line.Width, contentWidth);
+            if (dx != 0 || dy != 0)
+            {
+                foreach (ref LayoutGlyph glyph in placed)
+                {
+                    glyph.X += dx;
+                    glyph.Y += dy;
+                }
+            }
+
+            written += line.Count;
+            if (lineEnds != null)
+            {
+                lineEnds[lineIndex - firstLine] = written;
+            }
+        }
+
+        return written;
+    }
+
+    // Room for the glyphs of some lines, an ellipsis on each, and for where each line ends.
+    private static void MakeRoom(ref LayoutGlyph[] output, ref int[]? lineEnds, int glyphs, int lines)
+    {
+        if (output.Length < glyphs + lines)
+        {
+            Array.Resize(ref output, Math.Max(output.Length * 2, glyphs + lines));
+        }
+
+        if (lineEnds != null && lineEnds.Length < lines)
+        {
+            Array.Resize(ref lineEnds, Math.Max(lineEnds.Length * 2, lines));
+        }
     }
 
     private int GlyphsOf(int firstLine, int endLine) =>
@@ -1851,7 +1907,7 @@ public sealed partial class TextLayout
 
     [ThreadStatic] private static LayoutGlyph[]? s_window;
 
-    // A label is placed once for each change to it and its laid out glyphs not read again, so they go in a window
+    // A cut label is placed once for each change to it and its laid out glyphs not read again, so they go in a window
     // every label shares, not one kept for each. What it has laid out for a caret or a selection stays as it is.
     private int PlaceInPassing(ITextShaper shaper, float contentWidth, float contentHeight, ref LayoutGlyph[] output,
         ref int[]? lineEnds, int firstLine, int endLine)
@@ -1875,18 +1931,7 @@ public sealed partial class TextLayout
             CoverLines(firstLine, endLine);
         }
 
-        int glyphs = lines > 0 ? GlyphsOf(firstLine, endLine) : 0;
-
-        if (output.Length < glyphs + lines)
-        {
-            Array.Resize(ref output, Math.Max(output.Length * 2, glyphs + lines));
-        }
-
-        if (lineEnds != null && lineEnds.Length < lines)
-        {
-            Array.Resize(ref lineEnds, Math.Max(lineEnds.Length * 2, lines));
-        }
-
+        MakeRoom(ref output, ref lineEnds, lines > 0 ? GlyphsOf(firstLine, endLine) : 0, lines);
         float dy = PlaceOffsetY(contentHeight);
         int written = 0;
         for (int lineIndex = firstLine; lineIndex < endLine; lineIndex++)
