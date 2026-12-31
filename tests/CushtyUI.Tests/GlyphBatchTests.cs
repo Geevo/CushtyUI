@@ -48,7 +48,10 @@ public class GlyphBatchTests
     {
         const int Lines = 7;
         LayoutGlyph[] glyphs =
-            [.. Enumerable.Range(0, 9).Select(i => new LayoutGlyph { Glyph = 1, X = i, Y = i < Lines ? 10 : 20 })];
+        [
+            .. Enumerable.Range(0, 9)
+                .Select(place => new LayoutGlyph { Glyph = 1, X = place, Y = place < Lines ? 10 : 20 }),
+        ];
         int[] backwards = [.. Enumerable.Range(0, glyphs.Length).Reverse()];
         var sink = new RecordingSink();
         var sender = new Sender(sink);
