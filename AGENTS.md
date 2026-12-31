@@ -45,8 +45,9 @@ or opened has to be done again.
 
 The loop for a page you wrote:
 
-1. `check`: unnamed controls, text past its box, content cut off, targets under 24 px, contrast under
-   4.5:1, rows with no id and more, one line a problem with `file:line` and a fix in the framework's calls.
+1. `check`: unnamed controls, text past its box or under a control, words cut in two, content cut off, targets under
+   24 px, contrast under 4.5:1, rows with no id and more, one line a problem with `file:line` and a fix in the
+   framework's calls.
 2. `sweep`: `check` at the window's smallest size, each side of each breakpoint (`Below`, `ByWidth`,
    a container's `panel.Below`) and its own size, light and dark, then at scales 1.5 and 2 (`scale 2` alone
    moves the window to such a screen), with the system's text 1.5 times as large (`textscale 1.5`) and in the
