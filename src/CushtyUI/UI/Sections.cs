@@ -270,11 +270,30 @@ internal sealed class Sections(Nodes nodes, Sender sender, OnScreen onScreen)
                 row++;
             }
 
-            if (Math.Abs(moved) >= 0.01)
+            if (Math.Abs(moved) >= 0.01 && !ListHoldsPlace(entry.Key))
             {
                 MoveView(entry.Key, section, (float)moved);
             }
         }
+    }
+
+    // A list of measured rows keeps the row at the top of its view in place, whatever those above it come to: a section
+    // in one of those has been made up for, and one in the row at the top hasn't.
+    private bool ListHoldsPlace(int index)
+    {
+        int scroller = ScrollerOf(index);
+        if (scroller < 0 || nodes[scroller].VRows is not { } rows)
+        {
+            return false;
+        }
+
+        int row = index;
+        while (nodes[row].Parent != scroller)
+        {
+            row = nodes[row].Parent;
+        }
+
+        return nodes[row].RowIndex < rows.AnchorRow;
     }
 
     // Moves the scroller a section is in, with any scroll in progress. Its new extent has gone before this, and kept
