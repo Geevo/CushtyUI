@@ -468,7 +468,7 @@ internal sealed class RenderLoop
         }
 
         _ready.Set();
-        Feedback = WaylandPresentationFeedback.TryCreate(_surface);
+        Feedback = WaylandPresentationFeedback.TryCreate(_surface, renderer.PresentWaits);
         _pacer = (IFramePacer?)Feedback ?? Dwm;
         _waitForComposition = Dwm == null ? null : Dwm.WaitForComposition;
         _beforeResizePresent = Dwm == null ? null : BeforeResizePresent;

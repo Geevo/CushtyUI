@@ -33,6 +33,9 @@ public partial class WaylandResizeTests
     [GeneratedRegex(@"second \d+: (\d+) renders")]
     private static partial Regex RendersASecond();
 
+    [GeneratedRegex(@"(\d+) held")]
+    private static partial Regex Held();
+
     // With its own Vulkan renderer the first frame was of the page's own size, KWin having given the window another as
     // it came up (the rule in the script, or any window that opens maximized or tiled): one misplaced, every time.
     [Test, NotInParallel("nested-kwin")]
@@ -115,6 +118,15 @@ public partial class WaylandResizeTests
         await Assert.That(renders.Max()).IsLessThan(Refreshes * 3 / 2).Because(printed);
         await Assert.That(renders.Count(second => second < 5)).IsGreaterThanOrEqualTo(2).Because(printed);
         await Assert.That(renders[^1]).IsGreaterThan(Refreshes / 4).Because(printed); // drawn again once shown
+
+        // Only where presenting doesn't wait is a frame held for the answer to the last: held as well, Vulkan drew half
+        // of what a 240 Hz screen shows where the compositor named no refresh.
+        if (!x11)
+        {
+            Match held = Held().Match(printed);
+            await Assert.That(held.Success).IsTrue().Because(printed);
+            await Assert.That(held.Groups[1].Value != "0").IsEqualTo(renderer == "gles").Because(printed);
+        }
     }
 
     private static async Task<string> Resize(string action)

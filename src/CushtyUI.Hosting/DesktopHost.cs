@@ -338,7 +338,8 @@ public static class DesktopHost
             Console.WriteLine(
                 $"  animation             : {feedback.ContinuingFrames} continuing frames, "
                     + $"{feedback.RepeatedRefreshes} refreshes showed no new frame; {pacing}, "
-                    + $"refresh {feedback.RefreshMs:F2} ms; {feedback.Discarded} discarded");
+                    + $"refresh {feedback.RefreshMs:F2} ms; {feedback.HeldFrames} held, "
+                    + $"{feedback.Discarded} discarded");
         }
 
         if (render.Dwm is { } dwm)

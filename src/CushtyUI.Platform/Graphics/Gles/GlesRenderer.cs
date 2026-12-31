@@ -63,6 +63,7 @@ internal sealed unsafe partial class GlesRenderer : IRenderer
     public string BackendName => "opengles";
     public string ProviderName => "CushtyUI";
     public string PresentModeName => _pacing.ToString();
+    public bool PresentWaits => _pacing == PresentPacing.Fifo && _native.Kind != NativeSurfaceKind.Wayland;
     public string SurfaceFormatName => "R8G8B8A8Unorm";
     public string? DeviceError => null;
     public bool DeviceLost => _lossReason != null;

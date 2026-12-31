@@ -109,6 +109,7 @@ internal sealed unsafe class WaylandPresentationFeedback : IFramePacer, IDisposa
     private static WlInterface* s_registryInterface;
     private static readonly Lock InitLock = new();
 
+    private readonly bool _presentWaits; // presenting holds frames to the screen's rate without us
     private readonly int _index;
     private readonly nint _display, _surface, _queue, _wrapper, _registry;
     private nint _presentation;
@@ -136,9 +137,10 @@ internal sealed unsafe class WaylandPresentationFeedback : IFramePacer, IDisposa
     /// <summary>Submit (end of the frame on the render thread) to on-screen.</summary>
     public SampleWindow SubmitToScreenMs { get; } = new();
     /// <summary>
-    /// Frames that continued an animation; refreshes in between that showed no new frame; paced frames shown late.
+    /// Frames that continued an animation; refreshes in between that showed no new frame; paced frames shown late;
+    /// frames held until the one before was answered for, with nothing to plan them by.
     /// </summary>
-    public long ContinuingFrames, RepeatedRefreshes, PacedFrames, LateFrames, Discarded;
+    public long ContinuingFrames, RepeatedRefreshes, PacedFrames, LateFrames, Discarded, HeldFrames;
     public double LeadMs => _lead * 1000.0 / Stopwatch.Frequency;
     /// <summary>Recent peak of a frame's start to its submit, ms.</summary>
     public double WorkMs => _work * 1000.0 / Stopwatch.Frequency;
@@ -151,12 +153,12 @@ internal sealed unsafe class WaylandPresentationFeedback : IFramePacer, IDisposa
     {
         InputToScreenMs.Clear();
         SubmitToScreenMs.Clear();
-        ContinuingFrames = RepeatedRefreshes = PacedFrames = LateFrames = Discarded = 0;
+        ContinuingFrames = RepeatedRefreshes = PacedFrames = LateFrames = Discarded = HeldFrames = 0;
     }
 
     public bool Available => _presentation != 0 && _clockId == 1; // CLOCK_MONOTONIC
 
-    public static WaylandPresentationFeedback? TryCreate(NativeSurface surface)
+    public static WaylandPresentationFeedback? TryCreate(NativeSurface surface, bool presentWaits)
     {
         if (surface.Kind != NativeSurfaceKind.Wayland || !OperatingSystem.IsLinux())
         {
@@ -185,7 +187,7 @@ internal sealed unsafe class WaylandPresentationFeedback : IFramePacer, IDisposa
                 EnsureInterfaces();
             }
 
-            var feedback = new WaylandPresentationFeedback(surface, index);
+            var feedback = new WaylandPresentationFeedback(surface, index, presentWaits);
             if (!feedback.Available)
             {
                 feedback.Dispose();
@@ -263,8 +265,9 @@ internal sealed unsafe class WaylandPresentationFeedback : IFramePacer, IDisposa
         s_presentationInterface = presentation;
     }
 
-    private WaylandPresentationFeedback(NativeSurface surface, int index)
+    private WaylandPresentationFeedback(NativeSurface surface, int index, bool presentWaits)
     {
+        _presentWaits = presentWaits;
         _index = index;
         Instances[index] = this;
         _display = surface.Display;
@@ -471,7 +474,13 @@ internal sealed unsafe class WaylandPresentationFeedback : IFramePacer, IDisposa
 
         if (_refresh <= 0 || _lastShown == 0)
         {
-            WaitForAnswer(stop);
+            // Not where presenting waits already: with one frame in flight, and an answer later than a refresh (KWin's
+            // at 240 Hz), Vulkan drew only every other refresh.
+            if (!_presentWaits)
+            {
+                WaitForAnswer(stop);
+            }
+
             beforeStart();
             _frameStart = Stopwatch.GetTimestamp();
             return;
@@ -581,6 +590,11 @@ internal sealed unsafe class WaylandPresentationFeedback : IFramePacer, IDisposa
     /// </summary>
     private void WaitForAnswer(Func<bool> stop)
     {
+        if (AwaitsAnswer(Stopwatch.GetTimestamp()))
+        {
+            HeldFrames++;
+        }
+
         while (AwaitsAnswer(Stopwatch.GetTimestamp()) && !stop())
         {
             WaitForEvents(1);
