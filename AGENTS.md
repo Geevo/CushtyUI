@@ -10,7 +10,9 @@ controls and theme colours. Start from it rather than from the reference or a sa
 
 ## You can't see the window, so ask the app
 
-Every app built on `DesktopHost` runs headless from a script, NativeAOT and published builds included:
+Every app built on `DesktopHost` runs headless from a script when it's made by `dotnet run` or `dotnet build`, a release
+build too. `dotnet publish` leaves these tools out (`--headless`, `--live`, the inspector): to drive or measure a
+published build, publish it with `-p:CushtyDevTools=true`.
 
 ```bash
 dotnet run --project samples/Gallery -- --headless -c "size 1000 640; check; shot /tmp/page.png"
@@ -26,6 +28,11 @@ The first ask builds and starts it (25 s for the Gallery from nothing, about 5 s
 1 s, or 0.2 s when the built app is asked directly (`samples/Gallery/bin/Debug/net10.0/Gallery --ask 'check'`). After an
 edit the answer says what changed on the page, where a picture of it is and which problems it brought; one that
 doesn't compile answers with the error. `--ask 'restart'` starts its data afresh, `--ask 'quit'` ends it.
+
+When it works, keep it as a test: `--ask 'save tests/invite.txt'` writes the clicks, keys and `expect` lines the session
+ran since the app started, once they have worked from a fresh start. `dotnet run -- --headless tests/invite.txt` runs it
+again and exits with 1 when it fails. A test is only as good as its `expect` lines, and it holds what was typed, so
+type no real password.
 
 `dotnet build -v:q -nologo` prints the errors and little else. The same by hand, the app reading commands appended to a
 file (each echoed in the log with `ok` or `error:` after it, about 0.1 s a command, `quit` ends it):
@@ -83,7 +90,8 @@ Turn motion off first, `Motion = MotionMode.Off` in the app's constructor, and s
 change of place, size or colour glides for about 0.4 s, and the window draws at every refresh of the screen until it
 is done: a page whose data changes many times a second never rests, and what gets timed is the gliding, not the work.
 It's also the only fair way to compare with something that doesn't animate. Leave motion on to measure how an app runs
-as shipped. Time the published NativeAOT app, not a debug build.
+as shipped. Time the NativeAOT app, published with `-p:CushtyDevTools=true` so `--live` is in it,
+not a debug build. Take its size from one published without.
 
 ## Filming an app
 

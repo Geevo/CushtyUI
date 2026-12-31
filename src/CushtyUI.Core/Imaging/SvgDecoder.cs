@@ -82,6 +82,33 @@ public static class SvgDecoder
         return true;
     }
 
+    // The next number's text in a list of them, empty at its end. Between two there are spaces, a comma, or nothing
+    // where a sign or a second point starts the next: "-384.57-499.8", ".5.5".
+    internal static ReadOnlySpan<char> NextNumber(ReadOnlySpan<char> text, ref int at)
+    {
+        const string Separators = " ,\t\n\r";
+        while (at < text.Length && Separators.Contains(text[at]))
+        {
+            at++;
+        }
+
+        int start = at;
+        bool pointSeen = false; // or an exponent, which has none after it
+        for (; at < text.Length && !Separators.Contains(text[at]); at++)
+        {
+            char character = text[at];
+            bool signStarts = character is '+' or '-' && at > start && text[at - 1] is not ('e' or 'E');
+            if (signStarts || (character == '.' && pointSeen))
+            {
+                break;
+            }
+
+            pointSeen |= character is '.' or 'e' or 'E';
+        }
+
+        return text[start..at];
+    }
+
     private static SvgElement? FindSvg(SvgElement element, int depth)
     {
         if (element.Name == "svg")
@@ -818,7 +845,8 @@ public static class SvgDecoder
         private void AddPoints(string points, bool close)
         {
             var numbers = new List<float>();
-            foreach (string part in points.Split([' ', ',', '\t', '\n', '\r'], StringSplitOptions.RemoveEmptyEntries))
+            int at = 0;
+            while (NextNumber(points, ref at) is { Length: > 0 } part)
             {
                 if (!float.TryParse(part, NumberStyles.Float, CultureInfo.InvariantCulture, out float number))
                 {
@@ -1305,7 +1333,7 @@ public static class SvgDecoder
             };
         }
 
-        private static float Number(string text, float missing)
+        private static float Number(ReadOnlySpan<char> text, float missing)
         {
             bool parsed = float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out float number);
             return parsed && float.IsFinite(number) ? number : missing;
@@ -1328,16 +1356,21 @@ public static class SvgDecoder
         private static bool TryViewBox(string? text, out RectF view)
         {
             view = default;
-            string[] parts = (text ?? "").Split([' ', ',', '\t', '\n', '\r'], StringSplitOptions.RemoveEmptyEntries);
-            if (parts.Length != 4)
+            Span<float> numbers = stackalloc float[4];
+            int count = 0, at = 0;
+            while (NextNumber(text, ref at) is { Length: > 0 } part)
             {
-                return false;
+                if (count == numbers.Length)
+                {
+                    return false;
+                }
+
+                numbers[count++] = Number(part, float.NaN);
             }
 
-            Span<float> numbers = stackalloc float[4];
-            for (int index = 0; index < 4; index++)
+            if (count != numbers.Length)
             {
-                numbers[index] = Number(parts[index], float.NaN);
+                return false;
             }
 
             view = new RectF(numbers[0], numbers[1], numbers[2], numbers[3]);
@@ -1363,8 +1396,9 @@ public static class SvgDecoder
 
                 string name = text[at..open].Trim(' ', ',', '\t', '\n', '\r');
                 int count = 0;
-                foreach (string part in text[(open + 1)..close].Split(
-                    [' ', ',', '\t', '\n', '\r'], StringSplitOptions.RemoveEmptyEntries))
+                ReadOnlySpan<char> values = text.AsSpan(open + 1, close - open - 1);
+                int next = 0;
+                while (NextNumber(values, ref next) is { Length: > 0 } part)
                 {
                     if (count < numbers.Length)
                     {

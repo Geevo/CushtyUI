@@ -284,6 +284,29 @@ public class SvgTests
         await Assert.That(after.Id).IsEqualTo(before.Id + 1);
     }
 
+    // A sign or a second point starts the next number, as SVG's grammar has it: minified files leave the space out.
+    [Test]
+    [Arguments("translate(-10-20)", "translate(-10 -20)")]
+    [Arguments("matrix(1.5 0 0 1-15-20)", "matrix(1.5 0 0 1 -15 -20)")]
+    [Arguments("translate(-1e+1-2e1)", "translate(-10 -20)")]
+    [Arguments("translate(-10-20)scale(.5.75)", "translate(-10 -20) scale(0.5 0.75)")]
+    public async Task NumbersNeedNoSpaceBetweenThem(string packed, string spaced)
+    {
+        byte[] expected = Draw(
+            Open + "viewBox=\"-5 -5 40 40\"><g transform=\"" + spaced + "\">"
+            + "<polygon points=\"20,30 40,30 40,45 20,45\" fill=\"#00f\"/>"
+            + "<polygon points=\"-5,-5 40,30 20,45\" fill=\"#f00\"/></g></svg>",
+            out _, out _);
+        byte[] drawn = Draw(
+            Open + "viewBox=\"-5-5 40 40\"><g transform=\"" + packed + "\">"
+            + "<polygon points=\"20,30 40,30 40,45 20,45\" fill=\"#00f\"/>"
+            + "<polygon points=\"-5-5+40+30 20,45\" fill=\"#f00\"/></g></svg>",
+            out _, out _);
+
+        await Assert.That(expected.Any(channel => channel != 0)).IsTrue();
+        await Assert.That(drawn.AsSpan().SequenceEqual(expected)).IsTrue();
+    }
+
     /// <summary>
     /// A use that leads back to what is being drawn draws nothing, as SVG has it: the square in the circle of
     /// uses is drawn once, at its quarter opacity, not once for every way round to the depth allowed, which the
