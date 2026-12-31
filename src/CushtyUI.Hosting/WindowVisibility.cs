@@ -19,7 +19,7 @@ internal sealed class WindowVisibility(List<DesktopWindow> open)
     /// </summary>
     public void Open(DesktopWindow window)
     {
-        if (window.Concealed || window.WasShown)
+        if (window.Concealed || window.WasShown || WaitsForScreen(window))
         {
             return;
         }
@@ -42,14 +42,19 @@ internal sealed class WindowVisibility(List<DesktopWindow> open)
         }
         else if (window.Handle.Can(WindowCapabilities.Hide))
         {
-            window.HiddenWithOwner = false;
+            window.HiddenWithOwner = window.WaitsForScreen = false;
             Hide(window);
         }
     }
 
-    /// <summary>Takes the windows that have stopped drawing off the screen, after each batch.</summary>
+    /// <summary>
+    /// Takes the windows that have stopped drawing off the screen, after each batch, and moves those whose screen was
+    /// unplugged to another, or keeps them till there is one.
+    /// </summary>
     public void Follow()
     {
+        FollowScreens();
+
         // Those it owns before it, which are the later ones: taken off the screen with it, macOS would leave them what
         // they are drawn into.
         for (int i = _open.Count - 1; i >= 0; i--)
@@ -65,6 +70,36 @@ internal sealed class WindowVisibility(List<DesktopWindow> open)
             window.Render.ReleaseWindowSized();
             window.Window.WakePlain(); // the app hears in the next batch that it's hidden
         }
+    }
+
+    private void FollowScreens()
+    {
+        for (int i = 0; i < _open.Count; i++)
+        {
+            DesktopWindow window = _open[i];
+            if (window.Window.WasTakenDown && !window.Concealed)
+            {
+                Hide(window);
+                window.WaitsForScreen = true;
+            }
+            else if (window.WaitsForScreen && !window.Leaving && window.Window.HasScreen)
+            {
+                Show(window);
+            }
+        }
+    }
+
+    // Whether there's no screen to show it on yet, which FollowScreens then waits for.
+    private static bool WaitsForScreen(DesktopWindow window)
+    {
+        if (window.Window.IsShown || window.Window.HasScreen)
+        {
+            return false;
+        }
+
+        window.Concealed = window.WaitsForScreen = true;
+        window.Render.StopDrawing();
+        return true;
     }
 
     private bool WaitsForOwned(DesktopWindow window)
@@ -110,8 +145,15 @@ internal sealed class WindowVisibility(List<DesktopWindow> open)
             return;
         }
 
+        // One taken down leaves the screen first: what it was shown on is gone.
+        if (window.Window.WasTakenDown || WaitsForScreen(window))
+        {
+            window.WaitsForScreen = true;
+            return;
+        }
+
         bool concealed = window.Concealed;
-        (window.Concealed, window.HiddenWithOwner) = (false, false);
+        (window.Concealed, window.HiddenWithOwner, window.WaitsForScreen) = (false, false, false);
         if (concealed)
         {
             PutBack(window, owner);
