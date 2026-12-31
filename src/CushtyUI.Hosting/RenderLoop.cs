@@ -679,7 +679,13 @@ internal sealed class RenderLoop
                 continue;
             }
 
-            if (_pacer == null && WaitForPassedRefresh())
+            if (_pendingInput != 0)
+            {
+                // Input is shown as soon as it can be: only a page's own next frame waits for a refresh let pass.
+                _passedUntil = 0;
+                _pacer?.ForgetPassedFrame();
+            }
+            else if (_pacer == null && WaitForPassedRefresh())
             {
                 continue;
             }

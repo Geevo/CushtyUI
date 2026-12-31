@@ -131,7 +131,8 @@ internal sealed unsafe class WaylandPresentationFeedback : IFramePacer, IDisposa
     private long _frameStart;       // when the frame being made started (Pace returned)
     private long _plannedTarget;    // the refresh the frame being made is for
     private long _startedFor;       // the refresh the last frame started with no target began ahead of (0 = none yet)
-    private long _passed;           // the refresh a render that changed nothing let pass (0 = none yet)
+    private long _passed;           // the refresh a render that changed nothing let pass (0 = none)
+    private long _passedStart;      // as _startedFor, for such a render (0 = none)
 
     /// <summary>Input to on-screen, for frames that carried input.</summary>
     public SampleWindow InputToScreenMs { get; } = new();
@@ -577,7 +578,7 @@ internal sealed unsafe class WaylandPresentationFeedback : IFramePacer, IDisposa
     private void WaitForOwnRefresh(Func<bool> stop)
     {
         long now = Stopwatch.GetTimestamp();
-        long next = DwmFramePacing.Target(now, _startedFor, _lastShown, _refresh);
+        long next = DwmFramePacing.Target(now, Math.Max(_startedFor, _passedStart), _lastShown, _refresh);
         long start = next - _refresh;
         while (now < start && !stop())
         {
@@ -599,8 +600,18 @@ internal sealed unsafe class WaylandPresentationFeedback : IFramePacer, IDisposa
             return;
         }
 
-        _startedFor = DwmFramePacing.Target(time, _startedFor, _lastShown, _refresh);
+        _passedStart = DwmFramePacing.Target(time, Math.Max(_startedFor, _passedStart), _lastShown, _refresh);
         _passed = DwmFramePacing.Passed(time, _work + _margin.Ticks, _lastShown, _refresh);
+    }
+
+    /// <summary>
+    /// The next frame shows input, and may have the refresh let pass: held for the one after, a click on a page that
+    /// changes nothing but by input came to the screen a refresh later.
+    /// </summary>
+    public void ForgetPassedFrame()
+    {
+        _passedStart = 0;
+        _passed = 0;
     }
 
     /// <summary>
