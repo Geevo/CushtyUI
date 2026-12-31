@@ -130,6 +130,11 @@ public enum PlatformEventKind : byte
     TouchUp,
     /// <summary>The touch was taken away (by the system, for a gesture of its own): nothing it began happens.</summary>
     TouchCancel,
+    /// <summary>
+    /// The system asks the app to open an address (<see cref="PlatformEvent.GetText"/>), a link of its own scheme or a
+    /// file's, in pieces like <see cref="DropFile"/> (macOS).
+    /// </summary>
+    OpenRequested,
 }
 
 /// <summary>The keys held with another: <c>KeyModifiers.Ctrl | KeyModifiers.Shift</c> for both.</summary>
@@ -222,8 +227,8 @@ public struct PlatformEvent
     /// </summary>
     public int EditCursor;
     /// <summary>
-    /// For <see cref="PlatformEventKind.DropFile"/>/<see cref="PlatformEventKind.DropText"/>: more of the same item
-    /// follows in the next event.
+    /// For <see cref="PlatformEventKind.DropFile"/>, <see cref="PlatformEventKind.DropText"/> and
+    /// <see cref="PlatformEventKind.OpenRequested"/>: more of the same item follows in the next event.
     /// </summary>
     public bool Continued;
     /// <summary>For <see cref="PlatformEventKind.SystemThemeChanged"/>: the OS's preference now.</summary>

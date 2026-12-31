@@ -12,6 +12,7 @@ public class WindowApiTests
     {
         public readonly List<WindowChanges> Heard = [];
         public readonly List<CloseReason> CloseReasons = [];
+        public readonly List<string> Opened = [];
         public bool KeepOpen;
         public int Renders;
         public float BoxWidth = 300, BoxHeight = 200;
@@ -25,6 +26,8 @@ public class WindowApiTests
             CloseReasons.Add(reason);
             return !KeepOpen;
         }
+
+        public override void OnOpenRequested(UiContext ui, string address) => Opened.Add(address);
 
         protected override void Render()
         {
@@ -204,6 +207,21 @@ public class WindowApiTests
         app.KeepOpen = false;
         host.RequestClose(CloseReason.LogOff);
         await Assert.That(host.WindowControls.CloseAnswers[^1]).IsTrue();
+    }
+
+    // An event carries 64 characters: a longer address comes in pieces, and is heard whole.
+    [Test]
+    public async Task AnAddressTheSystemAsksTheAppToOpenIsHeardWholeAndRendersAgain()
+    {
+        var app = new WatchingApp();
+        using HeadlessHost host = Open(app);
+        host.Settle();
+        int renders = app.Renders;
+        string link = "notes://open?token=" + new string('a', 150);
+        host.RequestOpen(link);
+        host.RequestOpen("file:///tmp/a.txt");
+        await Assert.That(app.Opened.SequenceEqual([link, "file:///tmp/a.txt"])).IsTrue();
+        await Assert.That(app.Renders).IsGreaterThan(renders);
     }
 
     [Test]

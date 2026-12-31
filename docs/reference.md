@@ -1557,6 +1557,11 @@ app started at login: it takes no keyboard and no memory for its window until th
 On macOS, Quit in the Dock's or the app's menu asks each window with `CloseReason.Quit`, hidden ones too, so the app
 above ends. One that asks about unsaved changes for `CloseReason.User` alone asks for `Quit` as well.
 
+macOS hands a link of the app's own scheme, or a file opened with it, to the app that runs rather than starting it with
+one: `OnOpenRequested(ui, address)` hears each, at the start too. The app's `Info.plist` names the schemes
+(`CFBundleURLTypes`), and a hidden app shows its window itself. Windows and Linux put the address on the command line.
+Headless, `host.RequestOpen("notes://today")` plays it.
+
 The app needs a way back: a hidden window has none of its own. An icon in the tray is one (below). On macOS a click on
 the Dock icon shows the main window, and an app whose `Info.plist` sets `LSUIElement` has no Dock icon. On Wayland the
 desktop decides where the window reappears. A modal window can't be hidden by itself, and on Android and in a browser

@@ -87,6 +87,9 @@ internal static class WindowEvents
                 }
 
                 return;
+            case PlatformEventKind.OpenRequested:
+                app.HearOpen(ui, in platformEvent);
+                return;
             case PlatformEventKind.Exposed:
                 Exposed(ui, in platformEvent);
                 return;

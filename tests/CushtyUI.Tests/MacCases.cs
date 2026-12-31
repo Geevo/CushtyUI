@@ -18,6 +18,7 @@ internal static partial class MacCases
             nameof(BackgroundApp) => new BackgroundApp(),
             nameof(MinimizedApp) => new MinimizedApp(),
             nameof(LockedApp) => new LockedApp(),
+            nameof(LinkApp) => new LinkApp(),
             nameof(HiddenApp) => new HiddenApp(),
             nameof(HiddenAgainApp) => new HiddenAgainApp(),
             nameof(HiddenFullScreenApp) => new HiddenFullScreenApp(),
@@ -209,6 +210,30 @@ internal static partial class MacCases
             long before = Context.PresentedFrame;
             await Task.Delay(1000);
             _drawn.Add(Context.PresentedFrame - before > 10 ? "drawn" : "still");
+        }
+    }
+
+    // At rest, and handed a link as AppKit hands one over.
+    private sealed partial class LinkApp : CaseApp
+    {
+        private const string Link = "notes://open?page=A%20page&text=longer-than-the-64-characters-one-event-carries";
+        private string _opened = "none";
+
+        public LinkApp() => Post(OpenCommand);
+
+        public override string Answer() => _opened == Link ? "whole" : _opened;
+
+        protected override void Render() => Text("At rest");
+
+        public override void OnOpenRequested(UiContext ui, string address) => _opened = address;
+
+        [Command]
+        private async void Open()
+        {
+            await Task.Delay(1000);
+            MacObject.OpenLink(Link);
+            await Task.Delay(1000);
+            Quit();
         }
     }
 

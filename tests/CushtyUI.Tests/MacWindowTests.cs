@@ -35,6 +35,10 @@ public sealed class MacWindowTests
         await Assert.That(await Run("MinimizedApp")).IsEqualTo("drawn, still, drawn");
 
     [Test]
+    public async Task ALinkIsHandedToTheAppThatRuns() =>
+        await Assert.That(await Run("LinkApp")).IsEqualTo("whole");
+
+    [Test]
     public async Task AHiddenWindowGivesItsMemoryBackAndTheDocksIconShowsIt() =>
         await Assert.That(await Run("HiddenApp")).IsEqualTo("drawn, still, given back, unseen, drawn, seen");
 

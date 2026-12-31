@@ -93,6 +93,9 @@ internal static unsafe class CocoaApp
         Objc.AddMethod(
             type, "applicationShouldHandleReopen:hasVisibleWindows:",
             (delegate* unmanaged<nint, nint, nint, byte, byte>)&Reopen, "c@:@c");
+        Objc.AddMethod(
+            type, "application:openURLs:", (delegate* unmanaged<nint, nint, nint, nint, void>)&OpenAddresses,
+            "v@:@@");
         Objc.AddMethod(type, "applicationDidHide:", (delegate* unmanaged<nint, nint, nint, void>)&DidHide, "v@:@");
         Objc.AddMethod(type, "applicationDidUnhide:", (delegate* unmanaged<nint, nint, nint, void>)&DidUnhide, "v@:@");
         Objc.AddMethod(type, "screenLocked:", (delegate* unmanaged<nint, nint, nint, void>)&Locked, "v@:@");
@@ -113,6 +116,26 @@ internal static unsafe class CocoaApp
         foreach (CocoaWindow window in Windows)
         {
             window.Enqueue(kind);
+        }
+    }
+
+    // Links of the app's own scheme and files opened with it, each in pieces for no window in particular: as the app
+    // starts there may be none yet.
+    [UnmanagedCallersOnly]
+    private static void OpenAddresses(nint self, nint selector, nint sender, nint urls)
+    {
+        nint count = Objc.Send(urls, Sels.Count);
+        for (nint i = 0; i < count; i++)
+        {
+            nint url = Objc.Send(urls, Sels.ObjectAtIndex, i);
+            string address = Objc.Text(Objc.Send(url, Objc.Sel("absoluteString")));
+            for (int at = 0; at < address.Length;)
+            {
+                var piece = new PlatformEvent { Kind = PlatformEventKind.OpenRequested };
+                at += piece.SetText(address.AsSpan(at));
+                piece.Continued = at < address.Length;
+                Enqueue(piece);
+            }
         }
     }
 

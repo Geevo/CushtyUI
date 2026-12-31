@@ -93,6 +93,17 @@ internal sealed unsafe partial class MacObject
         Objc.PoolPop(pool);
     }
 
+    /// <summary>Hands the app a link, as AppKit does with one of a scheme the app's bundle names.</summary>
+    public static void OpenLink(string address)
+    {
+        nint pool = Objc.PoolPush();
+        nint url = Objc.Send(Objc.Class("NSURL"), Objc.Sel("URLWithString:"), Objc.String(address));
+        nint urls = Objc.Send(Objc.Class("NSArray"), Sels.ArrayWithObject, url);
+        nint app = Objc.Send(CocoaApp.App, Objc.Sel("delegate"));
+        Objc.Call(app, Objc.Sel("application:openURLs:"), CocoaApp.App, urls);
+        Objc.PoolPop(pool);
+    }
+
     /// <summary>Tells the app its Dock icon was clicked, as AppKit does.</summary>
     public static void ClickDockIcon()
     {
