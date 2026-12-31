@@ -31,6 +31,10 @@ public sealed class MacWindowTests
         await Assert.That(await Run("BackgroundApp")).IsEqualTo("App hides, Quit ends");
 
     [Test]
+    public async Task AnAppIsWokenAfterAFileDialogAsBefore() =>
+        await Assert.That(await Run("FileDialogApp")).IsEqualTo("woken at once 3 times");
+
+    [Test]
     public async Task AMinimizedWindowDrawsNothing() =>
         await Assert.That(await Run("MinimizedApp")).IsEqualTo("drawn, still, drawn");
 

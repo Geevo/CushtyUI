@@ -386,6 +386,9 @@ internal static unsafe class CocoaApp
     {
         while (true)
         {
+            // What was asked for so far is read below, and by TakeQueued. The wake itself may never come: a loop of
+            // AppKit's own, such as a dialog's that the last work ran, takes the app's events too.
+            Volatile.Write(ref s_wakePosted, 0);
             Action? work;
             lock (WorkLock)
             {
@@ -417,11 +420,7 @@ internal static unsafe class CocoaApp
         {
             bool wake = Objc.Send(next, Sels.Type) == ApplicationDefined
                 && (short)Objc.Send(next, Sels.Subtype) == WakeSubtype;
-            if (wake)
-            {
-                Volatile.Write(ref s_wakePosted, 0);
-            }
-            else
+            if (!wake)
             {
                 Objc.Call(App, Sels.SendEvent, next);
             }

@@ -58,6 +58,18 @@ internal sealed unsafe partial class MacObject
         perform(CocoaApp.App, Objc.Sel("performSelector:withObject:afterDelay:"), Objc.Sel("terminate:"), 0, after);
     }
 
+    /// <summary>Cancels the file dialog that is up in so many seconds, from the loop it runs.</summary>
+    public static void CancelDialog(double after)
+    {
+        nint pool = Objc.PoolPush();
+        nint modes = Objc.Send(
+            Objc.Class("NSArray"), Sels.ArrayWithObject, Objc.String("NSModalPanelRunLoopMode"));
+        var perform = (delegate* unmanaged<nint, nint, nint, nint, double, nint, void>)Objc.SendAddress;
+        perform(CocoaApp.App, Objc.Sel("performSelector:withObject:afterDelay:inModes:"), Objc.Sel("abortModal"), 0,
+            after, modes);
+        Objc.PoolPop(pool);
+    }
+
     /// <summary>Tells the app's first window that it's on another screen, in AppKit's own notification.</summary>
     public static void TellScreenChanged()
     {
