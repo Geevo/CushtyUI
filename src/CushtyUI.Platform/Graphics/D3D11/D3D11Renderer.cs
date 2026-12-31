@@ -59,6 +59,7 @@ internal sealed unsafe partial class D3D11Renderer : IRenderer
     private Texture? _imageAtlasTexture;
     private int _imageAtlasVersion = -1;
     private AtlasPage? _imageAtlasSource;
+    private int _imageAtlasSize;
 
     private uint _width, _height;
     private uint _wantWidth, _wantHeight;
@@ -247,6 +248,14 @@ internal sealed unsafe partial class D3D11Renderer : IRenderer
             _imageAtlasSource = page;
             _imageAtlasVersion = page.Version;
             SyncAtlas(ref _imageAtlasTexture, page, isNew, Native.FormatRgba8);
+            bool shrank = page.Size < _imageAtlasSize;
+            _imageAtlasSize = page.Size;
+            if (shrank)
+            {
+                // Only at rest: the driver still holds what the pictures were copied to the GPU through.
+                Flush();
+                TrimDriver();
+            }
         }
     }
 
