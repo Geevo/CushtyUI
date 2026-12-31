@@ -719,12 +719,14 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
     private long _slowestUpdate, _slowestRender;
     private TMsg _slowestMessage, _lastMessage, _slowestRenderAfter;
     private bool _delivered, _renderAfterMessage;
+    private bool _describing; // the page is being rendered
 
     // Times one Render, keeping it if it's the slowest.
     private void TimedRender()
     {
         long started = System.Diagnostics.Stopwatch.GetTimestamp();
         CommandScope.Saved scope = CommandScope.Enter(_context, this, _sync, inCommand: false);
+        _describing = true;
         try
         {
             Render();
@@ -732,6 +734,7 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
         }
         finally
         {
+            _describing = false;
             CommandScope.Leave(scope);
         }
 
@@ -1716,7 +1719,12 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
     public void ScrollTo(ElementId id, float y, float x = float.NaN)
     {
         _scrolls.Add((id, x, y));
-        Invalidate();
+        // Asked for in a render, it's done at that render's end. Another, asked for here, came at once and scrolled on
+        // again: a page scrolling as it rendered each frame never waited for the screen.
+        if (!_describing)
+        {
+            Invalidate();
+        }
     }
 
     private readonly List<(ElementId Id, float X, float Y)> _scrolls = [];
@@ -2565,8 +2573,9 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
             return true;
         }
 
-        // The tree's own state changed with the update (a control asked to be described again).
-        if (Tree.TakeRenderRequest())
+        // The tree's own state changed with the update (a control asked to be described again), or the page, described
+        // again for the rows a scroll came to, asked for a scroll once this render's were done.
+        if (Tree.TakeRenderRequest() || _scrolls.Count > 0)
         {
             RebuildAgain(ui, animate);
             return true;
