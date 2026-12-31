@@ -354,6 +354,12 @@ internal sealed unsafe partial class Win32Window : IPlatformWindow, IWindowsFram
     {
         nint owner = parent?.NativeHandle ?? 0;
         Win32.SetWindowLongPtrW(_hwnd, OwnerIndex, owner);
+        if (parent is Win32Window { TopMost: true })
+        {
+            // Windows keeps an owned window above its owner, but not above one kept on top when it's given to it.
+            SetTopMost(true);
+        }
+
         if (modal && parent is Win32Window parentWindow)
         {
             _modalParent = parentWindow;

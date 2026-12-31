@@ -59,6 +59,7 @@ internal sealed unsafe partial class D3D11Renderer : IRenderer
     private Texture? _imageAtlasTexture;
     private int _imageAtlasVersion = -1;
     private AtlasPage? _imageAtlasSource;
+    private int _imageAtlasSize;
 
     private uint _width, _height;
     private uint _wantWidth, _wantHeight;
@@ -246,6 +247,17 @@ internal sealed unsafe partial class D3D11Renderer : IRenderer
             bool isNew = !ReferenceEquals(page, _imageAtlasSource) || page.Version != _imageAtlasVersion;
             _imageAtlasSource = page;
             _imageAtlasVersion = page.Version;
+            if (page.Size < _imageAtlasSize)
+            {
+                // Only at rest: the driver still holds what the pictures were copied to the GPU through. It's asked
+                // before the smaller page is copied there: asked after that, it keeps one of the blocks.
+                ClearState();
+                _imageAtlasTexture?.Release();
+                Flush();
+                TrimDriver();
+            }
+
+            _imageAtlasSize = page.Size;
             SyncAtlas(ref _imageAtlasTexture, page, isNew, Native.FormatRgba8);
         }
     }
