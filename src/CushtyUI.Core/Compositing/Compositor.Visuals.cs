@@ -59,24 +59,34 @@ internal sealed partial class Compositor
         _clipsDirty = true;
     }
 
+    // Where the visual the last glyphs went to was: it has moved or gone when another's id is there, or none.
+    private int _filling;
+
     // Up to three glyphs of the run a text visual is being sent.
     private void AddGlyphs(in CompositorCommand command)
     {
-        if (!_indexById.TryGetValue(command.VisualId, out int index))
+        // A long run's glyphs come in thousands of commands one after another: its visual is looked up for the first.
+        if (_filling >= _count || _visuals[_filling].Id != command.VisualId)
         {
-            return;
+            if (!_indexById.TryGetValue(command.VisualId, out int index))
+            {
+                return;
+            }
+
+            _filling = index;
         }
 
-        ref Visual visual = ref _visuals[index];
+        ref Visual visual = ref _visuals[_filling];
         int count = Math.Min(command.GlyphCount, visual.GlyphCount - visual.GlyphFill);
-        for (int i = 0; i < count; i++)
+        Span<GlyphRef> added = _glyphs.AsSpan(visual.GlyphStart + visual.GlyphFill, count);
+        visual.GlyphFill += count;
+        for (int i = 0; i < added.Length; i++)
         {
-            _glyphs[visual.GlyphStart + visual.GlyphFill++] = new GlyphRef
-            {
-                Glyph = command.GlyphAt(i),
-                X = command.Value[i],
-                Y = command.Value.W,
-            };
+            ref GlyphRef glyph = ref added[i];
+            glyph.Glyph = command.GlyphAt(i);
+            glyph.X = command.Value[i];
+            glyph.Y = command.Value.W;
+            glyph.Ink = 0;
         }
     }
 

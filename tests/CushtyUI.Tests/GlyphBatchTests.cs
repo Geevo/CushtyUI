@@ -65,6 +65,38 @@ public class GlyphBatchTests
         await Assert.That(sink.Compositor.GetGlyphAt(1, 8)).IsEqualTo(new Vector2(100, 10));
     }
 
+    // The compositor remembers where the last glyphs' visual is: one moved up by another's removal, or made again after
+    // its own, still gets its glyphs, and one that's gone gets none.
+    [Test]
+    public async Task GlyphsFindTheirVisualAfterItMovesOrGoes()
+    {
+        var compositor = new Compositor();
+        var scene = new CushtyUI.Scene.Scene();
+        void Write(int visual, float x)
+        {
+            compositor.Apply(CompositorCommand.Text(visual, 1, 0, 12, 0));
+            compositor.Apply(CompositorCommand.Glyphs(visual, [new LayoutGlyph { Glyph = 1, X = x }], 0, 0));
+        }
+
+        for (int visual = 1; visual <= 3; visual++)
+        {
+            compositor.Apply(CompositorCommand.Create(visual, 0));
+            Write(visual, visual);
+        }
+
+        compositor.Apply(CompositorCommand.Remove(1, 0));
+        compositor.BuildScene(scene, 0); // closes the hole it left
+        Write(3, 30);
+        Write(2, 20);
+        compositor.Apply(CompositorCommand.Remove(2, 0));
+        compositor.Apply(CompositorCommand.Glyphs(2, [new LayoutGlyph { Glyph = 1, X = 99 }], 0, 0));
+        compositor.Apply(CompositorCommand.Create(2, 0));
+        Write(2, 21);
+
+        await Assert.That(compositor.GetGlyphAt(3, 0).X).IsEqualTo(30f);
+        await Assert.That(compositor.GetGlyphAt(2, 0).X).IsEqualTo(21f);
+    }
+
     // Reduced motion takes the spring off every command on its way, and a glyph kept there went with it.
     [Test]
     public async Task TextIsTheSameWithReducedMotion()
