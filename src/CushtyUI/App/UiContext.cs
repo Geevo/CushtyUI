@@ -468,20 +468,22 @@ public sealed class UiContext : ICompositorSink
     internal void BeginInput(long stopwatchTimestamp) => _inputTimestamp = stopwatchTimestamp;
     internal void EndInput() => _inputTimestamp = 0;
 
-    internal void Send(CompositorCommand command)
+    internal void Send(in CompositorCommand command)
     {
+        ref CompositorCommand sent = ref _queue.Next();
+        sent = command;
         if (ReducedMotion)
         {
-            command.SpringDuration = 0;
+            sent.SpringDuration = 0;
         }
 
-        command.InputTimestamp = _inputTimestamp;
-        _queue.Enqueue(command);
+        sent.InputTimestamp = _inputTimestamp;
+        _queue.Publish();
     }
 
     SurfaceUpdates? ICompositorSink.SurfaceUpdates => _queue.SurfaceUpdates;
 
-    void ICompositorSink.Send(in CompositorCommand command) => Send(command);
+    void ICompositorSink.Send(in CompositorCommand command) => Send(in command);
 
     private PlatformEvent[] _posted = new PlatformEvent[16];
     private int _postedHead, _postedCount;

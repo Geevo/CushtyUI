@@ -60,6 +60,17 @@ internal sealed class CommandQueue : IDisposable
     /// <summary>Producer only. Waits (spinning, then yielding) while the ring is full.</summary>
     public void Enqueue(in CompositorCommand command)
     {
+        Next() = command;
+        Publish();
+    }
+
+    /// <summary>
+    /// Producer only. Where the next command goes, waiting as <see cref="Enqueue"/> does: it's written there, all of
+    /// it, and sent by <see cref="Publish"/>. A page of text is thousands of commands, and changing one before it was
+    /// copied in cost more than the copy.
+    /// </summary>
+    public ref CompositorCommand Next()
+    {
         long tail = _tail;
         if (_growable && tail - _head >= _ring.Length)
         {
@@ -77,9 +88,11 @@ internal sealed class CommandQueue : IDisposable
             }
         }
 
-        _ring[tail & _mask] = command;
-        Volatile.Write(ref _tail, tail + 1);
+        return ref _ring[tail & _mask];
     }
+
+    /// <summary>Producer only. The command written at <see cref="Next"/> is one of those sent.</summary>
+    public void Publish() => Volatile.Write(ref _tail, _tail + 1);
 
     private void Grow()
     {
