@@ -126,6 +126,12 @@ internal interface IElementInspector
     /// <summary>What the element's own layout says its children lack (<see cref="LayoutState.Lacks"/>).</summary>
     string? InspectLacking(int id);
 
+    /// <summary>
+    /// The first word of the element's text broken inside itself, as the two parts on their lines, or null. Only
+    /// letters or only digits: a hash or an address breaks where it must, and so does writing with no spaces.
+    /// </summary>
+    (string Before, string After)? InspectSplitWord(int id);
+
     /// <summary>The element a hit-tested visual belongs to, or -1.</summary>
     int ElementOfVisual(int visualId);
 
@@ -577,6 +583,70 @@ internal sealed partial class ElementTree<TMsg> : IElementInspector
 
         return layout;
     }
+
+    public (string Before, string After)? InspectSplitWord(int id)
+    {
+        if (!Lives(id) || !_nodes[id].HasText || _nodes[id].TextLayout is not { LineCount: > 1 } layout)
+        {
+            return null;
+        }
+
+        ReadOnlySpan<char> text = layout.Text;
+        ReadOnlySpan<TextLine> lines = layout.Lines;
+        for (int line = 1; line < lines.Length; line++)
+        {
+            int at = lines[line].CharStart;
+            if (at <= 0 || at >= text.Length || !InOneWord(text[at - 1], text[at]))
+            {
+                continue;
+            }
+
+            int start = at - 1;
+            while (start > 0 && char.IsLetterOrDigit(text[start - 1]))
+            {
+                start--;
+            }
+
+            int end = at + 1;
+            while (end < text.Length && char.IsLetterOrDigit(text[end]))
+            {
+                end++;
+            }
+
+            // Every character of one kind: letters and digits mixed are a hash or a code.
+            bool digits = char.IsDigit(text[at]);
+            bool one = true;
+            foreach (char character in text[start..end])
+            {
+                one &= char.IsDigit(character) == digits;
+            }
+
+            if (one && end - start <= LongestWord)
+            {
+                start = Math.Max(start, lines[line - 1].CharStart);
+                end = line + 1 < lines.Length ? Math.Min(end, lines[line + 1].CharStart) : end;
+                return (text[start..at].ToString(), text[at..end].ToString());
+            }
+        }
+
+        return null;
+    }
+
+    // Past this many characters it's no word anyone gives room for: a key, a run of one letter.
+    private const int LongestWord = 40;
+
+    // Writing that puts spaces between its words breaks only at them. Thai to Burmese, Khmer, and Korean, Japanese and
+    // Chinese break between letters, as they should.
+    private static bool InOneWord(char before, char after) =>
+        char.IsLetterOrDigit(before)
+        && char.IsLetterOrDigit(after)
+        && char.IsDigit(before) == char.IsDigit(after)
+        && !BreaksAnywhere(before)
+        && !BreaksAnywhere(after);
+
+    private static bool BreaksAnywhere(char letter) =>
+        letter is (>= '\u0E00' and <= '\u109F') or (>= '\u1100' and <= '\u11FF') or (>= '\u1780' and <= '\u17FF')
+            or (>= '\u1950' and <= '\u1AAF') or >= '\u2E80';
 
     public bool TryInspect(int id, out ElementInfo info)
     {

@@ -2284,7 +2284,8 @@ It looks for controls with no name a screen reader could say (`unnamed`), text w
 (`text-fit`), content cut off by a box that clips and doesn't scroll, or in a list left 0 px high (`cut-off`), or
 running past the window
 (`off-window`), controls under 24 × 24 with another close by (`small-target`), text a neighbour has pressed into
-a letter or two before an ellipsis or a word a line (`squeezed`) and text under 4.5:1 against what's behind it,
+a letter or two before an ellipsis or a word a line (`squeezed`), a word cut in two at the end of a line
+(`split-word`), text with a control drawn over some of it (`hidden-text`) and text under 4.5:1 against what's behind it,
 3:1 from 24 px (`contrast`). It also finds what only eyes caught before: three or more siblings from one line
 (a loop) with no id (`no-id`), two siblings with one id (`same-id`), a tile alone on the last line of a wrapping row (`lone-item`), a grid
 child with a fixed width narrower than its cell (`cell-fill`), text at the very edge of the card it sits on

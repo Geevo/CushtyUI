@@ -36,7 +36,7 @@ public sealed record ElementProblem(
 /// box or running off the window, targets too small to hit and text too faint to read. For tools and agents that
 /// build pages without looking at them; run it once the page has settled.
 /// </summary>
-internal static class ElementChecks
+internal static partial class ElementChecks
 {
     /// <summary>Every problem code with what it means, for help texts.</summary>
     public const string Codes = """
@@ -46,6 +46,8 @@ internal static class ElementChecks
           off-window   content past the window's edge with nothing to scroll it into view
           small-target a control under 24 x 24 px with others close by, hard to hit
           squeezed     text pressed into a box a letter or two wide, ending in … or a word a line
+          split-word   a word cut in two at the end of a line, in a box too narrow for it
+          hidden-text  text with a control drawn over some of it
           contrast     text too faint against what's behind it (under 4.5:1, or 3:1 from 24 px)
           no-id        three or more siblings from one line (a loop) with no Id(): state and motion follow places
           same-id      two siblings with one id: the later loses its state and motion as their order changes
@@ -121,6 +123,7 @@ internal static class ElementChecks
         var walk = new Walk(tree, problems, rootInfo.Bounds, textScale);
         walk.Visit(rootInfo.Id, rootInfo.Bounds, tree.InspectBackground);
         walk.SmallTargets();
+        walk.HiddenText();
         if (hitTest != null)
         {
             walk.Covered(hitTest);
@@ -582,6 +585,7 @@ internal static class ElementChecks
                 Children(element, behind, here.Background);
             }
 
+            RememberForReading(in element, in here);
             bool disabled = (element.Flags & ElementFlags.Disabled) != 0;
             if ((element.Flags & ElementFlags.Text) != 0 && element.Text is { Length: > 0 } && !IsEditor(element.Role))
             {
@@ -762,7 +766,10 @@ internal static class ElementChecks
                     $"is squeezed into a {innerWidth:0} px wide box{how}.",
                     "give it room: a Width() or MinWidth() on it or its column, Grow() on it, "
                         + "or less beside it at this size."));
+                return;
             }
+
+            CheckWordsWhole(in element);
         }
 
         // Text under 4.5:1 against what's behind it, 3:1 when large, at whichever end of a gradient is worse.
