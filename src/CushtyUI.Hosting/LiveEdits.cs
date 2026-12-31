@@ -42,16 +42,20 @@ internal sealed class LiveEdits(SourceEdits edits, SessionPlace? place = null, s
     /// <summary>Where the session is, for the app started again to go back to.</summary>
     public SessionPlace? Place => place;
 
+    /// <summary>What the session did, for <c>save</c>; null in one that can't start the app again to run it.</summary>
+    public SessionSteps? Steps { get; init; }
+
     /// <summary>The file a picture of what an edit changed goes to, or null for none.</summary>
     public string? Picture => picture;
 
     /// <summary>
-    /// Has the app started again once it closes, back at its <see cref="Place"/> with its data afresh.
+    /// Has the app started again once it closes, back at its <see cref="Place"/> with its data afresh, and
+    /// <paramref name="waiting"/>, a command, to run then.
     /// </summary>
-    public void Restart(TextWriter output)
+    public void Restart(TextWriter output, string waiting = SessionPlace.Restart)
     {
         _restarts = true;
-        place?.Wait(SessionPlace.Restart);
+        place?.Wait(waiting);
         output.WriteLine(AskedLines.Restarts);
         output.Flush();
     }

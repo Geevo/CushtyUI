@@ -280,8 +280,10 @@ jobs:
         continue-on-error: true
         timeout-minutes: 12
         run: |
-          # Its size and the libraries it links; it runs with no Homebrew library to be found.
-          dotnet publish samples/Gallery -c Release -o "$RUNNER_TEMP/aot" -v:q -nologo > "$OUT/aot-build.txt" 2>&1
+          # Its size and the libraries it links, with the developer tools the runs below need; it runs with no Homebrew
+          # library to be found.
+          dotnet publish samples/Gallery -c Release -p:CushtyDevTools=true -o "$RUNNER_TEMP/aot" -v:q -nologo \
+            > "$OUT/aot-build.txt" 2>&1
           exe="$RUNNER_TEMP/aot/Gallery"
           { ls -l "$RUNNER_TEMP/aot"; file "$exe"; otool -L "$exe"; } > "$OUT/aot-size.txt" 2>&1
           cat "$OUT/aot-size.txt"

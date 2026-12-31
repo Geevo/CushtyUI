@@ -2134,8 +2134,8 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
     private bool _pickSwallowUp; // the click that ended a pick: its release goes nowhere either
 
     /// <summary>
-    /// Ctrl+Shift+I opens an <c>Inspector</c> on this window, and closes it. On by default where
-    /// <see cref="DevTools.IsOn"/>: in <c>dotnet run</c>, and in a published build only with <c>CUSHTY_DEVTOOLS=1</c>.
+    /// Ctrl+Shift+I opens an <c>Inspector</c> on this window, and closes it. On by default, in a build that has the
+    /// developer tools (<see cref="DevTools.IsEnabled"/>): an app published as usual doesn't.
     /// </summary>
     public bool InspectorShortcut { get; set; } = true;
 

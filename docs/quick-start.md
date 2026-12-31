@@ -6,7 +6,7 @@
 > Apps describe the window from state in `Render()`, a container's children nested in its `using` block and its
 > settings chained after the call, and change state in `[Command]` methods; steady frames allocate nothing.
 
-Every app runs headless from a script (`dotnet run -- --ask 'check; shot a.png'`), so an agent can find elements,
+Every app you run or build runs headless from a script (`dotnet run -- --ask 'check; shot a.png'`), so an agent can find elements,
 drive them, check a page for problems with file and line, and look at screenshots without a display.
 
 ## A new app
@@ -116,6 +116,21 @@ A card titled by bold text first in it (or `.Role(Role.Heading)`) is named by it
 `advance 0.5` moves the clock (a toast timing out). A `shot` after a click shows what
 it settles to; a transition as it runs is `click "Reader" tab nosettle; film t.png 0.45`, every frame in one sheet, and `record demo.mp4` films the rest of the script as a video ([how](reference.md#recording-a-video)). With a dialog open, a name
 means the dialog's element (`click "Refund" button`).
+
+## Publishing
+
+`dotnet publish -r win-x64` (or `linux-x64`, `osx-arm64`) makes one executable, which needs the C++ build tools
+NativeAOT asks for. **It leaves the developer tools out**: `--headless`, `--live` and the inspector (Ctrl+Shift+I) work
+in what `dotnet run` and `dotnet build` make, and not in the app you ship.
+
+| How it's built | Developer tools |
+|---|---|
+| `dotnet run`, `dotnet build`, with `-c Release` too | in |
+| `dotnet publish` | **left out** |
+| `dotnet publish -p:CushtyDevTools=true` | in, to debug the published app |
+| `<CushtyDevTools>false</CushtyDevTools>` in the project | left out of every build |
+
+A published app asked for one says it isn't there and how to publish with it.
 
 ## What there is
 
@@ -557,7 +572,18 @@ key, or Command on a Mac), joined with `|`. A script writes them in small letter
 
 ## A test
 
-`HeadlessHost` runs the app in a test as a script does, with no window. In a test project of any kind (this one is
+The quickest is a session you have already had. Try the page with `--ask`, say what should be there, and save it:
+
+```bash
+dotnet run -- --ask 'click "Add note"; expect "Remove Note 2" present; save tests/add-note.txt'
+dotnet run -- --headless tests/add-note.txt   # runs it again: exit code 1 when it fails
+```
+
+`save` keeps each click, key, wait and `expect` that worked since the app started, and leaves out what only looked. It
+starts the app again to run them first, and writes the file when all of them work. The file is plain commands, one a
+line, to edit as you like. It has what was typed as it was typed, so type no real password.
+
+In C#, `HeadlessHost` runs the app in a test as a script does, with no window. In a test project of any kind (this one is
 xUnit) that references the app's project:
 
 ```csharp
