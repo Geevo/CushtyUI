@@ -87,10 +87,10 @@ internal static partial class MacCases
 
         private static string NameOf(nint button) => Objc.Text(Objc.Send(button, Objc.Sel("toolTip")));
 
-        // The menu's lines as the system has them once it is about to open.
+        // The menu's lines once its delegate has been told, as the system tells it, that the menu is about to open.
         private static string Lines(nint menu)
         {
-            Objc.Call(menu, Objc.Sel("update"));
+            Objc.Call(Objc.Send(menu, Objc.Sel("delegate")), Objc.Sel("menuNeedsUpdate:"), menu);
             List<string> lines = [];
             for (nint index = 0; index < Objc.Send(menu, Objc.Sel("numberOfItems")); index++)
             {
