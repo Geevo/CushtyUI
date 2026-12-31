@@ -26,8 +26,12 @@ public sealed record LayerOptions
     /// </summary>
     public int ReservedSpace { get; init; }
 
-    /// <summary>The gap between it and the edges it is held to, in logical px.</summary>
-    public int Margin { get; init; }
+    /// <summary>
+    /// The gap between it and the edges it is held to, in logical px: one for them all (<c>Margin = 8</c>) or each its
+    /// own (<c>new LayerMargin(Left: 300, Top: 4)</c>, a menu under a panel's button). One for a side it isn't
+    /// held to does nothing.
+    /// </summary>
+    public LayerMargin Margin { get; init; }
 
     /// <summary>When it has the keyboard: never by default, so a click on a panel leaves it with the window in use.
     /// </summary>
@@ -37,6 +41,16 @@ public sealed record LayerOptions
     /// What it is called to the desktop, whose rules can go by it ("panel", "launcher"); null for the app's id.
     /// </summary>
     public string? Name { get; init; }
+}
+
+/// <summary>
+/// The gaps between a <see cref="LayerOptions"/> window and the screen's edges, in logical px. Left and right are the
+/// screen's, in a language written right to left too, as <see cref="LayerEdges"/> are.
+/// </summary>
+public readonly record struct LayerMargin(int Left = 0, int Top = 0, int Right = 0, int Bottom = 0)
+{
+    /// <summary>The same on every side: <c>Margin = 8</c>.</summary>
+    public static implicit operator LayerMargin(int all) => new(all, all, all, all);
 }
 
 /// <summary>What a <see cref="LayerOptions"/> window is above and below, from the furthest back.</summary>

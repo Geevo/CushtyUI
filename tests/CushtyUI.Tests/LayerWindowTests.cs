@@ -78,6 +78,15 @@ public class LayerWindowTests
         await Assert.That(WaylandWindow.KeyboardOf(keyboard, version)).IsEqualTo(sent);
     }
 
+    // The protocol takes them as CSS does, top first, and not in LayerMargin's order.
+    [Test]
+    public async Task MarginsAreSentInTheProtocolsOrder()
+    {
+        var each = new LayerMargin(Left: 1, Top: 2, Right: 3, Bottom: 4);
+        await Assert.That(WaylandWindow.MarginsOf(each)).IsEqualTo((2, 3, 4, 1));
+        await Assert.That(WaylandWindow.MarginsOf(8)).IsEqualTo((8, 8, 8, 8));
+    }
+
     // The numbers go to the compositor as they are.
     [Test]
     [Arguments(DesktopLayer.Background, 0), Arguments(DesktopLayer.Bottom, 1)]

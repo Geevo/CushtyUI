@@ -42,11 +42,17 @@ internal sealed unsafe partial class WaylandWindow
         SendLayerSize();
         Wl.Request(_layerSurface, SetAnchor, [WlArgument.Of((uint)options.Edges)]);
         Wl.Request(_layerSurface, SetExclusiveZone, [WlArgument.Of(Math.Max(-1, options.ReservedSpace))]);
-        WlArgument margin = WlArgument.Of(options.Margin);
-        Wl.Request(_layerSurface, SetMargin, [margin, margin, margin, margin]);
+        (int top, int right, int bottom, int left) = MarginsOf(options.Margin);
+        Wl.Request(
+            _layerSurface, SetMargin,
+            [WlArgument.Of(top), WlArgument.Of(right), WlArgument.Of(bottom), WlArgument.Of(left)]);
         uint keyboard = KeyboardOf(options.Keyboard, Wl.wl_proxy_get_version(_layerSurface));
         Wl.Request(_layerSurface, SetKeyboard, [WlArgument.Of(keyboard)]);
     }
+
+    /// <summary>What set_margin is sent, in its order.</summary>
+    internal static (int Top, int Right, int Bottom, int Left) MarginsOf(LayerMargin margin) =>
+        (margin.Top, margin.Right, margin.Bottom, margin.Left);
 
     /// <summary>What set_keyboard_interactivity is sent: on_demand came with version 4, an error before it.</summary>
     internal static uint KeyboardOf(LayerKeyboard keyboard, uint version)

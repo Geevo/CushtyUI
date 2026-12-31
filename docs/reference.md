@@ -1574,7 +1574,7 @@ DesktopHost.Run(new Panel(), new WindowOptions
         Layer = DesktopLayer.Top,                    // Background, Bottom, Top or Overlay
         Edges = LayerEdges.Top | LayerEdges.Left | LayerEdges.Right,
         ReservedSpace = 36,                          // kept clear of other windows; -1 goes under the room others keep
-        Margin = 0,                                  // from the edges it's held to
+        Margin = 0,                                  // from its edges; or each: new LayerMargin(Left: 300, Top: 4)
         Keyboard = LayerKeyboard.Never,              // or WhenClicked, or Always while it's shown
     },
 });
