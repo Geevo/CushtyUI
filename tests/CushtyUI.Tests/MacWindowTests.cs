@@ -50,4 +50,9 @@ public sealed class MacWindowTests
     [Test]
     public async Task ALockedScreenDrawsNothing() =>
         await Assert.That(await Run("LockedApp")).IsEqualTo("drawn, still, drawn");
+
+    [Test]
+    public async Task AHiddenWindowsTrayIconIsInTheMenuBarWithItsMenu() =>
+        await Assert.That(await Run("TrayIconApp")).IsEqualTo(
+            "Clips, template 18x18; clicked; shown; Clips off, Sound, Size (Small), -, Quit; Clips, sound on; gone");
 }

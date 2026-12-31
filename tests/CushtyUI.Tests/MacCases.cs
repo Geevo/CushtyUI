@@ -21,6 +21,7 @@ internal static partial class MacCases
             nameof(HiddenApp) => new HiddenApp(),
             nameof(HiddenAgainApp) => new HiddenAgainApp(),
             nameof(HiddenFullScreenApp) => new HiddenFullScreenApp(),
+            nameof(TrayIconApp) => new TrayIconApp(),
             _ => throw new ArgumentException($"no case {name}"),
         };
         int exit = DesktopHost.Run(

@@ -1,4 +1,5 @@
 using CushtyUI.Platform;
+using CushtyUI.Platform.Cocoa;
 using CushtyUI.Platform.Win32;
 
 namespace CushtyUI.Hosting.Tray;
@@ -25,6 +26,11 @@ internal abstract class SystemTray(Action wake) : IDisposable
         if (OperatingSystem.IsWindows())
         {
             return new WindowsTray(wake);
+        }
+
+        if (OperatingSystem.IsMacOS())
+        {
+            return DesktopPlatform.UsesCocoa ? new MacTray(wake) : null;
         }
 
         return null;
