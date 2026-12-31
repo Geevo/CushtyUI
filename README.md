@@ -173,17 +173,20 @@ it. An .mp4 needs [ffmpeg](https://ffmpeg.org) installed.
 
 ## The numbers
 
-Measured on the largest sample app, 25 pages with a 100,000-message inbox, a rich-text editor and live charts.
+Measured on the app a new project starts with: a text field, a button and a list.
 Published with NativeAOT, on Windows 11 with an RTX 5080 and a 240 Hz screen:
 
 | | |
 |---|---|
-| Executable | 10.5 MB, one file, nothing to install |
-| Memory (working set) | 65 MB at start, 70 MB scrolling the inbox |
-| First frame | about 230 ms after launch |
-| Frame CPU time | 0.2 ms typical, 0.3 ms at the 99th percentile |
+| Executable | 6.5 MB, one file, nothing to install |
+| Memory (working set) | 52 MB at start, 54 MB after typing and adding to the list |
+| First frame | about 215 ms after launch |
+| Frame CPU time | 0.1 ms typical, 0.3 ms at the 99th percentile |
 | Allocations | 0 bytes in a steady frame |
-| Input to its frame presented | 1 to 4 ms typical scrolling, 5 to 8 ms at the 99th percentile |
+| Key press to its frame presented | 0.3 ms typical, 4 ms at the 99th percentile |
+
+An app grows with what it uses: the Gallery, with 25 pages, a 100,000-message inbox, a rich-text editor and live
+charts, is 10.5 MB.
 
 That's one machine, and yours will differ. Publish an app with `-p:CushtyDevTools=true` and its `--live` scripts
 measure the same things on yours.
