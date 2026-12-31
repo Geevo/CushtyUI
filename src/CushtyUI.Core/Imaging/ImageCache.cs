@@ -1,3 +1,4 @@
+using CushtyUI.Collections;
 using CushtyUI.Text;
 
 namespace CushtyUI.Imaging;
@@ -33,11 +34,8 @@ internal sealed class ImageCache(int initialSize = 256, int maxSize = 4096)
 
     private int _lookupGrowths;
 
-    // A disposed image is dropped when it's resolved again, and one nothing draws again never is: a sweep every
-    // SweepEvery new images lets those go (an app replacing an animating image each frame kept every frame's), so
-    // at most that many disposed images' pixels wait for one.
-    private const int SweepEvery = 16;
-    private int _sweepAt = SweepEvery;
+    // The images disposed anywhere when this cache last let its own go.
+    private int _disposalsSeen;
 
     // The longest side a level may have, halved while one frame's images don't fit the page together.
     private int _longestSide = int.MaxValue;
@@ -56,6 +54,45 @@ internal sealed class ImageCache(int initialSize = 256, int maxSize = 4096)
         }
 
         _texelsWanted = 0;
+        LetGoDisposed();
+    }
+
+    /// <summary>
+    /// At rest: makes the page smaller when it's at least four times what the images not yet disposed need, as after
+    /// a gallery is left. An open gallery's images aren't disposed, so scrolling it never shrinks a page only to grow
+    /// it again. True when it did, and what's on screen has to be drawn again from the new page.
+    /// </summary>
+    public bool Trim()
+    {
+        LetGoDisposed();
+        long texels = 0;
+        int longest = 0;
+        foreach ((long key, ImageEntry entry) in _entries)
+        {
+            if (_sources.ContainsKey(SourceOf(key)))
+            {
+                texels += (long)entry.Width * entry.Height;
+                longest = Math.Max(longest, Math.Max(entry.Width, entry.Height));
+            }
+        }
+
+        // Twice what they cover, as shelves leave gaps, and with room for the longest: a page that had to grow for it
+        // would shrink again at the next rest.
+        int size = initialSize;
+        while ((long)size * size < texels * 2 || size <= longest)
+        {
+            size *= 2;
+        }
+
+        if (size > Page.Size / 2)
+        {
+            return false;
+        }
+
+        Capacity.CountLetGo(Page.Pixels.Length);
+        _entries.Clear();
+        Page.StartOver(size);
+        return true;
     }
 
     /// <summary>
@@ -87,11 +124,6 @@ internal sealed class ImageCache(int initialSize = 256, int maxSize = 4096)
         if (source == null || source.State != ImageState.Ready)
         {
             return null;
-        }
-
-        if (_sources.Count >= _sweepAt)
-        {
-            SweepDisposed();
         }
 
         int capacity = _sources.Capacity;
@@ -137,7 +169,7 @@ internal sealed class ImageCache(int initialSize = 256, int maxSize = 4096)
     /// </summary>
     public ImageEntry Get(ImageSource source, int level)
     {
-        long key = ((long)source.Id << 6) | (uint)level;
+        long key = ((long)source.Id << LevelBits) | (uint)level;
         if (_entries.TryGetValue(key, out ImageEntry entry))
         {
             return entry;
@@ -166,17 +198,36 @@ internal sealed class ImageCache(int initialSize = 256, int maxSize = 4096)
         return entry;
     }
 
-    private void SweepDisposed()
+    // An entry's key is its image's id and, in the low bits, the level.
+    private const int LevelBits = 6;
+
+    private static int SourceOf(long key) => (int)(key >> LevelBits);
+
+    // Nothing draws a disposed image again, so it would never be looked up and dropped: all of them go here, on the
+    // thread that reads their pixels and between two frames. One comparison when none was disposed.
+    private void LetGoDisposed()
     {
-        foreach ((int id, ImageSource source) in _sources)
+        int disposals = ImageSource.Disposals;
+        if (disposals == _disposalsSeen)
         {
-            if (source.IsDisposed)
-            {
-                _sources.Remove(id); // its texels stay until the next clear
-            }
+            return;
         }
 
-        _sweepAt = _sources.Count + SweepEvery;
+        _disposalsSeen = disposals;
+        foreach ((int id, ImageSource source) in _sources)
+        {
+            if (!source.IsDisposed)
+            {
+                continue;
+            }
+
+            foreach (ImageLevel level in source.Levels)
+            {
+                Capacity.CountLetGo(level.Pixels.Length);
+            }
+
+            _sources.Remove(id); // its texels stay until the next clear
+        }
     }
 
     private void Clear()
