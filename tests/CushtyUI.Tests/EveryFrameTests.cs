@@ -194,11 +194,10 @@ public partial class EveryFrameTests
     [Test]
     public async Task APageThatChangesNowAndThenRendersEvenly()
     {
-        // Windows' pacer alone: on Wayland a frame with none before it starts at once by design.
         var app = new SlowMoveApp();
-        if (!OperatingSystem.IsWindows() || !Run(app))
+        if (!Run(app))
         {
-            Skip.Test("not Windows, or no window");
+            Skip.Test("no window");
             return;
         }
 

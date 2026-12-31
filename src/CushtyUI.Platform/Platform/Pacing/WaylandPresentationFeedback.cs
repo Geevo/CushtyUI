@@ -131,6 +131,7 @@ internal sealed unsafe class WaylandPresentationFeedback : IFramePacer, IDisposa
     private long _frameStart;       // when the frame being made started (Pace returned)
     private long _plannedTarget;    // the refresh the frame being made is for
     private long _startedFor;       // the refresh the last frame started with no target began ahead of (0 = none yet)
+    private long _passed;           // the refresh a render that changed nothing let pass (0 = none yet)
 
     /// <summary>Input to on-screen, for frames that carried input.</summary>
     public SampleWindow InputToScreenMs { get; } = new();
@@ -518,6 +519,12 @@ internal sealed unsafe class WaylandPresentationFeedback : IFramePacer, IDisposa
         }
 
         long target = NextRefresh(now + _lead);
+        // The one after a refresh passed with no frame is one of the run still, and starts for the refresh after it.
+        if (_passed >= target - _refresh)
+        {
+            latest = Math.Max(latest, _passed);
+        }
+
         _plannedTarget = target;
         if (latest == 0)
         {
@@ -579,6 +586,21 @@ internal sealed unsafe class WaylandPresentationFeedback : IFramePacer, IDisposa
         }
 
         _startedFor = next;
+    }
+
+    /// <summary>
+    /// The refresh the frame would have been for passes without one, and the next is for the one after. With nothing in
+    /// flight that one started at once, so the page rendered twice together.
+    /// </summary>
+    public void PassFrame(long time)
+    {
+        if (_refresh <= 0 || _lastShown == 0)
+        {
+            return;
+        }
+
+        _startedFor = DwmFramePacing.Target(time, _startedFor, _lastShown, _refresh);
+        _passed = DwmFramePacing.Passed(time, _work + _margin.Ticks, _lastShown, _refresh);
     }
 
     /// <summary>
