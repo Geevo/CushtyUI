@@ -48,6 +48,10 @@ public sealed class MacWindowTests
             .IsEqualTo("FullScreen, still, unseen, drawn, FullScreen");
 
     [Test]
+    public async Task AnOwnedWindowThatOpensHiddenIsNotSeenUntilItIsShown() =>
+        await Assert.That(await Run("OwnedWindowApp")).IsEqualTo("off screen, over, off screen, over");
+
+    [Test]
     public async Task ALockedScreenDrawsNothing() =>
         await Assert.That(await Run("LockedApp")).IsEqualTo("drawn, still, drawn");
 

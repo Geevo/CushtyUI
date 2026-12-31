@@ -103,6 +103,30 @@ internal sealed unsafe partial class MacObject
         Objc.PoolPop(pool);
     }
 
+    /// <summary>Where AppKit has the window of a title: "off screen", "on screen", or "over" another.</summary>
+    public static string Place(string title)
+    {
+        nint pool = Objc.PoolPush();
+        nint windows = Objc.Send(CocoaApp.App, Objc.Sel("windows"));
+        nint count = Objc.Send(windows, Sels.Count);
+        string place = "none";
+        for (nint i = 0; i < count; i++)
+        {
+            nint window = Objc.Send(windows, Sels.ObjectAtIndex, i);
+            if (Objc.Text(Objc.Send(window, Objc.Sel("title"))) != title)
+            {
+                continue;
+            }
+
+            bool over = Objc.Send(window, Objc.Sel("parentWindow")) != 0;
+            bool shown = Objc.SendBool(window, Objc.Sel("isVisible"));
+            place = (shown, over) switch { (false, _) => "off screen", (_, true) => "over", _ => "on screen" };
+        }
+
+        Objc.PoolPop(pool);
+        return place;
+    }
+
     /// <summary>What the process has on the GPU: its textures, buffers and windows' drawables.</summary>
     public static long GpuBytes()
     {
