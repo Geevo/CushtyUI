@@ -9,6 +9,9 @@
 A GPU-drawn UI framework for C# and .NET, built for NativeAOT. Write your app in plain C# and publish it as one small
 executable for Windows, Linux or macOS, with little memory and frames that allocate nothing.
 
+The same app runs in a browser as WebAssembly too, compiled with .NET's own toolchain or with NetWasm
+([how](docs/reference.md#in-a-browser)).
+
 It comes with the controls (buttons, fields, lists, tables, menus, dialogs, rich-text and code editors), layout,
 animation, light and dark themes, and screen reader support.
 
@@ -203,6 +206,7 @@ it loads is the system's own.
 | Linux | Vulkan, or OpenGL ES where only that has a GPU, in our own Wayland or X11 windows |
 | macOS | Metal, in our own windows; tried on Apple Silicon in CI only |
 | Android TV | Vulkan, full screen, with a remote; early, tried on one 64-bit TV box, no typing in text fields yet |
+| Browsers | WebAssembly, drawn with WebGPU or WebGL 2; early, tried in Chromium only; built from this repository, not in the NuGet package yet |
 
 Tested on NVIDIA and Intel GPUs, and run on AMD by people using it.
 
