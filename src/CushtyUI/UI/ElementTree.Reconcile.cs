@@ -17,6 +17,7 @@ internal sealed partial class ElementTree<TMsg>
         public bool Own; // animated by an Animate() of the app's, not by default
         public bool Disabled; // or inert: takes no input
         public bool Inert;
+        public bool Tray;
         public bool NoHit;
         public bool ReadOnly;
     }
@@ -137,9 +138,11 @@ internal sealed partial class ElementTree<TMsg>
         Inherited state = default;
         state.Clip = parent.Clip;
         state.Inert = desc.Inert || parent.Inert;
+        state.Tray = desc.Tray || parent.Tray;
         state.NoHit = desc.NoHit || parent.NoHit;
-        // inert and read-only take no input, as disabled does, but aren't dimmed
-        state.Disabled = desc.Disabled || parent.Disabled || state.Inert;
+        // inert and read-only take no input, as disabled does, but aren't dimmed; the system's tray gives its icon's
+        // items theirs
+        state.Disabled = desc.Disabled || parent.Disabled || (state.Inert && !state.Tray);
         state.ReadOnly = !state.Disabled && (desc.ReadOnly || parent.ReadOnly);
         // A drag preview follows the pointer, so it and what's in it are placed at once, as Snap does.
         bool snap = motion.Snap || _render.Overlays[desc.Overlay].Follow;
@@ -322,6 +325,12 @@ internal sealed partial class ElementTree<TMsg>
         node.Spring = state.Spring;
         node.Disabled = disabled;
         node.Inert = state.Inert;
+        node.Tray = state.Tray;
+        if (desc.Tray)
+        {
+            _render.TrayWork!.Described(index, _generation);
+        }
+
         node.ReadOnly = state.ReadOnly;
         node.Selectable = desc.Selectable;
         ref readonly SpanDesc span = ref _render.Spans[desc.Span];

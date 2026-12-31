@@ -25,6 +25,7 @@ internal sealed partial class ElementTree<TMsg> : IFocusable
     int IFocusable.CurrentRowOf(int list) => RowsAt(list) is { } rows ? RowNode(list, rows.RowNow) : -1;
 
     private bool IsFocusable(int node) => _nodes[node].Alive && !_nodes[node].Disabled
+        && !_nodes[node].Inert
         && !(_nodes[node].HasInput && _inputs[node].Unfocusable)
         && (_nodes[node].HasClick
             || _fields.At(node) != null

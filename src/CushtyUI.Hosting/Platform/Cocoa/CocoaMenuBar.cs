@@ -10,7 +10,7 @@ namespace CushtyUI.Platform.Cocoa;
 /// window allocate nothing here.
 /// </summary>
 [System.Runtime.Versioning.SupportedOSPlatform("macos")]
-internal sealed class CocoaMenuBar : ICocoaMenuHost
+internal sealed class CocoaMenuBar : ISystemMenu
 {
     private readonly ISemanticTree _tree;
     private readonly MenuHarvest _harvest;
@@ -83,23 +83,12 @@ internal sealed class CocoaMenuBar : ICocoaMenuHost
         CocoaMenus.SetAppMenus(signature == 0 ? [] : _harvest.Titles(Root), this);
     }
 
-    public IReadOnlyList<CocoaMenuItem> Items(IReadOnlyList<int> path)
-    {
-        List<HarvestedItem> items = _harvest.Items(Root, path);
-        var shown = new CocoaMenuItem[items.Count];
-        for (int index = 0; index < items.Count; index++)
-        {
-            HarvestedItem item = items[index];
-            shown[index] = new CocoaMenuItem(item.Name, item.Shortcut, item.Enabled, item.Checked, item.HasMenu);
-        }
+    public IReadOnlyList<SystemMenuItem> Items(IReadOnlyList<int> path) => _harvest.Items(Root, path);
 
-        return shown;
-    }
-
-    public void Choose(IReadOnlyList<int> path, int item, string title)
+    public void Choose(IReadOnlyList<int> path, int item, string name)
     {
         int[] at = [.. path];
-        _queue.Enqueue(() => _harvest.Choose(Root, at, item, title));
+        _queue.Enqueue(() => _harvest.Choose(Root, at, item, name));
         _wake();
     }
 }

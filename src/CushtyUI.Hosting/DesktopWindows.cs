@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using CushtyUI.Compositing;
+using CushtyUI.Hosting.Tray;
 using CushtyUI.Motion;
 using CushtyUI.Platform;
 using CushtyUI.Platform.Android;
@@ -413,6 +414,36 @@ internal sealed class DesktopWindows(
         return new WindowBounds(null, null, width, height);
     }
 
+    /// <summary>The desktop's tray once a page has asked for it, null in an app with no icon there.</summary>
+    public SystemTray? Tray { get; private set; }
+
+    private bool _trayOpened;
+
+    // Opened by the app's first call that needs it, which is what keeps it out of an app with none.
+    private SystemTray? OpenTray()
+    {
+        if (!_trayOpened)
+        {
+            _trayOpened = true;
+            Tray = SystemTray.Open(WakeAny);
+            Tray?.HasTrayChanged = () => Open.ForEach(window => window.App.RenderAgain());
+        }
+
+        return Tray;
+    }
+
+    bool IWindowSystem.HasTray => OpenTray() is { HasTray: true };
+
+    void IWindowSystem.ShowTray(AppWindow window, int visualId, TrayLook look)
+    {
+        if (window.IsOpen) // a closed one's app may still render, for what it had begun
+        {
+            OpenTray()?.Show(window, visualId, look);
+        }
+    }
+
+    void IWindowSystem.HideTray(AppWindow window, int visualId) => Tray?.Hide(window, visualId);
+
     void IWindowSystem.Open(AppWindow window) => _toOpen.Add(window);
 
     void IWindowSystem.Close(AppWindow window)
@@ -590,6 +621,7 @@ internal sealed class DesktopWindows(
         Semantics.Remove(handle);
         handle.IsOpen = false;
         handle.IsActive = false;
+        Tray?.Closed(handle);
         window.App.HearClosed(window.Ui);
         window.Render.Stop(TimeSpan.FromSeconds(2));
         window.Ui.ThreadWake = WakeAny; // what its app still runs wakes a window that's there
@@ -643,6 +675,7 @@ internal sealed class DesktopWindows(
 
     public void Dispose()
     {
+        Tray?.Dispose();
         foreach (DesktopWindow open in Open)
         {
             open.Render.Stop(TimeSpan.FromSeconds(2));

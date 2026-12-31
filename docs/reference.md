@@ -1557,9 +1557,50 @@ app started at login: it takes no keyboard and no memory for its window until th
 On macOS, Quit in the Dock's or the app's menu asks each window with `CloseReason.Quit`, hidden ones too, so the app
 above ends. One that asks about unsaved changes for `CloseReason.User` alone asks for `Quit` as well.
 
-The app needs a way back: a hidden window has none of its own. On macOS a click on the Dock icon shows the main window,
-and an app whose `Info.plist` sets `LSUIElement` has no Dock icon. On Wayland the desktop decides where the window
-reappears. A modal window can't be hidden by itself, and on Android and in a browser both calls do nothing.
+The app needs a way back: a hidden window has none of its own. An icon in the tray is one (below). On macOS a click on
+the Dock icon shows the main window, and an app whose `Info.plist` sets `LSUIElement` has no Dock icon. On Wayland the
+desktop decides where the window reappears. A modal window can't be hidden by itself, and on Android and in a browser
+both calls do nothing.
+
+**An icon in the tray.** `TrayIcon` is described on the page like anything else, and is in the system's tray (the menu
+bar on macOS) for as long as it is, with its window shown or hidden. What's in its `using` is its menu:
+
+```csharp
+using (TrayIcon(_recording ? _redDot : _icon, "Clips", ShowCommand))      // picture, name, what a click does
+{
+    MenuItem("Record", RecordCommand);
+    MenuCheck("Record sound", _sound, ToggleSoundCommand);
+    MenuSeparator();
+    MenuItem("Quit", QuitCommand);
+}
+```
+
+The icon, the name and the menu follow the page's data. A right click opens the menu, which the system draws; leave out
+the command and a click opens it too. `MenuHeading` and `SubMenu` work in it as in any menu, and a shortcut on an item
+is only shown there. A `VectorPath` in one colour is drawn in the tray's own, light or dark; one with colours and an
+`ImageSource` keep theirs (give a picture 64 pixels a side or more). The name is what the pointer over it and a screen
+reader say, so `check` reports an icon without one.
+
+It takes no room on the page and no focus. Each icon belongs to the window that describes it and goes when that closes.
+A page can describe several. Hide a window only where the desktop has a tray to bring it back from:
+
+```csharp
+public override bool OnCloseRequested(UiContext ui, CloseReason reason)
+{
+    if (reason != CloseReason.User || !HasTray)
+    {
+        return true;
+    }
+
+    Window.Hide();
+    return false;
+}
+```
+
+`HasTray` is true on Windows and macOS, and false on Android and in a browser, where a described icon does nothing. On
+Linux it is true where the desktop shows such icons, which GNOME does only with an extension; the page renders again
+when that changes. A script reaches the icon and its menu whether or not the window is shown:
+`click "Clips" trayicon`, `click "Record"`.
 
 **Panels, docks and wallpapers.** `Layer` makes a window part of the desktop: held to the screen's edges, over or under
 the windows, with no frame and no place in the task switcher. A panel along the top, which maximised windows stop at:

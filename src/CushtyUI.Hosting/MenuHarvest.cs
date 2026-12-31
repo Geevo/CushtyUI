@@ -2,18 +2,15 @@ using CushtyUI.Platform;
 
 namespace CushtyUI.Hosting;
 
-/// <summary>An item of a menu the app describes, read from its semantic tree.</summary>
-internal readonly record struct HarvestedItem(int VisualId, string Name, KeyChord Shortcut, bool Enabled,
-    bool Checked, bool HasMenu);
-
 /// <summary>
 /// A window's menu bar (<c>MenuBar()</c> with its <c>MenuTitle</c>s) read from its semantic tree, for a system menu
 /// bar to show: its titles, and a menu's items, which the app describes only while the menu is open. So a menu is
 /// read by opening it as a click on its title would, reading it and closing it again, all before the window is next
 /// drawn, so nothing is seen of it; and an item is chosen the same way, opened to and activated. A menu is known by
-/// its path: its title's place in the bar, then the place of each item it is under.
+/// its path: its title's place in the bar, then the place of each item it is under. A tray icon's menu
+/// (<c>TrayIcon</c>) is read the same way, by the icon's id as the root: the empty path is the menu itself.
 /// </summary>
-internal sealed class MenuHarvest(ISemanticTree tree, ISemanticActions actions)
+internal sealed class MenuHarvest(ISemanticTree tree, ISemanticActions actions, Role holder = Role.MenuBar)
 {
     /// <summary>The titles of the first menu bar in the window whose root is <paramref name="root"/>.</summary>
     public List<string> Titles(int root)
@@ -35,17 +32,19 @@ internal sealed class MenuHarvest(ISemanticTree tree, ISemanticActions actions)
     }
 
     /// <summary>The items of the menu at <paramref name="path"/>; none if it can't be opened.</summary>
-    public List<HarvestedItem> Items(int root, IReadOnlyList<int> path)
+    public List<SystemMenuItem> Items(int root, IReadOnlyList<int> path)
     {
         List<int> opened = [];
-        List<HarvestedItem> items = [];
+        List<SystemMenuItem> items = [];
         if (Open(root, path, opened) is ({ } nodes, int menu))
         {
             foreach (int item in ItemsUnder(nodes, menu))
             {
                 SemanticNode node = nodes[item];
-                items.Add(new HarvestedItem(node.VisualId, node.Name, node.Shortcut, !node.Is(SemanticState.Disabled),
-                    node.Is(SemanticState.Checked), node.Is(SemanticState.Expandable)));
+                SystemMenuKind kind = KindOf(node.Role);
+                items.Add(new SystemMenuItem(node.Name, node.Shortcut,
+                    !node.Is(SemanticState.Disabled) && kind != SystemMenuKind.Heading,
+                    node.Is(SemanticState.Checked), node.Is(SemanticState.Expandable), kind, node.AfterSeparator));
             }
         }
 
@@ -74,15 +73,28 @@ internal sealed class MenuHarvest(ISemanticTree tree, ISemanticActions actions)
         return chosen;
     }
 
+    private static SystemMenuKind KindOf(Role role) => role switch
+    {
+        Role.CheckMenuItem => SystemMenuKind.Check,
+        Role.RadioMenuItem => SystemMenuKind.Radio,
+        Role.Heading => SystemMenuKind.Heading,
+        _ => SystemMenuKind.Item,
+    };
+
     // Opens each menu on the path, as clicks on its title and items would: the tree then, and where the last menu
     // is in it; null where one isn't there. What it opened is added to opened, to close.
     private (IReadOnlyList<SemanticNode> Nodes, int Menu)? Open(int root, IReadOnlyList<int> path, List<int> opened)
     {
         IReadOnlyList<SemanticNode> nodes = tree.GetSemantics();
         int bar = FindBar(nodes, root);
-        if (bar < 0 || path.Count == 0)
+        if (bar < 0)
         {
             return null;
+        }
+
+        if (path.Count == 0)
+        {
+            return (nodes, bar);
         }
 
         List<int> openers = ItemsUnder(nodes, bar);
@@ -167,8 +179,8 @@ internal sealed class MenuHarvest(ISemanticTree tree, ISemanticActions actions)
         return end;
     }
 
-    // The first bar in the window at root, or in the whole tree where root is -1.
-    private static int FindBar(IReadOnlyList<SemanticNode> nodes, int root)
+    // The first bar (or tray icon) in the window at root, or in the whole tree where root is -1.
+    private int FindBar(IReadOnlyList<SemanticNode> nodes, int root)
     {
         int at = root < 0 ? 0 : IndexOf(nodes, root);
         if (at < 0)
@@ -179,7 +191,7 @@ internal sealed class MenuHarvest(ISemanticTree tree, ISemanticActions actions)
         int end = root < 0 ? nodes.Count : EndOf(nodes, at);
         for (int index = at; index < end; index++)
         {
-            if (nodes[index].Role == Role.MenuBar)
+            if (nodes[index].Role == holder)
             {
                 return index;
             }
@@ -203,7 +215,7 @@ internal sealed class MenuHarvest(ISemanticTree tree, ISemanticActions actions)
         return -1;
     }
 
-    // The items of a bar or a menu, in order: those inside it and not inside one of them (a submenu's own).
+    // The entries of a bar or a menu, in order: those inside it and not inside one of them (a submenu's own).
     private static List<int> ItemsUnder(IReadOnlyList<SemanticNode> nodes, int container)
     {
         List<int> items = [];
@@ -212,7 +224,7 @@ internal sealed class MenuHarvest(ISemanticTree tree, ISemanticActions actions)
         while (index < end)
         {
             Role role = nodes[index].Role;
-            if (role is Role.MenuItem or Role.CheckMenuItem or Role.RadioMenuItem)
+            if (role is Role.MenuItem or Role.CheckMenuItem or Role.RadioMenuItem or Role.Heading)
             {
                 items.Add(index);
                 index = EndOf(nodes, index);

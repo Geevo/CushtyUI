@@ -83,8 +83,12 @@ internal sealed partial class ElementTree<TMsg> : IFocusedCaret
     public bool UnderModal(int hitVisualId) => _popups.IsUnderModal(_nodes.OfVisual(hitVisualId));
 
     // Whether a dialog is open and this element is outside it, so input to it goes nowhere. What the app marked as
-    // the window's own, a press that moves it or a caption button, still works, as a system frame does over a dialog.
-    private bool BehindModal(int node) => _popups.IsUnderModal(node) && !IsWindowControl(node);
+    // the window's own, a press that moves it or a caption button, still works, as a system frame does over a dialog,
+    // and so does the icon in the tray, which isn't in the window.
+    private bool BehindModal(int node) =>
+        _popups.IsUnderModal(node) && !IsInTray(node) && !IsWindowControl(node);
+
+    private bool IsInTray(int node) => node >= 0 && _nodes[node].Tray;
 
     // Whether the element is a caption button (or a part of one), or a press on it moves the window (WindowDrag()).
     private bool IsWindowControl(int node)

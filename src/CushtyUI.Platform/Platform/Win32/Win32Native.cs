@@ -168,6 +168,28 @@ internal struct TrackMouse
     public uint HoverTime;
 }
 
+// NOTIFYICONDATAW: an icon in the taskbar's notification area.
+[StructLayout(LayoutKind.Sequential)]
+internal unsafe struct NotifyIcon
+{
+    public const int TipLength = 128;
+    public uint Size;
+    public nint Window;
+    public uint Id;
+    public uint Flags;
+    public uint CallbackMessage;
+    public nint Icon;
+    public fixed char Tip[TipLength];
+    public uint State;
+    public uint StateMask;
+    public fixed char Info[256];
+    public uint Version;
+    public fixed char InfoTitle[64];
+    public uint InfoFlags;
+    public Guid Item;
+    public nint BalloonIcon;
+}
+
 internal static unsafe partial class Win32
 {
     private const string User = "user32.dll";
@@ -445,4 +467,46 @@ internal static unsafe partial class Win32
     [LibraryImport("advapi32.dll")]
     public static partial int RegGetValueW(
         nint key, char* subKey, char* valueName, uint flags, uint* type, void* data, uint* dataSize);
+
+    [LibraryImport("shell32.dll")]
+    public static partial int Shell_NotifyIconW(uint message, NotifyIcon* data);
+
+    [LibraryImport(User)]
+    public static partial uint RegisterWindowMessageW(char* name);
+
+    [LibraryImport(User)]
+    public static partial nint FindWindowW(char* className, char* title);
+
+    [LibraryImport(User)]
+    public static partial int GetSystemMetricsForDpi(int index, uint dpi);
+
+    [LibraryImport(User)]
+    public static partial uint GetDpiForSystem();
+
+    [LibraryImport(User)]
+    public static partial nint CreatePopupMenu();
+
+    [LibraryImport(User)]
+    public static partial int DestroyMenu(nint menu);
+
+    [LibraryImport(User)]
+    public static partial int AppendMenuW(nint menu, uint flags, nint idOrMenu, char* text);
+
+    [LibraryImport(User)]
+    public static partial int CheckMenuRadioItem(nint menu, uint first, uint last, uint check, uint flags);
+
+    [LibraryImport(User)]
+    public static partial int GetMenuItemCount(nint menu);
+
+    [LibraryImport(User)]
+    public static partial int TrackPopupMenuEx(nint menu, uint flags, int x, int y, nint window, nint area);
+
+    [LibraryImport(User)]
+    public static partial int EndMenu();
+
+    [LibraryImport(User)]
+    public static partial nint SetTimer(nint window, nint id, uint milliseconds, nint procedure);
+
+    [LibraryImport(User)]
+    public static partial int KillTimer(nint window, nint id);
 }

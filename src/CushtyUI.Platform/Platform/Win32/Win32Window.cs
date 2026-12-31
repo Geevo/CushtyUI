@@ -556,7 +556,7 @@ internal sealed unsafe partial class Win32Window : IPlatformWindow, IWindowsFram
     // The system's "Transparency effects" switch, which is on unless it says otherwise.
     private static bool ReadTransparency() => ReadPersonalization("EnableTransparency") != 0;
 
-    private static uint? ReadPersonalization(string name)
+    internal static uint? ReadPersonalization(string name)
     {
         const int CurrentUser = unchecked((int)0x80000001); // HKEY_CURRENT_USER, sign-extended as a handle
         const uint DwordOnly = 0x10; // RRF_RT_REG_DWORD
@@ -691,6 +691,12 @@ internal sealed unsafe partial class Win32Window : IPlatformWindow, IWindowsFram
     }
 
     private static nint s_waitTimer = -1;
+
+    /// <summary>
+    /// A menu that Windows draws is open, or has closed: while it is, only Windows' own loop takes the thread's
+    /// messages, and <see cref="PollAny"/> hands over the events they brought.
+    /// </summary>
+    internal static void HoldForMenu(bool open) => s_dispatching += open ? 1 : -1;
 
     /// <summary>The next pending event of any window, if there is one.</summary>
     public static bool PollAny(out PlatformEvent platformEvent)

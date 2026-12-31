@@ -143,6 +143,11 @@ public enum Role : byte
     /// <c>MenuCheck("Dark", _dark, PickDarkCommand, role: Role.RadioMenuItem)</c>.
     /// </summary>
     RadioMenuItem,
+    /// <summary>
+    /// An icon in the system's tray (<c>TrayIcon</c>), its menu's items in it. Not in the window: a script and a test
+    /// find it, a screen reader has it from the system.
+    /// </summary>
+    TrayIcon,
 }
 
 /// <summary>A container whose items are one Tab stop, moved between with the arrow keys.</summary>
@@ -316,6 +321,15 @@ public sealed record SemanticNode(
     public KeyChord Shortcut { get; init; }
 
     /// <summary>
+    /// A tray icon or something in its menu: not in the window, so it has no place to point at there, and nothing for
+    /// the window's own screen reader tree.
+    /// </summary>
+    internal bool InTray { get; init; }
+
+    /// <summary>A menu's entry with a <c>MenuSeparator</c> before it, for a menu the system draws.</summary>
+    internal bool AfterSeparator { get; init; }
+
+    /// <summary>
     /// A control that a screen reader can't name: it needs text, a <c>Label()</c> or a <c>LabelledBy()</c>.
     /// </summary>
     public bool Unnamed => Name.Length == 0 && Semantics.NeedsName(Role);
@@ -461,6 +475,7 @@ public static class Semantics
         Role.MenuBar => "menubar",
         Role.CheckMenuItem => "checkmenuitem",
         Role.RadioMenuItem => "radiomenuitem",
+        Role.TrayIcon => "trayicon",
         Role.SpinButton => "spinbutton",
         Role.PasswordText => "password",
         Role.ListItem => "listitem",
@@ -611,7 +626,8 @@ public static class Semantics
     public static bool NeedsName(Role role) =>
         role is Role.Button or Role.Checkbox or Role.Switch or Role.Slider or Role.TextField or Role.MenuItem
             or Role.Image or Role.Link or Role.SpinButton or Role.PasswordText or Role.RadioButton or Role.ComboBox
-            or Role.Option or Role.Tab or Role.CheckMenuItem or Role.RadioMenuItem or Role.Dialog or Role.Alert;
+            or Role.Option or Role.Tab or Role.CheckMenuItem or Role.RadioMenuItem or Role.Dialog or Role.Alert
+            or Role.TrayIcon;
 
     /// <summary>
     /// Every control in the tree that has no name, for a check that an app is usable with a screen reader.

@@ -161,6 +161,7 @@ internal sealed class DesktopLoop : IDisposable
         WindowHooks.GetObject = null;
         WindowHooks.ModalPump = null;
         WindowHooks.ModalSizing = null;
+        WindowHooks.MenuPump = null;
         if (threadBase >= 0)
         {
             Allocated = (
@@ -253,6 +254,8 @@ internal sealed class DesktopLoop : IDisposable
             _menuBar?.Pump();
         }
 
+        _windows.Tray?.Pump();
+
         Publish();
         _windows.ApplyPending();
         _atSpi?.AfterCommit();
@@ -262,6 +265,8 @@ internal sealed class DesktopLoop : IDisposable
             _cocoa?.AfterCommit();
             _menuBar?.AfterCommit();
         }
+
+        _windows.Tray?.AfterCommit();
 
         if (ResizeTrace.Enabled && got)
         {
@@ -459,6 +464,22 @@ internal sealed class DesktopLoop : IDisposable
     {
         WindowHooks.ModalPump = PumpInSizeLoop;
         WindowHooks.ModalSizing = DrawAheadOfSize;
+        WindowHooks.MenuPump = PumpInMenu;
+    }
+
+    private bool PumpInMenu()
+    {
+        if (_main.Ui.QuitRequested || _windows.RenderError != null)
+        {
+            return false;
+        }
+
+        bool waiting = _windows.IsWaiting; // as in the size loop
+        _windows.IsWaiting = false;
+        bool got = DesktopPlatform.PollAny(out PlatformEvent pending);
+        Batch(got, pending);
+        _windows.IsWaiting = waiting;
+        return !_main.Ui.QuitRequested;
     }
 
     private void PumpInSizeLoop(uint id)

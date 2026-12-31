@@ -2,28 +2,6 @@ using System.Runtime.InteropServices;
 
 namespace CushtyUI.Platform.Cocoa;
 
-/// <summary>An item of one of the app's menus, as the Mac's menu bar shows it.</summary>
-/// <param name="Title">What it says.</param>
-/// <param name="Shortcut">Its keys, shown as the Mac shows them ("⇧⌘S"); none if default.</param>
-/// <param name="Enabled">Whether it can be chosen.</param>
-/// <param name="Checked">Whether it has a tick.</param>
-/// <param name="HasMenu">Whether it opens a menu of its own.</param>
-internal readonly record struct CocoaMenuItem(
-    string Title, KeyChord Shortcut, bool Enabled, bool Checked, bool HasMenu);
-
-/// <summary>
-/// What fills the app's own menus in the Mac's menu bar as they open, and does what is chosen from them. A menu is
-/// known by its path: the title's place in the bar, then each item's place in the menu above it.
-/// </summary>
-internal interface ICocoaMenuHost
-{
-    /// <summary>The items of the menu at <paramref name="path"/>, now.</summary>
-    IReadOnlyList<CocoaMenuItem> Items(IReadOnlyList<int> path);
-
-    /// <summary>Does what the item at <paramref name="item"/> of the menu at <paramref name="path"/> does.</summary>
-    void Choose(IReadOnlyList<int> path, int item, string title);
-}
-
 /// <summary>
 /// The menu bar every Mac app has: the app's menu (About, Services, Hide, Quit ⌘Q), the app's own menus where it has
 /// a menu bar, an Edit menu, whose items the focused view takes and where the system adds its own (dictation, emoji),
@@ -35,8 +13,9 @@ internal static unsafe class CocoaMenus
     private const nint Command = 1 << 20, Option = 1 << 19, Shift = 1 << 17, Control = 1 << 18; // NSEventModifierFlags
 
     private static nint s_delegate, s_target;
-    private static ICocoaMenuHost? s_host;
-    private static readonly Dictionary<nint, int[]> PathOf = [];
+    // Each menu that is filled as it opens: what fills it, and its path there.
+    private static readonly Dictionary<nint, (ISystemMenu Host, int[] Path)> Filled = [];
+    private static ISystemMenu? s_bar;
     private static string[] s_titles = [];
 
     public static nint MakeMainMenu(string appName) => MakeMainMenu(appName, []);
@@ -58,7 +37,7 @@ internal static unsafe class CocoaMenus
 
         for (int title = 0; title < titles.Length; title++)
         {
-            AppMenu(Submenu(bar, titles[title]), [title]);
+            FillAsOpened(Submenu(bar, titles[title]), s_bar!, [title]);
         }
 
         if (Array.IndexOf(titles, "Edit") < 0)
@@ -86,27 +65,50 @@ internal static unsafe class CocoaMenus
     /// The app's own menus, by title, put in the menu bar between the app's menu and the Window menu, filled by
     /// <paramref name="host"/> as each opens; none takes them out. Nothing happens while the titles are the same.
     /// </summary>
-    public static void SetAppMenus(IReadOnlyList<string> titles, ICocoaMenuHost host)
+    public static void SetAppMenus(IReadOnlyList<string> titles, ISystemMenu host)
     {
-        s_host = host;
+        s_bar = host;
         if (titles.SequenceEqual(s_titles) || !CocoaApp.Start())
         {
             return;
         }
 
         s_titles = [.. titles];
-        PathOf.Clear();
+        Forget(host);
         nint pool = Objc.PoolPush();
         Objc.Call(CocoaApp.App, Objc.Sel("setMainMenu:"), MakeMainMenu(CocoaApp.AppName, s_titles));
         Objc.PoolPop(pool);
     }
 
+    /// <summary>Makes a menu of the app's that <paramref name="host"/> fills each time it opens.</summary>
+    internal static nint NewMenu(ISystemMenu host)
+    {
+        nint menu = NewMenu("");
+        FillAsOpened(menu, host, []);
+        return menu;
+    }
+
+    /// <summary>
+    /// The menus <paramref name="host"/> filled are gone; with <paramref name="under"/>, those under that menu.
+    /// </summary>
+    internal static void Forget(ISystemMenu host, int[]? under = null)
+    {
+        foreach ((nint menu, (ISystemMenu filler, int[] path)) in Filled)
+        {
+            bool within = under == null || (path.Length > under.Length && path.AsSpan().StartsWith(under));
+            if (filler == host && within)
+            {
+                Filled.Remove(menu); // allowed in the loop: removing leaves the walk valid
+            }
+        }
+    }
+
     // One of the app's menus: empty until it opens, when the host fills it.
-    private static void AppMenu(nint menu, int[] path)
+    private static void FillAsOpened(nint menu, ISystemMenu host, int[] path)
     {
         Objc.Call(menu, Objc.Sel("setAutoenablesItems:"), 0);
         Objc.Call(menu, Objc.Sel("setDelegate:"), Delegate());
-        PathOf[menu] = path;
+        Filled[menu] = (host, path);
     }
 
     private static nint Delegate()
@@ -138,31 +140,38 @@ internal static unsafe class CocoaMenus
     [UnmanagedCallersOnly]
     private static void NeedsUpdate(nint self, nint selector, nint menu)
     {
-        if (s_host == null || !PathOf.TryGetValue(menu, out int[]? path))
+        if (Filled.TryGetValue(menu, out (ISystemMenu Host, int[] Path) filled))
         {
-            return;
+            Fill(menu, filled.Host, filled.Path);
         }
-
-        Fill(menu, path, s_host.Items(path));
     }
 
-    /// <summary>Puts <paramref name="items"/> in <paramref name="menu"/>, in place of what it held.</summary>
-    internal static void Fill(nint menu, int[] path, IReadOnlyList<CocoaMenuItem> items)
+    /// <summary>
+    /// Puts the entries of the menu at <paramref name="path"/> in <paramref name="menu"/>, in place of what it held.
+    /// </summary>
+    internal static void Fill(nint menu, ISystemMenu host, int[] path)
     {
+        IReadOnlyList<SystemMenuItem> items = host.Items(path);
         Objc.Call(menu, Objc.Sel("removeAllItems"));
+        Forget(host, under: path);
         Delegate();
         for (int index = 0; index < items.Count; index++)
         {
-            CocoaMenuItem item = items[index];
+            SystemMenuItem item = items[index];
+            if (item.AfterSeparator)
+            {
+                Separator(menu);
+            }
+
             (string key, nint modifiers) = KeyEquivalent(item.Shortcut);
-            nint made = Item(menu, item.Title, item.HasMenu ? null : "choose:", key, modifiers);
+            nint made = Item(menu, item.Name, item.HasMenu ? null : "choose:", key, modifiers);
             Objc.Call(made, Objc.Sel("setTag:"), index);
             Objc.Call(made, Objc.Sel("setEnabled:"), item.Enabled ? 1 : 0);
             Objc.Call(made, Objc.Sel("setState:"), item.Checked ? 1 : 0);
             if (item.HasMenu)
             {
-                nint submenu = NewMenu(item.Title);
-                AppMenu(submenu, [.. path, index]);
+                nint submenu = NewMenu(item.Name);
+                FillAsOpened(submenu, host, [.. path, index]);
                 Objc.Call(made, Objc.Sel("setSubmenu:"), submenu);
             }
             else
@@ -176,13 +185,13 @@ internal static unsafe class CocoaMenus
     private static void Choose(nint self, nint selector, nint item)
     {
         nint menu = Objc.Send(item, Objc.Sel("menu"));
-        if (s_host == null || !PathOf.TryGetValue(menu, out int[]? path))
+        if (!Filled.TryGetValue(menu, out (ISystemMenu Host, int[] Path) filled))
         {
             return;
         }
 
         int index = (int)Objc.Send(item, Objc.Sel("tag"));
-        s_host.Choose(path, index, Objc.Text(Objc.Send(item, Objc.Sel("title"))));
+        filled.Host.Choose(filled.Path, index, Objc.Text(Objc.Send(item, Objc.Sel("title"))));
     }
 
     /// <summary>

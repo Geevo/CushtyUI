@@ -28,6 +28,13 @@ internal static class WindowHooks
     /// resized (the host lays out and presents at it, so the window is never shown stretched).
     /// </summary>
     public static Action<uint, int, int>? ModalSizing { get; set; }
+
+    /// <summary>
+    /// Windows holds the thread in a loop of its own while a menu it draws is open, a tray icon's. This is called from
+    /// inside that loop now and then, and the host handles what is pending, so the app goes on. False once the app is
+    /// quitting: the menu is to close.
+    /// </summary>
+    public static Func<bool>? MenuPump { get; set; }
 }
 
 /// <summary>

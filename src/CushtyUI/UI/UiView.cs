@@ -71,6 +71,13 @@ public abstract partial class UiView<TMsg> : IUiHost<TMsg> where TMsg : struct
     /// <summary>Whether dragging files out to other applications is supported on this platform.</summary>
     protected bool CanDragOut => _ui != null ? _ui.CanDragOut : Running.CanDragOut;
 
+    /// <summary>
+    /// Whether this desktop has a tray for a <c>TrayIcon</c> to show in: true on Windows and macOS, on Linux where the
+    /// desktop shows such icons (KDE and most others do, GNOME only with an extension), false on a phone and in a
+    /// browser. Ask before hiding a window whose way back is the icon; the window renders again when it changes.
+    /// </summary>
+    protected bool HasTray => Rendered.HasTray;
+
     /// <summary>Where the last context menu was requested, in logical pixels.</summary>
     protected Vector2 ContextPoint => Rendered.ContextPoint;
 

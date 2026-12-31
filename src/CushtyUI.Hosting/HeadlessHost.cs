@@ -3,6 +3,7 @@ using System.Numerics;
 using System.Runtime.CompilerServices;
 using CushtyUI.Compositing;
 using CushtyUI.Diagnostics;
+using CushtyUI.Hosting.Tray;
 using CushtyUI.Motion;
 using CushtyUI.Platform;
 using CushtyUI.Platform.AtSpi;
@@ -40,6 +41,12 @@ public sealed record HeadlessOptions
 
     /// <summary>Which GPU rendering backend to use (<c>CUSHTY_RENDERER=vulkan</c>, say, when Auto).</summary>
     public RendererBackend Renderer { get; init; } = RendererBackend.Auto;
+
+    /// <summary>
+    /// The tray its windows' icons are in, for a test to give a desktop's own or one that has none. Without it there
+    /// is a tray, whose icons are only in the element tree.
+    /// </summary>
+    internal SystemTray? Tray { get; init; }
 
     /// <summary>Clock time at start (seconds).</summary>
     public double StartTime { get; init; }
@@ -744,6 +751,11 @@ public sealed partial class HeadlessHost : IDisposable, IWindowSystem
         _app = app;
         _root = root ?? this;
         _options = options;
+        if (root is null && options.Tray is { } tray)
+        {
+            tray.HasTrayChanged = () => _windows.ForEach(window => window.RenderAgain());
+        }
+
         Clock = root?.Clock ?? new ManualAnimationClock(options.StartTime);
         Snapshot = new PresentationSnapshot();
         FileDialogs = root?.FileDialogs ?? new HeadlessFileDialogs();
@@ -1119,12 +1131,14 @@ public sealed partial class HeadlessHost : IDisposable, IWindowSystem
                 }
             }
 
+            root._options.Tray?.Pump();
             for (int i = 0; i < root._windows.Count; i++)
             {
                 root._windows[i].PumpOne();
             }
 
             root._unfinished.Run();
+            root._options.Tray?.AfterCommit();
 
             // A language or fonts changed by a later window's command: the earlier ones render in them too.
             bool same = language == AppLanguage.Version && fonts == AppFonts.Version;
@@ -1582,6 +1596,13 @@ public sealed partial class HeadlessHost : IDisposable, IWindowSystem
         }
     }
 
+    bool IWindowSystem.HasTray => _options.Tray?.HasTray ?? true;
+
+    void IWindowSystem.ShowTray(AppWindow window, int visualId, TrayLook look) =>
+        _options.Tray?.Show(window, visualId, look);
+
+    void IWindowSystem.HideTray(AppWindow window, int visualId) => _options.Tray?.Hide(window, visualId);
+
     private void HideWindow(HeadlessHost host)
     {
         if (!host.WindowControls.IsVisible)
@@ -1765,6 +1786,7 @@ public sealed partial class HeadlessHost : IDisposable, IWindowSystem
         _semantics.Remove(handle);
         handle.IsOpen = false;
         handle.IsActive = false;
+        _options.Tray?.Closed(handle);
         host._app.HearClosed(host.Ui);
         _unfinished.Add(host._app);
         if (host != this)
@@ -2020,7 +2042,7 @@ public sealed partial class HeadlessHost : IDisposable, IWindowSystem
     /// <summary>Right-clicks the middle of the element with this name, and settles.</summary>
     public void ContextClick(string name, Role role = Role.None)
     {
-        SemanticNode node = Find(name, role);
+        SemanticNode node = InWindow(Find(name, role));
         ContextClick(node.Bounds.X + (node.Bounds.Width / 2), node.Bounds.Y + (node.Bounds.Height / 2));
         Settle();
     }
@@ -2028,7 +2050,7 @@ public sealed partial class HeadlessHost : IDisposable, IWindowSystem
     /// <summary>Middle-clicks the middle of the element with this name, and settles.</summary>
     public void MiddleClick(string name, Role role = Role.None)
     {
-        SemanticNode node = Find(name, role);
+        SemanticNode node = InWindow(Find(name, role));
         MiddleClick(node.Bounds.X + (node.Bounds.Width / 2), node.Bounds.Y + (node.Bounds.Height / 2));
         Settle();
     }
@@ -2415,11 +2437,20 @@ public sealed partial class HeadlessHost : IDisposable, IWindowSystem
 
     /// <summary>
     /// Clicks the middle of the visible part of the element with this name (and role), scrolling it into view
-    /// first if it is scrolled out of sight, as a person would.
+    /// first if it is scrolled out of sight, as a person would. A tray icon, or an item of its menu, is clicked in the
+    /// tray, the window shown or not.
     /// </summary>
     public SemanticNode Click(string name, Role role = Role.None, KeyModifiers modifiers = KeyModifiers.None)
     {
-        SemanticNode node = Reach(name, role);
+        SemanticNode node = Find(name, role);
+        if (node.InTray)
+        {
+            Window.App.SemanticActions?.Activate(node.VisualId); // false for one disabled, which does nothing there
+            Pump();
+            return node;
+        }
+
+        node = Reach(name, role);
         Click(node.Bounds.X + (node.Bounds.Width / 2), node.Bounds.Y + (node.Bounds.Height / 2), modifiers);
         return node;
     }
@@ -2427,7 +2458,7 @@ public sealed partial class HeadlessHost : IDisposable, IWindowSystem
     // The element as the pointer can go to it: scrolled into view if it was out of sight.
     internal SemanticNode Reach(string name, Role role)
     {
-        SemanticNode node = Find(name, role);
+        SemanticNode node = InWindow(Find(name, role));
         if (!node.Is(SemanticState.Visible))
         {
             ScrollIntoView(node);
@@ -2440,6 +2471,12 @@ public sealed partial class HeadlessHost : IDisposable, IWindowSystem
                 $"Can't point at {node.ToString().Trim()}: it isn't visible, and scrolling didn't bring it into view.");
     }
 
+    // An element the pointer can go to in the window: what's in the tray isn't there.
+    private static SemanticNode InWindow(SemanticNode node) => !node.InTray
+        ? node
+        : throw new InvalidOperationException(
+            $"{node.ToString().Trim()} is in the tray, not in the window: click \"{node.Name}\" does what it does.");
+
     /// <summary>
     /// Double-clicks the middle of the element with this name (and role), scrolled into view as
     /// <c>Click</c> does.
@@ -2447,6 +2484,11 @@ public sealed partial class HeadlessHost : IDisposable, IWindowSystem
     public SemanticNode DoubleClick(string name, Role role = Role.None, KeyModifiers modifiers = KeyModifiers.None)
     {
         SemanticNode node = Click(name, role, modifiers);
+        if (node.InTray)
+        {
+            return Click(name, role);
+        }
+
         node = Find(name, role);
         Click(node.Bounds.X + (node.Bounds.Width / 2), node.Bounds.Y + (node.Bounds.Height / 2), modifiers, 2);
         return node;

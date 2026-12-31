@@ -386,7 +386,7 @@ internal sealed partial class ElementTree<TMsg>
 
     private void Describe(int node, int parent, int depth, bool inMenu, List<SemanticNode> list, StringBuilder name)
     {
-        if (_nodes[node].Inert)
+        if (_nodes[node].Inert && !_nodes[node].Tray)
         {
             return; // a shut expander's body
         }
@@ -438,11 +438,17 @@ internal sealed partial class ElementTree<TMsg>
             return;
         }
 
+        bool isMenu = role is Role.Menu or Role.TrayIcon;
         for (int child = _nodes[node].FirstChild; child >= 0; child = AfterText(child))
         {
+            _afterSeparator |= isMenu && _nodes[child].Role == Role.Decoration;
             Describe(child, self, depth, childMenu, list, name);
         }
+
+        _afterSeparator &= !isMenu; // one at its end has nothing to be before
     }
+
+    private bool _afterSeparator; // while a menu is described: a separator came since its last entry
 
     // The element beside one, past the paragraphs that are one text with it: that text is read once, at its first.
     private int AfterText(int node)
@@ -486,7 +492,7 @@ internal sealed partial class ElementTree<TMsg>
     // holds it.
     private bool IsOwnControl(int node) =>
         !_nodes[node].IsSpan
-        && !_nodes[node].Inert
+        && (!_nodes[node].Inert || _nodes[node].Tray)
         && _nodes[node].Role != Role.Decoration
         && (_nodes[node].HasClick
             || _fields.At(node) != null
@@ -502,6 +508,8 @@ internal sealed partial class ElementTree<TMsg>
         List<SemanticNode> list)
     {
         ref Node node = ref _nodes[index];
+        bool afterSeparator = _afterSeparator;
+        _afterSeparator = false;
         SemanticState state = StateOf(index);
         SemanticValue value = ValueOf(index);
         state |= value.State;
@@ -556,6 +564,8 @@ internal sealed partial class ElementTree<TMsg>
             LinkEnd = node.IsSpan ? LinkOffset(index, node.SpanEnd) : -1,
             MultiLine = value.Runs != null,
             TextRuns = value.Runs,
+            InTray = node.Tray,
+            AfterSeparator = afterSeparator,
         };
     }
 

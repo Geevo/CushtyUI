@@ -105,8 +105,10 @@ internal static class ElementChecks
             {
                 if (tree.TryInspect(node.VisualId - 1, out ElementInfo info))
                 {
-                    problems.Add(Problem(tree, info, "unnamed", "has no name a screen reader could say.",
-                        "give it text, .Label(\"...\") or .LabelledBy(key) of the text that names it."));
+                    string fix = node.Role == Role.TrayIcon
+                        ? "give it the app's name, TrayIcon(icon, \"Notes\"): the pointer over it shows that too."
+                        : "give it text, .Label(\"...\") or .LabelledBy(key) of the text that names it.";
+                    problems.Add(Problem(tree, info, "unnamed", "has no name a screen reader could say.", fix));
                 }
             }
         }
@@ -272,8 +274,7 @@ internal static class ElementChecks
             return;
         }
 
-        bool live = (info.Flags & (ElementFlags.Disabled | ElementFlags.Inert)) == 0;
-        if (!info.Shortcut.IsNone && live)
+        if (!info.Shortcut.IsNone && (info.Flags & ElementFlags.Disabled) == 0)
         {
             bound.Add(info);
         }
