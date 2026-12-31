@@ -117,6 +117,74 @@ public class MarkdownNearViewTests
         await Assert.That(host.Semantics().First(node => node.Name == shown.Name).Bounds.Y).IsEqualTo(at).Within(0.5f);
     }
 
+    // A chat of long answers, their paragraphs of one line to several, that opens at its end.
+    private sealed class ChatApp : App<PickMsg>
+    {
+        private const int Answers = 12;
+
+        private readonly ListRows _rows = new(estimate: 200);
+        private readonly MarkdownDocument[] _answers = new MarkdownDocument[Answers];
+
+        public ChatApp()
+        {
+            const int Paragraphs = 60;
+            var text = new StringBuilder();
+            for (int answer = 0; answer < Answers; answer++)
+            {
+                text.Clear();
+                for (int i = 0; i < Paragraphs; i++)
+                {
+                    text.Append($"Paragraph {answer:D2}-{i:D2}")
+                        .Insert(text.Length, " says much the same words", 1 + (i * 7 % 13))
+                        .Append("\n\n");
+                }
+
+                _answers[answer] = MarkdownDocument.Parse(text.ToString());
+            }
+
+            _rows.Add(Answers);
+        }
+
+        protected override void Render()
+        {
+            using (Container<PickMsg> list = Column(id: 1).FillWidth().FillHeight()
+                .Virtualize(_rows, new PickMsg(0)).StickToEnd())
+            {
+                foreach (int row in list.RowsOnScreen)
+                {
+                    using (Column(id: row).FillWidth())
+                    {
+                        Markdown(_answers[row]);
+                    }
+                }
+            }
+        }
+
+        protected override void Update(UiContext ui, PickMsg message) { }
+    }
+
+    // In a list, a long document that comes into view above is laid out for the first time out of sight. The list
+    // makes up for its height, and the document moving the list for it as well made what was being read jump.
+    [Test]
+    public async Task ScrollingBackThroughLongDocumentsMovesThemByWhatIsScrolled()
+    {
+        const int Turn = 120;
+        const int Turns = 100;
+        using FontLibrary fonts = Headless.BundledFonts();
+        var options = new HeadlessOptions { Width = 1280, Height = 800, Fonts = fonts };
+        using var host = new HeadlessHost(new ChatApp(), options);
+        host.Settle();
+        for (int turn = 0; turn < Turns; turn++)
+        {
+            SemanticNode read = Drawn(host).Where(node => node.Bounds.Y is > 0 and < 500).MinBy(node => node.Bounds.Y)!;
+            host.Wheel(640, 400, 0, -Turn);
+            host.Settle();
+            SemanticNode? moved = Drawn(host).FirstOrDefault(node => node.Name == read.Name);
+            await Assert.That(moved).IsNotNull().Because($"turn {turn} lost {read.Name[..15]}");
+            await Assert.That(moved!.Bounds.Y - read.Bounds.Y).IsEqualTo(Turn).Within(1).Because($"turn {turn}");
+        }
+    }
+
     // A reply streaming in far below what is being read draws none of what comes: it stands as space below.
     [Test]
     public async Task AReplyGrowingBelowTheViewDrawsNoneOfIt()
