@@ -193,6 +193,24 @@ public class SvgTests
         await Assert.That(Shown(rgba, width, 145, 5).Alpha).IsEqualTo(0);
     }
 
+    /// <summary>
+    /// <c>currentColor</c> is the element's colour whichever sets it, a style rule after the attribute that uses it
+    /// too, and one inherited is that of the element it paints.
+    /// </summary>
+    [Test]
+    [Arguments("<rect class=\"text\" fill=\"currentColor\" width=\"40\" height=\"40\"/>")]
+    [Arguments("<rect fill=\"currentColor\" class=\"text\" width=\"40\" height=\"40\"/>")]
+    [Arguments("<rect fill=\"currentColor\" style=\"color:#fcfcfc\" width=\"40\" height=\"40\"/>")]
+    [Arguments("<g fill=\"currentColor\"><rect class=\"text\" width=\"40\" height=\"40\"/></g>")]
+    [Arguments("<rect class=\"text\" fill=\"url(#none) currentColor\" width=\"40\" height=\"40\"/>")]
+    [Arguments("<path class=\"text\" stroke=\"currentColor\" stroke-width=\"40\" d=\"M0 20h40\"/>")]
+    public async Task CurrentColorIsTheElementsOwn(string element)
+    {
+        byte[] rgba = Draw(
+            Open + $"viewBox=\"0 0 40 40\"><style>.text{{color:#fcfcfc}}</style>{element}</svg>", out int width, out _);
+        await Assert.That(Shown(rgba, width, 20, 20)).IsEqualTo((0xfc, 0xfc, 0xfc, 255));
+    }
+
     [Test]
     public async Task GradientsRunFromTheirFirstStopToTheirLast()
     {

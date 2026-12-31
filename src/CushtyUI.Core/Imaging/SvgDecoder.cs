@@ -20,6 +20,7 @@ public static class SvgDecoder
     private const float FontSize = 16;
     private const int DeepestUse = 16;
     private const int GradientSteps = 256;
+    private const string CurrentColour = "currentColor";
 
     /// <summary>
     /// Draws <paramref name="data"/> at the size its header states (<see cref="ImageHeader.TryReadSize"/>), or
@@ -136,9 +137,17 @@ public static class SvgDecoder
 
     private readonly record struct Paint(PaintKind Kind, ColorF Colour, string? Gradient)
     {
+        // Its colour is currentColor: that of the element it paints, which one inside may set anew.
+        public bool IsCurrent { get; init; }
+
         public static Paint Of(ColorF colour)
         {
             return new Paint(PaintKind.Colour, colour, null);
+        }
+
+        public Paint For(ColorF current)
+        {
+            return IsCurrent ? this with { Colour = current } : this;
         }
     }
 
@@ -492,6 +501,10 @@ public static class SvgDecoder
                 ApplyDeclarations(ref style, ref opacity, own);
             }
 
+            // Only now is the element's own colour known: a rule may set it after an attribute has used it.
+            style.Fill = style.Fill.For(style.Colour);
+            style.Stroke = style.Stroke.For(style.Colour);
+
             if (element.Get("transform") is { } transform)
             {
                 style.Transform = ParseTransform(transform) * inherited.Transform;
@@ -672,13 +685,18 @@ public static class SvgDecoder
                     string fallback = value[(close + 1)..].Trim();
                     ColorF colour = default;
                     bool hasFallback = fallback.Length > 0 && TryParseColour(fallback, current, out colour);
-                    return new Paint(PaintKind.Gradient, hasFallback ? colour : default, id);
+                    return new Paint(PaintKind.Gradient, hasFallback ? colour : default, id)
+                    {
+                        IsCurrent = fallback == CurrentColour,
+                    };
                 }
 
                 return default;
             }
 
-            return TryParseColour(value, current, out ColorF parsed) ? Paint.Of(parsed) : before;
+            return TryParseColour(value, current, out ColorF parsed)
+                ? Paint.Of(parsed) with { IsCurrent = value == CurrentColour }
+                : before;
         }
 
         // Shapes -----------------------------------------------------------------------------------
@@ -1454,7 +1472,7 @@ public static class SvgDecoder
             return false;
         }
 
-        if (text == "currentColor")
+        if (text == CurrentColour)
         {
             colour = current;
             return true;
