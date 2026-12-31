@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Runtime.Versioning;
 using CushtyUI.Hosting;
 
@@ -17,6 +18,7 @@ internal static partial class MacCases
             nameof(TerminatedApp) => new TerminatedApp(),
             nameof(BackgroundApp) => new BackgroundApp(),
             nameof(MinimizedApp) => new MinimizedApp(),
+            nameof(FileDialogApp) => new FileDialogApp(),
             nameof(LockedApp) => new LockedApp(),
             nameof(HiddenApp) => new HiddenApp(),
             nameof(HiddenAgainApp) => new HiddenAgainApp(),
@@ -190,6 +192,39 @@ internal static partial class MacCases
     private sealed class SecondApp : App
     {
         protected override void Render() => Text("Second");
+    }
+
+    // Woken from another thread while a file dialog is up, and then a few times at rest after it was cancelled.
+    private sealed partial class FileDialogApp : CaseApp
+    {
+        private int _atOnce;
+
+        public FileDialogApp() => Post(AskCommand);
+
+        public override string Answer() => $"woken at once {_atOnce} times";
+
+        protected override void Render() => Text("At rest");
+
+        // The end of a delay comes from another thread. Where none is heard of, the case is ended by the last request.
+        [Command]
+        private async void Ask()
+        {
+            await Task.Delay(1000);
+            MacObject.CancelDialog(1);
+            _ = WakeAsync();
+            await ShowFileDialog(new FileDialog { Kind = FileDialogKind.Open });
+            MacObject.AskToQuit(8);
+            for (int time = 0; time < 3; time++)
+            {
+                long asked = Stopwatch.GetTimestamp();
+                await WakeAsync();
+                _atOnce += Stopwatch.GetElapsedTime(asked) < TimeSpan.FromSeconds(1) ? 1 : 0;
+            }
+
+            Quit();
+        }
+
+        private static async Task WakeAsync() => await Task.Delay(500);
     }
 
     // A spinner, and whether it's drawn each time it's counted.
