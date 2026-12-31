@@ -36,9 +36,9 @@ public class MarkdownNearViewTests
         protected override void Update(UiContext ui, PickMsg message) { }
     }
 
-    private static HeadlessHost Host(ReaderApp app, FontLibrary fonts)
+    private static HeadlessHost Host(ReaderApp app, FontLibrary fonts, int height = 480)
     {
-        var host = new HeadlessHost(app, new HeadlessOptions { Width = 640, Height = 480, Fonts = fonts });
+        var host = new HeadlessHost(app, new HeadlessOptions { Width = 640, Height = height, Fonts = fonts });
         host.Settle();
         return host;
     }
@@ -115,6 +115,37 @@ public class MarkdownNearViewTests
         app.Invalidate();
         host.Settle();
         await Assert.That(host.Semantics().First(node => node.Name == shown.Name).Bounds.Y).IsEqualTo(at).Within(0.5f);
+    }
+
+    // A few parts are a long document too when one is a long table or block of code: scrolled past, it isn't drawn,
+    // and it is where it was when scrolled back to.
+    [Test]
+    [Arguments("table")]
+    [Arguments("code")]
+    public async Task ALongTableOrBlockOfCodeScrolledPastIsNotDrawn(string kind)
+    {
+        const int Lines = 200;
+        const int After = 40; // paragraphs enough to scroll it well past, and fewer parts than are drawn whole
+        string first = kind == "table"
+            ? "| Name | Count |\n|---|---|\n" + string.Concat(Enumerable.Repeat("| wide | 12 |\n", Lines))
+            : "```\n" + string.Concat(Enumerable.Repeat("wide = 12\n", Lines)) + "```\n";
+        using FontLibrary fonts = Headless.BundledFonts();
+        using HeadlessHost host = Host(new ReaderApp($"The start.\n\n{first}\n{Long(After)}"), fonts, height: 300);
+        RectF[] shown = Wide(host);
+        await Assert.That(shown).IsNotEmpty();
+
+        host.Wheel(320, 240, 0, 100_000);
+        host.Settle();
+        await Assert.That(Shown(host, After - 1)).IsNotNull();
+        await Assert.That(Wide(host)).IsEmpty();
+
+        host.Wheel(320, 240, 0, -100_000);
+        host.Settle();
+        await Assert.That(Wide(host).SequenceEqual(shown)).IsTrue();
+
+        static RectF[] Wide(HeadlessHost host) =>
+            [.. host.Semantics().Where(node => node.Name.Contains("wide", StringComparison.Ordinal))
+                .Select(node => node.Bounds)];
     }
 
     // A chat of long answers, their paragraphs of one line to several, that opens at its end.

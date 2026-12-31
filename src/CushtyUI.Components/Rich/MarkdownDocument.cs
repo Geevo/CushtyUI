@@ -92,6 +92,27 @@ public sealed class MarkdownPart
     /// <summary>The table of a <see cref="MarkdownPartKind.Table"/> part.</summary>
     public MarkdownTable? Table { get; private init; }
 
+    // How many blocks, table rows or lines of code drawing it takes.
+    internal int Rows
+    {
+        get
+        {
+            if (_rows == 0)
+            {
+                _rows = Kind switch
+                {
+                    MarkdownPartKind.Code => Code.AsSpan().Count('\n') + 1,
+                    MarkdownPartKind.Table => Table!.Rows.Count + 1,
+                    _ => Rich!.BlockCount,
+                };
+            }
+
+            return _rows;
+        }
+    }
+
+    private int _rows;
+
     // Where in the source the part's reading began, and how far into it the text decides the part: with the source
     // the same up to there, the part reads the same (int.MaxValue while the text after could still change it).
     internal int Start { get; set; }
@@ -163,6 +184,21 @@ public sealed class MarkdownDocument
     }
 
     private long[]? _partKeys;
+
+    // Whether drawing it takes more than so many blocks, table rows and lines of code.
+    internal bool IsLongerThan(int rows)
+    {
+        foreach (MarkdownPart part in _parts)
+        {
+            rows -= part.Rows;
+            if (rows < 0)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     /// <summary>
     /// The address of the link last clicked, or pressed with Enter, in the document as <c>ui.Markdown</c> drew it
