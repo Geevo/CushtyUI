@@ -102,6 +102,7 @@ internal sealed unsafe partial class DwmFramePacing : IFramePacer, IDisposable
     private bool _lastContinuing;
     private long _lastSubmit;
     private long _lastShown;             // the refresh the last frame presented was made for (0 = none yet)
+    private long _aimed;                 // the refresh the paced frame being made is for (0 = one that isn't paced)
     private long _frameStart;            // when the frame being made started
     private long _sampled;               // when its state was sampled: right after the swapchain image was acquired
     private long _beforePresent;         // when Present was called
@@ -205,15 +206,13 @@ internal sealed unsafe partial class DwmFramePacing : IFramePacer, IDisposable
     }
 
     /// <summary>The first refresh at or after <paramref name="time"/>.</summary>
-    private long NextRefresh(long time)
+    private static long NextRefresh(long time, long vblank, long period)
     {
-        long periods = (time - _vblank + _period - 1) / _period;
-        if (time - _vblank < 0)
-        {
-            periods = -((_vblank - time) / _period); // before the reference: step back to the first at or after t
-        }
-
-        return _vblank + (periods * _period);
+        // Before the reference: step back to the first at or after the time.
+        long periods = time >= vblank
+            ? (time - vblank + period - 1) / period
+            : -((vblank - time) / period);
+        return vblank + (periods * period);
     }
 
     public void Poll()
@@ -227,13 +226,23 @@ internal sealed unsafe partial class DwmFramePacing : IFramePacer, IDisposable
     /// </summary>
     internal static long Target(long ready, long lastShown, long vblank, long period)
     {
-        long periods = ready >= vblank
-            ? (ready - vblank + period - 1) / period
-            : -((vblank - ready) / period);
-        long first = vblank + (periods * period);
+        long first = NextRefresh(ready, vblank, period);
         // Each is worked out from the vertical blank DWM gave when it was, and the same refresh comes out a few ticks
         // apart from two of them: within half a refresh is the same one.
         return lastShown != 0 && first < lastShown + (period / 2) ? lastShown + period : first;
+    }
+
+    /// <summary>
+    /// The refresh a frame presented at <paramref name="now"/> is taken to be shown at. One made for a refresh
+    /// (<paramref name="aimed"/>, 0 for none) keeps it while it's still to come: woken a little late it has less than
+    /// the margin left, and is shown there all the same. Booked for the one after, it left the next frame to skip a
+    /// refresh. Any other frame is booked for the first the margin after it, as frames are aimed.
+    /// </summary>
+    internal static long Booked(long aimed, long now, long margin, long vblank, long period)
+    {
+        // The refresh nearest the one aimed at, by DWM's latest reading: a run aimed each from the last would drift.
+        long from = aimed > now ? aimed - (period / 2) : now + margin;
+        return NextRefresh(from, vblank, period);
     }
 
     /// <summary>
@@ -259,6 +268,7 @@ internal sealed unsafe partial class DwmFramePacing : IFramePacer, IDisposable
     {
         long now = Stopwatch.GetTimestamp();
         _frameStart = now;
+        _aimed = 0;
         _paceThisFrame = false;
         if (!Refresh())
         {
@@ -338,6 +348,7 @@ internal sealed unsafe partial class DwmFramePacing : IFramePacer, IDisposable
         long lead = _work + _margin;
         long now = time;
         long target = Target(now + lead, _lastShown, _vblank, _period);
+        _aimed = target;
         long millisecond = _frequency / 1000;
         // Never before the last frame's refresh, which a frame quicker than its lead would otherwise beat to it.
         long start = Math.Max(target - lead, _lastShown);
@@ -391,10 +402,7 @@ internal sealed unsafe partial class DwmFramePacing : IFramePacer, IDisposable
             // The recent peak: a frame that overran it was late.
             long work = Math.Min(now - _frameStart, _frequency / 30);
             _work = work > _work ? work : _work + ((work - _work) / 128);
-            // The refresh that shows this frame: the first at least the margin DWM needs from now, the same margin
-            // frames are aimed with. Booked for the first 0.5 ms on, a frame presented inside the margin was taken
-            // a refresh later than booked, and the next frame, aimed at that one, took its place unseen.
-            long shown = NextRefresh(now + _margin);
+            long shown = Booked(_aimed, now, _margin, _vblank, _period);
             _lastShown = shown;
             SampleToRefreshMs.Add((shown - (_sampled != 0 ? _sampled : _frameStart)) * 1000.0 / _frequency);
             SubmitToRefreshMs.Add((shown - now) * 1000.0 / _frequency);

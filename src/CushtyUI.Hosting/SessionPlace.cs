@@ -21,9 +21,19 @@ internal sealed class SessionPlace(string file)
     private static readonly string[] Settings = ["size", "scale", "textscale", "theme", "lang", "motion", "remote"];
 
     private readonly List<string> _settings = [];
+    private readonly List<string> _restored = [];
     private List<string> _shown = [];
     private string? _waiting;
     private string _written = "";
+
+    /// <summary>The commands that put the window back where it was, as a script has them.</summary>
+    public IReadOnlyList<string> Restored => _restored;
+
+    /// <summary>
+    /// Whether a command saves the session: it runs from the app's own start, with nothing put back first.
+    /// </summary>
+    public static bool IsSave(string command) =>
+        command.Split(' ')[0] == SessionSteps.Save;
 
     /// <summary>
     /// This app's, in a file beside it: empty when <c>dotnet watch</c> starts it for the first time.
@@ -51,6 +61,13 @@ internal sealed class SessionPlace(string file)
         string? waiting = null;
         string[] lines = Read();
         _written = string.Join('\n', lines); // with a command waiting, which goes from it now
+        if (lines.Length > 0 && lines[^1].StartsWith(Waiting, StringComparison.Ordinal)
+            && IsSave(lines[^1][Waiting.Length..]))
+        {
+            Save(host);
+            return lines[^1][Waiting.Length..];
+        }
+
         foreach (string line in lines)
         {
             if (line.StartsWith(Waiting, StringComparison.Ordinal))
@@ -138,6 +155,7 @@ internal sealed class SessionPlace(string file)
             string command = line[Setting.Length..];
             run(command);
             Did(command);
+            _restored.Add(command);
             return;
         }
 
@@ -149,6 +167,8 @@ internal sealed class SessionPlace(string file)
         {
             host.Click(name, role);
             host.Settle();
+            string quoted = name.Replace("\\", "\\\\").Replace("\"", "\\\"");
+            _restored.Add($"click \"{quoted}\" {(isTab ? "tab" : "treeitem")}");
         }
     }
 
