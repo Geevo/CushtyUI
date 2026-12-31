@@ -69,6 +69,9 @@ Ctrl+Shift+I inspector), which `dotnet run` and `dotnet build` have: to debug th
 3. Before you finish: `--ask 'sweep'` checks every size, light and dark, and `--ask 'theme light; shot shot.png'`
    takes a picture: look at it. An edit keeps the data the page holds:
    `--ask 'restart; check'` starts the app again with what it starts with. `--ask 'quit'` ends the session.
+   Keep what works as a test: `--ask 'save tests/add-milk.txt'` writes the clicks, keys and `expect` lines since the app
+   started, once they have worked from a fresh start. `dotnet run -- --headless tests/add-milk.txt` runs it again and
+   exits with 1 when it fails.
 4. What a call takes is a line in `docs/calls.txt` in this package: `grep "^Confirm(" calls.txt`, `grep "^Scroll" calls.txt` for a setting
    chained after an element.
 5. To film the app for a README or a release, write what a person would do in `demo.txt`, one command a line, and

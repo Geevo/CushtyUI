@@ -572,7 +572,18 @@ key, or Command on a Mac), joined with `|`. A script writes them in small letter
 
 ## A test
 
-`HeadlessHost` runs the app in a test as a script does, with no window. In a test project of any kind (this one is
+The quickest is a session you have already had. Try the page with `--ask`, say what should be there, and save it:
+
+```bash
+dotnet run -- --ask 'click "Add note"; expect "Remove Note 2" present; save tests/add-note.txt'
+dotnet run -- --headless tests/add-note.txt   # runs it again: exit code 1 when it fails
+```
+
+`save` keeps each click, key, wait and `expect` that worked since the app started, and leaves out what only looked. It
+starts the app again to run them first, and writes the file when all of them work. The file is plain commands, one a
+line, to edit as you like. It has what was typed as it was typed, so type no real password.
+
+In C#, `HeadlessHost` runs the app in a test as a script does, with no window. In a test project of any kind (this one is
 xUnit) that references the app's project:
 
 ```csharp

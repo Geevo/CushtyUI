@@ -29,6 +29,10 @@ The first ask builds and starts it (25 s for the Gallery from nothing, about 5 s
 edit the answer says what changed on the page, where a picture of it is and which problems it brought; one that
 doesn't compile answers with the error. `--ask 'restart'` starts its data afresh, `--ask 'quit'` ends it.
 
+When it works, keep it as a test: `--ask 'save tests/invite.txt'` writes the clicks, keys and `expect` lines the session
+ran since the app started, once they have worked from a fresh start. `dotnet run -- --headless tests/invite.txt` runs it
+again and exits with 1 when it fails. A test is only as good as its `expect` lines.
+
 `dotnet build -v:q -nologo` prints the errors and little else. The same by hand, the app reading commands appended to a
 file (each echoed in the log with `ok` or `error:` after it, about 0.1 s a command, `quit` ends it):
 
