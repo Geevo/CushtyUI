@@ -88,8 +88,8 @@ public class FramePacingTests
             .IsEqualTo(Aimed + Period);
     }
 
-    // A run of frames, each woken from half a millisecond early to one late and timed from a reading a few ticks out: one
-    // is booked for every refresh, whatever the display's rate.
+    // A run of frames, each woken from half a millisecond early to one late and timed from a reading a few ticks
+    // out: one is booked for every refresh, whatever the display's rate.
     [Test]
     [Arguments(60)]
     [Arguments(144)]
