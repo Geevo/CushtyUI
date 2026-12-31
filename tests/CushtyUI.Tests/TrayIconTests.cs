@@ -85,6 +85,21 @@ public sealed class TrayIconTests
     }
 
     [Test]
+    public async Task ItAnswersWhileADialogIsOverThePage()
+    {
+        var tray = new ListedTray();
+        var app = new TrayApp { Asking = true };
+        using HeadlessHost host = Open(app, tray);
+        host.Pump();
+        tray.Icons[0].Click();
+        host.Pump();
+        await Assert.That(app.Did).IsEqualTo("Show");
+        tray.Icons[0].Choose([], 2, "Record sound");
+        host.Pump();
+        await Assert.That(app.Sound).IsTrue();
+    }
+
+    [Test]
     public async Task ItsMenuIsWhatIsInItsUsing()
     {
         var tray = new ListedTray();
@@ -336,6 +351,8 @@ internal sealed partial class TrayApp : App
 
     public bool Two { get; set; }
 
+    public bool Asking { get; set; }
+
     public bool Clicks { get; set; } = true;
 
     public bool Sound { get; set; }
@@ -400,6 +417,10 @@ internal sealed partial class TrayApp : App
         }
 
         Button("Below", RecordCommand);
+        if (Asking)
+        {
+            Confirm("Leave?", "A clip is unsaved.", "Leave", LeaveCommand, RecordCommand);
+        }
     }
 
     private Container Described()

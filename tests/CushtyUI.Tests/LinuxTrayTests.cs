@@ -61,6 +61,43 @@ public sealed class LinuxTrayTests
     }
 
     [Test]
+    public async Task APictureStillLoadingIsShownOnceItHasLoaded()
+    {
+        using TrayDesktop desktop = Desktop();
+        // A pipe: reading it waits for what this test writes.
+        string file = Path.Combine(Path.GetTempPath(), $"cushtyui-tray-{Guid.NewGuid():N}.png");
+        using (Process made = Process.Start("mkfifo", file))
+        {
+            made.WaitForExit();
+        }
+
+        try
+        {
+            var app = new TrayApp { Photo = ImageSource.Load(file) };
+            using HeadlessHost host = Open(app, desktop);
+            desktop.WaitForItem(host, 1);
+            await Assert.That(app.Photo.State).IsEqualTo(ImageState.Loading);
+            desktop.Signals(host);
+            await File.WriteAllBytesAsync(file, OnePixel());
+            app.Photo.Wait(TimeSpan.FromSeconds(10));
+            await Assert.That(desktop.Signals(host)).IsEqualTo("NewIcon");
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+    }
+
+    private static byte[] OnePixel()
+    {
+        string file = Path.GetTempFileName();
+        ImageSource.FromPixels(1, 1, [255, 128, 0, 255]).SavePng(file);
+        byte[] png = File.ReadAllBytes(file);
+        File.Delete(file);
+        return png;
+    }
+
+    [Test]
     public async Task AClickRunsTheCommandAndWithNoneTheDesktopIsToOpenTheMenu()
     {
         using TrayDesktop desktop = Desktop();
@@ -212,8 +249,6 @@ internal sealed class TrayDesktop : IDisposable
         _panel = DBusConnection.Open(Address, out _)!;
         _panel.AddMatch("type='signal',interface='com.canonical.dbusmenu'");
         _panel.AddMatch("type='signal',interface='org.kde.StatusNotifierItem'");
-        Hear(0);
-        _signals.Clear(); // the bus's own, on giving the connection its name
         if (watcher)
         {
             StartWatcher();
@@ -329,17 +364,32 @@ internal sealed class TrayDesktop : IDisposable
     public string Signals(HeadlessHost host)
     {
         host.Pump();
-        Hear(100);
+        while (Hear(100))
+        {
+            // two sent together can come apart
+        }
+
         string signals = string.Join(",", _signals);
         _signals.Clear();
         return signals;
     }
 
-    private void Hear(int milliseconds)
+    private bool Hear(int milliseconds)
     {
-        _panel.Wait(milliseconds);
+        bool came = _panel.Wait(milliseconds);
         _panel.ReadAvailable();
         while (_panel.TryTake(out DBusMessage message))
+        {
+            Note(message);
+        }
+
+        return came && _panel.IsConnected;
+    }
+
+    // The bus sends one of its own too, on giving the connection its name, which can come late.
+    private void Note(DBusMessage message)
+    {
+        if (message.Interface != BusName)
         {
             _signals.Add(message.Member ?? "");
         }
@@ -370,7 +420,7 @@ internal sealed class TrayDesktop : IDisposable
             {
                 if (message.ReplySerial != serial)
                 {
-                    _signals.Add(message.Member ?? "");
+                    Note(message);
                     continue;
                 }
 
