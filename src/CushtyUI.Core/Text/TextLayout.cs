@@ -976,14 +976,6 @@ public sealed partial class TextLayout
         return visibleEnd > start ? Pen(visibleEnd - 1) + _shaped[visibleEnd - 1].Advance - Pen(start) : 0;
     }
 
-    // Whether a line may end after glyph i: at a cluster boundary the shaper marked as a break opportunity.
-    private bool BreakAfter(int index, int end, int paragraphCharEnd)
-    {
-        int cluster = _shaped[index].Cluster;
-        int next = index + 1 < end ? _shaped[index + 1].Cluster : paragraphCharEnd;
-        return next > cluster && _breaks[next - 1] == LineBreak.Allow;
-    }
-
     /// <summary>Greedy line breaking over the shaped glyphs. Returns true if any line's range changed.</summary>
     private bool Break()
     {
@@ -1029,14 +1021,18 @@ public sealed partial class TextLayout
         ReadOnlySpan<char> text = Text;
         ref Paragraph para = ref _paragraphs[paragraph];
         int start = para.Start, end = start + para.Count, lineStart = start, lastBreak = -1;
+        ReadOnlySpan<ShapedGlyph> shaped = _shaped.AsSpan(0, end);
+        float lineLeft = start < end ? Pen(start) : 0;
+        float widestFit = _breaksFrom;
         for (int i = start; wrap > 0 && i < end; i++)
         {
-            float reach = Pen(i) + _shaped[i].Advance - Pen(lineStart);
+            ref readonly ShapedGlyph glyph = ref shaped[i];
+            float reach = glyph.X - glyph.OffsetX + glyph.Advance - lineLeft;
             if (i > lineStart && reach <= wrap)
             {
-                _breaksFrom = MathF.Max(_breaksFrom, reach);
+                widestFit = reach > widestFit ? reach : widestFit;
             }
-            else if (i > lineStart && text[_shaped[i].Cluster] != ' ') // a space hangs past the line's end
+            else if (i > lineStart && text[glyph.Cluster] != ' ') // a space hangs past the line's end
             {
                 _breaksTo = MathF.Min(_breaksTo, reach);
                 int lineEnd = lastBreak > lineStart ? lastBreak : i;
@@ -1056,15 +1052,19 @@ public sealed partial class TextLayout
                 bool wrappedAtSpace = text[lastChar] is ' ' or ZeroWidthSpace;
                 _lines[LineCount - 1].CharEnd = wrappedAtSpace ? lastChar : _shaped[lineEnd].Cluster;
                 lineStart = lineEnd;
+                lineLeft = Pen(lineStart);
                 lastBreak = -1;
             }
 
-            if (BreakAfter(i, end, para.CharEnd))
+            // A line may end after this glyph: a cluster boundary the shaper marked as a break opportunity.
+            int next = i + 1 < end ? shaped[i + 1].Cluster : para.CharEnd;
+            if (next > glyph.Cluster && _breaks[next - 1] == LineBreak.Allow)
             {
                 lastBreak = i + 1;
             }
         }
 
+        _breaksFrom = widestFit;
         changed |= EmitLine(lineStart, end, para.CharStart, para.Rtl);
         _lines[LineCount - 1].CharEnd = para.CharEnd;
         return changed;
@@ -1304,9 +1304,9 @@ public sealed partial class TextLayout
         (float height, float baseline) = LineMetrics(start, end, paragraphCharStart, _nextTop);
         int visibleEnd = VisibleEnd(start, end);
         float width = 0;
-        for (int i = start; i < visibleEnd; i++)
+        foreach (ref readonly ShapedGlyph glyph in _shaped.AsSpan(start, visibleEnd - start))
         {
-            width += _shaped[i].Advance;
+            width += glyph.Advance;
         }
 
         int charStart = start < end ? _shaped[start].Cluster : paragraphCharStart;
