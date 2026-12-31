@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using CushtyUI.Rendering;
+using CushtyUI.Text;
 
 namespace CushtyUI.Graphics.D3D11;
 
@@ -304,8 +305,14 @@ internal sealed class Texture
     public nint Read;
     public nint[] Targets = [];
 
+    // For an atlas: the page it's of, and that page's Taken when it last had all of it.
+    public AtlasPage? Page;
+    public int Taken;
+    public uint Size;
+
     public void Release()
     {
+        Page = null;
         Native.Release(ref Resource);
         Native.Release(ref Read);
         foreach (ref nint target in Targets.AsSpan())

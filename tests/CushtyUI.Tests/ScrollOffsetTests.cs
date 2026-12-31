@@ -297,6 +297,90 @@ public class ScrollOffsetTests
         await Assert.That(string.Join("\n", app.RequestMisses)).Contains("ScrollTo(\"nothing\")");
     }
 
+    // A list of rows and a box of lines, scrolled from a command and by the page as it renders.
+    private sealed class ScrolledApp : App<TableMsg>
+    {
+        public float? ScrollInRender;
+
+        protected override void Render()
+        {
+            if (ScrollInRender is { } offset)
+            {
+                ScrollInRender = null;
+                ScrollTo("rows", offset);
+            }
+
+            using (Container<TableMsg> rows = Column(id: "rows").Height(200).Virtualize(1000, 20))
+            {
+                foreach (int row in rows.RowsOnScreen)
+                {
+                    Text(TableApp.Name(row), id: row).Height(20);
+                }
+            }
+
+            using (Column(id: "lines").Height(200).Scroll(ScrollMode.Vertical))
+            {
+                for (int line = 0; line < 60; line++)
+                {
+                    Text(TableApp.Name(line), id: line);
+                }
+            }
+        }
+
+        protected override void Update(UiContext ui, TableMsg message)
+        {
+        }
+    }
+
+    // A scroll is the render thread's to make: the page isn't rendered a second time for one over rows already there.
+    [Test]
+    public async Task AScrollRendersThePageOnce()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new ScrolledApp();
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 480, Height = 600, Fonts = fonts });
+        host.Settle();
+
+        int before = app.RenderStats.RenderCount;
+        app.ScrollTo("lines", 100);
+        host.Settle();
+        await Assert.That(app.ScrollOffsetOf("lines").Y).IsEqualTo(100);
+        await Assert.That(app.RenderStats.RenderCount - before).IsEqualTo(1);
+
+        before = app.RenderStats.RenderCount;
+        app.ScrollTo("rows", 60);
+        host.Settle();
+        await Assert.That(app.ScrollOffsetOf("rows").Y).IsEqualTo(60);
+        await Assert.That(app.RenderStats.RenderCount - before).IsEqualTo(1);
+
+        before = app.RenderStats.RenderCount;
+        app.ScrollInRender = 80;
+        app.Invalidate();
+        host.Settle();
+        await Assert.That(app.ScrollOffsetOf("rows").Y).IsEqualTo(80);
+        await Assert.That(app.RenderStats.RenderCount - before).IsEqualTo(1);
+    }
+
+    // Far down the list the rows aren't made yet: they are in the same frame, from a command or as the page renders.
+    [Test]
+    public async Task AScrollToRowsNotMadeYetShowsThem()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new ScrolledApp();
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 480, Height = 600, Fonts = fonts });
+        host.Settle();
+        RectF list = app.BoundsOf("rows");
+
+        app.ScrollTo("rows", 10_000);
+        host.Settle();
+        await Assert.That(host.Find(TableApp.Name(500)).Bounds.Y).IsEqualTo(list.Y).Within(0.5f);
+
+        app.ScrollInRender = 4_000;
+        app.Invalidate();
+        host.Settle();
+        await Assert.That(host.Find(TableApp.Name(200)).Bounds.Y).IsEqualTo(list.Y).Within(0.5f);
+    }
+
     // The name of the row whose middle is nearest under the table's header, as a person sees it.
     private static string TopName(PlacesApp app, RectF table)
     {

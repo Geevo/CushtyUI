@@ -50,10 +50,17 @@ internal sealed class AtlasPage
     public int Version { get; private set; }
 
     /// <summary>
-    /// Rows from the top that hold glyphs; everything below is still zero. A fresh texture needs only
-    /// these rows (GPU textures start zeroed), not the whole page.
+    /// Rows from the top that hold glyphs or pictures, all a fresh texture needs. What it holds elsewhere is never
+    /// read: the shader takes each glyph and picture from its own texels alone, at its edges too.
     /// </summary>
     public int UsedHeight => Math.Min(Size, _shelfY + _shelfHeight);
+
+    /// <summary>
+    /// Changes when the changed region is taken and when the page is cleared, not when it grows. A texture that had
+    /// all of the page when it was at this number lacks only the changed region, so the texture for a page that grew
+    /// can be copied from it on the GPU.
+    /// </summary>
+    public int Taken { get; private set; }
 
     /// <summary>Returns the region changed since the last call (texel rect), if any.</summary>
     public bool TryTakeDirty(out int x, out int y, out int width, out int height)
@@ -62,14 +69,20 @@ internal sealed class AtlasPage
         y = _dirtyY0;
         width = _dirtyX1 - _dirtyX0;
         height = _dirtyY1 - _dirtyY0;
+        if (width <= 0 || height <= 0)
+        {
+            return false;
+        }
+
         ResetDirty();
-        return width > 0 && height > 0;
+        return true;
     }
 
     private void ResetDirty()
     {
         _dirtyX0 = _dirtyY0 = int.MaxValue;
         _dirtyX1 = _dirtyY1 = 0;
+        Taken++;
     }
 
     private const int Pad = 1;
@@ -139,15 +152,14 @@ internal sealed class AtlasPage
             Buffer.BlockCopy(Pixels, row * Size * bytesPerPixel, pixels, row * size * bytesPerPixel,
                 Size * bytesPerPixel);
         }
-        // Existing shelves keep their coordinates; new space opens to the right and below.
-        // Continue packing below the used area so old shelves are not revisited.
+        // Existing shelves keep their coordinates, and what changed in them stays to be taken; new space opens to
+        // the right and below. Continue packing below the used area so old shelves are not revisited.
         _shelfY += _shelfHeight;
         _shelfX = 0;
         _shelfHeight = 0;
         Pixels = pixels;
         Size = size;
         Version++;
-        ResetDirty();
         return true;
     }
 
