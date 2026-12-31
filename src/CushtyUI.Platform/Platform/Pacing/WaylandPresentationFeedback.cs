@@ -576,8 +576,8 @@ internal sealed unsafe class WaylandPresentationFeedback : IFramePacer, IDisposa
     /// Waits for the compositor to answer for the last frame, or for a refresh of a 60 Hz screen since it, while there
     /// is nothing to plan one by: no frame of the window has been shown yet, or the compositor names no refresh. Where
     /// the swap doesn't wait (OpenGL ES) frames were drawn as fast as they could be until then: 112 in the first second
-    /// in a nested KWin at 60 Hz, 1,000 every second in a headless Sway. Not for the answer alone: Sway's for a window's
-    /// first frame took 200 ms, and the page's next one waited behind it.
+    /// in a nested KWin at 60 Hz, 1,000 every second in a headless Sway. Not for the answer alone: Sway's for a
+    /// window's first frame took 200 ms, and the page's next one waited behind it.
     /// </summary>
     private void WaitForAnswer(Func<bool> stop)
     {
