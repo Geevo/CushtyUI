@@ -14,6 +14,6 @@
     <AdditionalFiles Include="AnalyzerReleases.Unshipped.md" />
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" PrivateAssets="all" />
     <!-- CushtyUI's own words in each language it has them in: written into an app that ships that language. -->
-    <EmbeddedResource Include="..\CushtyUI.Components\Words\*.txt" LogicalName="Words.%(Filename).txt" />
+    <EmbeddedResource Include="..\CushtyUI\Words\*.txt" LogicalName="Words.%(Filename).txt" />
   </ItemGroup>
 </Project>
