@@ -263,11 +263,17 @@ public static class ImageHeader
         string? viewBox = Attribute(tag, "viewBox");
         if (viewBox != null)
         {
-            string[] parts = viewBox.Split([' ', ',', '\t', '\n', '\r'], StringSplitOptions.RemoveEmptyEntries);
-            if (parts.Length == 4)
+            int at = 0, count = 0;
+            double last = 0, beforeLast = 0;
+            while (SvgDecoder.NextNumber(viewBox, ref at) is { Length: > 0 } part)
             {
-                viewWidth = Parse(parts[2]);
-                viewHeight = Parse(parts[3]);
+                (beforeLast, last) = (last, Parse(part));
+                count++;
+            }
+
+            if (count == 4)
+            {
+                (viewWidth, viewHeight) = (beforeLast, last);
             }
         }
 
@@ -339,12 +345,12 @@ public static class ImageHeader
             _ when text.EndsWith("in", StringComparison.Ordinal) => ("in", Dpi),
             _ => ("", 1.0),
         };
-        double number = Parse(text[..^unit.Length]);
+        double number = Parse(text.AsSpan()[..^unit.Length]);
         return number * scale;
     }
 
     // A number, 0 when it isn't one; one too large to hold is infinite.
-    private static double Parse(string text)
+    private static double Parse(ReadOnlySpan<char> text)
     {
         bool parsed = double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out double number);
         return parsed && !double.IsNaN(number) ? number : 0;
