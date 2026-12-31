@@ -221,6 +221,7 @@ internal sealed unsafe partial class D3D11Renderer : IRenderer
     private void CreateAtlas(ref Texture? atlas, int size, int format)
     {
         MakeTexture(ref atlas, (uint)size, (uint)size, 1, format, target: false);
+        atlas!.Size = (uint)size;
     }
 
     private void SyncAtlases(GlyphCache? cache, ImageCache? images)
@@ -252,8 +253,17 @@ internal sealed unsafe partial class D3D11Renderer : IRenderer
 
     private void SyncAtlas(ref Texture? texture, AtlasPage page, bool isNew, int format)
     {
+        Texture? smaller = isNew && texture?.Page == page && texture.Taken == page.Taken ? texture : null;
         bool dirty = page.TryTakeDirty(out int x, out int y, out int width, out int height);
-        if (isNew)
+        if (smaller != null)
+        {
+            // The page grew: what this texture has is copied on the GPU, and only what changed is sent.
+            texture = null;
+            CreateAtlas(ref texture, page.Size, format);
+            CopyTo(texture!.Resource, smaller.Resource, smaller.Size, smaller.Size);
+            smaller.Release();
+        }
+        else if (isNew)
         {
             CreateAtlas(ref texture, page.Size, format);
             (x, y, width, height) = (0, 0, page.Size, page.UsedHeight);
@@ -263,6 +273,7 @@ internal sealed unsafe partial class D3D11Renderer : IRenderer
             return;
         }
 
+        (texture!.Page, texture.Taken) = (page, page.Taken);
         if (width <= 0 || height <= 0)
         {
             return;
@@ -279,7 +290,7 @@ internal sealed unsafe partial class D3D11Renderer : IRenderer
         };
         fixed (byte* pixels = page.Pixels)
         {
-            Upload(texture!.Resource, box, pixels + (y * rowBytes) + (x * page.BytesPerPixel), (uint)rowBytes);
+            Upload(texture.Resource, box, pixels + (y * rowBytes) + (x * page.BytesPerPixel), (uint)rowBytes);
         }
 
         AtlasUploadBytes += (long)width * height * page.BytesPerPixel;

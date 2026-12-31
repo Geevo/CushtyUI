@@ -138,11 +138,11 @@ internal sealed unsafe partial class D3D11Renderer
         ((delegate* unmanaged[Stdcall]<nint, void>)Native.Table(context)[110])(context);
     }
 
-    // The window's part of a texture that may be bigger.
-    private void CopyTo(nint target, nint source)
+    // The top left part of a texture that may be bigger.
+    private void CopyTo(nint target, nint source, uint width, uint height)
     {
         nint context = Context;
-        var box = new Native.Box { Right = _width, Bottom = _height, Back = 1 };
+        var box = new Native.Box { Right = width, Bottom = height, Back = 1 };
         ((delegate* unmanaged[Stdcall]<nint, nint, uint, uint, uint, uint, nint, uint, Native.Box*, void>)
             Native.Table(context)[46])(context, target, 0, 0, 0, 0, source, 0, &box);
     }
@@ -367,7 +367,7 @@ internal sealed unsafe partial class D3D11Renderer
     {
         SetTarget(0);
         nint texture = WindowTexture();
-        CopyTo(texture, _sceneTexture!.Resource);
+        CopyTo(texture, _sceneTexture!.Resource, _width, _height);
         Native.Release(ref texture);
     }
 
@@ -422,7 +422,7 @@ internal sealed unsafe partial class D3D11Renderer
             _downloadHeight = _height;
         }
 
-        CopyTo(_download, _targetTexture.Resource);
+        CopyTo(_download, _targetTexture.Resource, _width, _height);
         nint context = Context;
         void** table = Native.Table(context);
         Native.Mapped mapped;
