@@ -168,7 +168,7 @@ means the dialog's element (`click "Refund" button`).
   Segmented Slider Select ComboBox CommandPalette Results TextField PasswordField SearchField NumberField DecimalField DateField TimeField
   ColorField Chip
   ChipField Tabs Tab
-  TabPanel Menu MenuBar ContextMenu Tooltip Dialog Confirm MessageBox Toasts Banner Progress ProgressRing Spinner
+  TabPanel Menu MenuBar ContextMenu TrayIcon Tooltip Dialog Confirm MessageBox Toasts Banner Progress ProgressRing Spinner
   Skeleton Accordion Expander TreeView TreeItems TreeItem Table TableRow Virtualize RichTextEditor CodeEditor Plot Image Icon
   Paragraph Span Field
   Badge(text, NoticeKind.Success|Warning|Error|Info|Neutral) Avatar(name, color, size)`.
@@ -219,6 +219,9 @@ means the dialog's element (`click "Refund" button`).
   `SubMenu` hold `MenuItem`, `MenuCheck`, `MenuSeparator` and `MenuHeading("Sort by")`, a muted heading over a
   group, lined up with the items' labels; a
   menu that may outgrow a short window takes `.Scroll(ScrollMode.Vertical)` and is its items' height until it can't be.
+- An icon in the system's tray: `using (TrayIcon(_icon, "Clips", ShowCommand)) { MenuItem(...); }`, there while it is
+  described, the window hidden too. Its `using` is its menu; with no command a click opens it. `HasTray` says whether
+  this desktop has a tray: ask before `Window.Hide()`.
 - A look for a state, chained, with no re-render: `.HoverFill(Colors.Hover)`, `.HoverTextColor(Colors.Accent)`,
   `.HoverBorder(Colors.Accent)`, `.PressedFill(Colors.Pressed)`, `.PressedTextColor(...)`, and on a drop target
   `.DragOverFill(lit).DragOverBorder(litBorder)`, where `ColorF? lit` is null unless the drag is one it takes.
