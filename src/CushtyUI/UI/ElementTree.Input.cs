@@ -701,6 +701,7 @@ internal sealed partial class ElementTree<TMsg>
             double within = toEnd ? RowPlaces.BandLength : from - RowPlaces.DocumentTop(ref scroller, row);
             rows.GoTo(row, (float)within);
             y = float.NaN;
+            _renderRequested = true;
         }
 
         if (!float.IsNaN(y))
@@ -718,11 +719,12 @@ internal sealed partial class ElementTree<TMsg>
         Send(CompositorCommand.ScrollTo(node + 1, x, y, ScrollToMode.Snap, now));
         if (scroller.Virtual && !float.IsNaN(y))
         {
-            scroller.ScrollY = y; // the rows there are realised in the next render
+            // Rows not made yet are, once VirtualWindowsStale says so. Over those already there, the render thread
+            // moves the list alone, as it does a box that isn't virtual.
+            scroller.ScrollY = y;
             _listPlace.Shifted(node);
         }
 
-        _renderRequested = true;
         return true;
     }
 
