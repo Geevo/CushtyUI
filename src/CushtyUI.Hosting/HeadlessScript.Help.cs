@@ -18,7 +18,7 @@ public static partial class HeadlessScript
           system  clipboard   dialog file.txt   dropfile "name" a.txt   droptext   dragfile   leavedrag   dragout   urls
           measure alloc <command>   gpu   stats   names
           video   record demo.mp4   record stop   zoom "name"   zoom out
-          session restart   quit   help all
+          session restart   save test.txt   quit   help all
         """;
 
     private static void WriteHelp(List<string> words, TextWriter output)

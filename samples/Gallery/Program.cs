@@ -18,7 +18,7 @@ UiFontFiles fonts = new()
     Bold = Path.Combine(AppContext.BaseDirectory, "Fonts", "Inter-SemiBold.ttf"),
 };
 
-// Both run headless, a developer tool, which asking for counts as turning on; -p:CushtyDevTools=false leaves it out.
+// Both run headless, a developer tool: a published Gallery has it with -p:CushtyDevTools=true.
 if (args.Length > 0 && args[0] is "--check" or "--shot")
 {
     if (!DevTools.IsEnabled)

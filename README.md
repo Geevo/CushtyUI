@@ -106,6 +106,10 @@ To publish your app as one executable, which needs the C++ build tools NativeAOT
 dotnet publish -r win-x64
 ```
 
+A published app leaves out the developer tools (`--headless`, `--live` and the Ctrl+Shift+I inspector), which
+`dotnet run` and `dotnet build` have. To debug the published app itself, keep them with
+`dotnet publish -r win-x64 -p:CushtyDevTools=true`.
+
 To run the Gallery, the sample app with every control:
 
 ```bash
@@ -160,7 +164,7 @@ it. An .mp4 needs [ffmpeg](https://ffmpeg.org) installed.
   follows the window.
 - **Mistakes show as you type.** Analyzers catch a string built every frame, a hard-coded colour, a row
   in a loop with no id or a button with no name, and say how to fix each one.
-- **Every app runs without a window.** `--headless -c "check; sweep; shot page.png"` finds problems with their
+- **Every app you're building runs without a window.** `--headless -c "check; sweep; shot page.png"` finds problems with their
   file and line (text cut off, poor contrast, unnamed controls), checks each size and theme, and takes
   screenshots. An agent can see, drive and check its own work. [The quick start](docs/quick-start.md) is a whole app
   and the API on one page, and [AGENTS.md](AGENTS.md) is the working loop.
@@ -181,8 +185,8 @@ Published with NativeAOT, on Windows 11 with an RTX 5080 and a 240 Hz screen:
 | Allocations | 0 bytes in a steady frame |
 | Input to its frame presented | 1 to 4 ms typical scrolling, 5 to 8 ms at the 99th percentile |
 
-That's one machine, and yours will differ. The scripts that measured them ship with every app (`--live`), so you
-can measure them yourself.
+That's one machine, and yours will differ. Publish an app with `-p:CushtyDevTools=true` and its `--live` scripts
+measure the same things on yours.
 
 ## C# all the way down
 

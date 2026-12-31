@@ -90,19 +90,19 @@
     <Watch Include="$(MSBuildProjectDirectory)/obj/live/session/restart.txt" Visible="false"
            Condition="Exists('$(MSBuildProjectDirectory)/obj/live/session/restart.txt')" />
   </ItemGroup>
-  <!-- The tools for building an app (the headless script and its checks, the inspector) are in every build. A
-       published one keeps them off until asked: the headless flag asks, and the inspector's shortcut needs
-       CUSHTY_DEVTOOLS=1. CushtyDevTools=true makes a published build behave as dotnet run does; false leaves them out
-       of any build and the trimmer removes them. -->
+  <!-- The tools for building an app (the headless and live scripts, the checks, the inspector) are in what dotnet build
+       and dotnet run make, a release build too, and dotnet publish leaves them out: the people an app is for don't need
+       them, and nobody should drive it from a script. CushtyDevTools=true keeps them, to debug a published build; false
+       leaves them out of any build. The trimmer removes them. -->
+  <PropertyGroup Condition="'$(CushtyDevTools)' == '' and '$(_IsPublishing)' == 'true'">
+    <CushtyDevTools>false</CushtyDevTools>
+  </PropertyGroup>
   <ItemGroup Condition="'$(CushtyDevTools)' == 'false'">
     <RuntimeHostConfigurationOption Include="CushtyUI.DevTools" Value="false" Trim="true" />
   </ItemGroup>
   <!-- Asking runs the app from its source (docs/reference.md, Hot reload), which a published build isn't beside. -->
   <ItemGroup Condition="'$(CushtyDevTools)' == 'false' or '$(_IsPublishing)' == 'true'">
     <RuntimeHostConfigurationOption Include="CushtyUI.DevTools.Ask" Value="false" Trim="true" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(CushtyDevTools)' == '' and '$(_IsPublishing)' == 'true'">
-    <RuntimeHostConfigurationOption Include="CushtyUI.DevTools.AskFirst" Value="true" />
   </ItemGroup>
 
   <!-- The window system, fixed at build time and CushtyUI's own: win32 on user32, cocoa on AppKit, linux on Wayland in a
