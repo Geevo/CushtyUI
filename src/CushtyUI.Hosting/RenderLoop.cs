@@ -1102,6 +1102,12 @@ internal sealed class RenderLoop
                 }
             }
 
+            // The window rests: the device its last PictureOf was drawn with isn't kept for another.
+            if (command.Kind == CommandKind.Trim)
+            {
+                RendererFactory.ReleaseSpareDevices(_options.Renderer);
+            }
+
             if (command.Kind is CommandKind.SetViewport or CommandKind.SetWindowBlurred)
             {
                 renderer.Transparent = _compositor.ClearColor.A < 1;
