@@ -284,11 +284,6 @@ public class SvgTests
         await Assert.That(after.Id).IsEqualTo(before.Id + 1);
     }
 
-    /// <summary>
-    /// A use that leads back to what is being drawn draws nothing, as SVG has it: the square in the circle of
-    /// uses is drawn once, at its quarter opacity, not once for every way round to the depth allowed, which the
-    /// fuzzer found taking 2 s.
-    /// </summary>
     // A sign or a second point starts the next number, as SVG's grammar has it: minified files leave the space out.
     [Test]
     [Arguments("translate(-10-20)", "translate(-10 -20)")]
@@ -312,6 +307,11 @@ public class SvgTests
         await Assert.That(drawn.AsSpan().SequenceEqual(expected)).IsTrue();
     }
 
+    /// <summary>
+    /// A use that leads back to what is being drawn draws nothing, as SVG has it: the square in the circle of
+    /// uses is drawn once, at its quarter opacity, not once for every way round to the depth allowed, which the
+    /// fuzzer found taking 2 s.
+    /// </summary>
     [Test]
     public async Task AUseThatLeadsBackToItselfDrawsNothing()
     {
