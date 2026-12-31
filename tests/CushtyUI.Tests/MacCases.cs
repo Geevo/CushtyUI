@@ -34,6 +34,7 @@ internal static partial class MacCases
             nameof(HiddenAgainApp) => new HiddenAgainApp(),
             nameof(HiddenFullScreenApp) => new HiddenFullScreenApp(),
             nameof(TrayIconApp) => new TrayIconApp(),
+            nameof(OwnedWindowApp) => new OwnedWindowApp(),
             _ => throw new ArgumentException($"no case {name}"),
         };
         int exit = DesktopHost.Run(
@@ -433,6 +434,38 @@ internal static partial class MacCases
             await Task.Delay(Animation);
             await Count();
             Note($"{Window.State}");
+            Quit();
+        }
+    }
+
+    // A window that opens hidden over the main one, then shown, hidden and shown again.
+    private sealed partial class OwnedWindowApp : CaseApp
+    {
+        private readonly List<string> _seen = [];
+
+        public OwnedWindowApp() => Post(OpenHiddenCommand);
+
+        public override string Answer() => string.Join(", ", _seen);
+
+        protected override void Render() => Text("Main");
+
+        [Command]
+        private async void OpenHidden()
+        {
+            const string Title = "Owned";
+            var options = new WindowOptions { Title = Title, Width = 300, Height = 200, Visible = false };
+            AppWindow window = OpenWindow(new SecondApp(), options);
+            await Task.Delay(1000);
+            _seen.Add(MacObject.Place(Title));
+            window.Show();
+            await Task.Delay(1000);
+            _seen.Add(MacObject.Place(Title));
+            window.Hide();
+            await Task.Delay(1000);
+            _seen.Add(MacObject.Place(Title));
+            window.Show();
+            await Task.Delay(1000);
+            _seen.Add(MacObject.Place(Title));
             Quit();
         }
     }

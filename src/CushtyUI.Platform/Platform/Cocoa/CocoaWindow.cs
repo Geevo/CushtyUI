@@ -602,6 +602,7 @@ internal sealed unsafe partial class CocoaWindow : IPlatformWindow
         }
 
         IsShown = true;
+        StayAboveOwner();
         QueueSizeChange(force: true);
         if (_fullScreenAsShown)
         {
@@ -697,10 +698,28 @@ internal sealed unsafe partial class CocoaWindow : IPlatformWindow
             Objc.Call(parentWindow, Objc.Sel("removeChildWindow:"), _window);
         }
 
-        if (parent is CocoaWindow owner)
+        _owner = parent as CocoaWindow;
+        if (IsShown)
         {
-            const nint Above = 1; // NSWindowAbove
-            Objc.Call(owner._window, Objc.Sel("addChildWindow:ordered:"), _window, Above);
+            StayAboveOwner();
+        }
+    }
+
+    private CocoaWindow? _owner;
+
+    // AppKit puts a child window on the screen as it's given to its parent, so a hidden one is given to it once shown.
+    private void StayAboveOwner()
+    {
+        if (_owner is not { _closed: false } owner)
+        {
+            return;
+        }
+
+        const nint Above = 1; // NSWindowAbove
+        Objc.Call(owner._window, Objc.Sel("addChildWindow:ordered:"), _window, Above);
+        if (_topMost)
+        {
+            SetTopMost(true); // it was given its parent's level
         }
     }
 
