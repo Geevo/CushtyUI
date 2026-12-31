@@ -163,9 +163,24 @@ jobs:
             exit 1
           fi
 
+      # Publishing leaves the developer tools out, and the app says how to have them.
+      - name: No developer tools in it
+        run: |
+          status=0
+          published/Hello --headless -c "check" > tools.txt 2>&1 || status=$?
+          cat tools.txt
+          if [ $status != 2 ] || ! grep -q "CushtyDevTools=true" tools.txt; then
+            exit 1
+          fi
+
+      - name: Publish it again with them
+        run: |
+          dotnet publish Hello -c Release -o tooled -p:CushtyDevTools=true -v:q -nologo
+          ls -l tooled
+
       - name: Check and draw it
         run: |
-          published/Hello --headless -c "check; sweep; shot hello.png" | tee headless.txt
+          tooled/Hello --headless -c "check; sweep; shot hello.png" | tee headless.txt
           if grep -E "problem\(s\)|error:" headless.txt || ! grep -q "no problems" headless.txt; then
             exit 1
           fi
@@ -173,7 +188,7 @@ jobs:
       # The runners for Windows and macOS have a desktop to open a window on.
       - name: Open its window
         if: runner.os != 'Linux'
-        run: published/Hello --live "wait 2; window; wait 1; quit"
+        run: tooled/Hello --live "wait 2; window; wait 1; quit"
 
       - uses: actions/upload-artifact@v7
         if: always()

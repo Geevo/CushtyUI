@@ -51,7 +51,9 @@ public sealed partial class HelloApp : App
 ```
 
 `dotnet run` starts it. `dotnet publish -r win-x64` makes one executable, which
-needs the C++ build tools NativeAOT asks for. Every layout call, control, colour and script command is in
+needs the C++ build tools NativeAOT asks for. Publishing leaves out the developer tools (`--headless`, `--live`, the
+Ctrl+Shift+I inspector), which `dotnet run` and `dotnet build` have: to debug the published app itself, add
+`-p:CushtyDevTools=true`. Every layout call, control, colour and script command is in
 `docs/cushtyui.md` in this package (the first build prints its path): search it rather than reading it whole.
 `docs/calls.txt` has a line for each call, with what it takes.
 

@@ -46,6 +46,31 @@ public partial class AppTargetsTests
             .IsEqualTo(folds);
     }
 
+    // A published app carried the headless script, the checks and the inspector, asleep until asked for: bigger for
+    // everyone, and anyone could drive it from a script. Now only one that asks for them has them.
+    [Test]
+    [Arguments("", false, "")]
+    [Arguments("", true, "false")]
+    [Arguments("<CushtyDevTools>true</CushtyDevTools>", true, "")]
+    [Arguments("<CushtyDevTools>false</CushtyDevTools>", false, "false")]
+    public async Task PublishingLeavesTheDeveloperToolsOut(string appProperties, bool publishing, string expected)
+    {
+        string publish = publishing ? "-p:_IsPublishing=true" : "-p:_IsPublishing=";
+        JsonElement result = await EvaluateApp(
+            "net10.0", appProperties, ["-getItem:RuntimeHostConfigurationOption", publish]);
+        string set = "";
+        foreach (JsonElement option in result.GetProperty("Items").GetProperty("RuntimeHostConfigurationOption")
+            .EnumerateArray())
+        {
+            if (option.GetProperty("Identity").GetString() == "CushtyUI.DevTools")
+            {
+                set = option.GetProperty("Value").GetString()!;
+            }
+        }
+
+        await Assert.That(set).IsEqualTo(expected);
+    }
+
     // CushtyAnalyzers=false silences every check of a page's code by a list of their ids, so a check added later
     // without being put in the list went on being reported. The checks of [Command] methods and of Strings files
     // aren't in it.
