@@ -239,6 +239,11 @@ internal sealed partial class Compositor
         }
 
         Collections.Capacity.TrimExcess(_indexById, 64);
+        if (Images.Trim())
+        {
+            NeedsRedraw = true; // the images on screen, from their new places, and the GPU's copy with them
+        }
+
         Collections.Capacity.GiveBack(); // the last of a rest's trims: the app's tree trimmed before it sent this
     }
 

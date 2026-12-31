@@ -20,6 +20,9 @@ public partial class Win32WindowControlsTests
     [LibraryImport("user32.dll", EntryPoint = "SendMessageW")]
     private static partial nint SendMessage(nint window, uint message, nint wParam, nint lParam);
 
+    [LibraryImport("user32.dll")]
+    private static partial nint GetWindow(nint window, uint which);
+
     private static Win32Window Open(WindowFrame frame, WindowBounds placement)
     {
         if (!OperatingSystem.IsWindows())
@@ -93,6 +96,40 @@ public partial class Win32WindowControlsTests
         window.SetState(WindowState.Normal);
         Drain();
         await Assert.That(window.Bounds).IsEqualTo(new WindowBounds(300, 200, 420, 280));
+    }
+
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task AWindowOpenedByOneKeptOnTopIsAboveIt(bool modal)
+    {
+        using Win32Window owner = Open(WindowFrame.System, new WindowBounds(200, 150, 640, 400));
+        owner.SetTopMost(true);
+        using var window = new Win32Window("owned test", new WindowBounds(300, 250, 320, 200));
+        window.SetParent(owner, modal);
+        window.Show();
+        Drain();
+
+        await Assert.That(IsAbove(window.NativeHandle, owner.NativeHandle)).IsTrue();
+
+        owner.SetTopMost(false);
+        await Assert.That(window.TopMost).IsFalse();
+        await Assert.That(IsAbove(window.NativeHandle, owner.NativeHandle)).IsTrue();
+        window.SetParent(null, modal: false);
+    }
+
+    private static bool IsAbove(nint window, nint other)
+    {
+        const uint NextBelow = 2; // GW_HWNDNEXT
+        for (nint below = window; below != 0; below = GetWindow(below, NextBelow))
+        {
+            if (below == other)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     [Test]

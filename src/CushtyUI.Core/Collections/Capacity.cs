@@ -13,26 +13,34 @@ internal static class Capacity
     internal const long WorthCollecting = 1 << 20;
 
     private static long s_allocatedAtCollection;
+    private static long s_letGo;
 
     /// <summary>How many times <see cref="GiveBack"/> collected (tests).</summary>
     internal static int RestCollections;
 
     /// <summary>
+    /// Counts memory the framework let go of towards the next rest's collection. Letting go allocates nothing, so
+    /// without this a page of pictures left for an empty one would keep them: nothing else asks for a collection.
+    /// </summary>
+    public static void CountLetGo(long bytes) => Interlocked.Add(ref s_letGo, bytes);
+
+    /// <summary>
     /// After the trims of a rest: collects the arrays they let go and hands the memory back to the system. An app
     /// that allocates nothing a frame runs no collection of its own, so what a big page grew stayed committed for the
     /// rest of the session however small the page shown after (a page of 3,000 elements and back: 42 MB). Once
-    /// a rest, and only when the process has allocated <see cref="WorthCollecting"/> since the last: a few
+    /// a rest, and only when the process has allocated or let go <see cref="WorthCollecting"/> since the last: a few
     /// milliseconds, with nothing to do.
     /// </summary>
     public static void GiveBack()
     {
         long allocated = GC.GetTotalAllocatedBytes(precise: false);
         long since = allocated - Interlocked.Read(ref s_allocatedAtCollection);
-        if (since < WorthCollecting)
+        if (since + Interlocked.Read(ref s_letGo) < WorthCollecting)
         {
             return;
         }
 
+        Interlocked.Exchange(ref s_letGo, 0);
         Interlocked.Exchange(ref s_allocatedAtCollection, allocated);
         Interlocked.Increment(ref RestCollections);
         GCSettings.LargeObjectHeapCompactionMode = GCLargeObjectHeapCompactionMode.CompactOnce;

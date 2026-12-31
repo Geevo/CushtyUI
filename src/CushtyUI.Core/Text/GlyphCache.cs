@@ -163,6 +163,16 @@ internal sealed class AtlasPage
         return true;
     }
 
+    /// <summary>Empties the page and makes it this size, letting the old one's memory go.</summary>
+    internal void StartOver(int size)
+    {
+        Pixels = new byte[size * size * BytesPerPixel];
+        Size = size;
+        _shelfX = _shelfY = _shelfHeight = 0;
+        Version++;
+        ResetDirty();
+    }
+
     internal void Clear()
     {
         Array.Clear(Pixels);
