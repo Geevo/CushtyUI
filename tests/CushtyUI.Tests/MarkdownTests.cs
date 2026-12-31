@@ -389,15 +389,20 @@ public class MarkdownTests
         }
 
         int renders = app.Renders;
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 20; i++)
+        long bytes;
+        using (NoGc.Region())
         {
-            Round();
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            for (int i = 0; i < 20; i++)
+            {
+                Round();
+            }
+
+            bytes = GC.GetAllocatedBytesForCurrentThread() - before;
         }
 
-        long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
         await Assert.That(app.Renders - renders).IsGreaterThanOrEqualTo(20);
-        await Assert.That(bytes).IsEqualTo(0L);
+        await Allocations.AssertNone(bytes);
     }
 
     internal sealed class TableApp : App<PickMsg>

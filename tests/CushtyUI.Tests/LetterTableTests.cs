@@ -100,18 +100,27 @@ public class LetterTableTests
 
         await Assert.That(shaper.Placed).IsEqualTo(0);
 
-        long before = 0;
-        Span<char> text = stackalloc char[16];
-        for (int number = 1000; number < 9000; number++)
+        ShapeNumbers(1000, 2000);
+        long allocated;
+        using (NoGc.Region())
         {
-            before = number == 2000 ? GC.GetAllocatedBytesForCurrentThread() : before;
-            number.TryFormat(text, out int length);
-            shaper.Shape(text[..length], FontId.Regular, Size, ref glyphs);
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            ShapeNumbers(2000, 9000);
+            allocated = GC.GetAllocatedBytesForCurrentThread() - before;
         }
 
-        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
-        await Assert.That(allocated).IsEqualTo(0);
+        await Allocations.AssertNone(allocated);
         await Assert.That(shaper.Placed).IsGreaterThan(7000);
+
+        void ShapeNumbers(int from, int to)
+        {
+            Span<char> text = stackalloc char[16];
+            for (int number = from; number < to; number++)
+            {
+                number.TryFormat(text, out int length);
+                shaper.Shape(text[..length], FontId.Regular, Size, ref glyphs);
+            }
+        }
     }
 
     // Two windows in fonts of their own share the shaper: a letter is in the face its own window shows it in, though
