@@ -1839,6 +1839,13 @@ public sealed partial class HeadlessHost : IDisposable, IWindowSystem
         Pump();
     }
 
+    /// <summary>Asks the app to open an address, as macOS does for a link of its scheme or a file, and pumps.</summary>
+    public void RequestOpen(string address)
+    {
+        PostDropItem(PlatformEventKind.OpenRequested, address);
+        Pump();
+    }
+
     /// <summary>The user starts or stops resizing the window by its frame, and pumps.</summary>
     public void SetResizing(bool resizing)
     {

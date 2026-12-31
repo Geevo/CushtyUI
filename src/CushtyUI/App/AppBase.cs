@@ -115,6 +115,33 @@ public abstract class AppBase
     /// </summary>
     public virtual bool OnCloseRequested(UiContext ui, CloseReason reason) => true;
 
+    /// <summary>
+    /// macOS: the app is asked to open <paramref name="address"/>, a link of a scheme its <c>Info.plist</c> names
+    /// (<c>CFBundleURLTypes</c>) or a file of a type it names, as a <c>file://</c> address. It comes here while the app
+    /// runs and as it's started for one, soon after <see cref="OnStart"/>; Windows and Linux start the app with the
+    /// address on its command line instead. The window renders again after it, and is shown if the app shows it. Any
+    /// page can open a link, so what one says is no more to be trusted than what a stranger typed.
+    /// </summary>
+    public virtual void OnOpenRequested(UiContext ui, string address)
+    {
+    }
+
+    private string _opening = ""; // the pieces of an address so far
+
+    internal void HearOpen(UiContext ui, in PlatformEvent platformEvent)
+    {
+        _opening += PlatformEvent.GetText(in platformEvent).ToString();
+        if (platformEvent.Continued)
+        {
+            return;
+        }
+
+        string address = _opening;
+        _opening = "";
+        OnOpenRequested(ui, address);
+        RenderAgain();
+    }
+
     /// <summary>Renders again after what the app decided outside a command (a close it refused).</summary>
     internal virtual void RenderAgain()
     {
