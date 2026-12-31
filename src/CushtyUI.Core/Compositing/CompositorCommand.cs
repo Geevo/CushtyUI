@@ -1,6 +1,7 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
 using CushtyUI.Motion;
+using CushtyUI.Text;
 
 namespace CushtyUI.Compositing;
 
@@ -533,30 +534,25 @@ internal struct CompositorCommand
     /// <summary>The most glyphs one <see cref="CommandKind.TextGlyphs"/> holds.</summary>
     public const int MaxGlyphs = 3;
 
-    /// <summary>No glyphs yet of a run's line with its baseline at <paramref name="y"/>.</summary>
-    public static CompositorCommand Glyphs(int id, float y) =>
-        new() { Kind = CommandKind.TextGlyphs, VisualId = id, Value = new(0, 0, 0, y) };
-
     /// <summary>
-    /// Adds a glyph to a <see cref="CommandKind.TextGlyphs"/>, which has no time or bounce: their room holds the
-    /// glyphs' ids. Not the spring's duration, which reduced motion sets to 0 on its way.
+    /// Up to <see cref="MaxGlyphs"/> glyphs of a run on one line, from where their text's box starts. It has no time
+    /// or bounce: their room holds the glyphs' ids. Not the spring's duration, which reduced motion sets to 0 on its
+    /// way. Made whole: filling one a glyph at a time and then copying it took far longer.
     /// </summary>
-    public void AddGlyph(uint glyph, float x)
+    public static CompositorCommand Glyphs(int id, ReadOnlySpan<LayoutGlyph> glyphs, float x, float y)
     {
-        switch (GlyphCount)
+        ref readonly LayoutGlyph first = ref glyphs[0];
+        LayoutGlyph second = glyphs.Length > 1 ? glyphs[1] : default;
+        LayoutGlyph third = glyphs.Length > 2 ? glyphs[2] : default;
+        return new CompositorCommand
         {
-            case 0:
-                Time = BitConverter.UInt64BitsToDouble(glyph);
-                break;
-            case 1:
-                Time = BitConverter.UInt64BitsToDouble(BitConverter.DoubleToUInt64Bits(Time) | ((ulong)glyph << 32));
-                break;
-            default:
-                SpringBounce = BitConverter.UInt32BitsToSingle(glyph);
-                break;
-        }
-
-        Value[GlyphCount++] = x;
+            Kind = CommandKind.TextGlyphs,
+            VisualId = id,
+            Value = new Vector4(x + first.X, x + second.X, x + third.X, y + first.Y),
+            Time = BitConverter.UInt64BitsToDouble(first.Glyph | ((ulong)second.Glyph << 32)),
+            SpringBounce = BitConverter.UInt32BitsToSingle(third.Glyph),
+            GlyphCount = (byte)glyphs.Length,
+        };
     }
 
     /// <summary>The id of one of a <see cref="CommandKind.TextGlyphs"/>' glyphs; its x is in Value.</summary>

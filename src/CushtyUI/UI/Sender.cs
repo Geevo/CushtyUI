@@ -1,4 +1,5 @@
 using CushtyUI.Compositing;
+using CushtyUI.Text;
 
 namespace CushtyUI;
 
@@ -30,35 +31,46 @@ internal sealed class Sender(ICompositorSink sink)
     /// <summary>A size no less than <paramref name="size"/> in whole device pixels.</summary>
     public float RoundUp(float size) => MathF.Ceiling(size * PixelScale) / PixelScale;
 
-    // The glyphs of a run added since the last command with some went.
-    private CompositorCommand _glyphs;
-
     /// <summary>
-    /// Adds a glyph to the run <paramref name="visual"/> is being sent, in its text colour. It goes with those after
-    /// it on its line: <see cref="EndGlyphs"/> sends the last.
+    /// Sends <paramref name="visual"/> the glyphs of its run in its text colour, as many of a line to a command as it
+    /// holds, from where their text's box starts.
     /// </summary>
-    public void AddGlyph(int visual, uint glyph, float x, float y)
+    public void Glyphs(int visual, ReadOnlySpan<LayoutGlyph> glyphs, float x, float y)
     {
-        if (_glyphs.GlyphCount == CompositorCommand.MaxGlyphs || (_glyphs.GlyphCount > 0 && _glyphs.Value.W != y))
+        int start = 0;
+        while (start < glyphs.Length)
         {
-            EndGlyphs();
-        }
+            int end = start + 1;
+            int most = Math.Min(glyphs.Length, start + CompositorCommand.MaxGlyphs);
+            while (end < most && glyphs[end].Y == glyphs[start].Y)
+            {
+                end++;
+            }
 
-        if (_glyphs.GlyphCount == 0)
-        {
-            _glyphs = CompositorCommand.Glyphs(visual, y);
+            Send(CompositorCommand.Glyphs(visual, glyphs[start..end], x, y));
+            start = end;
         }
-
-        _glyphs.AddGlyph(glyph, x);
     }
 
-    /// <summary>The run's last glyph was added.</summary>
-    public void EndGlyphs()
+    /// <summary>Sends those of a text's <paramref name="glyphs"/> a run has, in <paramref name="order"/>.</summary>
+    public void Glyphs(int visual, ReadOnlySpan<LayoutGlyph> glyphs, ReadOnlySpan<int> order, float x, float y)
     {
-        if (_glyphs.GlyphCount > 0)
+        Span<LayoutGlyph> together = stackalloc LayoutGlyph[CompositorCommand.MaxGlyphs];
+        int count = 0;
+        foreach (int glyph in order)
         {
-            Send(_glyphs);
-            _glyphs.GlyphCount = 0;
+            if (count == together.Length || (count > 0 && glyphs[glyph].Y != together[0].Y))
+            {
+                Send(CompositorCommand.Glyphs(visual, together[..count], x, y));
+                count = 0;
+            }
+
+            together[count++] = glyphs[glyph];
+        }
+
+        if (count > 0)
+        {
+            Send(CompositorCommand.Glyphs(visual, together[..count], x, y));
         }
     }
 
