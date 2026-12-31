@@ -32,7 +32,8 @@ internal sealed unsafe class LinuxTray : SystemTray
     private readonly Thread? _thread;
     private readonly int _wakeFd = -1;
     private readonly string _id;
-    private int[] _waitedOn = []; // each connection's descriptor, for the thread
+    private readonly List<DBusConnection> _followed = []; // those the thread was last given
+    private int[] _waitedOn = []; // each one's descriptor, for the thread
     private volatile bool _pending, _stopped;
     private string? _watcher; // the connection that is the watcher, null with none
     private bool _hasTray;
@@ -231,33 +232,55 @@ internal sealed unsafe class LinuxTray : SystemTray
         return _reader.Type == DBusType.Boolean && _reader.Bool();
     }
 
-    // Gives the thread the connections there are now, waking it when they aren't those it waits on.
+    // Gives the thread the connections there are now, waking it when they aren't those it waits on. Told apart by the
+    // connection, not its descriptor: a new one takes the number of one just closed, which the thread still waits on.
     private void FollowConnections()
     {
-        if (_bus == null)
+        if (_bus == null || IsFollowed())
         {
             return;
         }
 
-        List<int> open = [];
-        if (_bus.IsConnected)
+        _followed.Clear();
+        for (int index = -1; index < Entries.Count; index++)
         {
-            open.Add(_bus.Handle);
-        }
-
-        foreach (TrayEntry entry in Entries)
-        {
-            if (entry.Shown is StatusNotifierItem { Bus.IsConnected: true } item)
+            if (Connection(index) is { } connection)
             {
-                open.Add(item.Bus.Handle);
+                _followed.Add(connection);
             }
         }
 
-        if (!open.SequenceEqual(_waitedOn))
+        Volatile.Write(ref _waitedOn, [.. _followed.Select(static connection => connection.Handle)]);
+        WakeThread();
+    }
+
+    // Asked after every batch, so it allocates nothing.
+    private bool IsFollowed()
+    {
+        int followed = 0;
+        for (int index = -1; index < Entries.Count; index++)
         {
-            Volatile.Write(ref _waitedOn, [.. open]);
-            WakeThread();
+            if (Connection(index) is not { } connection)
+            {
+                continue;
+            }
+
+            if (followed == _followed.Count || _followed[followed] != connection)
+            {
+                return false;
+            }
+
+            followed++;
         }
+
+        return followed == _followed.Count;
+    }
+
+    // An icon's open connection, or the tray's own for -1; null for one closed or not opened yet.
+    private DBusConnection? Connection(int index)
+    {
+        DBusConnection? connection = index < 0 ? _bus : (Entries[index].Shown as StatusNotifierItem)?.Bus;
+        return connection is { IsConnected: true } ? connection : null;
     }
 
     private void WakeThread()

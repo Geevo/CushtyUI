@@ -217,6 +217,45 @@ public sealed class LinuxTrayTests
         await Assert.That(desktop.IsOnTheBus(host, first)).IsTrue();
         await Assert.That(desktop.IsOnTheBus(host, second)).IsFalse();
     }
+
+    // The new icon's connection takes the number of the one that closed, so the thread went on waiting on that: the
+    // old icon stayed in the tray and the new one answered nothing.
+    [Test]
+    public async Task AnIconInPlaceOfAnotherAnswersAndTheOtherLeaves()
+    {
+        using TrayDesktop desktop = Desktop();
+        var app = new TrayApp();
+        using HeadlessHost host = Open(app, desktop);
+        string first = desktop.WaitForItem(host, 1);
+        await Task.Delay(100); // the thread is waiting on it
+        (app.Hidden, app.Two) = (true, true);
+        app.RenderNow();
+        host.Pump();
+        string second = desktop.WaitForItem(host, 2);
+        string title = desktop.Ask(host, second, "/StatusNotifierItem", Properties, "Get", Item, "Title");
+        await Assert.That(title).IsEqualTo("Level");
+        await Assert.That(desktop.IsOnTheBus(host, first)).IsFalse();
+    }
+
+    // The app's loop asks after every batch, each frame of an animation too.
+    [Test]
+    [NotInParallel] // allocation counters: a GC triggered by a parallel test skews the per-thread count
+    public async Task AFrameWithNothingNewForTheTrayAllocatesNothingThere()
+    {
+        using TrayDesktop desktop = Desktop();
+        var tray = new LinuxTray(static () => { }, desktop.Address);
+        using var host = new HeadlessHost(new TrayApp(), new HeadlessOptions { Tray = tray, Render = false });
+        desktop.WaitForItem(host, 1);
+        tray.AfterCommit();
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int frame = 0; frame < 100; frame++)
+        {
+            tray.AfterCommit();
+        }
+
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        await Assert.That(allocated).IsEqualTo(0);
+    }
 }
 
 /// <summary>A value passed as a D-Bus variant.</summary>
