@@ -31,7 +31,8 @@ doesn't compile answers with the error. `--ask 'restart'` starts its data afresh
 
 When it works, keep it as a test: `--ask 'save tests/invite.txt'` writes the clicks, keys and `expect` lines the session
 ran since the app started, once they have worked from a fresh start. `dotnet run -- --headless tests/invite.txt` runs it
-again and exits with 1 when it fails. A test is only as good as its `expect` lines.
+again and exits with 1 when it fails. A test is only as good as its `expect` lines, and it holds what was typed, so
+type no real password.
 
 `dotnet build -v:q -nologo` prints the errors and little else. The same by hand, the app reading commands appended to a
 file (each echoed in the log with `ok` or `error:` after it, about 0.1 s a command, `quit` ends it):

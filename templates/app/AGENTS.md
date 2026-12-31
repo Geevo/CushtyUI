@@ -16,12 +16,14 @@ rather than reading it whole.
 3. Before you finish: `--ask 'sweep'` checks every size, light and dark, and `--ask 'theme light; shot shot.png'`
    takes a picture: look at it. An edit keeps the data the page holds:
    `--ask 'restart; check'` starts the app again with what it starts with. `--ask 'quit'` ends the session.
-   Keep what works as a test: `--ask 'save tests/add-milk.txt'` writes the clicks, keys and `expect` lines since the app
-   started, once they have worked from a fresh start. `dotnet run -- --headless tests/add-milk.txt` runs it again and
-   exits with 1 when it fails.
-4. What a call takes is a line in the package's `docs/calls.txt` (`~/.nuget/packages/cushtyui/<version>/docs/`): `grep "^Confirm(" calls.txt`, `grep "^Scroll" calls.txt` for a setting
+4. Keep what works as a test. Do what a person would, say what should be there, and save it:
+   `--ask 'click "Add"; expect "Milk" present; save tests/add-milk.txt'`. The file holds the clicks, keys and `expect`
+   lines that worked since the app started, one command a line, and is written once they have worked again from a fresh
+   start. `dotnet run -- --headless tests/add-milk.txt` runs it and exits with 1 when it fails: run the saved ones
+   after a change. A script with no `expect` checks very little. It holds what was typed, so type no real password.
+5. What a call takes is a line in the package's `docs/calls.txt` (`~/.nuget/packages/cushtyui/<version>/docs/`): `grep "^Confirm(" calls.txt`, `grep "^Scroll" calls.txt` for a setting
    chained after an element.
-5. To film the app for a README or a release, write what a person would do in `demo.txt`, one command a line, and
+6. To film the app for a README or a release, write what a person would do in `demo.txt`, one command a line, and
    `dotnet run -- --headless demo.txt` makes the video (it needs ffmpeg on the PATH):
    `size 640 360`, `scale 2`, `record demo.mp4`, `advance 0.5`, `click "Name"`, `type "Oat milk" over=1.2`,
    `click "Add"`, `advance 1`, `record stop`. Pick a size the page fills. What comes before `record` isn't filmed: add
@@ -30,10 +32,10 @@ rather than reading it whole.
    follows the film when it is given the window's clock: `await Task.Delay(TimeSpan.FromSeconds(5), Context.Clock)`.
    Look at the result, up to 10 s of it in one picture:
    `ffmpeg -v error -y -i demo.mp4 -vf "fps=2,scale=426:-1,tile=4x5" -frames:v 1 sheet.png`.
-6. `dotnet publish` leaves the developer tools out of the app: `--headless`, `--live` and the Ctrl+Shift+I inspector work
+7. `dotnet publish` leaves the developer tools out of the app: `--headless`, `--live` and the Ctrl+Shift+I inspector work
    in what `dotnet run` and `dotnet build` make. To test or measure the published app itself, publish it with
    `-p:CushtyDevTools=true`; ship one published without it.
-7. To benchmark the app, publish it with `-p:CushtyDevTools=true` and turn motion off, `Motion = MotionMode.Off` in its constructor: by default each
+8. To benchmark the app, publish it with `-p:CushtyDevTools=true` and turn motion off, `Motion = MotionMode.Off` in its constructor: by default each
    change glides for about 0.4 s, drawn at every refresh of the screen, so the gliding is what gets timed.
 
 ## A page

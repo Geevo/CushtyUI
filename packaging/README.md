@@ -50,12 +50,24 @@ public sealed partial class HelloApp : App
 }
 ```
 
-`dotnet run` starts it. `dotnet publish -r win-x64` makes one executable, which
-needs the C++ build tools NativeAOT asks for. Publishing leaves out the developer tools (`--headless`, `--live`, the
-Ctrl+Shift+I inspector), which `dotnet run` and `dotnet build` have: to debug the published app itself, add
-`-p:CushtyDevTools=true`. Every layout call, control, colour and script command is in
+`dotnet run` starts it. Every layout call, control, colour and script command is in
 `docs/cushtyui.md` in this package (the first build prints its path): search it rather than reading it whole.
 `docs/calls.txt` has a line for each call, with what it takes.
+
+## Publishing
+
+`dotnet publish -r win-x64` (or `linux-x64`, `osx-arm64`) makes one executable, which needs the C++ build tools
+NativeAOT asks for. **It leaves the developer tools out**: the headless script (`--headless`), the script for the real
+window (`--live`) and the inspector (Ctrl+Shift+I).
+
+| How it's built | Developer tools |
+|---|---|
+| `dotnet run`, `dotnet build`, with `-c Release` too | in |
+| `dotnet publish` | **left out** |
+| `dotnet publish -p:CushtyDevTools=true` | in, to debug the published app |
+| `<CushtyDevTools>false</CushtyDevTools>` in the project | left out of every build |
+
+A published app asked for one says it isn't there and how to publish with it, and exits with code 2.
 
 ## The loop
 
@@ -69,12 +81,14 @@ Ctrl+Shift+I inspector), which `dotnet run` and `dotnet build` have: to debug th
 3. Before you finish: `--ask 'sweep'` checks every size, light and dark, and `--ask 'theme light; shot shot.png'`
    takes a picture: look at it. An edit keeps the data the page holds:
    `--ask 'restart; check'` starts the app again with what it starts with. `--ask 'quit'` ends the session.
-   Keep what works as a test: `--ask 'save tests/add-milk.txt'` writes the clicks, keys and `expect` lines since the app
-   started, once they have worked from a fresh start. `dotnet run -- --headless tests/add-milk.txt` runs it again and
-   exits with 1 when it fails.
-4. What a call takes is a line in `docs/calls.txt` in this package: `grep "^Confirm(" calls.txt`, `grep "^Scroll" calls.txt` for a setting
+4. Keep what works as a test. Do what a person would, say what should be there, and save it:
+   `--ask 'click "Add"; expect "Milk" present; save tests/add-milk.txt'`. The file holds the clicks, keys and `expect`
+   lines that worked since the app started, one command a line, and is written once they have worked again from a fresh
+   start. `dotnet run -- --headless tests/add-milk.txt` runs it and exits with 1 when it fails: run the saved ones
+   after a change. A script with no `expect` checks very little. It holds what was typed, so type no real password.
+5. What a call takes is a line in `docs/calls.txt` in this package: `grep "^Confirm(" calls.txt`, `grep "^Scroll" calls.txt` for a setting
    chained after an element.
-5. To film the app for a README or a release, write what a person would do in `demo.txt`, one command a line, and
+6. To film the app for a README or a release, write what a person would do in `demo.txt`, one command a line, and
    `dotnet run -- --headless demo.txt` makes the video (it needs ffmpeg on the PATH):
    `size 640 360`, `scale 2`, `record demo.mp4`, `advance 0.5`, `click "Name"`, `type "Oat milk" over=1.2`,
    `click "Add"`, `advance 1`, `record stop`. Pick a size the page fills. What comes before `record` isn't filmed: add
