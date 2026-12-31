@@ -1,6 +1,7 @@
 using System.Numerics;
 using CushtyUI.Compositing;
 using CushtyUI.Hosting;
+using CushtyUI.Text;
 using CushtyUI.Text.FreeType;
 
 namespace CushtyUI.Tests;
@@ -21,21 +22,47 @@ public class GlyphBatchTests
     }
 
     [Test]
-    public async Task ACommandGivesBackTheGlyphsAddedToIt()
+    [Arguments(1)]
+    [Arguments(2)]
+    [Arguments(3)]
+    public async Task ACommandGivesBackTheGlyphsPutInIt(int count)
     {
-        uint[] glyphs = [7, 0xFFFF_FFFF, 0x7FA0_0001]; // the last two would be NaNs, read as numbers
-        CompositorCommand command = CompositorCommand.Glyphs(5, 12.5f);
-        for (int i = 0; i < glyphs.Length; i++)
-        {
-            command.AddGlyph(glyphs[i], i * 10);
-        }
+        uint[] ids = [7, 0xFFFF_FFFF, 0x7FA0_0001]; // the last two would be NaNs, read as numbers
+        LayoutGlyph[] glyphs =
+            [.. ids.Take(count).Select((id, i) => new LayoutGlyph { Glyph = id, X = i * 10, Y = 8 })];
+        CompositorCommand command = CompositorCommand.Glyphs(5, glyphs, x: 100, y: 4.5f);
 
-        await Assert.That((int)command.GlyphCount).IsEqualTo(CompositorCommand.MaxGlyphs);
-        await Assert.That(command.Value).IsEqualTo(new Vector4(0, 10, 20, 12.5f));
-        for (int i = 0; i < glyphs.Length; i++)
+        await Assert.That((int)command.GlyphCount).IsEqualTo(count);
+        await Assert.That(command.Value.W).IsEqualTo(12.5f);
+        for (int i = 0; i < count; i++)
         {
-            await Assert.That(command.GlyphAt(i)).IsEqualTo(glyphs[i]);
+            await Assert.That(command.GlyphAt(i)).IsEqualTo(ids[i]);
+            await Assert.That(command.Value[i]).IsEqualTo(100f + (i * 10));
         }
+    }
+
+    // Seven glyphs of one line and two of the next are three commands and one: a command's glyphs share a baseline.
+    // A run in another order (a paragraph's span) goes in that order.
+    [Test]
+    public async Task GlyphsGoThreeToACommandAndNeverTwoLinesInOne()
+    {
+        const int Lines = 7;
+        LayoutGlyph[] glyphs =
+            [.. Enumerable.Range(0, 9).Select(i => new LayoutGlyph { Glyph = 1, X = i, Y = i < Lines ? 10 : 20 })];
+        int[] backwards = [.. Enumerable.Range(0, glyphs.Length).Reverse()];
+        var sink = new RecordingSink();
+        var sender = new Sender(sink);
+        sender.Send(CompositorCommand.Create(1, 0));
+        sender.Send(CompositorCommand.Text(1, glyphs.Length, 0, 12, 0));
+        sender.Glyphs(1, glyphs, 100, 0);
+        await Assert.That(sink.Count(CommandKind.TextGlyphs)).IsEqualTo(4);
+        await Assert.That(sink.Compositor.GetGlyphAt(1, 8)).IsEqualTo(new Vector2(108, 20));
+
+        sender.Send(CompositorCommand.Text(1, glyphs.Length, 0, 12, 0));
+        sender.Glyphs(1, glyphs, backwards, 100, 0);
+        await Assert.That(sink.Count(CommandKind.TextGlyphs)).IsEqualTo(8);
+        await Assert.That(sink.Compositor.GetGlyphAt(1, 0)).IsEqualTo(new Vector2(108, 20));
+        await Assert.That(sink.Compositor.GetGlyphAt(1, 8)).IsEqualTo(new Vector2(100, 10));
     }
 
     // Reduced motion takes the spring off every command on its way, and a glyph kept there went with it.

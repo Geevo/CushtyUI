@@ -1891,13 +1891,7 @@ internal sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree
         {
             int count = layout.Place(Shaper, box.Z, box.W, ref _placed, ref _lineEnds);
             Send(CompositorCommand.Text(index + 1, count, layout.Style.Font.Value, layout.Style.Size, Now));
-            for (int i = 0; i < count; i++)
-            {
-                ref LayoutGlyph glyph = ref _placed[i];
-                _sender.AddGlyph(index + 1, glyph.Glyph, box.X + glyph.X, box.Y + glyph.Y);
-            }
-
-            _sender.EndGlyphs();
+            _sender.Glyphs(index + 1, _placed.AsSpan(0, count), box.X, box.Y);
         }
 
         node.HasSentText = true;
@@ -1982,14 +1976,7 @@ internal sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree
 
             TextRun run = runIndex < runs ? layout.Runs[runIndex] : default;
             Send(CompositorCommand.Text(child + 1, to - from, run.Font.Value, run.Size, Now));
-            for (int j = from; j < to; j++)
-            {
-                ref LayoutGlyph glyph = ref _placed[_runOrder[j]];
-                _sender.AddGlyph(child + 1, glyph.Glyph, box.X + glyph.X, box.Y + glyph.Y);
-            }
-
-            _sender.EndGlyphs();
-
+            _sender.Glyphs(child + 1, _placed, _runOrder.AsSpan(from, to - from), box.X, box.Y);
             SendSpanRects(child, runIndex, run, from, to, lines, box, dy);
             span.HasSentText = true;
         }
@@ -1997,13 +1984,7 @@ internal sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree
         int own = runs == 0 ? 0 : _runCounts[runs - 1];
         int ownCount = count - own;
         Send(CompositorCommand.Text(node + 1, ownCount, layout.Style.Font.Value, layout.Style.Size, Now));
-        for (int j = own; j < count; j++)
-        {
-            ref LayoutGlyph glyph = ref _placed[_runOrder[j]];
-            _sender.AddGlyph(node + 1, glyph.Glyph, box.X + glyph.X, box.Y + glyph.Y);
-        }
-
-        _sender.EndGlyphs();
+        _sender.Glyphs(node + 1, _placed, _runOrder.AsSpan(own, ownCount), box.X, box.Y);
     }
 
     /// <summary>
