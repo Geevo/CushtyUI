@@ -23,6 +23,7 @@ internal static partial class MacCases
         {
             nameof(PagesApp) => new PagesApp(),
             nameof(SecondWindowApp) => new SecondWindowApp(),
+            nameof(FixedWindowApp) => new FixedWindowApp(),
             nameof(TerminatedApp) => new TerminatedApp(),
             nameof(SessionEndApp) => new SessionEndApp(),
             nameof(BackgroundApp) => new BackgroundApp(),
@@ -119,6 +120,31 @@ internal static partial class MacCases
             window.Close();
             await Task.Delay(1000);
             _state = layer.State;
+            Quit();
+        }
+    }
+
+    // A window the person can't resize, given another size by the app.
+    private sealed partial class FixedWindowApp : CaseApp
+    {
+        private string _seen = "";
+
+        public FixedWindowApp() => Post(ResizeCommand);
+
+        public override string Answer() => _seen;
+
+        protected override void Render() => Text("Main");
+
+        [Command]
+        private async void Resize()
+        {
+            var options = new WindowOptions { Title = "Fixed", Width = 300, Height = 200, Resizable = false };
+            AppWindow window = OpenWindow(new SecondApp(), options);
+            await Task.Delay(1000);
+            WindowState state = window.State;
+            window.Bounds = new WindowBounds(null, null, 360, 240);
+            await Task.Delay(500);
+            _seen = $"{state}, {window.Bounds.Width} by {window.Bounds.Height}";
             Quit();
         }
     }

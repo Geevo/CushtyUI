@@ -737,7 +737,9 @@ internal sealed unsafe partial class CocoaWindow : IPlatformWindow
 
     private bool IsFullScreen => (Objc.Send(_window, Objc.Sel("styleMask")) & (nint)FullScreenMask) != 0;
 
-    public bool IsMaximized => IsShown && !IsFullScreen && Objc.SendBool(_window, Objc.Sel("isZoomed"));
+    // AppKit says every window the person can't resize is zoomed, whatever its size.
+    public bool IsMaximized =>
+        IsShown && _resizable && !IsFullScreen && Objc.SendBool(_window, Objc.Sel("isZoomed"));
 
     public bool IsResizing => _resizing;
 
