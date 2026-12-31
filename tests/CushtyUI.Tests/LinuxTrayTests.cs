@@ -213,9 +213,10 @@ public sealed class LinuxTrayTests
         string first = desktop.Items[0], second = desktop.Items[1];
         app.Two = false;
         app.RenderNow();
-        host.Pump();
+
+        // The bus drops a name once it has read that its connection closed, which may be after it answers us.
+        desktop.PumpUntil(host, () => !desktop.IsOnTheBus(host, second));
         await Assert.That(desktop.IsOnTheBus(host, first)).IsTrue();
-        await Assert.That(desktop.IsOnTheBus(host, second)).IsFalse();
     }
 
     // The new icon's connection takes the number of the one that closed, so the thread went on waiting on that: the
