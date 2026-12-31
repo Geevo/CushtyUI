@@ -23,6 +23,20 @@ Running `dotnet run --project samples/Gallery` there and saying what looks or fe
 5. If the change is meant to be fast or allocation-free, measure it on a published NativeAOT build and say what you
    measured.
 
+### Features nobody uses are trimmed out
+
+Every feature is on by default, and the NativeAOT compiler trims out what an app doesn't use. Make a best effort to
+write a new feature so that it can be trimmed, where it makes sense: a few KB is little alone, but it adds up when every
+app carries it. If trimming it would make the code harder to follow for a small saving, leave it and say so in the pull
+request.
+
+- The compiler keeps any code it can see a call to, even behind an `if` that is never true. So the way into a feature is
+  best as something only the app writes, such as an option it sets or an object it creates.
+- `DesktopOptions.Icon` is an example: only setting it brings in the image decoders, so an app with no icon or images
+  has none.
+- To check, publish an app that doesn't use the feature with NativeAOT, with and without your change, and compare the
+  two sizes. Put both in the pull request.
+
 Commit messages are a short subject line, then at most a few lines on what changed and what was measured.
 
 ## Releasing
