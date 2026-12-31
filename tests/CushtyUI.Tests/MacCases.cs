@@ -1,5 +1,6 @@
 using System.Runtime.Versioning;
 using CushtyUI.Hosting;
+using CushtyUI.Platform.Cocoa;
 
 namespace CushtyUI.Tests;
 
@@ -19,6 +20,7 @@ internal static partial class MacCases
             nameof(MinimizedApp) => new MinimizedApp(),
             nameof(LockedApp) => new LockedApp(),
             nameof(HiddenApp) => new HiddenApp(),
+            nameof(MenuWordsApp) => new MenuWordsApp(),
             nameof(HiddenAgainApp) => new HiddenAgainApp(),
             nameof(HiddenFullScreenApp) => new HiddenFullScreenApp(),
             nameof(TrayIconApp) => new TrayIconApp(),
@@ -26,7 +28,7 @@ internal static partial class MacCases
         };
         int exit = DesktopHost.Run(
             app, new WindowOptions { Title = name, Width = 480, Height = 320 },
-            new DesktopOptions { LiveStats = false });
+            new DesktopOptions { LiveStats = false, MacMenuWords = app is MenuWordsApp menus ? menus.Word : null });
         return exit == 0 ? app.Answer() : $"exit {exit}";
     }
 
@@ -228,6 +230,42 @@ internal static partial class MacCases
             MacObject.TellLocked(false);
             await Task.Delay(1000);
             await Count();
+            Quit();
+        }
+    }
+
+    // Has an Edit menu of its own and words for the system's menus, in Turkish.
+    private sealed partial class MenuWordsApp : CaseApp
+    {
+        private string _menus = "";
+
+        public MenuWordsApp() => Post(ReadCommand);
+
+        public string? Word(string english) => english switch
+        {
+            "Quit {app}" => "{app} Uygulamasından Çık",
+            "Edit" => "Düzen",
+            "Window" => "Pencere",
+            _ => null,
+        };
+
+        public override string Answer() => _menus;
+
+        protected override void Render()
+        {
+            using (MenuBar())
+            {
+                using (MenuTitle("Düzen", false, ReadCommand))
+                {
+                }
+            }
+        }
+
+        [Command]
+        private async void Read()
+        {
+            await Task.Delay(1000);
+            _menus = MacObject.Menus().Replace(CocoaApp.AppName, "App", StringComparison.Ordinal);
             Quit();
         }
     }

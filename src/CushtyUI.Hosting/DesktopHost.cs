@@ -5,6 +5,7 @@ using CushtyUI.Diagnostics;
 using CushtyUI.Imaging;
 using CushtyUI.Motion;
 using CushtyUI.Platform;
+using CushtyUI.Platform.Cocoa;
 using CushtyUI.Platform.Linux;
 using CushtyUI.Text.FreeType;
 
@@ -112,6 +113,11 @@ public static class DesktopHost
         if (options.AppId != null)
         {
             DesktopPlatform.SetAppId(options.AppId); // read as each window opens
+        }
+
+        if (OperatingSystem.IsMacOS() && DesktopPlatform.UsesCocoa && options.MacMenuWords is { } words)
+        {
+            CocoaMenus.SetWords(words);
         }
 
         var clock = new SystemAnimationClock();

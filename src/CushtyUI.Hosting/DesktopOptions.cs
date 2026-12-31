@@ -71,6 +71,14 @@ public sealed record DesktopOptions
     public bool WatchShutdown { get; init; }
 
     /// <summary>
+    /// macOS: the app's own words, in its language, for the menus CushtyUI puts in the menu bar. Given each in English
+    /// ("Quit {app}", "Hide Others", "Edit", "Copy"), it returns the app's, with <c>{app}</c> where the app's name
+    /// goes, or null to leave it. An app's own menu called what this returns for "Edit" takes the place of CushtyUI's.
+    /// Asked as the app starts and again when the titles of its own menus change, as they do with the language.
+    /// </summary>
+    public Func<string, string?>? MacMenuWords { get; init; }
+
+    /// <summary>
     /// The language the app shows, a tag such as <c>fr</c>, whatever the system's: its <c>Strings</c> keys in the
     /// best match it ships. Null, the default, takes the system's preferred language (none under <c>--headless</c>,
     /// whose pages show the source language until <c>lang</c>); a page changes it later as a bare <c>Language</c>.
