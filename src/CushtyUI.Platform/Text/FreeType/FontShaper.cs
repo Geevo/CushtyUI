@@ -10,7 +10,7 @@ namespace CushtyUI.Text.FreeType;
 /// direction, script and font (falling back to other fonts for characters the requested one lacks), and line-break
 /// opportunities (<see cref="LineBreaker"/>). One instance per thread; allocates nothing once its buffers have grown.
 /// </summary>
-internal sealed unsafe class FontShaper : ITextShaper, IDisposable
+internal sealed unsafe partial class FontShaper : ITextShaper, IDisposable
 {
     private readonly FontLibrary _library;
     private MappedFontFile?[] _files = [];
@@ -408,7 +408,11 @@ internal sealed unsafe class FontShaper : ITextShaper, IDisposable
     }
 
     /// <summary>See <see cref="FontLibrary.RefreshFallbacks"/>.</summary>
-    public bool RefreshFonts() => _library.RefreshFallbacks();
+    public bool RefreshFonts()
+    {
+        ForgetLetters();
+        return _library.RefreshFallbacks();
+    }
 
     // emojiFonts: true = only emoji fonts, false = only other fonts, null = any.
     private int ScanFallbacks(uint codepoint, bool? emojiFonts)
@@ -518,7 +522,7 @@ internal sealed unsafe class FontShaper : ITextShaper, IDisposable
     public int Shape(
         ReadOnlySpan<char> text, ReadOnlySpan<TextRun> runs, TextDirection direction, ref ShapedGlyph[] glyphs)
     {
-        if (runs.Length != 1 || text.IsEmpty || text.Length > ShapeCache.MaxText)
+        if (runs.Length != 1 || text.IsEmpty)
         {
             return ShapeText(text, runs, direction, ref glyphs);
         }
@@ -526,8 +530,26 @@ internal sealed unsafe class FontShaper : ITextShaper, IDisposable
         if (_cacheGeneration != _library.Generation || _cacheFonts != _library.Count)
         {
             _cache.Clear();
+            ForgetLetters();
             _cacheGeneration = _library.Generation;
             _cacheFonts = _library.Count;
+        }
+
+        int letterStyle = -1;
+        if (direction != TextDirection.RightToLeft && TryPlace(text, in runs[0], ref glyphs, out letterStyle))
+        {
+            return text.Length;
+        }
+
+        if (text.Length > ShapeCache.MaxText)
+        {
+            int length = ShapeText(text, runs, direction, ref glyphs);
+            if (letterStyle >= 0)
+            {
+                LearnLetters(text, letterStyle);
+            }
+
+            return length;
         }
 
         TextRun run = Faces is null ? runs[0] : WithFace(runs[0]);
@@ -540,6 +562,11 @@ internal sealed unsafe class FontShaper : ITextShaper, IDisposable
 
         int count = ShapeText(text, runs, direction, ref glyphs);
         _cache.Add(text, run, fallbacks, direction, glyphs.AsSpan(0, count), LastParagraphRtl);
+        if (letterStyle >= 0)
+        {
+            LearnLetters(text, letterStyle);
+        }
+
         return count;
     }
 

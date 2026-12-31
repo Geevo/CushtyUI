@@ -447,6 +447,9 @@ internal sealed class ShapePlan
         }
     }
 
+    /// <summary>The lookups the plan applies, GSUB's (0) or GPOS's (1), in order.</summary>
+    internal ReadOnlySpan<LookupMap> Lookups(int table) => _lookups[table];
+
     // hb_ot_map_t::apply.
     private void Apply(int tableIndex, ShapingFont font, ShapingBuffer buffer)
     {

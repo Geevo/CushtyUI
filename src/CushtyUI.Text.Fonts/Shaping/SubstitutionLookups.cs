@@ -125,26 +125,33 @@ internal static class SubstitutionLookups
 
     private static bool Single(ref ApplyContext context, int subtable, int index)
     {
-        ReadOnlySpan<byte> data = context.Data;
         uint glyph = context.Buffer.Info[context.Buffer.Index].Codepoint;
-        int format = OpenType.U16(data, subtable);
-        switch (format)
+        if (!TrySubstitute(context.Data, subtable, index, glyph, out uint substitute))
+        {
+            return false;
+        }
+
+        context.ReplaceGlyph(substitute);
+        return true;
+    }
+
+    /// <summary>What a single substitution at <paramref name="subtable"/> makes of a glyph it covers.</summary>
+    public static bool TrySubstitute(
+        ReadOnlySpan<byte> data, int subtable, int index, uint glyph, out uint substitute)
+    {
+        substitute = glyph;
+        switch (OpenType.U16(data, subtable))
         {
             case 1:
                 {
                     uint delta = unchecked((uint)OpenType.S16(data, subtable + 4));
-                    context.ReplaceGlyph(unchecked(glyph + delta) & 0xFFFF);
+                    substitute = unchecked(glyph + delta) & 0xFFFF;
                     return true;
                 }
 
-            case 2:
+            case 2 when index < OpenType.U16(data, subtable + 4):
                 {
-                    if (index >= OpenType.U16(data, subtable + 4))
-                    {
-                        return false;
-                    }
-
-                    context.ReplaceGlyph(OpenType.U16(data, subtable + 6 + (index * 2)));
+                    substitute = OpenType.U16(data, subtable + 6 + (index * 2));
                     return true;
                 }
 
@@ -540,14 +547,7 @@ internal static class ContextLookups
         for (int i = 1; i < count; i++)
         {
             uint value = OpenType.U16(data, input + ((i - 1) * 2));
-            bool matches = matcher.Kind switch
-            {
-                MatchKind.Glyph => glyphs[i] == value,
-                MatchKind.Class => (uint)OpenType.Class(data, matcher.Data, glyphs[i]) == value,
-                _ => OpenType.Coverage(data, OpenType.Resolve(matcher.Data, value), glyphs[i])
-                    != OpenType.NotCovered,
-            };
-            if (!matches)
+            if (!matcher.Matches(data, glyphs[i], value))
             {
                 return false;
             }

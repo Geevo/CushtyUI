@@ -3,7 +3,19 @@ using System.Runtime.CompilerServices;
 namespace CushtyUI.Text.Fonts;
 
 /// <summary>A match function and the data it reads, one of the three a chained rule uses.</summary>
-internal readonly record struct Matcher(MatchKind Kind, int Data);
+internal readonly record struct Matcher(MatchKind Kind, int Data)
+{
+    /// <summary>Whether a rule's <paramref name="value"/> is of <paramref name="glyph"/>, outside a buffer.</summary>
+    public bool Matches(ReadOnlySpan<byte> data, uint glyph, uint value)
+    {
+        return Kind switch
+        {
+            MatchKind.Glyph => glyph == value,
+            MatchKind.Class => (uint)OpenType.Class(data, Data, glyph) == value,
+            _ => OpenType.Coverage(data, OpenType.Resolve(Data, value), glyph) != OpenType.NotCovered,
+        };
+    }
+}
 
 /// <summary>
 /// Applies GSUB and GPOS lookups to a buffer: the walk over the buffer, the matching of a rule's input, context and
