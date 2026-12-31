@@ -163,7 +163,7 @@ public abstract partial class UiApp<TMsg>
     private bool InspectorToggled(in PlatformEvent platformEvent)
     {
         const KeyModifiers AnyModifier = KeyModifiers.Ctrl | KeyModifiers.Shift | KeyModifiers.Alt | KeyModifiers.Meta;
-        if (DevTools.IsOn
+        if (DevTools.IsEnabled
             && platformEvent.Kind == PlatformEventKind.KeyDown
             && !platformEvent.Repeat
             && InspectorShortcut

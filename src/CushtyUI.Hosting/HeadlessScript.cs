@@ -167,6 +167,11 @@ public static partial class HeadlessScript
           help all                      this text
           restart                      starts the app again, its data as at a start, in a session --ask keeps;
                                        the window's size and theme and the tabs shown come back
+          save <file.txt>               write what the session did since the app started as a script, a test to run
+                                       again: dotnet run -- --headless file.txt, which exits with 1 when it fails. It
+                                       has each click, key, wait and expect that worked, not what only looked (check,
+                                       find, shot) or failed, and what was typed as it was typed. The app starts again
+                                       to run it first, and it's saved when all of it works; in a session --ask keeps
           quit
         Where several elements have a name, #n after it picks the nth as an error lists them: click "Rename" #2.
         Lines starting with # are comments.
@@ -251,9 +256,14 @@ public static partial class HeadlessScript
         {
             input = Console.In;
         }
-        else
+        else if (File.Exists(source))
         {
             input = File.OpenText(source);
+        }
+        else
+        {
+            Console.WriteLine($"error: there is no script {Path.GetFullPath(source)}");
+            return 1;
         }
 
         using var fonts = FontLibrary.CreateDefault(options.Fonts);
@@ -292,6 +302,7 @@ public static partial class HeadlessScript
                 edits = new LiveEdits(SourceEdits.OfThisApp(building, log), SessionPlace.OfThisApp(), picture)
                 {
                     CanRestart = asked != null,
+                    Steps = asked != null ? SessionSteps.OfThisApp() : null,
                 };
                 // The app started again for an edit reads on from the same pipe.
                 input = Console.IsInputRedirected && asked == null
@@ -365,10 +376,17 @@ public static partial class HeadlessScript
         int result = 0;
         int failed = 0;
         SessionPlace? place = edits?.Place;
+        SessionSteps? steps = edits?.Steps;
         string? next = place?.GoBack(host, output, command => Execute(host, Tokenize(command), TextWriter.Null));
+        if (next == null || !SessionPlace.IsSave(next))
+        {
+            steps?.Begin(place?.Restored ?? []);
+        }
+
         edits?.Remember(host);
         while ((next ?? input.ReadLine()) is { } line)
         {
+            bool waited = next != null;
             next = null;
             lineNumber++;
             string trimmed = line.Trim();
@@ -387,6 +405,7 @@ public static partial class HeadlessScript
             if (edits is { NeedsRestart: true } && trimmed is not ("quit" or "exit"))
             {
                 place?.Wait(trimmed);
+                steps?.Keep();
                 return result;
             }
 
@@ -407,7 +426,8 @@ public static partial class HeadlessScript
                 }
             }
 
-            if (!interactive || echo)
+            // A save that had the app start again was printed when it was asked.
+            if ((!interactive || echo) && !(waited && SessionPlace.IsSave(trimmed)))
             {
                 output.WriteLine("> " + trimmed);
             }
@@ -418,6 +438,7 @@ public static partial class HeadlessScript
                 if (words[0] is "quit" or "exit")
                 {
                     place?.Forget();
+                    steps?.Forget();
                     break;
                 }
 
@@ -433,13 +454,26 @@ public static partial class HeadlessScript
                     output.WriteLine("note: " + behind);
                 }
 
-                Execute(host, words, output);
+                if (words[0] == SessionSteps.Save)
+                {
+                    if (!Save(host, edits, words, waited, output))
+                    {
+                        edits!.Restart(output, trimmed);
+                        return result;
+                    }
+                }
+                else
+                {
+                    Execute(host, words, output);
+                    steps?.Did(trimmed);
+                    place?.Did(trimmed);
+                }
+
                 foreach (string note in host.TakeNotes())
                 {
                     output.WriteLine("note: " + note);
                 }
 
-                place?.Did(trimmed);
                 output.WriteLine("ok");
             }
             catch (ProblemsFound problems)
@@ -449,16 +483,12 @@ public static partial class HeadlessScript
                 failed++;
                 result = 1; // the rest of the script still runs: the shot after a check is what shows the problem
             }
-            catch (Exception error) when (error
-                is InvalidOperationException
-                or ArgumentException
-                or FormatException
-                or IOException
-                or TimeoutException)
+            catch (Exception error) when (IsCommandError(error))
             {
                 string where = interactive ? "" : $"line {lineNumber}: ";
                 output.WriteLine($"error: {where}{error.Message}");
                 failed++;
+                steps?.Failing(trimmed);
                 if (!interactive)
                 {
                     FinishRecording(host, output);
@@ -471,6 +501,7 @@ public static partial class HeadlessScript
             if (host.QuitRequested)
             {
                 place?.Forget();
+                steps?.Forget();
                 result = Math.Max(result, interactive ? 0 : NotRun(input, output, lineNumber));
                 break;
             }
