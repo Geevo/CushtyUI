@@ -11,6 +11,11 @@ namespace CushtyUI.Tests;
 [NotInParallel]
 public class LanguageTests
 {
+    // The controls show some of them and a window's menus others, and those two know nothing of each other.
+    [Test]
+    public async Task OwnWordsAreInTheLibraryAllThatShowsThemIsBuiltOn() =>
+        await Assert.That(typeof(CushtyWords).Assembly == typeof(AppBase).Assembly).IsTrue();
+
     [Test]
     public async Task KeysAndPhrasesShowTheLanguageSet()
     {

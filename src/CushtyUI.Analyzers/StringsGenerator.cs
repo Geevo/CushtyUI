@@ -1134,7 +1134,7 @@ public sealed class StringsGenerator : IIncrementalGenerator
         }
     }
 
-    // CushtyUI's own words (CushtyUI.Components/Words), built into the generator: their keys, as en.txt declares them,
+    // CushtyUI's own words (CushtyUI/Words), built into the generator: their keys, as en.txt declares them,
     // and each language it has them in, written into an app that ships that language.
     private sealed class Framework
     {
