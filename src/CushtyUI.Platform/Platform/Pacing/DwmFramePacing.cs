@@ -284,8 +284,9 @@ internal sealed unsafe partial class DwmFramePacing : IFramePacer, IDisposable
 
         // The last frame's refresh is still to come: this one, however quick, would only take its place. It waits,
         // however long frames take.
-        bool taken = now < _lastShown;
-        bool keepsUp = _lastContinuing && KeepsUp(_work, now - _lastSubmit, _period);
+        bool taken = now < LastTaken;
+        long lastFrame = Math.Max(_lastSubmit, _passedAt);
+        bool keepsUp = _lastContinuing && KeepsUp(_work, now - lastFrame, _period);
         if (PacingSetting.PacingDisabled || (!keepsUp && !taken))
         {
             beforeStart();
@@ -347,11 +348,11 @@ internal sealed unsafe partial class DwmFramePacing : IFramePacer, IDisposable
         _paceThisFrame = false;
         long lead = _work + _margin;
         long now = time;
-        long target = Target(now + lead, _lastShown, _vblank, _period);
+        long target = Target(now + lead, LastTaken, _vblank, _period);
         _aimed = target;
         long millisecond = _frequency / 1000;
         // Never before the last frame's refresh, which a frame quicker than its lead would otherwise beat to it.
-        long start = Math.Max(target - lead, _lastShown);
+        long start = Math.Max(target - lead, LastTaken);
         long wakeApp = start - (AppMarginMs * millisecond);
         bool woken = false;
         while (true)
@@ -415,6 +416,44 @@ internal sealed unsafe partial class DwmFramePacing : IFramePacer, IDisposable
         _frameStart = 0;
         _sampled = 0;
     }
+
+    /// <summary>
+    /// The refresh the frame would have been for passes without one, and the next is for the one after, still one of
+    /// the run. Taken for the first after a rest it started at once, so the page rendered twice together and then
+    /// waited nearly two refreshes.
+    /// </summary>
+    public void PassFrame(long time)
+    {
+        if (_period > 0)
+        {
+            _passedAt = time;
+            _passed = Passed(time, _work + _margin, _vblank, _period);
+        }
+    }
+
+    /// <summary>
+    /// The next frame shows input, and may have the refresh let pass: held for the one after, a click on a page that
+    /// changes nothing but by input came to the screen a refresh later.
+    /// </summary>
+    public void ForgetPassedFrame()
+    {
+        _passedAt = 0;
+        _passed = 0;
+    }
+
+    // When a page was last told to render after a render that changed nothing, and the refresh that let pass (0: none).
+    private long _passedAt;
+    private long _passed;
+
+    // The latest refresh that is spoken for: the last frame's, or one let pass since.
+    private long LastTaken => Math.Max(_lastShown, _passed);
+
+    /// <summary>
+    /// The refresh a page told to render at <paramref name="time"/> passes: the one nearest what a frame started then
+    /// could make, as the page is told when a frame would start.
+    /// </summary>
+    internal static long Passed(long time, long lead, long vblank, long period) =>
+        NextRefresh(time + lead - (period / 2), vblank, period);
 
     public void Dispose()
     {

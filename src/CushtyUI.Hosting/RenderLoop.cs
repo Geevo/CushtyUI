@@ -679,6 +679,17 @@ internal sealed class RenderLoop
                 continue;
             }
 
+            if (_pendingInput != 0)
+            {
+                // Input is shown as soon as it can be: only a page's own next frame waits for a refresh let pass.
+                _passedUntil = 0;
+                _pacer?.ForgetPassedFrame();
+            }
+            else if (_pacer == null && WaitForPassedRefresh())
+            {
+                continue;
+            }
+
             var marks = new FrameMarks
             {
                 AllocBefore = GC.GetAllocatedBytesForCurrentThread(),
@@ -727,7 +738,15 @@ internal sealed class RenderLoop
         bool woken = _snapshot.TakeWakeRequest();
         if (frameWakeIn <= 0 && _snapshot.TakeFrameWake(_queue.Taken))
         {
-            _lastFrameWake = Stopwatch.GetTimestamp();
+            // Counted from when it was due, as the wait before it ends up to a millisecond late: each a refresh after
+            // the one before was, they fell behind the display.
+            long wakeTime = Stopwatch.GetTimestamp();
+            double refresh = RefreshSeconds;
+            _lastFrameWake = -frameWakeIn < refresh
+                ? _lastFrameWake + (long)(refresh * Stopwatch.Frequency)
+                : wakeTime;
+            _pacer?.PassFrame(wakeTime);
+            _passedUntil = _lastFrameWake + (long)(refresh * Stopwatch.Frequency);
             frameWakeIn = double.PositiveInfinity;
             woken = true;
         }
@@ -753,6 +772,21 @@ internal sealed class RenderLoop
         }
 
         Stats.IdleWakeups++;
+    }
+
+    // With no pacer to do it (X11, a Mac), the frame after a render that changed nothing waits here for the refresh
+    // that render let pass: started at once, the page was told to render again at once too, two renders together. Up
+    // to a millisecond early, never late. True where it waited, and what was committed meanwhile is to be taken.
+    private bool WaitForPassedRefresh()
+    {
+        double left = (_passedUntil - Stopwatch.GetTimestamp()) * TickMs;
+        if (left < 1)
+        {
+            return false;
+        }
+
+        _queue.WaitForWork((int)left);
+        return true;
     }
 
     // 3. Acquire a drawable. Under FIFO this blocks until the display can take a frame,
@@ -1101,10 +1135,34 @@ internal sealed class RenderLoop
             return double.PositiveInfinity;
         }
 
-        double refreshMs = _pacer?.RefreshMs ?? 0;
-        double period = refreshMs > 0 ? refreshMs / 1000 : 1 / 60.0;
-        return period - Stopwatch.GetElapsedTime(_lastFrameWake).TotalSeconds;
+        return RefreshSeconds - Stopwatch.GetElapsedTime(_lastFrameWake).TotalSeconds;
     }
+
+    // Until when the frame after a render that changed nothing waits, a Stopwatch timestamp.
+    private long _passedUntil;
+
+    private volatile float _displayRate;
+
+    /// <summary>The refreshes a second of the window's display, 0 where it isn't known. Set from any thread.</summary>
+    public float DisplayRate
+    {
+        set => _displayRate = value;
+    }
+
+    // The display's refresh as the pacer measures it, else as the window says, or 60 a second until it's known.
+    private double RefreshSeconds
+    {
+        get
+        {
+            if (_pacer is { RefreshMs: > 0 } pacer)
+            {
+                return pacer.RefreshMs / 1000;
+            }
+
+            return _displayRate > 0 ? 1.0 / _displayRate : 1 / 60.0;
+        }
+    }
+
     private static readonly bool LatencyTrace = Environment.GetEnvironmentVariable("CUSHTY_LAT_TRACE") == "1";
     private long _previousPresent;
 

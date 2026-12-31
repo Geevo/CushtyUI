@@ -271,6 +271,7 @@ internal sealed class DesktopWindows(
         {
             WaitsUntilShown = window.DrawsOnlyOnceShown,
             StartsHidden = concealed,
+            DisplayRate = window.RefreshRate,
         };
         render.PresentationChanged = window.Wake; // one delegate, created once
         render.BeforePresent = window.BeforePresent;

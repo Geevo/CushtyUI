@@ -62,6 +62,95 @@ public partial class EveryFrameTests
         }
     }
 
+    // Renders every frame and changes in one of three, as a slow move rounded to whole pixels does.
+    private sealed class SlowMoveApp : App
+    {
+        public readonly List<long> Times = new(2000);
+        private int _renders;
+
+        protected override void Render()
+        {
+            _renders++;
+            if (_renders > 60)
+            {
+                // after the window has shown and settled
+                Times.Add(System.Diagnostics.Stopwatch.GetTimestamp());
+            }
+
+            if (_renders == 360)
+            {
+                Context.Quit();
+            }
+
+            Text($"{_renders / 3}");
+            RenderNextFrame();
+        }
+    }
+
+    // Asks for every frame and changes only when it's clicked, at moments spread over the refresh by another thread.
+    private sealed partial class ClickedApp : App
+    {
+        public const int Clicks = 100;
+        private int _count;
+        private bool _started;
+
+        public double RefreshMs { get; private set; }
+
+        public ClickedApp() => Motion = MotionMode.Off;
+
+        [Command]
+        private void Count() => _count++;
+
+        [Command]
+        private void Click(long time)
+        {
+            var click = new PlatformEvent
+            {
+                Kind = PlatformEventKind.PointerDown,
+                Button = PointerButton.Left,
+                X = 60,
+                Y = 20,
+                Clicks = 1,
+                Timestamp = time,
+            };
+            Context.PostEvent(click);
+            Context.PostEvent(click with { Kind = PlatformEventKind.PointerUp });
+        }
+
+        [Command]
+        private void Finish() => Context.Quit();
+
+        private void ClickAll()
+        {
+            var random = new Random(7);
+            Thread.Sleep(500);
+            for (int click = 0; click < Clicks; click++)
+            {
+                // Two refreshes of a slow screen apart and more, so each click is shown on its own.
+                Thread.Sleep(35 + random.Next(20));
+                Post(ClickCommand(System.Diagnostics.Stopwatch.GetTimestamp()));
+            }
+
+            Thread.Sleep(100);
+            Post(FinishCommand);
+        }
+
+        protected override void Render()
+        {
+            float rate = Window.Screen.RefreshRate;
+            RefreshMs = 1000 / (rate > 0 ? rate : 60);
+            if (!_started)
+            {
+                _started = true;
+                new Thread(ClickAll) { IsBackground = true }.Start();
+            }
+
+            Button("Count", CountCommand).Width(120).Height(40);
+            Text($"{_count}");
+            RenderNextFrame();
+        }
+    }
+
     // Minimises itself once shown, then counts its renders for a second.
     private sealed partial class MinimisedApp : App
     {
@@ -162,6 +251,42 @@ public partial class EveryFrameTests
         double perSecond = app.Renders / (app.To - app.From);
         await Assert.That(perSecond).IsLessThan(500);
         await Assert.That(perSecond).IsGreaterThan(20);
+    }
+
+    // A render that changes nothing doesn't end the run: the next that does was made at once, two renders together, and
+    // the one after nearly two refreshes later.
+    [Test]
+    public async Task APageThatChangesNowAndThenRendersEvenly()
+    {
+        var app = new SlowMoveApp();
+        if (!Run(app))
+        {
+            Skip.Test("no window");
+            return;
+        }
+
+        int together = app.Times
+            .Zip(app.Times.Skip(1), System.Diagnostics.Stopwatch.GetElapsedTime)
+            .Count(apart => apart.TotalMilliseconds < 1);
+        await Assert.That(app.Times.Count).IsGreaterThan(290);
+        await Assert.That(together).IsLessThan(app.Times.Count / 20);
+    }
+
+    // The refresh a render that changed nothing let pass is for the page's own next frame to wait for, not a click's.
+    [Test]
+    public async Task AClickIsShownAtOnceOnAPageThatChangesNothingItself()
+    {
+        var app = new ClickedApp();
+        if (!Run(app))
+        {
+            Skip.Test("no window");
+            return;
+        }
+
+        Percentiles delay = DesktopHost.LastSessionStats!.InputLatencyMs.Compute();
+        await Assert.That(delay.Count).IsGreaterThan(ClickedApp.Clicks / 2);
+        // Held for a refresh, half of them waited over half of it.
+        await Assert.That(delay.P50).IsLessThan(app.RefreshMs / 4);
     }
 
     // Minimised, nothing it draws is seen: it renders no more until shown, as a browser's requestAnimationFrame waits.
