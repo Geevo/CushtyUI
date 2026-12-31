@@ -353,6 +353,9 @@ internal sealed class DesktopWindows(
         Open.Add(made);
         FollowWaker();
         Semantics.Add(handle);
+        // A batch follows, for what its app did as it started (a command posted, a tray icon): the system sends a
+        // window that opens hidden nothing, so the loop may have no event to wait for.
+        _wake = true;
         return made;
     }
 

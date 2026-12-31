@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using CushtyUI.Hosting;
 using CushtyUI.Platform;
 
@@ -225,6 +226,12 @@ public partial class HiddenWindowTests
 
     private static bool Run(LiveApp app)
     {
+        app.Start();
+        return Run(app, visible: !app.OpensHidden, () => string.Join("; ", app.Log));
+    }
+
+    private static bool Run(App app, bool visible, Func<string> progress)
+    {
         int exit = int.MinValue;
         var runner = new Thread(() =>
         {
@@ -235,7 +242,7 @@ public partial class HiddenWindowTests
                     Title = "hiding test",
                     Width = 320,
                     Height = 200,
-                    Visible = !app.OpensHidden,
+                    Visible = visible,
                 };
                 exit = DesktopHost.Run(app, window, new DesktopOptions { LiveStats = false });
             }
@@ -247,11 +254,10 @@ public partial class HiddenWindowTests
         {
             IsBackground = true, // an app that never quits fails the test rather than holding the run open
         };
-        app.Start();
         runner.Start();
         if (!runner.Join(TimeSpan.FromSeconds(40)))
         {
-            throw new TimeoutException("the app never quit: " + string.Join("; ", app.Log));
+            throw new TimeoutException("the app never quit: " + progress());
         }
 
         return exit == 0;
@@ -299,6 +305,67 @@ public partial class HiddenWindowTests
         string log = string.Join("\n", app.Over.Log);
         await Assert.That(app.Over.Log[0]).StartsWith("shown: visible, drawing");
         await CameBackAsItWas(app.Over.Log, log);
+    }
+
+    // Posts a command as it is made, before there is a window to wake.
+    private sealed partial class StartingApp : App
+    {
+        private long _rendered;
+
+        public StartingApp() => Post(BeginCommand);
+
+        /// <summary>Set to open a hidden window of its own once it has begun, which quits in its place.</summary>
+        public StartingApp? Opens;
+
+        /// <summary>How long after its first render the command ran, in seconds.</summary>
+        public double Waited { get; private set; } = double.PositiveInfinity;
+
+        protected override void Render()
+        {
+            if (_rendered == 0)
+            {
+                _rendered = Stopwatch.GetTimestamp();
+            }
+
+            Text("Unseen");
+        }
+
+        [Command]
+        private void Begin()
+        {
+            Waited = Stopwatch.GetElapsedTime(_rendered).TotalSeconds;
+            if (Opens == null)
+            {
+                Quit();
+                return;
+            }
+
+            OpenWindow(Opens, new WindowOptions { Title = "Second", Width = 200, Height = 100, Visible = false });
+        }
+    }
+
+    // The system may send a hidden window no event at all, so what it did as it started can't wait for one.
+    [Test]
+    [NotInParallel]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task OnTheDesktopAWindowOpenedHiddenGoesOnWithNoEvent(bool second)
+    {
+        SkipUndrawn.RequireDrawing();
+        var app = new StartingApp();
+        StartingApp measured = app;
+        if (second)
+        {
+            app.Opens = measured = new StartingApp();
+        }
+
+        if (!Run(app, visible: false, () => $"waited {app.Waited:0.0} s, then {measured.Waited:0.0} s"))
+        {
+            Skip.Test("no window");
+            return;
+        }
+
+        await Assert.That(measured.Waited).IsLessThan(3);
     }
 
     private static async Task CameBackAsItWas(List<string> seen, string log)
