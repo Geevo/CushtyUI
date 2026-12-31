@@ -345,7 +345,14 @@ public sealed partial class ImageSource : IDisposable
         {
             ById.Remove(Id);
         }
+
+        Interlocked.Increment(ref s_disposals); // last: who sees the new count finds the image gone
     }
+
+    /// <summary>Images disposed so far, by which a render thread knows there are some to let go.</summary>
+    internal static int Disposals => Volatile.Read(ref s_disposals);
+
+    private static int s_disposals;
 
     /// <summary>Its number and its size, or how far its loading got.</summary>
     public override string ToString() => _state switch
