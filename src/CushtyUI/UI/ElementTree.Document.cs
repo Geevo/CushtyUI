@@ -21,6 +21,15 @@ internal sealed partial class ElementTree<TMsg>
             ? _documents.At(_focus.Node)
             : null;
 
+    /// <summary>
+    /// What has the focus may take Tab for itself: a text of several lines, which may indent with it, or anything
+    /// that binds it.
+    /// </summary>
+    public bool FocusKeepsTab =>
+        FocusedDocument != null
+        || FocusedEditor is { Multiline: true }
+        || (_focus.IsLive && BindsChord(_focus.Node, Keys.Tab, KeyModifiers.None));
+
     /// <summary>A text field or document has the focus: text input runs and plain keys type.</summary>
     public bool TextFocused => FocusedEditor != null || FocusedDocument != null || TextHandler() >= 0;
 

@@ -56,6 +56,41 @@ public class CodeEditorTests
         }
     }
 
+    // Going to a field by name pressed Tab until it had the focus: an editor before it kept each Tab as an indent, so
+    // the field was never reached and the text was left full of them.
+    [Test]
+    public async Task AFieldIsReachedByNameFromAnEditorThatKeepsTab()
+    {
+        using var bench = new Bench("one|");
+        bench.Host.TypeInto("Other", "two");
+        await Assert.That(bench.Other.Text.ToString()).IsEqualTo("two");
+        await Assert.That(bench.Shown).IsEqualTo("one|");
+        bench.Host.Focus("Code"); // from the field round to the editor
+        bench.Host.Focus("Other");
+        await Assert.That(bench.Shown).IsEqualTo("one|");
+    }
+
+    [Test]
+    public async Task AFieldIsReachedByNameFromAListInRichText()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        RichTextState body = RichTextState.FromMarkdown("- one\n- two");
+        var name = new TextEditor();
+        var app = new SceneApp(ui =>
+        {
+            ui.RichTextEditor(body, Msg.Inner).Id(1).Size(300, 120).Label("Body");
+            ui.TextField(name).Id(2).Width(200).Label("Name");
+        });
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 400, Height = 300, Fonts = fonts });
+        host.Settle();
+        host.Focus("Body");
+        host.Key(Keys.Down);
+        string before = body.ToMarkdown();
+        host.TypeInto("Name", "two");
+        await Assert.That(name.Text.ToString()).IsEqualTo("two");
+        await Assert.That(body.ToMarkdown()).IsEqualTo(before);
+    }
+
     // The editor alone in a window, with the focus. In a text, | is the caret, and with a second one the selection
     // goes from the first to it.
     private sealed class Bench : IDisposable

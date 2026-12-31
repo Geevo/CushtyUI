@@ -31,6 +31,11 @@ internal interface IInspected
     bool Reveal(int visualId, float margin) => Reveal(visualId, margin, seconds: 0);
     /// <summary>Scrolls the element into view in <paramref name="seconds"/>; 0 is the usual speed.</summary>
     bool Reveal(int visualId, float margin, double seconds);
+    /// <summary>
+    /// Moves the focus on from an editor that would take Tab as its own, indenting; false, doing nothing, from
+    /// anything Tab leaves by itself.
+    /// </summary>
+    bool FocusPastEditor();
     void InspectorClosed(Inspector inspector);
     /// <summary>The slowest Update and Render since <see cref="StartWorkTimesOver"/>, for the live report.</summary>
     WorkTimes SlowestWork { get; }
