@@ -237,12 +237,19 @@ public static class DesktopHost
         }
     }
 
-    // The main window's options with the host's size where they give none.
-    private static WindowOptions MainWindowOf(WindowOptions window)
+    /// <summary>
+    /// The main window's options with the host's size where they give none, but for a side of a layer the screen gives.
+    /// </summary>
+    internal static WindowOptions MainWindowOf(WindowOptions window)
     {
         const int MainWidth = 960, MainHeight = 640;
         (int width, int height) = window.SizeOr(MainWidth, MainHeight);
-        return window with { Width = width, Height = height };
+        LayerRequest? layer = window.LayerRequest;
+        return window with
+        {
+            Width = layer is { StretchesAcross: true } ? 0 : width,
+            Height = layer is { StretchesDown: true } ? 0 : height,
+        };
     }
 
     private static void PrintStart(DesktopWindow main, bool displayPending)
@@ -331,7 +338,8 @@ public static class DesktopHost
             Console.WriteLine(
                 $"  animation             : {feedback.ContinuingFrames} continuing frames, "
                     + $"{feedback.RepeatedRefreshes} refreshes showed no new frame; {pacing}, "
-                    + $"refresh {feedback.RefreshMs:F2} ms; {feedback.Discarded} discarded");
+                    + $"refresh {feedback.RefreshMs:F2} ms; {feedback.HeldFrames} held, "
+                    + $"{feedback.Discarded} discarded");
         }
 
         if (render.Dwm is { } dwm)

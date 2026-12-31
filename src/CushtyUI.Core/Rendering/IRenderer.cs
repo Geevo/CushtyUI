@@ -90,6 +90,12 @@ internal interface IRenderer : IDisposable
     bool IsSoftware { get; }
 
     /// <summary>
+    /// Whether presenting holds the render thread to the screen's rate by itself. Where it doesn't, the host has to
+    /// keep frames from being made faster than they are shown.
+    /// </summary>
+    bool PresentWaits => true;
+
+    /// <summary>
     /// The longest side of a BC1, BC3 or BC7 picture it can draw as it is, in pixels. 0 where the GPU can't read them,
     /// and they are unpacked into the atlas instead.
     /// </summary>

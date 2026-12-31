@@ -109,6 +109,7 @@ internal sealed unsafe class WaylandPresentationFeedback : IFramePacer, IDisposa
     private static WlInterface* s_registryInterface;
     private static readonly Lock InitLock = new();
 
+    private readonly bool _presentWaits; // presenting holds frames to the screen's rate without us
     private readonly int _index;
     private readonly nint _display, _surface, _queue, _wrapper, _registry;
     private nint _presentation;
@@ -136,9 +137,10 @@ internal sealed unsafe class WaylandPresentationFeedback : IFramePacer, IDisposa
     /// <summary>Submit (end of the frame on the render thread) to on-screen.</summary>
     public SampleWindow SubmitToScreenMs { get; } = new();
     /// <summary>
-    /// Frames that continued an animation; refreshes in between that showed no new frame; paced frames shown late.
+    /// Frames that continued an animation; refreshes in between that showed no new frame; paced frames shown late;
+    /// frames held until the one before was answered for, with nothing to plan them by.
     /// </summary>
-    public long ContinuingFrames, RepeatedRefreshes, PacedFrames, LateFrames, Discarded;
+    public long ContinuingFrames, RepeatedRefreshes, PacedFrames, LateFrames, Discarded, HeldFrames;
     public double LeadMs => _lead * 1000.0 / Stopwatch.Frequency;
     /// <summary>Recent peak of a frame's start to its submit, ms.</summary>
     public double WorkMs => _work * 1000.0 / Stopwatch.Frequency;
@@ -151,12 +153,12 @@ internal sealed unsafe class WaylandPresentationFeedback : IFramePacer, IDisposa
     {
         InputToScreenMs.Clear();
         SubmitToScreenMs.Clear();
-        ContinuingFrames = RepeatedRefreshes = PacedFrames = LateFrames = Discarded = 0;
+        ContinuingFrames = RepeatedRefreshes = PacedFrames = LateFrames = Discarded = HeldFrames = 0;
     }
 
     public bool Available => _presentation != 0 && _clockId == 1; // CLOCK_MONOTONIC
 
-    public static WaylandPresentationFeedback? TryCreate(NativeSurface surface)
+    public static WaylandPresentationFeedback? TryCreate(NativeSurface surface, bool presentWaits)
     {
         if (surface.Kind != NativeSurfaceKind.Wayland || !OperatingSystem.IsLinux())
         {
@@ -185,7 +187,7 @@ internal sealed unsafe class WaylandPresentationFeedback : IFramePacer, IDisposa
                 EnsureInterfaces();
             }
 
-            var feedback = new WaylandPresentationFeedback(surface, index);
+            var feedback = new WaylandPresentationFeedback(surface, index, presentWaits);
             if (!feedback.Available)
             {
                 feedback.Dispose();
@@ -263,8 +265,9 @@ internal sealed unsafe class WaylandPresentationFeedback : IFramePacer, IDisposa
         s_presentationInterface = presentation;
     }
 
-    private WaylandPresentationFeedback(NativeSurface surface, int index)
+    private WaylandPresentationFeedback(NativeSurface surface, int index, bool presentWaits)
     {
+        _presentWaits = presentWaits;
         _index = index;
         Instances[index] = this;
         _display = surface.Display;
@@ -471,7 +474,15 @@ internal sealed unsafe class WaylandPresentationFeedback : IFramePacer, IDisposa
 
         if (_refresh <= 0 || _lastShown == 0)
         {
+            // Not where presenting waits already: with one frame in flight, and an answer later than a refresh (KWin's
+            // at 240 Hz), Vulkan drew only every other refresh.
+            if (!_presentWaits)
+            {
+                WaitForAnswer(stop);
+            }
+
             beforeStart();
+            _frameStart = Stopwatch.GetTimestamp();
             return;
         }
 
@@ -568,6 +579,40 @@ internal sealed unsafe class WaylandPresentationFeedback : IFramePacer, IDisposa
         }
 
         _startedFor = next;
+    }
+
+    /// <summary>
+    /// Waits for the compositor to answer for the last frame, or for a refresh of a 60 Hz screen since it, while there
+    /// is nothing to plan one by: no frame of the window has been shown yet, or the compositor names no refresh. Where
+    /// the swap doesn't wait (OpenGL ES) frames were drawn as fast as they could be until then: 112 in the first second
+    /// in a nested KWin at 60 Hz, 1,000 every second in a headless Sway. Not for the answer alone: Sway's for a
+    /// window's first frame took 200 ms, and the page's next one waited behind it.
+    /// </summary>
+    private void WaitForAnswer(Func<bool> stop)
+    {
+        if (AwaitsAnswer(Stopwatch.GetTimestamp()))
+        {
+            HeldFrames++;
+        }
+
+        while (AwaitsAnswer(Stopwatch.GetTimestamp()) && !stop())
+        {
+            WaitForEvents(1);
+        }
+    }
+
+    // Whether a frame submitted less than a 60 Hz refresh ago is still unanswered.
+    private bool AwaitsAnswer(long now)
+    {
+        foreach (ref readonly Pending pending in _pending.AsSpan())
+        {
+            if (pending.Proxy != 0 && now - pending.Submit < Stopwatch.Frequency / 60)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>Frames in flight, and the refresh the latest of them is expected at (0 with none).</summary>

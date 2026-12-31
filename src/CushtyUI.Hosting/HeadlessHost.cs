@@ -228,6 +228,12 @@ public sealed class HeadlessWindowControls : IWindowControls
         }
     }
 
+    /// <summary>
+    /// The window is a layer of the desktop: false till a test sets it, as on a system that has none, for a window
+    /// opened with <see cref="WindowOptions.Layer"/> too.
+    /// </summary>
+    public bool IsLayer { get; set; }
+
     /// <summary>Whether the app has the desktop blurred behind the window now.</summary>
     public bool DesktopBlurred { get; private set; }
 

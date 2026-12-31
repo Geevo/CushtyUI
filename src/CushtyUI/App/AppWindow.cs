@@ -114,6 +114,20 @@ public sealed record WindowOptions
     /// </summary>
     public bool Owned { get; init; } = true;
 
+    /// <summary>
+    /// Makes it part of the desktop, held to the screen's edges, over or under the windows: a panel, a dock, a
+    /// wallpaper. Null, as it is by default, for an ordinary window. <see cref="AppWindow.IsLayer"/> says whether the
+    /// system could: where it can't, the window opens as an ordinary one, with these options.
+    /// </summary>
+    public LayerOptions? Layer { get; init; }
+
+    /// <summary>What the platform is asked for, for <see cref="Layer"/>: a side that follows the content has a size.
+    /// </summary>
+    internal LayerRequest? LayerRequest => LayerRequest.For(
+        Layer,
+        widthGiven: Width > 0 || SizeToContent is SizeToContent.Width or SizeToContent.WidthAndHeight,
+        heightGiven: Height > 0 || SizeToContent is SizeToContent.Height or SizeToContent.WidthAndHeight);
+
     /// <summary>The size to open at: <see cref="Width"/> and <see cref="Height"/>, or the host's for 0.</summary>
     internal (int Width, int Height) SizeOr(int width, int height) =>
         (Width > 0 ? Width : width, Height > 0 ? Height : height);
@@ -296,7 +310,14 @@ public sealed class AppWindow
     }
 
     /// <summary>Who draws the window's frame: the system, the app, or nobody.</summary>
-    public WindowFrame Frame => Options.Frame;
+    public WindowFrame Frame => IsLayer ? WindowFrame.None : Options.Frame;
+
+    /// <summary>
+    /// The window is part of the desktop, as <see cref="WindowOptions.Layer"/> asked. False for an ordinary window, and
+    /// for one that asked where the system has no layers (GNOME, X11, Windows, macOS), once it has opened. A layer can
+    /// be resized and hidden, and none of the rest: <see cref="Capabilities"/> says so.
+    /// </summary>
+    public bool IsLayer => Controls?.IsLayer ?? false;
 
     /// <summary>The display the window is mostly on: its name, scale, refresh rate and where it is.</summary>
     public ScreenInfo Screen => Controls?.Screen ?? default;

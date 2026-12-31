@@ -1602,6 +1602,33 @@ Linux it is true where the desktop shows such icons, which GNOME does only with 
 when that changes. A script reaches the icon and its menu whether or not the window is shown:
 `click "Clips" trayicon`, `click "Record"`.
 
+**Panels, docks and wallpapers.** `Layer` makes a window part of the desktop: held to the screen's edges, over or under
+the windows, with no frame and no place in the task switcher. A panel along the top, which maximised windows stop at:
+
+```csharp
+DesktopHost.Run(new Panel(), new WindowOptions
+{
+    Title = "Panel",
+    Height = 36,                                     // no Width: from edge to edge, being held to both
+    Layer = new LayerOptions
+    {
+        Layer = DesktopLayer.Top,                    // Background, Bottom, Top or Overlay
+        Edges = LayerEdges.Top | LayerEdges.Left | LayerEdges.Right,
+        ReservedSpace = 36,                          // kept clear of other windows; -1 goes under the room others keep
+        Margin = 0,                                  // from its edges; or each: new LayerMargin(Left: 300, Top: 4)
+        Keyboard = LayerKeyboard.Never,              // or WhenClicked, or Always while it's shown
+    },
+});
+```
+
+It needs a Wayland desktop with the layer-shell protocol (`zwlr_layer_shell_v1`): KDE Plasma, COSMIC, Sway, Hyprland,
+niri and others. GNOME, X11, Windows and macOS have none, and there the window opens as an ordinary one, with a
+warning in the error output and `Window.IsLayer` false; a program that is nothing but a panel can say so and end. A
+layer can be resized (`Window.Bounds`) and hidden, and does nothing when asked to be maximised, minimised, moved or
+raised. The desktop picks its screen. When that is unplugged the window moves to another, or waits, hidden, until
+there is one. Its menus are drawn inside it, as in any window, so one opened from a thin panel is cut off at the
+panel's edge.
+
 What changed is told once after each batch, to `OnWindowChanged(ui, changes)`, whose flags are `State`, `Size`,
 `Position`, `Active`, `Screen`, `Scale`, `TopMost`, `Visible`, `Capabilities`, `Blurred` (below) and `Resizing` (a resize
 by the frame began or ended: `Window.IsResizing`). The page renders again after any change but a move or a resize. A

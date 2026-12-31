@@ -105,7 +105,7 @@ if [ "${ACTION:-drag}" = minimise ]; then
     minimise 2
     wait $app
     kill $kw 2>/dev/null
-    grep "^second" "$OUT/app.out"
+    grep -E "^second|^  animation" "$OUT/app.out"
     exit 0
 fi
 sleep "${WAIT:-6}"

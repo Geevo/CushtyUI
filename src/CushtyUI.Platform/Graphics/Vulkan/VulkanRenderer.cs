@@ -70,6 +70,7 @@ internal sealed unsafe partial class VulkanRenderer : IRenderer
         Vk.PresentMailbox => "Mailbox",
         _ => "Fifo",
     };
+    public bool PresentWaits => _presentMode == Vk.PresentFifo;
     public string SurfaceFormatName => _format == Vk.FormatBgra8 ? "B8G8R8A8Unorm" : "R8G8B8A8Unorm";
     public string? DeviceError => null;
     public bool DeviceLost => _lossReason != null;

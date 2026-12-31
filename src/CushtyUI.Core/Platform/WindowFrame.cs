@@ -80,6 +80,12 @@ internal interface IWindowControls
     /// <summary>Whether the window is on screen, minimised included, and not hidden by the app.</summary>
     bool IsVisible => true;
 
+    /// <summary>
+    /// The window is a layer of the desktop (<see cref="LayerOptions"/>): false where it was asked to be one and the
+    /// system has none.
+    /// </summary>
+    bool IsLayer => false;
+
     void Minimize();
     /// <summary>Maximises the window, or restores it when it is maximised.</summary>
     void ToggleMaximize();

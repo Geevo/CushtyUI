@@ -64,6 +64,15 @@ internal interface IPlatformWindow : IDisposable, ITextInputHost, IWindowControl
 
     bool IWindowControls.IsVisible => IsShown;
 
+    /// <summary>
+    /// The system took the window off the screen by itself, with the screen it was held to: it is to be hidden, and
+    /// shown again once it <see cref="HasScreen"/>.
+    /// </summary>
+    bool WasTakenDown => false;
+
+    /// <summary>Whether it can be shown now: false for a layer of the desktop with no screen to be on.</summary>
+    bool HasScreen => true;
+
     /// <summary>Asks the window manager to raise the window and give it focus.</summary>
     void Raise();
 
