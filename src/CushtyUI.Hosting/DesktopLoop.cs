@@ -317,9 +317,13 @@ internal sealed class DesktopLoop : IDisposable
         {
             target.Render.AcknowledgePresentationChanged();
         }
-        else if (platformEvent.Kind == PlatformEventKind.DisplayChanged && target == _main)
+        else if (platformEvent.Kind == PlatformEventKind.DisplayChanged)
         {
-            PrintDisplay();
+            target.Render.DisplayRate = target.Window.RefreshRate;
+            if (target == _main)
+            {
+                PrintDisplay();
+            }
         }
         else if (focusChanged)
         {
