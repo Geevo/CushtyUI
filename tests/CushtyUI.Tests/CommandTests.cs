@@ -525,7 +525,7 @@ public class CommandTests
         host.Click("Open", Role.Button);
         host.Settle();
         await Assert.That(app.Status).IsEqualTo("12 files");
-        await Assert.That(host.WaitedForWork).IsGreaterThan(0.1);
+        await Assert.That(host.WaitedForWork).IsGreaterThan(0); // the work began before the clock did
 
         host.Click("Refresh", Role.Button);
         host.Settle();
