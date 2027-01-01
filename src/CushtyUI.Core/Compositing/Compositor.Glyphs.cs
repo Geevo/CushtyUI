@@ -135,7 +135,6 @@ internal sealed partial class Compositor
             return 0;
         }
 
-        GlyphCache cache = Glyphs!;
         var font = new FontId(visual.Font);
         float pixelSize = visual.FontSize * scale;
         RectF textClip = _textClip;
@@ -146,8 +145,6 @@ internal sealed partial class Compositor
             scene.CurrentClipRadii = _corners[frame.ChildClipCorners];
         }
 
-        float inverseScale = 1 / scale;
-        int emitted = 0;
         int end = to < 0 ? visual.GlyphFill : Math.Min(to, visual.GlyphFill);
         ReadOnlySpan<PlacedGlyph> run = _glyphs.AsSpan(visual.GlyphStart + from, Math.Max(0, end - from));
         bool sizeMoving = visual.HasSizeChange && time < _details[visual.Detail].SizeBucketUntil;
@@ -173,38 +170,74 @@ internal sealed partial class Compositor
         }
 
         RectF clipRect = textClip;
-        int first = FirstInClip(run, frame.Rect.Y, clipRect.Y - (visual.FontSize * 2));
-        float last = clipRect.Y + clipRect.Height + (visual.FontSize * 2) - frame.Rect.Y;
-        foreach (ref readonly PlacedGlyph glyph in run[first..])
+        run = run[FirstInClip(run, frame.Rect.Y, clipRect.Y - (visual.FontSize * 2))..];
+        // Lines go down the run: past the clip's foot, the rest is out of sight too.
+        run = run[..FirstInClip(run, frame.Rect.Y, clipRect.Y + clipRect.Height + (visual.FontSize * 2))];
+        // What a run's glyphs share, written once and copied.
+        var shared = new QuadPrimitive
         {
-            // Lines go down the run: past the clip's foot, the rest is out of sight too.
-            if (glyph.Y > last)
+            Background = color,
+            Opacity = opacity,
+            Clip = clip,
+            Kind = QuadPrimitive.KindGlyph,
+            GlyphScale = gliding ? 1 : 0,
+            Transform = scene.CurrentTransform,
+            ClipRadii = scene.CurrentClipRadii,
+        };
+        var origin = new Vector2(frame.Rect.X, frame.Rect.Y);
+        int emitted = EmitSnapped(scene.RoomFor(run.Length), run, in shared, origin, glide, scale, font, pixelSize);
+        scene.Took(emitted);
+        return emitted;
+    }
+
+    // Glyphs snapped to the pixels they rest on, then moved by what they still have to go: how many had a picture.
+    private int EmitSnapped(Span<QuadPrimitive> quads, ReadOnlySpan<PlacedGlyph> run, in QuadPrimitive shared,
+        Vector2 origin, Vector2 glide, float scale, FontId font, float pixelSize)
+    {
+        GlyphCache cache = Glyphs!;
+        int face = GlyphCache.PreparedFrom(font, pixelSize);
+        bool gliding = shared.GlyphScale != 0;
+        float inverseScale = 1 / scale;
+        float line = float.NaN, baseline = 0;
+        int emitted = 0;
+        foreach (ref readonly PlacedGlyph glyph in run)
+        {
+            // The glyphs of a line share its baseline, on a whole pixel.
+            if (glyph.Y != line)
             {
-                break;
+                line = glyph.Y;
+                baseline = PixelSnap.Round(((origin.Y + line) * scale) - glide.Y);
             }
 
-            // Pen position in physical px: integer pixel + subpixel bin horizontally, whole-pixel baseline.
-            float px = ((frame.Rect.X + glyph.X) * scale) - glide.X;
-            float baseline = PixelSnap.Round(((frame.Rect.Y + glyph.Y) * scale) - glide.Y);
-            float snappedX = PixelSnap.Floor(px);
-            int bin = Math.Min(
-                GlyphCache.SubpixelBins - 1, (int)((px + (1f / 256) - snappedX) * GlyphCache.SubpixelBins));
-            ref readonly GlyphCache.PreparedGlyph shape = ref cache.Prepared(font, glyph.Glyph, pixelSize, bin);
+            // Pen position in physical px: integer pixel + subpixel bin horizontally, the two as one count of bins.
+            int bins = PixelSnap.BinsBelow(((origin.X + glyph.X) * scale) - glide.X, GlyphCache.SubpixelBins);
+            int bin = bins & (GlyphCache.SubpixelBins - 1);
+            ref readonly GlyphCache.PreparedGlyph shape = ref cache.Prepared(face, font, glyph.Glyph, pixelSize, bin);
             if (shape.Texels.Z == 0)
             {
                 continue;
             }
 
-            ref QuadPrimitive quad = ref scene.AddQuad();
+            float snappedX = (bins - bin) * (1f / GlyphCache.SubpixelBins);
+            ref QuadPrimitive quad = ref quads[emitted++];
+            quad = shared;
             var pen = new Vector4(snappedX + glide.X, baseline + glide.Y, 0, 0);
             quad.Bounds = (pen + shape.Box) * inverseScale;
             quad.CornerRadii = shape.Texels;
-            quad.Background = InkOf(glyph, color);
-            quad.Opacity = opacity;
-            quad.Clip = clip;
-            quad.Kind = shape.Color ? QuadPrimitive.KindColorGlyph : QuadPrimitive.KindGlyph;
-            quad.GlyphScale = gliding ? 1 : shape.Scale;
-            emitted++;
+            if (!gliding)
+            {
+                quad.GlyphScale = shape.Scale;
+            }
+
+            if (glyph.Ink != 0)
+            {
+                quad.Background = InkOf(glyph, shared.Background);
+            }
+
+            if (shape.Color)
+            {
+                quad.Kind = QuadPrimitive.KindColorGlyph;
+            }
         }
 
         return emitted;

@@ -368,4 +368,16 @@ internal static class PixelSnap
     /// on it, or a letter stepped a pixel against the rest of its line in some frames of a drag.
     /// </summary>
     public static float Floor(float value) => MathF.Floor(value + (1f / 256));
+
+    /// <summary>
+    /// <see cref="Floor"/> counted in parts of a pixel: how many of a whole one's <paramref name="bins"/> (a power of
+    /// two) lie below it.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static int BinsBelow(float value, int bins)
+    {
+        float position = (value + (1f / 256)) * bins;
+        int whole = float.ConvertToIntegerNative<int>(position);
+        return whole > position ? whole - 1 : whole;
+    }
 }

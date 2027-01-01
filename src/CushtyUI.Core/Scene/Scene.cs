@@ -338,6 +338,24 @@ internal sealed class Scene
         return new RectF(minX, minY, maxX - minX, maxY - minY).Intersect(screenClip);
     }
 
+    /// <summary>
+    /// Room for this many quads after those there are, for a run of them alike: <see cref="Took"/> says how many were
+    /// written. Each is to be written whole, as it holds another frame's.
+    /// </summary>
+    public Span<QuadPrimitive> RoomFor(int count)
+    {
+        if (QuadCount + count > _quads.Length)
+        {
+            Array.Resize(ref _quads, Math.Max(_quads.Length * 2, QuadCount + count));
+            Growths++;
+        }
+
+        return _quads.AsSpan(QuadCount, count);
+    }
+
+    /// <summary>The first <paramref name="count"/> quads of the room given are the scene's.</summary>
+    public void Took(int count) => QuadCount += count;
+
     public ref QuadPrimitive AddQuad()
     {
         if (QuadCount == _quads.Length)
