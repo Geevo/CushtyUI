@@ -44,7 +44,7 @@ internal sealed class Sender(ICompositorSink sink)
             Span<PlacedGlyph> piece = _piece.AsSpan(0, Math.Min(glyphs.Length, _piece.Length));
             for (int i = 0; i < piece.Length; i++)
             {
-                piece[i] = Placed(in glyphs[i], x, y);
+                Place(ref piece[i], in glyphs[i], x, y);
             }
 
             SendGlyphs(visual, piece);
@@ -60,7 +60,7 @@ internal sealed class Sender(ICompositorSink sink)
             Span<PlacedGlyph> piece = _piece.AsSpan(0, Math.Min(order.Length, _piece.Length));
             for (int i = 0; i < piece.Length; i++)
             {
-                piece[i] = Placed(in glyphs[order[i]], x, y);
+                Place(ref piece[i], in glyphs[order[i]], x, y);
             }
 
             SendGlyphs(visual, piece);
@@ -68,8 +68,15 @@ internal sealed class Sender(ICompositorSink sink)
         }
     }
 
-    private static PlacedGlyph Placed(in LayoutGlyph glyph, float x, float y) =>
-        new() { Glyph = glyph.Glyph, X = x + glyph.X, Y = y + glyph.Y };
+    // Written where it goes, a field at a time: made first and copied there whole, each letter waited for the fields
+    // just written to be read back as one.
+    private static void Place(ref PlacedGlyph into, in LayoutGlyph glyph, float x, float y)
+    {
+        into.Glyph = glyph.Glyph;
+        into.X = x + glyph.X;
+        into.Y = y + glyph.Y;
+        into.Ink = 0;
+    }
 
     private void SendGlyphs(int visual, ReadOnlySpan<PlacedGlyph> glyphs)
     {
