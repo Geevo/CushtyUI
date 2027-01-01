@@ -96,6 +96,7 @@ internal sealed unsafe partial class DwmFramePacing : IFramePacer, IDisposable
     private readonly nint _window;
     private readonly nint _timer;        // a high-resolution waitable timer: Sleep(1) can take 15 ms
     private readonly long _frequency = Stopwatch.Frequency;
+    private RefreshBeat _beat;
     private long _vblank;                // a refresh's time, ticks
     private long _period;                // ticks (0 = unknown)
     private long _lastMissed;            // DWM's missed-frame count when last read
@@ -169,6 +170,9 @@ internal sealed unsafe partial class DwmFramePacing : IFramePacer, IDisposable
         MissedFrames = 0;
     }
 
+    /// <inheritdoc/>
+    public void DisplayChanged() => _beat.DisplayChanged();
+
     // Reads DWM's timing: a refresh's time and the period. False if it can't be had.
     private bool Refresh()
     {
@@ -191,8 +195,9 @@ internal sealed unsafe partial class DwmFramePacing : IFramePacer, IDisposable
             return false;
         }
 
-        _period = (long)info.QpcRefreshPeriod;
-        _vblank = (long)info.QpcVBlank;
+        _beat.Hear((long)info.QpcVBlank, (long)info.QpcRefreshPeriod);
+        _period = _beat.Period;
+        _vblank = _beat.Time;
         long missed = (long)info.CFramesMissed;
         if (missed > _lastMissed && !_global)
         {

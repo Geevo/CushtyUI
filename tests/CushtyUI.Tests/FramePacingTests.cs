@@ -66,6 +66,122 @@ public class FramePacingTests
             .IsEqualTo(VBlank + (2 * Period));
     }
 
+    // A window in front is shown without being composed, so a wrong answer stays the newest for up to half a second:
+    // frames aimed by it drift until a refresh goes by without one.
+    [Test]
+    public async Task OneOddAnswerAboutTheRefreshIsNotGoneBy()
+    {
+        var beat = new RefreshBeat();
+        beat.Hear(VBlank, Period);
+
+        // A hundred and six refreshes on, the next answer has them a twentieth too long and is a fifth of one out.
+        long odd = VBlank + (106 * Period) + (Period / 5);
+        beat.Hear(odd, Period * 105 / 100);
+        beat.Hear(odd, Period * 105 / 100);
+
+        int missed = 0;
+        long taken = odd;
+        for (int frame = 0; frame < 90; frame++)
+        {
+            long aimed = DwmFramePacing.Target(taken + 10, taken, beat.Time, beat.Period);
+            missed += (int)Math.Round((aimed - taken) / (double)Period) - 1;
+            taken = aimed;
+        }
+
+        await Assert.That(missed).IsEqualTo(0);
+        await Assert.That((taken - VBlank) % Period).IsEqualTo(0);
+
+        // The next right one is gone by, however much later.
+        beat.Hear(VBlank + (200 * Period) + 3, Period - 1);
+        await Assert.That(beat.Time).IsEqualTo(VBlank + (200 * Period) + 3);
+        await Assert.That(beat.Period).IsEqualTo(Period - 1);
+    }
+
+    // Several wrong answers in a row, two of them much the same, each after a stretch with none.
+    [Test]
+    public async Task ARunOfOddAnswersIsNotGoneByEither()
+    {
+        var beat = new RefreshBeat();
+        beat.Hear(VBlank, Period);
+        beat.Hear(VBlank + (36 * Period) + (Period / 10), Period + 657);
+        beat.Hear(VBlank + (184 * Period) + (Period / 30), Period + 76);
+        beat.Hear(VBlank + (272 * Period) + (Period / 9), Period + 80);
+        beat.Hear(VBlank + (300 * Period) + (Period / 5), Period * 105 / 100);
+        await Assert.That((beat.Time, beat.Period)).IsEqualTo((VBlank, Period));
+    }
+
+    // The right length, and in the wrong place: half a refresh late, or a quarter earlier than the one known.
+    [Test]
+    [Arguments(136.5)]
+    [Arguments(-0.25)]
+    public async Task ARefreshInTheWrongPlaceIsNotGoneBy(double refreshesOn)
+    {
+        var beat = new RefreshBeat();
+        beat.Hear(VBlank, Period);
+        beat.Hear(VBlank + (long)(refreshesOn * Period), Period);
+        await Assert.That(beat.Time).IsEqualTo(VBlank);
+        beat.Hear(VBlank + (140 * Period), Period);
+        await Assert.That(beat.Time).IsEqualTo(VBlank + (140 * Period));
+    }
+
+    // Nothing was shown for so long that where the refreshes fall can't be worked out from the last.
+    [Test]
+    public async Task ARefreshLongAfterTheLastIsTakenAsItIs()
+    {
+        var beat = new RefreshBeat();
+        beat.Hear(VBlank, Period);
+        long later = VBlank + (5000 * Period) + (Period / 2);
+        beat.Hear(later, Period);
+        await Assert.That(beat.Time).IsEqualTo(later);
+    }
+
+    // Another rate picked in the settings, a laptop slowing its display to save power, or one rate a thousandth off.
+    [Test]
+    [Arguments(240.0, 60.0)]
+    [Arguments(60.0, 240.0)]
+    [Arguments(120.0, 48.0)]
+    [Arguments(60.0, 59.94)]
+    [Arguments(144.0, 143.98)]
+    public async Task AnotherRateIsFollowedByItsSecondAnswer(double before, double after)
+    {
+        long old = (long)(10_000_000 / before);
+        long period = (long)(10_000_000 / after);
+        var beat = new RefreshBeat();
+        beat.Hear(VBlank, old);
+        beat.Hear(VBlank + old, old);
+        beat.Hear(VBlank + old + period, period);
+        beat.Hear(VBlank + old + (2 * period), period - 1);
+        await Assert.That(beat.Time).IsEqualTo(VBlank + old + (2 * period));
+        await Assert.That(beat.Period).IsEqualTo(period - 1);
+
+        // Told that the display changed, by the first.
+        beat.DisplayChanged();
+        beat.Hear(VBlank + old + (2 * period), period - 1);
+        beat.Hear(VBlank + (50 * old), old);
+        await Assert.That(beat.Period).IsEqualTo(old);
+    }
+
+    // A display that waits for each frame has no steady rate to hold on to.
+    [Test]
+    public async Task RefreshesThatVaryAreFollowed()
+    {
+        var random = new Random(7);
+        var beat = new RefreshBeat();
+        long time = VBlank;
+        int behind = 0;
+        int most = 0;
+        for (int refresh = 0; refresh < 2000; refresh++)
+        {
+            long period = random.NextInt64(Period, 5 * Period);
+            time += period;
+            beat.Hear(time, period);
+            behind = beat.Time == time ? 0 : behind + 1;
+            most = Math.Max(most, behind);
+        }
+
+        await Assert.That(most).IsLessThanOrEqualTo(8);
+    }
+
     // Woken a little late, a frame has less than the margin left before the refresh it was made for, and is shown there
     // all the same: the next is for the very next one.
     [Test]

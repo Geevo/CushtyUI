@@ -185,6 +185,19 @@ public partial class Win32WindowTests
         await Assert.That(window.NativeHandle).IsNotEqualTo(0);
     }
 
+    // The display slowing down or speeding up moves no window, and a frame is paced by the rate it has now.
+    [Test]
+    public async Task ADisplayGivenOtherSettingsIsHeardOf()
+    {
+        const uint DisplayChangeMessage = 0x007E;
+        using Win32Window window = Open();
+        SendMessage(window.NativeHandle, DisplayChangeMessage, 32, At(1920, 1080));
+
+        bool heard = Drain().Any(raised => raised.Kind == PlatformEventKind.DisplayChanged
+            && raised.WindowId == window.Id);
+        await Assert.That(heard).IsTrue();
+    }
+
     [Test]
     public async Task ASizeStillWaitingGivesWayToTheNext()
     {
