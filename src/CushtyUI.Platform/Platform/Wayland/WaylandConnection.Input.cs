@@ -20,6 +20,9 @@ internal static unsafe partial class WaylandConnection
 
     /// <summary>The surface of the window that has the keyboard; 0 for none of ours.</summary>
     public static nint FocusedSurface => s_keyboardFocus?.Surface ?? 0;
+
+    /// <summary>The window in use: the one with the keyboard, else the one under the pointer; null for none.</summary>
+    public static WaylandWindow? WindowInUse => s_keyboardFocus ?? s_pointerFocus;
     private static float s_pointerX, s_pointerY; // surface-local, logical
     // This pointer frame's scroll in notches: a wheel's (value120), else a touchpad's (axis, 10 a notch as SDL counts).
     private static float s_wheelX, s_wheelY, s_smoothX, s_smoothY;

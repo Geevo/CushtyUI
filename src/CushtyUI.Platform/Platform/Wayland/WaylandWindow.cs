@@ -627,7 +627,8 @@ internal sealed unsafe partial class WaylandWindow : IPlatformWindow
         Wl.wl_display_flush(WaylandConnection.Display);
     }
 
-    private const string StartupToken = "XDG_ACTIVATION_TOKEN";
+    /// <summary>The variable an app finds the token in that it was started with.</summary>
+    internal const string StartupToken = "XDG_ACTIVATION_TOKEN";
 
     /// <summary>
     /// Brings the window forward where the compositor lets it (xdg-activation): with a token for the last input the

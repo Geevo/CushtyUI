@@ -1,3 +1,7 @@
+using System.ComponentModel;
+using System.Diagnostics;
+using CushtyUI.Platform.Wayland;
+
 namespace CushtyUI.Platform.Linux;
 
 /// <summary>
@@ -15,14 +19,28 @@ internal static class LinuxUrls
 
         try
         {
-            var start = new System.Diagnostics.ProcessStartInfo("xdg-open") { UseShellExecute = false };
-            start.ArgumentList.Add(url);
-            using var process = System.Diagnostics.Process.Start(start);
+            using var process = Process.Start(StartOf(url, WaylandConnection.WindowInUse?.GetActivationToken()));
             return process != null;
         }
-        catch (System.ComponentModel.Win32Exception)
+        catch (Win32Exception)
         {
             return false;
         }
+    }
+
+    /// <summary>
+    /// The program that opens the link. Under Wayland a browser comes to the front only with a token from the app that
+    /// was clicked, which it reads from its environment; without one it may open behind, or only ask for attention.
+    /// </summary>
+    internal static ProcessStartInfo StartOf(string url, string? token)
+    {
+        var start = new ProcessStartInfo("xdg-open") { UseShellExecute = false };
+        start.ArgumentList.Add(url);
+        if (token != null)
+        {
+            start.Environment[WaylandWindow.StartupToken] = token;
+        }
+
+        return start;
     }
 }
