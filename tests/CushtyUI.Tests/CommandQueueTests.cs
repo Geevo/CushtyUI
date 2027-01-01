@@ -33,6 +33,35 @@ public class CommandQueueTests
         await Assert.That(queue.Holds(CommandKind.SetViewport, limit)).IsFalse();
     }
 
+    // With no window the app's thread also takes the commands, so nobody else can make room in a full ring.
+    [Test]
+    public async Task AFullRingIsTakenByTheThreadThatFillsIt()
+    {
+        const int Room = 64;
+        const int Sent = 1000;
+        using var queue = new CommandQueue(Room);
+        List<int> taken = [];
+        queue.Full = Take;
+        for (int visual = 0; visual < Sent; visual++)
+        {
+            queue.Enqueue(CompositorCommand.Create(visual, 0));
+        }
+
+        queue.Commit();
+        Take();
+        await Assert.That(taken.SequenceEqual(Enumerable.Range(0, Sent))).IsTrue();
+        await Assert.That(queue.Capacity).IsEqualTo(Room);
+
+        void Take()
+        {
+            long limit = queue.DrainLimit();
+            while (queue.TryDequeue(limit, out CompositorCommand command))
+            {
+                taken.Add(command.VisualId);
+            }
+        }
+    }
+
     [Test]
     public async Task PreservesOrderAcrossThreadsUnderBackPressure()
     {
