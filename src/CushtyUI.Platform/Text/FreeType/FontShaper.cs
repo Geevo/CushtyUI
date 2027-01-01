@@ -28,7 +28,6 @@ internal sealed unsafe partial class FontShaper : ITextShaper, IDisposable
     private uint[] _codePoints = new uint[64];
     private int[] _codePointOffset = new int[64];
     private sbyte[] _levels = new sbyte[64];
-    private int _codePointCount;
 
     // Where the characters the font being shaped lacks are looked for: the library's fallbacks alone, or a window's
     // own list for that font first.
@@ -514,10 +513,14 @@ internal sealed unsafe partial class FontShaper : ITextShaper, IDisposable
     // Short texts of one font and size shaped before; emptied when the fonts there are change, as what a text shapes
     // to depends on them (a font for characters that had none).
     private readonly ShapeCache _cache = new();
+    private ShapeCache? _lines; // texts longer than a label, made at the first
     private int _cacheGeneration, _cacheFonts;
 
     /// <summary>Texts given back from the cache of short texts shaped before, and texts added to it (tests).</summary>
     internal ShapeCache Cache => _cache;
+
+    /// <summary>The same for lines longer than a label.</summary>
+    internal ShapeCache Lines => _lines ??= new ShapeCache();
 
     public int Shape(
         ReadOnlySpan<char> text, ReadOnlySpan<TextRun> runs, TextDirection direction, ref ShapedGlyph[] glyphs)
@@ -530,6 +533,7 @@ internal sealed unsafe partial class FontShaper : ITextShaper, IDisposable
         if (_cacheGeneration != _library.Generation || _cacheFonts != _library.Count)
         {
             _cache.Clear();
+            _lines?.Clear();
             ForgetLetters();
             _cacheGeneration = _library.Generation;
             _cacheFonts = _library.Count;
@@ -554,14 +558,15 @@ internal sealed unsafe partial class FontShaper : ITextShaper, IDisposable
 
         TextRun run = Faces is null ? runs[0] : WithFace(runs[0]);
         int fallbacks = Fallbacks?.Number ?? 0;
-        if (_cache.TryGet(text, run, fallbacks, direction, ref glyphs, out int kept, out bool rightToLeft))
+        ShapeCache cache = text.Length > ShapeCache.MaxLabel ? Lines : _cache;
+        if (cache.TryGet(text, run, fallbacks, direction, ref glyphs, out int kept, out bool rightToLeft))
         {
             LastParagraphRtl = rightToLeft;
             return kept;
         }
 
         int count = ShapeText(text, runs, direction, ref glyphs);
-        _cache.Add(text, run, fallbacks, direction, glyphs.AsSpan(0, count), LastParagraphRtl);
+        cache.Add(text, run, fallbacks, direction, glyphs.AsSpan(0, count), LastParagraphRtl);
         if (letterStyle >= 0)
         {
             LearnLetters(text, letterStyle);
@@ -585,6 +590,24 @@ internal sealed unsafe partial class FontShaper : ITextShaper, IDisposable
         if (text.IsEmpty || runs.IsEmpty)
         {
             return 0;
+        }
+
+        // A printable ASCII line covered by one face has one level and at most one non-neutral script.
+        // Skip the code point, level and run arrays. The usual shaper still applies the font's features,
+        // guesses the script and positions every glyph, including ligatures and kerning.
+        if (runs.Length == 1 && direction != TextDirection.RightToLeft && text.Length >= 16
+            && !text.ContainsAnyExceptInRange(' ', '~'))
+        {
+            TextRun run = runs[0];
+            int face = Index(run.Font);
+            if (CoversLine(face, text))
+            {
+                UseFallbacksOf(run.Font);
+                _language = run.Language != 0 ? run.Language : TextLanguage.App;
+                float advance = 0;
+                return ShapeRun(text, 0, text.Length, 0, face, UnicodeCharacter.ScriptCommon,
+                    run.Font, run.Size, ref glyphs, 0, ref advance);
+            }
         }
 
         int count = ReadCodePoints(text, out bool maybeRtl);
@@ -621,12 +644,26 @@ internal sealed unsafe partial class FontShaper : ITextShaper, IDisposable
             int runStart = position;
             sbyte level = _levels[position];
             (position, int runFont, uint runScript) = NextRun(position, count, styleEnd, primary);
+            int end = position < count ? _codePointOffset[position] : text.Length;
             total = ShapeRun(
-                text, runStart, position, level, runFont, runScript, runs[style].Font, size,
+                text, _codePointOffset[runStart], end, level, runFont, runScript, runs[style].Font, size,
                 ref glyphs, total, ref pen);
         }
 
         return total;
+    }
+
+    private bool CoversLine(int face, ReadOnlySpan<char> text)
+    {
+        foreach (char character in text)
+        {
+            if (!Covers(face, character))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     // The text's code points, where each starts in the UTF-16 text, and whether any could be right to left.
@@ -656,7 +693,6 @@ internal sealed unsafe partial class FontShaper : ITextShaper, IDisposable
             _codePointOffset[count++] = at;
         }
 
-        _codePointCount = count;
         return count;
     }
 
@@ -753,11 +789,9 @@ internal sealed unsafe partial class FontShaper : ITextShaper, IDisposable
         => ((uint)first << 24) | ((uint)second << 16) | ((uint)third << 8) | fourth;
 
     private int ShapeRun(
-        ReadOnlySpan<char> text, int firstCodePoint, int endCodePoint, sbyte level, int font, uint script,
+        ReadOnlySpan<char> text, int start, int end, sbyte level, int font, uint script,
         FontId styleFont, float size, ref ShapedGlyph[] glyphs, int total, ref float pen)
     {
-        int start = _codePointOffset[firstCodePoint];
-        int end = endCodePoint < _codePointCount ? _codePointOffset[endCodePoint] : text.Length;
         bool rightToLeft = (level & 1) != 0;
         _buffer.Clear();
         _buffer.AddUtf16(text, start, end - start);

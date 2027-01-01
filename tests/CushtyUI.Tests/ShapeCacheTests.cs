@@ -28,6 +28,73 @@ public class ShapeCacheTests
     }
 
     [Test]
+    public async Task RepeatedRowsReuseTheWholeRunAndLongParagraphsBypassTheCache()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        using FontShaper shaper = fonts.CreateShaper();
+        var expected = new ShapedGlyph[4];
+        var actual = new ShapedGlyph[4];
+        string row = new string('x', 127) + "A";
+        int count = shaper.Shape(row, FontId.Monospace, 16, ref expected);
+        shaper.Shape(row[..127] + "B", FontId.Monospace, 16, ref actual);
+        int kept = shaper.Shape(row, FontId.Monospace, 16, ref actual);
+
+        await Assert.That(shaper.Lines.Hits).IsEqualTo(1);
+        await Assert.That(kept).IsEqualTo(count);
+        await Assert.That(actual.AsSpan(0, kept).SequenceEqual(expected.AsSpan(0, count))).IsTrue();
+
+        shaper.Shape(row + "!", FontId.Monospace, 16, ref actual);
+        shaper.Shape(row + "!", FontId.Monospace, 16, ref actual);
+        await Assert.That(shaper.Lines.Hits).IsEqualTo(1);
+        await Assert.That(shaper.Lines.Added).IsEqualTo(2);
+    }
+
+    [Test]
+    public async Task APageOfLongLinesLeavesItsLabelsKept()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        using FontShaper shaper = fonts.CreateShaper();
+        var glyphs = new ShapedGlyph[4];
+        shaper.Shape("Office", FontId.Regular, 16, ref glyphs);
+        for (int line = 0; line < 400; line++) // more than a cache holds
+        {
+            shaper.Shape($"{line:D5} Office status".PadRight(ShapeCache.MaxText, 'a'), FontId.Regular, 16, ref glyphs);
+        }
+
+        shaper.Shape("Office", FontId.Regular, 16, ref glyphs);
+
+        await Assert.That(shaper.Cache.Hits).IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task ASingleLineShapesLikeTheSameTextAfterAnEmptyRun()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        using FontShaper shaper = fonts.CreateShaper();
+        var expected = new ShapedGlyph[4];
+        var actual = new ShapedGlyph[4];
+        string[] texts =
+        [
+            "Office AV ffi 123", "0123 ?!.. 1234 []", new string('w', 160), "Office 1234 abc\tX",
+            "Office 1234 abc\u0301", "Office 1234 abc\u05D0", "Office 1234 abc\U0001F600",
+        ];
+        foreach (string text in texts)
+        {
+            TextRun[] runs = [new(0, FontId.Regular, 16), new(text.Length, FontId.Regular, 16)];
+            foreach (TextDirection direction in Enum.GetValues<TextDirection>())
+            {
+                int count = shaper.Shape(text, runs, direction, ref expected);
+                bool rightToLeft = shaper.LastParagraphRtl;
+                int kept = shaper.Shape(text, runs.AsSpan(1), direction, ref actual);
+
+                await Assert.That(shaper.LastParagraphRtl).IsEqualTo(rightToLeft);
+                await Assert.That(kept).IsEqualTo(count);
+                await Assert.That(actual.AsSpan(0, kept).SequenceEqual(expected.AsSpan(0, count))).IsTrue();
+            }
+        }
+    }
+
+    [Test]
     public async Task AnotherSizeFontOrDirectionIsShapedForItself()
     {
         using FontLibrary fonts = Headless.BundledFonts();
