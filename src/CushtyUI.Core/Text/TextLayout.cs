@@ -302,6 +302,7 @@ public sealed partial class TextLayout
     private void Layout(ITextShaper shaper, ReadOnlySpan<char> text, in TextStyle style, float wrapWidth,
         ReadOnlySpan<TextRun> runs, bool inEditor)
     {
+        ForgetPlaced();
         bool runsChanged = !Runs.SequenceEqual(runs);
         if (runsChanged)
         {
@@ -1053,6 +1054,7 @@ public sealed partial class TextLayout
         }
 
         Height = _nextTop;
+        _linesKept = Math.Min(_linesKept, Math.Min(oldLineCount, LineCount));
         return changed || LineCount != oldLineCount;
     }
 
@@ -1435,6 +1437,11 @@ public sealed partial class TextLayout
 
         ref TextLine line = ref _lines[LineCount++];
         bool changed = line.Start != first || line.Count != count;
+        if (changed)
+        {
+            _linesKept = Math.Min(_linesKept, LineCount - 1);
+        }
+
         line = new TextLine
         {
             Start = first,
@@ -1939,6 +1946,44 @@ public sealed partial class TextLayout
 
         return true;
     }
+
+    private int _linesKept; // how many lines, from the first, have the glyphs they had when last placed for good
+    private float _keptWidth; // and the box they were placed in then: its width, and how far down it put them
+    private float _keptOffsetY;
+
+    /// <summary>
+    /// How many lines, from the first, have their glyphs where <see cref="NotePlaced"/> was told they are, were they
+    /// placed in a content box of this size: when a paragraph's width changes a little, those above the first line to
+    /// lose or gain a word.
+    /// </summary>
+    internal int LinesAsPlaced(Vector2 box)
+    {
+        if (Style.Ellipsis || _lazy || _packed != null || PlaceOffsetY(box.Y) != _keptOffsetY)
+        {
+            return 0;
+        }
+
+        int kept = 0;
+        while (kept < _linesKept
+            && AlignOffset(_lines[kept], _lines[kept].Width, box.X)
+                == AlignOffset(_lines[kept], _lines[kept].Width, _keptWidth))
+        {
+            kept++;
+        }
+
+        return kept;
+    }
+
+    /// <summary>The lines there are have their glyphs where a content box of this size has them.</summary>
+    internal void NotePlaced(Vector2 box)
+    {
+        _linesKept = LineCount;
+        _keptWidth = box.X;
+        _keptOffsetY = PlaceOffsetY(box.Y);
+    }
+
+    /// <summary>No line's glyphs are where they're wanted now: the text is another's, or is drawn otherwise.</summary>
+    internal void ForgetPlaced() => _linesKept = 0;
 
     /// <summary>
     /// Final placement in a content box of the given size: horizontal alignment, vertical centring

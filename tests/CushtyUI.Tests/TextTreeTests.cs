@@ -83,6 +83,44 @@ public class TextTreeTests
         await Assert.That(sink.Glyphs).IsEqualTo("6 items, 001 changed".Length);
     }
 
+    // Broken narrower, a paragraph's lines above the first to lose a word are where they were: only the rest is sent.
+    [Test]
+    [Arguments(50f, "dddd eeee f")] // the last line loses its last word
+    [Arguments(100f, "aaaa bbbb longerword dddd eeee f")] // the first takes another
+    [Arguments(62f, "")] // none changes
+    public async Task AParagraphBrokenAgainSendsTheLinesFromTheFirstThatChanged(float width, string sent)
+    {
+        static void Render(Ui<Msg> ui, float width)
+        {
+            ui.Reset(400, 300);
+            using (ui.Column().Width(width))
+            {
+                ui.Text("aaaa bbbb longerword dddd eeee f").Id("text").FontSize(10).Wrap();
+            }
+        }
+
+        static string Placed(ElementTree<Msg> tree, RecordingSink sink)
+        {
+            int text = tree.ChildAt(tree.ChildAt(ElementTree<Msg>.RootVisualId, 0), 0);
+            int count = sink.Compositor.GetTextRun(text).Count;
+            var glyphs = Enumerable.Range(0, count).Select(glyph => sink.Compositor.GetGlyphAt(text, glyph));
+            return string.Join(' ', glyphs);
+        }
+
+        var (tree, ui, sink) = Make();
+        Render(ui, 60); // each letter is 5 wide: "aaaa bbbb", "longerword" and "dddd eeee f"
+        tree.Update(ui, 0);
+        sink.Reset();
+        Render(ui, width);
+        tree.Update(ui, 1);
+        await Assert.That(sink.Glyphs).IsEqualTo(sent.Length);
+
+        var (made, madeUi, madeSink) = Make();
+        Render(madeUi, width);
+        made.Update(madeUi, 0);
+        await Assert.That(Placed(tree, sink)).IsEqualTo(Placed(made, madeSink));
+    }
+
     [Test]
     public async Task TextColourAnimatesOnAnimatedElements()
     {
