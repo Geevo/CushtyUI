@@ -42,6 +42,7 @@ internal sealed class ElementLayout
     private readonly WrappedLines _lines;
     private readonly PinnedCells _pinned;
     private readonly ScrollExtents _extents;
+    private readonly List<int> _inPlace = []; // new texts that left everything where it was
     private bool _again; // what was arranged changed what it measures
     private bool _rightToLeft; // the window's language runs right to left
 
@@ -121,6 +122,48 @@ internal sealed class ElementLayout
 
             ExtraPasses++;
         }
+
+        foreach (int text in _inPlace)
+        {
+            // Placed already where something else moved it, or what it's in.
+            if (_nodes[text] is { Alive: true, HasRect: true, ArrangeDirty: true })
+            {
+                Arranged++;
+                _nodes[text].ArrangeDirty = false;
+                _host.TextPlaced(text);
+            }
+        }
+
+        _inPlace.Clear();
+    }
+
+    /// <summary>
+    /// Whether a text just laid out anew takes the room the one before it took, so nothing round it moves and only its
+    /// own glyphs are placed again: a number in a column of its own width, a clock. What it's in goes by its measured
+    /// size and, where rows line up by their first lines, by its <paramref name="firstLine"/> as it was. Wrapping text
+    /// is broken at the width it's arranged to, so it's arranged.
+    /// </summary>
+    public bool KeepsPlace(int index, in TextLine firstLine)
+    {
+        ref Node node = ref _nodes[index];
+        if (node.MeasureDirty || node.IsNew || !node.HasRect || node.FirstChild >= 0 || node.Field != null
+            || node.TextLayout is not { LineCount: > 0, Style.Wrap: false } text)
+        {
+            return false;
+        }
+
+        Vector2 size = node.Measured;
+        node.MeasureDirty = true;
+        TextLine line = text.Lines[0];
+        bool keeps = Measure(index) == size
+            && (line.Top, line.Height, line.Baseline) == (firstLine.Top, firstLine.Height, firstLine.Baseline);
+        if (keeps)
+        {
+            node.ArrangeDirty = true;
+            _inPlace.Add(index);
+        }
+
+        return keeps;
     }
 
     private Vector2 Measure(int index)
