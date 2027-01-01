@@ -306,14 +306,38 @@ internal static unsafe partial class WaylandConnection
         }
     }
 
+    /// <summary>The desktop's cursors, made only where the compositor has no cursor shapes.</summary>
+    internal static WaylandCursorTheme? CursorTheme;
+
+    /// <summary>A window's scale changed: a theme's cursor over it is drawn for the new one.</summary>
+    public static void ScaleChanged(WaylandWindow window)
+    {
+        if (CursorShapeManager == 0 && s_pointerFocus == window)
+        {
+            ApplyCursor();
+        }
+    }
+
     private static void ApplyCursor()
     {
-        if (CursorDevice == 0 || s_pointerFocus == null)
+        if (s_pointerFocus is not { } window)
         {
             return;
         }
 
         PointerCursor cursor = s_edgeCursor != PointerCursor.Default ? s_edgeCursor : s_cursor;
+        if (CursorShapeManager == 0)
+        {
+            CursorTheme ??= new WaylandCursorTheme();
+            CursorTheme.Show(cursor, window.Scale, EnterSerial);
+            return;
+        }
+
+        if (CursorDevice == 0)
+        {
+            return;
+        }
+
         uint shape = cursor switch
         {
             PointerCursor.Text => 9,

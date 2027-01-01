@@ -383,6 +383,7 @@ internal sealed unsafe partial class WaylandWindow : IPlatformWindow
         }
 
         _scale = scale;
+        WaylandConnection.ScaleChanged(this);
         if (_viewport == 0)
         {
             Wl.Request(_surface, 8, [WlArgument.Of((int)MathF.Round(scale))]); // set_buffer_scale
