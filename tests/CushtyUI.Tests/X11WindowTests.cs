@@ -1,5 +1,6 @@
 using CushtyUI.Hosting;
 using CushtyUI.Platform;
+using CushtyUI.Platform.Linux;
 using CushtyUI.Platform.X11;
 using static CushtyUI.Hosting.DesktopPlatform;
 
@@ -70,10 +71,10 @@ public class X11WindowTests
     [Test]
     public async Task ACursorHasItsThemeNameAndTheOlderOne()
     {
-        await Assert.That(X11Connection.CursorNames(PointerCursor.Text).Name).IsEqualTo("text");
-        await Assert.That(X11Connection.CursorNames(PointerCursor.ResizeDiagonalDown).Legacy)
+        await Assert.That(LinuxCursors.Names(PointerCursor.Text).Name).IsEqualTo("text");
+        await Assert.That(LinuxCursors.Names(PointerCursor.ResizeDiagonalDown).Legacy)
             .IsEqualTo("bottom_right_corner");
-        await Assert.That(X11Connection.CursorNames(PointerCursor.Default).Legacy).IsEqualTo("left_ptr");
+        await Assert.That(LinuxCursors.Names(PointerCursor.Default).Legacy).IsEqualTo("left_ptr");
     }
 
     [Test]
