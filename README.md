@@ -17,7 +17,7 @@ animation stays smooth at high refresh rates, even while your page is busy.
 - **It moves by itself.** What changes place or size springs there, and what comes in or goes fades. You write where
   things are, not how they get there. One more call and a card grows into the page it opens.
 - **Batteries included.** Buttons, fields, lists, tables, menus, dialogs, charts, rich-text and code editors, glass and
-  blur, light and dark themes, and screen reader support, all in one package.
+  blur, light and dark themes, tray icons and screen reader support, all in one package.
 - **It runs in a browser too,** as WebAssembly, from the same C# ([how](docs/reference.md#in-a-browser)). Early, and
   built from this repository for now.
 
@@ -187,15 +187,15 @@ Published with NativeAOT, on Windows 11 with an RTX 5080 and a 240 Hz screen:
 
 | | |
 |---|---|
-| Executable | 6.5 MB, one file, nothing to install |
+| Executable | 5.5 MB, one file, nothing to install |
 | Memory (working set) | 52 MB at start, 54 MB after typing and adding to the list |
-| First frame | about 215 ms after launch |
-| Frame CPU time | 0.1 ms typical, 0.3 ms at the 99th percentile |
+| First frame | about 210 ms after launch |
+| Frame CPU time | 0.1 ms typical, 0.2 ms at the 99th percentile |
 | Allocations | 0 bytes in a steady frame |
-| Key press to its frame presented | 0.3 ms typical, 4 ms at the 99th percentile |
+| Key press to its frame presented | 0.2 ms typical, 4 ms at the 99th percentile |
 
 An app grows with what it uses: the Gallery, with 25 pages, a 100,000-message inbox, a rich-text editor and live
-charts, is 10.5 MB.
+charts, is 9.8 MB.
 
 That's one machine, and yours will differ. Publish an app with `-p:CushtyDevTools=true` and its `--live` scripts
 measure the same things on yours.
