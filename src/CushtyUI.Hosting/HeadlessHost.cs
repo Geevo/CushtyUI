@@ -2511,7 +2511,7 @@ public sealed partial class HeadlessHost : IDisposable, IWindowSystem
 
     /// <summary>
     /// Presses Tab (as a user would) until the element with this name (and role) has focus: a combo box or date that is
-    /// typed in has it in its text field, which is returned.
+    /// typed in has it in its text field, which is returned. An editor that indents with Tab is passed as it is.
     /// </summary>
     public SemanticNode Focus(string name, Role role = Role.None)
     {
@@ -2531,6 +2531,13 @@ public sealed partial class HeadlessHost : IDisposable, IWindowSystem
             if (Tree.FocusedVisualId == target.VisualId)
             {
                 return target;
+            }
+
+            // An editor would indent its text with the Tab and keep the focus.
+            if (_app is IInspected inspected && inspected.FocusPastEditor())
+            {
+                Pump();
+                continue;
             }
 
             Key(Keys.Tab);

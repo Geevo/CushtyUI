@@ -1553,6 +1553,18 @@ public abstract partial class UiApp<TMsg> : AppBase, IUiHost<TMsg>, ISemanticAct
     bool ISemanticActions.ScrollIntoView(int visualId) =>
         ActsOn(visualId) is not null && ((IInspected)this).Reveal(visualId, 8);
 
+    bool IInspected.FocusPastEditor()
+    {
+        if (_context is not { } ui || !Tree.FocusKeepsTab)
+        {
+            return false;
+        }
+
+        Tree.FocusNext(backward: false, ui.Now);
+        AfterAction(ui);
+        return true;
+    }
+
     bool IInspected.Reveal(int visualId, float margin, double seconds)
     {
         if (_context is not { } ui || !Tree.RevealVisual(visualId, ui.Now, margin, seconds))
