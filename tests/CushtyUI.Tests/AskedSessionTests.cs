@@ -93,7 +93,13 @@ public class AskedSessionTests
             await File.WriteAllTextAsync(dotnet, says);
             if (!windows)
             {
-                File.SetUnixFileMode(dotnet, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+                // Written by a process of its own: a program another test starts holds on for a moment to what this
+                // one has open to write, and Linux doesn't run a file while anything does ("Text file busy").
+                string written = dotnet + ".sh";
+                File.Move(dotnet, written);
+                string copies = "cp \"$0\" \"$1\" && chmod 500 \"$1\"";
+                using Process copy = Process.Start("/bin/sh", ["-c", copies, written, dotnet]);
+                await copy.WaitForExitAsync();
             }
 
             string live = Path.Combine(folder, "obj", "live");
