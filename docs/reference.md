@@ -1530,6 +1530,8 @@ otherwise. `Window.Screen` is the screen it's on (name, scale, refresh rate, its
 system says), `Window.Scale` its pixels to a logical px, `Window.IsActive` whether it has the keyboard, and
 `Window.Native` the platform's handle (an HWND, a wl_surface, an X11 window id) for what CushtyUI doesn't do.
 `Window.RequestAttention()` flashes its task bar button or marks it urgent, when it isn't the active window;
+`Window.GetActivationToken()` gives what lets an app this one starts open in front on Wayland, to set as
+`XDG_ACTIVATION_TOKEN` in its environment (null elsewhere);
 `Window.RequestClose()` asks the app (`OnCloseRequested(ui, CloseReason.App)`), as the close button would, where
 `CloseWindow()` closes it without asking.
 
@@ -1685,6 +1687,7 @@ A request the platform can't honour does nothing: `Window.Can(WindowCapabilities
 | `SizeToContent` | yes | yes | yes |
 | `MinimizeButton`, `MaximizeButton` | style bits | custom frame only | `_MOTIF_WM_HINTS` |
 | `RequestAttention` | flashes the task bar | xdg-activation | `_NET_WM_STATE_DEMANDS_ATTENTION` |
+| `GetActivationToken` | null: not needed | xdg-activation | null |
 | `CloseReason.Shutdown`, `LogOff` | `WM_QUERYENDSESSION` | logind (delay inhibitor) | logind (delay inhibitor) |
 | `CloseReason.Quit` | no: a window is closed | no | no |
 | `Resizing` | `WM_ENTERSIZEMOVE` | the resizing state | no |

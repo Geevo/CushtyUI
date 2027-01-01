@@ -243,6 +243,13 @@ public sealed class HeadlessWindowControls : IWindowControls
     /// <summary>Counts a call for the user's attention, in <see cref="AttentionRequests"/>.</summary>
     public void RequestAttention() => AttentionRequests++;
 
+    /// <summary>What <see cref="AppWindow.GetActivationToken"/> gives: null till a test sets it, as off Wayland.
+    /// </summary>
+    public string? ActivationToken { get; set; }
+
+    /// <summary>Gives <see cref="ActivationToken"/>.</summary>
+    public string? GetActivationToken() => ActivationToken;
+
     /// <summary>Adds the app's answer to a close request to <see cref="CloseAnswers"/>.</summary>
     public void AnswerClose(bool closing) => CloseAnswers.Add(closing);
 
