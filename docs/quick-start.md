@@ -29,7 +29,7 @@ brings the analyzers, NativeAOT and the usings (`CushtyUI`, `CushtyUI.Text`, `Cu
     <WarningsNotAsErrors>NU1901;NU1902;NU1903;NU1904</WarningsNotAsErrors>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="CushtyUI" Version="0.2.4" />
+    <PackageReference Include="CushtyUI" Version="0.3.0" />
   </ItemGroup>
 </Project>
 ```
