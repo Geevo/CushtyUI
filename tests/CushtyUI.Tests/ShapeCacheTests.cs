@@ -39,14 +39,31 @@ public class ShapeCacheTests
         shaper.Shape(row[..127] + "B", FontId.Monospace, 16, ref actual);
         int kept = shaper.Shape(row, FontId.Monospace, 16, ref actual);
 
-        await Assert.That(shaper.Cache.Hits).IsEqualTo(1);
+        await Assert.That(shaper.Lines.Hits).IsEqualTo(1);
         await Assert.That(kept).IsEqualTo(count);
         await Assert.That(actual.AsSpan(0, kept).SequenceEqual(expected.AsSpan(0, count))).IsTrue();
 
         shaper.Shape(row + "!", FontId.Monospace, 16, ref actual);
         shaper.Shape(row + "!", FontId.Monospace, 16, ref actual);
+        await Assert.That(shaper.Lines.Hits).IsEqualTo(1);
+        await Assert.That(shaper.Lines.Added).IsEqualTo(2);
+    }
+
+    [Test]
+    public async Task APageOfLongLinesLeavesItsLabelsKept()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        using FontShaper shaper = fonts.CreateShaper();
+        var glyphs = new ShapedGlyph[4];
+        shaper.Shape("Office", FontId.Regular, 16, ref glyphs);
+        for (int line = 0; line < 400; line++) // more than a cache holds
+        {
+            shaper.Shape($"{line:D5} Office status".PadRight(ShapeCache.MaxText, 'a'), FontId.Regular, 16, ref glyphs);
+        }
+
+        shaper.Shape("Office", FontId.Regular, 16, ref glyphs);
+
         await Assert.That(shaper.Cache.Hits).IsEqualTo(1);
-        await Assert.That(shaper.Cache.Added).IsEqualTo(2);
     }
 
     [Test]

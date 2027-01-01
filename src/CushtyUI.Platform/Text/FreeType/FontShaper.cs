@@ -513,10 +513,14 @@ internal sealed unsafe partial class FontShaper : ITextShaper, IDisposable
     // Short texts of one font and size shaped before; emptied when the fonts there are change, as what a text shapes
     // to depends on them (a font for characters that had none).
     private readonly ShapeCache _cache = new();
+    private ShapeCache? _lines; // texts longer than a label, made at the first
     private int _cacheGeneration, _cacheFonts;
 
     /// <summary>Texts given back from the cache of short texts shaped before, and texts added to it (tests).</summary>
     internal ShapeCache Cache => _cache;
+
+    /// <summary>The same for lines longer than a label.</summary>
+    internal ShapeCache Lines => _lines ??= new ShapeCache();
 
     public int Shape(
         ReadOnlySpan<char> text, ReadOnlySpan<TextRun> runs, TextDirection direction, ref ShapedGlyph[] glyphs)
@@ -529,6 +533,7 @@ internal sealed unsafe partial class FontShaper : ITextShaper, IDisposable
         if (_cacheGeneration != _library.Generation || _cacheFonts != _library.Count)
         {
             _cache.Clear();
+            _lines?.Clear();
             ForgetLetters();
             _cacheGeneration = _library.Generation;
             _cacheFonts = _library.Count;
@@ -553,14 +558,15 @@ internal sealed unsafe partial class FontShaper : ITextShaper, IDisposable
 
         TextRun run = Faces is null ? runs[0] : WithFace(runs[0]);
         int fallbacks = Fallbacks?.Number ?? 0;
-        if (_cache.TryGet(text, run, fallbacks, direction, ref glyphs, out int kept, out bool rightToLeft))
+        ShapeCache cache = text.Length > ShapeCache.MaxLabel ? Lines : _cache;
+        if (cache.TryGet(text, run, fallbacks, direction, ref glyphs, out int kept, out bool rightToLeft))
         {
             LastParagraphRtl = rightToLeft;
             return kept;
         }
 
         int count = ShapeText(text, runs, direction, ref glyphs);
-        _cache.Add(text, run, fallbacks, direction, glyphs.AsSpan(0, count), LastParagraphRtl);
+        cache.Add(text, run, fallbacks, direction, glyphs.AsSpan(0, count), LastParagraphRtl);
         if (letterStyle >= 0)
         {
             LearnLetters(text, letterStyle);

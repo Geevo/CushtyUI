@@ -16,10 +16,15 @@ namespace CushtyUI.Text.FreeType;
 internal sealed class ShapeCache
 {
     /// <summary>
-    /// Keep a whole line of a table or console as well as short labels. The total character and glyph limits
-    /// stay the same, so longer lines spend more of the same space and paragraphs still bypass the cache.
+    /// The longest text kept, in UTF-16 units: a whole line of a table or console. Paragraphs aren't kept.
     /// </summary>
     public const int MaxText = 128;
+
+    /// <summary>
+    /// The longest label: a number, a name. The shaper keeps longer lines in a cache of their own, as a page of them
+    /// fills one over and over, and every label in it would be forgotten each time.
+    /// </summary>
+    public const int MaxLabel = 32;
 
     // Limits: about 4,000 texts in all, half a megabyte of glyphs at most (each 28 bytes).
     private const int MaxEntries = 4096;
