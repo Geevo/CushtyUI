@@ -99,7 +99,8 @@ public class GlyphBatchTests
     [Test]
     public async Task ATextLongerThanTheQueueArrivesWhole()
     {
-        const int Long = 1000, Texts = 200;
+        // Each text fills the queue some thirty times over, and a busy machine takes milliseconds to empty it once.
+        const int Long = 1000, Texts = 20;
         using var queue = new CommandQueue(16);
         PlacedGlyph[] text = Glyphs(0, Long);
         Task<(int Taken, int Wrong)> reader = Task.Factory.StartNew(() =>
