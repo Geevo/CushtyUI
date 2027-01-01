@@ -1183,6 +1183,13 @@ internal sealed unsafe partial class WaylandWindow : IPlatformWindow
         return true;
     }
 
+    /// <inheritdoc/>
+    public bool CanDragOut => WaylandConnection.CanDragOut;
+
+    /// <inheritdoc/>
+    public bool BeginDragOut(DragOutData data, Action<DragOutResult> ended) =>
+        WaylandConnection.BeginDragOut(_surface, data, ended);
+
     public bool ShowWindowMenu(float x, float y)
     {
         if (WaylandConnection.Seat == 0 || (Capabilities & WindowCapabilities.WindowMenu) == 0)

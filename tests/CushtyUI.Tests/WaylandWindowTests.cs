@@ -1,3 +1,4 @@
+using CushtyUI.Platform;
 using CushtyUI.Platform.Linux;
 using CushtyUI.Platform.Wayland;
 
@@ -85,6 +86,9 @@ public class WaylandWindowTests
     [Arguments("zwp_primary_selection_device_v1", 0, "set_selection")]
     [Arguments("zwp_primary_selection_offer_v1", 0, "receive")]
     [Arguments("zwp_primary_selection_source_v1", 1, "destroy")]
+    [Arguments("wl_data_device_manager", 0, "create_data_source")]
+    [Arguments("wl_data_source", 1, "destroy"), Arguments("wl_data_source", 2, "set_actions")]
+    [Arguments("wl_data_device", 0, "start_drag")]
     [Arguments("zwlr_layer_shell_v1", 0, "get_layer_surface")]
     [Arguments("zwlr_layer_surface_v1", 0, "set_size"), Arguments("zwlr_layer_surface_v1", 1, "set_anchor")]
     [Arguments("zwlr_layer_surface_v1", 2, "set_exclusive_zone"), Arguments("zwlr_layer_surface_v1", 3, "set_margin")]
@@ -100,6 +104,22 @@ public class WaylandWindowTests
         await Assert.That(RequestName(protocol, opcode)).IsEqualTo(request);
     }
 
+    // A drag out of the window: what a target may do with it, and how the one it did is told.
+    [Test]
+    [Arguments(DragOutActions.None, 0u), Arguments(DragOutActions.Copy, 1u), Arguments(DragOutActions.Move, 2u)]
+    [Arguments(DragOutActions.Copy | DragOutActions.Move, 3u)]
+    public async Task ADragOutAllowsTheActionsTheAppGives(DragOutActions actions, uint bits)
+    {
+        await Assert.That(WaylandConnection.ActionsOf(actions)).IsEqualTo(bits);
+    }
+
+    [Test]
+    [Arguments(0u, DragOutResult.Copied), Arguments(1u, DragOutResult.Copied), Arguments(2u, DragOutResult.Moved)]
+    public async Task ADragOutEndsAsTheTargetTookIt(uint action, DragOutResult result)
+    {
+        await Assert.That(WaylandConnection.ResultOf(action)).IsEqualTo(result);
+    }
+
     private static unsafe string? RequestName(string protocol, int opcode)
     {
         WlInterface* made = protocol switch
@@ -112,6 +132,9 @@ public class WaylandWindowTests
             "xdg_dialog_v1" => WaylandProtocols.Dialog,
             "zwp_primary_selection_device_manager_v1" => WaylandProtocols.PrimaryManager,
             "zwp_primary_selection_device_v1" => WaylandProtocols.PrimaryDevice,
+            "wl_data_device_manager" => WaylandProtocols.DataDeviceManager,
+            "wl_data_source" => WaylandProtocols.DataSource,
+            "wl_data_device" => WaylandProtocols.DataDevice,
             "zwlr_layer_shell_v1" => WaylandProtocols.LayerShell,
             "zwlr_layer_surface_v1" => WaylandProtocols.LayerSurface,
             "zwp_primary_selection_offer_v1" => WaylandProtocols.PrimaryOffer,
