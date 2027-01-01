@@ -89,6 +89,16 @@ public sealed partial class Ui<TMsg> where TMsg : struct
             return;
         }
 
+        if (typeof(T) == typeof(double) || typeof(T) == typeof(float))
+        {
+            double number = typeof(T) == typeof(double) ? (double)(object)value! : (float)(object)value!;
+            if (FixedDecimals.TryWrite(number, format, provider, FreeChars, out int digits))
+            {
+                CharCount += digits;
+                return;
+            }
+        }
+
         // Value types implementing ISpanFormattable (numbers, dates, ...) format without boxing.
         if (value is ISpanFormattable)
         {
