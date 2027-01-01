@@ -151,6 +151,9 @@ internal static class GlyphIds
         packed >> 16 is var font and not 0 ? new FontId((int)font - 1) : runFont;
 
     public static uint Glyph(uint packed) => packed & 0xFFFF;
+
+    /// <summary>Whether a packed glyph, or one of several or-ed together, is drawn with a fallback font.</summary>
+    public static bool HasFont(uint packed) => packed >> 16 != 0;
 }
 
 /// <summary>Line-break opportunity after a UTF-16 code unit (UAX #14, as the line breaker reports it).</summary>
