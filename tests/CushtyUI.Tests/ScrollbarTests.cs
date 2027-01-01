@@ -413,7 +413,7 @@ public class ScrollbarTests
             Queue.Commit();
             while (Queue.TryDequeue(out CompositorCommand command))
             {
-                Compositor.Apply(command);
+                Compositor.Apply(in command, Queue.GlyphsOf(in command));
             }
 
             Compositor.Tick(Clock.Now);

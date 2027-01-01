@@ -107,4 +107,6 @@ internal sealed class ElementsOnScreen : ICompositorSink
     }
 
     void ICompositorSink.Send(in CompositorCommand command) => Commands.Add(command);
+
+    void ICompositorSink.SendGlyphs(int visual, ReadOnlySpan<PlacedGlyph> glyphs) { }
 }

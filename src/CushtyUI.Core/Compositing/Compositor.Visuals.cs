@@ -59,35 +59,18 @@ internal sealed partial class Compositor
         _clipsDirty = true;
     }
 
-    // Where the visual the last glyphs went to was: it has moved or gone when another's id is there, or none.
-    private int _filling;
-
-    // Up to three glyphs of the run a text visual is being sent.
-    private void AddGlyphs(in CompositorCommand command)
+    /// <summary>The next glyphs of the run a text visual is being sent.</summary>
+    public void AddGlyphs(int visual, ReadOnlySpan<PlacedGlyph> glyphs)
     {
-        // A long run's glyphs come in thousands of commands one after another: its visual is looked up for the first.
-        if (_filling >= _count || _visuals[_filling].Id != command.VisualId)
+        if (!_indexById.TryGetValue(visual, out int index))
         {
-            if (!_indexById.TryGetValue(command.VisualId, out int index))
-            {
-                return;
-            }
-
-            _filling = index;
+            return;
         }
 
-        ref Visual visual = ref _visuals[_filling];
-        int count = Math.Min(command.GlyphCount, visual.GlyphCount - visual.GlyphFill);
-        Span<GlyphRef> added = _glyphs.AsSpan(visual.GlyphStart + visual.GlyphFill, count);
-        visual.GlyphFill += count;
-        for (int i = 0; i < added.Length; i++)
-        {
-            ref GlyphRef glyph = ref added[i];
-            glyph.Glyph = command.GlyphAt(i);
-            glyph.X = command.Value[i];
-            glyph.Y = command.Value.W;
-            glyph.Ink = 0;
-        }
+        ref Visual text = ref _visuals[index];
+        int count = Math.Min(glyphs.Length, text.GlyphCount - text.GlyphFill);
+        glyphs[..count].CopyTo(_glyphs.AsSpan(text.GlyphStart + text.GlyphFill));
+        text.GlyphFill += count;
     }
 
     private void RemoveVisual(int id)
@@ -221,7 +204,7 @@ internal sealed partial class Compositor
         int glyphs = Collections.Capacity.Trimmed(_glyphs.Length, _glyphLive, FirstGlyphs);
         if (glyphs < _glyphs.Length)
         {
-            _glyphsSpare = new GlyphRef[glyphs];
+            _glyphsSpare = new PlacedGlyph[glyphs];
             CompactGlyphs(0);
         }
 
@@ -731,12 +714,12 @@ internal sealed partial class Compositor
                 size *= 2;
             }
 
-            _glyphsSpare = new GlyphRef[size];
+            _glyphsSpare = new PlacedGlyph[size];
             _growths++;
         }
         else if (_glyphsSpare.Length == 0)
         {
-            _glyphsSpare = new GlyphRef[_glyphs.Length]; // let go at a rest
+            _glyphsSpare = new PlacedGlyph[_glyphs.Length]; // let go at a rest
             _growths++;
         }
 
@@ -757,7 +740,7 @@ internal sealed partial class Compositor
         (_glyphs, _glyphsSpare) = (_glyphsSpare, _glyphs);
         if (_glyphsSpare.Length != _glyphs.Length)
         {
-            _glyphsSpare = new GlyphRef[_glyphs.Length];
+            _glyphsSpare = new PlacedGlyph[_glyphs.Length];
             _growths++;
         }
 

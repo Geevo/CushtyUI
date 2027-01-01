@@ -28,9 +28,9 @@ internal enum CommandKind : byte
     /// </summary>
     TextGlyph,
     /// <summary>
-    /// Up to <see cref="CompositorCommand.MaxGlyphs"/> glyphs of the current run on one baseline, in the text's
-    /// colour, packed: made by <see cref="CompositorCommand.Glyphs"/>. A page of text is mostly these, and one
-    /// command a glyph was most of what a page sent.
+    /// The next glyphs of the current run: Value.X = how many. They come beside the command, in one piece
+    /// (<see cref="CommandQueue.EnqueueGlyphs"/>): a page of text is mostly these, and a command for every few of them
+    /// would be most of what it sends.
     /// </summary>
     TextGlyphs,
     /// <summary>
@@ -377,8 +377,6 @@ internal struct CompositorCommand
     public float SpringBounce;
     public CommandKind Kind;
     public VisualProperty Property;
-    /// <summary>How many glyphs a <see cref="CommandKind.TextGlyphs"/> holds.</summary>
-    public byte GlyphCount;
 
     public static CompositorCommand Create(int id, double time) =>
         new() { Kind = CommandKind.CreateVisual, VisualId = id, Time = time };
@@ -530,38 +528,6 @@ internal struct CompositorCommand
             Value = new(glyph, x, y, ink < 0 ? 0 : (ink & 0xFFFFFF) + 1),
             Time = time,
         };
-
-    /// <summary>The most glyphs one <see cref="CommandKind.TextGlyphs"/> holds.</summary>
-    public const int MaxGlyphs = 3;
-
-    /// <summary>
-    /// Up to <see cref="MaxGlyphs"/> glyphs of a run on one line, from where their text's box starts. It has no time
-    /// or bounce: their room holds the glyphs' ids. Not the spring's duration, which reduced motion sets to 0 on its
-    /// way. Made whole: filling one a glyph at a time and then copying it took far longer.
-    /// </summary>
-    public static CompositorCommand Glyphs(int id, ReadOnlySpan<LayoutGlyph> glyphs, float x, float y)
-    {
-        ref readonly LayoutGlyph first = ref glyphs[0];
-        LayoutGlyph second = glyphs.Length > 1 ? glyphs[1] : default;
-        LayoutGlyph third = glyphs.Length > 2 ? glyphs[2] : default;
-        return new CompositorCommand
-        {
-            Kind = CommandKind.TextGlyphs,
-            VisualId = id,
-            Value = new Vector4(x + first.X, x + second.X, x + third.X, y + first.Y),
-            Time = BitConverter.UInt64BitsToDouble(first.Glyph | ((ulong)second.Glyph << 32)),
-            SpringBounce = BitConverter.UInt32BitsToSingle(third.Glyph),
-            GlyphCount = (byte)glyphs.Length,
-        };
-    }
-
-    /// <summary>The id of one of a <see cref="CommandKind.TextGlyphs"/>' glyphs; its x is in Value.</summary>
-    public readonly uint GlyphAt(int index) => index switch
-    {
-        0 => (uint)BitConverter.DoubleToUInt64Bits(Time),
-        1 => (uint)(BitConverter.DoubleToUInt64Bits(Time) >> 32),
-        _ => BitConverter.SingleToUInt32Bits(SpringBounce),
-    };
 
     public static CompositorCommand ScrollExtent(
         int id, float contentWidth, float contentHeight, double time, float scrollbar = 0, bool stickToEnd = false) =>

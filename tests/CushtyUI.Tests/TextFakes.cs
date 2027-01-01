@@ -88,9 +88,6 @@ internal sealed class RecordingSink(GlyphCache? cache = null) : ICompositorSink
             case CommandKind.TextGlyph:
                 Glyphs++;
                 break;
-            case CommandKind.TextGlyphs:
-                Glyphs += command.GlyphCount;
-                break;
             case CommandKind.ScrollBy:
                 Scrolls++;
                 break;
@@ -104,6 +101,14 @@ internal sealed class RecordingSink(GlyphCache? cache = null) : ICompositorSink
                 LastBorderWidth = command;
                 break;
         }
+    }
+
+    public void SendGlyphs(int visual, ReadOnlySpan<PlacedGlyph> glyphs)
+    {
+        Compositor.AddGlyphs(visual, glyphs);
+        Commands++;
+        _byKind[(int)CommandKind.TextGlyphs]++;
+        Glyphs += glyphs.Length;
     }
 
     public void Reset()

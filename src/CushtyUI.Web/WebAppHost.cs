@@ -71,7 +71,7 @@ public sealed class WebAppHost : IWebHost
     private readonly AppBase _app;
     private readonly IWebBridge _bridge;
     private readonly WebClock _clock = new();
-    private readonly CommandQueue _queue = new(16384, growable: true);
+    private readonly CommandQueue _queue = new(growable: true);
     private readonly PresentationSnapshot _snapshot = new();
     private readonly WebTextEngine _textEngine;
     private readonly GlyphCache _glyphs;
@@ -443,7 +443,7 @@ public sealed class WebAppHost : IWebHost
     {
         while (_queue.TryDequeue(out CompositorCommand command))
         {
-            _compositor.Apply(in command);
+            _compositor.Apply(in command, _queue.GlyphsOf(in command));
         }
     }
 

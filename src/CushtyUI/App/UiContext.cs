@@ -505,6 +505,9 @@ public sealed class UiContext : ICompositorSink
 
     void ICompositorSink.Send(in CompositorCommand command) => Send(in command);
 
+    void ICompositorSink.SendGlyphs(int visual, ReadOnlySpan<PlacedGlyph> glyphs) =>
+        _queue.EnqueueGlyphs(visual, glyphs, _inputTimestamp);
+
     private PlatformEvent[] _posted = new PlatformEvent[16];
     private int _postedHead, _postedCount;
 

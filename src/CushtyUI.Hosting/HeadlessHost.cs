@@ -1912,7 +1912,7 @@ public sealed partial class HeadlessHost : IDisposable, IWindowSystem
         long limit = _queue.DrainLimit();
         while (_queue.TryDequeue(limit, out CompositorCommand command))
         {
-            Compositor.Apply(command);
+            Compositor.Apply(in command, _queue.GlyphsOf(in command));
             if (command.Kind == CommandKind.SetViewport && _renderer != null)
             {
                 _renderer.Resize((int)command.Value.X, (int)command.Value.Y);

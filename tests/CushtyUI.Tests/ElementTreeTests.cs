@@ -16,6 +16,8 @@ internal sealed class CompositorSink : ICompositorSink
     public readonly Compositor Compositor = new();
     public int Creates, Removes, Orders, Sets, Animates;
 
+    public void SendGlyphs(int visual, ReadOnlySpan<PlacedGlyph> glyphs) => Compositor.AddGlyphs(visual, glyphs);
+
     public void Send(in CompositorCommand command)
     {
         Compositor.Apply(command);

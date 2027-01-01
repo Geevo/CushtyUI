@@ -31,47 +31,50 @@ internal sealed class Sender(ICompositorSink sink)
     /// <summary>A size no less than <paramref name="size"/> in whole device pixels.</summary>
     public float RoundUp(float size) => MathF.Ceiling(size * PixelScale) / PixelScale;
 
+    // Text goes a piece at a time through here, so that a long one needs no more room than a short one.
+    private readonly PlacedGlyph[] _piece = new PlacedGlyph[256];
+
     /// <summary>
-    /// Sends <paramref name="visual"/> the glyphs of its run in its text colour, as many of a line to a command as it
-    /// holds, from where their text's box starts.
+    /// Sends <paramref name="visual"/> the glyphs of its run in its text colour, from where their text's box starts.
     /// </summary>
     public void Glyphs(int visual, ReadOnlySpan<LayoutGlyph> glyphs, float x, float y)
     {
-        int start = 0;
-        while (start < glyphs.Length)
+        while (glyphs.Length > 0)
         {
-            int end = start + 1;
-            int most = Math.Min(glyphs.Length, start + CompositorCommand.MaxGlyphs);
-            while (end < most && glyphs[end].Y == glyphs[start].Y)
+            Span<PlacedGlyph> piece = _piece.AsSpan(0, Math.Min(glyphs.Length, _piece.Length));
+            for (int i = 0; i < piece.Length; i++)
             {
-                end++;
+                piece[i] = Placed(in glyphs[i], x, y);
             }
 
-            Send(CompositorCommand.Glyphs(visual, glyphs[start..end], x, y));
-            start = end;
+            SendGlyphs(visual, piece);
+            glyphs = glyphs[piece.Length..];
         }
     }
 
     /// <summary>Sends those of a text's <paramref name="glyphs"/> a run has, in <paramref name="order"/>.</summary>
     public void Glyphs(int visual, ReadOnlySpan<LayoutGlyph> glyphs, ReadOnlySpan<int> order, float x, float y)
     {
-        Span<LayoutGlyph> together = stackalloc LayoutGlyph[CompositorCommand.MaxGlyphs];
-        int count = 0;
-        foreach (int glyph in order)
+        while (order.Length > 0)
         {
-            if (count == together.Length || (count > 0 && glyphs[glyph].Y != together[0].Y))
+            Span<PlacedGlyph> piece = _piece.AsSpan(0, Math.Min(order.Length, _piece.Length));
+            for (int i = 0; i < piece.Length; i++)
             {
-                Send(CompositorCommand.Glyphs(visual, together[..count], x, y));
-                count = 0;
+                piece[i] = Placed(in glyphs[order[i]], x, y);
             }
 
-            together[count++] = glyphs[glyph];
+            SendGlyphs(visual, piece);
+            order = order[piece.Length..];
         }
+    }
 
-        if (count > 0)
-        {
-            Send(CompositorCommand.Glyphs(visual, together[..count], x, y));
-        }
+    private static PlacedGlyph Placed(in LayoutGlyph glyph, float x, float y) =>
+        new() { Glyph = glyph.Glyph, X = x + glyph.X, Y = y + glyph.Y };
+
+    private void SendGlyphs(int visual, ReadOnlySpan<PlacedGlyph> glyphs)
+    {
+        sink.SendGlyphs(visual, glyphs);
+        Count++;
     }
 
     public void Surface(int visual, in SurfaceUpdate update)
