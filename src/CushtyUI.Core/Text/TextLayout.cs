@@ -1486,7 +1486,13 @@ public sealed partial class TextLayout
         }
 
         float pen = 0;
-        if (RunsLeftToRight(start, visible))
+        bool leftToRight = RunsLeftToRight(start, visible);
+        if (leftToRight && _runCount == 0)
+        {
+            pen = LayOutPlain(_shaped.AsSpan(start, visible), into.Slice(at, visible), y);
+            at += visible;
+        }
+        else if (leftToRight)
         {
             foreach (ref readonly ShapedGlyph glyph in _shaped.AsSpan(start, visible))
             {
@@ -1512,6 +1518,28 @@ public sealed partial class TextLayout
                 pen += _shaped[i].Advance;
             }
         }
+    }
+
+    // Text in one style running left to right, as most is: each glyph after the one before, none lifted. Gives the pen
+    // where they end.
+    private static float LayOutPlain(ReadOnlySpan<ShapedGlyph> glyphs, Span<LayoutGlyph> into, float y)
+    {
+        float pen = 0;
+        into = into[..glyphs.Length];
+        for (int i = 0; i < glyphs.Length; i++)
+        {
+            ref readonly ShapedGlyph glyph = ref glyphs[i];
+            ref LayoutGlyph placed = ref into[i];
+            placed.Glyph = glyph.Glyph;
+            placed.X = pen + glyph.OffsetX;
+            placed.Y = y + glyph.Y;
+            placed.Advance = glyph.Advance;
+            placed.Cluster = glyph.Cluster;
+            placed.Level = glyph.Level;
+            pen += glyph.Advance;
+        }
+
+        return pen;
     }
 
     // A line's height and its baseline's y: from its runs' fonts in rich text, the style's line height when it gives
