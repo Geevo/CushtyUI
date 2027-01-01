@@ -1714,6 +1714,7 @@ internal sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree
         bool same = editor == null && TakeSameText(index, text, in desc.Text);
         bool fresh = !same && _nodes[index].TextLayout == null;
         TextLayout layout = _nodes[index].TextLayout ??= SpareText(text.Length);
+        TextLine firstLine = fresh || same || layout.LineCount == 0 ? default : layout.Lines[0];
         // Once arranged, the wrap width is the arranged content width (kept by Arrange); before
         // that, the best guess is a fixed or maximum width, or where the text was broken when last shown.
         float wrap = 0;
@@ -1752,8 +1753,11 @@ internal sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree
         }
 
         node.TextVersion++;
-        _nodes.MarkDirty(index);
-        node.ArrangeDirty = true;
+        if (!_layout.KeepsPlace(index, in firstLine))
+        {
+            _nodes.MarkDirty(index);
+            node.ArrangeDirty = true;
+        }
     }
 
     // A superscript or subscript span's size, and how far it is lifted or lowered, as shares of its own size: about
