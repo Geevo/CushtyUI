@@ -121,7 +121,7 @@ internal static unsafe partial class WaylandConnection
         Timestamp = Stopwatch.GetTimestamp(),
     };
 
-    private static void OnPointer(uint opcode, WlArgument* args)
+    internal static void OnPointer(uint opcode, WlArgument* args)
     {
         switch (opcode)
         {
@@ -161,7 +161,7 @@ internal static unsafe partial class WaylandConnection
                 break;
         }
 
-        if (Wl.wl_proxy_get_version(Pointer) < 5 && opcode == 4)
+        if (opcode == 4 && Wl.wl_proxy_get_version(Pointer) < 5)
         {
             SendWheel(); // no frames before version 5
         }
@@ -272,6 +272,7 @@ internal static unsafe partial class WaylandConnection
         press.Button = which;
         if (down)
         {
+            KeyText.ForgetSequence(); // a press may move the caret or the focus
             long now = Stopwatch.GetTimestamp();
             bool again = which == s_lastClickButton && now - s_lastClick < ClickMs * Stopwatch.Frequency / 1000
                 && MathF.Abs(x - s_lastClickX) <= ClickRadius && MathF.Abs(y - s_lastClickY) <= ClickRadius;
@@ -333,7 +334,7 @@ internal static unsafe partial class WaylandConnection
         Wl.Request(CursorDevice, 1, [WlArgument.Of(EnterSerial), WlArgument.Of(shape)]);
     }
 
-    private static void OnKeyboard(uint opcode, WlArgument* args)
+    internal static void OnKeyboard(uint opcode, WlArgument* args)
     {
         switch (opcode)
         {
@@ -342,6 +343,7 @@ internal static unsafe partial class WaylandConnection
                 break;
             case 1: // enter(serial, surface, keys)
                 s_keyboardFocus = BySurface(args[1].Pointer);
+                KeyText.ForgetSequence();
                 if (s_keyboardFocus != null)
                 {
                     Enqueue(Event(PlatformEventKind.Activated, s_keyboardFocus));
@@ -457,7 +459,7 @@ internal static unsafe partial class WaylandConnection
         }
     }
 
-    private static void OnKey(uint evdev, bool down, bool repeat)
+    internal static void OnKey(uint evdev, bool down, bool repeat)
     {
         if (s_keyboardFocus is not { } window)
         {
@@ -499,29 +501,31 @@ internal static unsafe partial class WaylandConnection
             s_repeatNext = Stopwatch.GetTimestamp() + (s_repeatDelay * Stopwatch.Frequency / 1000);
         }
 
-        TypeText(window, xkbKey);
+        TypeText(window, xkbKey, repeat);
     }
 
     // The text a key types, while a field takes text and no Ctrl or Alt makes it a shortcut.
-    private static void TypeText(WaylandWindow window, uint xkbKey)
+    private static void TypeText(WaylandWindow window, uint xkbKey, bool repeat)
     {
-        if (!s_textInputWanted || s_xkbState == 0 || (s_modifiers & (KeyModifiers.Ctrl | KeyModifiers.Alt)) != 0)
+        if (!s_textInputWanted || s_xkbState == 0)
         {
             return;
         }
 
-        byte* utf8 = stackalloc byte[64];
-        int length = Xkb.xkb_state_key_get_utf8(s_xkbState, xkbKey, utf8, 64);
-        if (length <= 0 || utf8[0] < 0x20 || utf8[0] == 0x7F)
-        {
-            return;
-        }
+        bool shortcut = (s_modifiers & (KeyModifiers.Ctrl | KeyModifiers.Alt)) != 0;
+        Span<char> text = stackalloc char[KeyText.MaxLength];
+        int length = KeyText.Default.Read(s_xkbState, xkbKey, shortcut, repeat, text);
+        EnqueueText(window, text[..length]);
+    }
 
-        Span<char> text = stackalloc char[32];
-        int chars = System.Text.Encoding.UTF8.GetChars(new ReadOnlySpan<byte>(utf8, Math.Min(length, 63)), text);
-        PlatformEvent typed = Event(PlatformEventKind.TextInput, window);
-        typed.SetText(text[..chars]);
-        Enqueue(typed);
+    private static void EnqueueText(WaylandWindow window, ReadOnlySpan<char> text)
+    {
+        for (int start = 0; start < text.Length;)
+        {
+            PlatformEvent typed = Event(PlatformEventKind.TextInput, window);
+            start += Math.Max(1, typed.SetText(text[start..]));
+            Enqueue(typed);
+        }
     }
 
     private static long NextRepeat() => s_repeatKey == 0 ? long.MaxValue : s_repeatNext;
@@ -551,6 +555,7 @@ internal static unsafe partial class WaylandConnection
             // down(serial, time, surface, id, x, y)
             case 0 when s_touchId < 0 && BySurface(args[2].Pointer) is { } window:
                 s_touchId = args[3].Int;
+                KeyText.ForgetSequence();
                 s_pointerFocus ??= window;
                 Touched(PlatformEventKind.TouchDown, window, args[4].Fixed, args[5].Fixed);
                 break;
@@ -586,6 +591,7 @@ internal static unsafe partial class WaylandConnection
     public static void SetTextInput(bool wanted)
     {
         s_textInputWanted = wanted;
+        KeyText.ForgetSequence();
         UpdateTextInput();
     }
 
@@ -619,7 +625,7 @@ internal static unsafe partial class WaylandConnection
         Wl.Request(TextInput, 7);
     }
 
-    private static void OnTextInput(uint opcode, WlArgument* args)
+    internal static void OnTextInput(uint opcode, WlArgument* args)
     {
         switch (opcode)
         {
@@ -646,17 +652,13 @@ internal static unsafe partial class WaylandConnection
             return;
         }
 
-        if (s_commit is { Length: > 0 } commit)
+        EnqueueText(window, s_commit);
+        string preedit = s_preedit ?? "";
+        if (preedit.Length > 0 || s_commit is { Length: > 0 })
         {
-            for (int start = 0; start < commit.Length;)
-            {
-                PlatformEvent typed = Event(PlatformEventKind.TextInput, window);
-                start += Math.Max(1, typed.SetText(commit.AsSpan(start)));
-                Enqueue(typed);
-            }
+            KeyText.ForgetSequence(); // the input method composes, and takes the keys a sequence here would wait for
         }
 
-        string preedit = s_preedit ?? "";
         if (preedit.Length == 0 && !s_hadPreedit)
         {
             s_commit = null;

@@ -64,7 +64,7 @@ internal static unsafe partial class X11Connection
         SetUpXInput();
     }
 
-    private static void ReadKeymap()
+    internal static void ReadKeymap()
     {
         if (s_keyboardDevice < 0)
         {
@@ -77,11 +77,14 @@ internal static unsafe partial class X11Connection
         }
 
         nint keymap = Xcb.xkb_x11_keymap_new_from_device(s_xkbContext, Connection, s_keyboardDevice, 0);
-        if (keymap == 0)
+        if (keymap != 0)
         {
-            return;
+            UseKeymap(keymap, Xcb.xkb_x11_state_new_from_device(keymap, Connection, s_keyboardDevice));
         }
+    }
 
+    internal static void UseKeymap(nint keymap, nint state)
+    {
         if (s_xkbState != 0)
         {
             Xkb.xkb_state_unref(s_xkbState);
@@ -89,7 +92,7 @@ internal static unsafe partial class X11Connection
         }
 
         s_keymap = keymap;
-        s_xkbState = Xcb.xkb_x11_state_new_from_device(keymap, Connection, s_keyboardDevice);
+        s_xkbState = state;
         Xkb.Use(keymap);
     }
 
@@ -288,7 +291,7 @@ internal static unsafe partial class X11Connection
         Key(window, keycode, state, down, repeat: false);
     }
 
-    private static void Key(X11Window window, uint keycode, uint state, bool down, bool repeat)
+    internal static void Key(X11Window window, uint keycode, uint state, bool down, bool repeat)
     {
         const uint ModifierBits = 0xFF;
         Xkb.Depressed = state & ModifierBits; // X's modifiers are the keymap's first eight
@@ -313,14 +316,14 @@ internal static unsafe partial class X11Connection
 
         if (down)
         {
-            TypeText(window, keycode, state);
+            TypeText(window, keycode, state, repeat);
         }
     }
 
     // The text a key types, while a field takes text and no Ctrl or Alt makes it a shortcut.
-    private static void TypeText(X11Window window, uint keycode, uint state)
+    private static void TypeText(X11Window window, uint keycode, uint state, bool repeat)
     {
-        if (!s_textInputWanted || s_xkbState == 0 || (s_modifiers & (KeyModifiers.Ctrl | KeyModifiers.Alt)) != 0)
+        if (!s_textInputWanted || s_xkbState == 0)
         {
             return;
         }
@@ -329,22 +332,23 @@ internal static unsafe partial class X11Connection
         const uint ModifierBits = 0xFF;
         uint group = (state >> 13) & 3;
         Xkb.xkb_state_update_mask(s_xkbState, state & ModifierBits, 0, 0, 0, 0, group);
-        byte* utf8 = stackalloc byte[64];
-        int length = Xkb.xkb_state_key_get_utf8(s_xkbState, keycode, utf8, 64);
-        if (length <= 0 || utf8[0] < 0x20 || utf8[0] == 0x7F)
+        bool shortcut = (s_modifiers & (KeyModifiers.Ctrl | KeyModifiers.Alt)) != 0;
+        Span<char> text = stackalloc char[KeyText.MaxLength];
+        int length = KeyText.Default.Read(s_xkbState, keycode, shortcut, repeat, text);
+        for (int start = 0; start < length;)
         {
-            return;
+            PlatformEvent typed = Event(PlatformEventKind.TextInput, window);
+            start += Math.Max(1, typed.SetText(text[start..length]));
+            Enqueue(typed);
         }
-
-        Span<char> text = stackalloc char[32];
-        int chars = System.Text.Encoding.UTF8.GetChars(new ReadOnlySpan<byte>(utf8, Math.Min(length, 63)), text);
-        PlatformEvent typed = Event(PlatformEventKind.TextInput, window);
-        typed.SetText(text[..chars]);
-        Enqueue(typed);
     }
 
     /// <summary>A field takes text: keys type it.</summary>
-    public static void SetTextInput(bool wanted) => s_textInputWanted = wanted;
+    public static void SetTextInput(bool wanted)
+    {
+        s_textInputWanted = wanted;
+        KeyText.ForgetSequence();
+    }
 
     private static void OnFocus(byte* xEvent, bool focusIn)
     {
@@ -363,6 +367,7 @@ internal static unsafe partial class X11Connection
         if (focusIn && s_keyboardFocus != window)
         {
             s_keyboardFocus = window;
+            KeyText.ForgetSequence();
             Enqueue(Event(PlatformEventKind.Activated, window));
         }
         else if (!focusIn && s_keyboardFocus == window)
@@ -492,6 +497,7 @@ internal static unsafe partial class X11Connection
         press.Button = which;
         if (down)
         {
+            KeyText.ForgetSequence(); // a press may move the caret or the focus
             long now = Stopwatch.GetTimestamp();
             bool again = which == s_lastClickButton && now - s_lastClick < ClickMs * Stopwatch.Frequency / 1000
                 && MathF.Abs(x - s_lastClickX) <= ClickRadius && MathF.Abs(y - s_lastClickY) <= ClickRadius;

@@ -65,4 +65,34 @@ internal static unsafe partial class Xkb
 
     [LibraryImport(Library)]
     public static partial uint xkb_keysym_to_utf32(uint keysym);
+
+    [LibraryImport(Library)]
+    public static partial uint xkb_state_key_get_one_sym(nint state, uint key);
+
+    [LibraryImport(Library)]
+    public static partial void xkb_context_unref(nint context);
+
+    [LibraryImport(Library)]
+    public static partial void xkb_context_set_log_level(nint context, int level);
+
+    [LibraryImport(Library)]
+    public static partial nint xkb_compose_table_new_from_locale(nint context, byte* locale, int flags);
+
+    [LibraryImport(Library)]
+    public static partial void xkb_compose_table_unref(nint table);
+
+    [LibraryImport(Library)]
+    public static partial nint xkb_compose_state_new(nint table, int flags);
+
+    [LibraryImport(Library)]
+    public static partial void xkb_compose_state_reset(nint state);
+
+    [LibraryImport(Library)]
+    public static partial int xkb_compose_state_feed(nint state, uint keysym);
+
+    [LibraryImport(Library)]
+    public static partial int xkb_compose_state_get_status(nint state);
+
+    [LibraryImport(Library)]
+    public static partial int xkb_compose_state_get_utf8(nint state, byte* buffer, nuint size);
 }

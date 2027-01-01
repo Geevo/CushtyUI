@@ -574,7 +574,7 @@ internal static unsafe partial class X11Connection
     public const int SelectionRequest = 30, SelectionNotify = 31, ClientMessage = 33, MappingNotify = 34;
     public const int GenericEvent = 35;
 
-    private static void Handle(byte* xEvent)
+    internal static void Handle(byte* xEvent)
     {
         int type = xEvent[0] & 0x7F;
         switch (type)
