@@ -48,6 +48,33 @@ internal sealed partial class NestedControlsApp : App
     private void Remove(int person) => Removed = person;
 }
 
+// An editor's open files, which go when closed, and a field.
+internal sealed partial class OpenFilesApp : App
+{
+    private readonly TextEditor _notes = new("Buy milk");
+    public readonly List<string> Files = ["Program.cs", "Page.cs", "Theme.cs"];
+    private int _picked;
+
+    protected override void Render()
+    {
+        using (Tabs(label: "Files"))
+        {
+            for (int file = 0; file < Files.Count; file++)
+            {
+                Tab(Files[file], file == _picked, PickCommand(file), CloseCommand(file), id: Files[file]);
+            }
+        }
+
+        TextField(_notes, label: "Notes");
+    }
+
+    [Command]
+    private void Pick(int file) => _picked = file;
+
+    [Command]
+    private void Close(int file) => Files.RemoveAt(file);
+}
+
 // An editor's tabs, which close, and a list box whose options each have a button.
 internal sealed partial class ClosableTabsApp : App
 {
@@ -124,6 +151,25 @@ internal sealed partial class EditedCardApp : App
 
 public class NestedControlsTests
 {
+    [Test]
+    public async Task DeleteClosesTheTabWithTheFocusAndTheNextHasIt()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new OpenFilesApp();
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 480, Height = 320, Fonts = fonts });
+        host.Settle();
+
+        host.Focus("Program.cs", Role.Tab);
+        host.Key(Keys.Right);
+        host.Key(Keys.Delete);
+        await Assert.That(string.Join(" ", app.Files)).IsEqualTo("Program.cs Theme.cs");
+        await Assert.That(host.Focused?.Name).IsEqualTo("Theme.cs");
+
+        host.Focus("Notes", Role.TextField);
+        host.Key(Keys.Delete);
+        await Assert.That(app.Files.Count).IsEqualTo(2); // in a field it deletes text
+    }
+
     // Ctrl+Tab and the arrows went from a tab to the button in it, and pressed that: the tab closed.
     [Test]
     public async Task TheKeysThatGoBetweenTabsAndOptionsPassTheButtonsInThem()

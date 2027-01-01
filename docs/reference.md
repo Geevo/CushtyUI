@@ -135,7 +135,7 @@ the state changes, so none re-runs `Render`.
   `TabLook.Rail` the same narrowed to its icons, each named in `.Tooltip(name)`: one Tab stop, Up and Down moving.
   An editor's open documents are `Tab(doc.Name, selected, SelectCommand(i), CloseCommand(i), unsaved: doc.Dirty)`,
   a close button after the name (shown on the selected tab and under the pointer, named "Close" and the name), a dot
-  in its place while unsaved, and a middle click closing too; `.Draggable(id, DragAxis.Horizontal)` on each and
+  in its place while unsaved, and a middle click or Delete closing too; `.Draggable(id, DragAxis.Horizontal)` on each and
   `.OnDrop(MoveCommand)` on the strip lets them be put in another order.
 - **Apps with messages of their own.** `UiApp<TMsg>` takes any struct as its message and an
   `Update(ui, msg)` that applies it, `record struct Msg(Act Action, int Id = 0)` being the usual shape; `UiApp`
