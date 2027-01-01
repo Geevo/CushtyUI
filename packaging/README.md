@@ -1,6 +1,7 @@
 # CushtyUI
 
-Desktop apps in C#, drawn on the GPU and published with NativeAOT as one executable.
+High performance, cross-platform UI framework for C# and .NET. Declarative, no XAML, drawn on the GPU, built for
+NativeAOT. Windows, Linux and macOS.
 
 One package, with every renderer in it and no native library, so there is nothing else to install or build. An app
 inherits one of:

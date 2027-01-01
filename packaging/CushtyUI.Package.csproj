@@ -7,12 +7,12 @@
   <PropertyGroup>
     <IsPackable>true</IsPackable>
     <PackageId>CushtyUI</PackageId>
-    <Description>The CushtyUI framework: desktop apps in C#, drawn on the GPU, published as one NativeAOT executable. How to write and check a page is in the package's README.md, every call in its docs/cushtyui.md.</Description>
+    <Description>High performance, cross-platform UI framework for C# and .NET. Declarative, no XAML, drawn on the GPU, built for NativeAOT. Windows, Linux and macOS. How to write and check a page is in the package's README.md, every call in its docs/cushtyui.md.</Description>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageIcon>package-icon.png</PackageIcon>
     <!-- MPL-1.1 is the dictionary reader's two files, made from Hunspell: THIRD-PARTY-NOTICES.md. -->
     <PackageLicenseExpression>MIT AND MPL-1.1</PackageLicenseExpression>
-    <PackageTags>ui;gui;desktop;gpu;nativeaot;cross-platform;windows;linux;macos</PackageTags>
+    <PackageTags>ui;gui;desktop;gpu;nativeaot;native-aot;cross-platform;windows;linux;macos;ui-library;gui-framework;declarative-ui</PackageTags>
     <PackageOutputPath>$(MSBuildThisFileDirectory)../artifacts/packages/</PackageOutputPath>
     <IncludeBuildOutput>false</IncludeBuildOutput>
     <TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);CushtyPackLibraries</TargetsForTfmSpecificContentInPackage>
