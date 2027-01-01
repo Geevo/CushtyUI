@@ -15,6 +15,9 @@ internal static unsafe partial class WaylandConnection
 
     private static readonly string[] TextTypes = [PlainText, "text/plain", "UTF8_STRING"];
 
+    // Offered with every drag out, and by no other app: what says that a drop on one of our windows is our own drag.
+    internal static readonly string OwnDrag = $"application/x-cushtyui-drag-{Guid.NewGuid():N}";
+
     private static nint s_dragSource; // the drag going on, one at a time; 0 for none
     private static byte[] s_dragFiles = [], s_dragText = [];
     private static uint s_dragAction; // what the target does with it, as it last said
@@ -52,6 +55,7 @@ internal static unsafe partial class WaylandConnection
             Offer(s_dragSource, type);
         }
 
+        Offer(s_dragSource, OwnDrag);
         Wl.Request(s_dragSource, SetActions, [WlArgument.Of(ActionsOf(data.Actions))]);
         nint noIcon = 0;
         Wl.Request(DataDevice, StartDrag,
@@ -116,14 +120,18 @@ internal static unsafe partial class WaylandConnection
     }
 
     // What a drop on one of our windows holds. Our own drag's is taken from here: through the pipe, this thread would
-    // wait for what only it can write.
+    // wait for what only it can write. Another app's may come while ours is still being taken by a slow one.
     private static byte[] ReceiveDrop(nint offer, string type)
     {
-        if (s_dragSource == 0)
+        if (!IsOwnDrag(s_dragSource != 0, Offers.GetValueOrDefault(offer)))
         {
             return Receive(offer, type);
         }
 
         return type == UriList.Type ? s_dragFiles : s_dragText;
     }
+
+    /// <summary>Whether what's dropped is our own drag, going on and offered with these types.</summary>
+    internal static bool IsOwnDrag(bool dragging, List<string>? types) =>
+        dragging && types != null && types.Contains(OwnDrag);
 }
