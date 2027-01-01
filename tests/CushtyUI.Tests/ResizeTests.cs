@@ -192,4 +192,50 @@ public class ResizeTests
             await Assert.That(changed).IsEqualTo(Ranges(kept.Lines) != Ranges(before)).Because($"at {width}");
         }
     }
+
+    // A column that glides or is dragged changes by a little at a time, and most of those steps move no word.
+    [Test]
+    public async Task AWidthThatMovesNoWordBreaksNothingAgain()
+    {
+        var layout = new TextLayout();
+        layout.Layout(new FakeShaper(), "four five sixes", new TextStyle { Size = 10, Wrap = true }, 60);
+
+        // Each letter is 5 wide: "four five" is 45, and with "sixes" 75.
+        await Assert.That(layout.LineCount).IsEqualTo(2);
+        await Assert.That(layout.BreaksAlikeAt(45)).IsTrue();
+        await Assert.That(layout.BreaksAlikeAt(44)).IsFalse();
+        await Assert.That(layout.BreaksAlikeAt(74)).IsTrue();
+        await Assert.That(layout.BreaksAlikeAt(75)).IsFalse();
+    }
+
+    [Test]
+    [Arguments(Words)]
+    [Arguments("well-known state-of-the-art anti-aliasing, e.g. 3.14 / 2 (or 50%)... end")]
+    [Arguments("a  b   c    d wide   spaces  and trailing ones      \n\n   leading, then more words")]
+    [Arguments("https://example.org/a/long/path?with=no&room=to&break=in in a line of short words")]
+    [Arguments("\u05E9\u05DC\u05D5\u05DD \u05E2\u05D5\u05DC\u05DD and back 123 \u05D0\u05D1\u05D2 again")]
+    [Arguments("e\u0301te\u0301 tre\u0300s Tj Wa AV \u6F22\u5B57\u304B\u306A no spaces \u6F22\u5B57\u6F22")]
+    public async Task ManySmallStepsBreakTextAsAfresh(string text)
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        using FontShaper shaper = fonts.CreateShaper();
+        var style = new TextStyle { Font = FontId.Regular, Size = 13, Wrap = true };
+        var kept = new TextLayout();
+        kept.Layout(shaper, text, style, 200);
+        var random = new Random(3);
+        float width = 200;
+        string? wrong = null;
+        for (int step = 0; step < 4000 && wrong == null; step++)
+        {
+            width = Math.Clamp(width + ((random.NextSingle() - 0.5f) * 9), 1, 420);
+            string before = Ranges(kept.Lines);
+            bool changed = kept.Rebreak(width);
+            var fresh = new TextLayout();
+            fresh.Layout(shaper, text, style, width);
+            bool same = Ranges(kept.Lines) == Ranges(fresh.Lines) && changed == (Ranges(kept.Lines) != before);
+            wrong = same ? null : $"at {width}: {Ranges(kept.Lines)}, afresh {Ranges(fresh.Lines)}";
+        }
+
+        await Assert.That(wrong).IsNull();
+    }
 }

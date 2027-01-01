@@ -436,13 +436,19 @@ public sealed partial class TextLayout
         }
 
         WrapWidth = wrapWidth;
-        float wrap = Effective(wrapWidth);
-        bool brokenAlike = wrap > 0 && wrap >= _breaksFrom && wrap < _breaksTo; // 0 is no wrapping
-        return !brokenAlike && Break();
+        return !BreaksAlikeAt(wrapWidth) && Break();
     }
 
-    // The wrap widths the lines there are would be broken alike at, from the widest that fitted up to the narrowest
-    // that didn't, as the last break measured them; none after a break that didn't measure (an edit's, a long text's).
+    /// <summary>Whether the last break showed the lines would be the same at <paramref name="wrapWidth"/>.</summary>
+    internal bool BreaksAlikeAt(float wrapWidth)
+    {
+        float wrap = Effective(wrapWidth);
+        return wrap > 0 && wrap >= _breaksFrom && wrap < _breaksTo; // 0 is no wrapping
+    }
+
+    // The wrap widths the lines there are would be broken alike at, as the last break measured them: from the widest
+    // line up to the narrowest that a line would take its next word at. None after a break that didn't measure (an
+    // edit's, a long text's).
     private float _breaksFrom = float.PositiveInfinity;
     private float _breaksTo;
 
@@ -1023,19 +1029,26 @@ public sealed partial class TextLayout
         int start = para.Start, end = start + para.Count, lineStart = start, lastBreak = -1;
         ReadOnlySpan<ShapedGlyph> shaped = _shaped.AsSpan(0, end);
         float lineLeft = start < end ? Pen(start) : 0;
-        float widestFit = _breaksFrom;
         for (int i = start; wrap > 0 && i < end; i++)
         {
             ref readonly ShapedGlyph glyph = ref shaped[i];
-            float reach = glyph.X - glyph.OffsetX + glyph.Advance - lineLeft;
-            if (i > lineStart && reach <= wrap)
+            float reach = Reach(in glyph) - lineLeft;
+            if (reach > wrap && i > lineStart && text[glyph.Cluster] != ' ') // a space hangs past the line's end
             {
-                widestFit = reach > widestFit ? reach : widestFit;
-            }
-            else if (i > lineStart && text[glyph.Cluster] != ' ') // a space hangs past the line's end
-            {
-                _breaksTo = MathF.Min(_breaksTo, reach);
-                int lineEnd = lastBreak > lineStart ? lastBreak : i;
+                bool atBreak = lastBreak > lineStart;
+                if (atBreak)
+                {
+                    LineFits(LastWordReach(shaped[lineStart..lastBreak], text) - lineLeft, wrap);
+                    _breaksTo = MathF.Min(_breaksTo, FirstWordReach(shaped[lastBreak..], text) - lineLeft);
+                }
+                else
+                {
+                    // Inside a word: at a wider wrap it breaks later, at a narrower one sooner.
+                    _breaksFrom = wrap;
+                    _breaksTo = MathF.Min(_breaksTo, reach);
+                }
+
+                int lineEnd = atBreak ? lastBreak : i;
                 // A forced mid-word break still keeps a cluster (base + marks, a ligature) together.
                 while (lastBreak <= lineStart
                     && lineEnd > lineStart + 1
@@ -1064,11 +1077,61 @@ public sealed partial class TextLayout
             }
         }
 
-        _breaksFrom = widestFit;
+        LineFits(LastWordReach(shaped[lineStart..end], text) - lineLeft, wrap);
         changed |= EmitLine(lineStart, end, para.CharStart, para.Rtl);
         _lines[LineCount - 1].CharEnd = para.CharEnd;
         return changed;
     }
+
+    // A line this wide fits: at a narrower wrap it might not.
+    private void LineFits(float width, float wrap) => _breaksFrom = MathF.Max(_breaksFrom, MathF.Min(width, wrap));
+
+    private static float Reach(in ShapedGlyph glyph) => glyph.X - glyph.OffsetX + glyph.Advance;
+
+    // How far a line's last word reaches, without the spaces after it, which may hang past the line's end.
+    private float LastWordReach(ReadOnlySpan<ShapedGlyph> line, ReadOnlySpan<char> text)
+    {
+        float farthest = float.NegativeInfinity;
+        for (int i = line.Length - 1; i >= 0; i--)
+        {
+            bool wordStarted = i + 1 < line.Length && MayBreakBefore(line[i + 1].Cluster, line[i].Cluster);
+            if (wordStarted && farthest > float.NegativeInfinity)
+            {
+                break;
+            }
+
+            if (text[line[i].Cluster] != ' ')
+            {
+                farthest = MathF.Max(farthest, Reach(in line[i]));
+            }
+        }
+
+        return farthest;
+    }
+
+    // How far the first word of what follows a line reaches: the line would take it, were it that wide.
+    private float FirstWordReach(ReadOnlySpan<ShapedGlyph> rest, ReadOnlySpan<char> text)
+    {
+        float farthest = float.NegativeInfinity;
+        for (int i = 0; i < rest.Length; i++)
+        {
+            bool wordEnded = i > 0 && MayBreakBefore(rest[i].Cluster, rest[i - 1].Cluster);
+            if (wordEnded && farthest > float.NegativeInfinity)
+            {
+                break;
+            }
+
+            if (text[rest[i].Cluster] != ' ')
+            {
+                farthest = MathF.Max(farthest, Reach(in rest[i]));
+            }
+        }
+
+        return farthest;
+    }
+
+    private bool MayBreakBefore(int cluster, int clusterBefore) =>
+        cluster > clusterBefore && _breaks[cluster - 1] == LineBreak.Allow;
 
     [ThreadStatic] private static TextLine[]? s_tailLines;
 
