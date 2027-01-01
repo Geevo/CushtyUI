@@ -76,6 +76,13 @@ public static class DesktopHost
             return answered;
         }
 
+        // Before the GPU's device is started: a driver still making one as the process exits can crash it.
+        if (!DevTools.IsEnabled && AsksForDevTools(Environment.GetCommandLineArgs()))
+        {
+            Console.Error.WriteLine("[cushtyui] " + DevTools.NotInThisBuild);
+            return 2;
+        }
+
         options ??= new DesktopOptions();
         // The GPU's driver takes a quarter of a second to start: it starts now, beside the fonts and the window.
         RendererFactory.StartDevice(options.Renderer);
@@ -192,25 +199,19 @@ public static class DesktopHost
     // Runs the app's --headless script in place of its window, if it was started with one: the exit code, else null.
     private static int? RunHeadless(AppBase app, WindowOptions window, DesktopOptions options)
     {
-        if (DevTools.IsEnabled)
-        {
-            return HeadlessScript.Requested(out string script, out bool inline)
-                ? HeadlessScript.Run(app, window, options, script, inline)
-                : null;
-        }
+        return DevTools.IsEnabled && HeadlessScript.Requested(out string script, out bool inline)
+            ? HeadlessScript.Run(app, window, options, script, inline)
+            : null;
+    }
 
-        string[] args = Environment.GetCommandLineArgs();
-        if (Array.IndexOf(args, "--headless") > 0
+    // Whether the app was started as its developer tools are: a build without them says so.
+    private static bool AsksForDevTools(string[] args)
+    {
+        return Array.IndexOf(args, "--headless") > 0
             || Array.IndexOf(args, "--ask") > 0
             || Array.IndexOf(args, "--live") > 0
             || Environment.GetEnvironmentVariable("CUSHTY_HEADLESS") is { Length: > 0 }
-            || Environment.GetEnvironmentVariable("CUSHTY_LIVE") is { Length: > 0 })
-        {
-            Console.Error.WriteLine("[cushtyui] " + DevTools.NotInThisBuild);
-            return 2;
-        }
-
-        return null;
+            || Environment.GetEnvironmentVariable("CUSHTY_LIVE") is { Length: > 0 };
     }
 
     private static FontLibrary? LoadFonts(DesktopOptions options)
