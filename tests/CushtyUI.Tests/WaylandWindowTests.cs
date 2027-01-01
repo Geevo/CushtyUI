@@ -120,6 +120,18 @@ public class WaylandWindowTests
         await Assert.That(WaylandConnection.ResultOf(action)).IsEqualTo(result);
     }
 
+    // A slow app was still taking our files when another app's were dropped on us: the drop gave ours again.
+    [Test]
+    public async Task ADropFromAnotherAppDuringOurDragIsNotOurs()
+    {
+        List<string> ours = ["text/uri-list", "text/plain", WaylandConnection.OwnDrag];
+        List<string> theirs = ["text/uri-list", "text/plain"];
+        await Assert.That(WaylandConnection.IsOwnDrag(dragging: true, ours)).IsTrue();
+        await Assert.That(WaylandConnection.IsOwnDrag(dragging: true, theirs)).IsFalse();
+        await Assert.That(WaylandConnection.IsOwnDrag(dragging: false, ours)).IsFalse();
+        await Assert.That(WaylandConnection.IsOwnDrag(dragging: true, null)).IsFalse();
+    }
+
     private static unsafe string? RequestName(string protocol, int opcode)
     {
         WlInterface* made = protocol switch
