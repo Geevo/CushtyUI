@@ -9,6 +9,7 @@ using SceneT = CushtyUI.Scene.Scene;
 namespace CushtyUI.Tests;
 
 /// <summary>Wrapping follows the arranged width (FakeShaper: 5 px per char at size 10, 10 px lines).</summary>
+[NotInParallel("fonts")] // they count layouts, and a font change elsewhere has every text laid out again
 public class LayoutWrapTests
 {
     private const string Words = "aaaa bbbb cccc dddd"; // 95 px unwrapped
