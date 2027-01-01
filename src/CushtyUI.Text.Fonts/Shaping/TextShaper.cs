@@ -40,6 +40,27 @@ public static class TextShaper
         buffer.Leave();
     }
 
+    /// <summary>
+    /// Whether the font could do more with <paramref name="first"/> beside <paramref name="second"/> than kern them:
+    /// join them, or change one by the other. Where it couldn't between any two neighbours of a text, the text shapes
+    /// to each character's own glyph, each pair as far apart as it is alone. The direction, script and language are
+    /// those of <paramref name="buffer"/>, and '\0' second asks about the first alone.
+    /// </summary>
+    public static bool MayJoin(ShapingFont font, ShapingBuffer buffer, ReadOnlySpan<FontFeature> features, char first,
+        char second)
+    {
+        ArgumentNullException.ThrowIfNull(font);
+        ArgumentNullException.ThrowIfNull(buffer);
+        font.Refresh();
+        var key = new ShapePlanKey(buffer.Direction, buffer.Script, buffer.Language, font.SubstitutionVariations,
+            font.PositioningVariations);
+        ReadOnlySpan<byte> data = font.Face.FileSpan;
+        uint secondGlyph = JoinRules.NoGlyph;
+        return !font.TryGetNominalGlyph(data, first, out uint firstGlyph)
+            || (second != '\0' && !font.TryGetNominalGlyph(data, second, out secondGlyph))
+            || JoinRules.MayJoin(font.Plan(key, features), font, ref firstGlyph, ref secondGlyph);
+    }
+
     // hb_ot_shape_internal.
     private static void ShapeInternal(ShapePlan plan, ShapingFont font, ShapingBuffer buffer,
         ReadOnlySpan<FontFeature> features)

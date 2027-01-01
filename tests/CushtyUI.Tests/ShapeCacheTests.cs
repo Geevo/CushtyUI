@@ -74,22 +74,23 @@ public class ShapeCacheTests
         var glyphs = new ShapedGlyph[16];
         var expected = new ShapedGlyph[16];
         Span<char> text = stackalloc char[16];
+        "fi".CopyTo(text); // joined, so not put together from its letters
         for (int number = 0; number < 6000; number++)
         {
-            number.TryFormat(text, out int length);
-            shaper.Shape(text[..length], FontId.Regular, 13, ref glyphs);
+            number.TryFormat(text[2..], out int length);
+            shaper.Shape(text[..(length + 2)], FontId.Regular, 13, ref glyphs);
         }
 
         long before = GC.GetAllocatedBytesForCurrentThread();
         for (int number = 6000; number < 20000; number++)
         {
-            number.TryFormat(text, out int length);
-            shaper.Shape(text[..length], FontId.Regular, 13, ref glyphs);
+            number.TryFormat(text[2..], out int length);
+            shaper.Shape(text[..(length + 2)], FontId.Regular, 13, ref glyphs);
         }
 
         long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
-        int count = shaper.Shape("19999", FontId.Regular, 13, ref glyphs);
-        int expectedCount = fresh.Shape("19999", FontId.Regular, 13, ref expected);
+        int count = shaper.Shape("fi19999", FontId.Regular, 13, ref glyphs);
+        int expectedCount = fresh.Shape("fi19999", FontId.Regular, 13, ref expected);
 
         await Assert.That(allocated).IsEqualTo(0);
         await Assert.That(shaper.Cache.Hits).IsEqualTo(1);
