@@ -182,13 +182,19 @@ internal static unsafe partial class WaylandConnection
 
     private static void OnDataSource(nint source, uint opcode, WlArgument* args)
     {
+        if (source == s_dragSource)
+        {
+            OnDragSource(opcode, args);
+            return;
+        }
+
         switch (opcode)
         {
             case 1: // send(type, fd)
                 string type = Wl.Text((byte*)args[0].Pointer) ?? "";
                 if (s_copiedPng is { } png)
                 {
-                    WritePicture(args[1].Int, png);
+                    WriteInBackground(args[1].Int, png);
                     break;
                 }
 
@@ -207,9 +213,11 @@ internal static unsafe partial class WaylandConnection
         }
     }
 
-    // A picture is more than a pipe holds, so it's written as fast as the other app reads it, off the app's thread.
-    private static void WritePicture(int fd, byte[] png) =>
-        ThreadPool.UnsafeQueueUserWorkItem(static to => WriteAndClose(to.fd, to.png), (fd, png), preferLocal: false);
+    // A picture, or many files' addresses, is more than a pipe holds, so it's written as fast as the other app reads
+    // it, off the app's thread.
+    private static void WriteInBackground(int fd, byte[] bytes) =>
+        ThreadPool.UnsafeQueueUserWorkItem(
+            static to => WriteAndClose(to.fd, to.bytes), (fd, bytes), preferLocal: false);
 
     // Writes text to the pipe another app reads what we offer from, and closes our end.
     private static void WriteAndClose(int fd, string text) => WriteAndClose(fd, Encoding.UTF8.GetBytes(text));
@@ -298,7 +306,6 @@ internal static unsafe partial class WaylandConnection
         }
 
         string? type = Pick(offer, UriList.Type, PlainText, "text/plain");
-        const uint Copy = 1;
         byte[] typeBytes = Wl.Utf8(type ?? "");
         fixed (byte* typeText = typeBytes)
         {
@@ -312,7 +319,7 @@ internal static unsafe partial class WaylandConnection
 
         if (Wl.wl_proxy_get_version(offer) >= 3)
         {
-            Wl.Request(offer, 4, [WlArgument.Of(Copy), WlArgument.Of(Copy)]); // set_actions
+            Wl.Request(offer, 4, [WlArgument.Of(CopyAction), WlArgument.Of(CopyAction)]); // set_actions
         }
 
         (s_dropOffer, s_dropWindow) = (offer, window);
@@ -353,14 +360,14 @@ internal static unsafe partial class WaylandConnection
 
         if (Pick(s_dropOffer, UriList.Type) is { } uris)
         {
-            foreach (string path in UriList.Files(Receive(s_dropOffer, uris)))
+            foreach (string path in UriList.Files(ReceiveDrop(s_dropOffer, uris)))
             {
                 TextEvent(PlatformEventKind.DropFile, window, path);
             }
         }
         else if (Pick(s_dropOffer, PlainText, "text/plain") is { } plain)
         {
-            TextEvent(PlatformEventKind.DropText, window, Encoding.UTF8.GetString(Receive(s_dropOffer, plain)));
+            TextEvent(PlatformEventKind.DropText, window, Encoding.UTF8.GetString(ReceiveDrop(s_dropOffer, plain)));
         }
 
         if (Wl.wl_proxy_get_version(s_dropOffer) >= 3)
