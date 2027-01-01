@@ -1094,7 +1094,7 @@ internal sealed class RenderLoop
 
         while (_queue.TryDequeue(limit, out CompositorCommand command))
         {
-            _compositor.Apply(command);
+            _compositor.Apply(in command, _queue.GlyphsOf(in command));
             _commandsSinceReport++;
             if (command.Kind == CommandKind.SetViewport)
             {

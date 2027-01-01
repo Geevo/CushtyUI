@@ -32,6 +32,8 @@ public sealed class WebHost<TMsg> : IWebHost where TMsg : struct
     private sealed class DirectSink(Compositor compositor) : ICompositorSink
     {
         public void Send(in CompositorCommand command) => compositor.Apply(in command);
+
+        public void SendGlyphs(int visual, ReadOnlySpan<PlacedGlyph> glyphs) => compositor.AddGlyphs(visual, glyphs);
     }
 
     private readonly IWebApp<TMsg> _app;

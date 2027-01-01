@@ -6,4 +6,7 @@ internal interface ICompositorSink
     SurfaceUpdates? SurfaceUpdates => null;
 
     void Send(in CompositorCommand command);
+
+    /// <summary>The next glyphs of the run <paramref name="visual"/> is being sent.</summary>
+    void SendGlyphs(int visual, ReadOnlySpan<PlacedGlyph> glyphs);
 }

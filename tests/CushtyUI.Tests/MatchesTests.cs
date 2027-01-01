@@ -11,6 +11,8 @@ public class MatchesTests
 
         public void Send(in CompositorCommand command) => Commands.Add(command);
 
+        public void SendGlyphs(int visual, ReadOnlySpan<PlacedGlyph> glyphs) { }
+
         public int Reveals => Commands.Count(command => command.Kind == CommandKind.ScrollIntoView);
     }
 

@@ -6,7 +6,7 @@ using CushtyUI.Text.FreeType;
 
 namespace CushtyUI.Tests;
 
-// What a new page sends: its glyphs three to a command, and of its paint only what a new visual hasn't got.
+// What a new page sends: a text's glyphs in one piece, and of its paint only what a new visual hasn't got.
 public class GlyphBatchTests
 {
     private sealed class WordsApp : App<SubMsg>
@@ -21,36 +21,129 @@ public class GlyphBatchTests
         protected override void Update(UiContext ui, SubMsg message) { }
     }
 
-    [Test]
-    [Arguments(1)]
-    [Arguments(2)]
-    [Arguments(3)]
-    public async Task ACommandGivesBackTheGlyphsPutInIt(int count)
-    {
-        uint[] ids = [7, 0xFFFF_FFFF, 0x7FA0_0001]; // the last two would be NaNs, read as numbers
-        LayoutGlyph[] glyphs =
-            [.. ids.Take(count).Select((id, place) => new LayoutGlyph { Glyph = id, X = place * 10, Y = 8 })];
-        CompositorCommand command = CompositorCommand.Glyphs(5, glyphs, x: 100, y: 4.5f);
+    private static PlacedGlyph[] Glyphs(int first, int count) =>
+        [.. Enumerable.Range(first, count).Select(id => new PlacedGlyph { Glyph = (uint)id, X = id, Y = 1 })];
 
-        await Assert.That((int)command.GlyphCount).IsEqualTo(count);
-        await Assert.That(command.Value.W).IsEqualTo(12.5f);
-        for (int i = 0; i < count; i++)
+    // The ring holds 8 glyphs: runs of 5 go round its end, and each comes out as it went in.
+    [Test]
+    public async Task GlyphsComeOutOfTheQueueAsTheyWentIn()
+    {
+        using var queue = new CommandQueue(4);
+        var taken = new List<uint>();
+        for (int run = 0; run < 5; run++)
         {
-            await Assert.That(command.GlyphAt(i)).IsEqualTo(ids[i]);
-            await Assert.That(command.Value[i]).IsEqualTo(100f + (i * 10));
+            queue.EnqueueGlyphs(run, Glyphs(run * 5, 5));
+            queue.Commit();
+            while (queue.TryDequeue(out CompositorCommand command))
+            {
+                foreach (PlacedGlyph glyph in queue.GlyphsOf(in command))
+                {
+                    taken.Add(glyph.Glyph);
+                }
+            }
+        }
+
+        await Assert.That(taken.SequenceEqual(Enumerable.Range(0, 25).Select(id => (uint)id))).IsTrue();
+    }
+
+    // One thread sending and reading (headless) can't wait for itself: the glyphs' ring grows, as the commands' does.
+    [Test]
+    public async Task ALongTextGrowsTheQueueOfOneThread()
+    {
+        const int Long = 100;
+        using var queue = new CommandQueue(4, growable: true);
+        queue.EnqueueGlyphs(1, Glyphs(0, 6));
+        queue.EnqueueGlyphs(1, Glyphs(6, Long - 6));
+        queue.Commit();
+        var taken = new List<uint>();
+        while (queue.TryDequeue(out CompositorCommand command))
+        {
+            foreach (PlacedGlyph glyph in queue.GlyphsOf(in command))
+            {
+                taken.Add(glyph.Glyph);
+            }
+        }
+
+        await Assert.That(taken.SequenceEqual(Enumerable.Range(0, Long).Select(id => (uint)id))).IsTrue();
+    }
+
+    // A host that takes what waits as the ring fills gets the whole text, and its rings stay the size they were.
+    [Test]
+    public async Task ALongTextIsTakenByTheThreadThatSendsIt()
+    {
+        const int Long = 100, Room = 4;
+        using var queue = new CommandQueue(Room);
+        var taken = new List<uint>();
+        queue.Full = Take;
+        queue.EnqueueGlyphs(1, Glyphs(0, 6));
+        queue.EnqueueGlyphs(1, Glyphs(6, Long - 6));
+        queue.Commit();
+        Take();
+        await Assert.That(taken.SequenceEqual(Enumerable.Range(0, Long).Select(id => (uint)id))).IsTrue();
+        await Assert.That(queue.Capacity).IsEqualTo(Room);
+
+        void Take()
+        {
+            long limit = queue.DrainLimit();
+            while (queue.TryDequeue(limit, out CompositorCommand command))
+            {
+                foreach (PlacedGlyph glyph in queue.GlyphsOf(in command))
+                {
+                    taken.Add(glyph.Glyph);
+                }
+            }
         }
     }
 
-    // Seven glyphs of one line and two of the next are three commands and one: a command's glyphs share a baseline.
-    // A run in another order (a paragraph's span) goes in that order.
+    // Two threads, and texts longer than the ring: the sender waits for room, and no glyph is written over unread.
     [Test]
-    public async Task GlyphsGoThreeToACommandAndNeverTwoLinesInOne()
+    public async Task ATextLongerThanTheQueueArrivesWhole()
     {
-        const int Lines = 7;
+        const int Long = 1000, Texts = 200;
+        using var queue = new CommandQueue(16);
+        PlacedGlyph[] text = Glyphs(0, Long);
+        Task<(int Taken, int Wrong)> reader = Task.Factory.StartNew(() =>
+        {
+            (int taken, int wrong) = (0, 0);
+            while (taken < Long * Texts)
+            {
+                while (queue.TryDequeue(out CompositorCommand command))
+                {
+                    foreach (PlacedGlyph glyph in queue.GlyphsOf(in command))
+                    {
+                        wrong += glyph.Glyph == (uint)(taken % Long) ? 0 : 1;
+                        taken++;
+                    }
+                }
+
+                queue.WaitForWork(1);
+            }
+
+            return (taken, wrong);
+        }, TaskCreationOptions.LongRunning);
+        Task sender = Task.Factory.StartNew(() =>
+        {
+            for (int i = 0; i < Texts; i++)
+            {
+                queue.EnqueueGlyphs(1, text);
+                queue.Commit();
+            }
+        }, TaskCreationOptions.LongRunning);
+
+        await sender.WaitAsync(TimeSpan.FromSeconds(20));
+        await Assert.That(await reader.WaitAsync(TimeSpan.FromSeconds(20))).IsEqualTo((Long * Texts, 0));
+    }
+
+    // A text goes in one command, however many lines it has. A run in another order (a paragraph's span) goes in that
+    // order.
+    [Test]
+    public async Task ATextsGlyphsGoInOnePiece()
+    {
+        const int FirstLine = 7;
         LayoutGlyph[] glyphs =
         [
             .. Enumerable.Range(0, 9)
-                .Select(place => new LayoutGlyph { Glyph = 1, X = place, Y = place < Lines ? 10 : 20 }),
+                .Select(place => new LayoutGlyph { Glyph = 1, X = place, Y = place < FirstLine ? 10 : 20 }),
         ];
         int[] backwards = [.. Enumerable.Range(0, glyphs.Length).Reverse()];
         var sink = new RecordingSink();
@@ -58,18 +151,18 @@ public class GlyphBatchTests
         sender.Send(CompositorCommand.Create(1, 0));
         sender.Send(CompositorCommand.Text(1, glyphs.Length, 0, 12, 0));
         sender.Glyphs(1, glyphs, 100, 0);
-        await Assert.That(sink.Count(CommandKind.TextGlyphs)).IsEqualTo(4);
+        await Assert.That(sink.Count(CommandKind.TextGlyphs)).IsEqualTo(1);
         await Assert.That(sink.Compositor.GetGlyphAt(1, 8)).IsEqualTo(new Vector2(108, 20));
 
         sender.Send(CompositorCommand.Text(1, glyphs.Length, 0, 12, 0));
         sender.Glyphs(1, glyphs, backwards, 100, 0);
-        await Assert.That(sink.Count(CommandKind.TextGlyphs)).IsEqualTo(8);
+        await Assert.That(sink.Count(CommandKind.TextGlyphs)).IsEqualTo(2);
         await Assert.That(sink.Compositor.GetGlyphAt(1, 0)).IsEqualTo(new Vector2(108, 20));
         await Assert.That(sink.Compositor.GetGlyphAt(1, 8)).IsEqualTo(new Vector2(100, 10));
     }
 
-    // The compositor remembers where the last glyphs' visual is: one moved up by another's removal, or made again after
-    // its own, still gets its glyphs, and one that's gone gets none.
+    // A visual moved up by another's removal, or made again after its own, still gets its glyphs, and one that's gone
+    // gets none.
     [Test]
     public async Task GlyphsFindTheirVisualAfterItMovesOrGoes()
     {
@@ -78,7 +171,7 @@ public class GlyphBatchTests
         void Write(int visual, float x)
         {
             compositor.Apply(CompositorCommand.Text(visual, 1, 0, 12, 0));
-            compositor.Apply(CompositorCommand.Glyphs(visual, [new LayoutGlyph { Glyph = 1, X = x }], 0, 0));
+            compositor.AddGlyphs(visual, [new PlacedGlyph { Glyph = 1, X = x }]);
         }
 
         for (int visual = 1; visual <= 3; visual++)
@@ -92,7 +185,7 @@ public class GlyphBatchTests
         Write(3, 30);
         Write(2, 20);
         compositor.Apply(CompositorCommand.Remove(2, 0));
-        compositor.Apply(CompositorCommand.Glyphs(2, [new LayoutGlyph { Glyph = 1, X = 99 }], 0, 0));
+        compositor.AddGlyphs(2, [new PlacedGlyph { Glyph = 1, X = 99 }]);
         compositor.Apply(CompositorCommand.Create(2, 0));
         Write(2, 21);
 

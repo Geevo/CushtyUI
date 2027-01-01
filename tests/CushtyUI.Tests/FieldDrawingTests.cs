@@ -15,6 +15,8 @@ public class FieldDrawingTests
 
         public void Send(in CompositorCommand command) => Commands.Add(command);
 
+        public void SendGlyphs(int visual, ReadOnlySpan<PlacedGlyph> glyphs) { }
+
         public int Glyphs => Commands.Count(command => command.Kind == CommandKind.TextGlyph);
 
         public int Colored => Commands.Count(command => command.Kind == CommandKind.TextGlyph && command.Value.W > 0);

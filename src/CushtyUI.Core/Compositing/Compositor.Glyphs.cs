@@ -101,7 +101,7 @@ internal sealed partial class Compositor
 
     // A glyph's own colour where it has one (a text field's coloured ranges, its line numbers), as opaque as the
     // visual's text colour is.
-    private static Vector4 InkOf(in GlyphRef glyph, Vector4 color)
+    private static Vector4 InkOf(in PlacedGlyph glyph, Vector4 color)
     {
         if (glyph.Ink == 0)
         {
@@ -149,7 +149,7 @@ internal sealed partial class Compositor
         float inverseScale = 1 / scale;
         int emitted = 0;
         int end = to < 0 ? visual.GlyphFill : Math.Min(to, visual.GlyphFill);
-        ReadOnlySpan<GlyphRef> run = _glyphs.AsSpan(visual.GlyphStart + from, Math.Max(0, end - from));
+        ReadOnlySpan<PlacedGlyph> run = _glyphs.AsSpan(visual.GlyphStart + from, Math.Max(0, end - from));
         bool sizeMoving = visual.HasSizeChange && time < _details[visual.Detail].SizeBucketUntil;
         if (frame.World != 0 && pixelSize > 0)
         {
@@ -175,7 +175,7 @@ internal sealed partial class Compositor
         RectF clipRect = textClip;
         int first = FirstInClip(run, frame.Rect.Y, clipRect.Y - (visual.FontSize * 2));
         float last = clipRect.Y + clipRect.Height + (visual.FontSize * 2) - frame.Rect.Y;
-        foreach (ref readonly GlyphRef glyph in run[first..])
+        foreach (ref readonly PlacedGlyph glyph in run[first..])
         {
             // Lines go down the run: past the clip's foot, the rest is out of sight too.
             if (glyph.Y > last)
@@ -213,7 +213,7 @@ internal sealed partial class Compositor
     // The first glyph whose baseline is at or below top, in a run whose lines go down: a long paragraph scrolled far
     // draws from the lines in its clip rather than turning each of its glyphs above into a quad clipped away. A mark
     // sits off its baseline by less than the margin the caller leaves.
-    private static int FirstInClip(ReadOnlySpan<GlyphRef> run, float originY, float top)
+    private static int FirstInClip(ReadOnlySpan<PlacedGlyph> run, float originY, float top)
     {
         int low = 0;
         int high = run.Length;
@@ -257,7 +257,7 @@ internal sealed partial class Compositor
     /// Otherwise (moving, or turned) it is rasterized at the size it appears (from size buckets while anything
     /// animates) and resampled through the transform.
     /// </summary>
-    private int EmitTransformedGlyphs(Scene.Scene scene, ReadOnlySpan<GlyphRef> run, ref Frame frame, FontId font,
+    private int EmitTransformedGlyphs(Scene.Scene scene, ReadOnlySpan<PlacedGlyph> run, ref Frame frame, FontId font,
         float pixelSize, Vector4 color, float opacity, RectF clipRect, float scale, bool sizeAnimating)
     {
         ref World world = ref _worlds[frame.World];
@@ -282,7 +282,7 @@ internal sealed partial class Compositor
     }
 
     // Settled to a scale and a move: drawn in the window at the size it appears, snapped like other text.
-    private int EmitSnappedToWindow(Scene.Scene scene, ReadOnlySpan<GlyphRef> run, ref Frame frame, in World world,
+    private int EmitSnappedToWindow(Scene.Scene scene, ReadOnlySpan<PlacedGlyph> run, ref Frame frame, in World world,
         FontId font, float pixelSize, float zoom, Vector4 color, float opacity, RectF clipRect, float scale)
     {
         GlyphCache cache = Glyphs!;
@@ -296,7 +296,7 @@ internal sealed partial class Compositor
         Vector2 move = new Vector2(world.Matrix.M31, world.Matrix.M32) * scale; // a move alone: see SnapsToWindow
         Vector2 carried = frame.Carry * (scale * zoom); // scrolling inside the transform: as in EmitGlyphs
         scene.CurrentTransform = 0;
-        foreach (ref readonly GlyphRef glyph in run)
+        foreach (ref readonly PlacedGlyph glyph in run)
         {
             var pen = new Vector2(frame.Rect.X + glyph.X, frame.Rect.Y + glyph.Y);
             pen = ((glide ? pen : Vector2.Transform(pen, world.Matrix)) * scale) - carried;
@@ -342,14 +342,14 @@ internal sealed partial class Compositor
     // Close to the size it rests at (a page zooming into place): the glyphs it will be drawn with once it
     // rests, snapped where they will be, resampled through the transform. As the zoom ends they become exactly
     // those pixels, rather than switching from a size bucket's glyphs to them.
-    private int EmitNearRest(Scene.Scene scene, ReadOnlySpan<GlyphRef> run, ref Frame frame, FontId font,
+    private int EmitNearRest(Scene.Scene scene, ReadOnlySpan<PlacedGlyph> run, ref Frame frame, FontId font,
         float pixelSize, Vector4 color, float opacity, RectF clipRect, float scale)
     {
         GlyphCache cache = Glyphs!;
         int emitted = 0;
         float inverseScale = 1 / scale;
         Vector4 restClip = ToVector(clipRect);
-        foreach (ref readonly GlyphRef glyph in run)
+        foreach (ref readonly PlacedGlyph glyph in run)
         {
             float px = (frame.Rect.X + glyph.X) * scale;
             float baseline = PixelSnap.Round((frame.Rect.Y + glyph.Y) * scale);
@@ -386,14 +386,14 @@ internal sealed partial class Compositor
 
     // Moving or turned: rasterized at raster px, from size buckets while anything animates, and resampled through
     // the transform.
-    private int EmitResampled(Scene.Scene scene, ReadOnlySpan<GlyphRef> run, ref Frame frame, FontId font,
+    private int EmitResampled(Scene.Scene scene, ReadOnlySpan<PlacedGlyph> run, ref Frame frame, FontId font,
         float pixelSize, float raster, Vector4 color, float opacity, RectF clipRect, float scale)
     {
         GlyphCache cache = Glyphs!;
         int emitted = 0;
         float texelSize = 1 / (raster / pixelSize * scale); // local px per texel
         Vector4 clip = ToVector(clipRect);
-        foreach (ref readonly GlyphRef glyph in run)
+        foreach (ref readonly PlacedGlyph glyph in run)
         {
             float px = frame.Rect.X + glyph.X, py = frame.Rect.Y + glyph.Y;
             GlyphEntry entry = cache.Get(GlyphIds.Font(glyph.Glyph, font), GlyphIds.Glyph(glyph.Glyph), raster, 0);
@@ -486,14 +486,14 @@ internal sealed partial class Compositor
     /// about 19% larger than drawn) and are resampled to their exact size and unsnapped position. A
     /// 12 → 48 px animation then rasterizes 9 sizes instead of one per frame.
     /// </summary>
-    private int EmitBucketedGlyphs(Scene.Scene scene, ReadOnlySpan<GlyphRef> run, ref Frame frame, FontId font,
+    private int EmitBucketedGlyphs(Scene.Scene scene, ReadOnlySpan<PlacedGlyph> run, ref Frame frame, FontId font,
         float pixelSize, Vector4 color, float opacity, Vector4 clip, float scale)
     {
         float bucket = SizeBucket(pixelSize);
         float shrink = pixelSize / bucket;
         float inverseScale = 1 / scale;
         int emitted = 0;
-        foreach (ref readonly GlyphRef glyph in run)
+        foreach (ref readonly PlacedGlyph glyph in run)
         {
             float px = (frame.Rect.X + glyph.X) * scale;
             float py = (frame.Rect.Y + glyph.Y) * scale;

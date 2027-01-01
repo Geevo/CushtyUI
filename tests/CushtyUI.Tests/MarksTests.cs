@@ -16,6 +16,8 @@ public class MarksTests
 
         public void Send(in CompositorCommand command) => Commands.Add(command);
 
+        public void SendGlyphs(int visual, ReadOnlySpan<PlacedGlyph> glyphs) { }
+
         public RectF[] Rects(CommandKind kind) =>
             [.. Commands.Where(command => command.Kind == kind)
                 .Select(command => new RectF(command.Value.X, command.Value.Y, command.Value.Z, command.Value.W))];

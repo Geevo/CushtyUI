@@ -387,15 +387,6 @@ internal sealed partial class Compositor(GlyphCache? glyphCache = null, ImageCac
         public int PathId;          // CushtyUI.Imaging.VectorPath.Id, 0 = none
     }
 
-    [StructLayout(LayoutKind.Sequential)]
-    private struct GlyphRef
-    {
-        public uint Glyph;
-        public float X, Y;
-        // Its own colour, 0xRRGGBB + 1, or 0 for the visual's text colour (whose alpha it takes).
-        public uint Ink;
-    }
-
     /// <summary>
     /// Per-frame derived placement: presented rect and clip, plus what children of this visual inherit.
     /// </summary>
@@ -458,7 +449,7 @@ internal sealed partial class Compositor(GlyphCache? glyphCache = null, ImageCac
     private int _cornerCount;
     private const int FirstGlyphs = 1024;
 
-    private GlyphRef[] _glyphs = new GlyphRef[FirstGlyphs], _glyphsSpare = new GlyphRef[FirstGlyphs];
+    private PlacedGlyph[] _glyphs = new PlacedGlyph[FirstGlyphs], _glyphsSpare = new PlacedGlyph[FirstGlyphs];
     private int _glyphTop, _glyphLive;
 
     private struct TextRect

@@ -251,6 +251,8 @@ public class MotionTests
             spy(command);
             inner.Send(command);
         }
+
+        public void SendGlyphs(int visual, ReadOnlySpan<PlacedGlyph> glyphs) => inner.SendGlyphs(visual, glyphs);
     }
 
     [Test]

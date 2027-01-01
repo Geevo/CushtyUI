@@ -9,7 +9,10 @@ namespace CushtyUI.Compositing;
 // What each command the UI thread sends does to the visuals it names.
 internal sealed partial class Compositor
 {
-    public void Apply(in CompositorCommand command)
+    /// <summary>
+    /// Does what a command says, with the glyphs that came with it (<see cref="CommandQueue.GlyphsOf"/>).
+    /// </summary>
+    public void Apply(in CompositorCommand command, ReadOnlySpan<PlacedGlyph> glyphs = default)
     {
         // Never start a segment earlier than the last presented sample: that keeps what is on
         // screen continuous even if a command was stamped slightly before the previous frame.
@@ -181,7 +184,7 @@ internal sealed partial class Compositor
                     ref Visual glyphVisual = ref _visuals[glyphIndex];
                     if (glyphVisual.GlyphFill < glyphVisual.GlyphCount)
                     {
-                        _glyphs[glyphVisual.GlyphStart + glyphVisual.GlyphFill++] = new GlyphRef
+                        _glyphs[glyphVisual.GlyphStart + glyphVisual.GlyphFill++] = new PlacedGlyph
                         {
                             Glyph = (uint)command.Value.X,
                             X = command.Value.Y,
@@ -193,7 +196,7 @@ internal sealed partial class Compositor
 
                 break;
             case CommandKind.TextGlyphs:
-                AddGlyphs(in command);
+                AddGlyphs(command.VisualId, glyphs);
                 break;
             case CommandKind.SetRects:
                 if (_indexById.TryGetValue(command.VisualId, out int rectsIndex))
