@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using CushtyUI.Imaging;
+using CushtyUI.Platform;
 
 namespace CushtyUI;
 
@@ -113,10 +114,10 @@ public static partial class UiComponents
     /// <summary>
     /// A document's tab in <see cref="Tabs{TMsg}"/>, as an editor's: its label, and after it a button that sends
     /// <paramref name="close"/>, shown on the selected tab and on any the pointer is over (and to a screen reader or
-    /// the keyboard always, named "Close" and the label). A middle click on the tab closes it too. While
-    /// <paramref name="unsaved"/> a dot stands where the button is, turning into it under the pointer. Clicking the tab
-    /// sends <paramref name="select"/>. To let the tabs be dragged into another order, make each
-    /// <c>.Draggable(id, DragAxis.Horizontal)</c> and the strip <c>.OnDrop(MoveCommand)</c>, which reads
+    /// the keyboard always, named "Close" and the label). A middle click on the tab closes it too, and Delete while it
+    /// has the focus. While <paramref name="unsaved"/> a dot stands where the button is, turning into it under the
+    /// pointer. Clicking the tab sends <paramref name="select"/>. To let the tabs be dragged into another order, make
+    /// each <c>.Draggable(id, DragAxis.Horizontal)</c> and the strip <c>.OnDrop(MoveCommand)</c>, which reads
     /// <see cref="DragState.Slot"/>.
     /// </summary>
     private static Element<TMsg> TabCore<TMsg>(
@@ -144,6 +145,7 @@ public static partial class UiComponents
             .HoverFill(theme.Hover)
             .OnClick(select)
             .OnMiddleClick(close)
+            .OnKey(Keys.Delete, close)
             .Role(Role.Tab, selected);
         if (unsaved)
         {
