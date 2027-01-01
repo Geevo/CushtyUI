@@ -18,45 +18,74 @@ internal static unsafe class CocoaMenus
     private static ISystemMenu? s_bar;
     private static string[] s_titles = [];
 
+    private static Func<string, string?>? s_words;
+
+    /// <summary>
+    /// The app's own words for what CushtyUI's menus say (<c>DesktopOptions.MacMenuWords</c>), asked for now and each
+    /// time the menu bar is made anew.
+    /// </summary>
+    public static void SetWords(Func<string, string?> words)
+    {
+        s_words = words;
+        if (CocoaApp.Start())
+        {
+            Show();
+        }
+    }
+
+    private static void Show()
+    {
+        if (s_bar != null)
+        {
+            Forget(s_bar);
+        }
+
+        nint pool = Objc.PoolPush();
+        Objc.Call(CocoaApp.App, Objc.Sel("setMainMenu:"), MakeMainMenu(CocoaApp.AppName, s_titles));
+        Objc.PoolPop(pool);
+    }
+
     public static nint MakeMainMenu(string appName) => MakeMainMenu(appName, []);
 
     private static nint MakeMainMenu(string appName, string[] titles)
     {
+        string Word(string english) => (s_words?.Invoke(english) ?? english).Replace("{app}", appName);
+
         nint bar = NewMenu("");
         nint app = Submenu(bar, appName);
-        Item(app, $"About {appName}", "orderFrontStandardAboutPanel:", "");
+        Item(app, Word("About {app}"), "orderFrontStandardAboutPanel:", "");
         Separator(app);
-        nint services = Submenu(app, "Services");
+        nint services = Submenu(app, Word("Services"));
         Objc.Call(CocoaApp.App, Objc.Sel("setServicesMenu:"), services);
         Separator(app);
-        Item(app, $"Hide {appName}", "hide:", "h");
-        Item(app, "Hide Others", "hideOtherApplications:", "h", Command | Option);
-        Item(app, "Show All", "unhideAllApplications:", "");
+        Item(app, Word("Hide {app}"), "hide:", "h");
+        Item(app, Word("Hide Others"), "hideOtherApplications:", "h", Command | Option);
+        Item(app, Word("Show All"), "unhideAllApplications:", "");
         Separator(app);
-        Item(app, $"Quit {appName}", "terminate:", "q");
+        Item(app, Word("Quit {app}"), "terminate:", "q");
 
         for (int title = 0; title < titles.Length; title++)
         {
             FillAsOpened(Submenu(bar, titles[title]), s_bar!, [title]);
         }
 
-        if (Array.IndexOf(titles, "Edit") < 0)
+        if (Array.IndexOf(titles, Word("Edit")) < 0)
         {
-            nint edit = Submenu(bar, "Edit");
-            Item(edit, "Undo", "undo:", "z");
-            Item(edit, "Redo", "redo:", "z", Command | Shift);
+            nint edit = Submenu(bar, Word("Edit"));
+            Item(edit, Word("Undo"), "undo:", "z");
+            Item(edit, Word("Redo"), "redo:", "z", Command | Shift);
             Separator(edit);
-            Item(edit, "Cut", "cut:", "x");
-            Item(edit, "Copy", "copy:", "c");
-            Item(edit, "Paste", "paste:", "v");
-            Item(edit, "Select All", "selectAll:", "a");
+            Item(edit, Word("Cut"), "cut:", "x");
+            Item(edit, Word("Copy"), "copy:", "c");
+            Item(edit, Word("Paste"), "paste:", "v");
+            Item(edit, Word("Select All"), "selectAll:", "a");
         }
 
-        nint window = Submenu(bar, "Window");
-        Item(window, "Minimize", "performMiniaturize:", "m");
-        Item(window, "Zoom", "performZoom:", "");
+        nint window = Submenu(bar, Word("Window"));
+        Item(window, Word("Minimize"), "performMiniaturize:", "m");
+        Item(window, Word("Zoom"), "performZoom:", "");
         Separator(window);
-        Item(window, "Bring All to Front", "arrangeInFront:", "");
+        Item(window, Word("Bring All to Front"), "arrangeInFront:", "");
         Objc.Call(CocoaApp.App, Objc.Sel("setWindowsMenu:"), window);
         return bar;
     }
@@ -74,10 +103,7 @@ internal static unsafe class CocoaMenus
         }
 
         s_titles = [.. titles];
-        Forget(host);
-        nint pool = Objc.PoolPush();
-        Objc.Call(CocoaApp.App, Objc.Sel("setMainMenu:"), MakeMainMenu(CocoaApp.AppName, s_titles));
-        Objc.PoolPop(pool);
+        Show();
     }
 
     /// <summary>Makes a menu of the app's that <paramref name="host"/> fills each time it opens.</summary>

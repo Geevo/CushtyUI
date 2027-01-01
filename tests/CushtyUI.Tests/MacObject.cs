@@ -112,6 +112,25 @@ internal sealed unsafe partial class MacObject
         Objc.PoolPop(pool);
     }
 
+    /// <summary>The titles in the menu bar, then the last item of the app's own menu.</summary>
+    public static string Menus()
+    {
+        nint pool = Objc.PoolPush();
+        nint title = Objc.Sel("title");
+        nint bar = Objc.Send(Objc.Send(CocoaApp.App, Objc.Sel("mainMenu")), Objc.Sel("itemArray"));
+        List<string> titles = [];
+        for (nint i = 0; i < Objc.Send(bar, Sels.Count); i++)
+        {
+            titles.Add(Objc.Text(Objc.Send(Objc.Send(bar, Sels.ObjectAtIndex, i), title)));
+        }
+
+        nint first = Objc.Send(Objc.Send(bar, Sels.ObjectAtIndex, 0), Objc.Sel("submenu"));
+        nint last = Objc.Send(Objc.Send(first, Objc.Sel("itemArray")), Objc.Sel("lastObject"));
+        titles.Add(Objc.Text(Objc.Send(last, title)));
+        Objc.PoolPop(pool);
+        return string.Join(", ", titles);
+    }
+
     /// <summary>
     /// Tells the app that the screen was locked or unlocked. On a build machine it's told as macOS tells it, by a
     /// notification every app on the Mac hears; on a person's Mac that would lock their password manager too, so there

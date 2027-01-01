@@ -714,6 +714,21 @@ if (_asking)                                                          // modal: 
 }
 ```
 
+On a Mac a `MenuBar()` shows in the system's menu bar, between the app's menu and Window. What CushtyUI's own menus
+there say is English until `DesktopOptions.MacMenuWords` gives the app's words for it:
+
+```csharp
+new DesktopOptions
+{
+    MacMenuWords = english => english switch
+    {
+        "Quit {app}" => "Quitter {app}",
+        "Edit" => "Édition",                                          // its own menu of that name takes the place
+        _ => null,                                                    // left in English
+    },
+}
+```
+
 A command that asks and then goes on awaits `Ask`, which shows the same dialog with nothing for the page to describe
 or keep. Cancel and Escape are false; several asked at once show one after another:
 

@@ -55,6 +55,10 @@ public sealed class MacWindowTests
         await Assert.That(await Run("HiddenApp")).IsEqualTo("drawn, still, given back, unseen, drawn, seen");
 
     [Test]
+    public async Task TheMenuBarSaysTheAppsOwnWordsAndHasOneEditMenu() =>
+        await Assert.That(await Run("MenuWordsApp")).IsEqualTo("App, Düzen, Pencere, App Uygulamasından Çık");
+
+    [Test]
     public async Task AWindowGivesEveryDrawableBackEachTimeItIsHidden() =>
         await Assert.That(await Run("HiddenAgainApp")).IsEqualTo("given back, given back, given back");
 
