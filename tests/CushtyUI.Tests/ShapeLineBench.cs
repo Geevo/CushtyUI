@@ -30,7 +30,7 @@ public class ShapeLineBench
             for (int round = -2; round < 9; round++)
             {
                 const int Iterations = 8192;
-                int hits = shaper.Cache.Hits;
+                int hits = shaper.Cache.Hits + shaper.Lines.Hits;
                 int placed = shaper.Placed;
                 long start = Stopwatch.GetTimestamp();
                 for (int index = 0; index < Iterations; index++)
@@ -41,7 +41,7 @@ public class ShapeLineBench
                 double elapsed = Stopwatch.GetElapsedTime(start).TotalNanoseconds / Iterations;
                 if (round >= 0)
                 {
-                    int reused = shaper.Cache.Hits - hits;
+                    int reused = shaper.Cache.Hits + shaper.Lines.Hits - hits;
                     int assembled = shaper.Placed - placed;
                     report.WriteLine(FormattableString.Invariant(
                         $"{length},{distinct},{round},{elapsed:F2},{reused},{assembled}"));
