@@ -6,18 +6,24 @@
 [![Build](https://img.shields.io/github/actions/workflow/status/Geevo/CushtyUI/ci.yml?branch=master&label=build)](https://github.com/Geevo/CushtyUI/actions/workflows/ci.yml)
 [![Licence: MIT](https://img.shields.io/github/license/Geevo/CushtyUI)](LICENSE)
 
-A GPU-drawn UI framework for C# and .NET, built for NativeAOT. Write your app in plain C# and publish it as one small
-executable for Windows, Linux or macOS, with little memory and frames that allocate nothing.
+A cross-platform UI framework for C# and .NET, for high performance desktop apps. Everything is drawn on the GPU, and
+animation stays smooth at high refresh rates, even while your page is busy.
 
-The same app runs in a browser as WebAssembly too, compiled with .NET's own toolchain or with NetWasm
-([how](docs/reference.md#in-a-browser)).
-
-It comes with the controls (buttons, fields, lists, tables, menus, dialogs, rich-text and code editors), layout,
-animation, light and dark themes, and screen reader support.
+- **Declarative, in plain C#.** No XAML, no bindings, no reflection: a page describes its window from your state.
+- **Smooth at 240 Hz.** Animation, and a scroll in motion, run on a thread of their own, so a page that takes 40 ms to
+  make doesn't hold them up. Measured on Windows.
+- **One small executable.** Built for NativeAOT, for Windows, Linux or macOS, with little memory and frames that
+  allocate nothing.
+- **It moves by itself.** What changes place or size springs there, and what comes in or goes fades. You write where
+  things are, not how they get there. One more call and a card grows into the page it opens.
+- **Batteries included.** Buttons, fields, lists, tables, menus, dialogs, charts, rich-text and code editors, glass and
+  blur, light and dark themes, and screen reader support, all in one package.
+- **It runs in a browser too,** as WebAssembly, from the same C# ([how](docs/reference.md#in-a-browser)). Early, and
+  built from this repository for now.
 
 ## What a page looks like
 
-Plain C#: no markup, no bindings, no reflection. `Render()` describes the window from your state, a container's
+`Render()` describes the window from your state, a container's
 children nest in its `using` block, and a `[Command]` method changes state, after which the window renders again.
 Read each `using` as a [scoped body](docs/why-using.md): what's in the braces is in the container.
 
@@ -204,7 +210,7 @@ it loads is the system's own.
 |---|---|
 | Windows | D3D11, in our own windows |
 | Linux | Vulkan, or OpenGL ES where only that has a GPU, in our own Wayland or X11 windows |
-| macOS | Metal, in our own windows; tried on Apple Silicon in CI only |
+| macOS | Metal, in our own windows; run in CI, and on their own Macs by people using it |
 | Android TV | Vulkan, full screen, with a remote; early, tried on one 64-bit TV box, no typing in text fields yet |
 | Browsers | WebAssembly, drawn with WebGPU or WebGL 2; early, tried in Chromium only; built from this repository, not in the NuGet package yet |
 
@@ -219,8 +225,8 @@ Tested on NVIDIA and Intel GPUs, and run on AMD by people using it.
 - [docs/architecture.md](docs/architecture.md): how it's built
 - [CONTRIBUTING.md](CONTRIBUTING.md): reporting bugs and changing the code
 
-The API may change before 1.0. macOS needs you most: it has only run in CI, so a Mac owner's bug reports and fixes are
-very welcome ([CONTRIBUTING.md](CONTRIBUTING.md)).
+The API may change before 1.0. macOS needs you most: we have no Mac of our own, so a Mac owner's bug reports and fixes
+are very welcome ([CONTRIBUTING.md](CONTRIBUTING.md)).
 
 [MIT licensed](LICENSE), but for the spelling dictionary reader's two files, made from Hunspell and under its MPL 1.1.
 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) lists the libraries it builds on, and goes with an app you ship.
