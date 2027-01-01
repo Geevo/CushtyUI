@@ -677,12 +677,16 @@ internal sealed class GlyphCache(IGlyphRasterizer rasterizer, int initialSize = 
         public Vector4 Texels;
     }
 
+    /// <summary>
+    /// Where a face's letters at a size start in the table, the same for a whole run: faces and sizes are spread over
+    /// it, keeping adjacent letters and their bins together.
+    /// </summary>
+    internal static int PreparedFrom(FontId font, float size) => (int)(size * 31) + (font.Value * 101);
+
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal ref readonly PreparedGlyph Prepared(FontId font, uint packed, float size, int bin)
+    internal ref readonly PreparedGlyph Prepared(int from, FontId font, uint packed, float size, int bin)
     {
-        // Spread faces and sizes over the table, keeping adjacent letters and their bins together.
-        int seed = (int)(size * 31) + (font.Value * 101);
-        int index = (((seed + (int)packed) * SubpixelBins) + bin) & (GlyphSlots - 1);
+        int index = (((from + (int)packed) * SubpixelBins) + bin) & (GlyphSlots - 1);
         PreparedGlyph[] slots = _prepared ??= AllocateSlots();
         ref PreparedGlyph shape = ref slots[index];
         if (shape.Glyph != packed || shape.Font != font.Value || shape.PixelSize != size
