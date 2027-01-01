@@ -1,5 +1,7 @@
+using System.Diagnostics;
 using CushtyUI.Hosting;
 using CushtyUI.Platform;
+using CushtyUI.Platform.Linux;
 using CushtyUI.Text;
 using CushtyUI.Text.FreeType;
 
@@ -38,6 +40,18 @@ public class LinkOpeningTests
         "cushtyui.test",
         "",
     ];
+
+    // On Wayland the browser opened behind the app: it had no token from the click to come forward with.
+    [Test]
+    public async Task ALinkOnLinuxGivesTheBrowserTheTokenToComeForwardWith()
+    {
+        ProcessStartInfo start = LinuxUrls.StartOf("https://cushtyui.test", "token");
+        await Assert.That(start.Environment["XDG_ACTIVATION_TOKEN"]).IsEqualTo("token");
+        await Assert.That(start.ArgumentList.Single()).IsEqualTo("https://cushtyui.test");
+
+        ProcessStartInfo without = LinuxUrls.StartOf("https://cushtyui.test", token: null);
+        await Assert.That(without.Environment.ContainsKey("XDG_ACTIVATION_TOKEN")).IsFalse();
+    }
 
     [Test]
     public async Task OnlyWebAndMailAddressesCanBeOpened()
