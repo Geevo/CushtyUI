@@ -97,7 +97,10 @@ public enum PlatformEventKind : byte
     /// The drag from another app ended: dropped (after its DropFile/DropText events) or left the window.
     /// </summary>
     DropComplete,
-    /// <summary>The window is now on another display (or, on Wayland, on its first one once shown).</summary>
+    /// <summary>
+    /// The window is now on another display (or, on Wayland, on its first one once shown), or its display's settings
+    /// changed.
+    /// </summary>
     DisplayChanged,
     /// <summary>
     /// The OS switched between light and dark (<see cref="PlatformEvent.SystemTheme"/>). Sent to every window.

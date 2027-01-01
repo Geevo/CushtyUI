@@ -23,6 +23,7 @@ internal sealed unsafe partial class Win32Window
     private const uint MessageEraseBackground = 0x0014;
     private const uint MessageShowWindow = 0x0018;
     private const uint MessageSettingChange = 0x001A;
+    private const uint MessageDisplayChange = 0x007E;
     private const uint MessageSetCursor = 0x0020;
     private const uint MessageGetMinMaxInfo = 0x0024;
     private const uint MessageWindowPosChanged = 0x0047;
@@ -179,6 +180,9 @@ internal sealed unsafe partial class Win32Window
                 break;
             case MessageKillFocus:
                 Enqueue(new PlatformEvent { Kind = PlatformEventKind.Deactivated, WindowId = Id });
+                break;
+            case MessageDisplayChange: // the display's resolution or refresh rate
+                Enqueue(new PlatformEvent { Kind = PlatformEventKind.DisplayChanged, WindowId = Id });
                 break;
             case MessageSettingChange:
                 OnSettingChange(lParam);

@@ -797,6 +797,12 @@ internal sealed class RenderLoop
         // 3a. With the compositor's presentation times, a frame starts just before the refresh that will show
         //     it, with nothing queued ahead, instead of as soon as the swapchain has an image: under FIFO
         //     that ran two frames ahead of the display while anything animated or a drag streamed in.
+        if (_displayChanged)
+        {
+            _displayChanged = false;
+            _pacer?.DisplayChanged();
+        }
+
         _pacer?.Pace(_stopping, _beforeFrameStart);
 
         marks.WasAnimating = _compositor.IsAnimating;
@@ -1148,11 +1154,16 @@ internal sealed class RenderLoop
     private long _passedUntil;
 
     private volatile float _displayRate;
+    private volatile bool _displayChanged;
 
     /// <summary>The refreshes a second of the window's display, 0 where it isn't known. Set from any thread.</summary>
     public float DisplayRate
     {
-        set => _displayRate = value;
+        set
+        {
+            _displayRate = value;
+            _displayChanged = true;
+        }
     }
 
     // The display's refresh as the pacer measures it, else as the window says, or 60 a second until it's known.

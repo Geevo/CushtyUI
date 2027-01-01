@@ -51,6 +51,11 @@ internal interface IFramePacer
     {
     }
 
+    /// <summary>The display's settings changed, and its refresh may be another from now on.</summary>
+    void DisplayChanged()
+    {
+    }
+
     /// <summary>The display's refresh period in milliseconds, or 0 until it is known.</summary>
     double RefreshMs { get; }
 }
