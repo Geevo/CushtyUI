@@ -218,7 +218,7 @@ public readonly record struct ColorF(float R, float G, float B, float A = 1f)
     {
         // Most text reads already, and saying so takes a few nanoseconds, less than looking it up: a page of 2,000
         // labels on as many tints asked for each on every render.
-        if (Contrast(background) >= minContrast)
+        if (ClearlyReadsOn(background, minContrast) || Contrast(background) >= minContrast)
         {
             return this;
         }
@@ -236,6 +236,33 @@ public readonly record struct ColorF(float R, float G, float B, float A = 1f)
         ColorF result = SearchReadable(background, minContrast);
         hit = new Readable(this, background, minContrast, result, true);
         return result;
+    }
+
+    // Whether the contrast is enough by more than a quick luminance can be wrong by: what it says yes to, Contrast does
+    // too. A label's colour is asked for on every render, and nearly all are far from the line.
+    private bool ClearlyReadsOn(ColorF background, float minContrast)
+    {
+        const float MostWrong = 0.003f;
+        var mine = new Vector4(R, G, B, 0);
+        var under = new Vector4(background.R, background.G, background.B, 0);
+        if (Vector4.Clamp(mine, Vector4.Zero, Vector4.One) != mine
+            || Vector4.Clamp(under, Vector4.Zero, Vector4.One) != under)
+        {
+            return false;
+        }
+
+        float luminance = QuickLuminance(mine), luminanceUnder = QuickLuminance(under);
+        float lighter = MathF.Max(luminance, luminanceUnder) - MostWrong;
+        float darker = MathF.Min(luminance, luminanceUnder) + MostWrong;
+        return lighter + 0.05f >= minContrast * (darker + 0.05f);
+    }
+
+    // Luminance with a cubic in place of each channel's power of 2.4, within 0.0017 of it from 0 to 1.
+    private static float QuickLuminance(Vector4 channels)
+    {
+        Vector4 slope = (channels * 0.305306f) + new Vector4(0.682171f);
+        Vector4 linear = channels * ((channels * slope) + new Vector4(0.0125229f));
+        return Vector4.Dot(linear, new Vector4(0.2126f, 0.7152f, 0.0722f, 0));
     }
 
     private readonly record struct Readable(ColorF From, ColorF On, float Min, ColorF Result, bool Set);

@@ -202,4 +202,30 @@ public class ColourTests
         {
         }
     }
+
+    // A label that clearly reads is let through on a quick look: never one whose contrast isn't enough, near the line
+    // either, and a colour that reads comes back as it was.
+    [Test]
+    [Arguments(3f)]
+    [Arguments(4.5f)]
+    public async Task TheQuickLookNeverPassesWhatDoesNotRead(float minContrast)
+    {
+        var random = new Random(7);
+        int reads = 0, moved = 0, wrong = 0;
+        for (int pair = 0; pair < 200_000; pair++)
+        {
+            ColorF text = Any(random), under = Any(random);
+            bool enough = text.Contrast(under) >= minContrast;
+            bool kept = text.ReadableOn(under, minContrast) == text;
+            wrong += enough == kept ? 0 : 1;
+            reads += enough ? 1 : 0;
+            moved += kept ? 0 : 1;
+        }
+
+        await Assert.That(wrong).IsEqualTo(0);
+        await Assert.That(reads).IsGreaterThan(10_000);
+        await Assert.That(moved).IsGreaterThan(10_000);
+
+        static ColorF Any(Random random) => new(random.NextSingle(), random.NextSingle(), random.NextSingle());
+    }
 }
