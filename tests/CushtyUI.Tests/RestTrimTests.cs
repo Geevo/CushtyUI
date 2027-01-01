@@ -50,6 +50,32 @@ public class RestTrimTests
         await Assert.That(page.Tree.NodeCapacity).IsGreaterThan(2_000);
     }
 
+    // A page of thousands of texts sends more than the queue has room for, and the queue grew for it and stayed so.
+    // It's taken as it fills: the page draws as one that came to as many rows a few at a time.
+    [Test]
+    public async Task APageSentInOneGoDrawsInTheQueuesOwnRoom()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var options = new HeadlessOptions { Width = 400, Height = 300, Fonts = fonts };
+        var page = new RestTrimPage();
+        using var host = new HeadlessHost(page, options);
+        host.Settle();
+        int room = host.Queue.Capacity;
+        long sent = host.Queue.Sent;
+        Show(host, page, ManyRows);
+        await Assert.That(host.Queue.Sent - sent).IsGreaterThan(room);
+        await Assert.That(host.Queue.Capacity).IsEqualTo(room);
+
+        var gradual = new RestTrimPage();
+        using var expected = new HeadlessHost(gradual, options);
+        for (int rows = 1000; rows <= ManyRows; rows += 1000)
+        {
+            Show(expected, gradual, rows);
+        }
+
+        await Assert.That(host.Capture().Pixels.SequenceEqual(expected.Capture().Pixels)).IsTrue();
+    }
+
     // The buffer glyphs close up into was kept as big as the glyphs' own, though a page at rest never copies them.
     [Test]
     public async Task ABigPagesSpareGlyphsAreLetGoAtRest()

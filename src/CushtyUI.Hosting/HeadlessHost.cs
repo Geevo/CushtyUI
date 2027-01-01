@@ -663,7 +663,7 @@ public sealed partial class HeadlessHost : IDisposable, IWindowSystem
     private readonly Queue<(UiContext Ui, FileDialogResult Result)> _dialogResults = new();
     private readonly WindowSemantics _semantics = new();
     private bool _wake;
-    private readonly CommandQueue _queue = new(16384, growable: true);
+    private readonly CommandQueue _queue = new();
     private readonly FontShaper? _shaper;
     private readonly FontRasterizer? _rasterizer;
     private readonly GlyphCache? _glyphs;
@@ -844,6 +844,7 @@ public sealed partial class HeadlessHost : IDisposable, IWindowSystem
         _glyphs ??= new GlyphCache(NoGlyphs.Instance); // vector paths need it without fonts too
         Compositor = new Compositor(_glyphs) { FrameStyle = Ui.FrameStyle };
         _queue.SurfaceUpdates = Compositor.SurfaceUpdates;
+        _queue.Full = Drain;
         CushtyUI.Imaging.ImageSource.InstallDefaultDecoder();
         int pixelWidth = (int)MathF.Round(options.Width * options.Scale);
         int pixelHeight = (int)MathF.Round(options.Height * options.Scale);
@@ -1896,7 +1897,10 @@ public sealed partial class HeadlessHost : IDisposable, IWindowSystem
     /// </summary>
     internal (int Width, int Height)? ResizeAfterAcquire;
 
-    private void Frame()
+    internal CommandQueue Queue => _queue;
+
+    // Takes what the app sent. In the middle of a render too, when a page sends more than the queue has room for.
+    private void Drain()
     {
         long limit = _queue.DrainLimit();
         while (_queue.TryDequeue(limit, out CompositorCommand command))
@@ -1908,7 +1912,11 @@ public sealed partial class HeadlessHost : IDisposable, IWindowSystem
                 _renderer.Origin = command.Value.W;
             }
         }
+    }
 
+    private void Frame()
+    {
+        Drain();
         double now = Now;
         Compositor.CheckTimers(now);
         if (!Compositor.IsAnimating && !Compositor.IsLooping && !Compositor.NeedsRedraw)

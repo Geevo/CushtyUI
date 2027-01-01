@@ -44,6 +44,12 @@ internal sealed class CommandQueue : IDisposable
 
     public SurfaceUpdates? SurfaceUpdates { get; set; }
 
+    /// <summary>
+    /// Called by the producer as the ring is full, for a host where one thread both produces and consumes: it takes
+    /// what waits, as no other thread will make the room. Null where the consumer is a thread of its own.
+    /// </summary>
+    public Action? Full { get; set; }
+
     public int Capacity => _ring.Length;
 
     /// <summary>The pictures asked for with <see cref="CommandKind.TakePicture"/>, waiting for their frame.</summary>
@@ -80,6 +86,7 @@ internal sealed class CommandQueue : IDisposable
         if (tail - Volatile.Read(ref _head) >= _ring.Length)
         {
             _overflowing = true; // let the consumer drain past the last commit until Commit
+            Full?.Invoke();
             _signal.Set();       // make sure the consumer is draining
             var spin = new SpinWait();
             while (tail - Volatile.Read(ref _head) >= _ring.Length)
