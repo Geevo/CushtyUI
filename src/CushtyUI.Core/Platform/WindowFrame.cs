@@ -159,6 +159,12 @@ internal interface IWindowControls
     /// </summary>
     void RequestAttention() { }
 
+    /// <summary>
+    /// What lets an app that this one starts take the keyboard, for the last input this app had; null where the
+    /// desktop has no such thing, or gives none.
+    /// </summary>
+    string? GetActivationToken() => null;
+
     /// <summary>The user is resizing the window by its frame now (false where the platform doesn't say).</summary>
     bool IsResizing => false;
 

@@ -191,6 +191,18 @@ public class WindowApiTests
     }
 
     [Test]
+    public async Task ATokenForAnAppItStartsComesFromTheDesktop()
+    {
+        var app = new WatchingApp();
+        using HeadlessHost host = Open(app);
+        host.Settle();
+        await Assert.That(app.Own.GetActivationToken()).IsNull(); // a desktop that has none
+
+        host.WindowControls.ActivationToken = "token";
+        await Assert.That(app.Own.GetActivationToken()).IsEqualTo("token");
+    }
+
+    [Test]
     public async Task ACloseRequestSaysWhoAsksAndTheAnswerIsKept()
     {
         var app = new WatchingApp { KeepOpen = true };

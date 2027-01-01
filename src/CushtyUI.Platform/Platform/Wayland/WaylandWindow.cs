@@ -636,7 +636,7 @@ internal sealed unsafe partial class WaylandWindow : IPlatformWindow
     {
         string? given = GivenToken;
         GivenToken = null;
-        if (!IsLayer && (given ?? ActivationToken(withInput: true)) is { } token)
+        if (!IsLayer && (given ?? ActivationToken(withInput: true, DesktopAppId)) is { } token)
         {
             Activate(token);
         }
@@ -649,8 +649,8 @@ internal sealed unsafe partial class WaylandWindow : IPlatformWindow
     public static string? GivenToken { get; set; }
 
     // A token for the app's last input (its serial on the seat) in the window that has the keyboard, or this one;
-    // without the input, a token that can only ask for attention.
-    private string? ActivationToken(bool withInput)
+    // without the input, a token that can only ask for attention. The app is the one it is for, null for one unknown.
+    private string? ActivationToken(bool withInput, string? appId)
     {
         if (WaylandConnection.Activation == 0 || _closed)
         {
@@ -667,7 +667,10 @@ internal sealed unsafe partial class WaylandWindow : IPlatformWindow
             Wl.Request(token, SetSerial, serial);
         }
 
-        Wl.RequestText(token, SetAppId, DesktopAppId);
+        if (appId != null)
+        {
+            Wl.RequestText(token, SetAppId, appId);
+        }
 
         nint focused = WaylandConnection.FocusedSurface;
         Wl.Request(token, SetSurface, [WlArgument.Of(focused != 0 ? focused : _surface)]);
@@ -680,6 +683,10 @@ internal sealed unsafe partial class WaylandWindow : IPlatformWindow
         Wl.Destroy(token, DestroyToken);
         return _activationToken;
     }
+
+    /// <summary>A token for an app that this one starts: a layer's too, as a desktop's icons and a panel start apps.
+    /// </summary>
+    public string? GetActivationToken() => ActivationToken(withInput: true, appId: null);
 
     private string? _activationToken;
 
@@ -1124,7 +1131,7 @@ internal sealed unsafe partial class WaylandWindow : IPlatformWindow
     /// </summary>
     public void RequestAttention()
     {
-        if (!IsLayer && ActivationToken(withInput: false) is { } token)
+        if (!IsLayer && ActivationToken(withInput: false, DesktopAppId) is { } token)
         {
             Activate(token);
         }

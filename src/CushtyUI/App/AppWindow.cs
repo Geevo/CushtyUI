@@ -413,6 +413,14 @@ public sealed class AppWindow
     }
 
     /// <summary>
+    /// A token that lets an app this one starts open in front and with the keyboard, for the click or key that asked
+    /// for it: on Wayland a desktop may otherwise open it behind this window. Ask for it as the app is started, one for
+    /// each, and set it as <c>XDG_ACTIVATION_TOKEN</c> in the new process's environment. Null on other systems, where
+    /// the desktop gives none, and once the window has closed: start the app without it then.
+    /// </summary>
+    public string? GetActivationToken() => IsOpen ? Controls?.GetActivationToken() : null;
+
+    /// <summary>
     /// Asks to close the window as the user would: the app's <c>OnCloseRequested</c> hears
     /// <see cref="CloseReason.App"/> after the current batch of events and decides. <see cref="Close"/> doesn't ask.
     /// </summary>
