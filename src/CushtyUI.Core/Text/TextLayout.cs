@@ -322,9 +322,10 @@ public sealed partial class TextLayout
         // A text is packed, or no longer, by being shaped afresh; one that couldn't be when it got long stays as it is.
         bool heldAlike = packs ? _packed != null || _textLength >= LazyFrom : _packed == null;
         // An edit to text shaped as it is now (a field typed in): only the paragraphs it touched are shaped again.
+        // A label is all one paragraph, shaped again whole either way, without looking for what changed in it.
         bool edit = textChanged && !runsChanged && _runCount == 0 && Style == style && fonts == _fontsGeneration;
         bool editLazily = edit && lazy && wasLazy;
-        bool inPlace = edit && heldAlike && !lazy && !wasLazy && _paragraphCount > 0;
+        bool inPlace = edit && heldAlike && !lazy && !wasLazy && (_paragraphCount > 1 || _packed != null);
         int oldLength = _textLength;
         int same = inPlace || editLazily ? Text.CommonPrefixLength(text) : 0;
         int sameAtEnd = 0;
@@ -401,7 +402,7 @@ public sealed partial class TextLayout
             Style = style;
             if (!packs || !Pack(shaper))
             {
-                Shape(shaper);
+                Shape(shaper, sameFont: edit && !wasLazy && _slotCount > 0);
             }
         }
 
@@ -452,7 +453,7 @@ public sealed partial class TextLayout
     private float _breaksFrom = float.PositiveInfinity;
     private float _breaksTo;
 
-    private void Shape(ITextShaper shaper)
+    private void Shape(ITextShaper shaper, bool sameFont)
     {
         _packed = null;
         _shapedCount = _paragraphCount = 0;
@@ -476,7 +477,18 @@ public sealed partial class TextLayout
             _paragraphs = new Paragraph[paragraphs];
         }
 
-        FontMetrics metrics = StartShaping(shaper);
+        if (sameFont)
+        {
+            // New words in the style there was: its metrics are known.
+            MaxContentWidth = 0;
+            _slotCount = 1;
+            _shaper = shaper;
+        }
+        else
+        {
+            SetLineHeight(StartShaping(shaper));
+        }
+
         ReadOnlySpan<char> all = Text;
         int paraStart = 0;
         while (true)
@@ -492,7 +504,6 @@ public sealed partial class TextLayout
             paraStart = paraEnd + 1;
         }
 
-        SetLineHeight(metrics);
         _shaper = null; // only needed while shaping
     }
 
@@ -836,6 +847,11 @@ public sealed partial class TextLayout
     // Each font and size the glyphs are in, for the line height when the style gives none.
     private void SlotFonts(ShapedGlyph[] scratch, int start, int count)
     {
+        if (_runCount == 0 && InOneFont(scratch.AsSpan(0, count)))
+        {
+            return;
+        }
+
         for (int i = 0; i < count; i++)
         {
             int run = _runCount == 0 ? 0 : _charRun[start + scratch[i].Cluster];
@@ -848,6 +864,18 @@ public sealed partial class TextLayout
         }
     }
 
+    // Whether every glyph is the style's own font's, none a fallback's.
+    private static bool InOneFont(ReadOnlySpan<ShapedGlyph> glyphs)
+    {
+        uint all = 0;
+        foreach (ref readonly ShapedGlyph glyph in glyphs)
+        {
+            all |= glyph.Glyph;
+        }
+
+        return !GlyphIds.HasFont(all);
+    }
+
     // The glyphs added to the layout's, each moved by the letter spacing, the runs' padding and tab stops before it.
     private void AppendGlyphs(
         ITextShaper shaper, ReadOnlySpan<char> all, int start, int end, ShapedGlyph[] scratch, int count, bool rtl)
@@ -858,6 +886,19 @@ public sealed partial class TextLayout
         }
 
         bool tabs = !rtl && all[start..end].Contains('\t');
+        if (_runCount == 0 && Style.LetterSpacing == 0 && !tabs)
+        {
+            Span<ShapedGlyph> added = _shaped.AsSpan(_shapedCount, count);
+            scratch.AsSpan(0, count).CopyTo(added);
+            for (int i = 0; start > 0 && i < added.Length; i++)
+            {
+                added[i].Cluster += start;
+            }
+
+            _shapedCount += count;
+            return;
+        }
+
         // Letter spacing goes after a character's last glyph, so a base and its marks stay together; each glyph's
         // pen moves by the spacing of the characters before it.
         // A run's padding goes before its first glyph and after its last, in the same way.
@@ -1077,7 +1118,11 @@ public sealed partial class TextLayout
             }
         }
 
-        LineFits(LastWordReach(shaped[lineStart..end], text) - lineLeft, wrap);
+        if (wrap > 0)
+        {
+            LineFits(LastWordReach(shaped[lineStart..end], text) - lineLeft, wrap);
+        }
+
         changed |= EmitLine(lineStart, end, para.CharStart, para.Rtl);
         _lines[LineCount - 1].CharEnd = para.CharEnd;
         return changed;
@@ -1414,7 +1459,6 @@ public sealed partial class TextLayout
         int visible = visibleEnd - start;
         float y = line.Baseline;
         int at = 0;
-        ReadOnlySpan<int> order = VisualOrder(start, visible);
 
         // Trailing spaces sit past the line's end: right of it, or left of it in a right-to-left paragraph.
         // They come first in a right-to-left line so glyphs stay sorted by x.
@@ -1435,11 +1479,22 @@ public sealed partial class TextLayout
         }
 
         float pen = 0;
-        for (int j = 0; j < visible; j++)
+        if (RunsLeftToRight(start, visible))
         {
-            ref ShapedGlyph glyph = ref _shaped[order[j]];
-            LayOut(ref into[at++], in glyph, pen + glyph.OffsetX, y, glyph.Level);
-            pen += glyph.Advance;
+            foreach (ref readonly ShapedGlyph glyph in _shaped.AsSpan(start, visible))
+            {
+                LayOut(ref into[at++], in glyph, pen + glyph.OffsetX, y, glyph.Level);
+                pen += glyph.Advance;
+            }
+        }
+        else
+        {
+            foreach (int index in VisualOrder(start, visible))
+            {
+                ref ShapedGlyph glyph = ref _shaped[index];
+                LayOut(ref into[at++], in glyph, pen + glyph.OffsetX, y, glyph.Level);
+                pen += glyph.Advance;
+            }
         }
 
         if (!line.Rtl)
@@ -1517,6 +1572,18 @@ public sealed partial class TextLayout
         }
 
         return top;
+    }
+
+    // Whether glyphs all stand in the order they're drawn in, as most text's do.
+    private bool RunsLeftToRight(int start, int count)
+    {
+        int levels = 0;
+        foreach (ref readonly ShapedGlyph glyph in _shaped.AsSpan(start, count))
+        {
+            levels |= glyph.Level;
+        }
+
+        return levels == 0;
     }
 
     [ThreadStatic] private static int[]? s_order;
