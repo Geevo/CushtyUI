@@ -29,6 +29,21 @@ public class SpareDeviceTests
         using IRenderer renderer = RendererFactory.CreateOffscreen(backend, 64, 64);
     }
 
+    // The frame seen after a rest was asked for may be one already on its way, drawn before the loop rested: the device
+    // kept is then let go a moment later.
+    private static int MadeOnceLetGo(RendererBackend backend, int made)
+    {
+        long start = Stopwatch.GetTimestamp();
+        DrawOffScreen(backend);
+        while (DevicesMade(backend) == made && Stopwatch.GetElapsedTime(start) < Patience)
+        {
+            Thread.Sleep(5);
+            DrawOffScreen(backend);
+        }
+
+        return DevicesMade(backend) - made;
+    }
+
     private static bool DrawsAfter(RenderLoop loop, long frames)
     {
         long start = Stopwatch.GetTimestamp();
@@ -77,8 +92,7 @@ public class SpareDeviceTests
         ui.SetBackground(new ColorF(1, 0, 0)); // the frame that shows it is drawn once the loop has rested
         ui.Commit();
         bool rested = DrawsAfter(loop, frames);
-        DrawOffScreen(backend);
-        int madeAfterTheRest = DevicesMade(backend) - made;
+        int madeAfterTheRest = MadeOnceLetGo(backend, made);
         bool stopped = loop.Stop(Patience);
 
         await Assert.That(loop.Error).IsNull();
