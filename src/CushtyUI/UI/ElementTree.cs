@@ -1884,18 +1884,18 @@ internal sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree
         (node.FirstSentLine, node.EndSentLine) = (0, layout.LineCount);
         if (node.IsParagraph)
         {
+            layout.ForgetPlaced();
             SyncParagraph(index, layout, layout.Place(Shaper, box.Z, box.W, ref _placed, ref _lineEnds), box);
         }
         else if (node.Field != null)
         {
             // A long document places the lines near what's shown, not all of them.
+            layout.ForgetPlaced();
             _fieldDrawing.Send(index, layout, ref _placed, ref _lineEnds, box, Shaper, _theme);
         }
         else
         {
-            int count = layout.Place(Shaper, box.Z, box.W, ref _placed, ref _lineEnds);
-            Send(CompositorCommand.Text(index + 1, count, layout.Style.Font.Value, layout.Style.Size, Now));
-            _sender.Glyphs(index + 1, _placed.AsSpan(0, count), box.X, box.Y);
+            SendText(in node, index, layout, box);
         }
 
         node.HasSentText = true;
@@ -1903,6 +1903,20 @@ internal sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree
         node.NewWords = false;
         node.SentTextBox = box;
         _marks.Send(index);
+    }
+
+    // A paragraph broken again sends only the lines from the first that changed: those above it are there already.
+    private void SendText(in Node node, int index, TextLayout layout, Vector4 box)
+    {
+        var size = new Vector2(box.Z, box.W);
+        bool stays = node.HasSentText && (node.SentTextBox.X, node.SentTextBox.Y) == (box.X, box.Y);
+        int kept = stays ? layout.LinesAsPlaced(size) : 0;
+        int count = layout.Place(Shaper!, box.Z, box.W, ref _placed, ref _lineEnds, kept, layout.LineCount);
+        Send(kept > 0
+            ? CompositorCommand.TextFrom(index + 1, layout.GlyphCount - count, Now)
+            : CompositorCommand.Text(index + 1, count, layout.Style.Font.Value, layout.Style.Size, Now));
+        _sender.Glyphs(index + 1, _placed.AsSpan(0, count), box.X, box.Y);
+        layout.NotePlaced(size);
     }
 
     // Whether text sent for one box is where another would have it: a label at the start of a box given another width.

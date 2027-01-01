@@ -24,6 +24,10 @@ internal enum CommandKind : byte
     /// </summary>
     SetText,
     /// <summary>
+    /// The current run keeps its first Value.X glyphs, and those after them come again, as many as there were.
+    /// </summary>
+    SetTextFrom,
+    /// <summary>
     /// One glyph of the current run: Value = (glyph id, x, baseline y) relative to the visual's origin.
     /// </summary>
     TextGlyph,
@@ -482,6 +486,9 @@ internal struct CompositorCommand
             Value = new(glyphCount, font, size, clip ? 1 : 0),
             Time = time,
         };
+
+    public static CompositorCommand TextFrom(int id, int glyph, double time) =>
+        new() { Kind = CommandKind.SetTextFrom, VisualId = id, Value = new(glyph, 0, 0, 0), Time = time };
 
     public static CompositorCommand Caret(int id, float x, float top, float height, double time) =>
         new() { Kind = CommandKind.SetCaret, VisualId = id, Value = new(x, top, height, 0), Time = time };

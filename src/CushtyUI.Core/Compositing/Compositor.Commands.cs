@@ -195,6 +195,14 @@ internal sealed partial class Compositor
                 }
 
                 break;
+            case CommandKind.SetTextFrom:
+                if (_indexById.TryGetValue(command.VisualId, out int keptIndex))
+                {
+                    ref Visual keptText = ref _visuals[keptIndex];
+                    keptText.GlyphFill = Math.Min(keptText.GlyphFill, (int)command.Value.X);
+                }
+
+                break;
             case CommandKind.TextGlyphs:
                 AddGlyphs(command.VisualId, glyphs);
                 break;

@@ -151,7 +151,7 @@ public class ResizeTests
         using FontLibrary fonts = Headless.BundledFonts();
         using HeadlessHost resized = Open(new SizedApp(Page), fonts, render: true);
         resized.Settle();
-        foreach (float width in (float[])[590, 420, 431, 300, 610])
+        foreach (float width in (float[])[590, 420, 431, 426, 417, 412, 300, 306, 610])
         {
             resized.Resize(width, 380);
             using HeadlessHost opened = Open(new SizedApp(Page), fonts, width, 380, render: true);

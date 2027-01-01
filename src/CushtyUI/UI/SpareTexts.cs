@@ -58,6 +58,7 @@ internal sealed class SpareTexts
 
     public void Add(TextLayout layout)
     {
+        layout.ForgetPlaced();
         int index = _free;
         if (index != None)
         {
