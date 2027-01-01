@@ -1008,9 +1008,9 @@ A reply that streams in is parsed with the document before it, `MarkdownDocument
 streaming: true)`: the blocks before the change are kept as they were, so a step costs what changed rather than the
 whole text, and what the end leaves half made (`**bold`, a code span, a link's address, a fence or a table's header)
 shows as if made; the finished text is parsed once more without `streaming`. The previous document is given up to the
-new one. A document of more than 48 blocks in a scroller draws those near what the scroller shows, the rest standing as
-space as tall as they were laid out; every block above the view has been laid out, so nothing being read moves as
-blocks below it are.
+new one. A document in a scroller of more than 48 blocks, or of more than 160 with each row of a table and line of code
+counted as one, draws the blocks near what the scroller shows, the rest standing as space as tall as they were laid out;
+every block above the view has been laid out, so nothing being read moves as blocks below it are.
 
 A text field colours stretches of its text, a code editor's highlighting, and a multiline one numbers its lines in a
 gutter at its left, the caret's line in the accent colour. Each run names its colour by number, a token's kind, so a

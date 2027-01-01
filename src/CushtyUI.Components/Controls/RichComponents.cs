@@ -441,7 +441,7 @@ public static partial class UiComponents
         {
             IReadOnlyList<MarkdownPart> parts = document.Parts;
             VirtualWindow rows = new(0, parts.Count);
-            if (parts.Count > DrawnWhole)
+            if (parts.Count > DrawnWhole || document.IsLongerThan(RowsDrawnWhole))
             {
                 // A long document is drawn near what its scroller shows, the parts above and below standing as space.
                 rows = open.RowsNearView(document.PartKeys);
@@ -485,6 +485,10 @@ public static partial class UiComponents
 
     // A document of up to so many parts is drawn whole: one of more, near the view (Ui.RowsNearView).
     private const int DrawnWhole = 48;
+
+    // One of few parts is drawn whole too, up to so many blocks, table rows and lines of code. That is about the four
+    // screens drawn near the view, so a shorter one would be drawn again as it's scrolled and leave nothing out.
+    private const int RowsDrawnWhole = 160;
 
     private static RichBlockKind LastBlockKind(RichTextState state) =>
         state.BlockCount > 0 ? state.Block(state.BlockCount - 1).Kind : NoBlock;
