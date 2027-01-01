@@ -146,6 +146,7 @@ internal sealed partial class ElementTree<TMsg> : IFocusable
             }
 
             step = found;
+            from = _groups.ItemOf(group, from);
         }
 
         Now = now;
