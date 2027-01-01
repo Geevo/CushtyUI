@@ -103,7 +103,27 @@ internal sealed class RovingGroups(Nodes nodes, IFocusable focusable)
         return selected >= 0 ? selected : first;
     }
 
-    /// <summary>The items round <paramref name="from"/> that take the focus.</summary>
+    /// <summary>
+    /// The group's item <paramref name="node"/> is or is in, a tab for the button that closes it; the node itself where
+    /// it's in none.
+    /// </summary>
+    public int ItemOf(int group, int node)
+    {
+        int item = node;
+        for (int ancestor = node; ancestor >= 0 && ancestor != group; ancestor = nodes[ancestor].Parent)
+        {
+            if (focusable.TakesFocus(ancestor))
+            {
+                item = ancestor;
+            }
+        }
+
+        return item;
+    }
+
+    /// <summary>
+    /// The items round <paramref name="from"/> that take the focus. What an item holds, a tab's close button, is none.
+    /// </summary>
     public GroupNeighbours Around(int group, int from)
     {
         int end = nodes.NextOutside(group);
@@ -115,7 +135,7 @@ internal sealed class RovingGroups(Nodes nodes, IFocusable focusable)
         {
             passed |= node == from;
             if (!focusable.TakesFocus(node)
-                || (isGroup && focusable.IsEntry(node))
+                || (isGroup && (focusable.IsEntry(node) || ItemOf(group, node) != node))
                 || (skipsNoStops && focusable.TabIndexOf(node) < 0))
             {
                 continue;

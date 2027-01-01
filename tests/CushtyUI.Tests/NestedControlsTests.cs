@@ -1,4 +1,5 @@
 using CushtyUI.Hosting;
+using CushtyUI.Platform;
 using CushtyUI.Text;
 
 namespace CushtyUI.Tests;
@@ -47,6 +48,51 @@ internal sealed partial class NestedControlsApp : App
     private void Remove(int person) => Removed = person;
 }
 
+// An editor's tabs, which close, and a list box whose options each have a button.
+internal sealed partial class ClosableTabsApp : App
+{
+    private static readonly string[] Files = ["Program.cs", "Page.cs", "Theme.cs"];
+    public int Picked;
+    public int Chosen;
+    public int Closed = -1;
+    public int Ejected = -1;
+
+    protected override void Render()
+    {
+        Root.Pad(16).Gap(12);
+        using (Tabs(label: "Files"))
+        {
+            for (int file = 0; file < Files.Length; file++)
+            {
+                Tab(Files[file], file == Picked, PickCommand(file), CloseCommand(file), id: file);
+            }
+        }
+
+        using (ListBox(label: "Drives"))
+        {
+            for (int drive = 0; drive < 2; drive++)
+            {
+                using (ListItem(drive == Chosen, GoCommand(drive), id: drive, label: drive == 0 ? "Disk" : "Stick"))
+                {
+                    Button("Eject", EjectCommand(drive));
+                }
+            }
+        }
+    }
+
+    [Command]
+    private void Pick(int file) => Picked = file;
+
+    [Command]
+    private void Close(int file) => Closed = file;
+
+    [Command]
+    private void Go(int drive) => Chosen = drive;
+
+    [Command]
+    private void Eject(int drive) => Ejected = drive;
+}
+
 // A board's cards as options, one with an editor in it and one with a slider.
 internal sealed partial class EditedCardApp : App
 {
@@ -78,6 +124,44 @@ internal sealed partial class EditedCardApp : App
 
 public class NestedControlsTests
 {
+    // Ctrl+Tab and the arrows went from a tab to the button in it, and pressed that: the tab closed.
+    [Test]
+    public async Task TheKeysThatGoBetweenTabsAndOptionsPassTheButtonsInThem()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new ClosableTabsApp();
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 480, Height = 320, Fonts = fonts });
+        host.Settle();
+
+        host.Key(Keys.Tab, KeyModifiers.Ctrl);
+        await Assert.That(app.Picked).IsEqualTo(1);
+        host.Key(Keys.Tab, KeyModifiers.Ctrl | KeyModifiers.Shift);
+        host.Key(Keys.Tab, KeyModifiers.Ctrl | KeyModifiers.Shift);
+        await Assert.That(app.Picked).IsEqualTo(2); // round to the last
+        host.Focus("Theme.cs", Role.Tab);
+        host.Key(Keys.Left);
+        await Assert.That(app.Picked).IsEqualTo(1);
+        host.Key(Keys.End);
+        await Assert.That(app.Picked).IsEqualTo(2);
+        await Assert.That(host.Focused?.Name).IsEqualTo("Theme.cs");
+        await Assert.That(app.Closed).IsEqualTo(-1);
+
+        host.Focus("Disk", Role.Option);
+        host.Key(Keys.Down);
+        await Assert.That(app.Chosen).IsEqualTo(1);
+        host.Key(Keys.Down); // it stops at the end
+        await Assert.That(host.Focused?.Name).IsEqualTo("Stick");
+        host.Key(Keys.Home);
+        await Assert.That(app.Chosen).IsEqualTo(0);
+        await Assert.That(app.Ejected).IsEqualTo(-1);
+
+        // From the button itself they go on from the tab it's in.
+        host.Click("Close Theme.cs", Role.Button);
+        await Assert.That(app.Closed).IsEqualTo(2);
+        host.Key(Keys.Left);
+        await Assert.That(app.Picked).IsEqualTo(1);
+    }
+
     // An editor in an option had the focus and took the keys, but was in no screen reader's tree, and a script's
     // type said nothing had focus.
     [Test]
