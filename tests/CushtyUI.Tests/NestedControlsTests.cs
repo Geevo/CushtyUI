@@ -164,10 +164,12 @@ public class NestedControlsTests
         host.Key(Keys.Delete);
         await Assert.That(string.Join(" ", app.Files)).IsEqualTo("Program.cs Theme.cs");
         await Assert.That(host.Focused?.Name).IsEqualTo("Theme.cs");
+        host.Key(Keys.Delete);
+        await Assert.That(host.Focused?.Name).IsEqualTo("Program.cs"); // the last one gone, the one before it
 
         host.Focus("Notes", Role.TextField);
         host.Key(Keys.Delete);
-        await Assert.That(app.Files.Count).IsEqualTo(2); // in a field it deletes text
+        await Assert.That(app.Files.Count).IsEqualTo(1); // in a field it deletes text
     }
 
     // Ctrl+Tab and the arrows went from a tab to the button in it, and pressed that: the tab closed.

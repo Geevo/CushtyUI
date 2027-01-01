@@ -315,8 +315,12 @@ internal sealed partial class ElementTree<TMsg>
         }
 
         int group = _groups.Of(found);
-        bool another = group >= 0 && group != around && _nodes.IsInside(group, around);
-        return another ? _groups.EntryOf(group) : found;
+        if (group == around)
+        {
+            return _groups.ItemOf(group, found); // the tab before, not the button in it that closes it
+        }
+
+        return group >= 0 && _nodes.IsInside(group, around) ? _groups.EntryOf(group) : found;
     }
 
     // What neither Tab nor a press focuses isn't given the focus either: a title bar's Close, which Enter would press.
