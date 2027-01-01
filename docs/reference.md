@@ -1206,7 +1206,7 @@ private void DraggedOut()
 ```
 
 Files go as `text/uri-list` and, as `file://` addresses, as text too; `DragOutData.FromText` carries text alone.
-It works on Wayland and X11; Windows and macOS return false for now, and the system draws no picture of what's
+It works on Wayland; X11, Windows and macOS return false for now, and the system draws no picture of what's
 dragged. `CanDragOut`, in a render or a command, says whether a drag out can begin before any files are
 prepared for one. Headless, a drag out is recorded in `host.WindowControls.DragsOut`, and `End(result)`
 ends it; `host.WindowControls.CanDragOut = false` tries a system with none.
