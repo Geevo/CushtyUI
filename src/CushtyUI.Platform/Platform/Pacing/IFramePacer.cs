@@ -51,6 +51,16 @@ internal interface IFramePacer
     {
     }
 
+    /// <summary>
+    /// With nothing to draw: waits until <paramref name="work"/> is set or <paramref name="seconds"/> have passed, a
+    /// little after at most.
+    /// </summary>
+    void WaitFor(WaitHandle work, double seconds) => WaitInMilliseconds(work, seconds);
+
+    /// <summary>As <see cref="WaitFor"/>, by the whole millisecond: up to one late.</summary>
+    static void WaitInMilliseconds(WaitHandle work, double seconds) =>
+        work.WaitOne((int)Math.Clamp(Math.Ceiling(seconds * 1000), 1, int.MaxValue));
+
     /// <summary>The display's settings changed, and its refresh may be another from now on.</summary>
     void DisplayChanged()
     {

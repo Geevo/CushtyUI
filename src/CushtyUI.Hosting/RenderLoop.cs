@@ -765,10 +765,13 @@ internal sealed class RenderLoop
         {
             _queue.WaitForWork();
         }
+        else if (_pacer != null)
+        {
+            _pacer.WaitFor(_queue.Work, deadline - idleNow);
+        }
         else
         {
-            double milliseconds = Math.Ceiling((deadline - idleNow) * 1000);
-            _queue.WaitForWork((int)Math.Clamp(milliseconds, 1, int.MaxValue));
+            IFramePacer.WaitInMilliseconds(_queue.Work, deadline - idleNow);
         }
 
         Stats.IdleWakeups++;

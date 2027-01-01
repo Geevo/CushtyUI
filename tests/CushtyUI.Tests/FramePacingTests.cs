@@ -1,4 +1,7 @@
+using System.Diagnostics;
+using System.Runtime.InteropServices;
 using CushtyUI.Hosting;
+using CushtyUI.Platform;
 using CushtyUI.Platform.Pacing;
 using CushtyUI.Rendering;
 
@@ -9,8 +12,10 @@ namespace CushtyUI.Tests;
 // for and the one the next would make are each worked out from the vertical blank DWM gave at the time, so the same
 // refresh comes out a few ticks apart; compared exactly, the next frame aimed at the refresh just taken, and scrolling
 // a list at 240 Hz lost one frame in eleven.
-public class FramePacingTests
+public partial class FramePacingTests
 {
+    [LibraryImport("user32.dll")] private static partial nint GetDesktopWindow();
+
     private const long Period = 41_667; // 240 Hz on a 10 MHz clock
     private const long VBlank = 1_000_000;
 
@@ -238,6 +243,35 @@ public class FramePacingTests
         }
 
         await Assert.That(uneven).IsEqualTo(0);
+    }
+
+    // A page rendering every frame is told of a refresh it changed nothing for by a wait, and is late by as much as the
+    // wait is. What the app commits meanwhile still ends it at once.
+    [Test]
+    [NotInParallel]
+    public async Task ARefreshWithNothingNewIsWaitedForMoreCloselyThanAMillisecond()
+    {
+        const int Waits = 51;
+        const double Asked = 1.1, Late = 0.8;
+        nint window = OperatingSystem.IsWindows() ? GetDesktopWindow() : 0;
+        var surface = new NativeSurface(NativeSurfaceKind.Win32, 0, window);
+        using DwmFramePacing? pacing = DwmFramePacing.TryCreate(surface);
+        Skip.When(pacing == null, "no desktop composition");
+        using var work = new AutoResetEvent(false);
+        double[] took = new double[Waits];
+        for (int wait = 0; wait < Waits; wait++)
+        {
+            long start = Stopwatch.GetTimestamp();
+            pacing.WaitFor(work, Asked / 1000);
+            took[wait] = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+        }
+
+        Array.Sort(took);
+        await Assert.That(took[Waits / 2]).IsBetween(Asked - 0.1, Asked + Late);
+
+        work.Set();
+        pacing.WaitFor(work, 0.04);
+        await Assert.That(work.WaitOne(0)).IsFalse(); // it was the work that ended the wait, and it's taken
     }
 
     // A page rendering every frame has each frame ready a render after the last present, sometimes just past the
