@@ -86,6 +86,9 @@ internal sealed unsafe partial class DwmFramePacing : IFramePacer, IDisposable
         [MarshalAs(UnmanagedType.Bool)] bool resume);
     [LibraryImport("kernel32.dll")] private static partial uint WaitForSingleObject(nint handle, uint ms);
     [LibraryImport("kernel32.dll")]
+    private static partial uint WaitForMultipleObjects(
+        uint count, nint* handles, [MarshalAs(UnmanagedType.Bool)] bool all, uint ms);
+    [LibraryImport("kernel32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool CloseHandle(nint handle);
 
@@ -329,6 +332,26 @@ internal sealed unsafe partial class DwmFramePacing : IFramePacer, IDisposable
         {
             WaitForSingleObject(_timer, 5);
         }
+    }
+
+    /// <summary>
+    /// As the interface says, on the high-resolution timer when it's soon. A page rendering every frame is told of a
+    /// refresh that had nothing new by this wait: by the whole millisecond it would hear of it late, and its next
+    /// frame would come early.
+    /// </summary>
+    public void WaitFor(WaitHandle work, double seconds)
+    {
+        const double Soon = 0.05;
+        const double UnitsASecond = 10_000_000; // the timer's, of 100 ns; negative counts from now
+        long due = -(long)(seconds * UnitsASecond);
+        if (seconds > Soon || due >= 0 || _timer == 0 || !SetWaitableTimer(_timer, &due, 0, 0, 0, false))
+        {
+            IFramePacer.WaitInMilliseconds(work, seconds);
+            return;
+        }
+
+        nint* either = stackalloc nint[2] { work.SafeWaitHandle.DangerousGetHandle(), _timer };
+        WaitForMultipleObjects(2, either, all: false, uint.MaxValue);
     }
 
     /// <summary>
