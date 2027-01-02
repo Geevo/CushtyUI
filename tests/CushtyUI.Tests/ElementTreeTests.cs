@@ -489,6 +489,33 @@ public class ElementTreeTests
     }
 
     [Test]
+    public async Task AReplacedElementIsNotMetByTheNextOneWithItsKey()
+    {
+        // One that starts to spin is a new element and the old one goes. The next sibling has the same id by mistake:
+        // it's new too, and mustn't take the old one, which is on its way out.
+        var (tree, ui, sink) = Make();
+        void Render(bool spins)
+        {
+            ui.Reset(100, 100);
+            Element<Msg> first = ui.Box().Id(1).Height(10);
+            if (spins)
+            {
+                first.Spin(1);
+                ui.Box().Id(1).Height(20);
+            }
+
+            ui.Box().Id(2).Height(30);
+            tree.Update(ui, 0);
+        }
+
+        Render(spins: false);
+        sink.ResetCounts();
+        Render(spins: true);
+        await Assert.That(sink.Creates).IsEqualTo(2);
+        await Assert.That(tree.NodeCount).IsEqualTo(4); // root + 3
+    }
+
+    [Test]
     public async Task ExplicitKeyEqualToAnUnkeyedPositionDoesNotThrow()
     {
         var (tree, ui, _) = Make();
