@@ -250,11 +250,15 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     // Makes the spans of the styled paragraph described last, now its settings are all chained.
     internal void FlushStyledSpans()
     {
-        if (_pendingParagraph < 0)
+        // Asked at every element, and there's hardly ever one: the work is apart so that the question costs no call.
+        if (_pendingParagraph >= 0)
         {
-            return;
+            MakeStyledSpans();
         }
+    }
 
+    private void MakeStyledSpans()
+    {
         int paragraph = _pendingParagraph;
         StyledText text = _pendingText!;
         ReadOnlySpan<SpanLook> looks = _pendingLooks.AsSpan(0, _pendingLookCount);
