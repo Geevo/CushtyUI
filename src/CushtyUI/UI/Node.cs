@@ -78,8 +78,8 @@ internal struct Node
     public bool Virtual;            // a Virtualize() list: children are rows VFirst.. at a fixed stride
     public VirtualList? List;       // its rows, null until it is given any; read and set through the V* below
     public bool SentStick;          // StickToEnd() as last sent with the extent
-    public bool RevealGroup;        // has ShowOnHover elements below it that it shows while hovered
-    public bool HasSharers;         // has SharesHover elements below it that follow its hover and press
+    public bool HasReveals;         // has ShowOnHover elements somewhere below it
+    public bool HasSharers;         // has SharesHover elements somewhere below it
     public float ScrollY;           // presented scroll offset, from the snapshot
     public bool ShowsPlaceholder;   // a text field showing its placeholder (dimmed, caret at 0)
     public TextLayout? TextLayout;  // its text as shaped and laid out, null for none
