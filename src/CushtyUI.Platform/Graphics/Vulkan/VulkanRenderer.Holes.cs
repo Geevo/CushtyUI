@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using CushtyUI.Rendering;
 using CushtyUI.Scene;
@@ -30,7 +31,9 @@ internal sealed unsafe partial class VulkanRenderer
         s_makeHoles = static renderer => new HoleDrawing(renderer);
     }
 
-    private static uint ImportExtensions(nint physical, byte** names)
+    /// <summary>Names what the import needs, for a device being made, and says how many: none where one is missing.
+    /// </summary>
+    internal static uint ImportExtensions(nint physical, byte** names)
     {
         var enumerate = (delegate* unmanaged<nint, byte*, uint*, ExtensionProperties*, int>)
             Vk.Function(Gpu.Instance, "vkEnumerateDeviceExtensionProperties"u8);
@@ -42,35 +45,46 @@ internal sealed unsafe partial class VulkanRenderer
             enumerate(physical, null, &count, items);
         }
 
-        foreach (string wanted in HoleDrawing.Imports)
+        uint wanted = NameImports(names);
+        for (uint i = 0; i < wanted; i++)
         {
-            if (Find(known, wanted) == null)
+            if (!Has(known, names[i]))
             {
                 return 0;
             }
         }
 
-        for (int i = 0; i < HoleDrawing.Imports.Length; i++)
-        {
-            names[i] = Find(known, HoleDrawing.Imports[i]);
-        }
-
-        return (uint)HoleDrawing.Imports.Length;
+        return wanted;
     }
 
-    // The name as the device has it, kept for the process (the device reads it as it's made), or null.
-    private static byte* Find(ExtensionProperties[] known, string wanted)
+    // The extensions that import a dma-buf as an image: all of them, or none.
+    private static uint NameImports(byte** names)
     {
+        uint count = 0;
+        names[count++] = Lasting("VK_KHR_external_memory_fd\0"u8);
+        names[count++] = Lasting("VK_EXT_external_memory_dma_buf\0"u8);
+        names[count++] = Lasting("VK_EXT_image_drm_format_modifier\0"u8);
+        names[count++] = Lasting("VK_KHR_image_format_list\0"u8);
+        names[count++] = Lasting("VK_EXT_queue_family_foreign\0"u8);
+        return count;
+    }
+
+    // Only for a literal: it's part of the program itself, so it never moves and there is nothing to free.
+    private static byte* Lasting(ReadOnlySpan<byte> literal) =>
+        (byte*)Unsafe.AsPointer(ref MemoryMarshal.GetReference(literal));
+
+    private static bool Has(ExtensionProperties[] known, byte* wanted)
+    {
+        ReadOnlySpan<byte> name = MemoryMarshal.CreateReadOnlySpanFromNullTerminated(wanted);
         foreach (ExtensionProperties extension in known)
         {
-            string name = Marshal.PtrToStringUTF8((nint)extension.Name) ?? "";
-            if (name == wanted)
+            if (MemoryMarshal.CreateReadOnlySpanFromNullTerminated(extension.Name).SequenceEqual(name))
             {
-                return (byte*)Marshal.StringToCoTaskMemUTF8(name);
+                return true;
             }
         }
 
-        return null;
+        return false;
     }
 
     private const int FormatBgra8 = 44;
@@ -263,13 +277,6 @@ internal sealed unsafe partial class VulkanRenderer
 
     private sealed class HoleDrawing : IDisposable
     {
-        // The extensions that import a dma-buf as an image: all of them, or none.
-        public static readonly string[] Imports =
-        [
-            "VK_KHR_external_memory_fd", "VK_EXT_external_memory_dma_buf", "VK_EXT_image_drm_format_modifier",
-            "VK_KHR_image_format_list", "VK_EXT_queue_family_foreign",
-        ];
-
         // The modifiers the device reads, with the planes each has (a compressed one's metadata is a plane).
         public static Dictionary<ulong, int>? Planes;
 
