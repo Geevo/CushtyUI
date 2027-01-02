@@ -841,7 +841,16 @@ public sealed partial class RichTextState : DocumentState, IClickTarget
     {
         if (HasSelection)
         {
+            uint attr = TypingAttr();
             DeleteRange(SelectionStart, SelectionEnd, NextGroup());
+            if (!Preedit.IsEmpty)
+            {
+                // A composition takes the selection's place: what is committed has its marks and undoes with it.
+                _pending = attr;
+                _hasPending = true;
+                _coalesce = Coalesce.Composing;
+            }
+
             return;
         }
 
@@ -1043,7 +1052,9 @@ public sealed partial class RichTextState : DocumentState, IClickTarget
     private void ReplaceSelectionWithScratch(Coalesce kind)
     {
         int selectionStart = SelectionStart, selectionEnd = SelectionEnd;
-        int group = kind == Coalesce.Typing && CanCoalesceTyping(selectionStart, selectionEnd) ? _group : NextGroup();
+        bool joins = kind == Coalesce.Typing
+            && (_coalesce == Coalesce.Composing || CanCoalesceTyping(selectionStart, selectionEnd));
+        int group = joins ? _group : NextGroup();
         if (selectionEnd > selectionStart
             && _text.AsSpan(selectionStart, selectionEnd - selectionStart).Contains(BlockSeparator))
         {

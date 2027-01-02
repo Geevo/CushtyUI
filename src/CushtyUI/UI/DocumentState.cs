@@ -219,6 +219,11 @@ public abstract class DocumentState
         _preeditLength = text.Length;
         PreeditCursor = Math.Clamp(cursor < 0 ? text.Length : cursor, 0, text.Length);
         _preeditStamp++;
+        if (!text.IsEmpty && HasSelection)
+        {
+            DeleteBackward(); // what is composed goes where the selection was, as what is typed does
+        }
+
         Changed();
     }
 

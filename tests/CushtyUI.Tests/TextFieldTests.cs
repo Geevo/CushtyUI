@@ -457,6 +457,26 @@ public class TextFieldTests
         await Assert.That(host.OpenedUrls[0]).IsEqualTo("https://cushtyui.test/a?b=c");
     }
 
+    // Composing over a selection takes its text out, which is an edit the app hears of before the word is committed.
+    [Test]
+    public async Task OnChangeComesWhenComposingTakesTheSelectionOut()
+    {
+        var editor = new TextEditor("one");
+        var app = new ChangeApp(editor);
+        using FontLibrary fonts = Headless.BundledFonts();
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 300, Height = 120, Fonts = fonts });
+        host.Settle();
+        host.Click("Name", Role.TextField);
+        editor.SelectAll();
+        int before = app.Changes;
+        var composing = new PlatformEvent { Kind = PlatformEventKind.TextEditing, EditCursor = 1 };
+        composing.SetText("か");
+        host.Post(composing);
+        host.Pump();
+        await Assert.That(editor.Value).IsEqualTo("");
+        await Assert.That(app.Changes).IsGreaterThan(before);
+    }
+
     // ---- OnChange and opening URLs --------------------------------------------------------------------------------
 
     private sealed class ChangeApp(TextEditor editor) : App<Msg>

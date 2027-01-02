@@ -705,7 +705,8 @@ public sealed partial class TextEditor(int capacity = 64)
     }
 
     /// <summary>
-    /// Sets the IME composition (shown at the caret, replacing the selection on commit). Empty ends it.
+    /// Sets the IME composition, shown at the caret in place of the selection, whose text goes as it begins (in a
+    /// field with a <see cref="Filter"/>, which may take none of it, on commit). Empty ends it.
     /// </summary>
     public void SetPreedit(ReadOnlySpan<char> text, int cursor)
     {
@@ -727,6 +728,13 @@ public sealed partial class TextEditor(int capacity = 64)
         text.CopyTo(_preedit);
         _preeditLength = text.Length;
         PreeditCursor = Math.Clamp(cursor < 0 ? text.Length : cursor, 0, text.Length);
+        if (!text.IsEmpty && HasSelection && Filter == TextFilter.None)
+        {
+            // As typing, so what is committed joins it and one undo brings the selection back.
+            Replace(SelectionStart, SelectionEnd - SelectionStart, default, typing: true);
+            return;
+        }
+
         Changed(text: false);
     }
 
@@ -783,13 +791,15 @@ public sealed partial class TextEditor(int capacity = 64)
             ref Edit last = ref _edits[_editCount - 1];
             bool atTop = last.InsertedStart + last.InsertedLength == _undoTop
                 || last.RemovedStart + last.RemovedLength == _undoTop;
-            // Typing: extends the last insertion if it continues it and doesn't start a new word.
+            // Typing: extends the last insertion if it continues it and doesn't start a new word. One with nothing in
+            // it yet took a selection out for a composition, and the word committed is its own.
             if (_coalesce
                 && typing
                 && last.Typing
                 && removeLength == 0
                 && last.InsertedStart + last.InsertedLength == _undoTop
-                && start == last.Pos + last.InsertedLength && !StartsWord(insert, start))
+                && start == last.Pos + last.InsertedLength
+                && (last.InsertedLength == 0 || !StartsWord(insert, start)))
             {
                 AppendUndo(insert);
                 last.InsertedLength += insert.Length;

@@ -5,7 +5,7 @@ namespace CushtyUI.Text;
 // together; typing is merged into the step on top a word at a time, and runs of Backspace or Delete into one.
 public sealed partial class RichTextState
 {
-    private enum Coalesce : byte { None, Typing, Backward, Forward }
+    private enum Coalesce : byte { None, Typing, Composing, Backward, Forward }
 
     private struct Edit
     {
