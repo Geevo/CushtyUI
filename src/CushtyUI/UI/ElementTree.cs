@@ -2813,7 +2813,14 @@ internal sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree
         int field = _focus.Node;
         if (textEvent.Kind == PlatformEventKind.TextEditing)
         {
-            return _fields.Compose(field, in textEvent);
+            int before = editor.TextVersion;
+            EditResult composed = _fields.Compose(field, in textEvent);
+            if (editor.TextVersion != before)
+            {
+                ControlEdited(field); // the selection's text went
+            }
+
+            return composed;
         }
 
         if (textEvent.Kind != PlatformEventKind.TextInput)

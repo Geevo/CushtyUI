@@ -372,4 +372,55 @@ public class TextEditorTests
         await Assert.That(editor.Redo()).IsTrue();
         await Assert.That(editor.Text.ToString()).IsEqualTo("typed");
     }
+
+    // Text being composed goes where the selection was from its first letter, and one undo brings back what was there.
+    [Test]
+    public async Task ComposingTakesTheSelectionsPlaceAndUndoesWithWhatWasCommitted()
+    {
+        var editor = new TextEditor("one two three");
+        editor.Select(4, 7);
+        editor.SetPreedit("に", 1);
+        await Assert.That(editor.Text.ToString()).IsEqualTo("one  three");
+        await Assert.That((editor.Caret, editor.HasSelection)).IsEqualTo((4, false));
+        editor.SetPreedit("にほ", 2);
+        editor.SetPreedit(default, 0);
+        editor.Insert("日本");
+        await Assert.That(editor.Text.ToString()).IsEqualTo("one 日本 three");
+        editor.Undo();
+        await Assert.That(editor.Text.ToString()).IsEqualTo("one two three");
+        await Assert.That((editor.SelectionStart, editor.SelectionEnd)).IsEqualTo((4, 7));
+        editor.Redo();
+        await Assert.That(editor.Text.ToString()).IsEqualTo("one 日本 three");
+    }
+
+    // A composition given up leaves the selection's text out, as typing a letter and deleting it does; undo has it.
+    [Test]
+    public async Task AComposedWordGivenUpCanBeUndone()
+    {
+        var editor = new TextEditor("one two");
+        editor.SelectAll();
+        editor.SetPreedit("に", 1);
+        editor.SetPreedit(default, 0);
+        await Assert.That(editor.Text.ToString()).IsEqualTo("");
+        editor.Undo();
+        await Assert.That(editor.Text.ToString()).IsEqualTo("one two");
+    }
+
+    // A field that takes only some characters may take none of what is composed, so its selection waits for the commit;
+    // a read-only one keeps its text whatever is composed.
+    [Test]
+    public async Task AFieldThatMayRefuseWhatIsComposedKeepsItsSelection()
+    {
+        var number = new TextEditor("123") { Filter = TextFilter.Number };
+        number.SelectAll();
+        number.SetPreedit("に", 1);
+        number.SetPreedit(default, 0);
+        number.Insert("に");
+        await Assert.That(number.Text.ToString()).IsEqualTo("123");
+
+        var fixedText = new TextEditor("123") { ReadOnly = true };
+        fixedText.SelectAll();
+        fixedText.SetPreedit("に", 1);
+        await Assert.That(fixedText.Text.ToString()).IsEqualTo("123");
+    }
 }

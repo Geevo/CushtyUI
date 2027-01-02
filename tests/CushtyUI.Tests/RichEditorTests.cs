@@ -746,4 +746,31 @@ public class RichEditorTests
         host.Semantics().FirstOrDefault(node => node.Role == Role.Link && node.Name == "zebra") is { } link
             && link.Is(SemanticState.Visible)
             && link.Bounds.Height > 0;
+
+    // Text being composed goes where the selection was from its first letter, with that text's marks when it's
+    // committed, and one undo brings back what was there, across blocks too.
+    [Test]
+    [Arguments("<p>one <b>two</b> three</p>", 4, 7, "<p>one &nbsp;three</p>", "<p>one <b>仮名</b> three</p>")]
+    [Arguments("<p>one</p><p>two</p>", 1, 6, "<p>oo</p>", "<p>o仮名o</p>")]
+    public async Task ComposingTakesTheSelectionsPlace(string html, int from, int to, string during, string after)
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new RichApp(RichTextState.FromHtml(html));
+        using HeadlessHost host = Open(app, fonts);
+        FocusEditor(host);
+        app.Body.Select(from, to);
+        int changes = app.Changes;
+        var composing = new PlatformEvent { Kind = PlatformEventKind.TextEditing, EditCursor = 1 };
+        composing.SetText("か");
+        host.Post(composing);
+        host.Pump();
+        await Assert.That(app.Body.ToHtml()).IsEqualTo(during);
+        await Assert.That(app.Changes).IsGreaterThan(changes);
+        await Assert.That(app.Body.Preedit.ToString()).IsEqualTo("か");
+        host.Type("仮名");
+        await Assert.That(app.Body.ToHtml()).IsEqualTo(after);
+        app.Body.Undo();
+        await Assert.That(app.Body.ToHtml()).IsEqualTo(html);
+        await Assert.That((app.Body.SelectionStart, app.Body.SelectionEnd)).IsEqualTo((from, to));
+    }
 }
