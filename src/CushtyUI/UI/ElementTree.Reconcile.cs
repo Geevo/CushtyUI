@@ -69,7 +69,8 @@ internal sealed partial class ElementTree<TMsg>
         CallSiteKeys(items, desc.FirstChild);
         for (int childItem = desc.FirstChild; childItem >= 0; childItem = items[childItem].NextSibling, position++)
         {
-            int child = MatchChild(in items[childItem], childItem, index, position);
+            int next = cursor < oldEnd && !orderChanged ? _scratch[cursor] : -1;
+            int child = MatchChild(in items[childItem], childItem, index, position, next);
             if (cursor < oldEnd && _scratch[cursor] == child && !orderChanged)
             {
                 cursor++;
@@ -896,12 +897,14 @@ internal sealed partial class ElementTree<TMsg>
         }
     }
 
-    // The node a described child had last update, by its key, or a new one.
-    private int MatchChild(in ElementDesc<TMsg> desc, int item, int parent, int position)
+    // The node a described child had last update, by its key, or a new one. It's nearly always the one that came next
+    // last time, so that one's key is compared before any is looked up. Only while every child so far was met again in
+    // order (next is -1 after that): a node that was replaced has its key still, and isn't the one that answers to it.
+    private int MatchChild(in ElementDesc<TMsg> desc, int item, int parent, int position, int next)
     {
         ref readonly MotionDesc motion = ref _render.Motions[desc.Motion];
         long key = KeyOf(in desc, item, position);
-        int child = _nodes.Find(parent, key);
+        int child = next >= 0 && _nodes[next].Key == key ? next : _nodes.Find(parent, key);
         bool found = child >= 0;
         long described = key;
         if (found && _nodes[child].Generation == _generation)
