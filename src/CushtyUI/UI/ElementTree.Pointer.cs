@@ -30,7 +30,11 @@ internal sealed partial class ElementTree<TMsg>
     {
         Now = now;
         LastCommands = 0;
-        int hit = _nodes.OfVisual(hitVisualId);
+        return HoverOver(_nodes.OfVisual(hitVisualId), still);
+    }
+
+    private bool HoverOver(int hit, bool still)
+    {
         if (BehindModal(hit))
         {
             hit = -1; // nothing behind a dialog hovers
