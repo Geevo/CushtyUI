@@ -1421,7 +1421,7 @@ internal sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree
         _pointer.Forget(index);
         _scrollbars.Forget(index);
 
-        node.RevealGroup = false;
+        node.HasReveals = false;
         node.HasSharers = false;
         node.HasFollower = node.PinnedCells = false;
         if (_focus.Node == index)

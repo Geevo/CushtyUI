@@ -209,7 +209,7 @@ internal sealed partial class ElementTree<TMsg>
     {
         for (; node >= 0; node = _nodes[node].Parent)
         {
-            if (_nodes[node].RevealGroup && !_nodes[node].Disabled)
+            if (_nodes[node].HasReveals && !_nodes[node].Disabled && TakesHover(node))
             {
                 return node;
             }
@@ -258,7 +258,7 @@ internal sealed partial class ElementTree<TMsg>
                 SyncPaint(child, interaction: true);
             }
 
-            if (!_nodes[child].RevealGroup)
+            if (_nodes[child].HasReveals && !TakesHover(child))
             {
                 SyncReveals(child);
             }
@@ -293,18 +293,26 @@ internal sealed partial class ElementTree<TMsg>
                 continue; // it follows the one above
             }
 
-            bool lights = pressable ? current.Paint.HasPressedPaint || current.Draggable : current.Paint.HasHoverPaint;
-            if (current.HasClick || lights)
-            {
-                return node;
-            }
-            // An edge to drag or double-click is hovered as a button is: its showOnHover line comes up.
-            if (!pressable && current.HasInput && (_inputs[node].Drag != null || _inputs[node].HasDoubleClick))
+            bool takes = pressable
+                ? current.HasClick || current.Paint.HasPressedPaint || current.Draggable
+                : TakesHover(node);
+            if (takes)
             {
                 return node;
             }
         }
 
         return -1;
+    }
+
+    // Whether the pointer hovers this element, and not the one above it, when neither is disabled. An edge to drag or
+    // double-click is hovered as a button is: its ShowOnHover line comes up.
+    private bool TakesHover(int node)
+    {
+        ref Node current = ref _nodes[node];
+        return !current.Paint.SharesHover
+            && (current.HasClick
+                || current.Paint.HasHoverPaint
+                || (current.HasInput && (_inputs[node].Drag != null || _inputs[node].HasDoubleClick)));
     }
 }

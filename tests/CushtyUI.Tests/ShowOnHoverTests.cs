@@ -154,6 +154,64 @@ public class ShowOnHoverTests
         }
     }
 
+    // A row that isn't always hovered: disabled, or with no look of its own under the pointer, for a while. Its first
+    // mark is red and shows on hover; its second is red while the row is hovered.
+    private sealed class ChangingRowApp : App<SubMsg>
+    {
+        public bool IsDisabled, IsPlain;
+
+        protected override void Render()
+        {
+            Root.Fill(new ColorF(0, 0, 0, 1));
+            ColorF? hover = IsPlain ? null : new ColorF(0.1f, 0.1f, 0.1f, 1);
+            using (Row().Id(1).Width(300).Height(40).HoverFill(hover).Disabled(IsDisabled))
+            {
+                Box().Id(1).Grow();
+                using (Row().Id(2))
+                {
+                    Box().Id(1).Size(24, 24).Fill(new ColorF(1, 0, 0, 1)).ShowOnHover().Label("Shown");
+                    Box().Id(2).Size(24, 24).HoverFill(new ColorF(1, 0, 0, 1)).SharesHover().Label("Lit");
+                }
+            }
+        }
+
+        protected override void Update(UiContext ui, SubMsg message)
+        {
+        }
+
+        public void Change(bool disabled, bool plain)
+        {
+            (IsDisabled, IsPlain) = (disabled, plain);
+            Invalidate();
+        }
+    }
+
+    private static (bool Shown, bool Lit) Marks(HeadlessHost host)
+    {
+        host.Advance(0.5);
+        return (Red(host, new RectF(252, 0, 24, 24)), Red(host, new RectF(276, 0, 24, 24)));
+    }
+
+    [Test]
+    [Arguments(true, false)]
+    [Arguments(false, true)]
+    public async Task ARowHoveredOnlyLaterShowsItsActionsThen(bool disabled, bool plain)
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new ChangingRowApp { IsDisabled = disabled, IsPlain = plain };
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 320, Height = 80, Fonts = fonts });
+        host.Settle();
+        app.Change(disabled: false, plain: false);
+        host.Settle();
+        await Assert.That(Marks(host)).IsEqualTo((false, false));
+
+        host.PointerMove(40, 20);
+        await Assert.That(Marks(host)).IsEqualTo((true, true));
+
+        host.PointerMove(310, 70);
+        await Assert.That(Marks(host)).IsEqualTo((false, false));
+    }
+
     // ColorF.Over is what the GPU draws for one colour over another: a hover look picked in code matches a
     // translucent hover layer drawn over the fill.
     [Test]

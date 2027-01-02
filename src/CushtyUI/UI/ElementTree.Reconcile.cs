@@ -162,6 +162,7 @@ internal sealed partial class ElementTree<TMsg>
         // A read-only text field still takes the pointer and keys: it is selected, scrolled and copied from, and its
         // editor refuses the edits.
         bool disabled = state.Disabled || (state.ReadOnly && _render.Fields[desc.Field].Editor == null);
+        bool showedOnHover = node.HasReveals && !node.Disabled && TakesHover(index);
         bool keepsSpans = KeepsSpans(ref node, index, in desc, in state, disabled);
         // A feature is taken by an element that has it, or had it last time and is to be rid of it. A new element has
         // them all to begin with, and so takes each one's defaults once.
@@ -268,6 +269,11 @@ internal sealed partial class ElementTree<TMsg>
 
         keepsSpans = TakeText(items, ref node, index, ref desc, in state, keepsSpans);
         TakePaint(ref node, index, in desc, drawnToggled);
+        if (node.HasReveals && showedOnHover != (!node.Disabled && TakesHover(index)))
+        {
+            SyncReveals(index); // what it showed is for whatever is hovered round it now
+        }
+
         return keepsSpans;
     }
 
@@ -834,6 +840,28 @@ internal sealed partial class ElementTree<TMsg>
         }
     }
 
+    // Everything above an element that shows or lights with a hover round it knows there is one below. Not only what
+    // can be hovered now: a row that is disabled, or has no look of its own under the pointer, may be hovered later,
+    // when this element is as it was and isn't asked again.
+    private void NoteFollowers(in Node node)
+    {
+        if (node.Paint.ShowOnHover || node.Paint.HideOnHover)
+        {
+            for (int above = node.Parent; above >= 0 && !_nodes[above].HasReveals; above = _nodes[above].Parent)
+            {
+                _nodes[above].HasReveals = true;
+            }
+        }
+
+        if (node.Paint.SharesHover)
+        {
+            for (int above = node.Parent; above >= 0 && !_nodes[above].HasSharers; above = _nodes[above].Parent)
+            {
+                _nodes[above].HasSharers = true;
+            }
+        }
+    }
+
     // Its colours and shape, sent if they, or what is drawn in them, changed.
     private void TakePaint(ref Node node, int index, in ElementDesc<TMsg> desc, bool drawnToggled)
     {
@@ -846,18 +874,7 @@ internal sealed partial class ElementTree<TMsg>
             bool isNew = node.IsNew;
             node.Paint = desc.Paint;
             node.OwnDisabled = desc.Disabled;
-            if ((node.Paint.ShowOnHover || node.Paint.HideOnHover) && node.Parent >= 0
-                && FindUp(node.Parent, pressable: false) is >= 0 and int group)
-            {
-                _nodes[group].RevealGroup = true;
-            }
-
-            if (node.Paint.SharesHover
-                && node.Parent >= 0
-                && FindUp(node.Parent, pressable: false) is >= 0 and int owner)
-            {
-                _nodes[owner].HasSharers = true;
-            }
+            NoteFollowers(in node);
 
             SyncPaint(index, interaction: disabledToggled && !isNew);
             if (isNew && node.Paint.Morph != 0 && _animateLayout)
