@@ -1,4 +1,6 @@
 using System.Numerics;
+using CushtyUI.Collections;
+
 namespace CushtyUI.Scene;
 
 /// <summary>
@@ -7,7 +9,7 @@ namespace CushtyUI.Scene;
 /// </summary>
 internal sealed class Scene
 {
-    private QuadPrimitive[] _quads = new QuadPrimitive[256];
+    private readonly AlignedBuffer<QuadPrimitive> _quads = new(256);
     private TransformPrimitive[] _transforms = new TransformPrimitive[16];
     private int _transformCount = 1; // 0: identity, never used by the shader
     private GlassPrimitive[] _glasses = new GlassPrimitive[4];
@@ -346,7 +348,7 @@ internal sealed class Scene
     {
         if (QuadCount + count > _quads.Length)
         {
-            Array.Resize(ref _quads, Math.Max(_quads.Length * 2, QuadCount + count));
+            _quads.Resize(Math.Max(_quads.Length * 2, QuadCount + count));
             Growths++;
         }
 
@@ -360,7 +362,7 @@ internal sealed class Scene
     {
         if (QuadCount == _quads.Length)
         {
-            Array.Resize(ref _quads, _quads.Length * 2);
+            _quads.Resize(_quads.Length * 2);
             Growths++;
         }
 
