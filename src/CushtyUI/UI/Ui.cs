@@ -728,12 +728,26 @@ public sealed partial class Ui<TMsg> where TMsg : struct
     private string? _sourceFile;
     private int _sourceLine;
     private string? _sourceMember;
+    private string? _appFile;       // the last of the app's files seen
+    private string? _frameworkFile; // and of the framework's
 
     private void Source(string file, int line, string member)
     {
-        if (file.Length == 0 || file.StartsWith(FrameworkSource, StringComparison.Ordinal))
+        // The compiler gives every call in a file the same string, so a file is looked at once and not at each element.
+        if (!ReferenceEquals(file, _appFile))
         {
-            return;
+            if (ReferenceEquals(file, _frameworkFile))
+            {
+                return;
+            }
+
+            if (file.Length == 0 || file.StartsWith(FrameworkSource, StringComparison.Ordinal))
+            {
+                _frameworkFile = file;
+                return;
+            }
+
+            _appFile = file;
         }
 
         _sourceFile = file;
