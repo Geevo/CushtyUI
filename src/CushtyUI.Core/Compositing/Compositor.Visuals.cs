@@ -9,6 +9,20 @@ namespace CushtyUI.Compositing;
 // rectangles packed in shared arrays.
 internal sealed partial class Compositor
 {
+    private void Expect(int visuals)
+    {
+        if (visuals <= _visuals.Length)
+        {
+            return;
+        }
+
+        int room = Collections.Capacity.Grown(_visuals.Length, visuals);
+        Array.Resize(ref _visuals, room);
+        _tracks.Expect(room);
+        _indexById.EnsureCapacity(visuals);
+        _growths++;
+    }
+
     private void CreateVisual(int id)
     {
         if (_indexById.ContainsKey(id))

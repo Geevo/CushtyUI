@@ -62,6 +62,18 @@ internal static class Capacity
     }
 
     /// <summary>
+    /// What an array of <paramref name="length"/> should grow to when <paramref name="expected"/> items are coming. A
+    /// page far larger than the last gets its own size and an eighth more, in one step: doubled until it fits, it
+    /// leaves each array outgrown in memory until a collection, and half the last one unused. A page that grows little
+    /// by little doubles it, so it isn't copied at every step.
+    /// </summary>
+    public static int Grown(int length, int expected)
+    {
+        int doubled = length * 2;
+        return expected > doubled ? expected + expected / 8 : doubled;
+    }
+
+    /// <summary>
     /// Shrinks <paramref name="table"/> by the same rule as <see cref="Trimmed"/>: only where it holds four times what
     /// it has, never below <paramref name="minimum"/>, so a table at its starting size isn't remade.
     /// </summary>

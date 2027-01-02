@@ -74,6 +74,41 @@ public class NodesTests
     }
 
     [Test]
+    public async Task RoomIsMadeOnceForThoseExpected()
+    {
+        const int Many = 5_000;
+        var nodes = new Nodes();
+        int root = nodes.Add(-1, 0);
+
+        await Assert.That(nodes.Expect(Many)).IsTrue();
+        object made = nodes.Array;
+        for (int key = 1; key < Many; key++)
+        {
+            nodes.Add(root, key);
+        }
+
+        await Assert.That(ReferenceEquals(nodes.Array, made)).IsTrue();
+        await Assert.That(nodes.Expect(Many)).IsFalse();
+        await Assert.That(nodes.Find(root, Many - 1)).IsEqualTo(Many - 1);
+    }
+
+    // A chat or a log: an array sized to each new length would be copied at every few lines.
+    [Test]
+    public async Task ThoseThatComeAFewAtATimeStillDoubleTheRoom()
+    {
+        const int Many = 5_000;
+        const int Few = 3;
+        var nodes = new Nodes();
+        int grown = 0;
+        for (int count = Few; count <= Many; count += Few)
+        {
+            grown += nodes.Expect(count) ? 1 : 0;
+        }
+
+        await Assert.That(grown).IsLessThanOrEqualTo(5);
+    }
+
+    [Test]
     public async Task ATrimKeepsTheLivingAndForgetsThePlacesPastThem()
     {
         const int Many = 5_000;

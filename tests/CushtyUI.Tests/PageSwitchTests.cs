@@ -44,6 +44,20 @@ public class PageSwitchTests
         return host;
     }
 
+    // Doubled until it fits, half the room could be for elements that never come, and each array outgrown on the way
+    // stayed in memory until a collection.
+    [Test]
+    public async Task ALongPageOpensWithRoomForItselfAndLittleMore()
+    {
+        const int LittleMore = ManyRows / 7;
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new PagesApp();
+        using HeadlessHost host = Open(app, fonts);
+
+        await Assert.That(app.Tree.NodeCapacity).IsBetween(ManyRows, ManyRows + LittleMore);
+        await Assert.That(host.Compositor.Capacity.Visuals).IsBetween(ManyRows, ManyRows + LittleMore);
+    }
+
     [Test]
     public async Task ALongPageChangedForAnotherTakesNoRoomForBoth()
     {

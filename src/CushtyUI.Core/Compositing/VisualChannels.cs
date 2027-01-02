@@ -108,15 +108,26 @@ internal sealed class VisualChannels(double[] restDelta)
             : new Reading(ref _still[slot], ref _springs[lent - 1]);
     }
 
+    /// <summary>Makes room for <paramref name="slots"/>, where there is less.</summary>
+    public void Expect(int slots)
+    {
+        if (slots <= _still.Length)
+        {
+            return;
+        }
+
+        Array.Resize(ref _still, slots);
+        Array.Resize(ref _lent, slots);
+        Array.Resize(ref _freeSlots, slots);
+        Growths++;
+    }
+
     /// <summary>A slot whose values are all 0 and still.</summary>
     public int Take()
     {
         if (_freeSlotCount == 0 && _slotTop == _still.Length)
         {
-            Array.Resize(ref _still, _slotTop * 2);
-            Array.Resize(ref _lent, _slotTop * 2);
-            Array.Resize(ref _freeSlots, _slotTop * 2);
-            Growths++;
+            Expect(_slotTop * 2);
         }
 
         int slot = _freeSlotCount > 0 ? _freeSlots[--_freeSlotCount] : _slotTop++;

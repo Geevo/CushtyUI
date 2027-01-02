@@ -381,6 +381,11 @@ internal sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree
         _scrollWatchers.Clear();
         _stickies.Clear();
         var window = new Inherited { Animated = defaultMotion, Spring = ui.Theme.Spring, Clip = -1 };
+        if (_nodes.Expect(ui.Count))
+        {
+            Send(CompositorCommand.Expect(ui.Count));
+        }
+
         Reconcile(ui.Items, 0, 0, in window);
         TakeLeavingMorphs();
         Leave();
