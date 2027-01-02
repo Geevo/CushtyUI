@@ -212,6 +212,63 @@ public class ShowOnHoverTests
         await Assert.That(Marks(host)).IsEqualTo((false, false));
     }
 
+    [Test]
+    [Arguments(true, false)]
+    [Arguments(false, true)]
+    public async Task ARowNoLongerHoveredHidesItsActionsUnderAPointerAtRest(bool disabled, bool plain)
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new ChangingRowApp();
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 320, Height = 80, Fonts = fonts });
+        host.Settle();
+        host.PointerMove(40, 20);
+        await Assert.That(Marks(host)).IsEqualTo((true, true));
+
+        app.Change(disabled, plain);
+        host.Settle();
+        await Assert.That(Marks(host)).IsEqualTo((false, false));
+
+        app.Change(disabled: false, plain: false);
+        host.Settle();
+        await Assert.That(Marks(host)).IsEqualTo((true, true));
+    }
+
+    private sealed class WaitingApp : App<SubMsg>
+    {
+        public bool IsWaiting = true;
+
+        protected override void Render() =>
+            Box().Id(1).Size(40, 40).Fill(new ColorF(0, 0, 0, 1)).HoverFill(new ColorF(1, 0, 0, 1))
+                .OnClick(new SubMsg(1)).Role(Role.Button).Label("Save").Disabled(IsWaiting);
+
+        protected override void Update(UiContext ui, SubMsg message)
+        {
+        }
+
+        public void Ready()
+        {
+            IsWaiting = false;
+            Invalidate();
+        }
+    }
+
+    [Test]
+    public async Task AButtonEnabledUnderAPointerAtRestIsHovered()
+    {
+        using FontLibrary fonts = Headless.BundledFonts();
+        var app = new WaitingApp();
+        using var host = new HeadlessHost(app, new HeadlessOptions { Width = 80, Height = 80, Fonts = fonts });
+        host.Settle();
+        host.PointerMove(20, 20);
+        host.Advance(0.5);
+        await Assert.That(Red(host, new RectF(0, 0, 40, 40))).IsFalse();
+
+        app.Ready();
+        host.Settle();
+        host.Advance(0.5);
+        await Assert.That(Red(host, new RectF(0, 0, 40, 40))).IsTrue();
+    }
+
     // ColorF.Over is what the GPU draws for one colour over another: a hover look picked in code matches a
     // translucent hover layer drawn over the fill.
     [Test]

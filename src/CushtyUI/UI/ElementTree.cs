@@ -390,6 +390,7 @@ internal sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree
         }
 
         DropDisabledInteraction();
+        HoverAgain();
         CheckHeld();
         RestoreListFocus();
         RingChosenCell();
@@ -1367,6 +1368,16 @@ internal sealed partial class ElementTree<TMsg> : IVirtualWindows, ISemanticTree
         if (_fields.Dragged >= 0 && _nodes[_fields.Dragged].Disabled)
         {
             _fields.Release();
+        }
+    }
+
+    // A button enabled under a pointer at rest lights as it is, and a row shows its actions: nothing may move on the
+    // screen for it, and the hover is otherwise looked at again only when something does.
+    private void HoverAgain()
+    {
+        if (_pointer.Hit >= 0 && !DragActive)
+        {
+            HoverOver(_pointer.Hit, still: true);
         }
     }
 
