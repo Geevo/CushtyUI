@@ -63,6 +63,9 @@ internal sealed partial class Compositor
             case CommandKind.Trim:
                 Trim();
                 break;
+            case CommandKind.Expect:
+                Expect((int)command.Value.X);
+                break;
             case CommandKind.SetLoop:
                 SetLoop(in command);
                 break;

@@ -189,6 +189,10 @@ internal enum CommandKind : byte
     /// </summary>
     Trim,
     /// <summary>
+    /// A page is coming with Value.X visuals: room for them is made once, not doubled again and again as they come.
+    /// </summary>
+    Expect,
+    /// <summary>
     /// A selection behind the visual's text while it hasn't the focus (a field whose find box has it), in the
     /// selection's colour at half its strength.
     /// </summary>
@@ -635,6 +639,10 @@ internal struct CompositorCommand
 
     /// <summary>See <see cref="CommandKind.Trim"/>.</summary>
     public static CompositorCommand Trim() => new() { Kind = CommandKind.Trim };
+
+    /// <summary>See <see cref="CommandKind.Expect"/>.</summary>
+    public static CompositorCommand Expect(int visuals) =>
+        new() { Kind = CommandKind.Expect, Value = new Vector4(visuals, 0, 0, 0) };
 
     /// <summary>
     /// The window's background; with a spring it moves there (a theme fade), without one it is set at once.

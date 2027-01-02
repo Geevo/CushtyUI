@@ -35,6 +35,20 @@ internal sealed class Nodes
     /// <summary>The array itself, to see it collected once it's let go (tests).</summary>
     public object Array => _nodes;
 
+    /// <summary>Makes room for <paramref name="count"/> elements in one step, where there is less.</summary>
+    /// <returns>Whether there was less.</returns>
+    public bool Expect(int count)
+    {
+        if (count <= _nodes.Length)
+        {
+            return false;
+        }
+
+        System.Array.Resize(ref _nodes, Collections.Capacity.Grown(_nodes.Length, count));
+        _byKey.EnsureCapacity(count);
+        return true;
+    }
+
     /// <summary>
     /// Makes an element in <paramref name="parent"/> (-1 for the root), in no order among its children yet.
     /// </summary>
